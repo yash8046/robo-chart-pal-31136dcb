@@ -55,7 +55,7 @@ export type Database = {
           quantity: number
           side: string
           symbol: string
-          user_id: string | null
+          user_id: string
         }
         Insert: {
           created_at?: string
@@ -67,7 +67,7 @@ export type Database = {
           quantity: number
           side?: string
           symbol: string
-          user_id?: string | null
+          user_id: string
         }
         Update: {
           created_at?: string
@@ -79,7 +79,7 @@ export type Database = {
           quantity?: number
           side?: string
           symbol?: string
-          user_id?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -95,7 +95,7 @@ export type Database = {
           side: string
           symbol: string
           total: number
-          user_id: string | null
+          user_id: string
         }
         Insert: {
           created_at?: string
@@ -108,7 +108,7 @@ export type Database = {
           side: string
           symbol: string
           total: number
-          user_id?: string | null
+          user_id: string
         }
         Update: {
           created_at?: string
@@ -121,7 +121,7 @@ export type Database = {
           side?: string
           symbol?: string
           total?: number
-          user_id?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -133,7 +133,7 @@ export type Database = {
           initial_balance: number
           market: string
           updated_at: string
-          user_id: string | null
+          user_id: string
         }
         Insert: {
           balance?: number
@@ -142,7 +142,7 @@ export type Database = {
           initial_balance?: number
           market: string
           updated_at?: string
-          user_id?: string | null
+          user_id: string
         }
         Update: {
           balance?: number
@@ -151,7 +151,7 @@ export type Database = {
           initial_balance?: number
           market?: string
           updated_at?: string
-          user_id?: string | null
+          user_id?: string
         }
         Relationships: []
       }
