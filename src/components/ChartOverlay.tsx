@@ -1213,10 +1213,10 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
           const text = price.toFixed(2);
           const tw = ctx.measureText(text).width + 8;
           ctx.fillStyle = 'rgba(38, 198, 218, 0.85)';
-          ctx.fillRect(rect.width - tw - 2, cy - 9, tw, 18);
+          ctx.fillRect(plotW - tw - 2, cy - 9, tw, 18);
           ctx.fillStyle = '#0a0f1a';
           ctx.font = '9px "JetBrains Mono", monospace';
-          ctx.fillText(text, rect.width - tw + 2, cy + 3);
+          ctx.fillText(text, plotW - tw + 2, cy + 3);
         }
       }
       ctx.restore();
