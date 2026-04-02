@@ -1515,7 +1515,27 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
         if (!drawing || drawing.locked) { pendingDragRef.current = null; return; }
 
         let pointIndex: number | null = null;
-        if (drawing.points) {
+        if (drawing.points && drawing.points.length >= 2) {
+          // Check midpoint first — if user grabbed the midpoint, force whole-object drag
+          const mp1 = tpu(drawing.points[0].time as unknown as Time, drawing.points[0].price);
+          const mp2 = tpu(drawing.points[drawing.points.length - 1].time as unknown as Time, drawing.points[drawing.points.length - 1].price);
+          let hitMidpoint = false;
+          if (mp1 && mp2) {
+            const mx = (mp1.x + mp2.x) / 2;
+            const my = (mp1.y + mp2.y) / 2;
+            if (Math.abs(coord.x - mx) < 16 && Math.abs(coord.y - my) < 16) {
+              hitMidpoint = true;
+            }
+          }
+          if (!hitMidpoint) {
+            for (let i = 0; i < drawing.points.length; i++) {
+              const pp = tpu(drawing.points[i].time as unknown as Time, drawing.points[i].price);
+              if (pp && Math.abs(coord.x - pp.x) < 14 && Math.abs(coord.y - pp.y) < 14) {
+                pointIndex = i; break;
+              }
+            }
+          }
+        } else if (drawing.points) {
           for (let i = 0; i < drawing.points.length; i++) {
             const pp = tpu(drawing.points[i].time as unknown as Time, drawing.points[i].price);
             if (pp && Math.abs(coord.x - pp.x) < 14 && Math.abs(coord.y - pp.y) < 14) {
