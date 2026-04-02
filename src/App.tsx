@@ -16,7 +16,7 @@ const Portfolio = lazy(() => import("./pages/Portfolio.tsx"));
 const CryptoPage = lazy(() => import("./pages/CryptoPage.tsx"));
 const ChartsPage = lazy(() => import("./pages/ChartsPage.tsx"));
 const BacktestPage = lazy(() => import("./pages/BacktestPage.tsx"));
-const StrategyBuilderPage = lazy(() => import("./pages/StrategyBuilderPage.tsx"));
+// StrategyBuilderPage merged into BacktestPage
 const DisclaimerPage = lazy(() => import("./pages/DisclaimerPage.tsx"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy.tsx"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService.tsx"));
@@ -54,7 +54,7 @@ const App = () => {
               <Route path="/crypto" element={<ProtectedRoute><CryptoPage /></ProtectedRoute>} />
               <Route path="/charts" element={<ProtectedRoute><ChartsPage /></ProtectedRoute>} />
               <Route path="/backtest" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />
-              <Route path="/strategy-builder" element={<ProtectedRoute><StrategyBuilderPage /></ProtectedRoute>} />
+              <Route path="/strategy-builder" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />
               <Route path="/more" element={<ProtectedRoute><MorePage /></ProtectedRoute>} />
               <Route path="/disclaimer" element={<ProtectedRoute><DisclaimerPage /></ProtectedRoute>} />
               <Route path="/privacy" element={<ProtectedRoute><PrivacyPolicy /></ProtectedRoute>} />
