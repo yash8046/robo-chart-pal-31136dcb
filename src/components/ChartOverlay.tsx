@@ -1094,6 +1094,16 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     ctx.clearRect(0, 0, rect.width, rect.height);
     ctx.beginPath(); // flush any stale path state from previous frame
 
+    // Clip drawings to chart plot area (exclude price scale on right & time scale on bottom)
+    const priceScaleW = chart.priceScale('right')?.width() ?? 0;
+    const timeScaleH = chart.timeScale()?.height() ?? 0;
+    const plotW = rect.width - priceScaleW;
+    const plotH = rect.height - timeScaleH;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, plotW, plotH);
+    ctx.clip();
+
     for (const d of drawings) {
       if (d.visible === false) continue;
       const isSel = d.id === selectedDrawingId;
