@@ -1830,6 +1830,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       />
       {selectedDrawingId && selectedDrawing && (
         <div
+          ref={toolbarWrapperRef}
           className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50"
           style={{ pointerEvents: 'auto' }}
           onPointerDown={(e) => e.stopPropagation()}
