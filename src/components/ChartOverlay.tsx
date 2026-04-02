@@ -1202,8 +1202,8 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       ctx.lineWidth = 0.8;
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
-      ctx.moveTo(cx, 0); ctx.lineTo(cx, rect.height);
-      ctx.moveTo(0, cy); ctx.lineTo(rect.width, cy);
+      ctx.moveTo(cx, 0); ctx.lineTo(cx, plotH);
+      ctx.moveTo(0, cy); ctx.lineTo(plotW, cy);
       ctx.stroke();
       ctx.setLineDash([]);
       // Crosshair price/time labels
