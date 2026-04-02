@@ -1542,6 +1542,10 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
           update(g.id, { price: g.origPrice + dp });
         }
 
+        // Update crosshair position during drag for price/time display
+        const canvasRect = canvas.getBoundingClientRect();
+        crosshairPos.current = { x: e.clientX - canvasRect.left, y: e.clientY - canvasRect.top };
+
         ri();
       }
     };
