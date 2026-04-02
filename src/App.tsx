@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -9,18 +9,20 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import { DisclaimerBanner, FirstUseDisclaimer } from "@/components/DisclaimerBanner";
 import MobileBottomNav from "./components/MobileBottomNav";
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
-import Index from "./pages/Index.tsx";
-import Portfolio from "./pages/Portfolio.tsx";
-import CryptoPage from "./pages/CryptoPage.tsx";
-import ChartsPage from "./pages/ChartsPage.tsx";
-import BacktestPage from "./pages/BacktestPage.tsx";
-import StrategyBuilderPage from "./pages/StrategyBuilderPage.tsx";
-import DisclaimerPage from "./pages/DisclaimerPage.tsx";
-import PrivacyPolicy from "./pages/PrivacyPolicy.tsx";
-import TermsOfService from "./pages/TermsOfService.tsx";
-import MorePage from "./pages/MorePage.tsx";
-import ResetPasswordPage from "./pages/ResetPasswordPage.tsx";
-import NotFound from "./pages/NotFound.tsx";
+
+// Lazy-load route components to reduce initial JS bundle
+const Index = lazy(() => import("./pages/Index.tsx"));
+const Portfolio = lazy(() => import("./pages/Portfolio.tsx"));
+const CryptoPage = lazy(() => import("./pages/CryptoPage.tsx"));
+const ChartsPage = lazy(() => import("./pages/ChartsPage.tsx"));
+const BacktestPage = lazy(() => import("./pages/BacktestPage.tsx"));
+const StrategyBuilderPage = lazy(() => import("./pages/StrategyBuilderPage.tsx"));
+const DisclaimerPage = lazy(() => import("./pages/DisclaimerPage.tsx"));
+const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy.tsx"));
+const TermsOfService = lazy(() => import("./pages/TermsOfService.tsx"));
+const MorePage = lazy(() => import("./pages/MorePage.tsx"));
+const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage.tsx"));
+const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
 const queryClient = new QueryClient();
 
@@ -45,22 +47,24 @@ const App = () => {
         <BrowserRouter>
           <StatusBarGuard />
           <DisclaimerBanner />
-          <Routes>
-            <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
-            <Route path="/portfolio" element={<ProtectedRoute><Portfolio /></ProtectedRoute>} />
-            <Route path="/crypto" element={<ProtectedRoute><CryptoPage /></ProtectedRoute>} />
-            <Route path="/charts" element={<ProtectedRoute><ChartsPage /></ProtectedRoute>} />
-            <Route path="/backtest" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />
-            <Route path="/strategy-builder" element={<ProtectedRoute><StrategyBuilderPage /></ProtectedRoute>} />
-            <Route path="/more" element={<ProtectedRoute><MorePage /></ProtectedRoute>} />
-            <Route path="/disclaimer" element={<ProtectedRoute><DisclaimerPage /></ProtectedRoute>} />
-            <Route path="/privacy" element={<ProtectedRoute><PrivacyPolicy /></ProtectedRoute>} />
-            <Route path="/terms" element={<ProtectedRoute><TermsOfService /></ProtectedRoute>} />
-            <Route path="/reset-password" element={<ResetPasswordPage />} />
-            {/* Let Lovable Cloud handle OAuth callback — render nothing so it doesn't 404 */}
-            <Route path="/~oauth" element={null} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
+          <Suspense fallback={null}>
+            <Routes>
+              <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
+              <Route path="/portfolio" element={<ProtectedRoute><Portfolio /></ProtectedRoute>} />
+              <Route path="/crypto" element={<ProtectedRoute><CryptoPage /></ProtectedRoute>} />
+              <Route path="/charts" element={<ProtectedRoute><ChartsPage /></ProtectedRoute>} />
+              <Route path="/backtest" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />
+              <Route path="/strategy-builder" element={<ProtectedRoute><StrategyBuilderPage /></ProtectedRoute>} />
+              <Route path="/more" element={<ProtectedRoute><MorePage /></ProtectedRoute>} />
+              <Route path="/disclaimer" element={<ProtectedRoute><DisclaimerPage /></ProtectedRoute>} />
+              <Route path="/privacy" element={<ProtectedRoute><PrivacyPolicy /></ProtectedRoute>} />
+              <Route path="/terms" element={<ProtectedRoute><TermsOfService /></ProtectedRoute>} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+              {/* Let Lovable Cloud handle OAuth callback — render nothing so it doesn't 404 */}
+              <Route path="/~oauth" element={null} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
           <MobileBottomNav />
         </BrowserRouter>
       </AuthProvider>
