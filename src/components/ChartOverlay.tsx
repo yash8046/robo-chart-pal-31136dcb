@@ -26,6 +26,7 @@ interface ChartOverlayProps {
 
 export default function ChartOverlay({ chart, series, drawingMode, drawingModeRef, drawings, onAddDrawing, onFinishDrawing, onRemoveDrawing, onUpdateDrawing, onCommitDragUndo, magnetMode = false, candleData = [] }: ChartOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const toolbarWrapperRef = useRef<HTMLDivElement>(null);
   const isDrawing = useRef(false);
   const [isDrawingState, setIsDrawingState] = useState(false); // React state mirror for overlay control
   const startCoord = useRef<{ time: Time; price: number } | null>(null);
@@ -1434,6 +1435,9 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     const onDown = (e: PointerEvent) => {
       if (drawingModeRef.current !== 'none') return;
 
+      // Skip if click is on the drawing toolbar (delete/clone/color buttons)
+      if (toolbarWrapperRef.current && toolbarWrapperRef.current.contains(e.target as Node)) return;
+
       const rect = canvas.getBoundingClientRect();
       if (e.clientX < rect.left || e.clientX > rect.right ||
           e.clientY < rect.top || e.clientY > rect.bottom) return;
@@ -1538,6 +1542,10 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
           update(g.id, { price: g.origPrice + dp });
         }
 
+        // Update crosshair position during drag for price/time display
+        const canvasRect = canvas.getBoundingClientRect();
+        crosshairPos.current = { x: e.clientX - canvasRect.left, y: e.clientY - canvasRect.top };
+
         ri();
       }
     };
@@ -1550,7 +1558,9 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
         if (commit) commit(dragRef.current.snapshot);
         dragRef.current = null;
         setIsDraggingState(false);
+        crosshairPos.current = null;
         chart.applyOptions({ handleScroll: true, handleScale: true });
+        stableRef.current.scheduleRender();
       }
 
       pendingDragRef.current = null;
@@ -1822,6 +1832,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       />
       {selectedDrawingId && selectedDrawing && (
         <div
+          ref={toolbarWrapperRef}
           className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50"
           style={{ pointerEvents: 'auto' }}
           onPointerDown={(e) => e.stopPropagation()}
