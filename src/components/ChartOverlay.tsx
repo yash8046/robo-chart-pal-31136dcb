@@ -1558,7 +1558,9 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
         if (commit) commit(dragRef.current.snapshot);
         dragRef.current = null;
         setIsDraggingState(false);
+        crosshairPos.current = null;
         chart.applyOptions({ handleScroll: true, handleScale: true });
+        stableRef.current.scheduleRender();
       }
 
       pendingDragRef.current = null;
