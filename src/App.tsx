@@ -16,7 +16,7 @@ const Portfolio = lazy(() => import("./pages/Portfolio.tsx"));
 const CryptoPage = lazy(() => import("./pages/CryptoPage.tsx"));
 const ChartsPage = lazy(() => import("./pages/ChartsPage.tsx"));
 const BacktestPage = lazy(() => import("./pages/BacktestPage.tsx"));
-const StrategyBuilderPage = lazy(() => import("./pages/StrategyBuilderPage.tsx"));
+// StrategyBuilderPage merged into BacktestPage
 const DisclaimerPage = lazy(() => import("./pages/DisclaimerPage.tsx"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy.tsx"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService.tsx"));
