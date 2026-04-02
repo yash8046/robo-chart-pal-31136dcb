@@ -168,7 +168,7 @@ export default function Portfolio() {
   const hasHoldings = positions.length > 0 || cryptoPositions.length > 0;
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-background">
+    <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
       <TopBar />
 
       {/* Sim banner */}
