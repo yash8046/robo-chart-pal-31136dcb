@@ -186,7 +186,7 @@ export default function Portfolio() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 pb-24 space-y-3">
+      <div className="flex-1 overflow-y-auto p-3 pb-36 space-y-3">
         {/* Key metrics - 2x2 grid, mobile-friendly */}
         <div className="grid grid-cols-2 gap-3">
           <StatCard
