@@ -1095,8 +1095,8 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     ctx.beginPath(); // flush any stale path state from previous frame
 
     // Clip drawings to chart plot area (exclude price scale on right & time scale on bottom)
-    const priceScaleW = chart.priceScale('right')?.width() ?? 0;
-    const timeScaleH = chart.timeScale()?.height() ?? 0;
+    const priceScaleW = chart.priceScale('right')?.width() || 50;
+    const timeScaleH = chart.timeScale()?.height() || 0;
     const plotW = rect.width - priceScaleW;
     const plotH = rect.height - timeScaleH;
     ctx.save();
@@ -1168,8 +1168,14 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       }
     }
 
-    // Restore from clip so crosshair labels can draw on price scale
+    // Restore from clip
     ctx.restore();
+
+    // Re-apply clip for selection highlight & crosshair (keep them inside plot area too)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, plotW, plotH);
+    ctx.clip();
 
     // Selection highlight for hline
     if (selectedDrawingId) {
@@ -1180,7 +1186,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
           ctx.beginPath();
           ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 2;
           ctx.setLineDash([4, 4]);
-          ctx.moveTo(0, y); ctx.lineTo(rect.width, y);
+          ctx.moveTo(0, y); ctx.lineTo(plotW, y);
           ctx.stroke(); ctx.setLineDash([]);
         }
       }
@@ -1196,8 +1202,8 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       ctx.lineWidth = 0.8;
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
-      ctx.moveTo(cx, 0); ctx.lineTo(cx, rect.height);
-      ctx.moveTo(0, cy); ctx.lineTo(rect.width, cy);
+      ctx.moveTo(cx, 0); ctx.lineTo(cx, plotH);
+      ctx.moveTo(0, cy); ctx.lineTo(plotW, cy);
       ctx.stroke();
       ctx.setLineDash([]);
       // Crosshair price/time labels
@@ -1207,10 +1213,10 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
           const text = price.toFixed(2);
           const tw = ctx.measureText(text).width + 8;
           ctx.fillStyle = 'rgba(38, 198, 218, 0.85)';
-          ctx.fillRect(rect.width - tw - 2, cy - 9, tw, 18);
+          ctx.fillRect(plotW - tw - 2, cy - 9, tw, 18);
           ctx.fillStyle = '#0a0f1a';
           ctx.font = '9px "JetBrains Mono", monospace';
-          ctx.fillText(text, rect.width - tw + 2, cy + 3);
+          ctx.fillText(text, plotW - tw + 2, cy + 3);
         }
       }
       ctx.restore();
@@ -1310,6 +1316,9 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
         laserRaf.current = requestAnimationFrame(() => scheduleRender());
       }
     }
+
+    // Restore the plot-area clip
+    ctx.restore();
   }, [chart, series, drawings, toPixel, drawingModeRef, selectedDrawingId, drawAnchors,
     renderHLine, renderVLine, renderTrendline, renderRay, renderExtendedLine, renderArrowLine,
     renderCrossLine, renderHRay, renderVRay, renderHSegment, renderInfoLine, renderTrendAngle,
