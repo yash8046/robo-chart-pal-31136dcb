@@ -1168,6 +1168,9 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       }
     }
 
+    // Restore from clip so crosshair labels can draw on price scale
+    ctx.restore();
+
     // Selection highlight for hline
     if (selectedDrawingId) {
       const selD = drawings.find(d => d.id === selectedDrawingId);
