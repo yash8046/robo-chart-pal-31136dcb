@@ -1316,6 +1316,9 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
         laserRaf.current = requestAnimationFrame(() => scheduleRender());
       }
     }
+
+    // Restore the plot-area clip
+    ctx.restore();
   }, [chart, series, drawings, toPixel, drawingModeRef, selectedDrawingId, drawAnchors,
     renderHLine, renderVLine, renderTrendline, renderRay, renderExtendedLine, renderArrowLine,
     renderCrossLine, renderHRay, renderVRay, renderHSegment, renderInfoLine, renderTrendAngle,
