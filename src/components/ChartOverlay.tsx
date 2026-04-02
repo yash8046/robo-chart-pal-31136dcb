@@ -1435,6 +1435,9 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     const onDown = (e: PointerEvent) => {
       if (drawingModeRef.current !== 'none') return;
 
+      // Skip if click is on the drawing toolbar (delete/clone/color buttons)
+      if (toolbarWrapperRef.current && toolbarWrapperRef.current.contains(e.target as Node)) return;
+
       const rect = canvas.getBoundingClientRect();
       if (e.clientX < rect.left || e.clientX > rect.right ||
           e.clientY < rect.top || e.clientY > rect.bottom) return;
