@@ -1168,8 +1168,14 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       }
     }
 
-    // Restore from clip so crosshair labels can draw on price scale
+    // Restore from clip
     ctx.restore();
+
+    // Re-apply clip for selection highlight & crosshair (keep them inside plot area too)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, plotW, plotH);
+    ctx.clip();
 
     // Selection highlight for hline
     if (selectedDrawingId) {
@@ -1180,7 +1186,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
           ctx.beginPath();
           ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 2;
           ctx.setLineDash([4, 4]);
-          ctx.moveTo(0, y); ctx.lineTo(rect.width, y);
+          ctx.moveTo(0, y); ctx.lineTo(plotW, y);
           ctx.stroke(); ctx.setLineDash([]);
         }
       }
