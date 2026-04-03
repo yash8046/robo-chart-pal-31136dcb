@@ -21,6 +21,7 @@ const DisclaimerPage = lazy(() => import("./pages/DisclaimerPage.tsx"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy.tsx"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService.tsx"));
 const MorePage = lazy(() => import("./pages/MorePage.tsx"));
+const CreditsPage = lazy(() => import("./pages/CreditsPage.tsx"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
@@ -56,6 +57,7 @@ const App = () => {
               <Route path="/backtest" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />
               <Route path="/strategy-builder" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />
               <Route path="/more" element={<ProtectedRoute><MorePage /></ProtectedRoute>} />
+              <Route path="/credits" element={<ProtectedRoute><CreditsPage /></ProtectedRoute>} />
               <Route path="/disclaimer" element={<ProtectedRoute><DisclaimerPage /></ProtectedRoute>} />
               <Route path="/privacy" element={<ProtectedRoute><PrivacyPolicy /></ProtectedRoute>} />
               <Route path="/terms" element={<ProtectedRoute><TermsOfService /></ProtectedRoute>} />

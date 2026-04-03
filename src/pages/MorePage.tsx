@@ -1,4 +1,5 @@
-import { AlertTriangle, Shield, FileText, Info } from 'lucide-react';
+import { AlertTriangle, Shield, FileText, Info, Coins } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import {
   Accordion,
@@ -16,6 +17,17 @@ export default function MorePage() {
           <Info className="w-5 h-5 text-primary" />
           <h1 className="text-base font-bold text-foreground">More</h1>
         </div>
+
+        {/* Credits Link */}
+        <Link to="/credits" className="flex items-center gap-3 p-3 rounded-lg border border-primary/20 bg-primary/5 hover:bg-primary/10 transition-colors mb-3">
+          <div className="p-1.5 rounded-lg bg-card border border-border">
+            <Coins className="w-4 h-4 text-primary" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">Credits & Purchases</h3>
+            <p className="text-[10px] text-muted-foreground">View balance, earn credits, buy packs</p>
+          </div>
+        </Link>
 
         <Accordion type="multiple" className="space-y-2">
           {/* Disclaimer */}
@@ -155,7 +167,7 @@ export default function MorePage() {
         </Accordion>
 
         <div className="text-center mt-6 pb-4">
-          <p className="text-[10px] text-muted-foreground/50 font-mono">AlgoInsight v1.0 • AI Market Analysis Tool</p>
+          <p className="text-[10px] text-muted-foreground/50 font-mono">AlgoInsight v1.1 • AI Market Analysis Tool</p>
           <p className="text-[10px] text-muted-foreground/40 mt-1">For educational & research purposes only</p>
         </div>
       </div>

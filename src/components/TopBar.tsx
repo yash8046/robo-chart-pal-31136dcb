@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Activity, Zap, BarChart3, Bitcoin, LogOut, FlaskConical, Menu, X, Info, Shield, FileText, MoreHorizontal, Blocks, User } from 'lucide-react';
+import { Activity, Zap, BarChart3, Bitcoin, LogOut, FlaskConical, Menu, X, Info, Shield, FileText, MoreHorizontal, Blocks, User, Coins } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useCredits } from '@/hooks/useCredits';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +16,7 @@ export default function TopBar() {
   const { user, signOut } = useAuth();
   const isMobile = useIsMobile();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { credits } = useCredits();
 
   const mainNavLinks = [
     { to: '/', label: 'Stock', icon: Activity },
@@ -80,7 +82,14 @@ export default function TopBar() {
         )}
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-4">
+      <div className="flex items-center gap-2 sm:gap-3">
+        {/* Credit Badge */}
+        <Link to="/credits" className={`flex items-center gap-1 px-2 py-1 rounded-md border transition-colors hover:bg-accent ${(credits ?? 0) <= 4 ? 'border-warning/30 bg-warning/5' : 'border-primary/20 bg-primary/5'}`}>
+          <Coins className={`w-3.5 h-3.5 ${(credits ?? 0) <= 4 ? 'text-warning' : 'text-primary'}`} />
+          <span className={`text-[11px] font-mono font-bold ${(credits ?? 0) <= 4 ? 'text-warning' : 'text-primary'}`}>
+            {credits === null ? '...' : credits}
+          </span>
+        </Link>
         {!isMobile && (
           <div className="flex items-center gap-1.5 text-[11px] text-gain">
             <Activity className="w-3.5 h-3.5" />
