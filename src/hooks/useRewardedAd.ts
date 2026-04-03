@@ -1,14 +1,13 @@
 import { useCallback, useRef } from 'react';
 import { showRewardedAd } from '@/lib/adService';
 import { useCredits } from '@/hooks/useCredits';
-import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 /**
  * Hook to gate a feature behind credits + optional rewarded ad.
- * Costs 2 credits per use. If insufficient, redirects to /credits.
+ * Accepts a custom credit cost (default 2).
  */
-export function useRewardedAd(featureName: string = 'AI Insight') {
+export function useRewardedAd(featureName: string = 'AI Insight', creditCost: number = 2) {
   const pendingRef = useRef(false);
   const { credits, deductCredits, hasEnoughCredits } = useCredits();
 
@@ -16,31 +15,32 @@ export function useRewardedAd(featureName: string = 'AI Insight') {
     if (pendingRef.current) return;
     pendingRef.current = true;
     try {
-      if (!hasEnoughCredits(2)) {
-        toast.error(`Insufficient credits for ${featureName}. You need 2 credits.`, {
+      if (!hasEnoughCredits(creditCost)) {
+        toast.error(`Insufficient credits for ${featureName}. You need ${creditCost} credit${creditCost !== 1 ? 's' : ''}.`, {
           action: { label: 'Get Credits', onClick: () => window.location.href = '/credits' },
         });
         return;
       }
 
-      // Try to show ad first for extra engagement, but don't block on failure
+      // Deduct credits server-side first
+      const success = await deductCredits(creditCost, featureName);
+      if (!success) {
+        toast.error('Failed to deduct credits. Please try again.');
+        return;
+      }
+
+      // Try to show ad after deduction for engagement, but don't block on failure
       try {
         await showRewardedAd(featureName);
       } catch {
-        // Ad failed — continue anyway
+        // Ad failed — continue anyway, credits already deducted
       }
 
-      // Deduct credits server-side
-      const success = await deductCredits(2, featureName);
-      if (success) {
-        callback();
-      } else {
-        toast.error('Failed to deduct credits. Please try again.');
-      }
+      callback();
     } finally {
       pendingRef.current = false;
     }
-  }, [featureName, deductCredits, hasEnoughCredits]);
+  }, [featureName, creditCost, deductCredits, hasEnoughCredits]);
 
   return { gateWithAd, credits };
 }

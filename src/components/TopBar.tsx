@@ -67,7 +67,7 @@ export default function TopBar() {
           {isLowCredits && (
             <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-warning pulse" />
           )}
-          <Coins className={`w-3.5 h-3.5 ${isLowCredits ? 'text-warning animate-pulse' : 'text-primary'}`} />
+          <Wallet className={`w-3.5 h-3.5 ${isLowCredits ? 'text-warning animate-pulse' : 'text-primary'}`} />
           <span className={`text-[11px] font-mono font-bold ${isLowCredits ? 'text-warning' : 'text-primary'}`}>
             {credits === null ? '...' : credits}
           </span>
