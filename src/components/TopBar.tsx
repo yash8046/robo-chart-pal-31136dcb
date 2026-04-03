@@ -17,6 +17,7 @@ export default function TopBar() {
   const { user, signOut } = useAuth();
   const isMobile = useIsMobile();
   const { credits } = useCredits();
+  const isLowCredits = credits !== null && credits <= 4;
 
   const mainNavLinks = [
     { to: '/', label: 'Stock', icon: Activity },
@@ -87,6 +88,17 @@ export default function TopBar() {
             <span className="font-mono">Live Data</span>
           </div>
         )}
+
+        {/* Credit badge - always visible */}
+        <Link to="/credits" className={`relative flex items-center gap-1 px-2 py-1 rounded-md border transition-colors hover:bg-accent ${isLowCredits ? 'border-warning/40 bg-warning/10' : 'border-primary/20 bg-primary/5'}`}>
+          {isLowCredits && (
+            <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-warning pulse" />
+          )}
+          <Coins className={`w-3.5 h-3.5 ${isLowCredits ? 'text-warning animate-pulse' : 'text-primary'}`} />
+          <span className={`text-[11px] font-mono font-bold ${isLowCredits ? 'text-warning' : 'text-primary'}`}>
+            {credits === null ? '...' : credits}
+          </span>
+        </Link>
 
         {/* Profile icon with full menu */}
         <DropdownMenu>
