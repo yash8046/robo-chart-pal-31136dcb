@@ -18,6 +18,17 @@ export default function MorePage() {
           <h1 className="text-base font-bold text-foreground">More</h1>
         </div>
 
+        {/* Credits Link */}
+        <Link to="/credits" className="flex items-center gap-3 p-3 rounded-lg border border-primary/20 bg-primary/5 hover:bg-primary/10 transition-colors mb-3">
+          <div className="p-1.5 rounded-lg bg-card border border-border">
+            <Coins className="w-4 h-4 text-primary" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">Credits & Purchases</h3>
+            <p className="text-[10px] text-muted-foreground">View balance, earn credits, buy packs</p>
+          </div>
+        </Link>
+
         <Accordion type="multiple" className="space-y-2">
           {/* Disclaimer */}
           <AccordionItem value="disclaimer" className="border rounded-lg border-warning/20 bg-warning/5 px-3">
