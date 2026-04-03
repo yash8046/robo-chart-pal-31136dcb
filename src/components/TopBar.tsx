@@ -47,24 +47,6 @@ export default function TopBar() {
                   {link.label}
                 </Link>
               ))}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button className={`text-xs px-3 py-1.5 rounded-md transition-colors flex items-center gap-1 outline-none ${isMoreActive ? 'bg-primary/15 text-primary font-semibold' : 'text-muted-foreground hover:text-foreground hover:bg-accent'}`}>
-                    <MoreHorizontal className="w-3 h-3" />
-                    More
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  {moreLinks.map(link => (
-                    <DropdownMenuItem key={link.to} asChild>
-                      <Link to={link.to} className={`flex items-center gap-2 ${location.pathname === link.to ? 'text-primary font-semibold' : ''}`}>
-                        <link.icon className="w-3.5 h-3.5" />
-                        {link.label}
-                      </Link>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
             </nav>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-warning/10 text-warning font-medium border border-warning/20">
               SIMULATION MODE
