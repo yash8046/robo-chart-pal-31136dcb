@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Activity, Zap, BarChart3, Bitcoin, LogOut, FlaskConical, Shield, FileText, Blocks, User, Coins, Wallet, AlertTriangle } from 'lucide-react';
+import { Activity, Zap, BarChart3, Bitcoin, LogOut, FlaskConical, Shield, FileText, Blocks, User, Coins, Wallet, AlertTriangle, ChevronRight, Sparkles } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -7,8 +6,6 @@ import { useCredits } from '@/hooks/useCredits';
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
@@ -26,6 +23,8 @@ export default function TopBar() {
     { to: '/backtest', label: 'Backtest', icon: FlaskConical },
     { to: '/strategy-builder', label: 'Strategy', icon: Blocks },
   ];
+
+  const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
 
   return (
     <header className="flex items-center justify-between px-3 sm:px-5 py-2 sm:py-2.5 bg-card border-b border-border relative">
@@ -63,7 +62,7 @@ export default function TopBar() {
           </div>
         )}
 
-        {/* Credit badge - always visible */}
+        {/* Credit badge */}
         <Link to="/credits" className={`relative flex items-center gap-1 px-2 py-1 rounded-md border transition-colors hover:bg-accent ${isLowCredits ? 'border-warning/40 bg-warning/10' : 'border-primary/20 bg-primary/5'}`}>
           {isLowCredits && (
             <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-warning pulse" />
@@ -74,68 +73,142 @@ export default function TopBar() {
           </span>
         </Link>
 
-        {/* Profile icon with full menu */}
+        {/* Profile menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 hover:bg-primary/20 transition-colors outline-none">
-              <User className="w-4 h-4 text-primary" />
+            <button className="relative flex items-center justify-center w-9 h-9 rounded-full bg-gradient-to-br from-primary/30 to-primary/10 border border-primary/20 hover:border-primary/40 hover:from-primary/40 hover:to-primary/20 transition-all duration-200 outline-none ring-0 focus:ring-2 focus:ring-primary/30">
+              <span className="text-sm font-bold text-primary">{userInitial}</span>
+              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-gain border-2 border-card" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-[200px]">
-            {user && (
-              <div className="px-3 py-2 border-b border-border">
-                <p className="text-xs font-medium text-foreground truncate">{user.email}</p>
+          <DropdownMenuContent
+            align="end"
+            sideOffset={8}
+            className="w-[280px] sm:w-[300px] p-0 rounded-xl border border-border/60 bg-card/95 backdrop-blur-xl shadow-2xl shadow-black/40 overflow-hidden"
+          >
+            {/* Profile header */}
+            <div className="relative px-5 pt-5 pb-4 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent">
+              <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full -translate-y-8 translate-x-8 blur-2xl" />
+              <div className="flex items-center gap-3 relative">
+                <div className="flex items-center justify-center w-11 h-11 rounded-full bg-gradient-to-br from-primary to-primary/60 shadow-lg shadow-primary/20">
+                  <span className="text-lg font-bold text-primary-foreground">{userInitial}</span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-foreground truncate">
+                    {user?.email?.split('@')[0] || 'User'}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground truncate">{user?.email}</p>
+                </div>
               </div>
-            )}
+            </div>
 
-            {/* Credits / Wallet */}
-            <DropdownMenuItem asChild className="cursor-pointer">
-              <Link to="/credits" className="flex items-center justify-between w-full">
-                <span className="flex items-center gap-2">
-                  <Wallet className="w-3.5 h-3.5" />
-                  Credits
-                </span>
-                <span className={`text-[11px] font-mono font-bold ${(credits ?? 0) <= 4 ? 'text-warning' : 'text-primary'}`}>
-                  {credits === null ? '...' : credits}
-                </span>
+            {/* Credits card */}
+            <div className="px-3 py-2">
+              <Link
+                to="/credits"
+                className={`group flex items-center justify-between w-full px-3.5 py-3 rounded-xl border transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] ${
+                  isLowCredits
+                    ? 'border-warning/30 bg-gradient-to-r from-warning/10 to-warning/5 hover:border-warning/50'
+                    : 'border-primary/20 bg-gradient-to-r from-primary/10 to-primary/5 hover:border-primary/40'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className={`p-2 rounded-lg ${isLowCredits ? 'bg-warning/15' : 'bg-primary/15'}`}>
+                    <Wallet className={`w-4 h-4 ${isLowCredits ? 'text-warning' : 'text-primary'}`} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-foreground">Credit Balance</p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {isLowCredits ? 'Running low — top up now' : 'Tap to manage credits'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className={`text-base font-bold font-mono ${isLowCredits ? 'text-warning' : 'text-primary'}`}>
+                    {credits === null ? '...' : credits}
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
+                </div>
               </Link>
-            </DropdownMenuItem>
+            </div>
 
-            <DropdownMenuSeparator />
+            {/* Menu items */}
+            <div className="px-3 pb-2 space-y-0.5">
+              <ProfileMenuItem
+                to="/disclaimer"
+                icon={AlertTriangle}
+                label="Disclaimer"
+                sublabel="Risk & liability info"
+                iconColor="text-warning"
+                iconBg="bg-warning/10"
+              />
+              <ProfileMenuItem
+                to="/privacy"
+                icon={Shield}
+                label="Privacy Policy"
+                sublabel="Data & security"
+                iconColor="text-primary"
+                iconBg="bg-primary/10"
+              />
+              <ProfileMenuItem
+                to="/terms"
+                icon={FileText}
+                label="Terms of Service"
+                sublabel="Usage conditions"
+                iconColor="text-gain"
+                iconBg="bg-gain/10"
+              />
+            </div>
 
-            {/* Disclaimer */}
-            <DropdownMenuItem asChild className="cursor-pointer">
-              <Link to="/disclaimer" className="flex items-center gap-2">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                Disclaimer
-              </Link>
-            </DropdownMenuItem>
-
-            {/* Privacy */}
-            <DropdownMenuItem asChild className="cursor-pointer">
-              <Link to="/privacy" className="flex items-center gap-2">
-                <Shield className="w-3.5 h-3.5" />
-                Privacy Policy
-              </Link>
-            </DropdownMenuItem>
-
-            {/* Terms */}
-            <DropdownMenuItem asChild className="cursor-pointer">
-              <Link to="/terms" className="flex items-center gap-2">
-                <FileText className="w-3.5 h-3.5" />
-                Terms of Service
-              </Link>
-            </DropdownMenuItem>
-
-            <DropdownMenuSeparator />
-
-            <DropdownMenuItem onClick={signOut} className="text-loss cursor-pointer">
-              <LogOut className="w-3.5 h-3.5 mr-2" />
-              Logout
-            </DropdownMenuItem>
+            {/* Logout */}
+            <div className="px-3 pb-3 pt-1">
+              <div className="border-t border-border/40 pt-2">
+                <button
+                  onClick={signOut}
+                  className="flex items-center gap-3 w-full px-3.5 py-2.5 rounded-xl text-loss/80 hover:text-loss hover:bg-loss/10 transition-all duration-200 active:scale-[0.98]"
+                >
+                  <div className="p-1.5 rounded-lg bg-loss/10">
+                    <LogOut className="w-4 h-4" />
+                  </div>
+                  <span className="text-xs font-semibold">Sign Out</span>
+                </button>
+              </div>
+            </div>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
     </header>
+  );
+}
+
+function ProfileMenuItem({
+  to,
+  icon: Icon,
+  label,
+  sublabel,
+  iconColor,
+  iconBg,
+}: {
+  to: string;
+  icon: React.ElementType;
+  label: string;
+  sublabel: string;
+  iconColor: string;
+  iconBg: string;
+}) {
+  return (
+    <Link
+      to={to}
+      className="group flex items-center gap-3 w-full px-3.5 py-2.5 rounded-xl hover:bg-accent/60 transition-all duration-200 active:scale-[0.98]"
+    >
+      <div className={`p-1.5 rounded-lg ${iconBg}`}>
+        <Icon className={`w-4 h-4 ${iconColor}`} />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-xs font-semibold text-foreground">{label}</p>
+        <p className="text-[10px] text-muted-foreground">{sublabel}</p>
+      </div>
+      <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 group-hover:text-muted-foreground group-hover:translate-x-0.5 transition-all" />
+    </Link>
   );
 }
