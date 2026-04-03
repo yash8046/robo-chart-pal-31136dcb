@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Activity, Zap, BarChart3, Bitcoin, LogOut, FlaskConical, Menu, X, Info, Shield, FileText, MoreHorizontal, Blocks, User } from 'lucide-react';
+import { Activity, Zap, BarChart3, Bitcoin, LogOut, FlaskConical, Menu, X, Info, Shield, FileText, MoreHorizontal, Blocks, User, Coins } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { useCredits } from '@/hooks/useCredits';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
   DropdownMenu,
