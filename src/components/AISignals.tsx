@@ -396,9 +396,9 @@ export default function AISignals() {
               style={{ minHeight: 44 }}
             >
               <Brain className="w-4 h-4" />
-              Watch Ad & Generate Insight
+              Use 2 Credits — Get Insight
             </button>
-            <span className="text-[9px] text-muted-foreground/40">Watch a short ad to unlock AI analysis</span>
+            <span className="text-[9px] text-muted-foreground/40">Uses AI + technical indicators + sentiment analysis</span>
           </div>
         )}
       </div>
