@@ -913,10 +913,10 @@ export default function BacktestPage() {
 
       {/* Sticky bottom action bar */}
       <div className="flex-shrink-0 flex gap-1.5 p-2.5 border-t border-border bg-card">
-        <button onClick={() => gateBacktest(runCustomTest)} disabled={customRunning || strategy.entryConditions.length === 0}
+        <button onClick={() => gateCustomBacktest(runCustomTest)} disabled={customRunning || strategy.entryConditions.length === 0}
           className="flex-1 flex items-center justify-center gap-1.5 px-2 py-2 text-[10px] font-semibold rounded bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 active:scale-[0.97] min-h-[44px]">
           <Film className="w-3.5 h-3.5" />
-          {customRunning ? 'Running...' : '▶ Watch Ad & Run Backtest'}
+          {customRunning ? 'Running...' : '▶ Run Custom Backtest (2 credits)'}
         </button>
         <button onClick={saveStrategy} className="px-2.5 py-2 text-[10px] rounded bg-secondary text-foreground hover:bg-accent border border-border min-h-[44px]" title="Save Strategy">
           <Save className="w-3.5 h-3.5" />
