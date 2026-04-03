@@ -1,47 +1,37 @@
-import { useState, useEffect } from 'react';
-import { Coins, Play, ShoppingCart, History, ArrowLeft, AlertTriangle, Zap, Gift } from 'lucide-react';
+import { useState } from 'react';
+import { Wallet, Play, ShoppingCart, ArrowLeft, AlertTriangle, Gift } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
-import { useRewardedAd } from '@/hooks/useRewardedAd';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
-
-interface CreditTransaction {
-  id: string;
-  amount: number;
-  action: string;
-  description: string | null;
-  created_at: string;
-}
+import { showRewardedAd } from '@/lib/adService';
+import { toast } from 'sonner';
 
 export default function CreditsPage() {
-  const { credits, loading, addCredits, fetchCredits } = useCredits();
-  const { gateWithAd } = useRewardedAd('Credits');
-  const { user } = useAuth();
-  const [transactions, setTransactions] = useState<CreditTransaction[]>([]);
+  const { credits, loading, addCredits } = useCredits();
   const [adLoading, setAdLoading] = useState(false);
 
-  useEffect(() => {
-    if (!user) return;
-    supabase
-      .from('credit_transactions')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(20)
-      .then(({ data }) => {
-        if (data) setTransactions(data as unknown as CreditTransaction[]);
-      });
-  }, [user, credits]);
-
-  const handleWatchAd = () => {
+  const handleWatchAd = async () => {
+    if (adLoading || loading) return;
     setAdLoading(true);
-    gateWithAd(async () => {
-      await addCredits(2, 'ad_reward');
+    try {
+      // Try to show ad first
+      try {
+        await showRewardedAd('Credits');
+      } catch {
+        // Ad not available on web — grant anyway
+      }
+      // Add credits server-side (anti-abuse cooldown enforced server-side)
+      const success = await addCredits(2, 'ad_reward');
+      if (success) {
+        toast.success('Earned 2 credits!');
+      } else {
+        toast.error('Please wait before watching another ad.');
+      }
+    } catch {
+      toast.error('Something went wrong. Try again.');
+    } finally {
       setAdLoading(false);
-    });
-    // If ad fails, gateWithAd still calls callback (grants silently)
-    setTimeout(() => setAdLoading(false), 10000);
+    }
   };
 
   const isLowCredits = (credits ?? 0) <= 4;
@@ -55,7 +45,7 @@ export default function CreditsPage() {
           <Link to="/more" className="p-1.5 rounded-md hover:bg-accent text-muted-foreground">
             <ArrowLeft className="w-4 h-4" />
           </Link>
-          <Coins className="w-5 h-5 text-primary" />
+          <Wallet className="w-5 h-5 text-primary" />
           <h1 className="text-base font-bold text-foreground">Credits</h1>
         </div>
 
@@ -74,7 +64,7 @@ export default function CreditsPage() {
             )}
           </div>
           <div className="mt-3 pt-3 border-t border-primary/10 text-center text-[10px] text-muted-foreground">
-            Each AI Insight or Backtest costs <span className="font-bold text-foreground">2 credits</span>
+            AI Insight costs <span className="font-bold text-foreground">2 credits</span> • Preset Backtest <span className="font-bold text-foreground">1 credit</span> • Custom Backtest <span className="font-bold text-foreground">2 credits</span>
           </div>
         </div>
 
@@ -121,7 +111,7 @@ export default function CreditsPage() {
               style={{ minHeight: 56 }}
             >
               <div className="p-2 rounded-lg bg-primary/10">
-                <Coins className="w-5 h-5 text-primary" />
+                <Wallet className="w-5 h-5 text-primary" />
               </div>
               <div className="flex-1 text-left">
                 <div className="text-sm font-semibold text-foreground">{pack.label}</div>
@@ -133,41 +123,6 @@ export default function CreditsPage() {
               </div>
             </button>
           ))}
-        </div>
-
-        {/* Transaction History */}
-        <div className="space-y-2">
-          <h2 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-            <History className="w-4 h-4 text-primary" />
-            Recent Activity
-          </h2>
-
-          {transactions.length === 0 ? (
-            <div className="text-center py-6 text-[11px] text-muted-foreground">
-              No transactions yet
-            </div>
-          ) : (
-            <div className="space-y-1">
-              {transactions.map((tx) => (
-                <div key={tx.id} className="flex items-center justify-between px-3 py-2 rounded-md bg-secondary/20 border border-border/50">
-                  <div className="flex items-center gap-2">
-                    <Zap className={`w-3 h-3 ${tx.amount > 0 ? 'text-gain' : 'text-loss'}`} />
-                    <div>
-                      <div className="text-[11px] text-foreground capitalize">
-                        {tx.description === 'ad_reward' ? 'Ad Reward' : tx.description || tx.action}
-                      </div>
-                      <div className="text-[9px] text-muted-foreground">
-                        {new Date(tx.created_at).toLocaleString()}
-                      </div>
-                    </div>
-                  </div>
-                  <span className={`text-xs font-mono font-bold ${tx.amount > 0 ? 'text-gain' : 'text-loss'}`}>
-                    {tx.amount > 0 ? '+' : ''}{tx.amount}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
         <div className="text-center mt-6 pb-4">
