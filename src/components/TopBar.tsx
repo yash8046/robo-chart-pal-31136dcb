@@ -17,6 +17,7 @@ export default function TopBar() {
   const { user, signOut } = useAuth();
   const isMobile = useIsMobile();
   const { credits } = useCredits();
+  const isLowCredits = credits !== null && credits <= 4;
 
   const mainNavLinks = [
     { to: '/', label: 'Stock', icon: Activity },
