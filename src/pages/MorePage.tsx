@@ -1,4 +1,5 @@
-import { AlertTriangle, Shield, FileText, Info } from 'lucide-react';
+import { AlertTriangle, Shield, FileText, Info, Coins } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import {
   Accordion,
