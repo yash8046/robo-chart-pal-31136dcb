@@ -167,7 +167,7 @@ export default function MorePage() {
         </Accordion>
 
         <div className="text-center mt-6 pb-4">
-          <p className="text-[10px] text-muted-foreground/50 font-mono">AlgoInsight v1.0 • AI Market Analysis Tool</p>
+          <p className="text-[10px] text-muted-foreground/50 font-mono">AlgoInsight v1.1 • AI Market Analysis Tool</p>
           <p className="text-[10px] text-muted-foreground/40 mt-1">For educational & research purposes only</p>
         </div>
       </div>
