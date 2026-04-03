@@ -21,6 +21,7 @@ const DisclaimerPage = lazy(() => import("./pages/DisclaimerPage.tsx"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy.tsx"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService.tsx"));
 const MorePage = lazy(() => import("./pages/MorePage.tsx"));
+const CreditsPage = lazy(() => import("./pages/CreditsPage.tsx"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
