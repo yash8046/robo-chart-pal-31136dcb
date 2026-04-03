@@ -27,14 +27,6 @@ export default function TopBar() {
     { to: '/strategy-builder', label: 'Strategy', icon: Blocks },
   ];
 
-  const moreLinks = [
-    { to: '/disclaimer', label: 'Disclaimer', icon: Info },
-    { to: '/privacy', label: 'Privacy', icon: Shield },
-    { to: '/terms', label: 'Terms', icon: FileText },
-  ];
-
-  const isMoreActive = moreLinks.some(link => link.to === location.pathname);
-
   return (
     <header className="flex items-center justify-between px-3 sm:px-5 py-2 sm:py-2.5 bg-card border-b border-border relative">
       <div className="flex items-center gap-2 sm:gap-3">
