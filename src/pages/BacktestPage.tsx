@@ -385,8 +385,8 @@ function IndicatorBadge({ config, onRemove }: { config: IndicatorConfig; onRemov
 // ============ Main Page ============
 
 export default function BacktestPage() {
-  const { gateWithAd: gateBacktest } = useRewardedAd('Backtest');
-  const isMobile = useIsMobile();
+  const { gateWithAd: gatePresetBacktest } = useRewardedAd('Preset Backtest', 1);
+  const { gateWithAd: gateCustomBacktest } = useRewardedAd('Custom Backtest', 2);
   const [mode, setMode] = useState<'preset' | 'custom'>('preset');
 
   // ---- Preset mode state ----
