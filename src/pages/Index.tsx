@@ -95,6 +95,7 @@ const Index = () => {
             <div data-tour="portfolio"><PortfolioSummary /></div>
             <div data-tour="trade-panel"><TradePanel /></div>
             <div data-tour="ai-signals"><AISignals /></div>
+            <TechnicalSummaryPanel />
             <CollapsibleSection title="Positions" icon={Briefcase} count={positions.length} defaultOpen={false}>
               <Positions />
             </CollapsibleSection>
@@ -144,6 +145,7 @@ const Index = () => {
 
             {/* AI Analysis */}
             <div data-tour="ai-signals"><AISignals /></div>
+            <TechnicalSummaryPanel />
 
             {/* Watchlist */}
             <div data-tour="watchlist"><Watchlist /></div>
@@ -203,6 +205,10 @@ const Index = () => {
             </div>
             <div className="flex-shrink-0" data-tour="ai-signals">
               <AISignals />
+            </div>
+            <div className="flex-shrink-0">
+              <TechnicalSummaryPanel />
+            </div>
             </div>
           </div>
         </div>
