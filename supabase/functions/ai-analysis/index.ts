@@ -54,10 +54,11 @@ STRICT COMPLIANCE RULES (SEBI & SEC):
 - All output must be purely informational and non-actionable
 
 Analyze the asset using:
-1. Technical indicators provided — describe what they currently show
+1. Technical indicators provided — describe what they currently show with detailed reasoning
 2. General market context awareness for this asset
-3. Sentiment observation from public data patterns
+3. Sentiment observation from public data patterns — explain WHY the sentiment is what it is
 4. Current volatility characteristics
+5. Support and resistance levels — explain WHAT level, WHY it matters, and on WHAT BASIS (e.g., EMA confluence, Bollinger lower band, historical demand zone, Fibonacci retracement, volume profile)
 
 Sentiment scoring (observational, NOT predictive):
 - News Sentiment: 0.5 weight — what current news tone suggests
@@ -73,14 +74,14 @@ Indicator Agreement Mapping (replaces "signal"):
 
 Key Levels Estimation (based on current volatility, NOT predictions):
 - Observe support/resistance zones from recent price action
+- For EACH level, explain the technical basis (e.g., "Support at $X based on 50 EMA convergence with lower Bollinger Band and historical demand zone from [date]")
 - Report as "levels to watch" NOT "targets"
-- Base ranges on current ATR and volatility, not directional assumptions
 
-Relevant Timeframe for Indicators:
-- High volatility → indicators reflect shorter-term dynamics (1-3 days)
-- Medium volatility → 3-5 day indicator relevance
-- Low volatility → 5-8 day indicator relevance
-- These are observation windows, NOT forecasts
+DETAILED ANALYSIS REQUIREMENTS:
+- News sentiment: Provide specific headlines or themes driving the sentiment. Explain WHY the news is positive/negative.
+- Support levels: State the exact level, the technical basis (which indicators converge there), and historical significance.
+- Resistance levels: Same detail as support — exact level, basis, and why it matters.
+- Factors: Each factor should be a complete sentence explaining the observation and its basis.
 
 Volatility Categories:
 - Low: ATR/Price < ${assetType === 'crypto' ? '2.5%' : '1.5%'}
@@ -91,26 +92,31 @@ Response format:
 {
   "signal": "strong_bullish_indicators" | "bullish_indicators" | "bearish_indicators" | "strong_bearish_indicators" | "mixed_indicators",
   "confidence": 0.0 to 1.0,
-  "reasoning": "2-3 sentence OBSERVATIONAL analysis using uncertainty-safe language. No predictions or advice.",
+  "reasoning": "3-4 sentence DETAILED OBSERVATIONAL analysis. Include what indicators show, what sentiment suggests, and what key levels are being tested. Use uncertainty-safe language.",
   "observedTrend": "upward_momentum" | "downward_momentum" | "consolidating",
   "riskLevel": "low" | "medium" | "high",
-  "keyFactors": ["observational factor 1", "observational factor 2", "observational factor 3"],
-  "keyLevels": { "supportZone": number, "resistanceZone": number },
+  "keyFactors": ["detailed observational factor with basis", "factor 2 with reasoning", "factor 3 with data point"],
+  "keyLevels": {
+    "supportZone": number,
+    "resistanceZone": number,
+    "supportBasis": "Explain WHY this is support — e.g., 50 EMA confluence with Bollinger lower band and historical demand zone",
+    "resistanceBasis": "Explain WHY this is resistance — e.g., recent swing high aligning with upper Bollinger band and 200 EMA"
+  },
   "priceRange": { "low": number, "high": number, "lowPct": number, "highPct": number },
-  "indicatorTimeframe": { "minDays": number, "maxDays": number, "label": "e.g. 3 to 5 trading days", "catalyst": null },
+  "indicatorTimeframe": { "minDays": number, "maxDays": number, "label": "e.g. 3 to 5 trading days", "catalyst": null or "specific event" },
   "volatilityCategory": "low" | "medium" | "high",
   "sentiment": {
-    "news": { "score": -1.0 to 1.0, "label": "Positive" | "Negative" | "Neutral", "topHeadlines": ["headline1", "headline2", "headline3"] },
-    "social": { "score": -1.0 to 1.0, "label": "Positive" | "Negative" | "Neutral", "buzz": "high" | "medium" | "low" },
+    "news": { "score": -1.0 to 1.0, "label": "Positive" | "Negative" | "Neutral", "topHeadlines": ["specific headline or theme 1", "headline 2", "headline 3"], "reasoning": "Why this sentiment — what themes or events are driving it" },
+    "social": { "score": -1.0 to 1.0, "label": "Positive" | "Negative" | "Neutral", "buzz": "high" | "medium" | "low", "reasoning": "What social discourse suggests" },
     "technical": { "score": -1.0 to 1.0, "label": "Positive" | "Negative" | "Neutral" },
     "finalScore": -1.0 to 1.0,
     "manipulation_warning": null or "string describing suspected unusual activity"
   },
-  "positiveFactors": ["observational upward factor 1", "observational upward factor 2", "observational upward factor 3"],
-  "negativeFactors": ["observational downward factor 1", "observational downward factor 2", "observational downward factor 3"]
+  "positiveFactors": ["detailed bullish factor with basis — e.g., RSI at 45 suggests room for upward movement as it remains in neutral-to-bullish zone", "factor 2", "factor 3"],
+  "negativeFactors": ["detailed bearish factor with basis — e.g., MACD histogram declining suggests momentum may be weakening based on last 5 sessions", "factor 2", "factor 3"]
 }
 
-IMPORTANT: All reasoning and factors MUST use uncertainty-safe language. Never state anything as certain. Always qualify with "may", "suggests", "based on current data", etc.`;
+IMPORTANT: All reasoning and factors MUST use uncertainty-safe language. Never state anything as certain. Always qualify with "may", "suggests", "based on current data", etc. Each factor MUST explain the basis — not just state a conclusion.`;
 
     const userPrompt = `Provide an observational analysis of ${pair} on ${timeframe} timeframe.
 Asset type: ${assetType}

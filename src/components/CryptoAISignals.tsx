@@ -1,11 +1,13 @@
-import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Shield, Target, AlertTriangle, Zap, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info } from 'lucide-react';
+import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Shield, Target, AlertTriangle, Zap, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info, ChevronDown, ChevronUp } from 'lucide-react';
 import { useAIAnalysis, type AIAnalysisResult, type SentimentData } from '@/hooks/useAIAnalysis';
 import { useCryptoData } from '@/hooks/useCryptoData';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
 import ConfidenceGauge from '@/components/ConfidenceGauge';
+import { generateTechnicalSummary, type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
+import type { OHLCV } from '@/lib/technicalIndicators';
 
 const COMPLIANCE_DISCLAIMER = "This analysis is generated for informational and educational purposes only. It does not constitute financial, investment, or trading advice. No price predictions or recommendations are being made. Users should conduct their own research or consult a registered financial advisor.";
 
@@ -28,31 +30,37 @@ const riskConfig = {
   high: { color: 'text-loss', label: 'High Volatility' },
 };
 
-function sentimentToPercent(s: number): number {
-  return Math.round(((s + 1) / 2) * 100);
-}
+const signalDot: Record<SignalType, string> = { Bullish: 'bg-gain', Bearish: 'bg-loss', Neutral: 'bg-warning' };
+const signalTextColor: Record<SignalType, string> = { Bullish: 'text-gain', Bearish: 'text-loss', Neutral: 'text-warning' };
 
-function sentimentLabel(pct: number): string {
-  if (pct >= 70) return 'Positive';
-  if (pct >= 55) return 'Slightly Positive';
-  if (pct >= 45) return 'Neutral';
-  if (pct >= 30) return 'Slightly Negative';
+const summaryConfig: Record<TechnicalSummaryResult['summary'], { color: string; bg: string; border: string; icon: typeof TrendingUp }> = {
+  'Strongly Bullish': { color: 'text-gain', bg: 'bg-gain/10', border: 'border-gain/30', icon: TrendingUp },
+  'Bullish': { color: 'text-gain', bg: 'bg-gain/5', border: 'border-gain/20', icon: TrendingUp },
+  'Neutral': { color: 'text-warning', bg: 'bg-warning/5', border: 'border-warning/20', icon: Minus },
+  'Bearish': { color: 'text-loss', bg: 'bg-loss/5', border: 'border-loss/20', icon: TrendingDown },
+  'Strongly Bearish': { color: 'text-loss', bg: 'bg-loss/10', border: 'border-loss/30', icon: TrendingDown },
+};
+
+function sentimentLabel(score: number): string {
+  if (score >= 0.4) return 'Positive';
+  if (score >= 0.1) return 'Slightly Positive';
+  if (score >= -0.1) return 'Neutral';
+  if (score >= -0.4) return 'Slightly Negative';
   return 'Negative';
 }
 
-function SentimentScore({ score, label }: { score: number | undefined | null; label: string }) {
-  const s = typeof score === 'number' ? score : 0;
-  const pct = sentimentToPercent(s);
-  const color = pct >= 55 ? 'text-gain' : pct <= 45 ? 'text-loss' : 'text-warning';
-  const bg = pct >= 55 ? 'bg-gain' : pct <= 45 ? 'bg-loss' : 'bg-warning';
+function SentimentBar({ score, label }: { score: number; label: string }) {
+  const color = score >= 0.1 ? 'text-gain' : score <= -0.1 ? 'text-loss' : 'text-warning';
+  const bg = score >= 0.1 ? 'bg-gain' : score <= -0.1 ? 'bg-loss' : 'bg-warning';
+  const width = Math.round(((score + 1) / 2) * 100);
   return (
     <div className="flex-1 space-y-0.5">
       <div className="flex justify-between text-[10px]">
         <span className="text-muted-foreground">{label}</span>
-        <span className={`font-mono font-semibold ${color}`}>{pct}% {sentimentLabel(pct)}</span>
+        <span className={`font-semibold ${color}`}>{sentimentLabel(score)}</span>
       </div>
       <div className="h-1 bg-secondary rounded-full overflow-hidden">
-        <div className={`h-full ${bg} rounded-full transition-all duration-500`} style={{ width: `${pct}%` }} />
+        <div className={`h-full ${bg} rounded-full transition-all duration-500`} style={{ width: `${width}%` }} />
       </div>
     </div>
   );
@@ -66,31 +74,29 @@ function SentimentPanel({ sentiment }: { sentiment: Partial<SentimentData> }) {
   return (
     <div className="p-2.5 rounded-md bg-secondary/30 border border-border space-y-2">
       <div className="flex items-center gap-1.5 mb-1">
-        <BarChart3 className="w-3 h-3 text-primary" />
-        <span className="text-[10px] font-semibold text-foreground">Sentiment Observation</span>
+        <Newspaper className="w-3 h-3 text-primary" />
+        <span className="text-[10px] font-semibold text-foreground">News & Sentiment Analysis</span>
       </div>
       <div className="space-y-1.5">
         <div className="flex items-center gap-1.5">
           <Newspaper className="w-3 h-3 text-muted-foreground flex-shrink-0" />
-          <SentimentScore score={news.score} label={`News — ${news.label}`} />
+          <SentimentBar score={news.score} label={`News — ${news.label}`} />
         </div>
         <div className="flex items-center gap-1.5">
           <Users className="w-3 h-3 text-muted-foreground flex-shrink-0" />
-          <SentimentScore score={social.score} label={`Social — ${social.label} (${social.buzz} buzz)`} />
+          <SentimentBar score={social.score} label={`Social — ${social.label} (${social.buzz} buzz)`} />
         </div>
         <div className="flex items-center gap-1.5">
           <BarChart3 className="w-3 h-3 text-muted-foreground flex-shrink-0" />
-          <SentimentScore score={technical.score} label={`Technical — ${technical.label}`} />
+          <SentimentBar score={technical.score} label={`Technical — ${technical.label}`} />
         </div>
       </div>
       <div className="pt-1.5 border-t border-border/50">
         <div className="flex justify-between text-[10px]">
           <span className="text-muted-foreground font-medium">Overall Sentiment</span>
-          {(() => {
-            const pct = sentimentToPercent(finalScore);
-            const color = pct >= 55 ? 'text-gain' : pct <= 45 ? 'text-loss' : 'text-warning';
-            return <span className={`font-mono font-bold ${color}`}>{pct}% {sentimentLabel(pct)}</span>;
-          })()}
+          <span className={`font-bold ${finalScore >= 0.1 ? 'text-gain' : finalScore <= -0.1 ? 'text-loss' : 'text-warning'}`}>
+            {sentimentLabel(finalScore)}
+          </span>
         </div>
       </div>
       {sentiment?.manipulation_warning && (
@@ -101,9 +107,9 @@ function SentimentPanel({ sentiment }: { sentiment: Partial<SentimentData> }) {
       )}
       {news.topHeadlines?.length > 0 && (
         <div className="space-y-0.5">
-          <span className="text-[9px] text-muted-foreground">Headlines</span>
+          <span className="text-[9px] text-muted-foreground font-semibold">Recent Headlines</span>
           {news.topHeadlines.slice(0, 3).map((h, i) => (
-            <div key={i} className="text-[9px] text-foreground/70 pl-2 border-l border-border">{h}</div>
+            <div key={i} className="text-[9px] text-foreground/70 pl-2 border-l-2 border-primary/30">{h}</div>
           ))}
         </div>
       )}
@@ -111,7 +117,69 @@ function SentimentPanel({ sentiment }: { sentiment: Partial<SentimentData> }) {
   );
 }
 
-function SignalCard({ result }: { result: AIAnalysisResult }) {
+function TechnicalSummaryEmbed({ candles }: { candles: OHLCV[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const result = useMemo(() => generateTechnicalSummary(candles), [candles]);
+
+  if (!result) return null;
+
+  const cfg = summaryConfig[result.summary];
+  const Icon = cfg.icon;
+  const total = result.counts.bullish + result.counts.bearish + result.counts.neutral;
+
+  return (
+    <div className="p-2.5 rounded-md border border-border bg-secondary/20 space-y-2">
+      <div className="flex items-center gap-1.5">
+        <BarChart3 className="w-3 h-3 text-primary" />
+        <span className="text-[10px] font-semibold text-foreground">Technical Indicator Summary</span>
+      </div>
+      <div className={`p-2 rounded-lg border ${cfg.border} ${cfg.bg} flex items-center justify-between`}>
+        <div className="flex items-center gap-1.5">
+          <Icon className={`w-4 h-4 ${cfg.color}`} />
+          <span className={`text-xs font-bold ${cfg.color}`}>{result.summary}</span>
+        </div>
+        <div className="flex items-center gap-2 text-[10px] font-mono">
+          <span className="text-gain">{result.counts.bullish} Bullish</span>
+          <span className="text-loss">{result.counts.bearish} Bearish</span>
+          <span className="text-warning">{result.counts.neutral} Neutral</span>
+        </div>
+      </div>
+      <div className="flex h-1.5 rounded-full overflow-hidden bg-secondary">
+        {result.counts.bullish > 0 && <div className="bg-gain" style={{ width: `${(result.counts.bullish / total) * 100}%` }} />}
+        {result.counts.neutral > 0 && <div className="bg-warning" style={{ width: `${(result.counts.neutral / total) * 100}%` }} />}
+        {result.counts.bearish > 0 && <div className="bg-loss" style={{ width: `${(result.counts.bearish / total) * 100}%` }} />}
+      </div>
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="flex items-center justify-between w-full px-2 py-1.5 rounded-md bg-secondary/40 hover:bg-secondary/60 transition-colors text-[10px] text-muted-foreground"
+      >
+        <span className="font-medium">Indicator Breakdown ({total} indicators)</span>
+        {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+      </button>
+      {expanded && (
+        <div className="space-y-1">
+          {result.indicators.map((ind, i) => (
+            <div key={i} className="flex items-start gap-2 px-2 py-1.5 rounded-md bg-secondary/20">
+              <div className={`w-1.5 h-1.5 rounded-full mt-1 flex-shrink-0 ${signalDot[ind.signal]}`} />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold text-foreground">{ind.name}</span>
+                  <div className="flex items-center gap-1.5">
+                    {ind.value !== undefined && <span className="text-[10px] font-mono text-muted-foreground">{ind.value}</span>}
+                    <span className={`text-[10px] font-semibold ${signalTextColor[ind.signal]}`}>{ind.signal}</span>
+                  </div>
+                </div>
+                <p className="text-[9px] text-muted-foreground leading-relaxed">{ind.reason}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SignalCard({ result, candles }: { result: AIAnalysisResult; candles: OHLCV[] }) {
   const ensemble = result.ensembleSignal;
   const ai = result.aiSignal;
   const rule = result.ruleBasedSignal;
@@ -129,42 +197,86 @@ function SignalCard({ result }: { result: AIAnalysisResult }) {
   const Icon = cfg.icon;
   const risk = riskConfig[ai.riskLevel as keyof typeof riskConfig] || riskConfig.medium;
 
+  const support = ai.stopLoss;
+  const resistance = ai.targetPrice;
+
   return (
     <div className="space-y-3">
-      {/* Indicator Agreement Level */}
+      {/* Indicator Agreement */}
       <ConfidenceGauge value={ensemble.confidence} label="Indicator Agreement (Non-Predictive)" size={110} />
 
-      {/* Disclaimer label */}
       <div className="flex items-center gap-1.5 text-[9px] text-muted-foreground">
         <Info className="w-3 h-3" />
         <span>Observational Analysis · Not Financial Advice</span>
       </div>
 
+      {/* Market Context */}
       <div className={`p-3 rounded-lg border ${cfg.border} ${cfg.bg}`}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <Icon className={`w-5 h-5 ${cfg.color}`} />
             <span className={`text-sm font-bold ${cfg.color}`}>{cfg.label}</span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className={`text-[10px] ${risk.color} font-medium`}>{risk.label}</span>
-            <span className={`text-xs font-mono font-bold ${cfg.color}`}>{Math.round(ensemble.confidence * 100)}%</span>
-          </div>
+          <span className={`text-[10px] ${risk.color} font-medium`}>{risk.label}</span>
         </div>
         <p className="text-[11px] text-muted-foreground leading-relaxed">{ensemble.reasoning}</p>
-        <div className="flex items-center gap-1 mt-1.5">
-          <Zap className="w-3 h-3 text-muted-foreground/60" />
-          <span className="text-[9px] text-muted-foreground/60 font-mono uppercase">{ensemble.method.replace(/_/g, ' ')}</span>
-        </div>
       </div>
 
+      {/* Technical Indicator Summary (embedded) */}
+      <TechnicalSummaryEmbed candles={candles} />
+
+      {/* News & Sentiment */}
       {result.sentiment && <SentimentPanel sentiment={result.sentiment} />}
 
+      {/* Support & Resistance with explanations */}
+      {(support || resistance) && (
+        <div className="p-2.5 rounded-md bg-primary/5 border border-primary/20 space-y-2">
+          <div className="flex items-center gap-1.5">
+            <Target className="w-3 h-3 text-primary" />
+            <span className="text-[10px] font-semibold text-foreground">Key Support & Resistance Levels</span>
+          </div>
+          {support && support > 0 && (
+            <div className="p-2 rounded bg-loss/5 border border-loss/15 space-y-0.5">
+              <div className="flex justify-between text-[10px]">
+                <span className="text-muted-foreground font-semibold">Support Level</span>
+                <span className="font-mono font-bold text-loss">₹{toINR(support)}</span>
+              </div>
+              <p className="text-[9px] text-muted-foreground leading-relaxed">
+                Based on recent price lows, EMA convergence zones, and Bollinger Band lower boundary. This level has historically acted as a demand zone.
+              </p>
+            </div>
+          )}
+          {resistance && resistance > 0 && (
+            <div className="p-2 rounded bg-gain/5 border border-gain/15 space-y-0.5">
+              <div className="flex justify-between text-[10px]">
+                <span className="text-muted-foreground font-semibold">Resistance Level</span>
+                <span className="font-mono font-bold text-gain">₹{toINR(resistance)}</span>
+              </div>
+              <p className="text-[9px] text-muted-foreground leading-relaxed">
+                Derived from recent swing highs, EMA resistance confluence, and Bollinger Band upper boundary. This level has historically acted as a supply zone.
+              </p>
+            </div>
+          )}
+          {result.priceRange && (
+            <div className="p-2 rounded bg-secondary/30 space-y-0.5">
+              <div className="flex justify-between text-[10px]">
+                <span className="text-muted-foreground">Observed Volatility Range</span>
+                <span className="font-mono text-foreground">₹{toINR(result.priceRange.low)} – ₹{toINR(result.priceRange.high)}</span>
+              </div>
+              <p className="text-[9px] text-muted-foreground leading-relaxed">
+                Range derived from ATR-based volatility and recent price action — not a prediction.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Bullish/Bearish Factors */}
       {(result.positiveFactors?.length > 0 || result.negativeFactors?.length > 0) && (
         <div className="space-y-1.5">
           {result.positiveFactors?.length > 0 && (
             <div>
-              <span className="text-[10px] text-gain block mb-0.5">⬆ Upward Factors (Observational)</span>
+              <span className="text-[10px] text-gain block mb-0.5 font-semibold">⬆ Bullish Factors (Observational)</span>
               {result.positiveFactors.slice(0, 3).map((f, i) => (
                 <div key={i} className="flex items-start gap-1.5 text-[10px] text-foreground/80">
                   <span className="text-gain mt-0.5">+</span><span>{f}</span>
@@ -174,7 +286,7 @@ function SignalCard({ result }: { result: AIAnalysisResult }) {
           )}
           {result.negativeFactors?.length > 0 && (
             <div>
-              <span className="text-[10px] text-loss block mb-0.5">⬇ Downward Factors (Observational)</span>
+              <span className="text-[10px] text-loss block mb-0.5 font-semibold">⬇ Bearish Factors (Observational)</span>
               {result.negativeFactors.slice(0, 3).map((f, i) => (
                 <div key={i} className="flex items-start gap-1.5 text-[10px] text-foreground/80">
                   <span className="text-loss mt-0.5">−</span><span>{f}</span>
@@ -185,64 +297,32 @@ function SignalCard({ result }: { result: AIAnalysisResult }) {
         </div>
       )}
 
-      {/* Key Levels & Indicator Timeframe */}
-      {(result.priceRange || result.timeHorizon) && (
-        <div className="p-2.5 rounded-md bg-primary/5 border border-primary/20 space-y-2">
-          {result.priceRange && (
-            <div>
-              <div className="flex items-center gap-1.5 mb-1">
-                <Target className="w-3 h-3 text-primary" />
-                <span className="text-[10px] font-semibold text-foreground">Key Levels to Watch</span>
-              </div>
-              <div className="flex justify-between text-[10px]">
-                <span className="text-muted-foreground">Observed Range</span>
-                <span className="font-mono text-foreground">₹{toINR(result.priceRange.low)} – ₹{toINR(result.priceRange.high)}</span>
-              </div>
-              <div className="flex justify-between text-[10px]">
-                <span className="text-muted-foreground">Volatility Range</span>
-                <span className={`font-mono ${result.priceRange.lowPct >= 0 ? 'text-gain' : 'text-loss'}`}>
-                  {result.priceRange.lowPct > 0 ? '+' : ''}{result.priceRange.lowPct.toFixed(1)}% to {result.priceRange.highPct > 0 ? '+' : ''}{result.priceRange.highPct.toFixed(1)}%
-                </span>
-              </div>
-            </div>
-          )}
-          {result.timeHorizon && (
-            <div>
-              <div className="flex items-center gap-1.5 mb-1">
-                <Clock className="w-3 h-3 text-primary" />
-                <span className="text-[10px] font-semibold text-foreground">Relevant Timeframe for Indicators</span>
-              </div>
-              <div className="flex justify-between text-[10px]">
-                <span className="text-muted-foreground">Observation Window</span>
-                <span className="font-mono text-foreground">{result.timeHorizon.label}</span>
-              </div>
-              {result.timeHorizon.catalyst && (
-                <div className="flex justify-between text-[10px] mt-0.5">
-                  <span className="text-muted-foreground">Notable Event</span>
-                  <span className="font-mono text-warning">{result.timeHorizon.catalyst}</span>
-                </div>
-              )}
-            </div>
-          )}
-          {result.volatilityCategory && (
+      {/* Observation Window */}
+      {result.timeHorizon && (
+        <div className="p-2 rounded-md bg-secondary/30 border border-border space-y-1">
+          <div className="flex items-center gap-1.5">
+            <Clock className="w-3 h-3 text-primary" />
+            <span className="text-[10px] font-semibold text-foreground">Relevant Timeframe for Indicators</span>
+          </div>
+          <div className="flex justify-between text-[10px]">
+            <span className="text-muted-foreground">Observation Window</span>
+            <span className="font-mono text-foreground">{result.timeHorizon.label}</span>
+          </div>
+          {result.timeHorizon.catalyst && (
             <div className="flex justify-between text-[10px]">
-              <div className="flex items-center gap-1">
-                <Activity className="w-3 h-3 text-muted-foreground" />
-                <span className="text-muted-foreground">Observed Volatility</span>
-              </div>
-              <span className={`font-mono font-medium capitalize ${
-                result.volatilityCategory === 'high' ? 'text-loss' : result.volatilityCategory === 'medium' ? 'text-warning' : 'text-gain'
-              }`}>{result.volatilityCategory}</span>
+              <span className="text-muted-foreground">Notable Event</span>
+              <span className="font-mono text-warning">{result.timeHorizon.catalyst}</span>
             </div>
           )}
         </div>
       )}
 
-      <div className="p-2.5 rounded-md bg-secondary/50 border border-border">
+      {/* Momentum */}
+      <div className="p-2 rounded-md bg-secondary/50 border border-border">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <Target className="w-3 h-3 text-primary" />
-            <span className="text-[10px] text-muted-foreground">Indicator Summary</span>
+            <Activity className="w-3 h-3 text-primary" />
+            <span className="text-[10px] text-muted-foreground">Current Momentum</span>
           </div>
           <span className={`text-[11px] font-mono font-semibold ${
             prediction.direction === 'up' ? 'text-gain' : prediction.direction === 'down' ? 'text-loss' : 'text-muted-foreground'
@@ -250,20 +330,9 @@ function SignalCard({ result }: { result: AIAnalysisResult }) {
             {prediction.direction === 'up' ? '↑ Upward Momentum' : prediction.direction === 'down' ? '↓ Downward Momentum' : '→ Consolidating'}
           </span>
         </div>
-        {ai.targetPrice && (
-          <div className="flex justify-between mt-1.5 text-[10px]">
-            <span className="text-muted-foreground">Resistance Zone</span>
-            <span className="font-mono text-gain">₹{toINR(ai.targetPrice)}</span>
-          </div>
-        )}
-        {ai.stopLoss && (
-          <div className="flex justify-between mt-0.5 text-[10px]">
-            <span className="text-muted-foreground">Support Zone</span>
-            <span className="font-mono text-loss">₹{toINR(ai.stopLoss)}</span>
-          </div>
-        )}
       </div>
 
+      {/* Raw Indicators */}
       <div className="grid grid-cols-2 gap-1.5">
         {[
           { label: 'RSI', value: rule.indicators.rsi?.toFixed(1), warn: rule.indicators.rsi > 70 || rule.indicators.rsi < 30 },
@@ -277,20 +346,6 @@ function SignalCard({ result }: { result: AIAnalysisResult }) {
           </div>
         ))}
       </div>
-
-      {(ensemble.factors || []).length > 0 && (
-        <div>
-          <span className="text-[10px] text-muted-foreground block mb-1">Key Observations</span>
-          <div className="space-y-0.5">
-            {ensemble.factors.slice(0, 4).map((f, i) => (
-              <div key={i} className="flex items-start gap-1.5 text-[10px] text-foreground/80">
-                <span className="text-muted-foreground/60 mt-0.5">•</span>
-                <span>{f}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Compliance Disclaimer */}
       <div className="pt-2 border-t border-border">
@@ -319,7 +374,7 @@ export default function CryptoAISignals() {
       <div className="px-4 py-2 bg-panel-header border-b border-border flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Brain className="w-3.5 h-3.5 text-primary" />
-          <h2 className="text-sm font-semibold text-foreground">Market Analysis</h2>
+          <h2 className="text-sm font-semibold text-foreground">AI Market Insight</h2>
           {analysis && <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-mono">READY</span>}
         </div>
         {analysis && (
@@ -343,7 +398,7 @@ export default function CryptoAISignals() {
             <span className="text-[10px] text-warning">{error}</span>
           </div>
         )}
-        {analysis && <SignalCard result={analysis} />}
+        {analysis && <SignalCard result={analysis} candles={candles} />}
         {!analysis && !loading && (
           <div className="flex flex-col items-center justify-center py-8 gap-3">
             <Shield className="w-10 h-10 text-muted-foreground/20" />

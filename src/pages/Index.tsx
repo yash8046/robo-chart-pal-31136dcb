@@ -8,7 +8,6 @@ import TradePanel from '@/components/TradePanel';
 import Positions from '@/components/Positions';
 import TradeHistory from '@/components/TradeHistory';
 import AISignals from '@/components/AISignals';
-import TechnicalSummaryPanel from '@/components/TechnicalSummaryPanel';
 import TopPerformers from '@/components/TopPerformers';
 import ExploreStocks from '@/components/ExploreStocks';
 import MarketRegionToggle from '@/components/MarketRegionToggle';
@@ -78,7 +77,6 @@ const Index = () => {
   }, []);
 
   const handleRefresh = useCallback(async () => {
-    // Refresh market movers + watchlist data
     const refreshExplore = (ExploreStocks as any).__refresh;
     await Promise.all([
       refreshExplore?.(),
@@ -95,7 +93,6 @@ const Index = () => {
             <div data-tour="portfolio"><PortfolioSummary /></div>
             <div data-tour="trade-panel"><TradePanel /></div>
             <div data-tour="ai-signals"><AISignals /></div>
-            <TechnicalSummaryPanel />
             <CollapsibleSection title="Positions" icon={Briefcase} count={positions.length} defaultOpen={false}>
               <Positions />
             </CollapsibleSection>
@@ -118,39 +115,21 @@ const Index = () => {
         </div>
         <PullToRefresh onRefresh={handleRefresh} className="flex-1">
           <div className="p-2.5 space-y-2.5 pb-36">
-            {/* Portfolio summary + Region toggle */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex-1" data-tour="portfolio"><PortfolioSummary /></div>
             </div>
-
-            {/* Region toggle row */}
             <div className="flex items-center justify-between">
               <span className="text-[10px] text-muted-foreground font-mono uppercase tracking-wider">Market</span>
               <MarketRegionToggle />
             </div>
-
-            {/* Market movers (dynamic gainers + losers) */}
             <ExploreStocks />
-
-            {/* Watchlist movers */}
             <TopPerformers />
-
-            {/* Chart */}
             <div className="h-[220px] rounded-xl overflow-hidden border border-border/30 shadow-lg shadow-black/10" data-tour="chart">
               <TradingChart minimal />
             </div>
-
-            {/* Simulate trade panel */}
             <div data-tour="trade-panel"><TradePanel /></div>
-
-            {/* AI Analysis */}
             <div data-tour="ai-signals"><AISignals /></div>
-            <TechnicalSummaryPanel />
-
-            {/* Watchlist */}
             <div data-tour="watchlist"><Watchlist /></div>
-
-            {/* Positions & History */}
             <CollapsibleSection title="Positions" icon={Briefcase} count={positions.length} defaultOpen={true}>
               <Positions />
             </CollapsibleSection>
@@ -164,26 +143,19 @@ const Index = () => {
     );
   }
 
-  // Desktop — premium layout
+  // Desktop
   return (
     <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
       <TopBar />
-
       <div className="flex-1 flex flex-col gap-2 p-2.5 overflow-hidden">
-        {/* Portfolio summary + region toggle */}
         <div className="flex items-center gap-3">
           <div className="flex-1" data-tour="portfolio"><PortfolioSummary /></div>
           <MarketRegionToggle />
         </div>
-
-        {/* Main content */}
         <div className="flex-1 flex gap-2.5 min-h-0">
-          {/* Left: Watchlist */}
           <div className="w-64 flex-shrink-0" data-tour="watchlist">
             <Watchlist />
           </div>
-
-          {/* Center: Chart + bottom panels */}
           <div className="flex-1 flex flex-col gap-2.5 min-w-0">
             <div className="flex-1 min-h-0 rounded-xl overflow-hidden border border-border/30 shadow-lg shadow-black/10" data-tour="chart">
               <TradingChart minimal />
@@ -197,17 +169,12 @@ const Index = () => {
               </div>
             </div>
           </div>
-
-          {/* Right: Trade + AI */}
           <div className="w-72 flex-shrink-0 flex flex-col gap-2.5 min-h-0 overflow-y-auto scrollbar-thin">
             <div className="flex-shrink-0" data-tour="trade-panel">
               <TradePanel />
             </div>
             <div className="flex-shrink-0" data-tour="ai-signals">
               <AISignals />
-            </div>
-            <div className="flex-shrink-0">
-              <TechnicalSummaryPanel />
             </div>
           </div>
         </div>

@@ -9,6 +9,7 @@ export default function ConfidenceGauge({ value, label = 'Indicator Agreement', 
   const strokeColor = pct >= 70 ? 'hsl(var(--gain))' : pct >= 50 ? 'hsl(var(--warning))' : 'hsl(var(--loss))';
   const textColor = pct >= 70 ? 'text-gain' : pct >= 50 ? 'text-warning' : 'text-loss';
   const bgColor = pct >= 70 ? 'bg-gain/10' : pct >= 50 ? 'bg-warning/10' : 'bg-loss/10';
+  const strengthLabel = pct >= 70 ? 'STRONG' : pct >= 50 ? 'MODERATE' : 'WEAK';
 
   const cx = size / 2;
   const cy = size / 2 + 4;
@@ -63,11 +64,8 @@ export default function ConfidenceGauge({ value, label = 'Indicator Agreement', 
         })}
         <line x1={cx} y1={cy} x2={needleTip.x} y2={needleTip.y} stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" className="transition-all duration-700" />
         <circle cx={cx} cy={cy} r={2.5} fill={strokeColor} className="transition-all duration-700" />
-        <text x={cx} y={cy - 6} textAnchor="middle" className="fill-foreground" style={{ fontSize: size * 0.18, fontFamily: 'monospace', fontWeight: 700 }}>
-          {pct}%
-        </text>
-        <text x={cx} y={cy + 6} textAnchor="middle" className="fill-muted-foreground" style={{ fontSize: size * 0.08 }}>
-          {pct >= 70 ? 'STRONG' : pct >= 50 ? 'MODERATE' : 'WEAK'}
+        <text x={cx} y={cy - 2} textAnchor="middle" className="fill-foreground" style={{ fontSize: size * 0.14, fontFamily: 'monospace', fontWeight: 700 }}>
+          {strengthLabel}
         </text>
       </svg>
     </div>
