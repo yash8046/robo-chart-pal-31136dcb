@@ -8,6 +8,7 @@ import TradePanel from '@/components/TradePanel';
 import Positions from '@/components/Positions';
 import TradeHistory from '@/components/TradeHistory';
 import AISignals from '@/components/AISignals';
+import TechnicalSummaryPanel from '@/components/TechnicalSummaryPanel';
 import TopPerformers from '@/components/TopPerformers';
 import ExploreStocks from '@/components/ExploreStocks';
 import MarketRegionToggle from '@/components/MarketRegionToggle';
