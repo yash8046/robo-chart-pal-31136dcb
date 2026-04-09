@@ -209,7 +209,6 @@ const Index = () => {
             <div className="flex-shrink-0">
               <TechnicalSummaryPanel />
             </div>
-            </div>
           </div>
         </div>
       </div>
