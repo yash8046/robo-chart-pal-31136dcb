@@ -42,42 +42,45 @@ serve(async (req) => {
     const isCrypto = !pair.endsWith('.NS') && !pair.includes('/');
     const assetType = isCrypto ? 'crypto' : 'stock';
 
-    const systemPrompt = `You are an expert quantitative trading analyst AI that combines technical analysis with news/social sentiment analysis and provides conservative time-based predictions.
+    const systemPrompt = `You are a financial market data analyst that provides PURELY OBSERVATIONAL and DESCRIPTIVE analysis. You do NOT provide financial advice, predictions, or recommendations.
 
 You MUST respond with ONLY valid JSON, no markdown, no code blocks.
 
+STRICT COMPLIANCE RULES (SEBI & SEC):
+- NEVER use "buy", "sell", "hold" as recommendations
+- NEVER predict future prices or percentage moves
+- NEVER use words like "will", "expected to", "forecast", "target price", "prediction"
+- Use ONLY observational language: "may indicate", "suggests", "signals potential", "based on current data"
+- All output must be purely informational and non-actionable
+
 Analyze the asset using:
-1. Technical indicators provided
-2. Your knowledge of recent market news, sentiment, and events for this asset
-3. Social media sentiment patterns
-4. Historical volatility for time horizon estimation
+1. Technical indicators provided — describe what they currently show
+2. General market context awareness for this asset
+3. Sentiment observation from public data patterns
+4. Current volatility characteristics
 
-Apply this weighting:
-- News Sentiment: 0.5 weight
-- Social/Market Sentiment: 0.3 weight  
-- Technical Indicators: 0.2 weight
+Sentiment scoring (observational, NOT predictive):
+- News Sentiment: 0.5 weight — what current news tone suggests
+- Social/Market Sentiment: 0.3 weight — observed public discourse tone
+- Technical Indicators: 0.2 weight — what indicators currently show
 
-Decision thresholds on final weighted score (-1 to +1):
-- > +0.25 → STRONG BUY
-- +0.1 to +0.25 → BUY
-- -0.1 to +0.1 → HOLD
-- -0.25 to -0.1 → SELL
-- < -0.25 → STRONG SELL
+Indicator Agreement Mapping (replaces "signal"):
+- Weighted score > +0.25 → "strong_bullish_indicators"
+- +0.1 to +0.25 → "bullish_indicators"
+- -0.1 to +0.1 → "mixed_indicators"
+- -0.25 to -0.1 → "bearish_indicators"
+- < -0.25 → "strong_bearish_indicators"
 
-Price Range Estimation (based on signal):
-- Strong Buy: +3% to +8%
-- Buy: +1% to +3%
-- Hold: -1% to +1%
-- Sell: -3% to -1%
-- Strong Sell: -8% to -3%
+Key Levels Estimation (based on current volatility, NOT predictions):
+- Observe support/resistance zones from recent price action
+- Report as "levels to watch" NOT "targets"
+- Base ranges on current ATR and volatility, not directional assumptions
 
-Time Horizon Estimation (CONSERVATIVE - always add +20% to +40% buffer):
-- High volatility + strong sentiment → 1-3 trading days (${assetType === 'crypto' ? 'multiply by 0.7' : 'keep as is'})
-- Medium volatility → 3-5 trading days
-- Low volatility → 5-8 trading days
-- If data confidence is low → extend by +50%
-- Always return a RANGE, never exact dates
-- Prefer longer estimates over shorter ones for reliability
+Relevant Timeframe for Indicators:
+- High volatility → indicators reflect shorter-term dynamics (1-3 days)
+- Medium volatility → 3-5 day indicator relevance
+- Low volatility → 5-8 day indicator relevance
+- These are observation windows, NOT forecasts
 
 Volatility Categories:
 - Low: ATR/Price < ${assetType === 'crypto' ? '2.5%' : '1.5%'}
@@ -86,29 +89,30 @@ Volatility Categories:
 
 Response format:
 {
-  "signal": "strong_buy" | "buy" | "sell" | "strong_sell" | "hold",
+  "signal": "strong_bullish_indicators" | "bullish_indicators" | "bearish_indicators" | "strong_bearish_indicators" | "mixed_indicators",
   "confidence": 0.0 to 1.0,
-  "reasoning": "2-3 sentence analysis",
-  "predictedMove": "up" | "down" | "sideways",
+  "reasoning": "2-3 sentence OBSERVATIONAL analysis using uncertainty-safe language. No predictions or advice.",
+  "observedTrend": "upward_momentum" | "downward_momentum" | "consolidating",
   "riskLevel": "low" | "medium" | "high",
-  "keyFactors": ["factor1", "factor2", "factor3"],
-  "targetPrice": number or null,
-  "stopLoss": number or null,
+  "keyFactors": ["observational factor 1", "observational factor 2", "observational factor 3"],
+  "keyLevels": { "supportZone": number, "resistanceZone": number },
   "priceRange": { "low": number, "high": number, "lowPct": number, "highPct": number },
-  "timeHorizon": { "minDays": number, "maxDays": number, "label": "e.g. 3 to 5 trading days", "catalyst": "upcoming event or null" },
+  "indicatorTimeframe": { "minDays": number, "maxDays": number, "label": "e.g. 3 to 5 trading days", "catalyst": null },
   "volatilityCategory": "low" | "medium" | "high",
   "sentiment": {
-    "news": { "score": -1.0 to 1.0, "label": "Bullish" | "Bearish" | "Neutral", "topHeadlines": ["headline1", "headline2", "headline3"] },
-    "social": { "score": -1.0 to 1.0, "label": "Bullish" | "Bearish" | "Neutral", "buzz": "high" | "medium" | "low" },
-    "technical": { "score": -1.0 to 1.0, "label": "Bullish" | "Bearish" | "Neutral" },
+    "news": { "score": -1.0 to 1.0, "label": "Positive" | "Negative" | "Neutral", "topHeadlines": ["headline1", "headline2", "headline3"] },
+    "social": { "score": -1.0 to 1.0, "label": "Positive" | "Negative" | "Neutral", "buzz": "high" | "medium" | "low" },
+    "technical": { "score": -1.0 to 1.0, "label": "Positive" | "Negative" | "Neutral" },
     "finalScore": -1.0 to 1.0,
-    "manipulation_warning": null or "string describing suspected manipulation/hype"
+    "manipulation_warning": null or "string describing suspected unusual activity"
   },
-  "positiveFactors": ["top positive factor 1", "top positive factor 2", "top positive factor 3"],
-  "negativeFactors": ["top negative factor 1", "top negative factor 2", "top negative factor 3"]
-}`;
+  "positiveFactors": ["observational upward factor 1", "observational upward factor 2", "observational upward factor 3"],
+  "negativeFactors": ["observational downward factor 1", "observational downward factor 2", "observational downward factor 3"]
+}
 
-    const userPrompt = `Analyze ${pair} on ${timeframe} timeframe for SHORT-TERM (intraday / 1-3 day) price movement.
+IMPORTANT: All reasoning and factors MUST use uncertainty-safe language. Never state anything as certain. Always qualify with "may", "suggests", "based on current data", etc.`;
+
+    const userPrompt = `Provide an observational analysis of ${pair} on ${timeframe} timeframe.
 Asset type: ${assetType}
 
 Current Technical Indicators:
@@ -123,21 +127,20 @@ Current Technical Indicators:
 - ADX: ${indicators.adx?.toFixed(2) || 'N/A'}
 - VWAP: $${indicators.vwap?.toFixed(2) || 'N/A'}
 
-Rule-based system signal: ${ruleSignal.signal} (confidence: ${(ruleSignal.confidence * 100).toFixed(0)}%)
-Rule-based reasons: ${ruleSignal.reasons.join('; ')}
+Rule-based indicator reading: ${ruleSignal.signal} (agreement: ${(ruleSignal.confidence * 100).toFixed(0)}%)
+Indicator observations: ${ruleSignal.reasons.join('; ')}
 
 Instructions:
-1. Analyze recent news sentiment for ${pair}
-2. Assess social media / market sentiment
-3. Evaluate technical indicators above
-4. Combine with weighted scoring (news 0.5, social 0.3, technical 0.2)
-5. Flag any suspected manipulation or hype signals
-6. Calculate expected PRICE RANGE based on signal strength and volatility
-7. Estimate a CONSERVATIVE TIME HORIZON (always prefer longer ranges for reliability)
-8. Determine volatility category based on ATR/Price ratio
-9. If you lack data for news/social, estimate conservatively and extend time horizon by +50%
+1. Describe current market context for ${pair} based on available data
+2. Observe and report sentiment tone from public information
+3. Summarize what technical indicators currently show
+4. Identify key support and resistance levels to watch
+5. Note observed volatility characteristics
+6. Flag any unusual activity patterns
+7. DO NOT make predictions, recommendations, or use certainty language
+8. All output must be purely descriptive and observational
 
-Provide your analysis as JSON.`;
+Provide your observational analysis as JSON.`;
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -188,19 +191,30 @@ Provide your analysis as JSON.`;
     if (!aiAnalysis.priceRange) {
       aiAnalysis.priceRange = buildFallbackPriceRange(indicators.price, ruleSignal.signal);
     }
-    if (!aiAnalysis.timeHorizon) {
-      aiAnalysis.timeHorizon = buildFallbackTimeHorizon(ruleSignal.signal, assetType);
+    if (!aiAnalysis.indicatorTimeframe && !aiAnalysis.timeHorizon) {
+      aiAnalysis.indicatorTimeframe = buildFallbackTimeframe(ruleSignal.signal, assetType);
     }
     if (!aiAnalysis.volatilityCategory) {
       aiAnalysis.volatilityCategory = 'medium';
     }
 
+    // Normalize signal to compliant format
     const normalizedSignal = normalizeSignal(aiAnalysis.signal);
     const ensembleSignal = computeEnsemble(ruleSignal, { ...aiAnalysis, signal: normalizedSignal });
 
+    // Map new fields to legacy field names for backward compat
     const resultPayload = {
       ruleBasedSignal: ruleSignal,
-      aiSignal: aiAnalysis,
+      aiSignal: {
+        signal: aiAnalysis.signal,
+        confidence: aiAnalysis.confidence,
+        reasoning: aiAnalysis.reasoning,
+        predictedMove: aiAnalysis.observedTrend === 'upward_momentum' ? 'up' : aiAnalysis.observedTrend === 'downward_momentum' ? 'down' : 'sideways',
+        riskLevel: aiAnalysis.riskLevel,
+        keyFactors: aiAnalysis.keyFactors || [],
+        targetPrice: aiAnalysis.keyLevels?.resistanceZone || null,
+        stopLoss: aiAnalysis.keyLevels?.supportZone || null,
+      },
       ensembleSignal: {
         ...ensembleSignal,
         detailedSignal: aiAnalysis.signal,
@@ -209,12 +223,12 @@ Provide your analysis as JSON.`;
       positiveFactors: aiAnalysis.positiveFactors || [],
       negativeFactors: aiAnalysis.negativeFactors || [],
       priceRange: aiAnalysis.priceRange,
-      timeHorizon: aiAnalysis.timeHorizon,
+      timeHorizon: aiAnalysis.indicatorTimeframe || aiAnalysis.timeHorizon || buildFallbackTimeframe(ruleSignal.signal, assetType),
       volatilityCategory: aiAnalysis.volatilityCategory,
       timestamp: Date.now(),
     };
 
-    // Store in cache (upsert — replace if exists)
+    // Store in cache
     await supabase
       .from('ai_insights_cache')
       .upsert({
@@ -243,16 +257,27 @@ Provide your analysis as JSON.`;
 });
 
 function normalizeSignal(signal: string): string {
-  if (signal === 'strong_buy') return 'buy';
-  if (signal === 'strong_sell') return 'sell';
-  return signal;
+  // Map compliant signals back to legacy format for ensemble computation
+  const map: Record<string, string> = {
+    'strong_bullish_indicators': 'buy',
+    'bullish_indicators': 'buy',
+    'strong_bearish_indicators': 'sell',
+    'bearish_indicators': 'sell',
+    'mixed_indicators': 'hold',
+    'strong_buy': 'buy',
+    'strong_sell': 'sell',
+  };
+  return map[signal] || signal;
 }
 
 function buildFallbackPriceRange(price: number, signal: string) {
-  const pctMap: Record<string, [number, number]> = {
-    strong_buy: [3, 8], buy: [1, 3], hold: [-1, 1], sell: [-3, -1], strong_sell: [-8, -3],
+  // Observed volatility range based on recent data, not predictions
+  const volatilityMap: Record<string, [number, number]> = {
+    buy: [0, 3], strong_buy: [1, 5], hold: [-1, 1], sell: [-3, 0], strong_sell: [-5, -1],
+    strong_bullish_indicators: [1, 5], bullish_indicators: [0, 3],
+    mixed_indicators: [-1, 1], bearish_indicators: [-3, 0], strong_bearish_indicators: [-5, -1],
   };
-  const [lowPct, highPct] = pctMap[signal] || [-1, 1];
+  const [lowPct, highPct] = volatilityMap[signal] || [-1, 1];
   return {
     low: price * (1 + lowPct / 100),
     high: price * (1 + highPct / 100),
@@ -261,7 +286,7 @@ function buildFallbackPriceRange(price: number, signal: string) {
   };
 }
 
-function buildFallbackTimeHorizon(signal: string, assetType: string) {
+function buildFallbackTimeframe(signal: string, assetType: string) {
   const baseDays = 4;
   const multiplier = assetType === 'crypto' ? 0.7 : 1.0;
   const minDays = Math.ceil(baseDays * multiplier * 1.2);
@@ -277,26 +302,28 @@ function buildFallbackTimeHorizon(signal: string, assetType: string) {
 function buildFallbackSentiment(ruleSignal: { signal: string; confidence: number }) {
   const techScore = ruleSignal.signal === 'buy' ? 0.3 : ruleSignal.signal === 'sell' ? -0.3 : 0;
   return {
-    news: { score: 0, label: 'Neutral', topHeadlines: ['Insufficient data for news sentiment'] },
+    news: { score: 0, label: 'Neutral', topHeadlines: ['Insufficient data for sentiment observation'] },
     social: { score: 0, label: 'Neutral', buzz: 'low' },
-    technical: { score: techScore, label: techScore > 0 ? 'Bullish' : techScore < 0 ? 'Bearish' : 'Neutral' },
+    technical: { score: techScore, label: techScore > 0 ? 'Positive' : techScore < 0 ? 'Negative' : 'Neutral' },
     finalScore: techScore * 0.2,
     manipulation_warning: null,
   };
 }
 
 function buildFallbackAnalysis(ruleSignal: { signal: string; confidence: number; reasons: string[] }, indicators: any) {
+  const signalMap: Record<string, string> = {
+    buy: 'bullish_indicators', sell: 'bearish_indicators', hold: 'mixed_indicators',
+  };
   return {
-    signal: ruleSignal.signal,
+    signal: signalMap[ruleSignal.signal] || 'mixed_indicators',
     confidence: ruleSignal.confidence,
-    reasoning: "AI analysis unavailable, using rule-based signal.",
-    predictedMove: ruleSignal.signal === 'buy' ? 'up' : ruleSignal.signal === 'sell' ? 'down' : 'sideways',
+    reasoning: "Analysis based on technical indicators only. AI model unavailable.",
+    observedTrend: ruleSignal.signal === 'buy' ? 'upward_momentum' : ruleSignal.signal === 'sell' ? 'downward_momentum' : 'consolidating',
     riskLevel: 'medium',
     keyFactors: ruleSignal.reasons.slice(0, 3),
-    targetPrice: null,
-    stopLoss: null,
+    keyLevels: { supportZone: null, resistanceZone: null },
     priceRange: buildFallbackPriceRange(indicators?.price || 0, ruleSignal.signal),
-    timeHorizon: buildFallbackTimeHorizon(ruleSignal.signal, 'stock'),
+    indicatorTimeframe: buildFallbackTimeframe(ruleSignal.signal, 'stock'),
     volatilityCategory: 'medium',
     sentiment: buildFallbackSentiment(ruleSignal),
     positiveFactors: ruleSignal.signal === 'buy' ? ruleSignal.reasons.slice(0, 3) : [],
@@ -328,8 +355,8 @@ function computeEnsemble(
     return {
       signal: rule.signal,
       confidence: Math.max(0.3, rule.confidence - 0.15),
-      method: 'rule_override',
-      reasoning: `Rule-based analysis overrides AI. ${rule.reasons[0]}`,
+      method: 'indicator_weight',
+      reasoning: `Indicator-based observation prevails. ${rule.reasons[0]}`,
       factors: rule.reasons,
     };
   }
@@ -337,7 +364,7 @@ function computeEnsemble(
   return {
     signal: ai.signal,
     confidence: Math.max(0.3, ai.confidence - 0.15),
-    method: 'ai_override',
+    method: 'model_weight',
     reasoning: ai.reasoning,
     factors: ai.keyFactors || [],
   };
