@@ -99,7 +99,7 @@ export default function ExploreStocks() {
         <div className="flex items-center justify-between px-3.5 py-2 border-b border-border/30">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-3.5 h-3.5 text-gain" />
-            <span className="text-[11px] font-bold text-foreground tracking-wide uppercase">Market Movers ↑</span>
+            <span className="text-[11px] font-bold text-foreground tracking-wide uppercase">Top Gainers</span>
           </div>
           <span className="text-[9px] text-muted-foreground font-mono">Live · {exchangeLabel}</span>
         </div>
@@ -114,7 +114,7 @@ export default function ExploreStocks() {
           <div className="flex items-center justify-between px-3.5 py-2 border-b border-border/30">
             <div className="flex items-center gap-2">
               <TrendingDown className="w-3.5 h-3.5 text-loss" />
-              <span className="text-[11px] font-bold text-foreground tracking-wide uppercase">Market Movers ↓</span>
+              <span className="text-[11px] font-bold text-foreground tracking-wide uppercase">Top Losers</span>
             </div>
             <span className="text-[9px] text-muted-foreground font-mono">Live · {exchangeLabel}</span>
           </div>
