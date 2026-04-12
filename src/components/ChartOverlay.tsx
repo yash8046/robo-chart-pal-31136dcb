@@ -1630,7 +1630,8 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     e.preventDefault();
     e.stopPropagation();
 
-    const coord = fromPixel(e.clientX, e.clientY);
+    // Use unclamped so drawings can start/end beyond candle data boundaries
+    const coord = fromPixelUnclamped(e.clientX, e.clientY);
     if (!coord) return;
 
     if (mode === 'eraser') {
@@ -1703,7 +1704,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       crosshairPos.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
     }
 
-    const moveCoord = fromPixel(e.clientX, e.clientY);
+    const moveCoord = fromPixelUnclamped(e.clientX, e.clientY);
     if (moveCoord) lastKnownCoord.current = moveCoord;
 
     if (!isDrawing.current) {
@@ -1721,7 +1722,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       scheduleRender(); return;
     }
     if (freeDrawModesInput.includes(mode)) {
-      const coord = fromPixel(e.clientX, e.clientY);
+      const coord = fromPixelUnclamped(e.clientX, e.clientY);
       if (coord) {
         const snapped = snapToOHLC(coord.time, coord.price);
         penCoords.current.push({ time: snapped.time, price: snapped.price });
@@ -1729,7 +1730,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       scheduleRender(); return;
     }
     if (magnetMode && twoPointModes.includes(mode)) {
-      const coord = fromPixel(e.clientX, e.clientY);
+      const coord = fromPixelUnclamped(e.clientX, e.clientY);
       if (coord) {
         const snapped = snapToOHLC(coord.time, coord.price);
         const snappedPx = toPixel(snapped.time as any, snapped.price);
@@ -1782,7 +1783,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     if (!isDrawing.current || !startCoord.current) return;
     isDrawing.current = false;
 
-    let coord = fromPixel(e.clientX, e.clientY);
+    let coord = fromPixelUnclamped(e.clientX, e.clientY);
     if (!coord && lastKnownCoord.current) coord = lastKnownCoord.current;
     if (!coord) {
       startCoord.current = null; currentPixel.current = null;
