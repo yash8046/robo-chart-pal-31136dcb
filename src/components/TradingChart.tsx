@@ -421,6 +421,33 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         showPatterns={showPatterns}
         onTogglePatterns={() => setShowPatterns(p => !p)}
       />
+      {/* Pinned tool shortcuts */}
+      {pinnedTools.length > 0 && (
+        <>
+          <div className="w-px h-5 bg-border/40 flex-shrink-0" />
+          {pinnedTools.map(mode => {
+            const toolsMap = allToolsMap();
+            const tool = toolsMap.get(mode);
+            if (!tool) return null;
+            const ToolIcon = tool.icon;
+            return (
+              <button
+                key={mode}
+                onClick={() => setDrawingMode(drawingMode === mode ? 'none' : mode as any)}
+                onContextMenu={(e) => { e.preventDefault(); togglePin(mode); }}
+                className={`p-1.5 rounded transition-colors min-h-[30px] active:scale-95 flex-shrink-0 ${
+                  drawingMode === mode
+                    ? 'bg-primary/20 text-primary border border-primary/20'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-accent/30'
+                }`}
+                title={`${tool.label} (long-press to unpin)`}
+              >
+                <ToolIcon className="w-3.5 h-3.5" />
+              </button>
+            );
+          })}
+        </>
+      )}
       <div className="w-px h-5 bg-border/40 flex-shrink-0" />
       <button
         onClick={() => setIndicatorModalOpen(true)}
