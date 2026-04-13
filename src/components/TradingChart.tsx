@@ -5,15 +5,16 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { calculateSMA } from '@/lib/mockData';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcVWAP, calcSMA as calcSMALib } from '@/lib/technicalIndicators';
-import ChartDrawingTools from '@/components/ChartDrawingTools';
+import ChartDrawingTools, { categories as toolCategories } from '@/components/ChartDrawingTools';
 import ChartOverlay from '@/components/ChartOverlay';
 import PriceAlertPanel from '@/components/PriceAlertPanel';
 import IndicatorManagerModal from '@/components/IndicatorManagerModal';
 import { useChartDrawings } from '@/hooks/useChartDrawings';
 import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { usePriceAlerts } from '@/hooks/usePriceAlerts';
+import { usePinnedTools } from '@/hooks/usePinnedTools';
 import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
-import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone } from 'lucide-react';
+import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone, Pin } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
 
@@ -46,6 +47,18 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [magnetMode, setMagnetMode] = useState(false);
+  const { pinnedTools, togglePin, isPinned } = usePinnedTools();
+
+  // Build a flat lookup of all tools for pinned rendering
+  const allToolsMap = useCallback(() => {
+    const map = new Map<string, { icon: any; label: string }>();
+    for (const cat of toolCategories) {
+      for (const tool of cat.tools) {
+        map.set(tool.mode, { icon: tool.icon, label: tool.label });
+      }
+    }
+    return map;
+  }, []);
 
   const exitLandscape = async () => {
     try {
@@ -407,7 +420,36 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         canRedo={canRedo}
         showPatterns={showPatterns}
         onTogglePatterns={() => setShowPatterns(p => !p)}
+        onPinTool={togglePin}
+        isPinned={isPinned}
       />
+      {/* Pinned tool shortcuts */}
+      {pinnedTools.length > 0 && (
+        <>
+          <div className="w-px h-5 bg-border/40 flex-shrink-0" />
+          {pinnedTools.map(mode => {
+            const toolsMap = allToolsMap();
+            const tool = toolsMap.get(mode);
+            if (!tool) return null;
+            const ToolIcon = tool.icon;
+            return (
+              <button
+                key={mode}
+                onClick={() => setDrawingMode(drawingMode === mode ? 'none' : mode as any)}
+                onContextMenu={(e) => { e.preventDefault(); togglePin(mode); }}
+                className={`p-1.5 rounded transition-colors min-h-[30px] active:scale-95 flex-shrink-0 ${
+                  drawingMode === mode
+                    ? 'bg-primary/20 text-primary border border-primary/20'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-accent/30'
+                }`}
+                title={`${tool.label} (long-press to unpin)`}
+              >
+                <ToolIcon className="w-3.5 h-3.5" />
+              </button>
+            );
+          })}
+        </>
+      )}
       <div className="w-px h-5 bg-border/40 flex-shrink-0" />
       <button
         onClick={() => setIndicatorModalOpen(true)}

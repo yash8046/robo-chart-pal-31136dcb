@@ -1456,9 +1456,20 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
         }
         dragRef.current = null;
         setIsDraggingState(false);
+        crosshairPos.current = null;
         chart.applyOptions({ handleScroll: true, handleScale: true });
+        stableRef.current.scheduleRender();
       }
       pendingDragRef.current = null;
+    };
+
+    const cleanupDragState = () => {
+      dragRef.current = null;
+      pendingDragRef.current = null;
+      setIsDraggingState(false);
+      crosshairPos.current = null;
+      // Always restore chart interaction
+      try { chart.applyOptions({ handleScroll: true, handleScale: true }); } catch {}
     };
 
     const onDown = (e: PointerEvent) => {
@@ -1477,8 +1488,9 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
         return;
       }
 
-      const { fromPixel: fp, findNearestDrawing: fnd } = stableRef.current;
-      const coord = fp(e.clientX, e.clientY);
+      // Use unclamped to allow selection near chart edges
+      const { fromPixelUnclamped: fpu, findNearestDrawing: fnd } = stableRef.current;
+      const coord = fpu(e.clientX, e.clientY);
       if (!coord) { setSelectedDrawingId(null); pendingDragRef.current = null; return; }
 
       const id = fnd(coord.x, coord.y);
@@ -1605,27 +1617,34 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       if (dragRef.current) {
         const { onCommitDragUndo: commit } = stableRef.current;
         if (commit) commit(dragRef.current.snapshot);
-        dragRef.current = null;
-        setIsDraggingState(false);
-        crosshairPos.current = null;
-        chart.applyOptions({ handleScroll: true, handleScale: true });
+        cleanupDragState();
         stableRef.current.scheduleRender();
+        return;
       }
 
+      pendingDragRef.current = null;
+    };
+
+    const onCancel = (e: PointerEvent) => {
+      activePointers.current.delete(e.pointerId);
+      if (dragRef.current) {
+        cancelDrag();
+      }
       pendingDragRef.current = null;
     };
 
     document.addEventListener('pointerdown', onDown, true);
     document.addEventListener('pointermove', onMove);
     document.addEventListener('pointerup', onUp);
-    document.addEventListener('pointercancel', onUp);
+    document.addEventListener('pointercancel', onCancel);
 
     return () => {
       document.removeEventListener('pointerdown', onDown, true);
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerup', onUp);
-      document.removeEventListener('pointercancel', onUp);
-      chart.applyOptions({ handleScroll: true, handleScale: true });
+      document.removeEventListener('pointercancel', onCancel);
+      // Always restore chart interaction on cleanup
+      try { chart.applyOptions({ handleScroll: true, handleScale: true }); } catch {}
     };
   }, [chart, series, drawingModeRef]);
 
