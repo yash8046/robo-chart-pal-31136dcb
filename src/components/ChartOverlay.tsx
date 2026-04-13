@@ -1506,7 +1506,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
         return;
       }
 
-      const { fromPixel: fp, toPixelUnclamped: tpu, drawings: dr, onUpdateDrawing: update, renderImmediate: ri } = stableRef.current;
+      const { fromPixelUnclamped: fpu, toPixelUnclamped: tpu, drawings: dr, onUpdateDrawing: update, renderImmediate: ri } = stableRef.current;
 
       // Pending → active drag (threshold check)
       const pending = pendingDragRef.current;
