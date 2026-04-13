@@ -927,6 +927,7 @@ export default function BacktestPage() {
   );
 
   return (
+    <>
     <div className="flex flex-col h-[100dvh] overflow-hidden">
       <div className="flex-shrink-0">
         <TopBar />
