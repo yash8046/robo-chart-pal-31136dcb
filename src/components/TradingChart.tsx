@@ -420,6 +420,8 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         canRedo={canRedo}
         showPatterns={showPatterns}
         onTogglePatterns={() => setShowPatterns(p => !p)}
+        onPinTool={togglePin}
+        isPinned={isPinned}
       />
       {/* Pinned tool shortcuts */}
       {pinnedTools.length > 0 && (
