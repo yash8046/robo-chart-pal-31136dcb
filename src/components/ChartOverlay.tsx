@@ -1436,7 +1436,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
   // Keep stableRef updated with latest values for document listeners
   useEffect(() => {
     stableRef.current = {
-      fromPixel, findNearestDrawing, toPixelUnclamped, drawings,
+      fromPixel, fromPixelUnclamped, findNearestDrawing, toPixelUnclamped, drawings,
       onUpdateDrawing, onCommitDragUndo, scheduleRender, renderImmediate,
     };
   });
