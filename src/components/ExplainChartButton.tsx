@@ -1,0 +1,133 @@
+import { useState } from 'react';
+import { MessageCircle, RefreshCw, X, BookOpen, Info } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { useCredits } from '@/hooks/useCredits';
+import { useRewardedAd } from '@/hooks/useRewardedAd';
+import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerDescription,
+} from '@/components/ui/drawer';
+import { toast } from 'sonner';
+
+interface Props {
+  symbol: string;
+  mode: 'stocks' | 'crypto';
+  indicators?: { rsi?: number; macd?: number };
+}
+
+export default function ExplainChartButton({ symbol, mode, indicators }: Props) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [explanation, setExplanation] = useState<string | null>(null);
+  const { credits, deductCredits } = useCredits();
+  const { gateWithAd } = useRewardedAd('Explain Chart');
+
+  const handleExplain = async () => {
+    if (credits < 1) {
+      toast.error('Not enough credits. Earn or purchase credits first.');
+      return;
+    }
+
+    setLoading(true);
+    setExplanation(null);
+    setOpen(true);
+
+    try {
+      const { data, error } = await supabase.functions.invoke('explain-chart', {
+        body: { symbol, mode, indicators },
+      });
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      setExplanation(data.explanation);
+      await deductCredits(1, `Explain chart: ${symbol}`);
+    } catch (err: any) {
+      console.error('Explain chart error:', err);
+      toast.error('Failed to explain chart. Please try again.');
+      setExplanation(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => gateWithAd(handleExplain)}
+        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-primary/10 border border-primary/20 hover:bg-primary/20 transition-colors text-primary text-[10px] font-semibold"
+        title="AI explains this chart in plain English"
+      >
+        <MessageCircle className="w-3.5 h-3.5" />
+        <span>Explain Chart</span>
+      </button>
+
+      <Drawer open={open} onOpenChange={setOpen}>
+        <DrawerContent className="max-h-[85dvh]">
+          <DrawerHeader className="text-left pb-2">
+            <DrawerTitle className="text-sm flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-primary" />
+              Chart Explanation — {symbol}
+            </DrawerTitle>
+            <DrawerDescription className="text-[10px]">
+              AI-powered plain-English analysis
+            </DrawerDescription>
+          </DrawerHeader>
+
+          <div className="px-4 pb-6 overflow-y-auto">
+            {loading && (
+              <div className="flex flex-col items-center justify-center py-10 gap-3">
+                <RefreshCw className="w-6 h-6 text-primary animate-spin" />
+                <span className="text-xs text-muted-foreground">Analyzing chart patterns...</span>
+                <span className="text-[10px] text-muted-foreground/60">This may take a few seconds</span>
+              </div>
+            )}
+
+            {explanation && !loading && (
+              <div className="space-y-3">
+                {explanation.split('\n\n').map((paragraph, i) => {
+                  // Check if it's a heading-like line
+                  if (paragraph.startsWith('**') || paragraph.startsWith('##')) {
+                    const clean = paragraph.replace(/[*#]/g, '').trim();
+                    return (
+                      <div key={i} className="pt-1">
+                        <h3 className="text-[11px] font-bold text-foreground">{clean}</h3>
+                      </div>
+                    );
+                  }
+                  return (
+                    <p key={i} className="text-[11px] text-foreground/80 leading-relaxed">
+                      {paragraph}
+                    </p>
+                  );
+                })}
+
+                <div className="flex items-start gap-1.5 pt-3 border-t border-border">
+                  <Info className="w-3 h-3 text-muted-foreground/40 mt-0.5 flex-shrink-0" />
+                  <p className="text-[8px] text-muted-foreground/50 leading-relaxed">
+                    This is an AI-generated explanation for educational purposes only. It does not constitute investment advice.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {!explanation && !loading && (
+              <div className="flex flex-col items-center justify-center py-10 gap-2">
+                <span className="text-xs text-muted-foreground">Something went wrong</span>
+                <button
+                  onClick={handleExplain}
+                  className="text-[10px] text-primary underline"
+                >
+                  Try again
+                </button>
+              </div>
+            )}
+          </div>
+        </DrawerContent>
+      </Drawer>
+    </>
+  );
+}

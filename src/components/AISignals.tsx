@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Target, AlertTriangle, Zap, Shield, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info, ChevronDown, ChevronUp } from 'lucide-react';
+import InfoButton from '@/components/InfoButton';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useStockAIAnalysis } from '@/hooks/useStockAIAnalysis';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
@@ -261,7 +262,8 @@ function TechnicalSummarySection({ symbol, timeframe, marketRegion }: { symbol: 
               <div className={`w-1.5 h-1.5 rounded-full mt-1 flex-shrink-0 ${signalDot[ind.signal]}`} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-semibold text-foreground">{ind.name}</span>
+                    <span className="text-[10px] font-semibold text-foreground">{ind.name}</span>
+                    <InfoButton term={ind.name} size={10} />
                   <div className="flex items-center gap-1.5">
                     {ind.value !== undefined && <span className="text-[10px] font-mono text-muted-foreground">{ind.value}</span>}
                     <span className={`text-[10px] font-semibold ${signalText[ind.signal]}`}>{ind.signal}</span>

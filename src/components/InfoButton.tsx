@@ -1,0 +1,111 @@
+import { useState, useEffect } from 'react';
+import { Info, X, AlertTriangle, Target, BookOpen } from 'lucide-react';
+import { getTermEducation, recordTermTap, shouldShowHint } from '@/lib/tradingEducation';
+import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerDescription,
+} from '@/components/ui/drawer';
+
+interface InfoButtonProps {
+  term: string;
+  size?: number;
+  className?: string;
+}
+
+export default function InfoButton({ term, size = 12, className = '' }: InfoButtonProps) {
+  const [open, setOpen] = useState(false);
+  const [showHint, setShowHint] = useState(false);
+  const education = getTermEducation(term);
+
+  useEffect(() => {
+    if (shouldShowHint(term)) {
+      const timer = setTimeout(() => setShowHint(true), 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [term]);
+
+  if (!education) return null;
+
+  const handleOpen = () => {
+    recordTermTap(term);
+    setShowHint(false);
+    setOpen(true);
+  };
+
+  return (
+    <>
+      <div className={`relative inline-flex ${className}`}>
+        <button
+          onClick={handleOpen}
+          className="p-0.5 rounded-full hover:bg-accent/50 transition-colors text-muted-foreground hover:text-primary"
+          title={`Learn about ${education.term}`}
+        >
+          <Info style={{ width: size, height: size }} />
+        </button>
+        {showHint && (
+          <div className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-1 rounded bg-primary text-primary-foreground text-[8px] font-medium shadow-lg z-50 animate-in fade-in-0 slide-in-from-bottom-2">
+            Tap ⓘ to learn
+            <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-primary" />
+          </div>
+        )}
+      </div>
+
+      <Drawer open={open} onOpenChange={setOpen}>
+        <DrawerContent className="max-h-[80dvh]">
+          <DrawerHeader className="text-left pb-2">
+            <DrawerTitle className="text-sm flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-primary" />
+              {education.term}
+            </DrawerTitle>
+            <DrawerDescription className="text-[10px]">
+              Quick reference guide
+            </DrawerDescription>
+          </DrawerHeader>
+
+          <div className="px-4 pb-6 space-y-3 overflow-y-auto">
+            {/* Definition */}
+            <div className="p-2.5 rounded-lg bg-primary/5 border border-primary/20">
+              <div className="flex items-center gap-1.5 mb-1">
+                <span className="text-[10px] font-semibold text-primary">📌 Definition</span>
+              </div>
+              <p className="text-[11px] text-foreground leading-relaxed">{education.definition}</p>
+            </div>
+
+            {/* Why it matters */}
+            <div className="p-2.5 rounded-lg bg-gain/5 border border-gain/20">
+              <div className="flex items-center gap-1.5 mb-1">
+                <span className="text-[10px] font-semibold text-gain">📊 Why It Matters</span>
+              </div>
+              <p className="text-[11px] text-foreground leading-relaxed">{education.whyItMatters}</p>
+            </div>
+
+            {/* Common mistake */}
+            <div className="p-2.5 rounded-lg bg-loss/5 border border-loss/20">
+              <div className="flex items-center gap-1.5 mb-1">
+                <AlertTriangle className="w-3 h-3 text-loss" />
+                <span className="text-[10px] font-semibold text-loss">Common Mistake</span>
+              </div>
+              <p className="text-[11px] text-foreground leading-relaxed">{education.commonMistake}</p>
+            </div>
+
+            {/* Pro tip */}
+            <div className="p-2.5 rounded-lg bg-warning/5 border border-warning/20">
+              <div className="flex items-center gap-1.5 mb-1">
+                <Target className="w-3 h-3 text-warning" />
+                <span className="text-[10px] font-semibold text-warning">🎯 Pro Tip</span>
+              </div>
+              <p className="text-[11px] text-foreground leading-relaxed">{education.proTip}</p>
+            </div>
+
+            <p className="text-[8px] text-muted-foreground/50 text-center pt-1">
+              For educational purposes only. Not financial advice.
+            </p>
+          </div>
+        </DrawerContent>
+      </Drawer>
+    </>
+  );
+}
