@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { MessageCircle, RefreshCw, X, BookOpen, Info } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { useCredits } from '@/hooks/useCredits';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
 import {
@@ -23,15 +22,9 @@ export default function ExplainChartButton({ symbol, mode, indicators }: Props) 
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [explanation, setExplanation] = useState<string | null>(null);
-  const { credits, deductCredits } = useCredits();
   const { gateWithAd, credits, showLowCreditsPopup, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('Explain Chart', 1);
 
   const handleExplain = async () => {
-    if (credits < 1) {
-      toast.error('Not enough credits. Earn or purchase credits first.');
-      return;
-    }
-
     setLoading(true);
     setExplanation(null);
     setOpen(true);
@@ -45,7 +38,6 @@ export default function ExplainChartButton({ symbol, mode, indicators }: Props) 
       if (data?.error) throw new Error(data.error);
 
       setExplanation(data.explanation);
-      await deductCredits(1, `Explain chart: ${symbol}`);
     } catch (err: any) {
       console.error('Explain chart error:', err);
       toast.error('Failed to explain chart. Please try again.');
