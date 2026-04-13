@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
+import LowCreditsPopup from '@/components/LowCreditsPopup';
 import { createChart, LineSeries, type IChartApi } from 'lightweight-charts';
 import TopBar from '@/components/TopBar';
 import { fetchKlines } from '@/lib/binanceApi';
@@ -1356,5 +1357,8 @@ export default function BacktestPage() {
         </div>
       )}
     </div>
+    <LowCreditsPopup open={showPresetPopup} onClose={dismissPresetPopup} onWatchAd={handlePresetAd} credits={presetCredits} needed={presetCost} />
+    <LowCreditsPopup open={showCustomPopup} onClose={dismissCustomPopup} onWatchAd={handleCustomAd} credits={customCredits} needed={customCost} />
+    </>
   );
 }
