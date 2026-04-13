@@ -5,6 +5,7 @@ import CryptoChart from '@/components/CryptoChart';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { ChevronDown, Search } from 'lucide-react';
+import ExplainChartButton from '@/components/ExplainChartButton';
 
 type ChartMode = 'stocks' | 'crypto';
 
@@ -38,9 +39,9 @@ export default function ChartsPage() {
 
   return (
     <div className="flex flex-col h-[100dvh] overflow-hidden bg-background pb-[60px]" style={{ overscrollBehavior: 'contain' }}>
-      {/* SYMBOL HEADER — Only symbol dropdown, no profile, no toggle */}
+      {/* SYMBOL HEADER */}
       <div
-        className="h-11 flex-shrink-0 flex items-center bg-card border-b border-border/40 px-2 z-20"
+        className="h-11 flex-shrink-0 flex items-center justify-between bg-card border-b border-border/40 px-2 z-20"
       >
         <div className="relative flex items-center h-full">
           <button
@@ -130,6 +131,10 @@ export default function ChartsPage() {
             </div>
           )}
         </div>
+        <ExplainChartButton
+          symbol={mode === 'stocks' ? selectedSymbol : selectedPair}
+          mode={mode}
+        />
       </div>
 
       {/* Chart area */}
