@@ -315,22 +315,34 @@ export default function ChartDrawingTools({
               {isOpen && (
                 <div className="ml-3 border-l border-border/50 pl-1">
                   {cat.tools.map((tool) => (
-                    <button
-                      key={tool.mode}
-                      onClick={() => {
-                        onModeChange(tool.mode);
-                        setExpanded(false);
-                        setOpenCategory(null);
-                      }}
-                      className={`flex items-center gap-2.5 px-3 py-1.5 rounded text-[11px] font-mono transition-colors w-full text-left active:scale-[0.98] ${
-                        activeMode === tool.mode
-                          ? 'bg-primary/20 text-primary font-semibold'
-                          : 'text-muted-foreground hover:text-foreground hover:bg-accent'
-                      }`}
-                    >
-                      <tool.icon className="w-3.5 h-3.5 flex-shrink-0" />
-                      <span>{tool.label}</span>
-                    </button>
+                    <div key={tool.mode} className="flex items-center">
+                      <button
+                        onClick={() => {
+                          onModeChange(tool.mode);
+                          setExpanded(false);
+                          setOpenCategory(null);
+                        }}
+                        className={`flex-1 flex items-center gap-2.5 px-3 py-1.5 rounded text-[11px] font-mono transition-colors text-left active:scale-[0.98] ${
+                          activeMode === tool.mode
+                            ? 'bg-primary/20 text-primary font-semibold'
+                            : 'text-muted-foreground hover:text-foreground hover:bg-accent'
+                        }`}
+                      >
+                        <tool.icon className="w-3.5 h-3.5 flex-shrink-0" />
+                        <span>{tool.label}</span>
+                      </button>
+                      {onPinTool && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onPinTool(tool.mode); }}
+                          className={`p-1 rounded transition-colors flex-shrink-0 ${
+                            isPinned?.(tool.mode) ? 'text-primary' : 'text-muted-foreground/30 hover:text-muted-foreground'
+                          }`}
+                          title={isPinned?.(tool.mode) ? 'Unpin from toolbar' : 'Pin to toolbar'}
+                        >
+                          <Pin className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
                   ))}
                 </div>
               )}
