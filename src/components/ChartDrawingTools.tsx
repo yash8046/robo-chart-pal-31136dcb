@@ -6,7 +6,7 @@ import {
   Ruler, Target, Lock, Unlock, Eye, EyeOff, Undo2, Redo2, Magnet, Flag, MessageSquare,
   MoveHorizontal, MoveVertical, ArrowRight, Hash, Columns, Waves, PenTool, Highlighter,
   Eraser, Tag, Crosshair, CornerRightDown, Spline, RotateCcw, StickyNote, Compass,
-  ScatterChart, Shield, MapPin, Slash, ChevronsUp
+  ScatterChart, Shield, MapPin, Slash, ChevronsUp, Pin
 } from 'lucide-react';
 
 export type DrawingMode =
@@ -184,6 +184,8 @@ interface ChartDrawingToolsProps {
   canRedo?: boolean;
   showPatterns?: boolean;
   onTogglePatterns?: () => void;
+  onPinTool?: (mode: DrawingMode) => void;
+  isPinned?: (mode: DrawingMode) => boolean;
 }
 
 export default function ChartDrawingTools({
@@ -197,6 +199,8 @@ export default function ChartDrawingTools({
   canRedo = false,
   showPatterns,
   onTogglePatterns,
+  onPinTool,
+  isPinned,
 }: ChartDrawingToolsProps) {
   const [expanded, setExpanded] = useState(false);
   const [openCategory, setOpenCategory] = useState<string | null>(null);
