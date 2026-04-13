@@ -428,6 +428,13 @@ export default function CryptoAISignals() {
           </div>
         )}
       </div>
+      <LowCreditsPopup
+        open={showLowCreditsPopup}
+        onClose={dismissPopup}
+        onWatchAd={handleWatchAd}
+        credits={credits}
+        needed={creditCost}
+      />
     </div>
   );
 }

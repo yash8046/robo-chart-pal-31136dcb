@@ -3,6 +3,7 @@ import { MessageCircle, RefreshCw, X, BookOpen, Info } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useCredits } from '@/hooks/useCredits';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
+import LowCreditsPopup from '@/components/LowCreditsPopup';
 import {
   Drawer,
   DrawerContent,
@@ -23,7 +24,7 @@ export default function ExplainChartButton({ symbol, mode, indicators }: Props) 
   const [loading, setLoading] = useState(false);
   const [explanation, setExplanation] = useState<string | null>(null);
   const { credits, deductCredits } = useCredits();
-  const { gateWithAd } = useRewardedAd('Explain Chart');
+  const { gateWithAd, credits, showLowCreditsPopup, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('Explain Chart', 1);
 
   const handleExplain = async () => {
     if (credits < 1) {
