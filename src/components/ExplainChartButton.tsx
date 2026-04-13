@@ -44,7 +44,7 @@ export default function ExplainChartButton({ symbol, mode, indicators }: Props) 
       if (data?.error) throw new Error(data.error);
 
       setExplanation(data.explanation);
-      await deductCredits(1, 'explain_chart', `Explain chart: ${symbol}`);
+      await deductCredits(1, `Explain chart: ${symbol}`);
     } catch (err: any) {
       console.error('Explain chart error:', err);
       toast.error('Failed to explain chart. Please try again.');
