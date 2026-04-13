@@ -47,6 +47,18 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [magnetMode, setMagnetMode] = useState(false);
+  const { pinnedTools, togglePin, isPinned } = usePinnedTools();
+
+  // Build a flat lookup of all tools for pinned rendering
+  const allToolsMap = useCallback(() => {
+    const map = new Map<string, { icon: any; label: string }>();
+    for (const cat of toolCategories) {
+      for (const tool of cat.tools) {
+        map.set(tool.mode, { icon: tool.icon, label: tool.label });
+      }
+    }
+    return map;
+  }, []);
 
   const exitLandscape = async () => {
     try {
