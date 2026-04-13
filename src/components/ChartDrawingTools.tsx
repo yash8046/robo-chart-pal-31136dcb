@@ -61,7 +61,7 @@ interface ToolCategory {
   tools: ToolDef[];
 }
 
-const categories: ToolCategory[] = [
+export const categories: ToolCategory[] = [
   {
     name: 'Lines',
     icon: TrendingUp,
