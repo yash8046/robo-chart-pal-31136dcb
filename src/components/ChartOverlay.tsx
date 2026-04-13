@@ -1515,7 +1515,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
         const dy = e.clientY - pending.py;
         if (dx * dx + dy * dy < DRAG_THRESHOLD * DRAG_THRESHOLD) return;
 
-        const coord = fp(e.clientX, e.clientY);
+        const coord = fpu(e.clientX, e.clientY);
         if (!coord) { pendingDragRef.current = null; return; }
 
         const drawing = dr.find((d: DrawingLine) => d.id === pending.id);
@@ -1569,7 +1569,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
 
       // Active drag — pure time/price delta
       if (dragRef.current && update) {
-        const coord = fp(e.clientX, e.clientY);
+        const coord = fpu(e.clientX, e.clientY);
         if (!coord) return;
         const g = dragRef.current;
 
