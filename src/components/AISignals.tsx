@@ -467,6 +467,13 @@ export default function AISignals() {
           </div>
         )}
       </div>
+      <LowCreditsPopup
+        open={showLowCreditsPopup}
+        onClose={dismissPopup}
+        onWatchAd={handleWatchAd}
+        credits={credits}
+        needed={creditCost}
+      />
     </div>
   );
 }

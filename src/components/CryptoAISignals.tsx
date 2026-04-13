@@ -1,5 +1,6 @@
 import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Shield, Target, AlertTriangle, Zap, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info, ChevronDown, ChevronUp } from 'lucide-react';
 import InfoButton from '@/components/InfoButton';
+import LowCreditsPopup from '@/components/LowCreditsPopup';
 import { useAIAnalysis, type AIAnalysisResult, type SentimentData } from '@/hooks/useAIAnalysis';
 import { useCryptoData } from '@/hooks/useCryptoData';
 import { useCryptoStore } from '@/stores/cryptoStore';
@@ -363,7 +364,7 @@ export default function CryptoAISignals() {
   const { selectedPair, selectedInterval } = useCryptoStore();
   const { candles } = useCryptoData(selectedPair, selectedInterval);
   const { analysis, loading, error, analyze } = useAIAnalysis();
-  const { gateWithAd } = useRewardedAd('AI Insight');
+  const { gateWithAd, credits, showLowCreditsPopup, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
 
   const handlePredict = () => {
     if (candles.length >= 50) {
