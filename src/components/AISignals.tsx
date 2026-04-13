@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Target, AlertTriangle, Zap, Shield, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info, ChevronDown, ChevronUp } from 'lucide-react';
 import InfoButton from '@/components/InfoButton';
+import LowCreditsPopup from '@/components/LowCreditsPopup';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useStockAIAnalysis } from '@/hooks/useStockAIAnalysis';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
@@ -304,7 +305,7 @@ export default function AISignals() {
   const { selectedSymbol, selectedTimeframe, marketRegion } = useTradingStore();
   const currencySymbol = marketRegion === 'US' ? '$' : '₹';
   const { result, loading, error, refresh } = useStockAIAnalysis(selectedSymbol, selectedTimeframe, marketRegion);
-  const { gateWithAd } = useRewardedAd('AI Insight');
+  const { gateWithAd, credits, showLowCreditsPopup, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
 
   const detailedKey = result?.detailedSignal || result?.signal || 'hold';
   const cfg = signalConfig[detailedKey as keyof typeof signalConfig] || signalConfig[result?.signal as keyof typeof signalConfig] || signalConfig.hold;
@@ -466,6 +467,13 @@ export default function AISignals() {
           </div>
         )}
       </div>
+      <LowCreditsPopup
+        open={showLowCreditsPopup}
+        onClose={dismissPopup}
+        onWatchAd={handleWatchAd}
+        credits={credits}
+        needed={creditCost}
+      />
     </div>
   );
 }

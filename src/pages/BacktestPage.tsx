@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
+import LowCreditsPopup from '@/components/LowCreditsPopup';
 import { createChart, LineSeries, type IChartApi } from 'lightweight-charts';
 import TopBar from '@/components/TopBar';
 import { fetchKlines } from '@/lib/binanceApi';
@@ -385,8 +386,8 @@ function IndicatorBadge({ config, onRemove }: { config: IndicatorConfig; onRemov
 // ============ Main Page ============
 
 export default function BacktestPage() {
-  const { gateWithAd: gatePresetBacktest } = useRewardedAd('Preset Backtest', 1);
-  const { gateWithAd: gateCustomBacktest } = useRewardedAd('Custom Backtest', 2);
+  const { gateWithAd: gatePresetBacktest, showLowCreditsPopup: showPresetPopup, handleWatchAd: handlePresetAd, dismissPopup: dismissPresetPopup, credits: presetCredits, creditCost: presetCost } = useRewardedAd('Preset Backtest', 1);
+  const { gateWithAd: gateCustomBacktest, showLowCreditsPopup: showCustomPopup, handleWatchAd: handleCustomAd, dismissPopup: dismissCustomPopup, credits: customCredits, creditCost: customCost } = useRewardedAd('Custom Backtest', 2);
   const isMobile = useIsMobile();
   const [mode, setMode] = useState<'preset' | 'custom'>('preset');
 
@@ -926,6 +927,7 @@ export default function BacktestPage() {
   );
 
   return (
+    <>
     <div className="flex flex-col h-[100dvh] overflow-hidden">
       <div className="flex-shrink-0">
         <TopBar />
@@ -1356,5 +1358,8 @@ export default function BacktestPage() {
         </div>
       )}
     </div>
+    <LowCreditsPopup open={showPresetPopup} onClose={dismissPresetPopup} onWatchAd={handlePresetAd} credits={presetCredits} needed={presetCost} />
+    <LowCreditsPopup open={showCustomPopup} onClose={dismissCustomPopup} onWatchAd={handleCustomAd} credits={customCredits} needed={customCost} />
+    </>
   );
 }
