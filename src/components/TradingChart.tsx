@@ -111,7 +111,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
           horzLine: { color: 'rgba(38, 198, 218, 0.4)', labelBackgroundColor: '#1a2332' },
         },
         rightPriceScale: { borderColor: 'rgba(42, 56, 89, 0.5)' },
-        timeScale: { borderColor: 'rgba(42, 56, 89, 0.5)', timeVisible: true },
+        timeScale: { borderColor: 'rgba(42, 56, 89, 0.5)', timeVisible: true, rightOffset: 10 },
         localization: { priceFormatter: (p: number) => (marketRegion === 'US' ? '$' : '₹') + p.toFixed(2) },
       });
 

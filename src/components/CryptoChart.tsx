@@ -116,7 +116,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         },
         crosshair: { mode: 0 },
         rightPriceScale: { borderColor: 'hsl(222, 30%, 18%)' },
-        timeScale: { borderColor: 'hsl(222, 30%, 18%)', timeVisible: true, secondsVisible: false },
+        timeScale: { borderColor: 'hsl(222, 30%, 18%)', timeVisible: true, secondsVisible: false, rightOffset: 10 },
       });
 
       const candleSeries = chart.addSeries(CandlestickSeries, {

@@ -74,14 +74,17 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     if (y === null) return null;
     const xCoord = chart.timeScale().timeToCoordinate(time);
     if (xCoord !== null) return { x: xCoord as number, y: y as number };
-    // Extrapolate x for off-screen times
+    // Use logicalToCoordinate for points stored as logical indices (beyond data range)
+    const logicalPos = time as unknown as number;
+    const xFromLogical = chart.timeScale().logicalToCoordinate(logicalPos as any);
+    if (xFromLogical !== null) return { x: xFromLogical as number, y: y as number };
+    // Final fallback: manual extrapolation
     const vr = chart.timeScale().getVisibleLogicalRange();
     if (vr) {
       const canvas = canvasRef.current;
       if (!canvas) return null;
       const w = canvas.getBoundingClientRect().width;
       const barsPerPx = (vr.to - vr.from) / w;
-      const logicalPos = time as unknown as number;
       const xApprox = (logicalPos - vr.from) / barsPerPx;
       return { x: xApprox, y: y as number };
     }
@@ -110,18 +113,22 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     // Price axis is continuous, always works
     const price = series.coordinateToPrice(y);
     if (price === null) return null;
-    // Time axis: try direct, fallback to linear extrapolation
+    // Time axis: try direct first
     let time = chart.timeScale().coordinateToTime(x);
     if (time === null) {
-      const vr = chart.timeScale().getVisibleLogicalRange();
-      if (vr) {
-        const w = rect.width;
-        const visFrom = vr.from;
-        const visTo = vr.to;
-        const barsPerPx = (visTo - visFrom) / w;
-        const logicalIdx = visFrom + x * barsPerPx;
-        // Use logical index as time approximation (works for uniform time series)
-        time = logicalIdx as unknown as Time;
+      // Use chart's own coordinateToLogical which handles empty space beyond data
+      const logical = chart.timeScale().coordinateToLogical(x as any);
+      if (logical !== null) {
+        time = logical as unknown as Time;
+      } else {
+        // Final fallback: manual extrapolation
+        const vr = chart.timeScale().getVisibleLogicalRange();
+        if (vr) {
+          const w = rect.width;
+          const barsPerPx = (vr.to - vr.from) / w;
+          const logicalIdx = vr.from + x * barsPerPx;
+          time = logicalIdx as unknown as Time;
+        }
       }
     }
     if (time === null) return null;
@@ -1429,7 +1436,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
   // Keep stableRef updated with latest values for document listeners
   useEffect(() => {
     stableRef.current = {
-      fromPixel, findNearestDrawing, toPixelUnclamped, drawings,
+      fromPixel, fromPixelUnclamped, findNearestDrawing, toPixelUnclamped, drawings,
       onUpdateDrawing, onCommitDragUndo, scheduleRender, renderImmediate,
     };
   });
@@ -1499,7 +1506,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
         return;
       }
 
-      const { fromPixel: fp, toPixelUnclamped: tpu, drawings: dr, onUpdateDrawing: update, renderImmediate: ri } = stableRef.current;
+      const { fromPixelUnclamped: fpu, toPixelUnclamped: tpu, drawings: dr, onUpdateDrawing: update, renderImmediate: ri } = stableRef.current;
 
       // Pending → active drag (threshold check)
       const pending = pendingDragRef.current;
@@ -1508,7 +1515,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
         const dy = e.clientY - pending.py;
         if (dx * dx + dy * dy < DRAG_THRESHOLD * DRAG_THRESHOLD) return;
 
-        const coord = fp(e.clientX, e.clientY);
+        const coord = fpu(e.clientX, e.clientY);
         if (!coord) { pendingDragRef.current = null; return; }
 
         const drawing = dr.find((d: DrawingLine) => d.id === pending.id);
@@ -1562,7 +1569,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
 
       // Active drag — pure time/price delta
       if (dragRef.current && update) {
-        const coord = fp(e.clientX, e.clientY);
+        const coord = fpu(e.clientX, e.clientY);
         if (!coord) return;
         const g = dragRef.current;
 
