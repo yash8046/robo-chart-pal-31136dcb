@@ -24,7 +24,7 @@ import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/
 import { Capacitor } from '@capacitor/core';
 import { useIsMobile } from '@/hooks/use-mobile';
 
-interface StockOption { symbol: string; name: string; }
+interface StockOption { symbol: string; name: string; yahoo_symbol: string; }
 
 interface StrategyPreset {
   id: string;
@@ -449,10 +449,10 @@ export default function BacktestPage() {
     (async () => {
       const { data } = await supabase
         .from('watchlist_stocks')
-        .select('symbol, name')
+        .select('symbol, name, yahoo_symbol')
         .eq('is_active', true)
         .order('symbol');
-      if (data) setStockOptions(data);
+      if (data) setStockOptions(data as StockOption[]);
     })();
   }, [mode, assetType, strategy.market]);
 
