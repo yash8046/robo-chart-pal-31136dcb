@@ -5,7 +5,7 @@ import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { createChart, LineSeries, type IChartApi } from 'lightweight-charts';
 import TopBar from '@/components/TopBar';
 import { fetchKlines } from '@/lib/binanceApi';
-import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { fetchYahooFinanceData, clearYahooCache } from '@/lib/yahooFinance';
 import { type OHLCV, type BacktestResult, type BacktestConfig, runBacktest } from '@/lib/technicalIndicators';
 import { CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { supabase } from '@/integrations/supabase/client';
@@ -18,7 +18,7 @@ import {
 import {
   BarChart3, TrendingUp, TrendingDown, AlertTriangle, Play, Settings,
   ChevronDown, ChevronRight, Info, Search, X, Plus, Save, Trash2,
-  Maximize2, Minimize2, Download, Layers, Target, Film, Copy,
+  Maximize2, Minimize2, Download, Layers, Target, Film, Copy, RefreshCw, Wifi,
 } from 'lucide-react';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { Capacitor } from '@capacitor/core';
