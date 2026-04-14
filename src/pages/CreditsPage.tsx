@@ -104,7 +104,7 @@ export default function CreditsPage() {
 
         {/* Upgrade CTA */}
         {plan === 'starter' && (
-          <Link to="/pricing" className="block mb-4 p-3 rounded-xl bg-gradient-to-r from-primary/15 to-purple-500/15 border border-primary/20 hover:border-primary/40 transition-colors">
+          <Link to="/pricing" className="block mb-4 p-3 rounded-xl bg-gradient-to-r from-primary/15 to-accent border border-primary/20 hover:border-primary/40 transition-colors">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-primary" />
