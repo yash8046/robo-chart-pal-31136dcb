@@ -12,7 +12,7 @@ serve(async (req) => {
   }
 
   try {
-    const { symbol, interval, range, region } = await req.json();
+    const { symbol, interval, range, region, symbolIsYahoo } = await req.json();
 
     if (!symbol) {
       return new Response(JSON.stringify({ error: "symbol is required" }), {
@@ -21,15 +21,16 @@ serve(async (req) => {
       });
     }
 
-    // Yahoo Finance v8 chart API
-    // Map special index symbols
     const INDEX_MAP: Record<string, string> = {
       'NIFTY 50': '^NSEI',
       'SENSEX': '^BSESN',
       'BANKNIFTY': '^NSEBANK',
     };
-    // For US region, use symbol directly; for IN region, append .NS
-    const yahooSymbol = INDEX_MAP[symbol] || (symbol.includes(".") || symbol.startsWith("^") ? symbol : (region === 'US' ? symbol : `${symbol}.NS`));
+
+    const yahooSymbol = symbolIsYahoo
+      ? symbol
+      : INDEX_MAP[symbol] || (symbol.includes(".") || symbol.startsWith("^") ? symbol : (region === 'US' ? symbol : `${symbol}.NS`));
+
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=${interval || "1d"}&range=${range || "6mo"}&includePrePost=false`;
 
     const response = await fetch(url, {
