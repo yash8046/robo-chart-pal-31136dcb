@@ -513,19 +513,24 @@ export default function BacktestPage() {
     setPresetResult(null);
     try {
       let candles: OHLCV[];
+      const fetchStart = Date.now();
       if (assetType === 'crypto') {
         const raw = await fetchKlines(presetSymbol, presetInterval, 1000);
         candles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
         const tf = presetInterval === '1h' ? '1H' : presetInterval === '4h' ? '4H' : presetInterval === '1d' ? '1D' : presetInterval === '1w' ? '1W' : '1D';
-        const data = await fetchYahooFinanceData(presetSymbol, tf, true);
+        const data = await fetchYahooFinanceData(presetSymbol, tf, true, undefined, true);
         candles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       }
+      console.log(`[Backtest] Fetched ${candles.length} candles for ${presetSymbol}/${presetInterval} in ${Date.now() - fetchStart}ms`);
+      setPresetCandleCount(candles.length);
+      setPresetDataTimestamp(Date.now());
       if (candles.length < 80) {
         setPresetError(`Only ${candles.length} candles available. Need ≥80. Try a longer interval.`);
         setPresetRunning(false);
         return;
       }
+      console.log(`[Backtest] Running preset strategy: ${selectedPreset}`);
       const backtestResult = runBacktest(candles, presetConfig);
       setPresetResult(backtestResult);
     } catch (e: any) {
@@ -595,19 +600,24 @@ export default function BacktestPage() {
     setCustomResult(null);
     try {
       let candles: OHLCV[];
+      const fetchStart = Date.now();
       if (strategy.market === 'crypto') {
         const raw = await fetchKlines(customSymbol, customInterval, 1000);
         candles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
         const tf = customInterval === '1h' ? '1H' : customInterval === '4h' ? '4H' : customInterval === '1d' ? '1D' : customInterval === '1w' ? '1W' : '1D';
-        const data = await fetchYahooFinanceData(customSymbol, tf, true);
+        const data = await fetchYahooFinanceData(customSymbol, tf, true, undefined, true);
         candles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       }
+      console.log(`[Backtest] Fetched ${candles.length} candles for ${customSymbol}/${customInterval} in ${Date.now() - fetchStart}ms`);
+      setCustomCandleCount(candles.length);
+      setCustomDataTimestamp(Date.now());
       if (candles.length < 80) {
         setCustomError(`Only ${candles.length} candles. Need ≥80 for analysis.`);
         setCustomRunning(false);
         return;
       }
+      console.log(`[Backtest] Running custom strategy: ${strategy.name}`);
       const stratResult = runCustomStrategy(candles, strategy);
       setCustomResult(stratResult);
       if (isMobile) setSidebarOpen(false);
