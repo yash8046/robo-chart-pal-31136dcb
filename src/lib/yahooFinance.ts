@@ -30,12 +30,12 @@ const INTERVAL_MAP: Record<string, { interval: string; range: string }> = {
 
 const BACKTEST_INTERVAL_MAP: Record<string, { interval: string; range: string }> = {
   '1m': { interval: '1m', range: '7d' },
-  '5m': { interval: '5m', range: '60d' },
+  '5m': { interval: '5m', range: '30d' },
   '15m': { interval: '15m', range: '60d' },
-  '1H': { interval: '1h', range: '2y' },
-  '4H': { interval: '1h', range: '2y' },
-  '1D': { interval: '1d', range: '5y' },
-  '1W': { interval: '1wk', range: '10y' },
+  '1H': { interval: '1h', range: '6mo' },
+  '4H': { interval: '1h', range: '1y' },
+  '1D': { interval: '1d', range: '6mo' },
+  '1W': { interval: '1wk', range: '2y' },
 };
 
 // In-memory cache for fast reloads
