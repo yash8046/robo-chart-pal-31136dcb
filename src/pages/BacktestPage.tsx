@@ -419,6 +419,7 @@ export default function BacktestPage() {
     stopLossATRMultiplier: 2,
     takeProfitATRMultiplier: 4,
     commissionPct: 0.001,
+    slippagePct: 0.001,
   });
 
   // ---- Custom mode state ----
@@ -660,11 +661,12 @@ export default function BacktestPage() {
 
   const configFields = [
     { key: 'initialCapital', label: 'Capital (₹)', step: 10000 },
-    { key: 'maxRiskPerTrade', label: 'Max Risk/Trade', step: 0.005, mult: 100, suffix: '%' },
+    { key: 'commissionPct', label: 'Brokerage %', step: 0.0005, mult: 100, suffix: '%' },
+    { key: 'slippagePct', label: 'Slippage %', step: 0.001, mult: 100, suffix: '%' },
+    { key: 'maxRiskPerTrade', label: 'Risk/Trade', step: 0.005, mult: 100, suffix: '%' },
     { key: 'minConfidence', label: 'Min Confidence', step: 0.05, mult: 100, suffix: '%' },
     { key: 'stopLossATRMultiplier', label: 'SL ATR×', step: 0.5 },
     { key: 'takeProfitATRMultiplier', label: 'TP ATR×', step: 0.5 },
-    { key: 'commissionPct', label: 'Commission', step: 0.0005, mult: 100, suffix: '%' },
   ];
 
   // ---- Fullscreen overlays ----
@@ -1130,25 +1132,29 @@ export default function BacktestPage() {
                 </select>
               </div>
 
-              <button onClick={() => setShowConfig(!showConfig)}
-                className="flex items-center gap-1 px-2 py-1.5 text-[10px] sm:text-xs bg-secondary rounded border border-border text-muted-foreground hover:text-foreground transition-colors">
-                <Settings className="w-3.5 h-3.5" /><span className="hidden sm:inline">Config</span>
-                <ChevronDown className={`w-3 h-3 transition-transform ${showConfig ? 'rotate-180' : ''}`} />
-              </button>
-
               <button onClick={() => gatePresetBacktest(runPresetTest)} disabled={presetRunning}
                 className="flex items-center gap-1.5 px-3 sm:px-4 py-2 text-[10px] sm:text-xs font-semibold rounded bg-primary text-primary-foreground hover:opacity-90 active:scale-[0.97] disabled:opacity-50 transition-all"
                 style={{ minHeight: 44 }}
               >
-                <Play className="w-3.5 h-3.5" />{presetRunning ? 'Running...' : '▶ Run Backtest'}
+                {presetRunning ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
+                {presetRunning ? 'Running...' : '▶ Run Backtest'}
               </button>
             </div>
 
-            {showConfig && (
-              <div className="mt-3 pt-3 border-t border-border grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
-                {configFields.map(({ key, label, step, mult }) => (
+            {/* Always-visible config: Capital, Fees, Slippage */}
+            <div className="mt-3 pt-3 border-t border-border">
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-[10px] text-muted-foreground font-semibold flex items-center gap-1">
+                  <Settings className="w-3 h-3" /> Strategy Parameters
+                </label>
+                <button onClick={() => setShowConfig(!showConfig)} className="text-[9px] text-primary hover:text-primary/80">
+                  {showConfig ? 'Less ▲' : 'More ▼'}
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {configFields.slice(0, 3).map(({ key, label, step, mult }) => (
                   <div key={key}>
-                    <label className="text-[10px] text-muted-foreground block mb-1">{label}</label>
+                    <label className="text-[9px] text-muted-foreground block mb-0.5">{label}</label>
                     <input type="number" step={step}
                       value={mult ? (presetConfig as any)[key] * mult : (presetConfig as any)[key]}
                       onChange={e => setPresetConfig({ ...presetConfig, [key]: mult ? Number(e.target.value) / mult : Number(e.target.value) })}
@@ -1156,7 +1162,20 @@ export default function BacktestPage() {
                   </div>
                 ))}
               </div>
-            )}
+              {showConfig && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
+                  {configFields.slice(3).map(({ key, label, step, mult }) => (
+                    <div key={key}>
+                      <label className="text-[9px] text-muted-foreground block mb-0.5">{label}</label>
+                      <input type="number" step={step}
+                        value={mult ? (presetConfig as any)[key] * mult : (presetConfig as any)[key]}
+                        onChange={e => setPresetConfig({ ...presetConfig, [key]: mult ? Number(e.target.value) / mult : Number(e.target.value) })}
+                        className="w-full bg-secondary text-foreground text-[10px] sm:text-xs font-mono px-2 py-1.5 rounded border border-border" />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Data freshness indicator for preset */}

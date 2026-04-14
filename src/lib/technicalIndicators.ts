@@ -454,6 +454,7 @@ export interface BacktestConfig {
   stopLossATRMultiplier: number;
   takeProfitATRMultiplier: number;
   commissionPct: number;     // per trade (e.g. 0.001 = 0.1%)
+  slippagePct?: number;      // per trade slippage (e.g. 0.001 = 0.1%)
 }
 
 export interface BacktestTrade {
@@ -554,7 +555,8 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
           ? (exitPrice - entryPrice) * positionQty
           : (entryPrice - exitPrice) * positionQty;
         const commission = exitPrice * positionQty * cfg.commissionPct * 2; // entry + exit
-        const netPnl = grossPnl - commission;
+        const slippage = exitPrice * positionQty * (cfg.slippagePct ?? 0) * 2;
+        const netPnl = grossPnl - commission - slippage;
 
         capital += netPnl;
         trades.push({
@@ -612,7 +614,8 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
       ? (lastPrice - entryPrice) * positionQty
       : (entryPrice - lastPrice) * positionQty;
     const commission = lastPrice * positionQty * cfg.commissionPct * 2;
-    capital += grossPnl - commission;
+    const slippage = lastPrice * positionQty * (cfg.slippagePct ?? 0) * 2;
+    capital += grossPnl - commission - slippage;
     trades.push({
       entryTime, exitTime: candles[candles.length - 1].time,
       entryPrice, exitPrice: lastPrice, side: positionSide,

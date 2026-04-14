@@ -39,16 +39,16 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
     if (!cb) return;
 
     pendingRef.current = true;
-    try {
-      const success = await deductCredits(creditCost, featureName);
+    // Fire callback IMMEDIATELY for instant UI feedback (optimistic)
+    cb();
+    // Deduct credits in background
+    deductCredits(creditCost, featureName).then(success => {
       if (!success) {
-        toast.error('Failed to deduct credits. Please try again.');
-        return;
+        toast.error('Credit deduction failed. Please try again.');
       }
-      cb();
-    } finally {
+    }).finally(() => {
       pendingRef.current = false;
-    }
+    });
   }, [featureName, creditCost, deductCredits]);
 
   const dismissConfirm = useCallback(() => {
