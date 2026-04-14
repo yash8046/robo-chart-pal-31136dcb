@@ -36,13 +36,13 @@ interface StrategyPreset {
 }
 
 const BUILTIN_PRESETS: StrategyPreset[] = [
-  { id: 'default', name: 'AI Ensemble', description: 'RSI + MACD + Bollinger + ADX combined signals', config: {} },
-  { id: 'trend_follow', name: 'Trend Following', description: 'SMA crossover with ADX filter for strong trends', config: { minConfidence: 0.6, stopLossATRMultiplier: 2.5, takeProfitATRMultiplier: 5, maxRiskPerTrade: 0.02 } },
-  { id: 'mean_revert', name: 'Mean Reversion', description: 'RSI oversold/overbought + Bollinger Band bounce', config: { minConfidence: 0.5, stopLossATRMultiplier: 1.5, takeProfitATRMultiplier: 3, maxRiskPerTrade: 0.015 } },
-  { id: 'momentum', name: 'Momentum', description: 'MACD histogram + volume surge breakout', config: { minConfidence: 0.55, stopLossATRMultiplier: 2, takeProfitATRMultiplier: 4.5, maxRiskPerTrade: 0.025 } },
-  { id: 'conservative', name: 'Conservative', description: 'High confidence only, tight stops, 1% risk/trade', config: { minConfidence: 0.7, stopLossATRMultiplier: 1.5, takeProfitATRMultiplier: 3, maxRiskPerTrade: 0.01 } },
-  { id: 'aggressive', name: 'Aggressive', description: 'Lower confidence threshold, wider targets, 3% risk', config: { minConfidence: 0.45, stopLossATRMultiplier: 1.5, takeProfitATRMultiplier: 6, maxRiskPerTrade: 0.03 } },
-  { id: 'scalper', name: 'Scalper', description: 'Tight stops & targets for quick trades, low commission', config: { minConfidence: 0.5, stopLossATRMultiplier: 1, takeProfitATRMultiplier: 2, maxRiskPerTrade: 0.01, commissionPct: 0.0005 } },
+  { id: 'default', name: 'AI Ensemble', description: 'RSI + MACD + Bollinger + ADX combined signals', config: { minConfidence: 0.45 } },
+  { id: 'trend_follow', name: 'Trend Following', description: 'SMA crossover with ADX filter for strong trends', config: { minConfidence: 0.5, stopLossATRMultiplier: 2.5, takeProfitATRMultiplier: 5, maxRiskPerTrade: 0.02 } },
+  { id: 'mean_revert', name: 'Mean Reversion', description: 'RSI oversold/overbought + Bollinger Band bounce', config: { minConfidence: 0.4, stopLossATRMultiplier: 1.5, takeProfitATRMultiplier: 3, maxRiskPerTrade: 0.015 } },
+  { id: 'momentum', name: 'Momentum', description: 'MACD histogram + volume surge breakout', config: { minConfidence: 0.45, stopLossATRMultiplier: 2, takeProfitATRMultiplier: 4.5, maxRiskPerTrade: 0.025 } },
+  { id: 'conservative', name: 'Conservative', description: 'High confidence only, tight stops, 1% risk/trade', config: { minConfidence: 0.6, stopLossATRMultiplier: 1.5, takeProfitATRMultiplier: 3, maxRiskPerTrade: 0.01 } },
+  { id: 'aggressive', name: 'Aggressive', description: 'Lower confidence threshold, wider targets, 3% risk', config: { minConfidence: 0.35, stopLossATRMultiplier: 1.5, takeProfitATRMultiplier: 6, maxRiskPerTrade: 0.03 } },
+  { id: 'scalper', name: 'Scalper', description: 'Tight stops & targets for quick trades, low commission', config: { minConfidence: 0.4, stopLossATRMultiplier: 1, takeProfitATRMultiplier: 2, maxRiskPerTrade: 0.01, commissionPct: 0.0005 } },
 ];
 
 function loadCustomPresets(): StrategyPreset[] {
@@ -409,7 +409,7 @@ export default function BacktestPage() {
   const [presetConfig, setPresetConfig] = useState<BacktestConfig>({
     initialCapital: 100000,
     maxRiskPerTrade: 0.02,
-    minConfidence: 0.55,
+    minConfidence: 0.45,
     stopLossATRMultiplier: 2,
     takeProfitATRMultiplier: 4,
     commissionPct: 0.001,
