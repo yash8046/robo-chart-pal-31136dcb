@@ -1224,11 +1224,23 @@ export default function BacktestPage() {
             </>
           )}
 
+          {presetRunning && (
+            <div className="flex flex-col items-center justify-center gap-3 py-8">
+              <RefreshCw className="w-8 h-8 text-primary animate-spin" />
+              <p className="text-xs text-muted-foreground">Fetching live data & running strategy...</p>
+              <div className="flex gap-2">
+                {[1,2,3,4].map(i => (
+                  <div key={i} className="h-16 w-20 rounded bg-secondary animate-pulse" />
+                ))}
+              </div>
+            </div>
+          )}
+
           {!presetResult && !presetRunning && (
             <div className="flex-1 flex flex-col items-center justify-center gap-3 text-muted-foreground py-8 sm:py-12">
               <BarChart3 className="w-10 h-10 sm:w-12 sm:h-12 opacity-20" />
               <p className="text-xs sm:text-sm text-center">Configure parameters and run a backtest</p>
-              <p className="text-[9px] sm:text-[10px] text-muted-foreground/60 text-center px-4">Real historical data • Walk-forward signals • Includes commissions</p>
+              <p className="text-[9px] sm:text-[10px] text-muted-foreground/60 text-center px-4">Fresh live data fetched on every run • No stale cache</p>
             </div>
           )}
         </div>
