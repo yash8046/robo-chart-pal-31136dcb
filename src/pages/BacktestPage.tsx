@@ -410,6 +410,8 @@ export default function BacktestPage() {
   const [newStrategyName, setNewStrategyName] = useState('');
   const [newStrategyDesc, setNewStrategyDesc] = useState('');
   const [fullscreenChart, setFullscreenChart] = useState(false);
+  const [presetDataTimestamp, setPresetDataTimestamp] = useState<number | null>(null);
+  const [presetCandleCount, setPresetCandleCount] = useState(0);
   const [presetConfig, setPresetConfig] = useState<BacktestConfig>({
     initialCapital: 100000,
     maxRiskPerTrade: 0.02,
@@ -432,6 +434,8 @@ export default function BacktestPage() {
   const [newIndType, setNewIndType] = useState<IndicatorType>('EMA');
   const [newIndParams, setNewIndParams] = useState<Record<string, number>>({ ...DEFAULT_INDICATOR_PARAMS.EMA });
   const [fullscreenCustomChart, setFullscreenCustomChart] = useState<'equity' | 'drawdown' | null>(null);
+  const [customDataTimestamp, setCustomDataTimestamp] = useState<number | null>(null);
+  const [customCandleCount, setCustomCandleCount] = useState(0);
   const [savedStrategies, setSavedStrategies] = useState<StrategyDefinition[]>(() => {
     try { return JSON.parse(localStorage.getItem('saved_strategies') || '[]'); } catch { return []; }
   });
