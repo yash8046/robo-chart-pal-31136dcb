@@ -521,7 +521,7 @@ export default function BacktestPage() {
         const tf = presetInterval === '1h' ? '1H' : presetInterval === '4h' ? '4H' : presetInterval === '1d' ? '1D' : presetInterval === '1w' ? '1W' : '1D';
         const selectedStock = stockOptions.find(stock => stock.symbol === presetSymbol);
         const yahooSymbol = selectedStock?.yahoo_symbol || presetSymbol;
-        const data = await fetchYahooFinanceData(yahooSymbol, tf, true, undefined, true);
+        const data = await fetchYahooFinanceData(yahooSymbol, tf, true, undefined, true, true);
         candles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       }
       console.log(`[Backtest] Fetched ${candles.length} candles for ${presetSymbol}/${presetInterval} in ${Date.now() - fetchStart}ms`);
@@ -610,7 +610,7 @@ export default function BacktestPage() {
         const tf = customInterval === '1h' ? '1H' : customInterval === '4h' ? '4H' : customInterval === '1d' ? '1D' : customInterval === '1w' ? '1W' : '1D';
         const selectedStock = stockOptions.find(stock => stock.symbol === customSymbol);
         const yahooSymbol = selectedStock?.yahoo_symbol || customSymbol;
-        const data = await fetchYahooFinanceData(yahooSymbol, tf, true, undefined, true);
+        const data = await fetchYahooFinanceData(yahooSymbol, tf, true, undefined, true, true);
         candles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       }
       console.log(`[Backtest] Fetched ${candles.length} candles for ${customSymbol}/${customInterval} in ${Date.now() - fetchStart}ms`);
