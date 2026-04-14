@@ -71,7 +71,7 @@ export async function fetchYahooFinanceData(
   const params = map[timeframe] || map['1D'];
 
   const { data, error } = await supabase.functions.invoke('yahoo-finance', {
-    body: { symbol, interval: params.interval, range: params.range, region },
+    body: { symbol, interval: params.interval, range: params.range, region, symbolIsYahoo: true },
   });
 
   if (error) throw new Error(error.message || 'Failed to fetch market data');
