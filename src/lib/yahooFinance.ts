@@ -55,9 +55,10 @@ export async function fetchYahooFinanceData(
   timeframe: string = '1D',
   backtest: boolean = false,
   region?: 'IN' | 'US',
-  skipCache: boolean = false
+  skipCache: boolean = false,
+  symbolIsYahoo: boolean = false
 ): Promise<YahooResponse> {
-  const cacheKey = `${symbol}-${timeframe}-${backtest}-${region || ''}`;
+  const cacheKey = `${symbol}-${timeframe}-${backtest}-${region || ''}-${symbolIsYahoo}`;
 
   if (!skipCache) {
     const cached = dataCache.get(cacheKey);
@@ -71,7 +72,7 @@ export async function fetchYahooFinanceData(
   const params = map[timeframe] || map['1D'];
 
   const { data, error } = await supabase.functions.invoke('yahoo-finance', {
-    body: { symbol, interval: params.interval, range: params.range, region, symbolIsYahoo: true },
+    body: { symbol, interval: params.interval, range: params.range, region, symbolIsYahoo },
   });
 
   if (error) throw new Error(error.message || 'Failed to fetch market data');
