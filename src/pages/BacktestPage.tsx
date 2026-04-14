@@ -1068,55 +1068,16 @@ export default function BacktestPage() {
               <div className="min-w-[120px] sm:min-w-[160px]">
                 <label className="text-[10px] text-muted-foreground block mb-1">Symbol</label>
                 {assetType === 'crypto' ? (
-                  <select value={presetSymbol} onChange={e => setPresetSymbol(e.target.value)}
-                    className="bg-secondary text-foreground text-[10px] sm:text-xs font-mono px-2 py-1.5 rounded border border-border w-full">
-                    {CRYPTO_PAIRS.map(p => <option key={p.symbol} value={p.symbol}>{p.label}</option>)}
-                  </select>
+                  <AppSelect searchable value={presetSymbol} onChange={setPresetSymbol} options={cryptoOptions} />
                 ) : (
-                  <div className="relative">
-                    <div className="flex items-center gap-1 bg-secondary rounded border border-border px-2 py-1.5">
-                      <Search className="w-3 h-3 text-muted-foreground flex-shrink-0" />
-                      <input
-                        ref={searchInputRef}
-                        type="text"
-                        value={stockSearch !== null ? stockSearch : presetSymbol}
-                        onChange={e => setStockSearch(e.target.value)}
-                        onFocus={() => setStockSearch('')}
-                        onBlur={() => setTimeout(() => setStockSearch(null), 200)}
-                        placeholder="Search 500+ stocks..."
-                        className="bg-transparent text-[10px] sm:text-xs font-mono text-foreground outline-none w-full"
-                      />
-                    </div>
-                    {stockSearch !== null && (
-                      <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-card border border-border rounded-md shadow-lg max-h-56 overflow-y-auto scrollbar-thin">
-                        {filteredStocks.map(s => (
-                          <button key={s.symbol}
-                            onMouseDown={e => e.preventDefault()}
-                            onClick={() => { setPresetSymbol(s.symbol); setStockSearch(null); }}
-                            className={`w-full text-left px-3 py-1.5 text-[10px] sm:text-xs hover:bg-accent transition-colors ${presetSymbol === s.symbol ? 'bg-accent' : ''}`}>
-                            <span className="font-mono font-semibold text-foreground">{s.symbol}</span>
-                            <span className="text-muted-foreground ml-2">{s.name}</span>
-                          </button>
-                        ))}
-                        {filteredStocks.length === 0 && <div className="px-3 py-2 text-xs text-muted-foreground">No stocks found</div>}
-                        <div className="px-3 py-1 text-[9px] text-muted-foreground/40 border-t border-border">{stockOptions.length} stocks available</div>
-                      </div>
-                    )}
-                  </div>
+                  <AppSelect searchable value={presetSymbol} onChange={setPresetSymbol} options={stockSelectOptions} />
                 )}
               </div>
 
               <div>
                 <label className="text-[10px] text-muted-foreground block mb-1">Interval</label>
-                <select value={presetInterval} onChange={e => setPresetInterval(e.target.value)}
-                  className="bg-secondary text-foreground text-[10px] sm:text-xs font-mono px-2 py-1.5 rounded border border-border">
-                  {assetType === 'crypto'
-                    ? [{ v: '1m', l: '1m' }, { v: '5m', l: '5m' }, { v: '15m', l: '15m' }, { v: '1h', l: '1H' }, { v: '4h', l: '4H' }, { v: '1d', l: '1D' }].map(i =>
-                      <option key={i.v} value={i.v}>{i.l}</option>)
-                    : [{ v: '1h', l: '1H' }, { v: '4h', l: '4H' }, { v: '1d', l: '1D' }, { v: '1w', l: '1W' }].map(i =>
-                      <option key={i.v} value={i.v}>{i.l}</option>)
-                  }
-                </select>
+                <AppSelect value={presetInterval} onChange={setPresetInterval}
+                  options={assetType === 'crypto' ? cryptoIntervalOptions : stockIntervalOptions} />
               </div>
 
               <button onClick={() => gatePresetBacktest(runPresetTest)} disabled={presetRunning}
