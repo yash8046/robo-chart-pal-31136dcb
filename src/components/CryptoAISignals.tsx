@@ -1,6 +1,8 @@
 import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Shield, Target, AlertTriangle, Zap, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info, ChevronDown, ChevronUp } from 'lucide-react';
 import InfoButton from '@/components/InfoButton';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
+import CreditConfirmPopup from '@/components/CreditConfirmPopup';
+import AnalysisSkeleton from '@/components/AnalysisSkeleton';
 import { useAIAnalysis, type AIAnalysisResult, type SentimentData } from '@/hooks/useAIAnalysis';
 import { useCryptoData } from '@/hooks/useCryptoData';
 import { useCryptoStore } from '@/stores/cryptoStore';
@@ -364,7 +366,7 @@ export default function CryptoAISignals() {
   const { selectedPair, selectedInterval } = useCryptoStore();
   const { candles } = useCryptoData(selectedPair, selectedInterval);
   const { analysis, loading, error, analyze } = useAIAnalysis();
-  const { gateWithAd, credits, showLowCreditsPopup, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
+  const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
 
   const handlePredict = () => {
     if (candles.length >= 50) {
@@ -388,13 +390,7 @@ export default function CryptoAISignals() {
         )}
       </div>
       <div className="flex-1 overflow-y-auto scrollbar-thin p-3">
-        {loading && !analysis && (
-          <div className="flex flex-col items-center justify-center py-8 gap-2">
-            <RefreshCw className="w-6 h-6 text-primary animate-spin" />
-            <span className="text-xs text-muted-foreground">Analyzing {selectedPair}...</span>
-            <span className="text-[10px] text-muted-foreground/60">Computing indicators & observing market context</span>
-          </div>
-        )}
+        {loading && !analysis && <AnalysisSkeleton />}
         {error && (
           <div className="flex items-center gap-2 p-2 rounded bg-warning/10 border border-warning/20 mb-3">
             <AlertTriangle className="w-3.5 h-3.5 text-warning flex-shrink-0" />
@@ -428,6 +424,14 @@ export default function CryptoAISignals() {
           </div>
         )}
       </div>
+      <CreditConfirmPopup
+        open={showConfirmPopup}
+        onClose={dismissConfirm}
+        onConfirm={handleConfirm}
+        credits={credits}
+        cost={creditCost}
+        featureName="AI Analysis"
+      />
       <LowCreditsPopup
         open={showLowCreditsPopup}
         onClose={dismissPopup}

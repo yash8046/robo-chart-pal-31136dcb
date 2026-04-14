@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Target, AlertTriangle, Zap, Shield, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info, ChevronDown, ChevronUp } from 'lucide-react';
 import InfoButton from '@/components/InfoButton';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
+import CreditConfirmPopup from '@/components/CreditConfirmPopup';
+import AnalysisSkeleton from '@/components/AnalysisSkeleton';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useStockAIAnalysis } from '@/hooks/useStockAIAnalysis';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
@@ -305,7 +307,7 @@ export default function AISignals() {
   const { selectedSymbol, selectedTimeframe, marketRegion } = useTradingStore();
   const currencySymbol = marketRegion === 'US' ? '$' : '₹';
   const { result, loading, error, refresh } = useStockAIAnalysis(selectedSymbol, selectedTimeframe, marketRegion);
-  const { gateWithAd, credits, showLowCreditsPopup, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
+  const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
 
   const detailedKey = result?.detailedSignal || result?.signal || 'hold';
   const cfg = signalConfig[detailedKey as keyof typeof signalConfig] || signalConfig[result?.signal as keyof typeof signalConfig] || signalConfig.hold;
@@ -331,13 +333,7 @@ export default function AISignals() {
         )}
       </div>
       <div className="flex-1 overflow-y-auto scrollbar-thin p-3">
-        {loading && !result && (
-          <div className="flex flex-col items-center justify-center py-8 gap-2">
-            <RefreshCw className="w-6 h-6 text-primary animate-spin" />
-            <span className="text-xs text-muted-foreground">Analyzing {selectedSymbol}...</span>
-            <span className="text-[10px] text-muted-foreground/60">Computing indicators & observing market context</span>
-          </div>
-        )}
+        {loading && !result && <AnalysisSkeleton />}
 
         {error && (
           <div className="flex items-center gap-2 p-2 rounded bg-warning/10 border border-warning/20 mb-3">
@@ -467,6 +463,14 @@ export default function AISignals() {
           </div>
         )}
       </div>
+      <CreditConfirmPopup
+        open={showConfirmPopup}
+        onClose={dismissConfirm}
+        onConfirm={handleConfirm}
+        credits={credits}
+        cost={creditCost}
+        featureName="AI Analysis"
+      />
       <LowCreditsPopup
         open={showLowCreditsPopup}
         onClose={dismissPopup}
