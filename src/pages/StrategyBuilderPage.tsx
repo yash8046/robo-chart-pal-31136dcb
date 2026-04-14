@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createChart, LineSeries, type IChartApi } from 'lightweight-charts';
 import TopBar from '@/components/TopBar';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { AppSelect, type AppSelectOption } from '@/components/ui/app-select';
 
 // ============ Sub-Components ============
 
@@ -117,20 +118,15 @@ function ConditionRow({ condition, onChange, onRemove }: {
   onChange: (c: RuleCondition) => void;
   onRemove: () => void;
 }) {
+  const leftOptions = SOURCES.filter(s => s.value !== 'value').map(s => ({ value: s.value, label: s.label }));
+  const opOptions = OPERATORS.map(o => ({ value: o.value, label: o.label }));
+  const rightOptions = SOURCES.map(s => ({ value: s.value, label: s.label }));
+
   return (
     <div className="flex flex-wrap items-center gap-1 p-1.5 bg-secondary/50 rounded-md border border-border/50">
-      <select value={condition.left} onChange={e => onChange({ ...condition, left: e.target.value as ConditionSource })}
-        className="bg-background text-foreground text-[9px] font-mono px-1 py-0.5 rounded border border-border min-w-[60px]">
-        {SOURCES.filter(s => s.value !== 'value').map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-      </select>
-      <select value={condition.operator} onChange={e => onChange({ ...condition, operator: e.target.value as ConditionOperator })}
-        className="bg-background text-foreground text-[9px] font-mono px-1 py-0.5 rounded border border-border">
-        {OPERATORS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-      <select value={condition.right} onChange={e => onChange({ ...condition, right: e.target.value as ConditionSource })}
-        className="bg-background text-foreground text-[9px] font-mono px-1 py-0.5 rounded border border-border min-w-[60px]">
-        {SOURCES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-      </select>
+      <AppSelect mini value={condition.left} onChange={v => onChange({ ...condition, left: v as ConditionSource })} options={leftOptions} />
+      <AppSelect mini value={condition.operator} onChange={v => onChange({ ...condition, operator: v as ConditionOperator })} options={opOptions} />
+      <AppSelect mini value={condition.right} onChange={v => onChange({ ...condition, right: v as ConditionSource })} options={rightOptions} />
       {condition.right === 'value' && (
         <input type="number" value={condition.rightValue ?? 0}
           onChange={e => onChange({ ...condition, rightValue: Number(e.target.value) })}
@@ -167,11 +163,20 @@ export default function StrategyBuilderPage() {
   const [symbol, setSymbol] = useState('NIFTY 50');
   const [interval, setInterval_] = useState('1d');
   const [stockOptions, setStockOptions] = useState<{ symbol: string; name: string; yahoo_symbol: string }[]>([]);
-  const [stockSearch, setStockSearch] = useState<string | null>(null);
+  
 
   const [addIndicatorOpen, setAddIndicatorOpen] = useState(false);
   const [newIndType, setNewIndType] = useState<IndicatorType>('EMA');
   const [newIndParams, setNewIndParams] = useState<Record<string, number>>({ ...DEFAULT_INDICATOR_PARAMS.EMA });
+
+  // Memoized option lists
+  const cryptoOptions: AppSelectOption[] = useMemo(() => CRYPTO_PAIRS.map(p => ({ value: p.symbol, label: p.label })), []);
+  const stockSelectOptions: AppSelectOption[] = useMemo(() => stockOptions.map(s => ({ value: s.symbol, label: s.symbol, sublabel: s.name })), [stockOptions]);
+  const indicatorTypeOptions: AppSelectOption[] = useMemo(() => (['EMA', 'SMA', 'RSI', 'MACD', 'BollingerBands', 'ATR'] as IndicatorType[]).map(t => ({ value: t, label: t })), []);
+  const slTypeOptions: AppSelectOption[] = useMemo(() => [{ value: 'percentage', label: '% Based' }, { value: 'atr', label: 'ATR ×' }], []);
+  const tpTypeOptions: AppSelectOption[] = useMemo(() => [{ value: 'percentage', label: '% Based' }, { value: 'rr_ratio', label: 'R:R Ratio' }], []);
+  const cryptoIntervalOptions: AppSelectOption[] = useMemo(() => [{ value: '1m', label: '1m' }, { value: '5m', label: '5m' }, { value: '15m', label: '15m' }, { value: '1h', label: '1H' }, { value: '4h', label: '4H' }, { value: '1d', label: '1D' }], []);
+  const stockIntervalOptions: AppSelectOption[] = useMemo(() => [{ value: '1h', label: '1H' }, { value: '4h', label: '4H' }, { value: '1d', label: '1D' }, { value: '1w', label: '1W' }], []);
   const [fullscreenChart, setFullscreenChart] = useState<'equity' | 'drawdown' | null>(null);
   const [savedStrategies, setSavedStrategies] = useState<StrategyDefinition[]>(() => {
     try { return JSON.parse(localStorage.getItem('saved_strategies') || '[]'); } catch { return []; }
@@ -184,11 +189,6 @@ export default function StrategyBuilderPage() {
       if (data) setStockOptions(data);
     })();
   }, [strategy.market]);
-
-  const filteredStocks = stockSearch !== null && stockSearch.length > 0
-    ? stockOptions.filter(s => s.symbol.toLowerCase().includes(stockSearch.toLowerCase()) || s.name.toLowerCase().includes(stockSearch.toLowerCase())).slice(0, 80)
-    : stockOptions.slice(0, 80);
-
   const updateStrategy = useCallback((partial: Partial<StrategyDefinition>) => {
     setStrategy(prev => ({ ...prev, ...partial }));
   }, []);
@@ -378,47 +378,16 @@ export default function StrategyBuilderPage() {
         <div>
           <label className="text-[9px] text-muted-foreground block mb-0.5">Asset</label>
           {strategy.market === 'crypto' ? (
-            <select value={symbol} onChange={e => setSymbol(e.target.value)}
-              className="w-full bg-secondary text-foreground text-[9px] font-mono px-2 py-1.5 rounded border border-border min-h-[32px]">
-              {CRYPTO_PAIRS.map(p => <option key={p.symbol} value={p.symbol}>{p.label}</option>)}
-            </select>
+            <AppSelect compact searchable value={symbol} onChange={setSymbol} options={cryptoOptions} />
           ) : (
-            <div className="relative">
-              <div className="flex items-center gap-1 bg-secondary rounded border border-border px-2 py-1">
-                <Search className="w-3 h-3 text-muted-foreground flex-shrink-0" />
-                <input type="text"
-                  value={stockSearch !== null ? stockSearch : symbol}
-                  onChange={e => setStockSearch(e.target.value)}
-                  onFocus={() => setStockSearch('')}
-                  onBlur={() => setTimeout(() => setStockSearch(null), 200)}
-                  placeholder="Search stocks..."
-                  className="bg-transparent text-[9px] font-mono text-foreground outline-none w-full" />
-              </div>
-              {stockSearch !== null && (
-                <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-card border border-border rounded-md shadow-lg max-h-40 overflow-y-auto scrollbar-thin">
-                  {filteredStocks.map(s => (
-                    <button key={s.symbol} onMouseDown={e => e.preventDefault()}
-                      onClick={() => { setSymbol(s.symbol); setStockSearch(null); }}
-                      className={`w-full text-left px-2 py-1 text-[9px] hover:bg-accent ${symbol === s.symbol ? 'bg-accent' : ''}`}>
-                      <span className="font-mono font-semibold text-foreground">{s.symbol}</span>
-                      <span className="text-muted-foreground ml-1.5">{s.name}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <AppSelect compact searchable value={symbol} onChange={setSymbol} options={stockSelectOptions} />
           )}
         </div>
 
         <div>
           <label className="text-[9px] text-muted-foreground block mb-0.5">Timeframe</label>
-          <select value={interval} onChange={e => setInterval_(e.target.value)}
-            className="w-full bg-secondary text-foreground text-[9px] font-mono px-2 py-1.5 rounded border border-border min-h-[32px]">
-            {(strategy.market === 'crypto'
-              ? [{ v: '1m', l: '1m' }, { v: '5m', l: '5m' }, { v: '15m', l: '15m' }, { v: '1h', l: '1H' }, { v: '4h', l: '4H' }, { v: '1d', l: '1D' }]
-              : [{ v: '1h', l: '1H' }, { v: '4h', l: '4H' }, { v: '1d', l: '1D' }, { v: '1w', l: '1W' }]
-            ).map(i => <option key={i.v} value={i.v}>{i.l}</option>)}
-          </select>
+          <AppSelect compact value={interval} onChange={setInterval_}
+            options={strategy.market === 'crypto' ? cryptoIntervalOptions : stockIntervalOptions} />
         </div>
       </div>
 
@@ -439,15 +408,11 @@ export default function StrategyBuilderPage() {
         </div>
         {addIndicatorOpen && (
           <div className="mt-1.5 p-2 bg-secondary/50 rounded-md border border-border space-y-1.5">
-            <select value={newIndType} onChange={e => {
-              const t = e.target.value as IndicatorType;
+            <AppSelect compact value={newIndType} onChange={v => {
+              const t = v as IndicatorType;
               setNewIndType(t);
               setNewIndParams({ ...DEFAULT_INDICATOR_PARAMS[t] });
-            }} className="w-full bg-background text-foreground text-[9px] font-mono px-2 py-1 rounded border border-border">
-              {(['EMA', 'SMA', 'RSI', 'MACD', 'BollingerBands', 'ATR'] as IndicatorType[]).map(t =>
-                <option key={t} value={t}>{t}</option>
-              )}
-            </select>
+            }} options={indicatorTypeOptions} />
             <div className="flex flex-wrap gap-1.5">
               {Object.entries(newIndParams).map(([key, val]) => (
                 <div key={key} className="flex items-center gap-0.5">
@@ -517,22 +482,16 @@ export default function StrategyBuilderPage() {
         <div className="grid grid-cols-2 gap-1.5">
           <div>
             <label className="text-[8px] text-muted-foreground block mb-0.5">Stop Loss</label>
-            <select value={strategy.stopLoss.type} onChange={e => updateStrategy({ stopLoss: { ...strategy.stopLoss, type: e.target.value as any } })}
-              className="w-full bg-secondary text-foreground text-[9px] font-mono px-1 py-0.5 rounded border border-border mb-0.5">
-              <option value="percentage">% Based</option>
-              <option value="atr">ATR ×</option>
-            </select>
+            <AppSelect compact value={strategy.stopLoss.type} onChange={v => updateStrategy({ stopLoss: { ...strategy.stopLoss, type: v as any } })}
+              options={slTypeOptions} className="mb-0.5" />
             <input type="number" step={0.5} value={strategy.stopLoss.value}
               onChange={e => updateStrategy({ stopLoss: { ...strategy.stopLoss, value: Number(e.target.value) } })}
               className="w-full bg-secondary text-foreground text-[9px] font-mono px-1 py-0.5 rounded border border-border" />
           </div>
           <div>
             <label className="text-[8px] text-muted-foreground block mb-0.5">Take Profit</label>
-            <select value={strategy.takeProfit.type} onChange={e => updateStrategy({ takeProfit: { ...strategy.takeProfit, type: e.target.value as any } })}
-              className="w-full bg-secondary text-foreground text-[9px] font-mono px-1 py-0.5 rounded border border-border mb-0.5">
-              <option value="percentage">% Based</option>
-              <option value="rr_ratio">R:R Ratio</option>
-            </select>
+            <AppSelect compact value={strategy.takeProfit.type} onChange={v => updateStrategy({ takeProfit: { ...strategy.takeProfit, type: v as any } })}
+              options={tpTypeOptions} className="mb-0.5" />
             <input type="number" step={0.5} value={strategy.takeProfit.value}
               onChange={e => updateStrategy({ takeProfit: { ...strategy.takeProfit, value: Number(e.target.value) } })}
               className="w-full bg-secondary text-foreground text-[9px] font-mono px-1 py-0.5 rounded border border-border" />
