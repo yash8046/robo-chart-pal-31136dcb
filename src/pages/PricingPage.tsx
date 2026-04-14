@@ -49,6 +49,7 @@ const PLANS: { id: PlanType; icon: typeof Zap; color: string; tagline: string; p
     id: 'pro',
     icon: Crown,
     color: 'hsl(270, 70%, 60%)',
+
     tagline: 'Build Your Edge',
     features: [
       { text: 'Everything in Trader', included: true },
@@ -162,7 +163,7 @@ function PlanCard({ planDef, currentPlan, onSelect }: { planDef: typeof PLANS[0]
             : planDef.popular
             ? 'bg-primary text-primary-foreground hover:opacity-90 active:scale-[0.98] shadow-lg shadow-primary/20'
             : planDef.id === 'pro'
-            ? 'bg-gradient-to-r from-purple-600 to-purple-500 text-white hover:opacity-90 active:scale-[0.98] shadow-lg shadow-purple-500/20'
+            ? 'bg-primary text-primary-foreground hover:opacity-90 active:scale-[0.98] shadow-lg shadow-primary/20'
             : 'bg-secondary text-foreground hover:bg-accent active:scale-[0.98]'
         }`}
       >
