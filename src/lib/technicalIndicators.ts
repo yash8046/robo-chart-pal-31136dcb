@@ -454,6 +454,7 @@ export interface BacktestConfig {
   stopLossATRMultiplier: number;
   takeProfitATRMultiplier: number;
   commissionPct: number;     // per trade (e.g. 0.001 = 0.1%)
+  slippagePct?: number;      // per trade slippage (e.g. 0.001 = 0.1%)
 }
 
 export interface BacktestTrade {
