@@ -5,7 +5,7 @@ export default function AppSkeleton() {
   return (
     <div className="min-h-screen bg-background flex flex-col">
       {/* Fake top bar */}
-      <div className="flex items-center justify-between px-3 py-2.5 bg-card border-b border-border">
+      <div className="flex items-center justify-between px-3 py-2.5 bg-card border-b border-border pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="flex items-center gap-2">
           <div className="p-1.5 rounded-md bg-primary/20">
             <Zap className="w-5 h-5 text-primary" />

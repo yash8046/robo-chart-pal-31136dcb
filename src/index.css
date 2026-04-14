@@ -68,6 +68,15 @@
     @apply h-full m-0 p-0;
   }
 
+  /* Android fallback: when env(safe-area-inset-top) is 0 on older WebViews,
+     Capacitor's setOverlaysWebView(false) handles it natively.
+     This ensures a minimum top-safe-area on devices where env() isn't supported. */
+  @supports not (padding-top: env(safe-area-inset-top)) {
+    body {
+      padding-top: 24px;
+    }
+  }
+
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
