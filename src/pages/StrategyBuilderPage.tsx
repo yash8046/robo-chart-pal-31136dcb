@@ -391,13 +391,8 @@ export default function StrategyBuilderPage() {
 
         <div>
           <label className="text-[9px] text-muted-foreground block mb-0.5">Timeframe</label>
-          <select value={interval} onChange={e => setInterval_(e.target.value)}
-            className="w-full bg-secondary text-foreground text-[9px] font-mono px-2 py-1.5 rounded border border-border min-h-[32px]">
-            {(strategy.market === 'crypto'
-              ? [{ v: '1m', l: '1m' }, { v: '5m', l: '5m' }, { v: '15m', l: '15m' }, { v: '1h', l: '1H' }, { v: '4h', l: '4H' }, { v: '1d', l: '1D' }]
-              : [{ v: '1h', l: '1H' }, { v: '4h', l: '4H' }, { v: '1d', l: '1D' }, { v: '1w', l: '1W' }]
-            ).map(i => <option key={i.v} value={i.v}>{i.l}</option>)}
-          </select>
+          <AppSelect compact value={interval} onChange={setInterval_}
+            options={strategy.market === 'crypto' ? cryptoIntervalOptions : stockIntervalOptions} />
         </div>
       </div>
 
