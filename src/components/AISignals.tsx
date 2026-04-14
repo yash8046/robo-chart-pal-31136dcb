@@ -435,8 +435,11 @@ export default function AISignals() {
                 { label: 'ATR', value: result.indicators.atr?.toFixed(2), warn: false },
                 { label: 'ADX', value: result.indicators.adx?.toFixed(1), warn: false },
               ].map(ind => (
-                <div key={ind.label} className="flex justify-between bg-secondary/30 rounded px-2 py-1">
-                  <span className="text-[10px] text-muted-foreground">{ind.label}</span>
+                <div key={ind.label} className="flex items-center justify-between bg-secondary/30 rounded px-2 py-1">
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] text-muted-foreground">{ind.label}</span>
+                    <InfoButton term={ind.label} size={10} />
+                  </div>
                   <span className={`text-[10px] font-mono ${ind.warn ? 'text-warning' : 'text-foreground'}`}>{ind.value}</span>
                 </div>
               ))}
