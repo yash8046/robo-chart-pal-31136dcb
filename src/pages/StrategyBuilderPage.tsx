@@ -168,6 +168,15 @@ export default function StrategyBuilderPage() {
   const [addIndicatorOpen, setAddIndicatorOpen] = useState(false);
   const [newIndType, setNewIndType] = useState<IndicatorType>('EMA');
   const [newIndParams, setNewIndParams] = useState<Record<string, number>>({ ...DEFAULT_INDICATOR_PARAMS.EMA });
+
+  // Memoized option lists
+  const cryptoOptions: AppSelectOption[] = useMemo(() => CRYPTO_PAIRS.map(p => ({ value: p.symbol, label: p.label })), []);
+  const stockSelectOptions: AppSelectOption[] = useMemo(() => stockOptions.map(s => ({ value: s.symbol, label: s.symbol, sublabel: s.name })), [stockOptions]);
+  const indicatorTypeOptions: AppSelectOption[] = useMemo(() => (['EMA', 'SMA', 'RSI', 'MACD', 'BollingerBands', 'ATR'] as IndicatorType[]).map(t => ({ value: t, label: t })), []);
+  const slTypeOptions: AppSelectOption[] = useMemo(() => [{ value: 'percentage', label: '% Based' }, { value: 'atr', label: 'ATR ×' }], []);
+  const tpTypeOptions: AppSelectOption[] = useMemo(() => [{ value: 'percentage', label: '% Based' }, { value: 'rr_ratio', label: 'R:R Ratio' }], []);
+  const cryptoIntervalOptions: AppSelectOption[] = useMemo(() => [{ value: '1m', label: '1m' }, { value: '5m', label: '5m' }, { value: '15m', label: '15m' }, { value: '1h', label: '1H' }, { value: '4h', label: '4H' }, { value: '1d', label: '1D' }], []);
+  const stockIntervalOptions: AppSelectOption[] = useMemo(() => [{ value: '1h', label: '1H' }, { value: '4h', label: '4H' }, { value: '1d', label: '1D' }, { value: '1w', label: '1W' }], []);
   const [fullscreenChart, setFullscreenChart] = useState<'equity' | 'drawdown' | null>(null);
   const [savedStrategies, setSavedStrategies] = useState<StrategyDefinition[]>(() => {
     try { return JSON.parse(localStorage.getItem('saved_strategies') || '[]'); } catch { return []; }
@@ -374,10 +383,7 @@ export default function StrategyBuilderPage() {
         <div>
           <label className="text-[9px] text-muted-foreground block mb-0.5">Asset</label>
           {strategy.market === 'crypto' ? (
-            <select value={symbol} onChange={e => setSymbol(e.target.value)}
-              className="w-full bg-secondary text-foreground text-[9px] font-mono px-2 py-1.5 rounded border border-border min-h-[32px]">
-              {CRYPTO_PAIRS.map(p => <option key={p.symbol} value={p.symbol}>{p.label}</option>)}
-            </select>
+            <AppSelect compact searchable value={symbol} onChange={setSymbol} options={cryptoOptions} />
           ) : (
             <div className="relative">
               <div className="flex items-center gap-1 bg-secondary rounded border border-border px-2 py-1">
