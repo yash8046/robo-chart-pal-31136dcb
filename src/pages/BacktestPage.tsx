@@ -772,30 +772,7 @@ export default function BacktestPage() {
             {strategy.market === 'crypto' ? (
               <AppSelect compact searchable value={customSymbol} onChange={setCustomSymbol} options={cryptoOptions} />
             ) : (
-              <div className="relative">
-                <div className="flex items-center gap-1 bg-secondary rounded border border-border px-2 py-1">
-                  <Search className="w-3 h-3 text-muted-foreground flex-shrink-0" />
-                  <input type="text"
-                    value={customStockSearch !== null ? customStockSearch : customSymbol}
-                    onChange={e => setCustomStockSearch(e.target.value)}
-                    onFocus={() => setCustomStockSearch('')}
-                    onBlur={() => setTimeout(() => setCustomStockSearch(null), 200)}
-                    placeholder="Search stocks..."
-                    className="bg-transparent text-[9px] font-mono text-foreground outline-none w-full" />
-                </div>
-                {customStockSearch !== null && (
-                  <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-card border border-border rounded-md shadow-lg max-h-40 overflow-y-auto scrollbar-thin">
-                    {customFilteredStocks.map(s => (
-                      <button key={s.symbol} onMouseDown={e => e.preventDefault()}
-                        onClick={() => { setCustomSymbol(s.symbol); setCustomStockSearch(null); }}
-                        className={`w-full text-left px-2 py-1 text-[9px] hover:bg-accent ${customSymbol === s.symbol ? 'bg-accent' : ''}`}>
-                        <span className="font-mono font-semibold text-foreground">{s.symbol}</span>
-                        <span className="text-muted-foreground ml-1.5">{s.name}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <AppSelect compact searchable value={customSymbol} onChange={setCustomSymbol} options={stockSelectOptions} />
             )}
           </div>
 
