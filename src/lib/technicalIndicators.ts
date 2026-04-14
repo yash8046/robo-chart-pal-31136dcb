@@ -513,12 +513,18 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
   let stopLoss = 0;
   let takeProfit = 0;
   let entryConfidence = 0;
+  let barsInTrade = 0;
 
   // Walk through candles with a sliding window
-  const windowSize = 100;
+  const windowSize = 50; // Reduced from 100 to allow earlier signals
+
+  console.log(`[Backtest Engine] Starting: ${candles.length} candles, window=${windowSize}, minConf=${cfg.minConfidence}`);
+
+  let signalCount = 0;
+  let entryCount = 0;
 
   for (let i = windowSize; i < candles.length; i++) {
-    const window = candles.slice(i - windowSize, i + 1);
+    const window = candles.slice(Math.max(0, i - windowSize), i + 1);
     const currentCandle = candles[i];
     const price = currentCandle.close;
 
@@ -529,6 +535,7 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
         ? (price - entryPrice) * positionQty
         : (entryPrice - price) * positionQty;
       currentEquity = capital + unrealizedPnl;
+      barsInTrade++;
     }
     equityCurve.push({ time: currentCandle.time, equity: currentEquity });
 
@@ -550,11 +557,34 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
         else if (currentCandle.low <= takeProfit) { exitPrice = takeProfit; exitReason = 'tp'; }
       }
 
+      // Signal-based exit: if opposite signal appears with decent confidence, close
+      if (exitPrice === 0 && barsInTrade >= 3) {
+        const signal = generateRuleBasedSignal(window);
+        if (
+          (positionSide === 'long' && signal.signal === 'sell' && signal.confidence >= cfg.minConfidence * 0.8) ||
+          (positionSide === 'short' && signal.signal === 'buy' && signal.confidence >= cfg.minConfidence * 0.8)
+        ) {
+          exitPrice = price;
+          exitReason = 'signal_reversal';
+        }
+      }
+
+      // Time-based exit: if trade has been open too long with minimal movement
+      if (exitPrice === 0 && barsInTrade >= 20) {
+        const pnlPct = positionSide === 'long'
+          ? (price - entryPrice) / entryPrice
+          : (entryPrice - price) / entryPrice;
+        if (Math.abs(pnlPct) < 0.005) {
+          exitPrice = price;
+          exitReason = 'time_exit';
+        }
+      }
+
       if (exitPrice > 0) {
         const grossPnl = positionSide === 'long'
           ? (exitPrice - entryPrice) * positionQty
           : (entryPrice - exitPrice) * positionQty;
-        const commission = exitPrice * positionQty * cfg.commissionPct * 2; // entry + exit
+        const commission = exitPrice * positionQty * cfg.commissionPct * 2;
         const slippage = exitPrice * positionQty * (cfg.slippagePct ?? 0) * 2;
         const netPnl = grossPnl - commission - slippage;
 
@@ -568,12 +598,15 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
           confidence: entryConfidence,
         });
         inPosition = false;
+        barsInTrade = 0;
       }
     }
 
-    if (!inPosition && i < candles.length - 5) {
+    if (!inPosition && i < candles.length - 2) {
       // Generate signal
       const signal = generateRuleBasedSignal(window);
+
+      if (signal.signal !== 'hold') signalCount++;
 
       if (signal.signal !== 'hold' && signal.confidence >= cfg.minConfidence) {
         const atr = signal.indicators.atr;
@@ -587,11 +620,16 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
 
         // Ensure we can afford
         const cost = price * positionQty;
-        if (cost > capital * 0.95) continue;
+        if (cost > capital * 0.95) {
+          positionQty = Math.floor((capital * 0.95) / price);
+          if (positionQty <= 0) continue;
+        }
 
         entryPrice = price;
         entryTime = currentCandle.time;
         entryConfidence = signal.confidence;
+        barsInTrade = 0;
+        entryCount++;
 
         if (signal.signal === 'buy') {
           positionSide = 'long';
@@ -606,6 +644,8 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
       }
     }
   }
+
+  console.log(`[Backtest Engine] Signals detected: ${signalCount}, Entries: ${entryCount}, Trades closed: ${trades.length}`);
 
   // Close any remaining position at last price
   if (inPosition) {
