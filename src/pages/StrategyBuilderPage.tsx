@@ -163,7 +163,7 @@ export default function StrategyBuilderPage() {
   const [symbol, setSymbol] = useState('NIFTY 50');
   const [interval, setInterval_] = useState('1d');
   const [stockOptions, setStockOptions] = useState<{ symbol: string; name: string; yahoo_symbol: string }[]>([]);
-  const [stockSearch, setStockSearch] = useState<string | null>(null);
+  
 
   const [addIndicatorOpen, setAddIndicatorOpen] = useState(false);
   const [newIndType, setNewIndType] = useState<IndicatorType>('EMA');
@@ -189,11 +189,6 @@ export default function StrategyBuilderPage() {
       if (data) setStockOptions(data);
     })();
   }, [strategy.market]);
-
-  const filteredStocks = stockSearch !== null && stockSearch.length > 0
-    ? stockOptions.filter(s => s.symbol.toLowerCase().includes(stockSearch.toLowerCase()) || s.name.toLowerCase().includes(stockSearch.toLowerCase())).slice(0, 80)
-    : stockOptions.slice(0, 80);
-
   const updateStrategy = useCallback((partial: Partial<StrategyDefinition>) => {
     setStrategy(prev => ({ ...prev, ...partial }));
   }, []);
