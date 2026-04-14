@@ -5,38 +5,56 @@ import { toast } from 'sonner';
 
 /**
  * Hook to gate a feature behind credits.
- * If user has enough credits → deduct and proceed (NO ad).
- * If credits are low → show a popup with options: Watch Ad or Buy Credits.
+ * Flow:
+ * 1. User clicks action → show confirmation popup ("Use X credits?")
+ * 2. User confirms → deduct credits & proceed
+ * 3. If credits are insufficient → show low-credits popup (watch ad / buy)
  */
 export function useRewardedAd(featureName: string = 'AI Insight', creditCost: number = 2) {
   const pendingRef = useRef(false);
   const { credits, deductCredits, hasEnoughCredits, addCredits } = useCredits();
   const [showLowCreditsPopup, setShowLowCreditsPopup] = useState(false);
+  const [showConfirmPopup, setShowConfirmPopup] = useState(false);
   const pendingCallbackRef = useRef<(() => void) | null>(null);
 
   const gateWithAd = useCallback(async (callback: () => void) => {
     if (pendingRef.current) return;
+
+    if (!hasEnoughCredits(creditCost)) {
+      // Not enough credits → show low credits popup
+      pendingCallbackRef.current = callback;
+      setShowLowCreditsPopup(true);
+      return;
+    }
+
+    // Has enough credits → show confirmation popup
+    pendingCallbackRef.current = callback;
+    setShowConfirmPopup(true);
+  }, [creditCost, hasEnoughCredits]);
+
+  const handleConfirm = useCallback(async () => {
+    setShowConfirmPopup(false);
+    const cb = pendingCallbackRef.current;
+    pendingCallbackRef.current = null;
+    if (!cb) return;
+
     pendingRef.current = true;
     try {
-      if (!hasEnoughCredits(creditCost)) {
-        // Show popup instead of just a toast
-        pendingCallbackRef.current = callback;
-        setShowLowCreditsPopup(true);
-        return;
-      }
-
-      // Has enough credits → deduct and proceed, NO ad
       const success = await deductCredits(creditCost, featureName);
       if (!success) {
         toast.error('Failed to deduct credits. Please try again.');
         return;
       }
-
-      callback();
+      cb();
     } finally {
       pendingRef.current = false;
     }
-  }, [featureName, creditCost, deductCredits, hasEnoughCredits]);
+  }, [featureName, creditCost, deductCredits]);
+
+  const dismissConfirm = useCallback(() => {
+    setShowConfirmPopup(false);
+    pendingCallbackRef.current = null;
+  }, []);
 
   const handleWatchAd = useCallback(async () => {
     try {
@@ -56,14 +74,14 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
     }
     setShowLowCreditsPopup(false);
 
-    // If now has enough credits, retry the action
+    // If now has enough credits, show confirmation
     const cb = pendingCallbackRef.current;
-    pendingCallbackRef.current = null;
     if (cb && hasEnoughCredits(creditCost)) {
-      const success = await deductCredits(creditCost, featureName);
-      if (success) cb();
+      setShowConfirmPopup(true);
+    } else {
+      pendingCallbackRef.current = null;
     }
-  }, [featureName, creditCost, addCredits, deductCredits, hasEnoughCredits]);
+  }, [featureName, creditCost, addCredits, hasEnoughCredits]);
 
   const dismissPopup = useCallback(() => {
     setShowLowCreditsPopup(false);
@@ -74,6 +92,9 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
     gateWithAd,
     credits,
     showLowCreditsPopup,
+    showConfirmPopup,
+    handleConfirm,
+    dismissConfirm,
     handleWatchAd,
     dismissPopup,
     creditCost,
