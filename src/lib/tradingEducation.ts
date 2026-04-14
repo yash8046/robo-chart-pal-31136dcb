@@ -86,6 +86,27 @@ export const TRADING_TERMS: Record<string, TermEducation> = {
     commonMistake: 'Chasing momentum after a large move — buying after a 10% rally because "it\'s going up" often leads to buying the top.',
     proTip: 'Momentum divergence (price making new highs but momentum indicator isn\'t) is one of the most reliable reversal warnings in technical analysis.',
   },
+  vol: {
+    term: 'Volatility',
+    definition: 'A statistical measure of the dispersion of returns — how much and how quickly price fluctuates.',
+    whyItMatters: 'High volatility = larger price swings = more risk and opportunity. Low volatility often precedes big moves (the "calm before the storm").',
+    commonMistake: 'Confusing volatility with direction. High volatility doesn\'t mean the price will go up or down — it means moves in either direction will be larger.',
+    proTip: 'Use ATR (Average True Range) to size your stop-losses proportionally to current volatility — tighter in calm markets, wider in volatile ones.',
+  },
+  atr: {
+    term: 'ATR (Average True Range)',
+    definition: 'Measures average price range per candle, accounting for gaps. It quantifies how much an asset typically moves.',
+    whyItMatters: 'ATR helps set realistic stop-losses and take-profits based on actual market movement rather than arbitrary numbers.',
+    commonMistake: 'Using fixed-point stop-losses (e.g., always ₹10) regardless of the stock\'s volatility. A ₹10 stop on a ₹100 stock is very different from a ₹10 stop on a ₹2000 stock.',
+    proTip: 'A common approach: set stop-loss at 1.5–2× ATR from entry. This respects the asset\'s natural "breathing room" and reduces getting stopped out by normal noise.',
+  },
+  adx: {
+    term: 'ADX (Average Directional Index)',
+    definition: 'Measures the strength of a trend (not direction) on a scale of 0–100.',
+    whyItMatters: 'ADX > 25 → strong trend (use trend-following strategies). ADX < 20 → weak/no trend (use mean-reversion strategies).',
+    commonMistake: 'Thinking ADX tells you which direction to trade. ADX only measures trend strength — a rising ADX means the trend is getting stronger, whether bullish or bearish.',
+    proTip: 'Combine ADX with +DI/-DI: ADX > 25 with +DI > -DI = strong uptrend. ADX > 25 with -DI > +DI = strong downtrend.',
+  },
 };
 
 /** Get education content for a term, case-insensitive */
