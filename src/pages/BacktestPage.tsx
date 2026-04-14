@@ -1155,6 +1155,20 @@ export default function BacktestPage() {
             )}
           </div>
 
+          {/* Data freshness indicator for preset */}
+          {presetDataTimestamp && (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary/5 border border-primary/10">
+              <Wifi className="w-3 h-3 text-gain" />
+              <span className="text-[9px] text-muted-foreground font-mono">
+                Live Data • {presetCandleCount} candles • Updated {new Date(presetDataTimestamp).toLocaleTimeString()}
+              </span>
+              <button onClick={() => gatePresetBacktest(runPresetTest)} disabled={presetRunning}
+                className="ml-auto flex items-center gap-1 text-[9px] text-primary hover:text-primary/80 disabled:opacity-50">
+                <RefreshCw className={`w-3 h-3 ${presetRunning ? 'animate-spin' : ''}`} /> Refresh
+              </button>
+            </div>
+          )}
+
           {presetError && (
             <div className="flex items-center gap-2 p-2.5 rounded-lg bg-loss/10 border border-loss/20">
               <AlertTriangle className="w-4 h-4 text-loss flex-shrink-0" />
