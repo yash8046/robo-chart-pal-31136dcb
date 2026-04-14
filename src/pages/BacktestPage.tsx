@@ -1290,6 +1290,19 @@ export default function BacktestPage() {
 
             {customResult ? (
               <div className="p-2 space-y-2">
+                {/* Data freshness indicator for custom */}
+                {customDataTimestamp && (
+                  <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-primary/5 border border-primary/10">
+                    <Wifi className="w-3 h-3 text-gain" />
+                    <span className="text-[9px] text-muted-foreground font-mono">
+                      Live Data • {customCandleCount} candles • {new Date(customDataTimestamp).toLocaleTimeString()}
+                    </span>
+                    <button onClick={() => gateCustomBacktest(runCustomTest)} disabled={customRunning}
+                      className="ml-auto flex items-center gap-1 text-[9px] text-primary hover:text-primary/80 disabled:opacity-50">
+                      <RefreshCw className={`w-3 h-3 ${customRunning ? 'animate-spin' : ''}`} /> Refresh
+                    </button>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1">
                   <MetricCard label="Return" value={`${customResult.totalReturnPct >= 0 ? '+' : ''}${customResult.totalReturnPct.toFixed(2)}%`}
                     sub={`₹${customResult.totalReturn.toFixed(0)}`} positive={customResult.totalReturn >= 0} />
