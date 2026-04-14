@@ -373,19 +373,19 @@ export function generateRuleBasedSignal(candles: OHLCV[]): TradeSignal {
   let signal: 'buy' | 'sell' | 'hold';
   let confidence: number;
 
-  if (buyScore >= sellScore + 3) {
+  if (buyScore >= sellScore + 2) {
     signal = 'buy';
-    confidence = Math.min(0.95, (0.5 + (buyScore / maxScore) * 0.45) * regimeMultiplier);
-  } else if (sellScore >= buyScore + 3) {
+    confidence = Math.min(0.95, (0.45 + (buyScore / maxScore) * 0.5) * regimeMultiplier);
+  } else if (sellScore >= buyScore + 2) {
     signal = 'sell';
-    confidence = Math.min(0.95, (0.5 + (sellScore / maxScore) * 0.45) * regimeMultiplier);
+    confidence = Math.min(0.95, (0.45 + (sellScore / maxScore) * 0.5) * regimeMultiplier);
   } else {
     signal = 'hold';
     confidence = 0.3 + (Math.abs(buyScore - sellScore) / maxScore) * 0.2;
   }
 
-  // Low volume penalty
-  if (volRatio < 0.5) confidence *= 0.7;
+  // Low volume penalty (lighter)
+  if (volRatio < 0.5) confidence *= 0.85;
 
   // Risk metrics
   const stopLossMultiplier = regime.volatilityLevel === 'high' ? 3 : 2;
