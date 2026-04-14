@@ -412,7 +412,7 @@ export default function CryptoAISignals() {
               style={{ minHeight: 44 }}
             >
               <Brain className="w-4 h-4" />
-              Use 2 Credits — Get Analysis
+              Generate Insight — 2 Credits
             </button>
             <span className="text-[9px] text-muted-foreground/40">
               {candles.length < 50 ? `Loading data... (${candles.length}/50 candles)` : 'Observational analysis based on indicators & market context'}

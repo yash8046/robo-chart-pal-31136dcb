@@ -918,7 +918,7 @@ export default function BacktestPage() {
         <button onClick={() => gateCustomBacktest(runCustomTest)} disabled={customRunning || strategy.entryConditions.length === 0}
           className="flex-1 flex items-center justify-center gap-1.5 px-2 py-2 text-[10px] font-semibold rounded bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 active:scale-[0.97] min-h-[44px]">
           <Film className="w-3.5 h-3.5" />
-          {customRunning ? 'Running...' : '▶ Run Custom Backtest (2 credits)'}
+          {customRunning ? 'Running...' : '▶ Backtest — 2 Credits'}
         </button>
         <button onClick={saveStrategy} className="px-2.5 py-2 text-[10px] rounded bg-secondary text-foreground hover:bg-accent border border-border min-h-[44px]" title="Save Strategy">
           <Save className="w-3.5 h-3.5" />
@@ -1107,7 +1107,7 @@ export default function BacktestPage() {
                 className="flex items-center gap-1.5 px-3 sm:px-4 py-2 text-[10px] sm:text-xs font-semibold rounded bg-primary text-primary-foreground hover:opacity-90 active:scale-[0.97] disabled:opacity-50 transition-all"
                 style={{ minHeight: 44 }}
               >
-                <Play className="w-3.5 h-3.5" />{presetRunning ? 'Running...' : '▶ Run Preset Backtest (1 credit)'}
+                <Play className="w-3.5 h-3.5" />{presetRunning ? 'Running...' : '▶ Backtest — 1 Credit'}
               </button>
             </div>
 
