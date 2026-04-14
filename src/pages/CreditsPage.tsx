@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { Wallet, Play, ShoppingCart, ArrowLeft, AlertTriangle, Gift } from 'lucide-react';
+import { Wallet, Play, ShoppingCart, ArrowLeft, AlertTriangle, Gift, Crown, Clock, ChevronRight, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
+import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
 import { showRewardedAd } from '@/lib/adService';
 import { toast } from 'sonner';
 
 export default function CreditsPage() {
   const { credits, loading, addCredits } = useCredits();
+  const { plan, dailyCreditsRemaining, monthlyCreditsRemaining, bonusCreditsRemaining, hoursUntilReset, loading: subLoading } = useSubscription();
+  const planLimits = PLAN_LIMITS[plan];
   const [adLoading, setAdLoading] = useState(false);
 
   const handleWatchAd = async () => {
@@ -50,23 +53,70 @@ export default function CreditsPage() {
         </div>
 
         {/* Credit Balance Card */}
-        <div className="p-4 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 mb-4">
+        <div className="p-4 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 mb-3">
+          <div className="flex items-center justify-between mb-2">
+            <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Available Credits</div>
+            <Link to="/pricing" className="flex items-center gap-1 text-[10px] text-primary hover:text-primary/80">
+              <Crown className="w-3 h-3" />
+              <span className="font-semibold capitalize">{plan} Plan</span>
+              <ChevronRight className="w-3 h-3" />
+            </Link>
+          </div>
           <div className="text-center">
-            <div className="text-[10px] text-muted-foreground mb-1 uppercase tracking-wider">Available Credits</div>
             <div className="text-4xl font-bold text-primary font-mono">
               {credits === null ? '...' : credits}
             </div>
             {isLowCredits && credits !== null && (
-              <div className="flex items-center justify-center gap-1 mt-2 text-warning text-[11px]">
+              <div className="flex items-center justify-center gap-1 mt-1.5 text-warning text-[11px]">
                 <AlertTriangle className="w-3 h-3" />
                 <span>Low credits — earn more below</span>
               </div>
             )}
           </div>
-          <div className="mt-3 pt-3 border-t border-primary/10 text-center text-[10px] text-muted-foreground">
+
+          {/* Credit breakdown */}
+          {!subLoading && (
+            <div className="mt-3 pt-3 border-t border-primary/10 grid grid-cols-3 gap-2 text-center">
+              <div>
+                <div className="text-lg font-bold font-mono text-foreground">{dailyCreditsRemaining}</div>
+                <div className="text-[9px] text-muted-foreground">Daily</div>
+              </div>
+              <div>
+                <div className="text-lg font-bold font-mono text-foreground">{monthlyCreditsRemaining}</div>
+                <div className="text-[9px] text-muted-foreground">Monthly</div>
+              </div>
+              <div>
+                <div className="text-lg font-bold font-mono text-foreground">{bonusCreditsRemaining}</div>
+                <div className="text-[9px] text-muted-foreground">Bonus</div>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-2 pt-2 border-t border-primary/10 flex items-center justify-center gap-1.5 text-[9px] text-warning/80">
+            <Clock className="w-3 h-3" />
+            <span>Daily credits expire in {Math.ceil(hoursUntilReset)}h • Credits refresh every 24 hours</span>
+          </div>
+
+          <div className="mt-2 pt-2 border-t border-primary/10 text-center text-[10px] text-muted-foreground">
             AI Insight costs <span className="font-bold text-foreground">2 credits</span> • Preset Backtest <span className="font-bold text-foreground">1 credit</span> • Custom Backtest <span className="font-bold text-foreground">2 credits</span>
           </div>
         </div>
+
+        {/* Upgrade CTA */}
+        {plan === 'starter' && (
+          <Link to="/pricing" className="block mb-4 p-3 rounded-xl bg-gradient-to-r from-primary/15 to-accent border border-primary/20 hover:border-primary/40 transition-colors">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-primary" />
+                <div>
+                  <div className="text-xs font-semibold text-foreground">Upgrade for more insights</div>
+                  <div className="text-[9px] text-muted-foreground">Get detailed AI breakdown & more credits</div>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-primary" />
+            </div>
+          </Link>
+        )}
 
         {/* Earn Credits */}
         <div className="space-y-2 mb-4">

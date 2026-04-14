@@ -1,4 +1,4 @@
-import { AlertTriangle, Shield, FileText, Info, Coins } from 'lucide-react';
+import { AlertTriangle, Shield, FileText, Info, Coins, Crown } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import LearningProgress from '@/components/LearningProgress';
@@ -27,6 +27,17 @@ export default function MorePage() {
           <div>
             <h3 className="text-sm font-semibold text-foreground">Credits & Purchases</h3>
             <p className="text-[10px] text-muted-foreground">View balance, earn credits, buy packs</p>
+          </div>
+        </Link>
+
+        {/* Pricing Link */}
+        <Link to="/pricing" className="flex items-center gap-3 p-3 rounded-lg border border-primary/20 bg-primary/5 hover:bg-primary/10 transition-colors mb-3">
+          <div className="p-1.5 rounded-lg bg-card border border-border">
+            <Crown className="w-4 h-4 text-primary" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">Plans & Pricing</h3>
+            <p className="text-[10px] text-muted-foreground">Starter, Trader, Pro — upgrade your edge</p>
           </div>
         </Link>
 
