@@ -770,10 +770,7 @@ export default function BacktestPage() {
           <div>
             <label className="text-[9px] text-muted-foreground block mb-0.5">Asset</label>
             {strategy.market === 'crypto' ? (
-              <select value={customSymbol} onChange={e => setCustomSymbol(e.target.value)}
-                className="w-full bg-secondary text-foreground text-[9px] font-mono px-2 py-1.5 rounded border border-border min-h-[32px]">
-                {CRYPTO_PAIRS.map(p => <option key={p.symbol} value={p.symbol}>{p.label}</option>)}
-              </select>
+              <AppSelect compact searchable value={customSymbol} onChange={setCustomSymbol} options={cryptoOptions} />
             ) : (
               <div className="relative">
                 <div className="flex items-center gap-1 bg-secondary rounded border border-border px-2 py-1">
@@ -804,13 +801,8 @@ export default function BacktestPage() {
 
           <div>
             <label className="text-[9px] text-muted-foreground block mb-0.5">Timeframe</label>
-            <select value={customInterval} onChange={e => setCustomInterval(e.target.value)}
-              className="w-full bg-secondary text-foreground text-[9px] font-mono px-2 py-1.5 rounded border border-border min-h-[32px]">
-              {(strategy.market === 'crypto'
-                ? [{ v: '1m', l: '1m' }, { v: '5m', l: '5m' }, { v: '15m', l: '15m' }, { v: '1h', l: '1H' }, { v: '4h', l: '4H' }, { v: '1d', l: '1D' }]
-                : [{ v: '1h', l: '1H' }, { v: '4h', l: '4H' }, { v: '1d', l: '1D' }, { v: '1w', l: '1W' }]
-              ).map(i => <option key={i.v} value={i.v}>{i.l}</option>)}
-            </select>
+            <AppSelect compact value={customInterval} onChange={setCustomInterval}
+              options={strategy.market === 'crypto' ? cryptoIntervalOptions : stockIntervalOptions} />
           </div>
         </div>
 
@@ -831,15 +823,11 @@ export default function BacktestPage() {
           </div>
           {addIndicatorOpen && (
             <div className="mt-1.5 p-2 bg-secondary/50 rounded-md border border-border space-y-1.5">
-              <select value={newIndType} onChange={e => {
-                const t = e.target.value as IndicatorType;
+              <AppSelect compact value={newIndType} onChange={v => {
+                const t = v as IndicatorType;
                 setNewIndType(t);
                 setNewIndParams({ ...DEFAULT_INDICATOR_PARAMS[t] });
-              }} className="w-full bg-background text-foreground text-[9px] font-mono px-2 py-1 rounded border border-border">
-                {(['EMA', 'SMA', 'RSI', 'MACD', 'BollingerBands', 'ATR'] as IndicatorType[]).map(t =>
-                  <option key={t} value={t}>{t}</option>
-                )}
-              </select>
+              }} options={indicatorTypeOptions} />
               <div className="flex flex-wrap gap-1.5">
                 {Object.entries(newIndParams).map(([key, val]) => (
                   <div key={key} className="flex items-center gap-0.5">
@@ -909,22 +897,16 @@ export default function BacktestPage() {
           <div className="grid grid-cols-2 gap-1.5">
             <div>
               <label className="text-[8px] text-muted-foreground block mb-0.5">Stop Loss</label>
-              <select value={strategy.stopLoss.type} onChange={e => updateStrategy({ stopLoss: { ...strategy.stopLoss, type: e.target.value as any } })}
-                className="w-full bg-secondary text-foreground text-[9px] font-mono px-1 py-0.5 rounded border border-border mb-0.5">
-                <option value="percentage">% Based</option>
-                <option value="atr">ATR ×</option>
-              </select>
+              <AppSelect compact value={strategy.stopLoss.type} onChange={v => updateStrategy({ stopLoss: { ...strategy.stopLoss, type: v as any } })}
+                options={slTypeOptions} className="mb-0.5" />
               <input type="number" step={0.5} value={strategy.stopLoss.value}
                 onChange={e => updateStrategy({ stopLoss: { ...strategy.stopLoss, value: Number(e.target.value) } })}
                 className="w-full bg-secondary text-foreground text-[9px] font-mono px-1 py-0.5 rounded border border-border" />
             </div>
             <div>
               <label className="text-[8px] text-muted-foreground block mb-0.5">Take Profit</label>
-              <select value={strategy.takeProfit.type} onChange={e => updateStrategy({ takeProfit: { ...strategy.takeProfit, type: e.target.value as any } })}
-                className="w-full bg-secondary text-foreground text-[9px] font-mono px-1 py-0.5 rounded border border-border mb-0.5">
-                <option value="percentage">% Based</option>
-                <option value="rr_ratio">R:R Ratio</option>
-              </select>
+              <AppSelect compact value={strategy.takeProfit.type} onChange={v => updateStrategy({ takeProfit: { ...strategy.takeProfit, type: v as any } })}
+                options={tpTypeOptions} className="mb-0.5" />
               <input type="number" step={0.5} value={strategy.takeProfit.value}
                 onChange={e => updateStrategy({ takeProfit: { ...strategy.takeProfit, value: Number(e.target.value) } })}
                 className="w-full bg-secondary text-foreground text-[9px] font-mono px-1 py-0.5 rounded border border-border" />
