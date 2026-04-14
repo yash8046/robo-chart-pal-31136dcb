@@ -456,7 +456,22 @@ export default function BacktestPage() {
     })();
   }, [mode, assetType, strategy.market]);
 
-  // ---- Preset mode logic ----
+  // Reset preset results when inputs change
+  useEffect(() => {
+    setPresetResult(null);
+    setPresetError(null);
+    setPresetDataTimestamp(null);
+    setPresetCandleCount(0);
+  }, [presetSymbol, presetInterval, assetType, selectedPreset]);
+
+  // Reset custom results when inputs change
+  useEffect(() => {
+    setCustomResult(null);
+    setCustomError(null);
+    setCustomDataTimestamp(null);
+    setCustomCandleCount(0);
+  }, [customSymbol, customInterval, strategy.market, strategy.indicators, strategy.entryConditions, strategy.exitConditions]);
+
   const filteredStocks = stockSearch !== null && stockSearch.length > 0
     ? stockOptions.filter(s => s.symbol.toLowerCase().includes(stockSearch.toLowerCase()) || s.name.toLowerCase().includes(stockSearch.toLowerCase())).slice(0, 100)
     : stockOptions.slice(0, 100);
