@@ -48,7 +48,7 @@ const App = () => {
         <FirstUseDisclaimer />
         <BrowserRouter>
           <StatusBarGuard />
-          <DisclaimerBanner />
+          
           <Suspense fallback={<AppSkeleton />}>
             <Routes>
               <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
