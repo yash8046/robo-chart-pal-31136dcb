@@ -166,7 +166,7 @@ export default function StrategyBuilderPage() {
 
   const [symbol, setSymbol] = useState('NIFTY 50');
   const [interval, setInterval_] = useState('1d');
-  const [stockOptions, setStockOptions] = useState<{ symbol: string; name: string }[]>([]);
+  const [stockOptions, setStockOptions] = useState<{ symbol: string; name: string; yahoo_symbol: string }[]>([]);
   const [stockSearch, setStockSearch] = useState<string | null>(null);
 
   const [addIndicatorOpen, setAddIndicatorOpen] = useState(false);
@@ -180,7 +180,7 @@ export default function StrategyBuilderPage() {
   useEffect(() => {
     if (strategy.market !== 'stocks') return;
     (async () => {
-      const { data } = await supabase.from('watchlist_stocks').select('symbol, name').eq('is_active', true).order('symbol');
+      const { data } = await supabase.from('watchlist_stocks').select('symbol, name, yahoo_symbol').eq('is_active', true).order('symbol');
       if (data) setStockOptions(data);
     })();
   }, [strategy.market]);
@@ -249,7 +249,9 @@ export default function StrategyBuilderPage() {
         candles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
         const tf = interval === '1h' ? '1H' : interval === '4h' ? '4H' : interval === '1d' ? '1D' : interval === '1w' ? '1W' : '1D';
-        const data = await fetchYahooFinanceData(symbol, tf, true);
+        const selectedStock = stockOptions.find(stock => stock.symbol === symbol);
+        const yahooSymbol = selectedStock?.yahoo_symbol || symbol;
+        const data = await fetchYahooFinanceData(yahooSymbol, tf, true, undefined, true, true);
         candles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       }
       if (candles.length < 80) {
