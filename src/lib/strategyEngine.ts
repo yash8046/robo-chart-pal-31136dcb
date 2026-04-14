@@ -59,7 +59,7 @@ export interface StrategyTrade {
   quantity: number;
   pnl: number;
   pnlPct: number;
-  exitReason: 'signal' | 'stop_loss' | 'take_profit' | 'end';
+  exitReason: 'signal' | 'stop_loss' | 'take_profit' | 'time_exit' | 'end';
   duration: number; // in candles
 }
 
@@ -165,6 +165,41 @@ function evaluateAllConditions(conditions: RuleCondition[], index: number, indic
   return conditions.every(c => evaluateCondition(c, index, indicators));
 }
 
+function getStrategyWarmup(strategy: StrategyDefinition): number {
+  let warmup = 2;
+
+  for (const indicator of strategy.indicators) {
+    switch (indicator.type) {
+      case 'EMA':
+      case 'SMA':
+      case 'RSI':
+      case 'ATR':
+        warmup = Math.max(warmup, Math.ceil(indicator.params.period ?? 14));
+        break;
+      case 'MACD':
+        warmup = Math.max(
+          warmup,
+          Math.ceil((indicator.params.slowPeriod ?? 26) + (indicator.params.signalPeriod ?? 9))
+        );
+        break;
+      case 'BollingerBands':
+        warmup = Math.max(warmup, Math.ceil(indicator.params.period ?? 20));
+        break;
+    }
+  }
+
+  if ([...strategy.entryConditions, ...strategy.exitConditions].some(c => c.operator === 'crosses_above' || c.operator === 'crosses_below')) {
+    warmup += 1;
+  }
+
+  return Math.min(120, warmup);
+}
+
+function getMaxBarsInTrade(candleCount: number, startIndex: number): number {
+  const activeBars = Math.max(10, candleCount - startIndex);
+  return Math.max(8, Math.min(40, Math.floor(activeBars * 0.18)));
+}
+
 export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition): StrategyResult {
   const indicators = computeStrategyIndicators(candles, strategy.indicators);
   const atr = calcATR(candles);
@@ -183,8 +218,14 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
   let positionQty = 0;
   let stopLossPrice = 0;
   let takeProfitPrice = 0;
+  let barsInTrade = 0;
 
-  const startIndex = 50; // warm-up period
+  const startIndex = Math.min(candles.length - 1, getStrategyWarmup(strategy));
+  const maxBarsInTrade = getMaxBarsInTrade(candles.length, startIndex);
+  let entrySignals = 0;
+  let exitSignals = 0;
+
+  console.log(`[Custom Backtest] Starting: ${candles.length} candles, warmup=${startIndex}, maxBars=${maxBarsInTrade}`);
 
   for (let i = startIndex; i < candles.length; i++) {
     const price = candles[i].close;
@@ -193,6 +234,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
     let currentEquity = capital;
     if (inPosition) {
       currentEquity = capital + (price - entryPrice) * positionQty;
+      barsInTrade++;
     }
     equityCurve.push({ time: candles[i].time, equity: currentEquity });
 
@@ -215,6 +257,16 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
       } else if (evaluateAllConditions(strategy.exitConditions, i, indicators)) {
         exitPrice = price;
         exitReason = 'signal';
+        exitSignals++;
+      } else if (barsInTrade >= maxBarsInTrade) {
+        exitPrice = price;
+        exitReason = 'time_exit';
+      } else if (barsInTrade >= Math.max(6, Math.floor(maxBarsInTrade * 0.6))) {
+        const pnlPct = Math.abs((price - entryPrice) / entryPrice);
+        if (pnlPct < 0.003) {
+          exitPrice = price;
+          exitReason = 'time_exit';
+        }
       }
 
       if (exitPrice > 0) {
@@ -232,19 +284,27 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
           duration: i - entryIndex,
         });
         inPosition = false;
+        barsInTrade = 0;
+        stopLossPrice = 0;
+        takeProfitPrice = 0;
       }
     }
 
-    if (!inPosition && i < candles.length - 2) {
-      if (evaluateAllConditions(strategy.entryConditions, i, indicators)) {
-        const positionValue = capital * (strategy.positionSizePct / 100);
-        positionQty = positionValue / price; // Allow fractional quantities for expensive assets
-        if (positionQty <= 0.001 || positionQty * price > capital * 0.95) continue;
+    if (!inPosition && i < candles.length - 1) {
+      const hasEntrySignal = evaluateAllConditions(strategy.entryConditions, i, indicators);
+
+      if (hasEntrySignal) {
+        entrySignals++;
+        const requestedPositionValue = capital * (strategy.positionSizePct / 100);
+        const cappedPositionValue = Math.min(requestedPositionValue, capital * 0.95);
+        positionQty = cappedPositionValue / price;
+        if (positionQty <= 0.001) continue;
 
         entryPrice = price;
         entryTime = candles[i].time;
         entryIndex = i;
         inPosition = true;
+        barsInTrade = 0;
 
         // Calculate stop loss
         const currentATR = atr[i] || price * 0.02;
@@ -264,6 +324,8 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
       }
     }
   }
+
+  console.log(`[Custom Backtest] Entry signals: ${entrySignals}, Exit signals: ${exitSignals}, Trades closed: ${trades.length}`);
 
   // Close remaining position
   if (inPosition) {
