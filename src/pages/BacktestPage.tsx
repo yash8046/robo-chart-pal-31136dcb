@@ -541,10 +541,6 @@ export default function BacktestPage() {
     }
   };
 
-  // ---- Custom mode logic ----
-  const customFilteredStocks = customStockSearch !== null && customStockSearch.length > 0
-    ? stockOptions.filter(s => s.symbol.toLowerCase().includes(customStockSearch.toLowerCase()) || s.name.toLowerCase().includes(customStockSearch.toLowerCase())).slice(0, 80)
-    : stockOptions.slice(0, 80);
 
   const updateStrategy = useCallback((partial: Partial<StrategyDefinition>) => {
     setStrategy(prev => ({ ...prev, ...partial }));
@@ -1028,7 +1024,7 @@ export default function BacktestPage() {
                 <label className="text-[10px] text-muted-foreground block mb-1">Asset</label>
                 <div className="flex gap-1">
                   {(['crypto', 'stock'] as const).map(t => (
-                    <button key={t} onClick={() => { setAssetType(t); setPresetSymbol(t === 'crypto' ? 'BTCUSDT' : 'NIFTY 50'); setStockSearch(null); }}
+                    <button key={t} onClick={() => { setAssetType(t); setPresetSymbol(t === 'crypto' ? 'BTCUSDT' : 'NIFTY 50'); }}
                       className={`px-2.5 py-1.5 text-[10px] sm:text-xs rounded capitalize transition-colors ${assetType === t ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}
                     >{t}</button>
                   ))}
