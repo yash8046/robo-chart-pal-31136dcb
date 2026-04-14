@@ -398,8 +398,6 @@ export default function BacktestPage() {
   const [showConfig, setShowConfig] = useState(false);
   const [showExplainer, setShowExplainer] = useState(false);
   const [stockOptions, setStockOptions] = useState<StockOption[]>([]);
-  const [stockSearch, setStockSearch] = useState<string | null>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
   const [selectedPreset, setSelectedPreset] = useState('default');
   const [customPresets, setCustomPresets] = useState<StrategyPreset[]>(() => loadCustomPresets());
   const [showCreateStrategy, setShowCreateStrategy] = useState(false);
@@ -426,7 +424,7 @@ export default function BacktestPage() {
   const [sidebarOpen, setSidebarOpen] = useState(!isMobile);
   const [customSymbol, setCustomSymbol] = useState('NIFTY 50');
   const [customInterval, setCustomInterval] = useState('1d');
-  const [customStockSearch, setCustomStockSearch] = useState<string | null>(null);
+  
   const [addIndicatorOpen, setAddIndicatorOpen] = useState(false);
   const [newIndType, setNewIndType] = useState<IndicatorType>('EMA');
   const [newIndParams, setNewIndParams] = useState<Record<string, number>>({ ...DEFAULT_INDICATOR_PARAMS.EMA });
@@ -477,11 +475,6 @@ export default function BacktestPage() {
     setCustomDataTimestamp(null);
     setCustomCandleCount(0);
   }, [customSymbol, customInterval, strategy.market, strategy.indicators, strategy.entryConditions, strategy.exitConditions]);
-
-  const filteredStocks = stockSearch !== null && stockSearch.length > 0
-    ? stockOptions.filter(s => s.symbol.toLowerCase().includes(stockSearch.toLowerCase()) || s.name.toLowerCase().includes(stockSearch.toLowerCase())).slice(0, 100)
-    : stockOptions.slice(0, 100);
-
   const applyPreset = (presetId: string) => {
     setSelectedPreset(presetId);
     const preset = allPresets.find(p => p.id === presetId);
