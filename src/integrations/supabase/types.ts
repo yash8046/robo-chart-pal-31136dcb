@@ -224,6 +224,66 @@ export type Database = {
         }
         Relationships: []
       }
+      user_subscriptions: {
+        Row: {
+          billing_cycle_end: string | null
+          billing_cycle_start: string | null
+          bonus_credits: number
+          bonus_credits_expiry: string | null
+          created_at: string
+          daily_backtest_count: number
+          daily_credits: number
+          daily_credits_reset_at: string
+          daily_credits_used: number
+          daily_insight_count: number
+          daily_us_insight_count: number
+          id: string
+          monthly_credits: number
+          monthly_credits_used: number
+          plan: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          billing_cycle_end?: string | null
+          billing_cycle_start?: string | null
+          bonus_credits?: number
+          bonus_credits_expiry?: string | null
+          created_at?: string
+          daily_backtest_count?: number
+          daily_credits?: number
+          daily_credits_reset_at?: string
+          daily_credits_used?: number
+          daily_insight_count?: number
+          daily_us_insight_count?: number
+          id?: string
+          monthly_credits?: number
+          monthly_credits_used?: number
+          plan?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          billing_cycle_end?: string | null
+          billing_cycle_start?: string | null
+          bonus_credits?: number
+          bonus_credits_expiry?: string | null
+          created_at?: string
+          daily_backtest_count?: number
+          daily_credits?: number
+          daily_credits_reset_at?: string
+          daily_credits_used?: number
+          daily_insight_count?: number
+          daily_us_insight_count?: number
+          id?: string
+          monthly_credits?: number
+          monthly_credits_used?: number
+          plan?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_watchlist: {
         Row: {
           added_at: string
