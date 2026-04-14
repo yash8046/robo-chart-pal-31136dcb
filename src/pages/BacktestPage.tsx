@@ -5,7 +5,7 @@ import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { createChart, LineSeries, type IChartApi } from 'lightweight-charts';
 import TopBar from '@/components/TopBar';
 import { fetchKlines } from '@/lib/binanceApi';
-import { fetchYahooFinanceData, clearYahooCache } from '@/lib/yahooFinance';
+import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { type OHLCV, type BacktestResult, type BacktestConfig, runBacktest } from '@/lib/technicalIndicators';
 import { CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { supabase } from '@/integrations/supabase/client';
@@ -24,7 +24,7 @@ import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/
 import { Capacitor } from '@capacitor/core';
 import { useIsMobile } from '@/hooks/use-mobile';
 
-interface StockOption { symbol: string; name: string; }
+interface StockOption { symbol: string; name: string; yahoo_symbol: string; }
 
 interface StrategyPreset {
   id: string;
@@ -449,10 +449,10 @@ export default function BacktestPage() {
     (async () => {
       const { data } = await supabase
         .from('watchlist_stocks')
-        .select('symbol, name')
+        .select('symbol, name, yahoo_symbol')
         .eq('is_active', true)
         .order('symbol');
-      if (data) setStockOptions(data);
+      if (data) setStockOptions(data as StockOption[]);
     })();
   }, [mode, assetType, strategy.market]);
 
@@ -519,7 +519,9 @@ export default function BacktestPage() {
         candles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
         const tf = presetInterval === '1h' ? '1H' : presetInterval === '4h' ? '4H' : presetInterval === '1d' ? '1D' : presetInterval === '1w' ? '1W' : '1D';
-        const data = await fetchYahooFinanceData(presetSymbol, tf, true, undefined, true);
+        const selectedStock = stockOptions.find(stock => stock.symbol === presetSymbol);
+        const yahooSymbol = selectedStock?.yahoo_symbol || presetSymbol;
+        const data = await fetchYahooFinanceData(yahooSymbol, tf, true, undefined, true, true);
         candles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       }
       console.log(`[Backtest] Fetched ${candles.length} candles for ${presetSymbol}/${presetInterval} in ${Date.now() - fetchStart}ms`);
@@ -606,7 +608,9 @@ export default function BacktestPage() {
         candles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
         const tf = customInterval === '1h' ? '1H' : customInterval === '4h' ? '4H' : customInterval === '1d' ? '1D' : customInterval === '1w' ? '1W' : '1D';
-        const data = await fetchYahooFinanceData(customSymbol, tf, true, undefined, true);
+        const selectedStock = stockOptions.find(stock => stock.symbol === customSymbol);
+        const yahooSymbol = selectedStock?.yahoo_symbol || customSymbol;
+        const data = await fetchYahooFinanceData(yahooSymbol, tf, true, undefined, true, true);
         candles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       }
       console.log(`[Backtest] Fetched ${candles.length} candles for ${customSymbol}/${customInterval} in ${Date.now() - fetchStart}ms`);
