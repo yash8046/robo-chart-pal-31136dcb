@@ -54,14 +54,17 @@ export async function fetchYahooFinanceData(
   symbol: string,
   timeframe: string = '1D',
   backtest: boolean = false,
-  region?: 'IN' | 'US'
+  region?: 'IN' | 'US',
+  skipCache: boolean = false
 ): Promise<YahooResponse> {
   const cacheKey = `${symbol}-${timeframe}-${backtest}-${region || ''}`;
-  const cached = dataCache.get(cacheKey);
-  const ttl = CACHE_TTL[timeframe] || 60_000;
 
-  if (cached && Date.now() - cached.ts < ttl) {
-    return cached.data;
+  if (!skipCache) {
+    const cached = dataCache.get(cacheKey);
+    const ttl = CACHE_TTL[timeframe] || 60_000;
+    if (cached && Date.now() - cached.ts < ttl) {
+      return cached.data;
+    }
   }
 
   const map = backtest ? BACKTEST_INTERVAL_MAP : INTERVAL_MAP;
@@ -77,4 +80,9 @@ export async function fetchYahooFinanceData(
   const result = data as YahooResponse;
   dataCache.set(cacheKey, { data: result, ts: Date.now() });
   return result;
+}
+
+/** Clear all cached Yahoo Finance data */
+export function clearYahooCache() {
+  dataCache.clear();
 }

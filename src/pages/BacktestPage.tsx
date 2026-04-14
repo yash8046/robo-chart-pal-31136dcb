@@ -5,7 +5,7 @@ import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { createChart, LineSeries, type IChartApi } from 'lightweight-charts';
 import TopBar from '@/components/TopBar';
 import { fetchKlines } from '@/lib/binanceApi';
-import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { fetchYahooFinanceData, clearYahooCache } from '@/lib/yahooFinance';
 import { type OHLCV, type BacktestResult, type BacktestConfig, runBacktest } from '@/lib/technicalIndicators';
 import { CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { supabase } from '@/integrations/supabase/client';
@@ -18,7 +18,7 @@ import {
 import {
   BarChart3, TrendingUp, TrendingDown, AlertTriangle, Play, Settings,
   ChevronDown, ChevronRight, Info, Search, X, Plus, Save, Trash2,
-  Maximize2, Minimize2, Download, Layers, Target, Film, Copy,
+  Maximize2, Minimize2, Download, Layers, Target, Film, Copy, RefreshCw, Wifi,
 } from 'lucide-react';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { Capacitor } from '@capacitor/core';
@@ -410,6 +410,8 @@ export default function BacktestPage() {
   const [newStrategyName, setNewStrategyName] = useState('');
   const [newStrategyDesc, setNewStrategyDesc] = useState('');
   const [fullscreenChart, setFullscreenChart] = useState(false);
+  const [presetDataTimestamp, setPresetDataTimestamp] = useState<number | null>(null);
+  const [presetCandleCount, setPresetCandleCount] = useState(0);
   const [presetConfig, setPresetConfig] = useState<BacktestConfig>({
     initialCapital: 100000,
     maxRiskPerTrade: 0.02,
@@ -432,6 +434,8 @@ export default function BacktestPage() {
   const [newIndType, setNewIndType] = useState<IndicatorType>('EMA');
   const [newIndParams, setNewIndParams] = useState<Record<string, number>>({ ...DEFAULT_INDICATOR_PARAMS.EMA });
   const [fullscreenCustomChart, setFullscreenCustomChart] = useState<'equity' | 'drawdown' | null>(null);
+  const [customDataTimestamp, setCustomDataTimestamp] = useState<number | null>(null);
+  const [customCandleCount, setCustomCandleCount] = useState(0);
   const [savedStrategies, setSavedStrategies] = useState<StrategyDefinition[]>(() => {
     try { return JSON.parse(localStorage.getItem('saved_strategies') || '[]'); } catch { return []; }
   });
@@ -452,7 +456,22 @@ export default function BacktestPage() {
     })();
   }, [mode, assetType, strategy.market]);
 
-  // ---- Preset mode logic ----
+  // Reset preset results when inputs change
+  useEffect(() => {
+    setPresetResult(null);
+    setPresetError(null);
+    setPresetDataTimestamp(null);
+    setPresetCandleCount(0);
+  }, [presetSymbol, presetInterval, assetType, selectedPreset]);
+
+  // Reset custom results when inputs change
+  useEffect(() => {
+    setCustomResult(null);
+    setCustomError(null);
+    setCustomDataTimestamp(null);
+    setCustomCandleCount(0);
+  }, [customSymbol, customInterval, strategy.market, strategy.indicators, strategy.entryConditions, strategy.exitConditions]);
+
   const filteredStocks = stockSearch !== null && stockSearch.length > 0
     ? stockOptions.filter(s => s.symbol.toLowerCase().includes(stockSearch.toLowerCase()) || s.name.toLowerCase().includes(stockSearch.toLowerCase())).slice(0, 100)
     : stockOptions.slice(0, 100);
@@ -494,19 +513,24 @@ export default function BacktestPage() {
     setPresetResult(null);
     try {
       let candles: OHLCV[];
+      const fetchStart = Date.now();
       if (assetType === 'crypto') {
         const raw = await fetchKlines(presetSymbol, presetInterval, 1000);
         candles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
         const tf = presetInterval === '1h' ? '1H' : presetInterval === '4h' ? '4H' : presetInterval === '1d' ? '1D' : presetInterval === '1w' ? '1W' : '1D';
-        const data = await fetchYahooFinanceData(presetSymbol, tf, true);
+        const data = await fetchYahooFinanceData(presetSymbol, tf, true, undefined, true);
         candles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       }
+      console.log(`[Backtest] Fetched ${candles.length} candles for ${presetSymbol}/${presetInterval} in ${Date.now() - fetchStart}ms`);
+      setPresetCandleCount(candles.length);
+      setPresetDataTimestamp(Date.now());
       if (candles.length < 80) {
         setPresetError(`Only ${candles.length} candles available. Need ≥80. Try a longer interval.`);
         setPresetRunning(false);
         return;
       }
+      console.log(`[Backtest] Running preset strategy: ${selectedPreset}`);
       const backtestResult = runBacktest(candles, presetConfig);
       setPresetResult(backtestResult);
     } catch (e: any) {
@@ -576,19 +600,24 @@ export default function BacktestPage() {
     setCustomResult(null);
     try {
       let candles: OHLCV[];
+      const fetchStart = Date.now();
       if (strategy.market === 'crypto') {
         const raw = await fetchKlines(customSymbol, customInterval, 1000);
         candles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
         const tf = customInterval === '1h' ? '1H' : customInterval === '4h' ? '4H' : customInterval === '1d' ? '1D' : customInterval === '1w' ? '1W' : '1D';
-        const data = await fetchYahooFinanceData(customSymbol, tf, true);
+        const data = await fetchYahooFinanceData(customSymbol, tf, true, undefined, true);
         candles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       }
+      console.log(`[Backtest] Fetched ${candles.length} candles for ${customSymbol}/${customInterval} in ${Date.now() - fetchStart}ms`);
+      setCustomCandleCount(candles.length);
+      setCustomDataTimestamp(Date.now());
       if (candles.length < 80) {
         setCustomError(`Only ${candles.length} candles. Need ≥80 for analysis.`);
         setCustomRunning(false);
         return;
       }
+      console.log(`[Backtest] Running custom strategy: ${strategy.name}`);
       const stratResult = runCustomStrategy(candles, strategy);
       setCustomResult(stratResult);
       if (isMobile) setSidebarOpen(false);
@@ -1126,6 +1155,20 @@ export default function BacktestPage() {
             )}
           </div>
 
+          {/* Data freshness indicator for preset */}
+          {presetDataTimestamp && (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary/5 border border-primary/10">
+              <Wifi className="w-3 h-3 text-gain" />
+              <span className="text-[9px] text-muted-foreground font-mono">
+                Live Data • {presetCandleCount} candles • Updated {new Date(presetDataTimestamp).toLocaleTimeString()}
+              </span>
+              <button onClick={() => gatePresetBacktest(runPresetTest)} disabled={presetRunning}
+                className="ml-auto flex items-center gap-1 text-[9px] text-primary hover:text-primary/80 disabled:opacity-50">
+                <RefreshCw className={`w-3 h-3 ${presetRunning ? 'animate-spin' : ''}`} /> Refresh
+              </button>
+            </div>
+          )}
+
           {presetError && (
             <div className="flex items-center gap-2 p-2.5 rounded-lg bg-loss/10 border border-loss/20">
               <AlertTriangle className="w-4 h-4 text-loss flex-shrink-0" />
@@ -1181,11 +1224,23 @@ export default function BacktestPage() {
             </>
           )}
 
+          {presetRunning && (
+            <div className="flex flex-col items-center justify-center gap-3 py-8">
+              <RefreshCw className="w-8 h-8 text-primary animate-spin" />
+              <p className="text-xs text-muted-foreground">Fetching live data & running strategy...</p>
+              <div className="flex gap-2">
+                {[1,2,3,4].map(i => (
+                  <div key={i} className="h-16 w-20 rounded bg-secondary animate-pulse" />
+                ))}
+              </div>
+            </div>
+          )}
+
           {!presetResult && !presetRunning && (
             <div className="flex-1 flex flex-col items-center justify-center gap-3 text-muted-foreground py-8 sm:py-12">
               <BarChart3 className="w-10 h-10 sm:w-12 sm:h-12 opacity-20" />
               <p className="text-xs sm:text-sm text-center">Configure parameters and run a backtest</p>
-              <p className="text-[9px] sm:text-[10px] text-muted-foreground/60 text-center px-4">Real historical data • Walk-forward signals • Includes commissions</p>
+              <p className="text-[9px] sm:text-[10px] text-muted-foreground/60 text-center px-4">Fresh live data fetched on every run • No stale cache</p>
             </div>
           )}
         </div>
@@ -1247,6 +1302,19 @@ export default function BacktestPage() {
 
             {customResult ? (
               <div className="p-2 space-y-2">
+                {/* Data freshness indicator for custom */}
+                {customDataTimestamp && (
+                  <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-primary/5 border border-primary/10">
+                    <Wifi className="w-3 h-3 text-gain" />
+                    <span className="text-[9px] text-muted-foreground font-mono">
+                      Live Data • {customCandleCount} candles • {new Date(customDataTimestamp).toLocaleTimeString()}
+                    </span>
+                    <button onClick={() => gateCustomBacktest(runCustomTest)} disabled={customRunning}
+                      className="ml-auto flex items-center gap-1 text-[9px] text-primary hover:text-primary/80 disabled:opacity-50">
+                      <RefreshCw className={`w-3 h-3 ${customRunning ? 'animate-spin' : ''}`} /> Refresh
+                    </button>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1">
                   <MetricCard label="Return" value={`${customResult.totalReturnPct >= 0 ? '+' : ''}${customResult.totalReturnPct.toFixed(2)}%`}
                     sub={`₹${customResult.totalReturn.toFixed(0)}`} positive={customResult.totalReturn >= 0} />
