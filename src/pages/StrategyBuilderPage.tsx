@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createChart, LineSeries, type IChartApi } from 'lightweight-charts';
 import TopBar from '@/components/TopBar';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { AppSelect, type AppSelectOption } from '@/components/ui/app-select';
 
 // ============ Sub-Components ============
 
@@ -117,20 +118,15 @@ function ConditionRow({ condition, onChange, onRemove }: {
   onChange: (c: RuleCondition) => void;
   onRemove: () => void;
 }) {
+  const leftOptions = SOURCES.filter(s => s.value !== 'value').map(s => ({ value: s.value, label: s.label }));
+  const opOptions = OPERATORS.map(o => ({ value: o.value, label: o.label }));
+  const rightOptions = SOURCES.map(s => ({ value: s.value, label: s.label }));
+
   return (
     <div className="flex flex-wrap items-center gap-1 p-1.5 bg-secondary/50 rounded-md border border-border/50">
-      <select value={condition.left} onChange={e => onChange({ ...condition, left: e.target.value as ConditionSource })}
-        className="bg-background text-foreground text-[9px] font-mono px-1 py-0.5 rounded border border-border min-w-[60px]">
-        {SOURCES.filter(s => s.value !== 'value').map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-      </select>
-      <select value={condition.operator} onChange={e => onChange({ ...condition, operator: e.target.value as ConditionOperator })}
-        className="bg-background text-foreground text-[9px] font-mono px-1 py-0.5 rounded border border-border">
-        {OPERATORS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-      <select value={condition.right} onChange={e => onChange({ ...condition, right: e.target.value as ConditionSource })}
-        className="bg-background text-foreground text-[9px] font-mono px-1 py-0.5 rounded border border-border min-w-[60px]">
-        {SOURCES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-      </select>
+      <AppSelect mini value={condition.left} onChange={v => onChange({ ...condition, left: v as ConditionSource })} options={leftOptions} />
+      <AppSelect mini value={condition.operator} onChange={v => onChange({ ...condition, operator: v as ConditionOperator })} options={opOptions} />
+      <AppSelect mini value={condition.right} onChange={v => onChange({ ...condition, right: v as ConditionSource })} options={rightOptions} />
       {condition.right === 'value' && (
         <input type="number" value={condition.rightValue ?? 0}
           onChange={e => onChange({ ...condition, rightValue: Number(e.target.value) })}
