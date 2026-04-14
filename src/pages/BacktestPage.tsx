@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
+import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { createChart, LineSeries, type IChartApi } from 'lightweight-charts';
 import TopBar from '@/components/TopBar';
 import { fetchKlines } from '@/lib/binanceApi';
@@ -386,8 +387,8 @@ function IndicatorBadge({ config, onRemove }: { config: IndicatorConfig; onRemov
 // ============ Main Page ============
 
 export default function BacktestPage() {
-  const { gateWithAd: gatePresetBacktest, showLowCreditsPopup: showPresetPopup, handleWatchAd: handlePresetAd, dismissPopup: dismissPresetPopup, credits: presetCredits, creditCost: presetCost } = useRewardedAd('Preset Backtest', 1);
-  const { gateWithAd: gateCustomBacktest, showLowCreditsPopup: showCustomPopup, handleWatchAd: handleCustomAd, dismissPopup: dismissCustomPopup, credits: customCredits, creditCost: customCost } = useRewardedAd('Custom Backtest', 2);
+  const { gateWithAd: gatePresetBacktest, showLowCreditsPopup: showPresetPopup, showConfirmPopup: showPresetConfirm, handleConfirm: handlePresetConfirm, dismissConfirm: dismissPresetConfirm, handleWatchAd: handlePresetAd, dismissPopup: dismissPresetPopup, credits: presetCredits, creditCost: presetCost } = useRewardedAd('Preset Backtest', 1);
+  const { gateWithAd: gateCustomBacktest, showLowCreditsPopup: showCustomPopup, showConfirmPopup: showCustomConfirm, handleConfirm: handleCustomConfirm, dismissConfirm: dismissCustomConfirm, handleWatchAd: handleCustomAd, dismissPopup: dismissCustomPopup, credits: customCredits, creditCost: customCost } = useRewardedAd('Custom Backtest', 2);
   const isMobile = useIsMobile();
   const [mode, setMode] = useState<'preset' | 'custom'>('preset');
 
@@ -1358,6 +1359,8 @@ export default function BacktestPage() {
         </div>
       )}
     </div>
+    <CreditConfirmPopup open={showPresetConfirm} onClose={dismissPresetConfirm} onConfirm={handlePresetConfirm} credits={presetCredits} cost={presetCost} featureName="Preset Backtest" />
+    <CreditConfirmPopup open={showCustomConfirm} onClose={dismissCustomConfirm} onConfirm={handleCustomConfirm} credits={customCredits} cost={customCost} featureName="Custom Backtest" />
     <LowCreditsPopup open={showPresetPopup} onClose={dismissPresetPopup} onWatchAd={handlePresetAd} credits={presetCredits} needed={presetCost} />
     <LowCreditsPopup open={showCustomPopup} onClose={dismissCustomPopup} onWatchAd={handleCustomAd} credits={customCredits} needed={customCost} />
     </>
