@@ -409,7 +409,7 @@ export default function BacktestPage() {
   const [presetConfig, setPresetConfig] = useState<BacktestConfig>({
     initialCapital: 100000,
     maxRiskPerTrade: 0.02,
-    minConfidence: 0.55,
+    minConfidence: 0.45,
     stopLossATRMultiplier: 2,
     takeProfitATRMultiplier: 4,
     commissionPct: 0.001,
