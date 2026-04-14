@@ -439,6 +439,15 @@ export default function BacktestPage() {
 
   const allPresets = [...BUILTIN_PRESETS, ...customPresets];
 
+  // Memoized option lists for AppSelect
+  const cryptoOptions: AppSelectOption[] = useMemo(() => CRYPTO_PAIRS.map(p => ({ value: p.symbol, label: p.label })), []);
+  const stockSelectOptions: AppSelectOption[] = useMemo(() => stockOptions.map(s => ({ value: s.symbol, label: s.symbol, sublabel: s.name })), [stockOptions]);
+  const indicatorTypeOptions: AppSelectOption[] = useMemo(() => (['EMA', 'SMA', 'RSI', 'MACD', 'BollingerBands', 'ATR'] as IndicatorType[]).map(t => ({ value: t, label: t })), []);
+  const slTypeOptions: AppSelectOption[] = useMemo(() => [{ value: 'percentage', label: '% Based' }, { value: 'atr', label: 'ATR ×' }], []);
+  const tpTypeOptions: AppSelectOption[] = useMemo(() => [{ value: 'percentage', label: '% Based' }, { value: 'rr_ratio', label: 'R:R Ratio' }], []);
+  const cryptoIntervalOptions: AppSelectOption[] = useMemo(() => [{ value: '1m', label: '1m' }, { value: '5m', label: '5m' }, { value: '15m', label: '15m' }, { value: '1h', label: '1H' }, { value: '4h', label: '4H' }, { value: '1d', label: '1D' }], []);
+  const stockIntervalOptions: AppSelectOption[] = useMemo(() => [{ value: '1h', label: '1H' }, { value: '4h', label: '4H' }, { value: '1d', label: '1D' }, { value: '1w', label: '1W' }], []);
+
   // Stock options loading (shared)
   useEffect(() => {
     if (mode === 'preset' && assetType !== 'stock') return;
