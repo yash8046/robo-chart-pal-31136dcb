@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
-import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles } from 'lucide-react';
 import { useTradingStore } from '@/stores/tradingStore';
+import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
 
 interface Props {
@@ -10,6 +11,76 @@ interface Props {
   symbol: string;
   price: number;
   stockName: string;
+}
+
+// Confetti particle component
+function ConfettiCanvas({ active }: { active: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (!active || !canvasRef.current) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    canvas.width = canvas.offsetWidth * 2;
+    canvas.height = canvas.offsetHeight * 2;
+    ctx.scale(2, 2);
+
+    const colors = ['#22c55e', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'];
+    const particles: { x: number; y: number; vx: number; vy: number; size: number; color: string; rotation: number; rv: number; opacity: number }[] = [];
+
+    for (let i = 0; i < 60; i++) {
+      particles.push({
+        x: canvas.offsetWidth / 2 + (Math.random() - 0.5) * 40,
+        y: canvas.offsetHeight / 2,
+        vx: (Math.random() - 0.5) * 8,
+        vy: -Math.random() * 10 - 4,
+        size: Math.random() * 5 + 3,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rotation: Math.random() * 360,
+        rv: (Math.random() - 0.5) * 10,
+        opacity: 1,
+      });
+    }
+
+    let frame = 0;
+    const animate = () => {
+      ctx.clearRect(0, 0, canvas.offsetWidth, canvas.offsetHeight);
+      let alive = false;
+      particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.25;
+        p.rotation += p.rv;
+        p.opacity -= 0.012;
+        if (p.opacity <= 0) return;
+        alive = true;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rotation * Math.PI) / 180);
+        ctx.globalAlpha = Math.max(0, p.opacity);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        ctx.restore();
+      });
+      frame++;
+      if (alive && frame < 120) requestAnimationFrame(animate);
+    };
+    requestAnimationFrame(animate);
+  }, [active]);
+
+  if (!active) return null;
+  return <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none z-20" />;
+}
+
+async function triggerHaptic() {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const { Haptics, ImpactStyle } = await import('@capacitor/haptics');
+      await Haptics.impact({ style: ImpactStyle.Heavy });
+    } catch {}
+  }
 }
 
 export default function TradeBottomSheet({ open, onClose, side, symbol, price, stockName }: Props) {
@@ -52,8 +123,9 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
     try {
       await executeTrade(symbol, side, price, qty);
       setSuccess(true);
+      triggerHaptic();
       toast.success(`${isBuy ? 'Buy' : 'Sell'} order executed`);
-      setTimeout(() => { onClose(); }, 1200);
+      setTimeout(() => { onClose(); }, 1800);
     } catch {
       toast.error('Order failed. Try again.');
       setProcessing(false);
@@ -67,15 +139,24 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
   return (
     <div className="fixed inset-0 z-[200] flex items-end justify-center">
       <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-md rounded-t-3xl bg-card border-t border-border/30 safe-area-bottom animate-in slide-in-from-bottom-4 duration-300">
+      <div className="relative w-full max-w-md rounded-t-3xl bg-card border-t border-border/30 safe-area-bottom animate-in slide-in-from-bottom-4 duration-300 overflow-hidden">
+        {/* Confetti */}
+        <ConfettiCanvas active={success} />
+
         {/* Success overlay */}
         {success && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-t-3xl bg-card/95 backdrop-blur-sm animate-in fade-in duration-300">
-            <div className={`w-16 h-16 rounded-full flex items-center justify-center mb-4 ${isBuy ? 'bg-gain/10' : 'bg-loss/10'}`}>
-              <CheckCircle2 className={`w-8 h-8 ${isBuy ? 'text-gain' : 'text-loss'}`} />
+            <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-4 animate-in zoom-in-50 duration-500 ${isBuy ? 'bg-gain/10' : 'bg-loss/10'}`}>
+              <CheckCircle2 className={`w-10 h-10 ${isBuy ? 'text-gain' : 'text-loss'}`} />
             </div>
-            <p className="text-lg font-bold text-foreground">Order Executed</p>
-            <p className="text-sm text-muted-foreground mt-1">{qty} {symbol} {isBuy ? 'bought' : 'sold'}</p>
+            <p className="text-xl font-bold text-foreground animate-in fade-in slide-in-from-bottom-2 duration-500">Order Executed!</p>
+            <p className="text-sm text-muted-foreground mt-1.5 animate-in fade-in slide-in-from-bottom-2 duration-700">
+              {qty} {symbol} {isBuy ? 'bought' : 'sold'} at ₹{price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+            </p>
+            <div className="flex items-center gap-1 mt-3 text-xs text-muted-foreground/40 animate-in fade-in duration-1000">
+              <Sparkles className="w-3 h-3" />
+              Portfolio updated
+            </div>
           </div>
         )}
 
@@ -83,7 +164,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
           <div className="flex items-center gap-2.5">
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${isBuy ? 'bg-gain/10' : 'bg-loss/10'}`}>
-              {isBuy ? <TrendingUp className="w-4.5 h-4.5 text-gain" /> : <TrendingDown className="w-4.5 h-4.5 text-loss" />}
+              {isBuy ? <TrendingUp className="w-4 h-4 text-gain" /> : <TrendingDown className="w-4 h-4 text-loss" />}
             </div>
             <div>
               <h2 className="text-base font-bold text-foreground">{isBuy ? 'Buy' : 'Sell'} {symbol}</h2>
@@ -121,7 +202,6 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
               className="w-full bg-muted/20 rounded-xl px-4 py-3 font-mono text-lg font-bold text-foreground border border-border/20 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
               autoFocus
             />
-            {/* Quick qty pills */}
             {quickQty.length > 0 && (
               <div className="flex gap-2">
                 {quickQty.map((q, i) => (
@@ -177,7 +257,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
           <button
             onClick={handleConfirm}
             disabled={!canExecute || processing}
-            className={`w-full py-4 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-30 disabled:cursor-not-allowed ${
+            className={`w-full py-4 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.97] disabled:opacity-30 disabled:cursor-not-allowed ${
               isBuy
                 ? 'bg-gradient-to-r from-gain to-emerald-500 text-white shadow-lg shadow-gain/20'
                 : 'bg-gradient-to-r from-loss to-rose-500 text-white shadow-lg shadow-loss/20'
@@ -193,7 +273,6 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
             )}
           </button>
 
-          {/* Disclaimer */}
           <p className="text-[9px] text-center text-muted-foreground/30">
             Virtual trading only · No real money involved
           </p>
