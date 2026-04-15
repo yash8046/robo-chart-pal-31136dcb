@@ -1,14 +1,14 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown } from 'lucide-react';
+import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown, Repeat } from 'lucide-react';
 import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries } from 'lightweight-charts';
 import { useTradingStore } from '@/stores/tradingStore';
-import { Button } from '@/components/ui/button';
 import { fetchYahooFinanceData, YahooCandle } from '@/lib/yahooFinance';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
 import SipCreateModal from '@/components/SipCreateModal';
+import TradeBottomSheet from '@/components/TradeBottomSheet';
 
 interface StockFundamentals {
   name: string;
@@ -325,6 +325,7 @@ export default function StockDetailPage() {
   const [data, setData] = useState<StockFundamentals | null>(null);
   const [loading, setLoading] = useState(true);
   const [sipOpen, setSipOpen] = useState(false);
+  const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell' }>({ open: false, side: 'buy' });
   const [usdToInr, setUsdToInr] = useState(85.5);
   const [chartTf, setChartTf] = useState('1D');
   const [chartCandles, setChartCandles] = useState<YahooCandle[]>([]);
@@ -447,7 +448,7 @@ export default function StockDetailPage() {
     return (
       <div className="flex flex-col h-[100dvh] bg-background items-center justify-center">
         <p className="text-sm text-muted-foreground">Stock not found</p>
-        <Button variant="ghost" onClick={() => navigate(-1)} className="mt-4">Go Back</Button>
+        <button onClick={() => navigate(-1)} className="mt-4 px-4 py-2 rounded-xl text-sm text-primary hover:bg-muted/20 transition-colors">Go Back</button>
       </div>
     );
   }
@@ -569,38 +570,40 @@ export default function StockDetailPage() {
       </div>
 
       {/* Sticky Bottom Actions */}
-      <div className="fixed bottom-0 left-0 right-0 z-[100] bg-background/80 backdrop-blur-xl border-t border-border/30 safe-area-bottom">
-        <div className="flex gap-2 p-3 max-w-md mx-auto">
-          <Button
-            onClick={() => {
-              useTradingStore.getState().setSelectedSymbol(data.symbol);
-              navigate('/');
-            }}
-            className="flex-1 h-12 rounded-xl text-sm font-bold gap-2 bg-gain hover:bg-gain/90 text-white"
+      <div className="fixed bottom-0 left-0 right-0 z-[100] bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
+        <div className="flex gap-2.5 p-3.5 max-w-md mx-auto">
+          <button
+            onClick={() => setTradeSheet({ open: true, side: 'buy' })}
+            className="flex-1 h-[52px] rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-gain to-emerald-500 text-white shadow-lg shadow-gain/20 active:scale-[0.97] transition-transform"
           >
             <TrendingUp className="w-4 h-4" />
             Buy
-          </Button>
-          <Button
-            onClick={() => {
-              useTradingStore.getState().setSelectedSymbol(data.symbol);
-              navigate('/');
-            }}
-            className="flex-1 h-12 rounded-xl text-sm font-bold gap-2 bg-loss hover:bg-loss/90 text-white"
+          </button>
+          <button
+            onClick={() => setTradeSheet({ open: true, side: 'sell' })}
+            className="flex-1 h-[52px] rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-loss to-rose-500 text-white shadow-lg shadow-loss/20 active:scale-[0.97] transition-transform"
           >
             <TrendingDown className="w-4 h-4" />
             Sell
-          </Button>
-          <Button
+          </button>
+          <button
             onClick={() => setSipOpen(true)}
-            variant="outline"
-            className="h-12 rounded-xl text-sm font-bold gap-1.5 px-5 border-primary/30 text-primary hover:bg-primary/10"
+            className="h-[52px] px-5 rounded-2xl text-sm font-bold flex items-center justify-center gap-1.5 bg-gradient-to-r from-primary to-blue-500 text-white shadow-lg shadow-primary/20 active:scale-[0.97] transition-transform"
           >
-            <ArrowUpRight className="w-4 h-4" />
+            <Repeat className="w-4 h-4" />
             SIP
-          </Button>
+          </button>
         </div>
       </div>
+
+      <TradeBottomSheet
+        open={tradeSheet.open}
+        onClose={() => setTradeSheet({ ...tradeSheet, open: false })}
+        side={tradeSheet.side}
+        symbol={data.symbol}
+        price={data.price}
+        stockName={data.name}
+      />
 
       <SipCreateModal
         open={sipOpen}
