@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart } from 'lucide-react';
+import { useTradingStore } from '@/stores/tradingStore';
 import { Button } from '@/components/ui/button';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { supabase } from '@/integrations/supabase/client';
