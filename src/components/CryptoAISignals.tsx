@@ -378,16 +378,16 @@ export default function CryptoAISignals() {
   };
 
   return (
-    <div className="flex flex-col bg-card rounded-lg border border-border overflow-hidden h-full">
-      <div className="px-4 py-2 bg-panel-header border-b border-border flex items-center justify-between">
+    <div className="flex flex-col rounded-2xl bg-card/40 overflow-hidden h-full">
+      <div className="px-4 py-2.5 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Brain className="w-3.5 h-3.5 text-primary" />
-          <h2 className="text-sm font-semibold text-foreground">AI Market Insight</h2>
-          {analysis && <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-mono">READY</span>}
+          <Brain className="w-3.5 h-3.5 text-primary/70" />
+          <span className="text-[12px] font-semibold text-foreground/80">AI Market Insight</span>
+          {analysis && <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-primary/8 text-primary/70 font-mono">READY</span>}
         </div>
         {analysis && (
           <button onClick={handlePredict} disabled={loading}
-            className="p-1 rounded hover:bg-accent transition-colors text-muted-foreground hover:text-foreground disabled:opacity-40">
+            className="p-1.5 rounded-lg hover:bg-card/60 transition-colors text-muted-foreground/50 hover:text-foreground disabled:opacity-40">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
         )}
