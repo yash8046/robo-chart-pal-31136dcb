@@ -55,6 +55,10 @@ Deno.serve(async (req) => {
       await supabaseAdmin.from("user_credits").insert({ user_id: user.id, credits: 10 });
     }
 
+    // Default amounts: 1 credit for ads, 2 for manual add
+    const DEFAULT_ADD = 1;
+    const DEFAULT_DEDUCT = 1;
+
     if (action === "get") {
       const { data } = await supabaseAdmin
         .from("user_credits")
