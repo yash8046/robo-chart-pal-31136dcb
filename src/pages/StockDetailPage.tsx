@@ -336,8 +336,8 @@ export default function StockDetailPage() {
   const [chartCandles, setChartCandles] = useState<YahooCandle[]>([]);
   const [insightExpanded, setInsightExpanded] = useState(false);
   const { marketRegion } = useTradingStore();
-  const { credits } = useCredits();
   const aiAnalysis = useStockAIAnalysis(symbol || '', chartTf, marketRegion);
+  const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
 
   const fetchData = useCallback(async (tf: string = '1D') => {
     if (!symbol) return;
