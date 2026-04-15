@@ -53,13 +53,11 @@ function CollapsibleSection({ title, count, defaultOpen = false, children }: {
 function CryptoSummary() {
   const { balance, initialBalance, positions, trades } = useCryptoStore();
 
-  const investedValue = positions.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
-  const currentValue = positions.reduce((s, p) => s + p.currentPrice * p.quantity, 0);
-  const unrealizedPnl = currentValue - investedValue;
-  const realizedPnl = trades.reduce((s, t) => s + (t.pnl || 0), 0);
+  const unrealizedPnl = positions.reduce((sum, p) => sum + (p.currentPrice - p.entryPrice) * p.quantity, 0);
+  const realizedPnl = trades.reduce((sum, t) => sum + (t.pnl || 0), 0);
   const totalPnl = unrealizedPnl + realizedPnl;
-  const portfolioValue = balance + currentValue;
-  const returnPct = ((portfolioValue - initialBalance) / initialBalance) * 100;
+  const totalValue = balance + positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
+  const returnPercent = ((totalValue - initialBalance) / initialBalance) * 100;
 
   function formatCompact(val: number) {
     const abs = Math.abs(val);
@@ -71,35 +69,39 @@ function CryptoSummary() {
   }
 
   return (
-    <div className="space-y-3">
-      {/* Hero Portfolio Value */}
-      <div className="rounded-2xl bg-card/50 p-4">
-        <p className="text-[11px] text-muted-foreground/50 uppercase tracking-wider">Sim Portfolio</p>
-        <div className="flex items-baseline gap-2 mt-1">
-          <p className="font-mono text-[28px] font-bold text-foreground">{formatCompact(portfolioValue)}</p>
-          <span className={`text-sm font-medium ${returnPct >= 0 ? 'text-gain' : 'text-loss'}`}>
-            {returnPct >= 0 ? '+' : ''}{returnPct.toFixed(2)}%
+    <div className="space-y-2">
+      <div className="flex items-center gap-1.5 px-1">
+        <FlaskConical className="w-3 h-3 text-warning/60" />
+        <span className="text-[9px] text-warning/70 font-medium tracking-wide uppercase">Simulation · Virtual Money</span>
+      </div>
+
+      {/* Hero value */}
+      <div className="px-1">
+        <p className="text-[10px] text-muted-foreground/50 font-medium uppercase tracking-wider mb-0.5">Portfolio</p>
+        <div className="flex items-baseline gap-2">
+          <span className={`font-mono text-xl font-bold tracking-tight ${totalValue >= initialBalance ? 'text-foreground' : 'text-loss'}`}>
+            {formatCompact(totalValue)}
+          </span>
+          <span className={`flex items-center gap-0.5 text-[11px] font-mono font-semibold ${returnPercent >= 0 ? 'text-gain' : 'text-loss'}`}>
+            {returnPercent >= 0 ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+            {returnPercent >= 0 ? '+' : ''}{returnPercent.toFixed(2)}%
           </span>
         </div>
       </div>
 
-      {/* Metrics Grid */}
-      <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-2xl bg-card/50 p-3.5">
-          <p className="text-[9px] text-muted-foreground/50 uppercase">P&L</p>
-          <p className={`font-mono text-base font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+      {/* Metrics */}
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
+          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">P&L</p>
+          <p className={`font-mono text-sm font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
             {totalPnl >= 0 ? '+' : ''}{formatCompact(Math.abs(totalPnl))}
           </p>
         </div>
-        <div className="rounded-2xl bg-card/50 p-3.5">
-          <p className="text-[9px] text-muted-foreground/50 uppercase">Unrealized</p>
-          <p className={`font-mono text-base font-bold ${unrealizedPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-            {unrealizedPnl >= 0 ? '+' : ''}{formatCompact(Math.abs(unrealizedPnl))}
+        <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
+          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Cash</p>
+          <p className="font-mono text-sm font-bold text-foreground/80">
+            {formatCompact(balance)}
           </p>
-        </div>
-        <div className="rounded-2xl bg-card/50 p-3.5">
-          <p className="text-[9px] text-muted-foreground/50 uppercase">Cash</p>
-          <p className="font-mono text-base font-bold text-foreground">{formatCompact(balance)}</p>
         </div>
       </div>
     </div>
