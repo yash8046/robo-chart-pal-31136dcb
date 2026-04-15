@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown, Repeat } from 'lucide-react';
+import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown, Repeat, Sparkles, Loader2, Shield, AlertTriangle, ChevronUp } from 'lucide-react';
 import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries } from 'lightweight-charts';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData, YahooCandle } from '@/lib/yahooFinance';
@@ -9,6 +9,10 @@ import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
 import SipCreateModal from '@/components/SipCreateModal';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
+import { useStockAIAnalysis } from '@/hooks/useStockAIAnalysis';
+import { useCredits } from '@/hooks/useCredits';
+import { useTradingStore } from '@/stores/tradingStore';
+import ConfidenceGauge from '@/components/ConfidenceGauge';
 
 interface StockFundamentals {
   name: string;
