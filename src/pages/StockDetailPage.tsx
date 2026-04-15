@@ -356,7 +356,9 @@ export default function StockDetailPage() {
 
       const yahooSym = stockRow?.yahoo_symbol || (symbol.includes('.') || symbol.startsWith('^') ? symbol : `${symbol}.NS`);
       const name = stockRow?.name || symbol;
-      const isUS = stockRow?.stock_type === 'US' || (!symbol.endsWith('.NS') && !symbol.endsWith('.BO') && !symbol.startsWith('^') && !stockRow);
+      const isUS = stockRow?.stock_type === 'US' || 
+        (stockRow?.yahoo_symbol && !stockRow.yahoo_symbol.endsWith('.NS') && !stockRow.yahoo_symbol.endsWith('.BO') && !stockRow.yahoo_symbol.startsWith('^')) ||
+        (!stockRow && !symbol.endsWith('.NS') && !symbol.endsWith('.BO') && !symbol.startsWith('^'));
       const region: 'IN' | 'US' = isUS ? 'US' : 'IN';
 
       const [chartData, rate] = await Promise.all([
