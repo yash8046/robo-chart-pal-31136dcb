@@ -584,8 +584,8 @@ export default function StockDetailPage() {
             <button
               onClick={() => gateWithAd(aiAnalysis.refresh)}
               disabled={aiAnalysis.loading}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 hover:bg-primary/20 transition-colors text-primary text-[10px] font-semibold active:scale-[0.97] disabled:opacity-50"
-              style={{ minHeight: 32 }}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-primary to-blue-500 text-white text-[11px] font-bold shadow-lg shadow-primary/20 active:scale-[0.97] transition-transform disabled:opacity-50"
+              style={{ minHeight: 36 }}
             >
               {aiAnalysis.loading ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -593,7 +593,7 @@ export default function StockDetailPage() {
                 <Sparkles className="w-3.5 h-3.5" />
               )}
               {aiAnalysis.loading ? 'Analyzing...' : 'Generate Insight'}
-              <span className="text-[9px] text-primary/60 ml-0.5">· 2 credits</span>
+              <span className="text-[9px] text-white/70 ml-0.5">· Use 2 credits</span>
             </button>
           </div>
 
@@ -605,44 +605,25 @@ export default function StockDetailPage() {
                 className="w-full flex items-center justify-between px-4 py-3.5"
               >
                 <div className="flex items-center gap-2.5">
-                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                    aiAnalysis.result.signal === 'buy' ? 'bg-gain/10' :
-                    aiAnalysis.result.signal === 'sell' ? 'bg-loss/10' : 'bg-warning/10'
-                  }`}>
-                    <Sparkles className={`w-4 h-4 ${
-                      aiAnalysis.result.signal === 'buy' ? 'text-gain' :
-                      aiAnalysis.result.signal === 'sell' ? 'text-loss' : 'text-warning'
-                    }`} />
+                  <div className="w-8 h-8 rounded-xl flex items-center justify-center bg-primary/10">
+                    <Sparkles className="w-4 h-4 text-primary" />
                   </div>
                   <div className="text-left">
-                    <p className="text-xs font-bold text-foreground">
-                      {aiAnalysis.result.detailedSignal}
-                    </p>
-                    <p className={`text-[10px] font-semibold ${
-                      aiAnalysis.result.signal === 'buy' ? 'text-gain' :
-                      aiAnalysis.result.signal === 'sell' ? 'text-loss' : 'text-warning'
-                    }`}>
-                      {aiAnalysis.result.predictedMove.toUpperCase()} · {aiAnalysis.result.riskLevel.toUpperCase()} RISK
+                    <p className="text-xs font-bold text-foreground">Observational Analysis</p>
+                    <p className="text-[10px] text-muted-foreground/60">
+                      {aiAnalysis.result.riskLevel.toUpperCase()} VOLATILITY · {symbol}
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className={`text-xs font-mono font-bold px-2 py-1 rounded-lg ${
-                    aiAnalysis.result.confidence >= 70 ? 'bg-gain/10 text-gain' :
-                    aiAnalysis.result.confidence >= 40 ? 'bg-warning/10 text-warning' : 'bg-loss/10 text-loss'
-                  }`}>
-                    {aiAnalysis.result.confidence}%
-                  </span>
-                  <ChevronUp className={`w-4 h-4 text-muted-foreground/40 transition-transform ${insightExpanded ? '' : 'rotate-180'}`} />
-                </div>
+                <ChevronUp className={`w-4 h-4 text-muted-foreground/40 transition-transform ${insightExpanded ? '' : 'rotate-180'}`} />
               </button>
 
               {/* Expanded detail */}
               {insightExpanded && (
                 <div className="px-4 pb-4 space-y-3 border-t border-border/10 pt-3 animate-in fade-in slide-in-from-top-2 duration-200">
-                  {/* Confidence Gauge (Speedometer) */}
+                  {/* Confidence Gauge (Speedometer) — Indicator Agreement */}
                   <div className="flex justify-center">
-                    <ConfidenceGauge value={aiAnalysis.result.confidence / 100} label="AI Confidence" size={120} />
+                    <ConfidenceGauge value={aiAnalysis.result.confidence / 100} label="Indicator Agreement" size={120} />
                   </div>
 
                   <p className="text-[11px] text-muted-foreground/70 leading-relaxed">{aiAnalysis.result.reasoning}</p>
@@ -654,16 +635,11 @@ export default function StockDetailPage() {
                       <div className="grid grid-cols-3 gap-1.5">
                         <div className="rounded-xl bg-muted/10 p-2 text-center">
                           <p className="text-[8px] text-muted-foreground/40 uppercase">RSI</p>
-                          <p className={`text-[11px] font-bold font-mono mt-0.5 ${
-                            aiAnalysis.result.indicators.rsi > 70 ? 'text-loss' :
-                            aiAnalysis.result.indicators.rsi < 30 ? 'text-gain' : 'text-foreground/80'
-                          }`}>{aiAnalysis.result.indicators.rsi.toFixed(1)}</p>
+                          <p className="text-[11px] font-bold font-mono mt-0.5 text-foreground/80">{aiAnalysis.result.indicators.rsi.toFixed(1)}</p>
                         </div>
                         <div className="rounded-xl bg-muted/10 p-2 text-center">
                           <p className="text-[8px] text-muted-foreground/40 uppercase">MACD</p>
-                          <p className={`text-[11px] font-bold font-mono mt-0.5 ${
-                            aiAnalysis.result.indicators.macd >= 0 ? 'text-gain' : 'text-loss'
-                          }`}>{aiAnalysis.result.indicators.macd.toFixed(2)}</p>
+                          <p className="text-[11px] font-bold font-mono mt-0.5 text-foreground/80">{aiAnalysis.result.indicators.macd.toFixed(2)}</p>
                         </div>
                         <div className="rounded-xl bg-muted/10 p-2 text-center">
                           <p className="text-[8px] text-muted-foreground/40 uppercase">ADX</p>
@@ -700,18 +676,17 @@ export default function StockDetailPage() {
                   {/* Market Regime */}
                   {aiAnalysis.result.regime && (
                     <div className="flex items-center gap-2 px-1">
-                      <span className="text-[9px] text-muted-foreground/40 uppercase">Regime:</span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                        aiAnalysis.result.regime.regime === 'trending_up' ? 'bg-gain/10 text-gain' :
-                        aiAnalysis.result.regime.regime === 'trending_down' ? 'bg-loss/10 text-loss' : 'bg-warning/10 text-warning'
-                      }`}>{aiAnalysis.result.regime.regime.replace('_', ' ').toUpperCase()}</span>
+                      <span className="text-[9px] text-muted-foreground/40 uppercase">Market Phase:</span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-muted/20 text-foreground/70">
+                        {aiAnalysis.result.regime.regime.replace('_', ' ').toUpperCase()}
+                      </span>
                       <span className="text-[9px] text-muted-foreground/40">· Vol: {aiAnalysis.result.regime.volatilityLevel}</span>
                     </div>
                   )}
 
                   {aiAnalysis.result.keyFactors.length > 0 && (
                     <div className="space-y-1.5">
-                      <p className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-semibold">Key Factors</p>
+                      <p className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-semibold">Key Observations</p>
                       <div className="flex flex-wrap gap-1.5">
                         {aiAnalysis.result.keyFactors.map((f, i) => (
                           <span key={i} className="text-[10px] px-2 py-1 rounded-lg bg-muted/20 text-muted-foreground/60">{f}</span>
@@ -720,52 +695,27 @@ export default function StockDetailPage() {
                     </div>
                   )}
 
-                  {/* Risk Metrics */}
-                  {aiAnalysis.result.riskMetrics && (
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="rounded-xl bg-muted/10 p-2.5 text-center">
-                        <p className="text-[9px] text-muted-foreground/40 uppercase">Stop Loss</p>
-                        <p className="text-[11px] font-bold text-loss font-mono mt-0.5">₹{aiAnalysis.result.riskMetrics.suggestedStopLoss.toFixed(1)}</p>
-                      </div>
-                      <div className="rounded-xl bg-muted/10 p-2.5 text-center">
-                        <p className="text-[9px] text-muted-foreground/40 uppercase">Take Profit</p>
-                        <p className="text-[11px] font-bold text-gain font-mono mt-0.5">₹{aiAnalysis.result.riskMetrics.suggestedTakeProfit.toFixed(1)}</p>
-                      </div>
-                      <div className="rounded-xl bg-muted/10 p-2.5 text-center">
-                        <p className="text-[9px] text-muted-foreground/40 uppercase">Position Size</p>
-                        <p className="text-[11px] font-bold text-foreground/80 font-mono mt-0.5">{aiAnalysis.result.riskMetrics.positionSizePct.toFixed(1)}%</p>
-                      </div>
-                      <div className="rounded-xl bg-muted/10 p-2.5 text-center">
-                        <p className="text-[9px] text-muted-foreground/40 uppercase">Risk:Reward</p>
-                        <p className="text-[11px] font-bold text-foreground/80 font-mono mt-0.5">1:{aiAnalysis.result.riskMetrics.riskRewardRatio.toFixed(1)}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Target / Stop from AI */}
+                  {/* Levels to Watch */}
                   <div className="grid grid-cols-3 gap-2">
                     <div className="rounded-xl bg-muted/10 p-2.5 text-center">
-                      <p className="text-[9px] text-muted-foreground/40 uppercase">Risk Level</p>
-                      <p className={`text-[11px] font-bold mt-0.5 ${
-                        aiAnalysis.result.riskLevel === 'low' ? 'text-gain' :
-                        aiAnalysis.result.riskLevel === 'medium' ? 'text-warning' : 'text-loss'
-                      }`}>{aiAnalysis.result.riskLevel.toUpperCase()}</p>
+                      <p className="text-[9px] text-muted-foreground/40 uppercase">Volatility</p>
+                      <p className="text-[11px] font-bold mt-0.5 text-foreground/70">{aiAnalysis.result.riskLevel.toUpperCase()}</p>
                     </div>
                     {aiAnalysis.result.targetPrice && (
                       <div className="rounded-xl bg-muted/10 p-2.5 text-center">
-                        <p className="text-[9px] text-muted-foreground/40 uppercase">AI Target</p>
+                        <p className="text-[9px] text-muted-foreground/40 uppercase">Resistance</p>
                         <p className="text-[11px] font-bold text-foreground/80 font-mono mt-0.5">₹{aiAnalysis.result.targetPrice.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</p>
                       </div>
                     )}
                     {aiAnalysis.result.stopLoss && (
                       <div className="rounded-xl bg-muted/10 p-2.5 text-center">
-                        <p className="text-[9px] text-muted-foreground/40 uppercase">AI Stop</p>
-                        <p className="text-[11px] font-bold text-loss font-mono mt-0.5">₹{aiAnalysis.result.stopLoss.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</p>
+                        <p className="text-[9px] text-muted-foreground/40 uppercase">Support</p>
+                        <p className="text-[11px] font-bold text-foreground/80 font-mono mt-0.5">₹{aiAnalysis.result.stopLoss.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</p>
                       </div>
                     )}
                   </div>
 
-                  <p className="text-[8px] text-center text-muted-foreground/25">AI Insight · Observational only · Not financial advice</p>
+                  <p className="text-[8px] text-center text-muted-foreground/25">Observational analysis only · Not financial advice</p>
                 </div>
               )}
             </div>
