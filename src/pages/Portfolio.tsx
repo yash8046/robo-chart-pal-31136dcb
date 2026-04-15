@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { supabase } from '@/integrations/supabase/client';
 import {
-  TrendingUp, TrendingDown, DollarSign, BarChart3, Bitcoin, LineChart,
-  FlaskConical, RefreshCw, ArrowUpRight, ArrowDownRight, ChevronDown, ChevronUp,
+  TrendingUp, TrendingDown, DollarSign, BarChart3, Bitcoin,
+  FlaskConical, RefreshCw, ArrowUpRight, ArrowDownRight, ChevronRight,
   Wallet, Target, Trophy, Activity,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -18,81 +18,11 @@ function formatINR(val: number) {
 
 function formatCompact(val: number) {
   const abs = Math.abs(val);
-  if (abs >= 10000000) return `₹${(val / 10000000).toFixed(2)}Cr`;
-  if (abs >= 100000) return `₹${(val / 100000).toFixed(2)}L`;
-  if (abs >= 1000) return `₹${(val / 1000).toFixed(1)}K`;
+  const sign = val < 0 ? '-' : '';
+  if (abs >= 10000000) return `${sign}₹${(abs / 10000000).toFixed(2)}Cr`;
+  if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(2)}L`;
+  if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(1)}K`;
   return formatINR(val);
-}
-
-// Simple card for key metrics
-function StatCard({ icon: Icon, label, value, subtitle, positive, helpText }: {
-  icon: any; label: string; value: string; subtitle?: string; positive?: boolean; helpText?: string;
-}) {
-  return (
-    <div className="bg-card rounded-xl border border-border p-4 space-y-2">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className={`p-2 rounded-lg ${positive === undefined ? 'bg-primary/10' : positive ? 'bg-gain/10' : 'bg-loss/10'}`}>
-            <Icon className={`w-4 h-4 ${positive === undefined ? 'text-primary' : positive ? 'text-gain' : 'text-loss'}`} />
-          </div>
-          <span className="text-xs text-muted-foreground font-medium">{label}</span>
-        </div>
-      </div>
-      <div className={`font-mono text-lg font-bold ${positive === undefined ? 'text-foreground' : positive ? 'text-gain' : 'text-loss'}`}>
-        {value}
-      </div>
-      {subtitle && <div className="text-[11px] text-muted-foreground">{subtitle}</div>}
-      {helpText && <div className="text-[10px] text-muted-foreground/70 italic">{helpText}</div>}
-    </div>
-  );
-}
-
-// Collapsible section
-function Section({ title, icon: Icon, children, defaultOpen = true, count }: {
-  title: string; icon: any; children: React.ReactNode; defaultOpen?: boolean; count?: number;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <div className="bg-card rounded-xl border border-border overflow-hidden">
-      <button onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between px-4 py-3 bg-panel-header border-b border-border active:bg-accent/50 min-h-[48px]">
-        <div className="flex items-center gap-2">
-          <Icon className="w-4 h-4 text-primary" />
-          <span className="text-sm font-semibold text-foreground">{title}</span>
-          {count !== undefined && (
-            <span className="text-[10px] bg-primary/15 text-primary px-1.5 py-0.5 rounded-full font-mono">{count}</span>
-          )}
-        </div>
-        {open ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
-      </button>
-      {open && children}
-    </div>
-  );
-}
-
-// Simple position row for mobile
-function PositionRow({ symbol, name, qty, entry, current, pnl, pnlPct }: {
-  symbol: string; name?: string; qty: number; entry: number; current: number; pnl: number; pnlPct: number;
-}) {
-  return (
-    <div className="flex items-center justify-between px-4 py-3 border-b border-border last:border-b-0">
-      <div className="min-w-0 flex-1">
-        <div className="font-mono text-sm font-semibold text-foreground">{symbol}</div>
-        <div className="text-[10px] text-muted-foreground mt-0.5">
-          {qty} × {formatINR(entry)} → {formatINR(current)}
-        </div>
-      </div>
-      <div className="text-right ml-3">
-        <div className={`font-mono text-sm font-semibold flex items-center justify-end gap-1 ${pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-          {pnl >= 0 ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
-          {pnl >= 0 ? '+' : ''}{formatCompact(pnl)}
-        </div>
-        <div className={`text-[10px] font-mono ${pnlPct >= 0 ? 'text-gain' : 'text-loss'}`}>
-          {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%
-        </div>
-      </div>
-    </div>
-  );
 }
 
 export default function Portfolio() {
@@ -101,6 +31,7 @@ export default function Portfolio() {
   const { balance: cryptoBalance, initialBalance: cryptoInitBal, positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB } = useCryptoStore();
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
+  const [showAllTrades, setShowAllTrades] = useState(false);
 
   useEffect(() => {
     loadStockDB();
@@ -116,7 +47,6 @@ export default function Portfolio() {
           const livePrice = data.regularMarketPrice || (data.candles?.length ? data.candles[data.candles.length - 1].close : null);
           if (livePrice && livePrice > 0) {
             updatePrice(pos.symbol, livePrice, data.previousClose || pos.entryPrice);
-            // Persist updated price to DB
             supabase.from('paper_positions').update({ current_price: livePrice }).eq('id', pos.id).then(({ error }) => {
               if (error) console.warn(`Failed to persist price for ${pos.symbol}`, error);
             });
@@ -162,157 +92,228 @@ export default function Portfolio() {
   const winRate = totalTrades > 0 ? ((winTrades / (winTrades + loseTrades || 1)) * 100) : 0;
 
   const recentTrades = [...trades.map(t => ({ ...t, market: 'Stock' })), ...cryptoTrades.map(t => ({ ...t, symbol: t.pair, market: 'Crypto' }))]
-    .sort((a, b) => b.timestamp - a.timestamp)
-    .slice(0, 10);
+    .sort((a, b) => b.timestamp - a.timestamp);
 
+  const visibleTrades = showAllTrades ? recentTrades : recentTrades.slice(0, 5);
   const hasHoldings = positions.length > 0 || cryptoPositions.length > 0;
 
   return (
     <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
       <TopBar />
 
-      {/* Sim banner */}
-      <div className="flex items-center justify-between px-4 py-2 bg-warning/5 border-b border-warning/15">
-        <div className="flex items-center gap-2">
-          <FlaskConical className="w-3.5 h-3.5 text-warning" />
-          <span className="text-[11px] text-warning font-medium">Simulation Mode · Virtual Money Only</span>
+      {/* Minimal sim banner */}
+      <div className="flex items-center justify-between px-4 py-1.5 border-b border-border/40">
+        <div className="flex items-center gap-1.5">
+          <FlaskConical className="w-3 h-3 text-warning" />
+          <span className="text-[10px] text-warning/80 font-medium tracking-wide uppercase">Simulation · Virtual Money</span>
         </div>
-        <div className="flex items-center gap-2">
-          <button onClick={handleRefresh} disabled={refreshing}
-            className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground active:scale-95 min-h-[36px] px-2">
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
-        </div>
+        <button onClick={handleRefresh} disabled={refreshing}
+          className="flex items-center gap-1 text-[10px] text-muted-foreground/60 hover:text-foreground active:scale-95 min-h-[32px] px-1">
+          <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin' : ''}`} />
+        </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 pb-36 space-y-3">
-        {/* Key metrics - 2x2 grid, mobile-friendly */}
-        <div className="grid grid-cols-2 gap-3">
-          <StatCard
-            icon={Wallet} label="Total Portfolio" positive={totalPortfolio >= totalInitial}
-            value={formatCompact(totalPortfolio)}
-            subtitle={`Started with ${formatCompact(totalInitial)}`}
-            helpText="Your total virtual holdings + cash"
-          />
-          <StatCard
-            icon={totalPnl >= 0 ? TrendingUp : TrendingDown} label="Total P&L" positive={totalPnl >= 0}
-            value={`${totalPnl >= 0 ? '+' : ''}${formatCompact(totalPnl)}`}
-            subtitle={`${totalReturn >= 0 ? '+' : ''}${totalReturn.toFixed(2)}% return`}
-            helpText="Profit or loss across all trades"
-          />
-          <StatCard
-            icon={Trophy} label="Win Rate" positive={winRate >= 50}
-            value={totalTrades > 0 ? `${winRate.toFixed(0)}%` : '—'}
-            subtitle={`${winTrades}W / ${loseTrades}L of ${totalTrades} trades`}
-            helpText="How often your trades are profitable"
-          />
-          <StatCard
-            icon={DollarSign} label="Cash Available" positive={true}
-            value={formatCompact(balance + cryptoBalance)}
-            subtitle={`Stock: ${formatCompact(balance)} · Crypto: ${formatCompact(cryptoBalance)}`}
-            helpText="Virtual cash ready to invest"
-          />
+      <div className="flex-1 overflow-y-auto pb-36">
+
+        {/* ─── Hero: Total Portfolio ─── */}
+        <div className="px-5 pt-6 pb-5">
+          <p className="text-[11px] text-muted-foreground/60 font-medium tracking-wider uppercase mb-1">Total Portfolio</p>
+          <div className="flex items-baseline gap-3">
+            <span className={`font-mono text-[32px] font-bold tracking-tight ${totalPortfolio >= totalInitial ? 'text-foreground' : 'text-loss'}`}>
+              {formatCompact(totalPortfolio)}
+            </span>
+            <span className={`flex items-center gap-0.5 text-sm font-mono font-semibold ${totalReturn >= 0 ? 'text-gain' : 'text-loss'}`}>
+              {totalReturn >= 0 ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
+              {totalReturn >= 0 ? '+' : ''}{totalReturn.toFixed(2)}%
+            </span>
+          </div>
+          <p className="text-[10px] text-muted-foreground/50 font-mono mt-1">
+            Updated {lastUpdated.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+          </p>
         </div>
 
-        {/* Stock holdings */}
-        {positions.length > 0 && (
-          <Section title="Stock Holdings" icon={BarChart3} count={positions.length}>
-            {positions.map(pos => {
-              const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
-              const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
-              const wItem = watchlist.find(w => w.symbol === pos.symbol);
-              return (
-                <PositionRow key={pos.id} symbol={pos.symbol} name={wItem?.name}
-                  qty={pos.quantity} entry={pos.entryPrice} current={pos.currentPrice}
-                  pnl={pnl} pnlPct={pnlPct} />
-              );
-            })}
-            <div className="px-4 py-2 bg-muted/20 flex justify-between text-xs font-mono">
-              <span className="text-muted-foreground">Invested: {formatCompact(stockInvested)}</span>
-              <span className={stockPnl >= 0 ? 'text-gain' : 'text-loss'}>
-                P&L: {stockPnl >= 0 ? '+' : ''}{formatCompact(stockPnl)}
-              </span>
+        {/* ─── Key Metrics Row ─── */}
+        <div className="px-4 pb-5">
+          <div className="grid grid-cols-3 gap-2">
+            {/* P&L */}
+            <div className="rounded-2xl bg-card/50 p-3.5 space-y-1">
+              <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider">P&L</p>
+              <p className={`font-mono text-base font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                {totalPnl >= 0 ? '+' : ''}{formatCompact(totalPnl)}
+              </p>
             </div>
-          </Section>
-        )}
-
-        {/* Crypto holdings */}
-        {cryptoPositions.length > 0 && (
-          <Section title="Crypto Holdings" icon={Bitcoin} count={cryptoPositions.length}>
-            {cryptoPositions.map(pos => {
-              const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
-              const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
-              return (
-                <PositionRow key={pos.id} symbol={pos.pair}
-                  qty={pos.quantity} entry={pos.entryPrice} current={pos.currentPrice}
-                  pnl={pnl} pnlPct={pnlPct} />
-              );
-            })}
-            <div className="px-4 py-2 bg-muted/20 flex justify-between text-xs font-mono">
-              <span className="text-muted-foreground">Invested: {formatCompact(cryptoInvested)}</span>
-              <span className={cryptoPnl >= 0 ? 'text-gain' : 'text-loss'}>
-                P&L: {cryptoPnl >= 0 ? '+' : ''}{formatCompact(cryptoPnl)}
-              </span>
+            {/* Win Rate */}
+            <div className="rounded-2xl bg-card/50 p-3.5 space-y-1">
+              <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider">Win Rate</p>
+              <p className={`font-mono text-base font-bold ${winRate >= 50 ? 'text-gain' : totalTrades > 0 ? 'text-loss' : 'text-muted-foreground'}`}>
+                {totalTrades > 0 ? `${winRate.toFixed(0)}%` : '—'}
+              </p>
+              {totalTrades > 0 && (
+                <p className="text-[9px] text-muted-foreground/40 font-mono">{winTrades}W · {loseTrades}L</p>
+              )}
             </div>
-          </Section>
-        )}
+            {/* Cash */}
+            <div className="rounded-2xl bg-card/50 p-3.5 space-y-1">
+              <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider">Cash</p>
+              <p className="font-mono text-base font-bold text-foreground">
+                {formatCompact(balance + cryptoBalance)}
+              </p>
+            </div>
+          </div>
+        </div>
 
-        {/* Recent trades */}
-        {recentTrades.length > 0 && (
-          <Section title="Recent Trades" icon={Activity} defaultOpen={false} count={totalTrades}>
-            {recentTrades.map(t => (
-              <div key={t.id} className="flex items-center justify-between px-4 py-2.5 border-b border-border last:border-b-0">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-foreground">{t.symbol}</span>
-                    <span className={`text-[9px] px-1 py-0.5 rounded font-bold ${t.side === 'buy' ? 'bg-gain/15 text-gain' : 'bg-loss/15 text-loss'}`}>
-                      {t.side === 'buy' ? 'BUY' : 'SELL'}
-                    </span>
-                    <span className="text-[9px] px-1 py-0.5 rounded bg-accent text-muted-foreground">{t.market}</span>
+        {/* ─── Holdings ─── */}
+        {hasHoldings && (
+          <div className="px-4 pb-5 space-y-3">
+            {/* Stock Holdings */}
+            {positions.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <div className="flex items-center gap-1.5">
+                    <BarChart3 className="w-3.5 h-3.5 text-primary/60" />
+                    <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Stocks</span>
                   </div>
-                  <div className="text-[10px] text-muted-foreground mt-0.5">
-                    {new Date(t.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                  </div>
+                  <span className={`text-[11px] font-mono font-semibold ${stockPnl >= 0 ? 'text-gain/80' : 'text-loss/80'}`}>
+                    {stockPnl >= 0 ? '+' : ''}{formatCompact(stockPnl)}
+                  </span>
                 </div>
-                <div className="text-right">
-                  <div className="text-xs font-mono text-foreground">{formatINR(t.total)}</div>
-                  {t.pnl !== undefined && t.pnl !== null && (
-                    <div className={`text-[10px] font-mono ${t.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                      {t.pnl >= 0 ? '+' : ''}{formatINR(Math.abs(t.pnl))}
-                    </div>
-                  )}
+                <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/30">
+                  {positions.map(pos => {
+                    const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
+                    const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
+                    return (
+                      <div key={pos.id} className="flex items-center justify-between px-4 py-3.5">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.symbol}</p>
+                          <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
+                            {pos.quantity} × {formatINR(pos.entryPrice)}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className={`font-mono text-[13px] font-bold ${pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                            {pnl >= 0 ? '+' : ''}{formatCompact(pnl)}
+                          </p>
+                          <p className={`text-[10px] font-mono ${pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
+                            {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-            ))}
-          </Section>
+            )}
+
+            {/* Crypto Holdings */}
+            {cryptoPositions.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <div className="flex items-center gap-1.5">
+                    <Bitcoin className="w-3.5 h-3.5 text-warning/60" />
+                    <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Crypto</span>
+                  </div>
+                  <span className={`text-[11px] font-mono font-semibold ${cryptoPnl >= 0 ? 'text-gain/80' : 'text-loss/80'}`}>
+                    {cryptoPnl >= 0 ? '+' : ''}{formatCompact(cryptoPnl)}
+                  </span>
+                </div>
+                <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/30">
+                  {cryptoPositions.map(pos => {
+                    const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
+                    const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
+                    return (
+                      <div key={pos.id} className="flex items-center justify-between px-4 py-3.5">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.pair}</p>
+                          <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
+                            {pos.quantity} × {formatINR(pos.entryPrice)}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className={`font-mono text-[13px] font-bold ${pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                            {pnl >= 0 ? '+' : ''}{formatCompact(pnl)}
+                          </p>
+                          <p className={`text-[10px] font-mono ${pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
+                            {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ─── Recent Trades ─── */}
+        {recentTrades.length > 0 && (
+          <div className="px-4 pb-5">
+            <div className="flex items-center justify-between mb-2 px-1">
+              <div className="flex items-center gap-1.5">
+                <Activity className="w-3.5 h-3.5 text-muted-foreground/40" />
+                <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Recent Trades</span>
+              </div>
+              <span className="text-[10px] text-muted-foreground/40 font-mono">{totalTrades} total</span>
+            </div>
+            <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/20">
+              {visibleTrades.map(t => (
+                <div key={t.id} className="flex items-center justify-between px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[12px] font-semibold text-foreground/85">{t.symbol}</span>
+                      <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                        t.side === 'buy' ? 'bg-gain/10 text-gain/80' : 'bg-loss/10 text-loss/80'
+                      }`}>
+                        {t.side === 'buy' ? 'Long' : 'Short'}
+                      </span>
+                    </div>
+                    <p className="text-[9px] text-muted-foreground/35 mt-0.5 font-mono">
+                      {new Date(t.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[12px] font-mono font-medium text-foreground/70">{formatCompact(t.total)}</p>
+                    {t.pnl !== undefined && t.pnl !== null && (
+                      <p className={`text-[10px] font-mono font-semibold ${t.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                        {t.pnl >= 0 ? '+' : ''}{formatINR(Math.abs(t.pnl))}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+            {recentTrades.length > 5 && (
+              <button
+                onClick={() => setShowAllTrades(!showAllTrades)}
+                className="w-full mt-2 py-2 text-[11px] text-primary/70 font-medium flex items-center justify-center gap-1 active:scale-[0.98]"
+              >
+                {showAllTrades ? 'Show Less' : `View All ${recentTrades.length} Trades`}
+                <ChevronRight className={`w-3 h-3 transition-transform ${showAllTrades ? 'rotate-90' : ''}`} />
+              </button>
+            )}
+          </div>
         )}
 
         {/* Empty state */}
         {!hasHoldings && recentTrades.length === 0 && (
-          <div className="bg-card rounded-xl border border-border p-8 text-center space-y-3">
-            <Target className="w-12 h-12 text-muted-foreground/30 mx-auto" />
+          <div className="mx-4 mt-4 rounded-2xl bg-card/30 p-8 text-center space-y-4">
+            <Target className="w-14 h-14 text-muted-foreground/15 mx-auto" />
             <div>
-              <p className="text-sm font-medium text-foreground">Start Your Trading Journey</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Practice trading with ₹10,00,000 virtual cash — no real money involved!
+              <p className="text-sm font-semibold text-foreground/80">Start Your Trading Journey</p>
+              <p className="text-[11px] text-muted-foreground/40 mt-1.5 leading-relaxed">
+                Practice with ₹10,00,000 virtual cash — zero risk
               </p>
             </div>
-            <div className="flex items-center justify-center gap-3 pt-2">
-              <Link to="/" className="px-4 py-2 text-xs bg-primary text-primary-foreground rounded-lg font-medium active:scale-95">
-                Trade Stocks →
+            <div className="flex items-center justify-center gap-3 pt-1">
+              <Link to="/" className="px-5 py-2.5 text-xs bg-primary/90 text-primary-foreground rounded-xl font-semibold active:scale-95 transition-transform">
+                Trade Stocks
               </Link>
-              <Link to="/crypto" className="px-4 py-2 text-xs bg-warning/15 text-warning rounded-lg font-medium active:scale-95">
-                Trade Crypto →
+              <Link to="/crypto" className="px-5 py-2.5 text-xs bg-warning/10 text-warning/80 rounded-xl font-semibold active:scale-95 transition-transform">
+                Trade Crypto
               </Link>
             </div>
           </div>
         )}
-
-        {/* Last updated */}
-        <div className="text-center text-[10px] text-muted-foreground font-mono pt-1">
-          Last updated: {lastUpdated.toLocaleTimeString('en-IN')}
-        </div>
       </div>
     </div>
   );
