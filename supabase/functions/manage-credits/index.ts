@@ -54,11 +54,11 @@ Deno.serve(async (req) => {
     const { data: existing } = await supabaseAdmin
       .from("user_credits")
       .select("credits")
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .single();
 
     if (!existing) {
-      await supabaseAdmin.from("user_credits").insert({ user_id: user.id, credits: 10 });
+      await supabaseAdmin.from("user_credits").insert({ user_id: userId, credits: 10 });
     }
 
     // Default amounts: 1 credit for ads, 2 for manual add
@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
       const { data } = await supabaseAdmin
         .from("user_credits")
         .select("credits")
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .single();
 
       return new Response(JSON.stringify({ credits: data?.credits ?? 0 }), {
@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
       const { data: current } = await supabaseAdmin
         .from("user_credits")
         .select("credits")
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .single();
 
       if (!current || current.credits < deductAmount) {
@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
       await supabaseAdmin
         .from("user_credits")
         .update({ credits: newCredits, updated_at: new Date().toISOString() })
-        .eq("user_id", user.id);
+        .eq("user_id", userId);
 
 
       return new Response(JSON.stringify({ credits: newCredits, deducted: deductAmount }), {
@@ -113,7 +113,7 @@ Deno.serve(async (req) => {
       const { data: current } = await supabaseAdmin
         .from("user_credits")
         .select("credits")
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .single();
 
       const newCredits = (current?.credits ?? 0) + addAmount;
@@ -121,7 +121,7 @@ Deno.serve(async (req) => {
       await supabaseAdmin
         .from("user_credits")
         .update({ credits: newCredits, updated_at: new Date().toISOString() })
-        .eq("user_id", user.id);
+        .eq("user_id", userId);
 
 
       return new Response(JSON.stringify({ credits: newCredits, added: addAmount }), {
