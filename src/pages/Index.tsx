@@ -19,6 +19,7 @@ import GuidedTour from '@/components/GuidedTour';
 import TopBar from '@/components/TopBar';
 import TradingChart from '@/components/TradingChart';
 import { Link } from 'react-router-dom';
+import StockLogo from '@/components/StockLogo';
 
 const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
