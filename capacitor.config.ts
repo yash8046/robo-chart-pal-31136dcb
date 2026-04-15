@@ -11,11 +11,35 @@ const config: CapacitorConfig = {
     androidScheme: 'https',
   },
   plugins: {
-    App: {
-      // Register custom URL scheme for OAuth deep link callback
-      // Android: Add intent-filter in AndroidManifest.xml for com.algo.insight://
-    },
+    // Deep link support: Android handles com.algo.insight:// scheme
+    // IMPORTANT: You must also add the intent-filter to AndroidManifest.xml
+    // See instructions in the deep link setup section below
   },
 };
 
 export default config;
+
+/**
+ * ═══════════════════════════════════════════════════════════════
+ * ANDROID DEEP LINK SETUP (REQUIRED FOR GOOGLE LOGIN IN APP)
+ * ═══════════════════════════════════════════════════════════════
+ * 
+ * After running `npx cap sync android`, add this intent-filter to:
+ *   android/app/src/main/AndroidManifest.xml
+ * 
+ * Inside the <activity> tag (alongside the existing intent-filters):
+ * 
+ * ```xml
+ * <!-- Deep link for OAuth callback -->
+ * <intent-filter>
+ *     <action android:name="android.intent.action.VIEW" />
+ *     <category android:name="android.intent.category.DEFAULT" />
+ *     <category android:name="android.intent.category.BROWSABLE" />
+ *     <data android:scheme="com.algo.insight" />
+ * </intent-filter>
+ * ```
+ * 
+ * This allows Android to intercept com.algo.insight://auth/callback URLs
+ * and open the native app instead of the browser.
+ * ═══════════════════════════════════════════════════════════════
+ */
