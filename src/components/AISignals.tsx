@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Target, AlertTriangle, Zap, Shield, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info, ChevronDown, ChevronUp } from 'lucide-react';
 import InfoButton from '@/components/InfoButton';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
@@ -6,6 +6,7 @@ import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import AnalysisSkeleton from '@/components/AnalysisSkeleton';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useStockAIAnalysis } from '@/hooks/useStockAIAnalysis';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import { timeAgo } from '@/lib/cacheUtils';
 import type { SentimentData } from '@/hooks/useAIAnalysis';
@@ -308,6 +309,18 @@ export default function AISignals() {
   const currencySymbol = marketRegion === 'US' ? '$' : '₹';
   const { result, loading, error, refresh } = useStockAIAnalysis(selectedSymbol, selectedTimeframe, marketRegion);
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
+  const { awardXP, unlockAchievement } = useGamificationContext();
+  const insightCountRef = useRef(0);
+
+  // Award XP when AI result arrives
+  useEffect(() => {
+    if (result && !loading) {
+      insightCountRef.current += 1;
+      awardXP('AI_INSIGHT_USED');
+      if (insightCountRef.current >= 5) unlockAchievement('ai_5');
+      if (insightCountRef.current >= 10) unlockAchievement('ai_10');
+    }
+  }, [result]);
 
   const detailedKey = result?.detailedSignal || result?.signal || 'hold';
   const cfg = signalConfig[detailedKey as keyof typeof signalConfig] || signalConfig[result?.signal as keyof typeof signalConfig] || signalConfig.hold;

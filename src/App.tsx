@@ -5,6 +5,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { GamificationProvider } from "@/contexts/GamificationContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AppSkeleton from "@/components/AppSkeleton";
 import { DisclaimerBanner, FirstUseDisclaimer } from "@/components/DisclaimerBanner";
@@ -26,6 +27,7 @@ const SipPage = lazy(() => import("./pages/SipPage.tsx"));
 const StockDetailPage = lazy(() => import("./pages/StockDetailPage.tsx"));
 const CreditsPage = lazy(() => import("./pages/CreditsPage.tsx"));
 const PricingPage = lazy(() => import("./pages/PricingPage.tsx"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage.tsx"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazy(() => import("./pages/AuthCallbackPage.tsx"));
 const NativeAuthRelay = lazy(() => import("./pages/NativeAuthRelay.tsx"));
@@ -62,6 +64,7 @@ const App = () => {
       <Toaster />
       <Sonner />
       <AuthProvider>
+        <GamificationProvider>
         <FirstUseDisclaimer />
         <HashRouter>
           <StatusBarGuard />
@@ -79,6 +82,7 @@ const App = () => {
               <Route path="/stock/:symbol" element={<ProtectedRoute><StockDetailPage /></ProtectedRoute>} />
               <Route path="/credits" element={<ProtectedRoute><CreditsPage /></ProtectedRoute>} />
               <Route path="/pricing" element={<ProtectedRoute><PricingPage /></ProtectedRoute>} />
+              <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
               <Route path="/disclaimer" element={<ProtectedRoute><DisclaimerPage /></ProtectedRoute>} />
               <Route path="/privacy" element={<ProtectedRoute><PrivacyPolicy /></ProtectedRoute>} />
               <Route path="/terms" element={<ProtectedRoute><TermsOfService /></ProtectedRoute>} />
@@ -92,6 +96,7 @@ const App = () => {
           </Suspense>
           <MobileBottomNav />
         </HashRouter>
+        </GamificationProvider>
       </AuthProvider>
     </TooltipProvider>
   </QueryClientProvider>

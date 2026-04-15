@@ -3,6 +3,7 @@ import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkl
 import { useTradingStore } from '@/stores/tradingStore';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 
 interface Props {
   open: boolean;
@@ -84,7 +85,8 @@ async function triggerHaptic() {
 }
 
 export default function TradeBottomSheet({ open, onClose, side, symbol, price, stockName }: Props) {
-  const { balance, positions, executeTrade, loadFromDB } = useTradingStore();
+  const { balance, positions, executeTrade, loadFromDB, trades } = useTradingStore();
+  const { awardXP, unlockAchievement } = useGamificationContext();
   const [quantity, setQuantity] = useState('1');
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -125,6 +127,15 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
       setSuccess(true);
       triggerHaptic();
       toast.success(`${isBuy ? 'Buy' : 'Sell'} order executed`);
+
+      // Gamification: award XP for trade
+      awardXP('TRADE_EXECUTED');
+      const tradeCount = trades.length + 1;
+      if (tradeCount === 1) unlockAchievement('first_trade');
+      if (tradeCount >= 10) unlockAchievement('trades_10');
+      if (tradeCount >= 50) unlockAchievement('trades_50');
+      if (tradeCount >= 100) unlockAchievement('trades_100');
+
       setTimeout(() => { onClose(); }, 1800);
     } catch {
       toast.error('Order failed. Try again.');
