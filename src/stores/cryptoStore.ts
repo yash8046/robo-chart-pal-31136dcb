@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 
@@ -87,7 +88,7 @@ interface CryptoState {
   loadFromDB: () => Promise<void>;
 }
 
-export const useCryptoStore = create<CryptoState>((set, get) => ({
+export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   balance: 1000000,
   initialBalance: 1000000,
   selectedPair: 'BTCUSDT',
@@ -275,4 +276,15 @@ export const useCryptoStore = create<CryptoState>((set, get) => ({
       supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'crypto').eq('user_id', userId),
     ]);
   },
+}), {
+  name: 'crypto-store',
+  partialize: (state) => ({
+    balance: state.balance,
+    initialBalance: state.initialBalance,
+    selectedPair: state.selectedPair,
+    selectedInterval: state.selectedInterval,
+    positions: state.positions,
+    trades: state.trades,
+    usdToInr: state.usdToInr,
+  }),
 }));

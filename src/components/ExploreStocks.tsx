@@ -11,8 +11,18 @@ interface MarketStock {
   change: number;
 }
 
-const moversCache: Record<string, { gainers: MarketStock[]; losers: MarketStock[]; ts: number }> = {};
+// Hydrate in-memory cache from localStorage on module load
+const moversCache: Record<string, { gainers: MarketStock[]; losers: MarketStock[]; ts: number }> = (() => {
+  try {
+    const stored = localStorage.getItem('explore-movers-cache');
+    return stored ? JSON.parse(stored) : {};
+  } catch { return {}; }
+})();
 const CACHE_TTL = 3 * 60_000;
+
+function persistMoversCache() {
+  try { localStorage.setItem('explore-movers-cache', JSON.stringify(moversCache)); } catch {}
+}
 
 export default function ExploreStocks() {
   const navigate = useNavigate();
@@ -29,7 +39,14 @@ export default function ExploreStocks() {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    // Show cached data instantly while fetching fresh
+    if (cached) {
+      setGainers(cached.gainers);
+      setLosers(cached.losers);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
       const { data } = await supabase.functions.invoke('market-movers', {
         body: { count: 10, market: marketRegion },
@@ -40,6 +57,7 @@ export default function ExploreStocks() {
         setGainers(g);
         setLosers(l);
         moversCache[marketRegion] = { gainers: g, losers: l, ts: Date.now() };
+        persistMoversCache();
       }
     } catch (e) {
       console.warn('Failed to fetch market movers:', e);
