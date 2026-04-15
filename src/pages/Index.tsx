@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
-import { Search, Wallet, Zap, Star, Briefcase, FlaskConical, Compass, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, ChevronRight, X } from 'lucide-react';
+import { Search, Wallet, Zap, Star, Briefcase, Globe, Compass, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, ChevronRight, X } from 'lucide-react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
@@ -24,7 +24,7 @@ const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
   { key: 'watchlist', label: 'Watchlist', icon: Star },
   { key: 'holdings', label: 'Holdings', icon: Briefcase },
-  { key: 'backtest', label: 'Backtest', icon: FlaskConical },
+  { key: 'exchange', label: 'Exchange', icon: Globe },
 ] as const;
 
 type TabKey = typeof TABS[number]['key'];
@@ -147,7 +147,7 @@ const Index = () => {
             <div className="flex items-center gap-2">
               <MarketRegionToggle />
               <Link to="/credits" className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full transition-all ${
-                isLowCredits ? 'bg-warning/10 text-warning' : 'bg-card/50 text-foreground/70'
+                isLowCredits ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'
               }`}>
                 <Zap className="w-3 h-3" />
                 <span className="text-[11px] font-mono font-bold">{credits === null ? '…' : credits}</span>
@@ -253,6 +253,7 @@ const Index = () => {
           {activeTab === 'explore' && <ExploreTab />}
           {activeTab === 'watchlist' && <WatchlistTab />}
           {activeTab === 'holdings' && <HoldingsTab />}
+          {activeTab === 'exchange' && <ExchangeTab />}
         </div>
       </PullToRefresh>
 
