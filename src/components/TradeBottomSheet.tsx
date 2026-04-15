@@ -127,6 +127,15 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
       setSuccess(true);
       triggerHaptic();
       toast.success(`${isBuy ? 'Buy' : 'Sell'} order executed`);
+
+      // Gamification: award XP for trade
+      awardXP('TRADE_EXECUTED');
+      const tradeCount = trades.length + 1;
+      if (tradeCount === 1) unlockAchievement('first_trade');
+      if (tradeCount >= 10) unlockAchievement('trades_10');
+      if (tradeCount >= 50) unlockAchievement('trades_50');
+      if (tradeCount >= 100) unlockAchievement('trades_100');
+
       setTimeout(() => { onClose(); }, 1800);
     } catch {
       toast.error('Order failed. Try again.');
