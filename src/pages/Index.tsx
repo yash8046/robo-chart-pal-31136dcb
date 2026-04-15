@@ -342,4 +342,27 @@ function HoldingsTab() {
   );
 }
 
+/* ─── EXCHANGE TAB ─── */
+function ExchangeTab() {
+  const { marketRegion } = useTradingStore();
+  return (
+    <div className="space-y-5">
+      <div className="rounded-2xl bg-card/40 p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <Globe className="w-4 h-4 text-primary" />
+          <h3 className="text-sm font-bold text-foreground">Stock Exchange</h3>
+        </div>
+        <p className="text-xs text-muted-foreground/60">
+          {marketRegion === 'IN' ? 'NSE / BSE — National Stock Exchange & Bombay Stock Exchange' : 'NYSE / NASDAQ — US Stock Exchanges'}
+        </p>
+        <div className="flex items-center justify-between">
+          <MarketRegionToggle />
+        </div>
+      </div>
+      <ExploreStocks />
+      <TopPerformers />
+    </div>
+  );
+}
+
 export default Index;

@@ -70,12 +70,12 @@ export default function TopBar() {
         <Link to="/credits" className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full transition-all ${
           isLowCredits
             ? 'bg-warning/10 text-warning'
-            : 'bg-card/50 text-foreground/70 hover:bg-card/80'
+            : 'bg-primary/10 text-primary hover:bg-primary/15'
         }`}>
           {isLowCredits && (
             <span className="w-1.5 h-1.5 rounded-full bg-warning animate-pulse" />
           )}
-          <Wallet className={`w-3 h-3 ${isLowCredits ? 'text-warning' : 'text-muted-foreground/60'}`} />
+          <Wallet className={`w-3 h-3 ${isLowCredits ? 'text-warning' : 'text-primary'}`} />
           <span className="text-[11px] font-mono font-bold">
             {credits === null ? '…' : credits}
           </span>
