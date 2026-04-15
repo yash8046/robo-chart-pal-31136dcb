@@ -1,4 +1,4 @@
-import { AlertTriangle, Shield, FileText, Info, Coins, Crown } from 'lucide-react';
+import { AlertTriangle, Shield, FileText, Info, Coins, Crown, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import LearningProgress from '@/components/LearningProgress';
@@ -38,6 +38,17 @@ export default function MorePage() {
           <div>
             <h3 className="text-sm font-semibold text-foreground">Plans & Pricing</h3>
             <p className="text-[10px] text-muted-foreground">Starter, Trader, Pro — upgrade your edge</p>
+          </div>
+        </Link>
+
+        {/* SIP Planner Link */}
+        <Link to="/sip" className="flex items-center gap-3 p-3 rounded-lg border border-gain/20 bg-gain/5 hover:bg-gain/10 transition-colors mb-3">
+          <div className="p-1.5 rounded-lg bg-card border border-border">
+            <TrendingUp className="w-4 h-4 text-gain" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">SIP Planner</h3>
+            <p className="text-[10px] text-muted-foreground">Virtual SIP simulation & analytics</p>
           </div>
         </Link>
 
