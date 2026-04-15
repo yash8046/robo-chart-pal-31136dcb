@@ -19,6 +19,7 @@ import GuidedTour from '@/components/GuidedTour';
 import TopBar from '@/components/TopBar';
 import TradingChart from '@/components/TradingChart';
 import { Link } from 'react-router-dom';
+import StockLogo from '@/components/StockLogo';
 
 const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
@@ -189,9 +190,7 @@ const Index = () => {
                       className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/20 transition-colors"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-                          <span className="text-[10px] font-bold text-primary font-mono">{item.symbol.slice(0, 3)}</span>
-                        </div>
+                        <StockLogo symbol={item.symbol} name={item.name} size="md" />
                         <div className="text-left">
                           <p className="text-sm font-semibold text-foreground">{item.symbol}</p>
                           <p className="text-[10px] text-muted-foreground/50 truncate max-w-[180px]">{item.name}</p>
@@ -294,10 +293,8 @@ function ExploreTab() {
                 onClick={() => navigate(`/stock/${item.symbol}`)}
                 className="w-full flex items-center gap-3 p-3.5 rounded-2xl bg-card/40 hover:bg-card/60 active:scale-[0.98] transition-all duration-150"
               >
-                {/* Logo placeholder */}
-                <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-                  <span className="text-[11px] font-bold text-primary font-mono">{item.symbol.slice(0, 3)}</span>
-                </div>
+                {/* Logo */}
+                <StockLogo symbol={item.symbol} name={item.name} size="md" />
                 <div className="flex-1 min-w-0 text-left">
                   <p className="text-sm font-semibold text-foreground truncate">{item.symbol}</p>
                   <p className="text-[10px] text-muted-foreground/40 truncate">{item.name}</p>

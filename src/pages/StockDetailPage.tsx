@@ -573,11 +573,11 @@ export default function StockDetailPage() {
       <div className="fixed bottom-0 left-0 right-0 z-[100] bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
         <div className="flex gap-2.5 p-3.5 max-w-md mx-auto">
           <button
-            onClick={() => setTradeSheet({ open: true, side: 'buy' })}
-            className="flex-1 h-[52px] rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-gain to-emerald-500 text-white shadow-lg shadow-gain/20 active:scale-[0.97] transition-transform"
+            onClick={() => setSipOpen(true)}
+            className="h-[52px] px-5 rounded-2xl text-sm font-bold flex items-center justify-center gap-1.5 bg-gradient-to-r from-primary to-blue-500 text-white shadow-lg shadow-primary/20 active:scale-[0.97] transition-transform"
           >
-            <TrendingUp className="w-4 h-4" />
-            Buy
+            <Repeat className="w-4 h-4" />
+            SIP
           </button>
           <button
             onClick={() => setTradeSheet({ open: true, side: 'sell' })}
@@ -587,11 +587,11 @@ export default function StockDetailPage() {
             Sell
           </button>
           <button
-            onClick={() => setSipOpen(true)}
-            className="h-[52px] px-5 rounded-2xl text-sm font-bold flex items-center justify-center gap-1.5 bg-gradient-to-r from-primary to-blue-500 text-white shadow-lg shadow-primary/20 active:scale-[0.97] transition-transform"
+            onClick={() => setTradeSheet({ open: true, side: 'buy' })}
+            className="flex-1 h-[52px] rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-gain to-emerald-500 text-white shadow-lg shadow-gain/20 active:scale-[0.97] transition-transform"
           >
-            <Repeat className="w-4 h-4" />
-            SIP
+            <TrendingUp className="w-4 h-4" />
+            Buy
           </button>
         </div>
       </div>
