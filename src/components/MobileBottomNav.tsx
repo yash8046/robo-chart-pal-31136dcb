@@ -1,13 +1,12 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Activity, BarChart3, Bitcoin, Briefcase, CandlestickChart, FlaskConical } from 'lucide-react';
+import { Activity, Bitcoin, CandlestickChart, Briefcase, BarChart3 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 
 const tabs = [
-  { to: '/', label: 'Stock', icon: Activity },
+  { to: '/', label: 'Stocks', icon: Activity },
   { to: '/crypto', label: 'Crypto', icon: Bitcoin },
   { to: '/charts', label: 'Charts', icon: CandlestickChart },
-  { to: '/backtest', label: 'Backtest', icon: FlaskConical },
   { to: '/portfolio', label: 'Portfolio', icon: Briefcase },
 ];
 
@@ -22,7 +21,7 @@ export default function MobileBottomNav() {
   if (!isMobile || isHidden) return null;
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-[150] bg-card border-t border-border safe-area-bottom">
+    <nav className="fixed bottom-0 left-0 right-0 z-[150] bg-card/95 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
       <div className="flex items-stretch">
         {tabs.map((tab) => {
           const isActive = tab.to === '/'
@@ -35,7 +34,7 @@ export default function MobileBottomNav() {
               className={`relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5 min-h-[56px] transition-colors active:scale-95 ${
                 isActive
                   ? 'text-primary'
-                  : 'text-muted-foreground'
+                  : 'text-muted-foreground/50'
               }`}
             >
               {isActive && (
