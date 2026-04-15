@@ -1,4 +1,4 @@
-import { AlertTriangle, Shield, FileText, Info, Coins, Crown, TrendingUp } from 'lucide-react';
+import { AlertTriangle, Shield, FileText, Info, Coins, Crown, TrendingUp, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import LearningProgress from '@/components/LearningProgress';
