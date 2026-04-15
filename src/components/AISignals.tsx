@@ -6,6 +6,7 @@ import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import AnalysisSkeleton from '@/components/AnalysisSkeleton';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useStockAIAnalysis } from '@/hooks/useStockAIAnalysis';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import { timeAgo } from '@/lib/cacheUtils';
 import type { SentimentData } from '@/hooks/useAIAnalysis';
