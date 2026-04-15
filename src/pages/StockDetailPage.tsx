@@ -165,15 +165,15 @@ function StockChart({ candles, timeframe, onTimeframeChange }: {
 
     if (activeIndicators.has('bollinger')) {
       const bb = calcBollingerBands(closes, 20, 2);
-      const offset = closes.length - bb.upper.length;
+      const offset = closes.length - bb.length;
       const upperSeries = chart.addSeries(LineSeries, {
         color: 'rgba(59,130,246,0.5)', lineWidth: 1, priceScaleId: 'right',
       });
       const lowerSeries = chart.addSeries(LineSeries, {
         color: 'rgba(59,130,246,0.5)', lineWidth: 1, priceScaleId: 'right',
       });
-      upperSeries.setData(bb.upper.map((v, i) => ({ time: times[i + offset] as any, value: v })));
-      lowerSeries.setData(bb.lower.map((v, i) => ({ time: times[i + offset] as any, value: v })));
+      upperSeries.setData(bb.map((b, i) => ({ time: times[i + offset] as any, value: b.upper })));
+      lowerSeries.setData(bb.map((b, i) => ({ time: times[i + offset] as any, value: b.lower })));
       indicatorSeriesRef.current.set('bb_upper', upperSeries);
       indicatorSeriesRef.current.set('bb_lower', lowerSeries);
     }
@@ -297,19 +297,19 @@ function StockChart({ candles, timeframe, onTimeframeChange }: {
       )}
 
       {/* MACD mini panel */}
-      {macdData && macdData.histogram.length > 0 && (
+      {macdData && macdData.length > 0 && (
         <div className="px-4 py-2 border-t border-border/10">
           <div className="flex items-center justify-between">
             <span className="text-[10px] text-muted-foreground/50 font-semibold">MACD</span>
             <div className="flex items-center gap-3">
               <span className="text-[10px] font-mono">
                 <span className="text-muted-foreground/40">Signal: </span>
-                <span className="text-foreground/60">{macdData.signal[macdData.signal.length - 1]?.toFixed(2)}</span>
+                <span className="text-foreground/60">{macdData[macdData.length - 1]?.signal?.toFixed(2)}</span>
               </span>
               <span className={`text-xs font-mono font-bold ${
-                macdData.histogram[macdData.histogram.length - 1] >= 0 ? 'text-gain' : 'text-loss'
+                macdData[macdData.length - 1]?.histogram >= 0 ? 'text-gain' : 'text-loss'
               }`}>
-                {macdData.histogram[macdData.histogram.length - 1]?.toFixed(2)}
+                {macdData[macdData.length - 1]?.histogram?.toFixed(2)}
               </span>
             </div>
           </div>
