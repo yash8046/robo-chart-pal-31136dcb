@@ -741,6 +741,22 @@ export default function StockDetailPage() {
         defaultAssetType="stock"
         defaultSymbol={data.symbol}
       />
+
+      <CreditConfirmPopup
+        open={showConfirmPopup}
+        onClose={dismissConfirm}
+        onConfirm={handleConfirm}
+        credits={credits}
+        cost={creditCost}
+        featureName="AI Analysis"
+      />
+      <LowCreditsPopup
+        open={showLowCreditsPopup}
+        onClose={dismissPopup}
+        onWatchAd={handleWatchAd}
+        credits={credits}
+        needed={creditCost}
+      />
     </div>
   );
 }
