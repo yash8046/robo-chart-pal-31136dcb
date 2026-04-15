@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
-export type PlanType = 'starter' | 'trader' | 'pro';
+export type PlanType = 'starter' | 'starter_plus' | 'trader' | 'pro';
 
 export interface Subscription {
   plan: PlanType;
@@ -21,21 +21,45 @@ export interface Subscription {
 
 export const PLAN_LIMITS = {
   starter: {
-    label: 'Starter',
-    price: 'Free',
+    label: 'Free',
+    price: '₹0',
     priceNum: 0,
-    dailyCredits: 5,
+    dailyCredits: 0,
     monthlyCredits: 0,
-    bonusCredits: 20,
+    bonusCredits: 10,
     maxDailyInsights: 3,
     maxDailyBacktests: 1,
     maxDailyUsInsights: 2,
+    maxAdsPerDay: 5,
     usBacktest: false,
     detailedReports: false,
     priorityProcessing: false,
     exportReports: false,
     smartAlerts: false,
     strategyComparison: false,
+    noAds: false,
+    fullHistory: false,
+    insightDepth: 'basic' as const,
+  },
+  starter_plus: {
+    label: 'Starter Plus',
+    price: '₹99/mo',
+    priceNum: 99,
+    dailyCredits: 0,
+    monthlyCredits: 0,
+    bonusCredits: 0,
+    maxDailyInsights: 3,
+    maxDailyBacktests: 1,
+    maxDailyUsInsights: 2,
+    maxAdsPerDay: 5,
+    usBacktest: false,
+    detailedReports: false,
+    priorityProcessing: false,
+    exportReports: false,
+    smartAlerts: false,
+    strategyComparison: false,
+    noAds: false,
+    fullHistory: true,
     insightDepth: 'basic' as const,
   },
   trader: {
@@ -43,35 +67,41 @@ export const PLAN_LIMITS = {
     price: '₹299/mo',
     priceNum: 299,
     dailyCredits: 5,
-    monthlyCredits: 100,
+    monthlyCredits: 0,
     bonusCredits: 100,
     maxDailyInsights: Infinity,
     maxDailyBacktests: 10,
     maxDailyUsInsights: Infinity,
+    maxAdsPerDay: 5,
     usBacktest: true,
     detailedReports: true,
     priorityProcessing: false,
     exportReports: false,
     smartAlerts: false,
     strategyComparison: false,
+    noAds: false,
+    fullHistory: true,
     insightDepth: 'standard' as const,
   },
   pro: {
     label: 'Pro',
     price: '₹499/mo',
     priceNum: 499,
-    dailyCredits: 5,
+    dailyCredits: 0,
     monthlyCredits: 250,
     bonusCredits: 0,
     maxDailyInsights: Infinity,
     maxDailyBacktests: Infinity,
     maxDailyUsInsights: Infinity,
+    maxAdsPerDay: 0,
     usBacktest: true,
     detailedReports: true,
     priorityProcessing: true,
     exportReports: true,
     smartAlerts: true,
     strategyComparison: true,
+    noAds: true,
+    fullHistory: true,
     insightDepth: 'advanced' as const,
   },
 };
@@ -94,13 +124,12 @@ export function useSubscription() {
         .maybeSingle();
 
       if (!error && data) {
-        // Check if daily credits need reset (24h)
+        // Check if daily credits need reset (24h) — only for plans with daily credits
         const resetAt = new Date(data.daily_credits_reset_at);
         const now = new Date();
         const hoursSinceReset = (now.getTime() - resetAt.getTime()) / (1000 * 60 * 60);
 
-        if (hoursSinceReset >= 24) {
-          // Reset daily counters
+        if (hoursSinceReset >= 24 && data.daily_credits > 0) {
           const { data: updated } = await supabase
             .from('user_subscriptions')
             .update({
@@ -119,10 +148,9 @@ export function useSubscription() {
           setSubscription(data as unknown as Subscription);
         }
       } else if (!data) {
-        // Create default subscription
         const { data: created } = await supabase
           .from('user_subscriptions')
-          .insert({ user_id: user.id, plan: 'starter', daily_credits: 5, bonus_credits: 20 })
+          .insert({ user_id: user.id, plan: 'starter', daily_credits: 0, bonus_credits: 10 })
           .select()
           .single();
         if (created) setSubscription(created as unknown as Subscription);
@@ -139,18 +167,17 @@ export function useSubscription() {
     fetchSubscription();
   }, [fetchSubscription]);
 
-  const plan = subscription?.plan || 'starter';
-  const limits = PLAN_LIMITS[plan];
+  const plan = (subscription?.plan || 'starter') as PlanType;
+  const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.starter;
 
-  const dailyCreditsRemaining = Math.max(0, (subscription?.daily_credits ?? 5) - (subscription?.daily_credits_used ?? 0));
+  const dailyCreditsRemaining = Math.max(0, (subscription?.daily_credits ?? 0) - (subscription?.daily_credits_used ?? 0));
   const monthlyCreditsRemaining = Math.max(0, (subscription?.monthly_credits ?? 0) - (subscription?.monthly_credits_used ?? 0));
   const bonusCreditsRemaining = subscription?.bonus_credits_expiry
     ? new Date(subscription.bonus_credits_expiry) > new Date() ? (subscription?.bonus_credits ?? 0) : 0
-    : 0;
+    : (subscription?.bonus_credits ?? 0);
 
   const totalCreditsAvailable = dailyCreditsRemaining + monthlyCreditsRemaining + bonusCreditsRemaining;
 
-  // Hours until daily credit reset
   const hoursUntilReset = subscription?.daily_credits_reset_at
     ? Math.max(0, 24 - ((Date.now() - new Date(subscription.daily_credits_reset_at).getTime()) / (1000 * 60 * 60)))
     : 24;
