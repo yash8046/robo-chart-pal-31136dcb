@@ -1,6 +1,6 @@
 import { useEffect, lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { HashRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -10,6 +10,7 @@ import AppSkeleton from "@/components/AppSkeleton";
 import { DisclaimerBanner, FirstUseDisclaimer } from "@/components/DisclaimerBanner";
 import MobileBottomNav from "./components/MobileBottomNav";
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
+import { setupDeepLinkListener } from "@/lib/capacitorAuth";
 
 // Lazy-load route components to reduce initial JS bundle
 const Index = lazy(() => import("./pages/Index.tsx"));
@@ -17,7 +18,6 @@ const Portfolio = lazy(() => import("./pages/Portfolio.tsx"));
 const CryptoPage = lazy(() => import("./pages/CryptoPage.tsx"));
 const ChartsPage = lazy(() => import("./pages/ChartsPage.tsx"));
 const BacktestPage = lazy(() => import("./pages/BacktestPage.tsx"));
-// StrategyBuilderPage merged into BacktestPage
 const DisclaimerPage = lazy(() => import("./pages/DisclaimerPage.tsx"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy.tsx"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService.tsx"));
@@ -27,15 +27,16 @@ const StockDetailPage = lazy(() => import("./pages/StockDetailPage.tsx"));
 const CreditsPage = lazy(() => import("./pages/CreditsPage.tsx"));
 const PricingPage = lazy(() => import("./pages/PricingPage.tsx"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage.tsx"));
+const AuthCallbackPage = lazy(() => import("./pages/AuthCallbackPage.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 3 * 60_000,      // data stays fresh 3 min
-      gcTime: 30 * 60_000,        // cache lives 30 min
-      refetchOnWindowFocus: false, // no refetch on tab focus
-      refetchOnMount: false,       // no refetch on mount if fresh
+      staleTime: 3 * 60_000,
+      gcTime: 30 * 60_000,
+      refetchOnWindowFocus: false,
+      refetchOnMount: false,
       retry: 1,
     },
   },
@@ -50,6 +51,8 @@ function StatusBarGuard() {
 const App = () => {
   useEffect(() => {
     document.title = "AlgoInsight v1.1 — AI Market Analysis";
+    // Set up native deep link listener for OAuth callback
+    setupDeepLinkListener();
   }, []);
 
   return (
@@ -59,7 +62,7 @@ const App = () => {
       <Sonner />
       <AuthProvider>
         <FirstUseDisclaimer />
-        <BrowserRouter>
+        <HashRouter>
           <StatusBarGuard />
           
           <Suspense fallback={<AppSkeleton />}>
@@ -79,13 +82,13 @@ const App = () => {
               <Route path="/privacy" element={<ProtectedRoute><PrivacyPolicy /></ProtectedRoute>} />
               <Route path="/terms" element={<ProtectedRoute><TermsOfService /></ProtectedRoute>} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
-              {/* Let Lovable Cloud handle OAuth callback — render nothing so it doesn't 404 */}
-              <Route path="/~oauth" element={null} />
+              <Route path="/auth/callback" element={<AuthCallbackPage />} />
+              {/* Catch-all: redirect unknown routes to home */}
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
           <MobileBottomNav />
-        </BrowserRouter>
+        </HashRouter>
       </AuthProvider>
     </TooltipProvider>
   </QueryClientProvider>
