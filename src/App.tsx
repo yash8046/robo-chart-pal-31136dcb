@@ -5,6 +5,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { GamificationProvider } from "@/contexts/GamificationContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AppSkeleton from "@/components/AppSkeleton";
 import { DisclaimerBanner, FirstUseDisclaimer } from "@/components/DisclaimerBanner";
@@ -63,6 +64,7 @@ const App = () => {
       <Toaster />
       <Sonner />
       <AuthProvider>
+        <GamificationProvider>
         <FirstUseDisclaimer />
         <HashRouter>
           <StatusBarGuard />
@@ -94,6 +96,7 @@ const App = () => {
           </Suspense>
           <MobileBottomNav />
         </HashRouter>
+        </GamificationProvider>
       </AuthProvider>
     </TooltipProvider>
   </QueryClientProvider>
