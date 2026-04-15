@@ -45,6 +45,11 @@ const queryClient = new QueryClient({
   },
 });
 
+const standaloneRouteMap = {
+  '/auth/callback': <AuthCallbackPage />,
+  '/native-auth': <NativeAuthRelay />,
+} as const;
+
 /** Re-applies native status bar config on every route change */
 function StatusBarGuard() {
   useAndroidStatusBar(false);
@@ -54,9 +59,10 @@ function StatusBarGuard() {
 const App = () => {
   useEffect(() => {
     document.title = "AlgoInsight v1.1 — AI Market Analysis";
-    // Set up native deep link listener for OAuth callback
     setupDeepLinkListener();
   }, []);
+
+  const standaloneRoute = standaloneRouteMap[window.location.pathname as keyof typeof standaloneRouteMap];
 
   return (
   <QueryClientProvider client={queryClient}>
@@ -66,6 +72,9 @@ const App = () => {
       <AuthProvider>
         <GamificationProvider>
         <FirstUseDisclaimer />
+        {standaloneRoute ? (
+          <Suspense fallback={<AppSkeleton />}>{standaloneRoute}</Suspense>
+        ) : (
         <HashRouter>
           <StatusBarGuard />
           
@@ -96,6 +105,7 @@ const App = () => {
           </Suspense>
           <MobileBottomNav />
         </HashRouter>
+        )}
         </GamificationProvider>
       </AuthProvider>
     </TooltipProvider>
