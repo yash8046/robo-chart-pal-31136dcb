@@ -33,6 +33,9 @@ export default function Portfolio() {
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [showAllTrades, setShowAllTrades] = useState(false);
+  const [activeTab, setActiveTab] = useState<'positions' | 'sips'>('positions');
+  const { data: sipPlans } = useSipPlans();
+  const { data: sipHoldings } = useSipHoldings();
 
   useEffect(() => {
     loadStockDB();
