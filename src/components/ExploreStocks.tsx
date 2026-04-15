@@ -11,9 +11,8 @@ interface MarketStock {
   change: number;
 }
 
-// Module-level cache that persists across remounts
 const moversCache: Record<string, { gainers: MarketStock[]; losers: MarketStock[]; ts: number }> = {};
-const CACHE_TTL = 3 * 60_000; // 3 minutes
+const CACHE_TTL = 3 * 60_000;
 
 export default function ExploreStocks() {
   const navigate = useNavigate();
@@ -30,10 +29,9 @@ export default function ExploreStocks() {
       setLoading(false);
       return;
     }
-
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke('market-movers', {
+      const { data } = await supabase.functions.invoke('market-movers', {
         body: { count: 10, market: marketRegion },
       });
       if (data) {
@@ -56,7 +54,6 @@ export default function ExploreStocks() {
     return () => clearInterval(interval);
   }, [fetchMovers]);
 
-  // Expose refresh for pull-to-refresh
   (ExploreStocks as any).__refresh = () => fetchMovers(true);
 
   if (!loading && gainers.length === 0 && losers.length === 0) return null;
@@ -67,10 +64,10 @@ export default function ExploreStocks() {
   const SkeletonCards = () => (
     <>
       {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="flex-shrink-0 bg-secondary/30 border border-border/30 rounded-lg px-3 py-2 min-w-[105px] animate-pulse">
-          <div className="h-3 w-12 bg-muted rounded mb-1" />
-          <div className="h-2.5 w-16 bg-muted rounded mb-1.5" />
-          <div className="h-2.5 w-10 bg-muted rounded" />
+        <div key={i} className="flex-shrink-0 bg-card/30 rounded-2xl px-3.5 py-2.5 min-w-[110px] animate-pulse">
+          <div className="h-3 w-12 bg-muted-foreground/10 rounded mb-1.5" />
+          <div className="h-2.5 w-16 bg-muted-foreground/10 rounded mb-1.5" />
+          <div className="h-2.5 w-10 bg-muted-foreground/10 rounded" />
         </div>
       ))}
     </>
@@ -79,46 +76,49 @@ export default function ExploreStocks() {
   const StockCard = ({ s }: { s: MarketStock }) => (
     <button
       onClick={() => navigate('/charts', { state: { mode: 'stocks', symbol: s.symbol } })}
-      className="flex-shrink-0 bg-secondary/30 border border-border/30 rounded-lg px-3 py-2 min-w-[105px] text-left active:scale-95 transition-all hover:bg-secondary/50"
+      className={`flex-shrink-0 rounded-2xl px-3.5 py-2.5 min-w-[110px] text-left active:scale-95 transition-all duration-150 ${
+        s.change >= 0
+          ? 'bg-gain/5 hover:bg-gain/8'
+          : 'bg-loss/5 hover:bg-loss/8'
+      }`}
     >
-      <div className="font-mono text-[11px] font-semibold text-foreground truncate">{s.symbol}</div>
-      <div className="text-[9px] text-muted-foreground truncate mb-0.5">{s.name}</div>
-      <div className="font-mono text-[10px] text-foreground">
+      <div className="font-mono text-[11px] font-bold text-foreground/90 truncate">{s.symbol}</div>
+      <div className="font-mono text-[13px] font-bold text-foreground mt-0.5">
         {currencySymbol}{s.price.toLocaleString(marketRegion === 'IN' ? 'en-IN' : 'en-US', { maximumFractionDigits: 1 })}
       </div>
-      <div className={`font-mono text-[10px] font-medium ${s.change >= 0 ? 'text-gain' : 'text-loss'}`}>
+      <div className={`font-mono text-[11px] font-semibold mt-0.5 ${s.change >= 0 ? 'text-gain' : 'text-loss'}`}>
         {s.change >= 0 ? '+' : ''}{s.change.toFixed(2)}%
       </div>
     </button>
   );
 
   return (
-    <div className="space-y-2">
-      {/* Market Gainers */}
-      <div className="bg-card/80 backdrop-blur-sm rounded-xl border border-border/50 overflow-hidden shadow-lg shadow-black/5">
-        <div className="flex items-center justify-between px-3.5 py-2 border-b border-border/30">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="w-3.5 h-3.5 text-gain" />
-            <span className="text-[11px] font-bold text-foreground tracking-wide uppercase">Top Gainers</span>
+    <div className="space-y-3">
+      {/* Gainers */}
+      <div>
+        <div className="flex items-center justify-between px-1 mb-2">
+          <div className="flex items-center gap-1.5">
+            <TrendingUp className="w-3.5 h-3.5 text-gain/70" />
+            <span className="text-[12px] font-semibold text-foreground/80">Top Gainers</span>
           </div>
-          <span className="text-[9px] text-muted-foreground font-mono">Live · {exchangeLabel}</span>
+          <span className="text-[9px] text-muted-foreground/40 font-mono">Live · {exchangeLabel}</span>
         </div>
-        <div className="flex gap-2 overflow-x-auto scrollbar-thin p-2.5 pb-2">
+        <div className="flex gap-2 overflow-x-auto scrollbar-thin pb-1">
           {loading ? <SkeletonCards /> : gainers.map(s => <StockCard key={s.symbol} s={s} />)}
         </div>
       </div>
 
-      {/* Market Losers */}
+      {/* Losers */}
       {(loading || losers.length > 0) && (
-        <div className="bg-card/80 backdrop-blur-sm rounded-xl border border-border/50 overflow-hidden shadow-lg shadow-black/5">
-          <div className="flex items-center justify-between px-3.5 py-2 border-b border-border/30">
-            <div className="flex items-center gap-2">
-              <TrendingDown className="w-3.5 h-3.5 text-loss" />
-              <span className="text-[11px] font-bold text-foreground tracking-wide uppercase">Top Losers</span>
+        <div>
+          <div className="flex items-center justify-between px-1 mb-2">
+            <div className="flex items-center gap-1.5">
+              <TrendingDown className="w-3.5 h-3.5 text-loss/70" />
+              <span className="text-[12px] font-semibold text-foreground/80">Top Losers</span>
             </div>
-            <span className="text-[9px] text-muted-foreground font-mono">Live · {exchangeLabel}</span>
+            <span className="text-[9px] text-muted-foreground/40 font-mono">Live · {exchangeLabel}</span>
           </div>
-          <div className="flex gap-2 overflow-x-auto scrollbar-thin p-2.5 pb-2">
+          <div className="flex gap-2 overflow-x-auto scrollbar-thin pb-1">
             {loading ? <SkeletonCards /> : losers.map(s => <StockCard key={s.symbol} s={s} />)}
           </div>
         </div>
