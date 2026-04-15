@@ -26,6 +26,7 @@ const SipPage = lazy(() => import("./pages/SipPage.tsx"));
 const StockDetailPage = lazy(() => import("./pages/StockDetailPage.tsx"));
 const CreditsPage = lazy(() => import("./pages/CreditsPage.tsx"));
 const PricingPage = lazy(() => import("./pages/PricingPage.tsx"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage.tsx"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazy(() => import("./pages/AuthCallbackPage.tsx"));
 const NativeAuthRelay = lazy(() => import("./pages/NativeAuthRelay.tsx"));
