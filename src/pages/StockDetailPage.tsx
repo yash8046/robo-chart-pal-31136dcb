@@ -1,11 +1,13 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers } from 'lucide-react';
+import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown } from 'lucide-react';
+import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries } from 'lightweight-charts';
 import { useTradingStore } from '@/stores/tradingStore';
 import { Button } from '@/components/ui/button';
 import { fetchYahooFinanceData, YahooCandle } from '@/lib/yahooFinance';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
+import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
 import SipCreateModal from '@/components/SipCreateModal';
 
 interface StockFundamentals {
@@ -32,6 +34,11 @@ interface StockFundamentals {
   beta?: number;
 }
 
+type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
+
+const TIMEFRAMES = ['1D', '1W', '1M', '1Y'] as const;
+const TF_MAP: Record<string, string> = { '1D': '1D', '1W': '1W', '1M': '1D', '1Y': '1D' };
+
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (y?: string) => !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.includes(y));
 
@@ -42,56 +49,272 @@ function formatLargeNumber(n: number) {
   return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 }
 
-/* ─── Mini sparkline chart ─── */
-function MiniChart({ candles, isUp }: { candles: YahooCandle[]; isUp: boolean }) {
-  const points = useMemo(() => {
-    if (!candles.length) return '';
+/* ─── Candlestick Chart Component ─── */
+function StockChart({ candles, timeframe, onTimeframeChange }: {
+  candles: YahooCandle[];
+  timeframe: string;
+  onTimeframeChange: (tf: string) => void;
+}) {
+  const chartContainerRef = useRef<HTMLDivElement>(null);
+  const chartApiRef = useRef<IChartApi | null>(null);
+  const [activeIndicators, setActiveIndicators] = useState<Set<IndicatorKey>>(new Set());
+  const [showIndicatorMenu, setShowIndicatorMenu] = useState(false);
+  const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
+
+  const toggleIndicator = (key: IndicatorKey) => {
+    setActiveIndicators(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (!chartContainerRef.current || !candles.length) return;
+
+    // Cleanup previous
+    if (chartApiRef.current) {
+      chartApiRef.current.remove();
+      chartApiRef.current = null;
+      indicatorSeriesRef.current.clear();
+    }
+
+    const chart = createChart(chartContainerRef.current, {
+      width: chartContainerRef.current.clientWidth,
+      height: 280,
+      layout: {
+        background: { type: ColorType.Solid, color: 'transparent' },
+        textColor: 'rgba(255,255,255,0.4)',
+        fontSize: 10,
+      },
+      grid: {
+        vertLines: { color: 'rgba(255,255,255,0.03)' },
+        horzLines: { color: 'rgba(255,255,255,0.03)' },
+      },
+      crosshair: { mode: 0 },
+      rightPriceScale: {
+        borderVisible: false,
+        scaleMargins: { top: 0.1, bottom: 0.2 },
+      },
+      timeScale: {
+        borderVisible: false,
+        timeVisible: true,
+        secondsVisible: false,
+      },
+      handleScroll: { vertTouchDrag: false },
+    });
+
+    chartApiRef.current = chart;
+
+    const candleSeries = chart.addSeries(CandlestickSeries, {
+      upColor: 'hsl(142, 71%, 45%)',
+      downColor: 'hsl(0, 84%, 60%)',
+      borderUpColor: 'hsl(142, 71%, 45%)',
+      borderDownColor: 'hsl(0, 84%, 60%)',
+      wickUpColor: 'hsl(142, 71%, 45%)',
+      wickDownColor: 'hsl(0, 84%, 60%)',
+    });
+
+    const chartData = candles.map(c => ({
+      time: c.time as any,
+      open: c.open,
+      high: c.high,
+      low: c.low,
+      close: c.close,
+    }));
+    candleSeries.setData(chartData);
+
+    // Volume
+    const volSeries = chart.addSeries(HistogramSeries, {
+      priceFormat: { type: 'volume' },
+      priceScaleId: 'vol',
+    });
+    chart.priceScale('vol').applyOptions({
+      scaleMargins: { top: 0.85, bottom: 0 },
+    });
+    volSeries.setData(candles.map(c => ({
+      time: c.time as any,
+      value: c.volume,
+      color: c.close >= c.open ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
+    })));
+
+    // Indicators
     const closes = candles.map(c => c.close);
-    const min = Math.min(...closes);
-    const max = Math.max(...closes);
-    const range = max - min || 1;
-    const w = 360;
-    const h = 140;
-    const pad = 8;
+    const times = candles.map(c => c.time);
 
-    return closes.map((c, i) => {
-      const x = pad + (i / (closes.length - 1)) * (w - pad * 2);
-      const y = pad + (1 - (c - min) / range) * (h - pad * 2);
-      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(' ');
-  }, [candles]);
+    if (activeIndicators.has('sma20')) {
+      const smaVals = calcSMA(closes, 20);
+      const series = chart.addSeries(LineSeries, {
+        color: '#26c6da', lineWidth: 1, priceScaleId: 'right',
+      });
+      const smaData = smaVals.map((v, i) => ({ time: times[i + (closes.length - smaVals.length)] as any, value: v })).filter(d => d.value !== undefined);
+      series.setData(smaData);
+      indicatorSeriesRef.current.set('sma20', series);
+    }
 
-  const areaPath = useMemo(() => {
-    if (!points) return '';
-    return `${points} L360,140 L8,140 Z`;
-  }, [points]);
+    if (activeIndicators.has('ema12')) {
+      const emaVals = calcEMA(closes, 12);
+      const series = chart.addSeries(LineSeries, {
+        color: '#f59e0b', lineWidth: 1, priceScaleId: 'right',
+      });
+      const emaData = emaVals.map((v, i) => ({ time: times[i + (closes.length - emaVals.length)] as any, value: v })).filter(d => d.value !== undefined);
+      series.setData(emaData);
+      indicatorSeriesRef.current.set('ema12', series);
+    }
 
-  if (!candles.length) return null;
+    if (activeIndicators.has('bollinger')) {
+      const bb = calcBollingerBands(closes, 20, 2);
+      const offset = closes.length - bb.length;
+      const upperSeries = chart.addSeries(LineSeries, {
+        color: 'rgba(59,130,246,0.5)', lineWidth: 1, priceScaleId: 'right',
+      });
+      const lowerSeries = chart.addSeries(LineSeries, {
+        color: 'rgba(59,130,246,0.5)', lineWidth: 1, priceScaleId: 'right',
+      });
+      upperSeries.setData(bb.map((b, i) => ({ time: times[i + offset] as any, value: b.upper })));
+      lowerSeries.setData(bb.map((b, i) => ({ time: times[i + offset] as any, value: b.lower })));
+      indicatorSeriesRef.current.set('bb_upper', upperSeries);
+      indicatorSeriesRef.current.set('bb_lower', lowerSeries);
+    }
 
-  const color = isUp ? 'hsl(var(--gain))' : 'hsl(var(--loss))';
-  const gradId = isUp ? 'grad-up' : 'grad-down';
+    chart.timeScale().fitContent();
+
+    const handleResize = () => {
+      if (chartContainerRef.current) {
+        chart.applyOptions({ width: chartContainerRef.current.clientWidth });
+      }
+    };
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      chart.remove();
+      chartApiRef.current = null;
+      indicatorSeriesRef.current.clear();
+    };
+  }, [candles, activeIndicators]);
+
+  // RSI + MACD panels
+  const closes = candles.map(c => c.close);
+  const rsiVals = activeIndicators.has('rsi') ? calcRSI(closes, 14) : [];
+  const macdData = activeIndicators.has('macd') ? calcMACD(closes) : null;
+  const latestRSI = rsiVals.length ? rsiVals[rsiVals.length - 1] : null;
+
+  const INDICATOR_OPTIONS: { key: IndicatorKey; label: string; color: string }[] = [
+    { key: 'sma20', label: 'SMA (20)', color: '#26c6da' },
+    { key: 'ema12', label: 'EMA (12)', color: '#f59e0b' },
+    { key: 'rsi', label: 'RSI (14)', color: '#8b5cf6' },
+    { key: 'macd', label: 'MACD', color: '#22c55e' },
+    { key: 'bollinger', label: 'Bollinger', color: '#3b82f6' },
+  ];
 
   return (
     <div className="mx-4 mb-4 rounded-2xl bg-card/40 overflow-hidden">
-      <div className="flex items-center justify-between px-4 pt-3 pb-1">
-        <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">6M Price Chart</span>
+      {/* Timeframe strip */}
+      <div className="flex items-center justify-between px-3 pt-3 pb-2">
+        <div className="flex gap-1">
+          {TIMEFRAMES.map(tf => (
+            <button
+              key={tf}
+              onClick={() => onTimeframeChange(tf)}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all ${
+                timeframe === tf
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground/60 hover:bg-muted/20'
+              }`}
+            >
+              {tf}
+            </button>
+          ))}
+        </div>
         <button
-          onClick={() => {}}
-          className="text-[10px] text-primary font-semibold"
+          onClick={() => setShowIndicatorMenu(!showIndicatorMenu)}
+          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${
+            activeIndicators.size > 0 ? 'bg-primary/10 text-primary' : 'text-muted-foreground/50 hover:bg-muted/20'
+          }`}
         >
-          Full Chart →
+          <BarChart3 className="w-3 h-3" />
+          Indicators
+          {activeIndicators.size > 0 && (
+            <span className="ml-0.5 text-[9px] bg-primary text-primary-foreground rounded-full w-4 h-4 flex items-center justify-center">
+              {activeIndicators.size}
+            </span>
+          )}
         </button>
       </div>
-      <svg viewBox="0 0 360 140" className="w-full h-[140px]" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity="0.25" />
-            <stop offset="100%" stopColor={color} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path d={areaPath} fill={`url(#${gradId})`} />
-        <path d={points} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+
+      {/* Indicator toggle pills */}
+      {showIndicatorMenu && (
+        <div className="flex flex-wrap gap-1.5 px-3 pb-2">
+          {INDICATOR_OPTIONS.map(ind => (
+            <button
+              key={ind.key}
+              onClick={() => toggleIndicator(ind.key)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-semibold transition-all border ${
+                activeIndicators.has(ind.key)
+                  ? 'border-primary/30 bg-primary/10 text-foreground'
+                  : 'border-border/20 text-muted-foreground/60 hover:bg-muted/10'
+              }`}
+            >
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ind.color }} />
+              {ind.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Chart canvas */}
+      <div
+        ref={chartContainerRef}
+        className="w-full touch-pan-x"
+        style={{ height: 280, overscrollBehavior: 'contain' }}
+      />
+
+      {/* RSI mini panel */}
+      {latestRSI !== null && (
+        <div className="px-4 py-2 border-t border-border/10">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-muted-foreground/50 font-semibold">RSI (14)</span>
+            <span className={`text-xs font-mono font-bold ${
+              latestRSI > 70 ? 'text-loss' : latestRSI < 30 ? 'text-gain' : 'text-foreground/60'
+            }`}>
+              {latestRSI.toFixed(1)}
+              <span className="text-[9px] ml-1 text-muted-foreground/40">
+                {latestRSI > 70 ? 'Overbought' : latestRSI < 30 ? 'Oversold' : 'Neutral'}
+              </span>
+            </span>
+          </div>
+          <div className="mt-1 h-1.5 rounded-full bg-muted/20 overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all ${
+                latestRSI > 70 ? 'bg-loss' : latestRSI < 30 ? 'bg-gain' : 'bg-primary/50'
+              }`}
+              style={{ width: `${Math.min(100, latestRSI)}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* MACD mini panel */}
+      {macdData && macdData.length > 0 && (
+        <div className="px-4 py-2 border-t border-border/10">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-muted-foreground/50 font-semibold">MACD</span>
+            <div className="flex items-center gap-3">
+              <span className="text-[10px] font-mono">
+                <span className="text-muted-foreground/40">Signal: </span>
+                <span className="text-foreground/60">{macdData[macdData.length - 1]?.signal?.toFixed(2)}</span>
+              </span>
+              <span className={`text-xs font-mono font-bold ${
+                macdData[macdData.length - 1]?.histogram >= 0 ? 'text-gain' : 'text-loss'
+              }`}>
+                {macdData[macdData.length - 1]?.histogram?.toFixed(2)}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -103,11 +326,12 @@ export default function StockDetailPage() {
   const [loading, setLoading] = useState(true);
   const [sipOpen, setSipOpen] = useState(false);
   const [usdToInr, setUsdToInr] = useState(85.5);
-  const [chartTf, setChartTf] = useState<'1D' | '1W'>('1D');
+  const [chartTf, setChartTf] = useState('1D');
+  const [chartCandles, setChartCandles] = useState<YahooCandle[]>([]);
 
-  const fetchFundamentals = useCallback(async () => {
+  const fetchData = useCallback(async (tf: string = '1D') => {
     if (!symbol) return;
-    setLoading(true);
+    if (!data) setLoading(true);
 
     try {
       const { data: stockRow } = await supabase
@@ -120,7 +344,7 @@ export default function StockDetailPage() {
       const name = stockRow?.name || symbol;
 
       const [chartData, rate] = await Promise.all([
-        fetchYahooFinanceData(symbol, '1D'),
+        fetchYahooFinanceData(symbol, TF_MAP[tf] || '1D'),
         getUsdToInrRate(),
       ]);
       setUsdToInr(rate);
@@ -133,8 +357,9 @@ export default function StockDetailPage() {
       const change = price - prevCloseFinal;
       const changePct = prevCloseFinal > 0 ? (change / prevCloseFinal) * 100 : 0;
 
-      // Compute 52w high/low from candle data as reliable fallback
       const candles = chartData.candles || [];
+      setChartCandles(candles);
+
       const highs = candles.map(c => c.high);
       const lows = candles.map(c => c.low);
       const volumes = candles.map(c => c.volume);
@@ -143,7 +368,6 @@ export default function StockDetailPage() {
       const latestVolume = volumes.length ? volumes[volumes.length - 1] : undefined;
       const avgVol = volumes.length ? Math.round(volumes.reduce((s, v) => s + v, 0) / volumes.length) : undefined;
 
-      // Try API fundamentals
       let fundamentals: Partial<StockFundamentals> = {};
       try {
         const { data: fundData } = await supabase.functions.invoke('yahoo-finance-fundamentals', {
@@ -165,45 +389,35 @@ export default function StockDetailPage() {
           };
         }
       } catch (e) {
-        console.warn('Fundamentals API failed, using candle fallbacks', e);
+        console.warn('Fundamentals API failed', e);
       }
 
-      // Apply candle-based fallbacks
       const high52wFinal = fundamentals.high52w || (candleHigh ? (isIndian ? candleHigh : candleHigh * rate) : undefined);
       const low52wFinal = fundamentals.low52w || (candleLow ? (isIndian ? candleLow : candleLow * rate) : undefined);
 
       setData({
-        name,
-        symbol,
-        yahooSymbol: yahooSym,
-        price,
-        previousClose: prevCloseFinal,
-        change,
-        changePercent: changePct,
-        currency: 'INR',
+        name, symbol, yahooSymbol: yahooSym, price, previousClose: prevCloseFinal,
+        change, changePercent: changePct, currency: 'INR',
         exchange: chartData.exchangeName || (isIndian ? 'NSE' : 'NASDAQ'),
         candles,
-        high52w: high52wFinal,
-        low52w: low52wFinal,
+        ...fundamentals,
+        high52w: high52wFinal, low52w: low52wFinal,
         volume: fundamentals.volume || latestVolume,
         avgVolume: fundamentals.avgVolume || avgVol,
-        ...fundamentals,
-        // Re-override the fallback fields
-        ...(high52wFinal ? { high52w: high52wFinal } : {}),
-        ...(low52wFinal ? { low52w: low52wFinal } : {}),
-        ...(latestVolume && !fundamentals.volume ? { volume: latestVolume } : {}),
-        ...(avgVol && !fundamentals.avgVolume ? { avgVolume: avgVol } : {}),
       });
     } catch (e) {
       console.error('Failed to load stock data', e);
     } finally {
       setLoading(false);
     }
-  }, [symbol]);
+  }, [symbol, data]);
 
-  useEffect(() => {
-    fetchFundamentals();
-  }, [fetchFundamentals]);
+  useEffect(() => { fetchData(chartTf); }, [symbol]);
+
+  const handleTimeframeChange = useCallback((tf: string) => {
+    setChartTf(tf);
+    fetchData(tf);
+  }, [fetchData]);
 
   if (loading) {
     return (
@@ -216,7 +430,7 @@ export default function StockDetailPage() {
         </div>
         <div className="flex-1 px-4 space-y-4">
           <div className="h-20 bg-card/40 rounded-2xl animate-pulse" />
-          <div className="h-[140px] bg-card/40 rounded-2xl animate-pulse" />
+          <div className="h-[280px] bg-card/40 rounded-2xl animate-pulse" />
           <div className="grid grid-cols-2 gap-2.5">
             {[...Array(6)].map((_, i) => (
               <div key={i} className="h-16 bg-card/40 rounded-2xl animate-pulse" />
@@ -238,7 +452,6 @@ export default function StockDetailPage() {
 
   const isUp = data.change >= 0;
 
-  // Build fundamentals list for clean rendering
   const fundItems: { icon: any; label: string; value: string }[] = [];
   if (data.marketCap) fundItems.push({ icon: Building2, label: 'Market Cap', value: formatLargeNumber(data.marketCap) });
   if (data.peRatio) fundItems.push({ icon: BarChart3, label: 'P/E Ratio', value: data.peRatio.toFixed(2) });
@@ -263,7 +476,7 @@ export default function StockDetailPage() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto pb-36">
+      <div className="flex-1 overflow-y-auto pb-28">
         {/* Price Hero */}
         <div className="px-5 pt-3 pb-4">
           <div className="flex items-baseline gap-3">
@@ -284,8 +497,12 @@ export default function StockDetailPage() {
           </div>
         </div>
 
-        {/* Mini Chart */}
-        <MiniChart candles={data.candles} isUp={isUp} />
+        {/* Candlestick Chart with Indicators */}
+        <StockChart
+          candles={chartCandles}
+          timeframe={chartTf}
+          onTimeframeChange={handleTimeframeChange}
+        />
 
         {/* 52-Week Range Bar */}
         {data.high52w != null && data.low52w != null && (
@@ -300,15 +517,11 @@ export default function StockDetailPage() {
                 <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
                   <div
                     className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
-                    style={{
-                      width: `${Math.min(100, Math.max(0, ((data.price - data.low52w) / (data.high52w - data.low52w)) * 100))}%`,
-                    }}
+                    style={{ width: `${Math.min(100, Math.max(0, ((data.price - data.low52w) / (data.high52w - data.low52w)) * 100))}%` }}
                   />
                   <div
                     className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
-                    style={{
-                      left: `${Math.min(97, Math.max(3, ((data.price - data.low52w) / (data.high52w - data.low52w)) * 100))}%`,
-                    }}
+                    style={{ left: `${Math.min(97, Math.max(3, ((data.price - data.low52w) / (data.high52w - data.low52w)) * 100))}%` }}
                   />
                 </div>
               </div>
@@ -372,7 +585,7 @@ export default function StockDetailPage() {
             className="flex-1 h-12 rounded-xl text-sm font-bold gap-2 border-border/30"
           >
             <CandlestickChart className="w-4 h-4" />
-            View Chart
+            Simulate
           </Button>
         </div>
       </div>

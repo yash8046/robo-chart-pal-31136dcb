@@ -125,9 +125,7 @@ const Index = () => {
             <ExploreStocks />
             <TopPerformers />
             
-            <div className="h-[220px] rounded-2xl overflow-hidden" data-tour="chart">
-              <TradingChart minimal />
-            </div>
+            {/* Chart removed — users access charts via stock detail page */}
             
             <div data-tour="trade-panel"><TradePanel /></div>
             <div data-tour="ai-signals"><AISignals /></div>
