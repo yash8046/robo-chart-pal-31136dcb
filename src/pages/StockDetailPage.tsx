@@ -342,9 +342,11 @@ export default function StockDetailPage() {
 
       const yahooSym = stockRow?.yahoo_symbol || (symbol.includes('.') || symbol.startsWith('^') ? symbol : `${symbol}.NS`);
       const name = stockRow?.name || symbol;
+      const isUS = stockRow?.stock_type === 'US' || (!symbol.endsWith('.NS') && !symbol.endsWith('.BO') && !symbol.startsWith('^') && !stockRow);
+      const region: 'IN' | 'US' = isUS ? 'US' : 'IN';
 
       const [chartData, rate] = await Promise.all([
-        fetchYahooFinanceData(symbol, TF_MAP[tf] || '1D'),
+        fetchYahooFinanceData(symbol, TF_MAP[tf] || '1D', false, region),
         getUsdToInrRate(),
       ]);
       setUsdToInr(rate);
@@ -568,24 +570,34 @@ export default function StockDetailPage() {
 
       {/* Sticky Bottom Actions */}
       <div className="fixed bottom-0 left-0 right-0 z-[100] bg-background/80 backdrop-blur-xl border-t border-border/30 safe-area-bottom">
-        <div className="flex gap-3 p-4 max-w-md mx-auto">
+        <div className="flex gap-2 p-3 max-w-md mx-auto">
           <Button
-            onClick={() => setSipOpen(true)}
-            className="flex-1 h-12 rounded-xl text-sm font-bold gap-2"
-          >
-            <TrendingUp className="w-4 h-4" />
-            Start SIP
-          </Button>
-          <Button
-            variant="outline"
             onClick={() => {
               useTradingStore.getState().setSelectedSymbol(data.symbol);
               navigate('/');
             }}
-            className="flex-1 h-12 rounded-xl text-sm font-bold gap-2 border-border/30"
+            className="flex-1 h-12 rounded-xl text-sm font-bold gap-2 bg-gain hover:bg-gain/90 text-white"
           >
-            <CandlestickChart className="w-4 h-4" />
-            Simulate
+            <TrendingUp className="w-4 h-4" />
+            Buy
+          </Button>
+          <Button
+            onClick={() => {
+              useTradingStore.getState().setSelectedSymbol(data.symbol);
+              navigate('/');
+            }}
+            className="flex-1 h-12 rounded-xl text-sm font-bold gap-2 bg-loss hover:bg-loss/90 text-white"
+          >
+            <TrendingDown className="w-4 h-4" />
+            Sell
+          </Button>
+          <Button
+            onClick={() => setSipOpen(true)}
+            variant="outline"
+            className="h-12 rounded-xl text-sm font-bold gap-1.5 px-5 border-primary/30 text-primary hover:bg-primary/10"
+          >
+            <ArrowUpRight className="w-4 h-4" />
+            SIP
           </Button>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
-import { Search, Wallet, Zap, Star, Briefcase, FlaskConical, Compass, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, ChevronRight, X } from 'lucide-react';
+import { Search, Wallet, Zap, Star, Briefcase, Globe, Compass, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, ChevronRight, X } from 'lucide-react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
@@ -24,7 +24,7 @@ const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
   { key: 'watchlist', label: 'Watchlist', icon: Star },
   { key: 'holdings', label: 'Holdings', icon: Briefcase },
-  { key: 'backtest', label: 'Backtest', icon: FlaskConical },
+  { key: 'exchange', label: 'Exchange', icon: Globe },
 ] as const;
 
 type TabKey = typeof TABS[number]['key'];
@@ -147,7 +147,7 @@ const Index = () => {
             <div className="flex items-center gap-2">
               <MarketRegionToggle />
               <Link to="/credits" className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full transition-all ${
-                isLowCredits ? 'bg-warning/10 text-warning' : 'bg-card/50 text-foreground/70'
+                isLowCredits ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'
               }`}>
                 <Zap className="w-3 h-3" />
                 <span className="text-[11px] font-mono font-bold">{credits === null ? '…' : credits}</span>
@@ -225,13 +225,7 @@ const Index = () => {
               return (
                 <button
                   key={tab.key}
-                  onClick={() => {
-                    if (tab.key === 'backtest') {
-                      navigate('/backtest');
-                    } else {
-                      setActiveTab(tab.key);
-                    }
-                  }}
+                  onClick={() => setActiveTab(tab.key)}
                   className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[12px] font-semibold whitespace-nowrap transition-all duration-200 ${
                     isActive
                       ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
@@ -253,6 +247,7 @@ const Index = () => {
           {activeTab === 'explore' && <ExploreTab />}
           {activeTab === 'watchlist' && <WatchlistTab />}
           {activeTab === 'holdings' && <HoldingsTab />}
+          {activeTab === 'exchange' && <ExchangeTab />}
         </div>
       </PullToRefresh>
 
@@ -343,6 +338,29 @@ function HoldingsTab() {
       <Positions />
       <TradeHistory />
       <TradePanel />
+    </div>
+  );
+}
+
+/* ─── EXCHANGE TAB ─── */
+function ExchangeTab() {
+  const { marketRegion } = useTradingStore();
+  return (
+    <div className="space-y-5">
+      <div className="rounded-2xl bg-card/40 p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <Globe className="w-4 h-4 text-primary" />
+          <h3 className="text-sm font-bold text-foreground">Stock Exchange</h3>
+        </div>
+        <p className="text-xs text-muted-foreground/60">
+          {marketRegion === 'IN' ? 'NSE / BSE — National Stock Exchange & Bombay Stock Exchange' : 'NYSE / NASDAQ — US Stock Exchanges'}
+        </p>
+        <div className="flex items-center justify-between">
+          <MarketRegionToggle />
+        </div>
+      </div>
+      <ExploreStocks />
+      <TopPerformers />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Activity, Bitcoin, CandlestickChart, Briefcase, BarChart3 } from 'lucide-react';
+import { Activity, Bitcoin, CandlestickChart, Briefcase, FlaskConical } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -7,6 +7,7 @@ const tabs = [
   { to: '/', label: 'Stocks', icon: Activity },
   { to: '/crypto', label: 'Crypto', icon: Bitcoin },
   { to: '/charts', label: 'Charts', icon: CandlestickChart },
+  { to: '/backtest', label: 'Backtest', icon: FlaskConical },
   { to: '/portfolio', label: 'Portfolio', icon: Briefcase },
 ];
 
