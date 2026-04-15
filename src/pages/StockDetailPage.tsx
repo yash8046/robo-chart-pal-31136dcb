@@ -337,7 +337,7 @@ export default function StockDetailPage() {
   const [insightExpanded, setInsightExpanded] = useState(false);
   const { marketRegion } = useTradingStore();
   const aiAnalysis = useStockAIAnalysis(symbol || '', chartTf, marketRegion);
-  const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
+  const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight', 2);
 
   const fetchData = useCallback(async (tf: string = '1D') => {
     if (!symbol) return;
@@ -579,31 +579,25 @@ export default function StockDetailPage() {
 
         {/* AI Insight Section */}
         <div className="px-4 pb-5">
-          {!aiAnalysis.result ? (
-            <div className="flex flex-col items-center justify-center py-6 gap-3 rounded-2xl bg-card/40 border border-border/20">
-              <Brain className="w-8 h-8 text-muted-foreground/20" />
-              <span className="text-xs text-muted-foreground">{symbol} ready for analysis</span>
-              <button
-                onClick={() => gateWithAd(aiAnalysis.refresh)}
-                disabled={aiAnalysis.loading}
-                className="flex items-center gap-2 px-5 py-3 text-xs font-semibold rounded-xl bg-primary text-primary-foreground hover:opacity-90 active:scale-[0.97] transition-all disabled:opacity-50"
-                style={{ minHeight: 44 }}
-              >
-                {aiAnalysis.loading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Analyzing...
-                  </>
-                ) : (
-                  <>
-                    <Brain className="w-4 h-4" />
-                    Generate Insight
-                  </>
-                )}
-              </button>
-              <span className="text-[9px] text-muted-foreground/40">Observational analysis · Not financial advice</span>
-            </div>
-          ) : (
+          <div className="flex items-center justify-between mb-3 px-1">
+            <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider">AI Insight</p>
+            <button
+              onClick={() => gateWithAd(aiAnalysis.refresh)}
+              disabled={aiAnalysis.loading}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 hover:bg-primary/20 transition-colors text-primary text-[10px] font-semibold active:scale-[0.97] disabled:opacity-50"
+              style={{ minHeight: 32 }}
+            >
+              {aiAnalysis.loading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" />
+              )}
+              {aiAnalysis.loading ? 'Analyzing...' : 'Generate Insight'}
+              <span className="text-[9px] text-primary/60 ml-0.5">· 2 credits</span>
+            </button>
+          </div>
+
+          {aiAnalysis.result ? (
             <div className="rounded-2xl bg-card/40 border border-border/20 overflow-hidden">
               {/* Insight Header */}
               <button
@@ -621,12 +615,14 @@ export default function StockDetailPage() {
                     }`} />
                   </div>
                   <div className="text-left">
-                    <p className="text-xs font-bold text-foreground">AI Insight</p>
-                    <p className={`text-[11px] font-semibold ${
+                    <p className="text-xs font-bold text-foreground">
+                      {aiAnalysis.result.detailedSignal}
+                    </p>
+                    <p className={`text-[10px] font-semibold ${
                       aiAnalysis.result.signal === 'buy' ? 'text-gain' :
                       aiAnalysis.result.signal === 'sell' ? 'text-loss' : 'text-warning'
                     }`}>
-                      {aiAnalysis.result.detailedSignal}
+                      {aiAnalysis.result.predictedMove.toUpperCase()} · {aiAnalysis.result.riskLevel.toUpperCase()} RISK
                     </p>
                   </div>
                 </div>
@@ -644,7 +640,74 @@ export default function StockDetailPage() {
               {/* Expanded detail */}
               {insightExpanded && (
                 <div className="px-4 pb-4 space-y-3 border-t border-border/10 pt-3 animate-in fade-in slide-in-from-top-2 duration-200">
+                  {/* Confidence Gauge (Speedometer) */}
+                  <div className="flex justify-center">
+                    <ConfidenceGauge value={aiAnalysis.result.confidence / 100} label="AI Confidence" size={120} />
+                  </div>
+
                   <p className="text-[11px] text-muted-foreground/70 leading-relaxed">{aiAnalysis.result.reasoning}</p>
+
+                  {/* Technical Indicators Grid */}
+                  {aiAnalysis.result.indicators && (
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-semibold">Technical Indicators</p>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <div className="rounded-xl bg-muted/10 p-2 text-center">
+                          <p className="text-[8px] text-muted-foreground/40 uppercase">RSI</p>
+                          <p className={`text-[11px] font-bold font-mono mt-0.5 ${
+                            aiAnalysis.result.indicators.rsi > 70 ? 'text-loss' :
+                            aiAnalysis.result.indicators.rsi < 30 ? 'text-gain' : 'text-foreground/80'
+                          }`}>{aiAnalysis.result.indicators.rsi.toFixed(1)}</p>
+                        </div>
+                        <div className="rounded-xl bg-muted/10 p-2 text-center">
+                          <p className="text-[8px] text-muted-foreground/40 uppercase">MACD</p>
+                          <p className={`text-[11px] font-bold font-mono mt-0.5 ${
+                            aiAnalysis.result.indicators.macd >= 0 ? 'text-gain' : 'text-loss'
+                          }`}>{aiAnalysis.result.indicators.macd.toFixed(2)}</p>
+                        </div>
+                        <div className="rounded-xl bg-muted/10 p-2 text-center">
+                          <p className="text-[8px] text-muted-foreground/40 uppercase">ADX</p>
+                          <p className="text-[11px] font-bold font-mono mt-0.5 text-foreground/80">{aiAnalysis.result.indicators.adx.toFixed(1)}</p>
+                        </div>
+                        <div className="rounded-xl bg-muted/10 p-2 text-center">
+                          <p className="text-[8px] text-muted-foreground/40 uppercase">SMA 20</p>
+                          <p className="text-[11px] font-bold font-mono mt-0.5 text-foreground/80">{aiAnalysis.result.indicators.sma20.toFixed(1)}</p>
+                        </div>
+                        <div className="rounded-xl bg-muted/10 p-2 text-center">
+                          <p className="text-[8px] text-muted-foreground/40 uppercase">SMA 50</p>
+                          <p className="text-[11px] font-bold font-mono mt-0.5 text-foreground/80">{aiAnalysis.result.indicators.sma50.toFixed(1)}</p>
+                        </div>
+                        <div className="rounded-xl bg-muted/10 p-2 text-center">
+                          <p className="text-[8px] text-muted-foreground/40 uppercase">ATR</p>
+                          <p className="text-[11px] font-bold font-mono mt-0.5 text-foreground/80">{aiAnalysis.result.indicators.atr.toFixed(2)}</p>
+                        </div>
+                        <div className="rounded-xl bg-muted/10 p-2 text-center">
+                          <p className="text-[8px] text-muted-foreground/40 uppercase">BB Upper</p>
+                          <p className="text-[11px] font-bold font-mono mt-0.5 text-foreground/80">{aiAnalysis.result.indicators.bbUpper.toFixed(1)}</p>
+                        </div>
+                        <div className="rounded-xl bg-muted/10 p-2 text-center">
+                          <p className="text-[8px] text-muted-foreground/40 uppercase">BB Lower</p>
+                          <p className="text-[11px] font-bold font-mono mt-0.5 text-foreground/80">{aiAnalysis.result.indicators.bbLower.toFixed(1)}</p>
+                        </div>
+                        <div className="rounded-xl bg-muted/10 p-2 text-center">
+                          <p className="text-[8px] text-muted-foreground/40 uppercase">VWAP</p>
+                          <p className="text-[11px] font-bold font-mono mt-0.5 text-foreground/80">{aiAnalysis.result.indicators.vwap.toFixed(1)}</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Market Regime */}
+                  {aiAnalysis.result.regime && (
+                    <div className="flex items-center gap-2 px-1">
+                      <span className="text-[9px] text-muted-foreground/40 uppercase">Regime:</span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                        aiAnalysis.result.regime.regime === 'trending_up' ? 'bg-gain/10 text-gain' :
+                        aiAnalysis.result.regime.regime === 'trending_down' ? 'bg-loss/10 text-loss' : 'bg-warning/10 text-warning'
+                      }`}>{aiAnalysis.result.regime.regime.replace('_', ' ').toUpperCase()}</span>
+                      <span className="text-[9px] text-muted-foreground/40">· Vol: {aiAnalysis.result.regime.volatilityLevel}</span>
+                    </div>
+                  )}
 
                   {aiAnalysis.result.keyFactors.length > 0 && (
                     <div className="space-y-1.5">
@@ -657,9 +720,32 @@ export default function StockDetailPage() {
                     </div>
                   )}
 
+                  {/* Risk Metrics */}
+                  {aiAnalysis.result.riskMetrics && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="rounded-xl bg-muted/10 p-2.5 text-center">
+                        <p className="text-[9px] text-muted-foreground/40 uppercase">Stop Loss</p>
+                        <p className="text-[11px] font-bold text-loss font-mono mt-0.5">₹{aiAnalysis.result.riskMetrics.suggestedStopLoss.toFixed(1)}</p>
+                      </div>
+                      <div className="rounded-xl bg-muted/10 p-2.5 text-center">
+                        <p className="text-[9px] text-muted-foreground/40 uppercase">Take Profit</p>
+                        <p className="text-[11px] font-bold text-gain font-mono mt-0.5">₹{aiAnalysis.result.riskMetrics.suggestedTakeProfit.toFixed(1)}</p>
+                      </div>
+                      <div className="rounded-xl bg-muted/10 p-2.5 text-center">
+                        <p className="text-[9px] text-muted-foreground/40 uppercase">Position Size</p>
+                        <p className="text-[11px] font-bold text-foreground/80 font-mono mt-0.5">{aiAnalysis.result.riskMetrics.positionSizePct.toFixed(1)}%</p>
+                      </div>
+                      <div className="rounded-xl bg-muted/10 p-2.5 text-center">
+                        <p className="text-[9px] text-muted-foreground/40 uppercase">Risk:Reward</p>
+                        <p className="text-[11px] font-bold text-foreground/80 font-mono mt-0.5">1:{aiAnalysis.result.riskMetrics.riskRewardRatio.toFixed(1)}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Target / Stop from AI */}
                   <div className="grid grid-cols-3 gap-2">
                     <div className="rounded-xl bg-muted/10 p-2.5 text-center">
-                      <p className="text-[9px] text-muted-foreground/40 uppercase">Risk</p>
+                      <p className="text-[9px] text-muted-foreground/40 uppercase">Risk Level</p>
                       <p className={`text-[11px] font-bold mt-0.5 ${
                         aiAnalysis.result.riskLevel === 'low' ? 'text-gain' :
                         aiAnalysis.result.riskLevel === 'medium' ? 'text-warning' : 'text-loss'
@@ -667,30 +753,25 @@ export default function StockDetailPage() {
                     </div>
                     {aiAnalysis.result.targetPrice && (
                       <div className="rounded-xl bg-muted/10 p-2.5 text-center">
-                        <p className="text-[9px] text-muted-foreground/40 uppercase">Target</p>
+                        <p className="text-[9px] text-muted-foreground/40 uppercase">AI Target</p>
                         <p className="text-[11px] font-bold text-foreground/80 font-mono mt-0.5">₹{aiAnalysis.result.targetPrice.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</p>
                       </div>
                     )}
                     {aiAnalysis.result.stopLoss && (
                       <div className="rounded-xl bg-muted/10 p-2.5 text-center">
-                        <p className="text-[9px] text-muted-foreground/40 uppercase">Stop Loss</p>
+                        <p className="text-[9px] text-muted-foreground/40 uppercase">AI Stop</p>
                         <p className="text-[11px] font-bold text-loss font-mono mt-0.5">₹{aiAnalysis.result.stopLoss.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</p>
                       </div>
                     )}
                   </div>
 
-                  <button
-                    onClick={() => gateWithAd(aiAnalysis.refresh)}
-                    disabled={aiAnalysis.loading}
-                    className="w-full py-2.5 rounded-xl text-[11px] font-semibold text-primary/70 hover:bg-primary/5 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-40"
-                  >
-                    {aiAnalysis.loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
-                    Refresh Insight
-                  </button>
-
-                  <p className="text-[8px] text-center text-muted-foreground/25">AI Insight · Not financial advice</p>
+                  <p className="text-[8px] text-center text-muted-foreground/25">AI Insight · Observational only · Not financial advice</p>
                 </div>
               )}
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-card/40 border border-border/20 p-4 text-center">
+              <p className="text-[11px] text-muted-foreground/40">Tap "Generate Insight" to analyze {symbol}</p>
             </div>
           )}
           {aiAnalysis.error && (
