@@ -10,7 +10,12 @@ const config: CapacitorConfig = {
     // For production: comment out the url above
     androidScheme: 'https',
   },
-  plugins: {},
+  plugins: {
+    App: {
+      // Register custom URL scheme for OAuth deep link callback
+      // Android: Add intent-filter in AndroidManifest.xml for com.algo.insight://
+    },
+  },
 };
 
 export default config;
