@@ -1,5 +1,6 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { Search, X, Star, BookmarkPlus } from 'lucide-react';
@@ -21,6 +22,7 @@ const isIndianSymbol = (yahooSymbol?: string) => {
 
 export default function Watchlist() {
   const { watchlist, selectedSymbol, setSelectedSymbol, updatePrice, loadUserWatchlist, watchlistLoaded, marketRegion } = useTradingStore();
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [masterStocks, setMasterStocks] = useState<MasterStock[]>([]);
@@ -180,7 +182,7 @@ export default function Watchlist() {
             className={`group w-full flex items-center justify-between px-4 py-2.5 transition-all duration-150 cursor-pointer hover:bg-card/60 ${
               selectedSymbol === item.symbol ? 'bg-primary/5' : ''
             }`}
-            onClick={() => setSelectedSymbol(item.symbol)}
+            onClick={() => navigate(`/stock/${item.symbol}`)}
           >
             <div className="text-left min-w-0">
               <div className="font-mono text-[11px] font-bold text-foreground/85 truncate">{item.symbol}</div>
