@@ -15,23 +15,24 @@ const PUBLISHED_ORIGIN = 'https://robo-chart-pal.lovable.app';
 /** Whether the app is running inside a native Capacitor shell */
 export const isNative = () => Capacitor.isNativePlatform();
 
+const buildPublishedUrl = (path: string) => `${PUBLISHED_ORIGIN}${path}`;
+
 /**
  * Initiate Google OAuth inside Capacitor.
  * 
  * Complete flow:
  * 1. Opens published web app's /native-auth relay page in system browser
  * 2. Relay page triggers Lovable Cloud managed Google OAuth
- * 3. After auth, relay page extracts tokens from session
- * 4. Relay page redirects to com.algo.insight://auth/callback#access_token=...&refresh_token=...
+ * 3. OAuth returns to https://.../auth/callback?native=1
+ * 4. Callback page extracts tokens and redirects to com.algo.insight://auth/callback#access_token=...&refresh_token=...
  * 5. Android intercepts deep link → opens native app
  * 6. Deep link listener below captures tokens → sets Supabase session
  * 7. AuthContext detects session → user is logged in
  */
 export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
   try {
-    // Open the relay page on the published domain in the system browser
     await Browser.open({ 
-      url: `${PUBLISHED_ORIGIN}/#/native-auth`,
+      url: buildPublishedUrl('/native-auth'),
       windowName: '_self',
     });
     return {};
