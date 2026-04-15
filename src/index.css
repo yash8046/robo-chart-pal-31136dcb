@@ -140,3 +140,19 @@
     padding-top: env(safe-area-inset-top, 0px);
   }
 }
+
+/* Price flash animations */
+@keyframes price-flash-up {
+  0% { background-color: hsl(142 71% 45% / 0.2); }
+  100% { background-color: transparent; }
+}
+@keyframes price-flash-down {
+  0% { background-color: hsl(0 72% 51% / 0.2); }
+  100% { background-color: transparent; }
+}
+.price-flash-up {
+  animation: price-flash-up 600ms ease-out;
+}
+.price-flash-down {
+  animation: price-flash-down 600ms ease-out;
+}

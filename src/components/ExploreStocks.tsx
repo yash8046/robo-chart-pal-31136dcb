@@ -29,7 +29,14 @@ export default function ExploreStocks() {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    // Show cached data instantly while fetching fresh
+    if (cached) {
+      setGainers(cached.gainers);
+      setLosers(cached.losers);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
       const { data } = await supabase.functions.invoke('market-movers', {
         body: { count: 10, market: marketRegion },

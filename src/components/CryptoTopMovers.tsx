@@ -12,7 +12,12 @@ interface TickerInfo {
 
 export default function CryptoTopMovers() {
   const { setSelectedPair, usdToInr } = useCryptoStore();
-  const [tickers, setTickers] = useState<TickerInfo[]>([]);
+  const [tickers, setTickers] = useState<TickerInfo[]>(() => {
+    try {
+      const cached = localStorage.getItem('crypto-top-movers');
+      return cached ? JSON.parse(cached) : [];
+    } catch { return []; }
+  });
   const mountedRef = useRef(true);
 
   useEffect(() => {
