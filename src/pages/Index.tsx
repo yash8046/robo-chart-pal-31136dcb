@@ -225,13 +225,7 @@ const Index = () => {
               return (
                 <button
                   key={tab.key}
-                  onClick={() => {
-                    if (tab.key === 'backtest') {
-                      navigate('/backtest');
-                    } else {
-                      setActiveTab(tab.key);
-                    }
-                  }}
+                  onClick={() => setActiveTab(tab.key)}
                   className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[12px] font-semibold whitespace-nowrap transition-all duration-200 ${
                     isActive
                       ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
