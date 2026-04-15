@@ -32,20 +32,20 @@ function CollapsibleSection({ title, count, defaultOpen = false, children }: {
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="space-y-2">
+    <div>
       <button
         onClick={() => setOpen(o => !o)}
         className="w-full flex items-center justify-between px-1 py-2 active:opacity-70 transition-opacity"
       >
-        <span className="text-[13px] font-semibold text-foreground/90">{title}</span>
+        <span className="text-[12px] font-semibold text-foreground/80">{title}</span>
         <div className="flex items-center gap-2">
           {count !== undefined && (
-            <span className="text-[11px] text-muted-foreground/50 font-mono">{count}</span>
+            <span className="text-[10px] text-muted-foreground/40 font-mono">{count}</span>
           )}
-          {open ? <ChevronUp className="w-4 h-4 text-muted-foreground/40" /> : <ChevronDown className="w-4 h-4 text-muted-foreground/40" />}
+          {open ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground/30" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/30" />}
         </div>
       </button>
-      {open && <div className="space-y-2">{children}</div>}
+      {open && <div>{children}</div>}
     </div>
   );
 }
@@ -75,7 +75,6 @@ function CryptoSummary() {
         <span className="text-[9px] text-warning/70 font-medium tracking-wide uppercase">Simulation · Virtual Money</span>
       </div>
 
-      {/* Hero value */}
       <div className="px-1">
         <p className="text-[10px] text-muted-foreground/50 font-medium uppercase tracking-wider mb-0.5">Portfolio</p>
         <div className="flex items-baseline gap-2">
@@ -89,7 +88,6 @@ function CryptoSummary() {
         </div>
       </div>
 
-      {/* Metrics */}
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">P&L</p>
@@ -112,12 +110,10 @@ export default function CryptoPage() {
   const { loadExchangeRate, loadFromDB, positions, trades } = useCryptoStore();
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
-  const [showSidePanel, setShowSidePanel] = useState(true);
 
   useEffect(() => {
     loadExchangeRate();
     loadFromDB();
-    // Lock portrait on Android for dashboard
     if (Capacitor.isNativePlatform()) {
       import('@capacitor/screen-orientation').then(({ ScreenOrientation }) => {
         ScreenOrientation.lock({ orientation: 'portrait' }).catch(() => {});
@@ -130,7 +126,6 @@ export default function CryptoPage() {
     }
   }, []);
 
-  // Mobile landscape: no chart here, use Charts page
   if (isMobile && isLandscape) {
     return (
       <div className="flex flex-col h-[100dvh] overflow-hidden safe-area-top bg-background">
@@ -151,7 +146,6 @@ export default function CryptoPage() {
     );
   }
 
-  // Mobile portrait: Clean hierarchy layout
   if (isMobile) {
     return (
       <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
@@ -162,7 +156,7 @@ export default function CryptoPage() {
           <div className="p-4 space-y-5">
             <CryptoSummary />
             <CryptoTopMovers />
-            <div className="h-[220px]">
+            <div className="h-[220px] rounded-2xl overflow-hidden">
               <CryptoChart minimal />
             </div>
             <CryptoTradePanel />
@@ -184,11 +178,11 @@ export default function CryptoPage() {
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-background">
       <TopBar />
-      <div className="flex-1 flex flex-col gap-4 p-4 overflow-hidden">
+      <div className="flex-1 flex flex-col gap-3 p-3 overflow-hidden">
         <CryptoSummary />
         <div className="flex-1 flex gap-3 min-h-0">
           <div className="flex-1 flex flex-col gap-3 min-w-0">
-            <div className="flex-1 min-h-0">
+            <div className="flex-1 min-h-0 rounded-2xl overflow-hidden">
               <CryptoChart minimal />
             </div>
             <div className="grid grid-cols-2 gap-3 flex-shrink-0" style={{ maxHeight: '240px' }}>
