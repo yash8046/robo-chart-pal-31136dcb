@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
-import { Search, Wallet, Zap, Star, Briefcase, Globe, Compass, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, ChevronRight, X } from 'lucide-react';
+import { Search, Wallet, Zap, Star, Briefcase, Compass, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, ChevronRight, X } from 'lucide-react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
