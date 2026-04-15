@@ -107,29 +107,6 @@ Deno.serve(async (req) => {
     if (action === "add") {
       const addAmount = typeof amount === "number" && amount > 0 ? amount : 2;
 
-      // Anti-abuse: check last ad reward timestamp
-      if (description === "ad_reward") {
-        const { data: recentRewards } = await supabaseAdmin
-          .from("credit_transactions")
-          .select("created_at")
-          .eq("user_id", user.id)
-          .eq("action", "add")
-          .eq("description", "ad_reward")
-          .order("created_at", { ascending: false })
-          .limit(1);
-
-        if (recentRewards && recentRewards.length > 0) {
-          const lastReward = new Date(recentRewards[0].created_at).getTime();
-          const now = Date.now();
-          if (now - lastReward < 30_000) {
-            return new Response(JSON.stringify({ error: "Please wait before watching another ad", credits: null }), {
-              status: 429,
-              headers: { ...corsHeaders, "Content-Type": "application/json" },
-            });
-          }
-        }
-      }
-
       const { data: current } = await supabaseAdmin
         .from("user_credits")
         .select("credits")
