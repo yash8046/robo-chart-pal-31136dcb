@@ -176,6 +176,134 @@ export type Database = {
         }
         Relationships: []
       }
+      sip_holdings: {
+        Row: {
+          asset_type: string
+          avg_price: number
+          id: string
+          symbol: string
+          total_invested: number
+          total_qty: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          asset_type?: string
+          avg_price?: number
+          id?: string
+          symbol: string
+          total_invested?: number
+          total_qty?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          asset_type?: string
+          avg_price?: number
+          id?: string
+          symbol?: string
+          total_invested?: number
+          total_qty?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      sip_plans: {
+        Row: {
+          asset_type: string
+          created_at: string
+          id: string
+          monthly_budget: number
+          remaining_budget: number
+          risk_level: string
+          sip_type: string
+          start_date: string
+          status: string
+          strategy: string | null
+          symbol: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          asset_type?: string
+          created_at?: string
+          id?: string
+          monthly_budget?: number
+          remaining_budget?: number
+          risk_level?: string
+          sip_type?: string
+          start_date?: string
+          status?: string
+          strategy?: string | null
+          symbol: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          asset_type?: string
+          created_at?: string
+          id?: string
+          monthly_budget?: number
+          remaining_budget?: number
+          risk_level?: string
+          sip_type?: string
+          start_date?: string
+          status?: string
+          strategy?: string | null
+          symbol?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      sip_transactions: {
+        Row: {
+          action: string
+          executed_at: string
+          id: string
+          price: number
+          quantity: number
+          reason: string | null
+          sip_id: string
+          symbol: string
+          total: number
+          user_id: string
+        }
+        Insert: {
+          action?: string
+          executed_at?: string
+          id?: string
+          price: number
+          quantity?: number
+          reason?: string | null
+          sip_id: string
+          symbol: string
+          total?: number
+          user_id: string
+        }
+        Update: {
+          action?: string
+          executed_at?: string
+          id?: string
+          price?: number
+          quantity?: number
+          reason?: string | null
+          sip_id?: string
+          symbol?: string
+          total?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sip_transactions_sip_id_fkey"
+            columns: ["sip_id"]
+            isOneToOne: false
+            referencedRelation: "sip_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_credits: {
         Row: {
           credits: number
