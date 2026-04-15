@@ -579,7 +579,7 @@ export default function StockDetailPage() {
         <div className="px-4 pb-5">
           {!aiAnalysis.result ? (
             <button
-              onClick={() => aiAnalysis.analyze()}
+              onClick={() => aiAnalysis.refresh()}
               disabled={aiAnalysis.loading}
               className="w-full py-4 rounded-2xl text-sm font-bold flex items-center justify-center gap-2.5 bg-gradient-to-r from-primary/80 via-purple-500/80 to-primary/80 text-white shadow-lg shadow-primary/15 active:scale-[0.98] transition-all disabled:opacity-50"
             >
@@ -679,7 +679,7 @@ export default function StockDetailPage() {
 
                   {/* Refresh */}
                   <button
-                    onClick={() => aiAnalysis.analyze()}
+                    onClick={() => aiAnalysis.refresh()}
                     disabled={aiAnalysis.loading}
                     className="w-full py-2.5 rounded-xl text-[11px] font-semibold text-primary/70 hover:bg-primary/5 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-40"
                   >
