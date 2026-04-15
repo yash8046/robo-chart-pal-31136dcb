@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { X, TrendingUp, Zap, ArrowDownCircle } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { X, TrendingUp, Zap, ArrowDownCircle, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCreateSip } from '@/hooks/useSipData';
@@ -20,12 +20,37 @@ interface Props {
   open: boolean;
   onClose: () => void;
   defaultAssetType?: 'stock' | 'crypto';
+  defaultSymbol?: string;
 }
 
-export default function SipCreateModal({ open, onClose, defaultAssetType = 'stock' }: Props) {
+export default function SipCreateModal({ open, onClose, defaultAssetType = 'stock', defaultSymbol = '' }: Props) {
   const createSip = useCreateSip();
   const [assetType, setAssetType] = useState<string>(defaultAssetType);
-  const [symbol, setSymbol] = useState('');
+  const [symbol, setSymbol] = useState(defaultSymbol);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<{ symbol: string; name: string; yahoo_symbol: string }[]>([]);
+  const [showSearch, setShowSearch] = useState(!defaultSymbol);
+
+  useEffect(() => {
+    if (open) {
+      setSymbol(defaultSymbol);
+      setShowSearch(!defaultSymbol);
+    }
+  }, [open, defaultSymbol]);
+
+  useEffect(() => {
+    if (!searchQuery.trim() || !open) { setSearchResults([]); return; }
+    const timer = setTimeout(async () => {
+      const { data } = await (await import('@/integrations/supabase/client')).supabase
+        .from('watchlist_stocks')
+        .select('symbol, name, yahoo_symbol')
+        .eq('is_active', true)
+        .or(`symbol.ilike.%${searchQuery}%,name.ilike.%${searchQuery}%`)
+        .limit(10);
+      if (data) setSearchResults(data);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery, open]);
   const [sipType, setSipType] = useState('fixed');
   const [budget, setBudget] = useState('5000');
   const [riskLevel, setRiskLevel] = useState('medium');
