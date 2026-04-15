@@ -62,26 +62,47 @@ function CryptoSummary() {
   const portfolioValue = balance + currentValue;
   const returnPct = ((portfolioValue - initialBalance) / initialBalance) * 100;
 
-  const stats = [
-    { label: 'Sim Portfolio', value: formatINR(portfolioValue), icon: DollarSign, positive: portfolioValue >= initialBalance },
-    { label: 'Virtual Cash', value: formatINR(balance), icon: BarChart3, positive: true },
-    { label: 'Sim P&L', value: `${unrealizedPnl >= 0 ? '+' : '-'}${formatINR(Math.abs(unrealizedPnl))}`, icon: unrealizedPnl >= 0 ? TrendingUp : TrendingDown, positive: unrealizedPnl >= 0 },
-    { label: 'Return', value: `${returnPct >= 0 ? '+' : ''}${returnPct.toFixed(2)}%`, icon: totalPnl >= 0 ? TrendingUp : TrendingDown, positive: returnPct >= 0 },
-  ];
+  function formatCompact(val: number) {
+    const abs = Math.abs(val);
+    const sign = val < 0 ? '-' : '';
+    if (abs >= 10000000) return `${sign}₹${(abs / 10000000).toFixed(2)}Cr`;
+    if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(2)}L`;
+    if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(1)}K`;
+    return formatINR(val);
+  }
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-      {stats.map((s) => (
-        <div key={s.label} className="bg-card rounded-lg border border-border p-2 sm:p-3 flex items-center gap-2 sm:gap-3">
-          <div className={`p-1.5 sm:p-2 rounded-md ${s.positive ? 'bg-gain/10' : 'bg-loss/10'}`}>
-            <s.icon className={`w-3.5 sm:w-4 h-3.5 sm:h-4 ${s.positive ? 'text-gain' : 'text-loss'}`} />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[10px] sm:text-[11px] text-muted-foreground truncate">{s.label}</div>
-            <div className={`font-mono text-xs sm:text-sm font-semibold truncate ${s.positive ? 'text-gain' : 'text-loss'}`}>{s.value}</div>
-          </div>
+    <div className="space-y-3">
+      {/* Hero Portfolio Value */}
+      <div className="rounded-2xl bg-card/50 p-4">
+        <p className="text-[11px] text-muted-foreground/50 uppercase tracking-wider">Sim Portfolio</p>
+        <div className="flex items-baseline gap-2 mt-1">
+          <p className="font-mono text-[28px] font-bold text-foreground">{formatCompact(portfolioValue)}</p>
+          <span className={`text-sm font-medium ${returnPct >= 0 ? 'text-gain' : 'text-loss'}`}>
+            {returnPct >= 0 ? '+' : ''}{returnPct.toFixed(2)}%
+          </span>
         </div>
-      ))}
+      </div>
+
+      {/* Metrics Grid */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="rounded-2xl bg-card/50 p-3.5">
+          <p className="text-[9px] text-muted-foreground/50 uppercase">P&L</p>
+          <p className={`font-mono text-base font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+            {totalPnl >= 0 ? '+' : ''}{formatCompact(Math.abs(totalPnl))}
+          </p>
+        </div>
+        <div className="rounded-2xl bg-card/50 p-3.5">
+          <p className="text-[9px] text-muted-foreground/50 uppercase">Unrealized</p>
+          <p className={`font-mono text-base font-bold ${unrealizedPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+            {unrealizedPnl >= 0 ? '+' : ''}{formatCompact(Math.abs(unrealizedPnl))}
+          </p>
+        </div>
+        <div className="rounded-2xl bg-card/50 p-3.5">
+          <p className="text-[9px] text-muted-foreground/50 uppercase">Cash</p>
+          <p className="font-mono text-base font-bold text-foreground">{formatCompact(balance)}</p>
+        </div>
+      </div>
     </div>
   );
 }
