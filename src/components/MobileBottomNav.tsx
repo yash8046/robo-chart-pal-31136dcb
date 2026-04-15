@@ -17,7 +17,7 @@ export default function MobileBottomNav() {
   const { user } = useAuth();
 
   const hiddenRoutes = ['/reset-password'];
-  const isHidden = !user || hiddenRoutes.includes(location.pathname);
+  const isHidden = !user || hiddenRoutes.includes(location.pathname) || location.pathname.startsWith('/stock/');
 
   if (!isMobile || isHidden) return null;
 
