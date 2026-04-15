@@ -1583,33 +1583,48 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
         chart.applyOptions({ handleScroll: false, handleScale: false });
       }
 
-      // Active drag — pure time/price delta
+      // Active drag — pixel-delta approach for stability
       if (dragRef.current && update) {
-        const coord = fpu(e.clientX, e.clientY);
-        if (!coord) return;
         const g = dragRef.current;
+        const pxDx = e.clientX - g.startPx;
+        const pxDy = e.clientY - g.startPy;
 
         if (g.origPoints.length > 0) {
           if (g.pointIndex !== null) {
             // Single anchor: set directly to pointer position
+            const coord = fpu(e.clientX, e.clientY);
+            if (!coord) return;
             const newPoints = g.origPoints.map((p: any, i: number) =>
               i === g.pointIndex ? { time: coord.time as number, price: coord.price } : { ...p }
             );
             update(g.id, { points: newPoints });
           } else {
-            // Whole object: pure time/price delta
-            const dt = (coord.time as number) - g.startTime;
-            const dp = coord.price - g.startPrice;
-            update(g.id, { points: g.origPoints.map((p: any) => ({ time: p.time + dt, price: p.price + dp })) });
+            // Whole object: convert each orig point to pixel, add pixel delta, convert back
+            const canvasRect = canvas.getBoundingClientRect();
+            const newPoints = g.origPoints.map((p: any) => {
+              const px = tpu(p.time as unknown as Time, p.price);
+              if (!px) return { ...p };
+              const newClientX = canvasRect.left + px.x + pxDx;
+              const newClientY = canvasRect.top + px.y + pxDy;
+              const nc = fpu(newClientX, newClientY);
+              if (!nc) return { ...p };
+              return { time: nc.time as number, price: nc.price };
+            });
+            update(g.id, { points: newPoints });
           }
         } else if (g.origPrice !== null) {
-          const dp = coord.price - g.startPrice;
-          update(g.id, { price: g.origPrice + dp });
+          // H-line: only vertical pixel delta matters
+          const canvasRect = canvas.getBoundingClientRect();
+          const origY = series.priceToCoordinate(g.origPrice);
+          if (origY !== null) {
+            const newPrice = series.coordinateToPrice(origY + pxDy);
+            if (newPrice !== null) update(g.id, { price: newPrice });
+          }
         }
 
-        // Update crosshair position during drag for price/time display
-        const canvasRect = canvas.getBoundingClientRect();
-        crosshairPos.current = { x: e.clientX - canvasRect.left, y: e.clientY - canvasRect.top };
+        // Update crosshair position during drag
+        const canvasRect2 = canvas.getBoundingClientRect();
+        crosshairPos.current = { x: e.clientX - canvasRect2.left, y: e.clientY - canvasRect2.top };
 
         ri();
       }
