@@ -1,24 +1,19 @@
 import { useState } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { formatINR } from '@/lib/exchangeRate';
-import { FlaskConical, Download, Check } from 'lucide-react';
+import { FlaskConical, Download, Check, ChevronRight } from 'lucide-react';
 import { exportTradesToCSV } from '@/lib/csvExport';
 
 export default function CryptoTradeHistory() {
   const { trades } = useCryptoStore();
   const [saved, setSaved] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const handleExport = async () => {
     try {
       const mapped = trades.map(t => ({
-        id: t.id,
-        symbol: t.pair,
-        side: t.side,
-        price: t.price,
-        quantity: t.quantity,
-        total: t.total,
-        timestamp: t.timestamp,
-        pnl: t.pnl,
+        id: t.id, symbol: t.pair, side: t.side, price: t.price,
+        quantity: t.quantity, total: t.total, timestamp: t.timestamp, pnl: t.pnl,
       }));
       const uri = await exportTradesToCSV(mapped);
       setSaved(true);
@@ -33,65 +28,71 @@ export default function CryptoTradeHistory() {
     }
   };
 
+  const visible = showAll ? trades : trades.slice(0, 8);
+
   return (
-    <div className="flex flex-col bg-card rounded-lg border border-border overflow-hidden">
-      <div className="px-4 py-2 bg-panel-header border-b border-border flex items-center gap-1.5">
-        <FlaskConical className="w-3 h-3 text-warning" />
-        <h2 className="text-sm font-semibold text-foreground flex-1">Simulation History</h2>
-        {trades.length > 0 && (
-          <button
-            onClick={handleExport}
-            className="flex items-center gap-1 px-2 py-1 text-[10px] rounded bg-secondary text-muted-foreground hover:text-foreground hover:bg-accent transition-colors active:scale-95"
-            title="Export to CSV"
-          >
-            {saved ? <Check className="w-3 h-3 text-gain" /> : <Download className="w-3 h-3" />}
-            <span className="hidden sm:inline">{saved ? 'Saved!' : 'CSV'}</span>
-          </button>
-        )}
+    <div className="space-y-2">
+      {/* Header */}
+      <div className="flex items-center justify-between px-1">
+        <div className="flex items-center gap-1.5">
+          <FlaskConical className="w-3 h-3 text-warning/60" />
+          <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Trade History</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-muted-foreground/40 font-mono">{trades.length} trades</span>
+          {trades.length > 0 && (
+            <button onClick={handleExport}
+              className="flex items-center gap-1 px-2 py-1 text-[10px] rounded-lg bg-card/40 text-muted-foreground/50 hover:text-foreground/70 active:scale-95 transition-all duration-150">
+              {saved ? <Check className="w-3 h-3 text-gain" /> : <Download className="w-3 h-3" />}
+            </button>
+          )}
+        </div>
       </div>
-      <div className="flex-1 overflow-y-auto scrollbar-thin max-h-48">
-        {trades.length === 0 ? (
-          <div className="p-6 text-center text-sm text-muted-foreground">No simulated trades yet</div>
-        ) : (
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-border text-muted-foreground">
-                <th className="px-3 py-2 text-left font-medium">Time</th>
-                <th className="px-3 py-2 text-left font-medium">Pair</th>
-                <th className="px-3 py-2 text-left font-medium">Side</th>
-                <th className="px-3 py-2 text-right font-medium">Price</th>
-                <th className="px-3 py-2 text-right font-medium">Qty</th>
-                <th className="px-3 py-2 text-right font-medium">Sim P&L</th>
-              </tr>
-            </thead>
-            <tbody>
-              {trades.slice(0, 20).map(trade => {
-                const pair = CRYPTO_PAIRS.find(p => p.symbol === trade.pair);
-                return (
-                  <tr key={trade.id} className="border-b border-border">
-                    <td className="px-3 py-2 text-muted-foreground font-mono">
-                      {new Date(trade.timestamp).toLocaleTimeString()}
-                    </td>
-                    <td className="px-3 py-2 font-mono font-semibold text-foreground">{pair?.label || trade.pair}</td>
-                    <td className="px-3 py-2">
-                      <span className={`font-mono font-semibold uppercase ${trade.side === 'buy' ? 'text-gain' : 'text-loss'}`}>
-                        {trade.side === 'buy' ? 'LONG' : 'SHORT'}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono text-foreground">{formatINR(trade.price)}</td>
-                    <td className="px-3 py-2 text-right font-mono text-muted-foreground">{trade.quantity}</td>
-                    <td className={`px-3 py-2 text-right font-mono font-medium ${
-                      trade.pnl !== undefined ? (trade.pnl >= 0 ? 'text-gain' : 'text-loss') : 'text-muted-foreground'
+
+      {trades.length === 0 ? (
+        <div className="rounded-2xl bg-card/30 p-6 text-center">
+          <p className="text-[12px] text-muted-foreground/40">No simulated trades yet</p>
+        </div>
+      ) : (
+        <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/15">
+          {visible.map(trade => {
+            const pair = CRYPTO_PAIRS.find(p => p.symbol === trade.pair);
+            return (
+              <div key={trade.id} className="flex items-center justify-between px-4 py-3 active:bg-card/60 transition-colors duration-150">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[12px] font-semibold text-foreground/85">{pair?.label || trade.pair}</span>
+                    <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                      trade.side === 'buy' ? 'bg-gain/10 text-gain/80' : 'bg-loss/10 text-loss/80'
                     }`}>
-                      {trade.pnl !== undefined ? `${trade.pnl >= 0 ? '+' : ''}${formatINR(Math.abs(trade.pnl))}` : '—'}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </div>
+                      {trade.side === 'buy' ? 'Long' : 'Short'}
+                    </span>
+                  </div>
+                  <p className="text-[9px] text-muted-foreground/30 mt-0.5 font-mono">
+                    {new Date(trade.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                  </p>
+                </div>
+                <div className="text-right ml-3">
+                  <p className="text-[11px] font-mono text-foreground/60">{formatINR(trade.price)}</p>
+                  {trade.pnl !== undefined && (
+                    <p className={`text-[11px] font-mono font-semibold ${trade.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                      {trade.pnl >= 0 ? '+' : ''}{formatINR(Math.abs(trade.pnl))}
+                    </p>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {trades.length > 8 && (
+        <button onClick={() => setShowAll(!showAll)}
+          className="w-full py-2 text-[11px] text-primary/70 font-medium flex items-center justify-center gap-1 active:scale-[0.98]">
+          {showAll ? 'Show Less' : `View All ${trades.length} Trades`}
+          <ChevronRight className={`w-3 h-3 transition-transform duration-150 ${showAll ? 'rotate-90' : ''}`} />
+        </button>
+      )}
     </div>
   );
 }
