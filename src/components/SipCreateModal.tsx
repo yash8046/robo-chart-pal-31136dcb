@@ -104,12 +104,42 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
         {/* Symbol */}
         <div className="space-y-1.5">
           <label className="text-[10px] uppercase tracking-wider text-muted-foreground/60 font-semibold">Symbol</label>
-          <Input
-            value={symbol}
-            onChange={e => setSymbol(e.target.value)}
-            placeholder={assetType === 'stock' ? 'e.g. RELIANCE' : 'e.g. BTCUSDT'}
-            className="bg-muted/30 border-border/30 rounded-xl h-11"
-          />
+          {symbol && !showSearch ? (
+            <div className="flex items-center justify-between bg-primary/10 border border-primary/20 rounded-xl px-3 py-2.5">
+              <span className="text-sm font-bold text-foreground">{symbol}</span>
+              <button onClick={() => { setSymbol(''); setShowSearch(true); }} className="text-xs text-primary">Change</button>
+            </div>
+          ) : (
+            <div className="relative">
+              <div className="flex items-center gap-2 bg-muted/30 border border-border/30 rounded-xl px-3 h-11">
+                <Search className="w-3.5 h-3.5 text-muted-foreground/40" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder={assetType === 'stock' ? 'Search stocks...' : 'e.g. BTCUSDT'}
+                  className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground/40 outline-none flex-1"
+                  autoFocus
+                />
+              </div>
+              {searchResults.length > 0 && (
+                <div className="absolute top-full left-0 right-0 mt-1 bg-card border border-border/30 rounded-xl max-h-40 overflow-y-auto z-10 shadow-lg">
+                  {searchResults.map(s => (
+                    <button
+                      key={s.symbol}
+                      onClick={() => { setSymbol(s.symbol); setSearchQuery(''); setSearchResults([]); setShowSearch(false); }}
+                      className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-muted/30 transition-colors"
+                    >
+                      <div className="text-left">
+                        <p className="text-xs font-bold text-foreground">{s.symbol}</p>
+                        <p className="text-[10px] text-muted-foreground/50 truncate">{s.name}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* SIP Type */}
