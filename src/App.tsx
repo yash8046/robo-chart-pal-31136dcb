@@ -27,7 +27,17 @@ const PricingPage = lazy(() => import("./pages/PricingPage.tsx"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 3 * 60_000,      // data stays fresh 3 min
+      gcTime: 30 * 60_000,        // cache lives 30 min
+      refetchOnWindowFocus: false, // no refetch on tab focus
+      refetchOnMount: false,       // no refetch on mount if fresh
+      retry: 1,
+    },
+  },
+});
 
 /** Re-applies native status bar config on every route change */
 function StatusBarGuard() {
