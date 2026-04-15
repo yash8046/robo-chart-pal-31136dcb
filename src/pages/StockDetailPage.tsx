@@ -580,26 +580,29 @@ export default function StockDetailPage() {
         {/* AI Insight Section */}
         <div className="px-4 pb-5">
           {!aiAnalysis.result ? (
-            <button
-              onClick={() => aiAnalysis.refresh()}
-              disabled={aiAnalysis.loading}
-              className="w-full py-4 rounded-2xl text-sm font-bold flex items-center justify-center gap-2.5 bg-gradient-to-r from-primary/80 via-purple-500/80 to-primary/80 text-white shadow-lg shadow-primary/15 active:scale-[0.98] transition-all disabled:opacity-50"
-            >
-              {aiAnalysis.loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Analyzing...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4" />
-                  Generate AI Insight
-                  {credits !== null && (
-                    <span className="text-[10px] opacity-70 ml-1">({credits} credits)</span>
-                  )}
-                </>
-              )}
-            </button>
+            <div className="flex flex-col items-center justify-center py-6 gap-3 rounded-2xl bg-card/40 border border-border/20">
+              <Brain className="w-8 h-8 text-muted-foreground/20" />
+              <span className="text-xs text-muted-foreground">{symbol} ready for analysis</span>
+              <button
+                onClick={() => gateWithAd(aiAnalysis.refresh)}
+                disabled={aiAnalysis.loading}
+                className="flex items-center gap-2 px-5 py-3 text-xs font-semibold rounded-xl bg-primary text-primary-foreground hover:opacity-90 active:scale-[0.97] transition-all disabled:opacity-50"
+                style={{ minHeight: 44 }}
+              >
+                {aiAnalysis.loading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Analyzing...
+                  </>
+                ) : (
+                  <>
+                    <Brain className="w-4 h-4" />
+                    Generate Insight
+                  </>
+                )}
+              </button>
+              <span className="text-[9px] text-muted-foreground/40">Observational analysis · Not financial advice</span>
+            </div>
           ) : (
             <div className="rounded-2xl bg-card/40 border border-border/20 overflow-hidden">
               {/* Insight Header */}
@@ -641,10 +644,8 @@ export default function StockDetailPage() {
               {/* Expanded detail */}
               {insightExpanded && (
                 <div className="px-4 pb-4 space-y-3 border-t border-border/10 pt-3 animate-in fade-in slide-in-from-top-2 duration-200">
-                  {/* Reasoning */}
                   <p className="text-[11px] text-muted-foreground/70 leading-relaxed">{aiAnalysis.result.reasoning}</p>
 
-                  {/* Key Factors */}
                   {aiAnalysis.result.keyFactors.length > 0 && (
                     <div className="space-y-1.5">
                       <p className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-semibold">Key Factors</p>
@@ -656,7 +657,6 @@ export default function StockDetailPage() {
                     </div>
                   )}
 
-                  {/* Risk metrics row */}
                   <div className="grid grid-cols-3 gap-2">
                     <div className="rounded-xl bg-muted/10 p-2.5 text-center">
                       <p className="text-[9px] text-muted-foreground/40 uppercase">Risk</p>
@@ -679,9 +679,8 @@ export default function StockDetailPage() {
                     )}
                   </div>
 
-                  {/* Refresh */}
                   <button
-                    onClick={() => aiAnalysis.refresh()}
+                    onClick={() => gateWithAd(aiAnalysis.refresh)}
                     disabled={aiAnalysis.loading}
                     className="w-full py-2.5 rounded-xl text-[11px] font-semibold text-primary/70 hover:bg-primary/5 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-40"
                   >
