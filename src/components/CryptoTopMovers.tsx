@@ -41,6 +41,7 @@ export default function CryptoTopMovers() {
           }
         }
         setTickers(valid);
+        try { localStorage.setItem('crypto-top-movers', JSON.stringify(valid)); } catch {}
       } catch (e) {
         console.warn('CryptoTopMovers fetch error:', e);
       }
