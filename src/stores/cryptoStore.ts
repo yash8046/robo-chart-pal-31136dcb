@@ -88,7 +88,7 @@ interface CryptoState {
   loadFromDB: () => Promise<void>;
 }
 
-export const useCryptoStore = create<CryptoState>((set, get) => ({
+export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   balance: 1000000,
   initialBalance: 1000000,
   selectedPair: 'BTCUSDT',

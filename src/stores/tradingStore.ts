@@ -65,7 +65,7 @@ async function getUserId(): Promise<string | null> {
   return data.user?.id ?? null;
 }
 
-export const useTradingStore = create<TradingState>((set, get) => ({
+export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   balance: 1000000,
   initialBalance: 1000000,
   positions: [],
