@@ -9,7 +9,7 @@ import CryptoAISignals from '@/components/CryptoAISignals';
 import CryptoTopMovers from '@/components/CryptoTopMovers';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { formatINR } from '@/lib/exchangeRate';
-import { DollarSign, TrendingUp, TrendingDown, BarChart3, ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 
 function useIsLandscape() {
@@ -32,21 +32,20 @@ function CollapsibleSection({ title, count, defaultOpen = false, children }: {
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="bg-card rounded-lg border border-border overflow-hidden">
+    <div className="space-y-2">
       <button
         onClick={() => setOpen(o => !o)}
-        className="w-full flex items-center justify-between px-3 py-2 bg-panel-header border-b border-border active:bg-accent/50 transition-colors"
-        style={{ minHeight: 40 }}
+        className="w-full flex items-center justify-between px-1 py-2 active:opacity-70 transition-opacity"
       >
-        <span className="text-xs font-semibold text-foreground">{title}</span>
-        <div className="flex items-center gap-1.5">
+        <span className="text-[13px] font-semibold text-foreground/90">{title}</span>
+        <div className="flex items-center gap-2">
           {count !== undefined && (
-            <span className="text-[10px] text-muted-foreground">{count}</span>
+            <span className="text-[11px] text-muted-foreground/50 font-mono">{count}</span>
           )}
-          {open ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />}
+          {open ? <ChevronUp className="w-4 h-4 text-muted-foreground/40" /> : <ChevronDown className="w-4 h-4 text-muted-foreground/40" />}
         </div>
       </button>
-      {open && <div className="max-h-40 overflow-y-auto scrollbar-thin">{children}</div>}
+      {open && <div className="space-y-2">{children}</div>}
     </div>
   );
 }
@@ -132,16 +131,16 @@ export default function CryptoPage() {
   // Mobile landscape: no chart here, use Charts page
   if (isMobile && isLandscape) {
     return (
-      <div className="flex flex-col h-[100dvh] overflow-hidden safe-area-top">
-        <div className="flex-1 flex gap-1 p-1 min-h-0 overflow-y-auto scrollbar-thin">
-          <div className="flex-1 flex flex-col gap-1">
+      <div className="flex flex-col h-[100dvh] overflow-hidden safe-area-top bg-background">
+        <div className="flex-1 flex gap-3 p-3 min-h-0 overflow-y-auto scrollbar-thin">
+          <div className="flex-1 flex flex-col gap-4 min-h-0">
             <CryptoSummary />
             <CryptoTradePanel />
             <CryptoAISignals />
-            <CollapsibleSection title="▼ Simulated Positions" count={positions.length} defaultOpen={false}>
+            <CollapsibleSection title="Positions" count={positions.length} defaultOpen={false}>
               <CryptoPositions />
             </CollapsibleSection>
-            <CollapsibleSection title="▶ Simulation History" count={trades.length} defaultOpen={false}>
+            <CollapsibleSection title="History" count={trades.length} defaultOpen={false}>
               <CryptoTradeHistory />
             </CollapsibleSection>
           </div>
@@ -150,15 +149,15 @@ export default function CryptoPage() {
     );
   }
 
-  // Mobile portrait: TopBar sticky, content scrolls
+  // Mobile portrait: Clean hierarchy layout
   if (isMobile) {
     return (
-      <div className="flex flex-col h-[100dvh] overflow-hidden">
+      <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
         <div className="flex-shrink-0 sticky top-0 z-30">
           <TopBar />
         </div>
-        <div className="flex-1 overflow-y-auto scrollbar-thin pb-20">
-          <div className="p-2 space-y-2">
+        <div className="flex-1 overflow-y-auto scrollbar-thin pb-24">
+          <div className="p-4 space-y-5">
             <CryptoSummary />
             <CryptoTopMovers />
             <div className="h-[220px]">
@@ -166,10 +165,12 @@ export default function CryptoPage() {
             </div>
             <CryptoTradePanel />
             <CryptoAISignals />
-            <CollapsibleSection title="▼ Simulated Positions" count={positions.length} defaultOpen={true}>
+            
+            <CollapsibleSection title="Positions" count={positions.length} defaultOpen={true}>
               <CryptoPositions />
             </CollapsibleSection>
-            <CollapsibleSection title="▶ Simulation History" count={trades.length} defaultOpen={false}>
+            
+            <CollapsibleSection title="History" count={trades.length} defaultOpen={false}>
               <CryptoTradeHistory />
             </CollapsibleSection>
           </div>
@@ -179,21 +180,21 @@ export default function CryptoPage() {
   }
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden">
+    <div className="flex flex-col h-screen overflow-hidden bg-background">
       <TopBar />
-      <div className="flex-1 flex flex-col gap-2 p-2 overflow-hidden">
+      <div className="flex-1 flex flex-col gap-4 p-4 overflow-hidden">
         <CryptoSummary />
-        <div className="flex-1 flex gap-2 min-h-0">
-          <div className="flex-1 flex flex-col gap-2 min-w-0">
+        <div className="flex-1 flex gap-3 min-h-0">
+          <div className="flex-1 flex flex-col gap-3 min-w-0">
             <div className="flex-1 min-h-0">
               <CryptoChart minimal />
             </div>
-            <div className="grid grid-cols-2 gap-2 flex-shrink-0" style={{ maxHeight: '180px' }}>
+            <div className="grid grid-cols-2 gap-3 flex-shrink-0" style={{ maxHeight: '240px' }}>
               <CryptoPositions />
               <CryptoTradeHistory />
             </div>
           </div>
-          <div className="w-72 flex-shrink-0 flex flex-col gap-2 min-h-0 overflow-y-auto scrollbar-thin">
+          <div className="w-72 flex-shrink-0 flex flex-col gap-3 min-h-0 overflow-y-auto scrollbar-thin">
             <div className="flex-shrink-0">
               <CryptoTradePanel />
             </div>
