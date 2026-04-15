@@ -25,21 +25,20 @@ Deno.serve(async (req) => {
     }
 
     // Use anon client with user's auth header to validate via getClaims
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authHeader } },
-    });
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
+    // Validate user token using service role client
     const token = authHeader.replace("Bearer ", "");
-    const { data: claimsData, error: claimsError } = await userClient.auth.getClaims(token);
-    if (claimsError || !claimsData?.claims?.sub) {
+    const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
+    if (authError || !user) {
+      console.error("Auth validation failed:", authError?.message);
       return new Response(JSON.stringify({ error: "Invalid token" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const userId = claimsData.claims.sub as string;
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
+    const userId = user.id;
 
     const { action, amount, description } = await req.json();
 
