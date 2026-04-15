@@ -1,9 +1,18 @@
 import { useTradingStore } from '@/stores/tradingStore';
-import { TrendingUp, TrendingDown, DollarSign, BarChart3, FlaskConical } from 'lucide-react';
+import { TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, FlaskConical } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function formatCompact(val: number) {
+  const abs = Math.abs(val);
+  const sign = val < 0 ? '-' : '';
+  if (abs >= 10000000) return `${sign}₹${(abs / 10000000).toFixed(2)}Cr`;
+  if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(2)}L`;
+  if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(1)}K`;
+  return formatINR(val);
 }
 
 export default function PortfolioSummary() {
@@ -16,59 +25,41 @@ export default function PortfolioSummary() {
   const totalValue = balance + positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
   const returnPercent = ((totalValue - initialBalance) / initialBalance) * 100;
 
-  const stats = [
-    { label: 'Portfolio', value: formatINR(totalValue), icon: DollarSign, positive: totalValue >= initialBalance },
-    { label: 'Cash', value: formatINR(balance), icon: BarChart3, positive: true },
-    { label: 'P&L', value: `${totalPnl >= 0 ? '+' : ''}${formatINR(Math.abs(totalPnl))}`, icon: totalPnl >= 0 ? TrendingUp : TrendingDown, positive: totalPnl >= 0 },
-    { label: 'Return', value: `${returnPercent >= 0 ? '+' : ''}${returnPercent.toFixed(2)}%`, icon: totalPnl >= 0 ? TrendingUp : TrendingDown, positive: returnPercent >= 0 },
-  ];
-
-  if (isMobile) {
-    return (
-      <div className="space-y-1">
-        <div className="flex items-center gap-1.5 px-1">
-          <FlaskConical className="w-3 h-3 text-warning" />
-          <span className="text-[9px] text-warning font-medium">Simulation · Virtual Money</span>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          {stats.map(stat => (
-            <div key={stat.label} className="bg-card rounded-lg border border-border p-2.5 flex items-center gap-2">
-              <div className={`p-1.5 rounded-md ${stat.positive ? 'bg-gain/10' : 'bg-loss/10'}`}>
-                <stat.icon className={`w-3.5 h-3.5 ${stat.positive ? 'text-gain' : 'text-loss'}`} />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[10px] text-muted-foreground">{stat.label}</div>
-                <div className={`font-mono text-xs font-semibold truncate ${stat.positive ? 'text-gain' : 'text-loss'}`}>
-                  {stat.value}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-1">
+    <div className="space-y-2">
       <div className="flex items-center gap-1.5 px-1">
-        <FlaskConical className="w-3 h-3 text-warning" />
-        <span className="text-[9px] text-warning font-medium">Simulation Mode · Virtual Money</span>
+        <FlaskConical className="w-3 h-3 text-warning/60" />
+        <span className="text-[9px] text-warning/70 font-medium tracking-wide uppercase">Simulation · Virtual Money</span>
       </div>
-      <div className="grid grid-cols-4 gap-3">
-        {stats.map(stat => (
-          <div key={stat.label} className="bg-card rounded-lg border border-border p-3 flex items-center gap-3">
-            <div className={`p-2 rounded-md ${stat.positive ? 'bg-gain/10' : 'bg-loss/10'}`}>
-              <stat.icon className={`w-4 h-4 ${stat.positive ? 'text-gain' : 'text-loss'}`} />
-            </div>
-            <div>
-              <div className="text-[11px] text-muted-foreground">{stat.label}</div>
-              <div className={`font-mono text-sm font-semibold ${stat.positive ? 'text-gain' : 'text-loss'}`}>
-                {stat.value}
-              </div>
-            </div>
-          </div>
-        ))}
+
+      {/* Hero value */}
+      <div className="px-1">
+        <p className="text-[10px] text-muted-foreground/50 font-medium uppercase tracking-wider mb-0.5">Portfolio</p>
+        <div className="flex items-baseline gap-2">
+          <span className={`font-mono text-xl font-bold tracking-tight ${totalValue >= initialBalance ? 'text-foreground' : 'text-loss'}`}>
+            {formatCompact(totalValue)}
+          </span>
+          <span className={`flex items-center gap-0.5 text-[11px] font-mono font-semibold ${returnPercent >= 0 ? 'text-gain' : 'text-loss'}`}>
+            {returnPercent >= 0 ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+            {returnPercent >= 0 ? '+' : ''}{returnPercent.toFixed(2)}%
+          </span>
+        </div>
+      </div>
+
+      {/* Metrics */}
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
+          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">P&L</p>
+          <p className={`font-mono text-sm font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+            {totalPnl >= 0 ? '+' : ''}{formatCompact(Math.abs(totalPnl))}
+          </p>
+        </div>
+        <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
+          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Cash</p>
+          <p className="font-mono text-sm font-bold text-foreground/80">
+            {formatCompact(balance)}
+          </p>
+        </div>
       </div>
     </div>
   );
