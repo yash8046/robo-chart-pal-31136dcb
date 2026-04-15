@@ -332,6 +332,10 @@ export default function StockDetailPage() {
   const [usdToInr, setUsdToInr] = useState(85.5);
   const [chartTf, setChartTf] = useState('1D');
   const [chartCandles, setChartCandles] = useState<YahooCandle[]>([]);
+  const [insightExpanded, setInsightExpanded] = useState(false);
+  const { marketRegion } = useTradingStore();
+  const { credits } = useCredits();
+  const aiAnalysis = useStockAIAnalysis(symbol || '', chartTf, marketRegion);
 
   const fetchData = useCallback(async (tf: string = '1D') => {
     if (!symbol) return;
