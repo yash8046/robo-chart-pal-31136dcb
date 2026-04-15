@@ -332,4 +332,17 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
     ]);
   },
+}), {
+  name: 'trading-store',
+  partialize: (state) => ({
+    balance: state.balance,
+    initialBalance: state.initialBalance,
+    positions: state.positions,
+    trades: state.trades,
+    selectedSymbol: state.selectedSymbol,
+    selectedTimeframe: state.selectedTimeframe,
+    watchlist: state.watchlist,
+    watchlistLoaded: state.watchlistLoaded,
+    marketRegion: state.marketRegion,
+  }),
 }));

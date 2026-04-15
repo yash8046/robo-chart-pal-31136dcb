@@ -276,4 +276,15 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'crypto').eq('user_id', userId),
     ]);
   },
+}), {
+  name: 'crypto-store',
+  partialize: (state) => ({
+    balance: state.balance,
+    initialBalance: state.initialBalance,
+    selectedPair: state.selectedPair,
+    selectedInterval: state.selectedInterval,
+    positions: state.positions,
+    trades: state.trades,
+    usdToInr: state.usdToInr,
+  }),
 }));
