@@ -1,14 +1,14 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown } from 'lucide-react';
+import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown, Repeat } from 'lucide-react';
 import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries } from 'lightweight-charts';
 import { useTradingStore } from '@/stores/tradingStore';
-import { Button } from '@/components/ui/button';
 import { fetchYahooFinanceData, YahooCandle } from '@/lib/yahooFinance';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
 import SipCreateModal from '@/components/SipCreateModal';
+import TradeBottomSheet from '@/components/TradeBottomSheet';
 
 interface StockFundamentals {
   name: string;
