@@ -11,8 +11,18 @@ interface MarketStock {
   change: number;
 }
 
-const moversCache: Record<string, { gainers: MarketStock[]; losers: MarketStock[]; ts: number }> = {};
+// Hydrate in-memory cache from localStorage on module load
+const moversCache: Record<string, { gainers: MarketStock[]; losers: MarketStock[]; ts: number }> = (() => {
+  try {
+    const stored = localStorage.getItem('explore-movers-cache');
+    return stored ? JSON.parse(stored) : {};
+  } catch { return {}; }
+})();
 const CACHE_TTL = 3 * 60_000;
+
+function persistMoversCache() {
+  try { localStorage.setItem('explore-movers-cache', JSON.stringify(moversCache)); } catch {}
+}
 
 export default function ExploreStocks() {
   const navigate = useNavigate();
