@@ -8,6 +8,7 @@ const corsHeaders = {
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -16,24 +17,28 @@ Deno.serve(async (req) => {
   try {
     // Verify user JWT
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
+    if (!authHeader?.startsWith("Bearer ")) {
       return new Response(JSON.stringify({ error: "No authorization header" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
+    // Use anon client with user's auth header to validate via getClaims
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    // Verify user token
+    // Validate user token using service role client
     const token = authHeader.replace("Bearer ", "");
     const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
     if (authError || !user) {
+      console.error("Auth validation failed:", authError?.message);
       return new Response(JSON.stringify({ error: "Invalid token" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    const userId = user.id;
 
     const { action, amount, description } = await req.json();
 
@@ -48,11 +53,11 @@ Deno.serve(async (req) => {
     const { data: existing } = await supabaseAdmin
       .from("user_credits")
       .select("credits")
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .single();
 
     if (!existing) {
-      await supabaseAdmin.from("user_credits").insert({ user_id: user.id, credits: 10 });
+      await supabaseAdmin.from("user_credits").insert({ user_id: userId, credits: 10 });
     }
 
     // Default amounts: 1 credit for ads, 2 for manual add
@@ -63,7 +68,7 @@ Deno.serve(async (req) => {
       const { data } = await supabaseAdmin
         .from("user_credits")
         .select("credits")
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .single();
 
       return new Response(JSON.stringify({ credits: data?.credits ?? 0 }), {
@@ -78,7 +83,7 @@ Deno.serve(async (req) => {
       const { data: current } = await supabaseAdmin
         .from("user_credits")
         .select("credits")
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .single();
 
       if (!current || current.credits < deductAmount) {
@@ -93,7 +98,7 @@ Deno.serve(async (req) => {
       await supabaseAdmin
         .from("user_credits")
         .update({ credits: newCredits, updated_at: new Date().toISOString() })
-        .eq("user_id", user.id);
+        .eq("user_id", userId);
 
 
       return new Response(JSON.stringify({ credits: newCredits, deducted: deductAmount }), {
@@ -107,7 +112,7 @@ Deno.serve(async (req) => {
       const { data: current } = await supabaseAdmin
         .from("user_credits")
         .select("credits")
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .single();
 
       const newCredits = (current?.credits ?? 0) + addAmount;
@@ -115,7 +120,7 @@ Deno.serve(async (req) => {
       await supabaseAdmin
         .from("user_credits")
         .update({ credits: newCredits, updated_at: new Date().toISOString() })
-        .eq("user_id", user.id);
+        .eq("user_id", userId);
 
 
       return new Response(JSON.stringify({ credits: newCredits, added: addAmount }), {
