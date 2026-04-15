@@ -378,7 +378,7 @@ export default function Portfolio() {
         )}
 
         {/* Empty state */}
-        {!hasHoldings && recentTrades.length === 0 && (
+        {activeTab === 'positions' && !hasHoldings && recentTrades.length === 0 && (
           <div className="mx-4 mt-4 rounded-2xl bg-card/30 p-8 text-center space-y-4">
             <Target className="w-14 h-14 text-muted-foreground/15 mx-auto" />
             <div>
