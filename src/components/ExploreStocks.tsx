@@ -93,7 +93,7 @@ export default function ExploreStocks() {
 
   const StockCard = ({ s }: { s: MarketStock }) => (
     <button
-      onClick={() => navigate('/charts', { state: { mode: 'stocks', symbol: s.symbol } })}
+      onClick={() => navigate(`/stock/${s.symbol}`)}
       className={`flex-shrink-0 rounded-2xl px-3.5 py-2.5 min-w-[110px] text-left active:scale-95 transition-all duration-150 ${
         s.change >= 0
           ? 'bg-gain/5 hover:bg-gain/8'
