@@ -166,8 +166,38 @@ export default function Portfolio() {
           </div>
         </div>
 
-        {/* ─── Holdings ─── */}
-        {hasHoldings && (
+        {/* ─── Tab Toggle ─── */}
+        <div className="px-4 pb-3">
+          <div className="flex gap-1 bg-card/40 rounded-xl p-1">
+            <button
+              onClick={() => setActiveTab('positions')}
+              className={`flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all ${
+                activeTab === 'positions' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Positions
+            </button>
+            <button
+              onClick={() => setActiveTab('sips')}
+              className={`flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                activeTab === 'sips' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Calendar className="w-3 h-3" />
+              SIPs
+              {sipPlans && sipPlans.length > 0 && (
+                <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-mono ${
+                  activeTab === 'sips' ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'
+                }`}>
+                  {sipPlans.filter(p => p.status === 'active').length}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* ─── Positions Tab ─── */}
+        {activeTab === 'positions' && hasHoldings && (
           <div className="px-4 pb-5 space-y-3">
             {/* Stock Holdings */}
             {positions.length > 0 && (
