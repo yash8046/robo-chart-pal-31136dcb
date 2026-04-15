@@ -23,6 +23,15 @@ export default function NativeAuthRelay() {
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
+    const redirectToApp = (session: { access_token: string; refresh_token: string }) => {
+      setStatus('redirecting');
+      const deepLink = `${NATIVE_SCHEME}://${CALLBACK_PATH}#access_token=${encodeURIComponent(session.access_token)}&refresh_token=${encodeURIComponent(session.refresh_token)}`;
+      // Small delay so user sees "Redirecting..." message
+      setTimeout(() => {
+        window.location.href = deepLink;
+      }, 500);
+    };
+
     const initiateAuth = async () => {
       try {
         setStatus('initiating');
@@ -32,40 +41,32 @@ export default function NativeAuthRelay() {
         
         if (sessionData.session) {
           // We have tokens! Redirect to native app via deep link
-          setStatus('redirecting');
-          const { access_token, refresh_token } = sessionData.session;
-          const deepLink = `${NATIVE_SCHEME}://${CALLBACK_PATH}#access_token=${encodeURIComponent(access_token)}&refresh_token=${encodeURIComponent(refresh_token)}`;
-          
-          // Small delay so user sees "Redirecting..." message
-          setTimeout(() => {
-            window.location.href = deepLink;
-          }, 500);
+          localStorage.removeItem('native_auth_pending');
+          redirectToApp(sessionData.session);
           return;
         }
+
+        // Set flag so if OAuth redirects to root, we can bounce back here
+        localStorage.setItem('native_auth_pending', 'true');
 
         // No session yet — trigger Google OAuth
         setStatus('waiting');
         const result = await lovable.auth.signInWithOAuth("google", {
-          redirect_uri: window.location.origin,
+          redirect_uri: window.location.origin + '/#/native-auth',
         });
 
         if (result.error) {
+          localStorage.removeItem('native_auth_pending');
           throw result.error;
         }
 
         // If redirected, the page will reload after OAuth completes
         // and the session check above will catch it
         if (!result.redirected) {
-          // OAuth completed without redirect (tokens returned directly)
-          // This means we have the session set already
+          localStorage.removeItem('native_auth_pending');
           const { data: newSession } = await supabase.auth.getSession();
           if (newSession.session) {
-            setStatus('redirecting');
-            const { access_token, refresh_token } = newSession.session;
-            const deepLink = `${NATIVE_SCHEME}://${CALLBACK_PATH}#access_token=${encodeURIComponent(access_token)}&refresh_token=${encodeURIComponent(refresh_token)}`;
-            setTimeout(() => {
-              window.location.href = deepLink;
-            }, 500);
+            redirectToApp(newSession.session);
           }
         }
       } catch (e: any) {

@@ -25,6 +25,13 @@ export default function AuthCallbackPage() {
         }
       }
 
+      // If native auth flow is pending, redirect to relay page to trigger deep link
+      if (localStorage.getItem('native_auth_pending') === 'true') {
+        localStorage.removeItem('native_auth_pending');
+        navigate('/native-auth', { replace: true });
+        return;
+      }
+
       // Small delay to let auth state propagate
       setTimeout(() => navigate('/', { replace: true }), 500);
     };
