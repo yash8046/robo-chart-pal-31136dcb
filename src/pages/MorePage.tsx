@@ -19,6 +19,17 @@ export default function MorePage() {
           <h1 className="text-base font-bold text-foreground">More</h1>
         </div>
 
+        {/* Profile & Level */}
+        <Link to="/profile" className="flex items-center gap-3 p-3 rounded-lg border border-primary/30 bg-gradient-to-r from-primary/10 to-primary/5 hover:from-primary/15 transition-colors mb-3">
+          <div className="p-1.5 rounded-lg bg-primary/15 border border-primary/20">
+            <User className="w-4 h-4 text-primary" />
+          </div>
+          <div className="flex-1">
+            <h3 className="text-sm font-semibold text-foreground">Profile & Level</h3>
+            <p className="text-[10px] text-muted-foreground">XP, achievements, badges & progress</p>
+          </div>
+        </Link>
+
         {/* Credits Link */}
         <Link to="/credits" className="flex items-center gap-3 p-3 rounded-lg border border-primary/20 bg-primary/5 hover:bg-primary/10 transition-colors mb-3">
           <div className="p-1.5 rounded-lg bg-card border border-border">
