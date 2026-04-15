@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { lovable } from '@/integrations/lovable/index';
 import { Zap, Mail, Lock, User, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
+import { isNative, nativeGoogleSignIn } from '@/lib/capacitorAuth';
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -16,10 +17,17 @@ export default function AuthPage() {
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
     try {
-      const { error } = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
-      });
-      if (error) throw error;
+      if (isNative()) {
+        // In Capacitor: open system browser → deep link callback
+        const { error } = await nativeGoogleSignIn();
+        if (error) throw error;
+      } else {
+        // On web: use Lovable Cloud managed OAuth
+        const result = await lovable.auth.signInWithOAuth("google", {
+          redirect_uri: window.location.origin,
+        });
+        if (result.error) throw result.error;
+      }
     } catch (error: any) {
       toast.error(error.message || 'Google sign-in failed');
     } finally {
