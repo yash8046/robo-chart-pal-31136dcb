@@ -11,7 +11,6 @@ import SipCreateModal from '@/components/SipCreateModal';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import { useStockAIAnalysis } from '@/hooks/useStockAIAnalysis';
 import { useCredits } from '@/hooks/useCredits';
-import { useTradingStore } from '@/stores/tradingStore';
 import ConfidenceGauge from '@/components/ConfidenceGauge';
 
 interface StockFundamentals {
