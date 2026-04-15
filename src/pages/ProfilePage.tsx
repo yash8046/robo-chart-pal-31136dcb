@@ -2,7 +2,7 @@ import { ArrowLeft, Star, Trophy, Target, Sparkles, ChevronRight } from 'lucide-
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useAuth } from '@/contexts/AuthContext';
-import { useGamification } from '@/hooks/useGamification';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 import { ACHIEVEMENTS, type AchievementCategory } from '@/lib/gamificationEngine';
 import CelebrationModal from '@/components/CelebrationModal';
 
@@ -18,7 +18,7 @@ export default function ProfilePage() {
   const {
     xp, level, tag, progress, xpToNext,
     unlockedAchievements, celebration, dismissCelebration,
-  } = useGamification();
+  } = useGamificationContext();
 
   const categories = ['trading', 'market', 'learning', 'features'] as AchievementCategory[];
 
