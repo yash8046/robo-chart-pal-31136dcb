@@ -1565,6 +1565,8 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
 
         dragRef.current = {
           id: pending.id,
+          startPx: e.clientX,
+          startPy: e.clientY,
           startTime: coord.time as number,
           startPrice: coord.price,
           origPoints: drawing.points ? drawing.points.map((p: any) => ({ ...p })) : [],
