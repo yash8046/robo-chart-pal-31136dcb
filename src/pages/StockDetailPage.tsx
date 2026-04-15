@@ -281,12 +281,8 @@ export default function StockDetailPage() {
           <Button
             variant="outline"
             onClick={() => {
+              useTradingStore.getState().setSelectedSymbol(data.symbol);
               navigate('/');
-              // Set the symbol for trading after navigating
-              setTimeout(() => {
-                const { setSelectedSymbol } = require('@/stores/tradingStore').useTradingStore.getState();
-                setSelectedSymbol(data.symbol);
-              }, 100);
             }}
             className="flex-1 h-12 rounded-xl text-sm font-bold gap-2 border-border/30"
           >
