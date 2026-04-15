@@ -30,7 +30,7 @@ export default function TopPerformers() {
             {gainers.map(s => (
               <button
                 key={s.symbol}
-                onClick={() => navigate('/charts', { state: { mode: 'stocks', symbol: s.symbol } })}
+                onClick={() => navigate(`/stock/${s.symbol}`)}
                 className="flex-shrink-0 bg-gain/5 hover:bg-gain/8 rounded-2xl px-3.5 py-2.5 min-w-[105px] text-left active:scale-95 transition-all duration-150"
               >
                 <div className="font-mono text-[11px] font-bold text-foreground/90 truncate">{s.symbol}</div>
@@ -54,7 +54,7 @@ export default function TopPerformers() {
             {losers.map(s => (
               <button
                 key={s.symbol}
-                onClick={() => navigate('/charts', { state: { mode: 'stocks', symbol: s.symbol } })}
+                onClick={() => navigate(`/stock/${s.symbol}`)}
                 className="flex-shrink-0 bg-loss/5 hover:bg-loss/8 rounded-2xl px-3.5 py-2.5 min-w-[105px] text-left active:scale-95 transition-all duration-150"
               >
                 <div className="font-mono text-[11px] font-bold text-foreground/90 truncate">{s.symbol}</div>

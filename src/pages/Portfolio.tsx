@@ -4,10 +4,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { supabase } from '@/integrations/supabase/client';
+import { useSipPlans, useSipHoldings } from '@/hooks/useSipData';
 import {
   TrendingUp, TrendingDown, DollarSign, BarChart3, Bitcoin,
   FlaskConical, RefreshCw, ArrowUpRight, ArrowDownRight, ChevronRight,
-  Wallet, Target, Trophy, Activity,
+  Wallet, Target, Trophy, Activity, Calendar,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
@@ -32,6 +33,9 @@ export default function Portfolio() {
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [showAllTrades, setShowAllTrades] = useState(false);
+  const [activeTab, setActiveTab] = useState<'positions' | 'sips'>('positions');
+  const { data: sipPlans } = useSipPlans();
+  const { data: sipHoldings } = useSipHoldings();
 
   useEffect(() => {
     loadStockDB();
@@ -162,8 +166,38 @@ export default function Portfolio() {
           </div>
         </div>
 
-        {/* ─── Holdings ─── */}
-        {hasHoldings && (
+        {/* ─── Tab Toggle ─── */}
+        <div className="px-4 pb-3">
+          <div className="flex gap-1 bg-card/40 rounded-xl p-1">
+            <button
+              onClick={() => setActiveTab('positions')}
+              className={`flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all ${
+                activeTab === 'positions' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Positions
+            </button>
+            <button
+              onClick={() => setActiveTab('sips')}
+              className={`flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                activeTab === 'sips' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Calendar className="w-3 h-3" />
+              SIPs
+              {sipPlans && sipPlans.length > 0 && (
+                <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-mono ${
+                  activeTab === 'sips' ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'
+                }`}>
+                  {sipPlans.filter(p => p.status === 'active').length}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* ─── Positions Tab ─── */}
+        {activeTab === 'positions' && hasHoldings && (
           <div className="px-4 pb-5 space-y-3">
             {/* Stock Holdings */}
             {positions.length > 0 && (
@@ -245,8 +279,57 @@ export default function Portfolio() {
           </div>
         )}
 
+        {/* ─── SIPs Tab ─── */}
+        {activeTab === 'sips' && (
+          <div className="px-4 pb-5 space-y-3">
+            {sipPlans && sipPlans.filter(p => p.status === 'active').length > 0 ? (
+              <>
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <div className="flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-primary/60" />
+                    <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Active SIPs</span>
+                  </div>
+                  <Link to="/sip" className="text-[10px] text-primary/70 font-medium">Manage →</Link>
+                </div>
+                <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/30">
+                  {sipPlans.filter(p => p.status === 'active').map(plan => {
+                    const holding = sipHoldings?.find(h => h.symbol === plan.symbol);
+                    return (
+                      <div key={plan.id} className="flex items-center justify-between px-4 py-3.5">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-mono text-[13px] font-semibold text-foreground/90">{plan.symbol}</p>
+                          <p className="text-[10px] text-muted-foreground/40 mt-0.5">
+                            ₹{plan.monthly_budget.toLocaleString('en-IN')}/mo · {plan.sip_type}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-mono text-[13px] font-bold text-foreground">
+                            {holding ? formatCompact(holding.total_invested) : '₹0'}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground/40 font-mono">
+                            {holding ? `${holding.total_qty.toFixed(2)} units` : 'No buys yet'}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <div className="rounded-2xl bg-card/30 p-8 text-center space-y-3">
+                <Calendar className="w-10 h-10 text-muted-foreground/15 mx-auto" />
+                <p className="text-sm font-semibold text-foreground/70">No active SIPs</p>
+                <p className="text-[11px] text-muted-foreground/40">Start a SIP to automate your investments</p>
+                <Link to="/sip" className="inline-block px-5 py-2.5 text-xs bg-primary/90 text-primary-foreground rounded-xl font-semibold active:scale-95 transition-transform">
+                  Create SIP
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* ─── Recent Trades ─── */}
-        {recentTrades.length > 0 && (
+        {activeTab === 'positions' && recentTrades.length > 0 && (
           <div className="px-4 pb-5">
             <div className="flex items-center justify-between mb-2 px-1">
               <div className="flex items-center gap-1.5">
@@ -295,7 +378,7 @@ export default function Portfolio() {
         )}
 
         {/* Empty state */}
-        {!hasHoldings && recentTrades.length === 0 && (
+        {activeTab === 'positions' && !hasHoldings && recentTrades.length === 0 && (
           <div className="mx-4 mt-4 rounded-2xl bg-card/30 p-8 text-center space-y-4">
             <Target className="w-14 h-14 text-muted-foreground/15 mx-auto" />
             <div>
