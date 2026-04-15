@@ -42,6 +42,8 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
   } | null>(null);
   const dragRef = useRef<{
     id: string;
+    startPx: number;
+    startPy: number;
     startTime: number;
     startPrice: number;
     origPoints: { time: number; price: number }[];
