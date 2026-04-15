@@ -28,6 +28,7 @@ const CreditsPage = lazy(() => import("./pages/CreditsPage.tsx"));
 const PricingPage = lazy(() => import("./pages/PricingPage.tsx"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazy(() => import("./pages/AuthCallbackPage.tsx"));
+const NativeAuthRelay = lazy(() => import("./pages/NativeAuthRelay.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
 const queryClient = new QueryClient({
@@ -83,6 +84,8 @@ const App = () => {
               <Route path="/terms" element={<ProtectedRoute><TermsOfService /></ProtectedRoute>} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/auth/callback" element={<AuthCallbackPage />} />
+              {/* OAuth relay page for native Capacitor → opens here in system browser, handles OAuth, redirects back via deep link */}
+              <Route path="/native-auth" element={<NativeAuthRelay />} />
               {/* Catch-all: redirect unknown routes to home */}
               <Route path="*" element={<NotFound />} />
             </Routes>
