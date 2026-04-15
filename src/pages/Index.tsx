@@ -24,7 +24,6 @@ const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
   { key: 'watchlist', label: 'Watchlist', icon: Star },
   { key: 'holdings', label: 'Holdings', icon: Briefcase },
-  { key: 'exchange', label: 'Exchange', icon: Globe },
 ] as const;
 
 type TabKey = typeof TABS[number]['key'];
@@ -145,7 +144,6 @@ const Index = () => {
               <span className="text-base font-bold text-foreground tracking-tight">AlgoInsight</span>
             </div>
             <div className="flex items-center gap-2">
-              <MarketRegionToggle />
               <Link to="/credits" className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full transition-all ${
                 isLowCredits ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'
               }`}>
@@ -219,7 +217,7 @@ const Index = () => {
           </div>
 
           {/* Tab Pills */}
-          <div className="flex gap-1.5 mt-2.5 pb-0.5 overflow-x-auto scrollbar-thin">
+          <div className="flex items-center gap-1.5 mt-2.5 pb-0.5 overflow-x-auto scrollbar-thin">
             {TABS.map(tab => {
               const isActive = activeTab === tab.key;
               return (
@@ -237,6 +235,7 @@ const Index = () => {
                 </button>
               );
             })}
+            <div className="ml-auto flex-shrink-0"><MarketRegionToggle /></div>
           </div>
         </div>
       </div>
@@ -247,7 +246,7 @@ const Index = () => {
           {activeTab === 'explore' && <ExploreTab />}
           {activeTab === 'watchlist' && <WatchlistTab />}
           {activeTab === 'holdings' && <HoldingsTab />}
-          {activeTab === 'exchange' && <ExchangeTab />}
+          
         </div>
       </PullToRefresh>
 
@@ -338,29 +337,6 @@ function HoldingsTab() {
       <Positions />
       <TradeHistory />
       <TradePanel />
-    </div>
-  );
-}
-
-/* ─── EXCHANGE TAB ─── */
-function ExchangeTab() {
-  const { marketRegion } = useTradingStore();
-  return (
-    <div className="space-y-5">
-      <div className="rounded-2xl bg-card/40 p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <Globe className="w-4 h-4 text-primary" />
-          <h3 className="text-sm font-bold text-foreground">Stock Exchange</h3>
-        </div>
-        <p className="text-xs text-muted-foreground/60">
-          {marketRegion === 'IN' ? 'NSE / BSE — National Stock Exchange & Bombay Stock Exchange' : 'NYSE / NASDAQ — US Stock Exchanges'}
-        </p>
-        <div className="flex items-center justify-between">
-          <MarketRegionToggle />
-        </div>
-      </div>
-      <ExploreStocks />
-      <TopPerformers />
     </div>
   );
 }
