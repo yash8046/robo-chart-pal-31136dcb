@@ -91,13 +91,6 @@ Deno.serve(async (req) => {
         .update({ credits: newCredits, updated_at: new Date().toISOString() })
         .eq("user_id", user.id);
 
-      // Log transaction
-      await supabaseAdmin.from("credit_transactions").insert({
-        user_id: user.id,
-        amount: -deductAmount,
-        action: "deduct",
-        description: description || "Credit deduction",
-      });
 
       return new Response(JSON.stringify({ credits: newCredits, deducted: deductAmount }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -120,12 +113,6 @@ Deno.serve(async (req) => {
         .update({ credits: newCredits, updated_at: new Date().toISOString() })
         .eq("user_id", user.id);
 
-      await supabaseAdmin.from("credit_transactions").insert({
-        user_id: user.id,
-        amount: addAmount,
-        action: "add",
-        description: description || "Credits added",
-      });
 
       return new Response(JSON.stringify({ credits: newCredits, added: addAmount }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
