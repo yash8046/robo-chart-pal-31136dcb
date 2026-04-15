@@ -57,6 +57,7 @@ export default function ExploreStocks() {
         setGainers(g);
         setLosers(l);
         moversCache[marketRegion] = { gainers: g, losers: l, ts: Date.now() };
+        persistMoversCache();
       }
     } catch (e) {
       console.warn('Failed to fetch market movers:', e);
