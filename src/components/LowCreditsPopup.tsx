@@ -1,4 +1,4 @@
-import { Play, ShoppingCart, X, Wallet, AlertTriangle } from 'lucide-react';
+import { Play, ShoppingCart, X, Wallet, AlertTriangle, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
   Drawer,
@@ -44,9 +44,9 @@ export default function LowCreditsPopup({ open, onClose, onWatchAd, credits, nee
             </div>
             <div className="flex-1 text-left">
               <div className="text-sm font-semibold text-foreground">Watch Ad</div>
-              <div className="text-[10px] text-muted-foreground">Watch a short ad to earn 2 free credits</div>
+              <div className="text-[10px] text-muted-foreground">Watch a short ad to earn 1 free credit</div>
             </div>
-            <div className="text-sm font-bold text-gain">+2</div>
+            <div className="text-sm font-bold text-gain">+1</div>
           </button>
 
           {/* Buy Credits Option */}
@@ -59,10 +59,25 @@ export default function LowCreditsPopup({ open, onClose, onWatchAd, credits, nee
               <Wallet className="w-5 h-5 text-primary" />
             </div>
             <div className="flex-1 text-left">
-              <div className="text-sm font-semibold text-foreground">Get More Credits</div>
-              <div className="text-[10px] text-muted-foreground">View credit packs & earn options</div>
+              <div className="text-sm font-semibold text-foreground">Buy Credits</div>
+              <div className="text-[10px] text-muted-foreground">Get top-up packs starting at ₹49</div>
             </div>
             <ShoppingCart className="w-4 h-4 text-muted-foreground" />
+          </button>
+
+          {/* Upgrade Option */}
+          <button
+            onClick={() => { onClose(); navigate('/pricing'); }}
+            className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-purple-500/20 bg-purple-500/5 hover:bg-purple-500/10 active:scale-[0.98] transition-all"
+            style={{ minHeight: 56 }}
+          >
+            <div className="p-2 rounded-lg bg-purple-500/10">
+              <Sparkles className="w-5 h-5 text-purple-400" />
+            </div>
+            <div className="flex-1 text-left">
+              <div className="text-sm font-semibold text-foreground">Upgrade Plan</div>
+              <div className="text-[10px] text-muted-foreground">Get daily credits & premium features</div>
+            </div>
           </button>
 
           {/* Cancel */}
