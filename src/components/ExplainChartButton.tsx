@@ -23,7 +23,7 @@ export default function ExplainChartButton({ symbol, mode, indicators }: Props) 
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [explanation, setExplanation] = useState<string | null>(null);
-  const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('Explain Chart', 2);
+  const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('Explain Chart', 1);
 
   const handleExplain = async () => {
     setLoading(true);

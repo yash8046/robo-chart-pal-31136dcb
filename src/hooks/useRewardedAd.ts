@@ -63,9 +63,9 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
       } catch {
         // Ad not available on web — grant anyway
       }
-      const success = await addCredits(2, 'ad_reward');
+      const success = await addCredits(1, 'ad_reward');
       if (success) {
-        toast.success('Earned 2 credits!');
+        toast.success('Earned 1 credit!');
       } else {
         toast.error('Please wait before watching another ad.');
       }
