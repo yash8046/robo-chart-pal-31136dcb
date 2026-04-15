@@ -448,7 +448,7 @@ export default function StockDetailPage() {
     return (
       <div className="flex flex-col h-[100dvh] bg-background items-center justify-center">
         <p className="text-sm text-muted-foreground">Stock not found</p>
-        <Button variant="ghost" onClick={() => navigate(-1)} className="mt-4">Go Back</Button>
+        <button onClick={() => navigate(-1)} className="mt-4 px-4 py-2 rounded-xl text-sm text-primary hover:bg-muted/20 transition-colors">Go Back</button>
       </div>
     );
   }
