@@ -1,0 +1,144 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { toast } from 'sonner';
+
+export interface SipPlan {
+  id: string;
+  user_id: string;
+  asset_type: string;
+  symbol: string;
+  sip_type: string;
+  monthly_budget: number;
+  risk_level: string;
+  start_date: string;
+  status: string;
+  remaining_budget: number;
+  strategy: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SipTransaction {
+  id: string;
+  sip_id: string;
+  user_id: string;
+  symbol: string;
+  price: number;
+  quantity: number;
+  total: number;
+  action: string;
+  reason: string | null;
+  executed_at: string;
+}
+
+export interface SipHolding {
+  id: string;
+  user_id: string;
+  symbol: string;
+  asset_type: string;
+  avg_price: number;
+  total_qty: number;
+  total_invested: number;
+  updated_at: string;
+}
+
+export function useSipPlans() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['sip-plans', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('sip_plans')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data as SipPlan[];
+    },
+  });
+}
+
+export function useSipTransactions(sipId?: string) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['sip-transactions', user?.id, sipId],
+    enabled: !!user,
+    queryFn: async () => {
+      let q = supabase.from('sip_transactions').select('*').order('executed_at', { ascending: false });
+      if (sipId) q = q.eq('sip_id', sipId);
+      const { data, error } = await q;
+      if (error) throw error;
+      return data as SipTransaction[];
+    },
+  });
+}
+
+export function useSipHoldings() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['sip-holdings', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('sip_holdings').select('*');
+      if (error) throw error;
+      return data as SipHolding[];
+    },
+  });
+}
+
+export function useCreateSip() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (plan: {
+      asset_type: string;
+      symbol: string;
+      sip_type: string;
+      monthly_budget: number;
+      risk_level: string;
+      start_date: string;
+      strategy?: string;
+    }) => {
+      if (!user) throw new Error('Not authenticated');
+      const { data, error } = await supabase.from('sip_plans').insert({
+        ...plan,
+        user_id: user.id,
+        remaining_budget: plan.monthly_budget,
+      }).select().single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sip-plans'] });
+      toast.success('SIP created successfully');
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useToggleSipStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      const { error } = await supabase.from('sip_plans').update({ status }).eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sip-plans'] }),
+  });
+}
+
+export function useDeleteSip() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('sip_plans').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sip-plans'] });
+      toast.success('SIP deleted');
+    },
+  });
+}
