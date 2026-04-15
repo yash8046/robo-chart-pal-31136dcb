@@ -330,10 +330,18 @@ export default function StockDetailPage() {
   const [usdToInr, setUsdToInr] = useState(85.5);
   const [chartTf, setChartTf] = useState('1D');
   const [chartCandles, setChartCandles] = useState<YahooCandle[]>([]);
-  const [insightExpanded, setInsightExpanded] = useState(false);
-  const { marketRegion } = useTradingStore();
-  const aiAnalysis = useStockAIAnalysis(symbol || '', chartTf, marketRegion);
-  const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight', 2);
+  const { marketRegion, setSelectedSymbol, setSelectedTimeframe } = useTradingStore();
+
+  // Sync symbol to trading store so AISignals picks it up
+  useEffect(() => {
+    if (symbol) {
+      setSelectedSymbol(symbol);
+    }
+  }, [symbol, setSelectedSymbol]);
+
+  useEffect(() => {
+    setSelectedTimeframe(chartTf);
+  }, [chartTf, setSelectedTimeframe]);
 
   const fetchData = useCallback(async (tf: string = '1D') => {
     if (!symbol) return;
