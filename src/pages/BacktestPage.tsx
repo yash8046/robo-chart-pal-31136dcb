@@ -1274,11 +1274,16 @@ export default function BacktestPage() {
             {customResult ? (
               <div className="p-3 space-y-3 animate-fade-in">
                 {customDataTimestamp && (
-                  <div className="flex items-center gap-2.5 px-3 py-2 rounded-2xl glass-card">
+                  <div className="flex flex-wrap items-center gap-2.5 px-3 py-2 rounded-2xl glass-card">
                     <div className="w-2 h-2 rounded-full bg-gain animate-pulse" />
                     <span className="text-[10px] text-muted-foreground font-mono">
-                      Live • {customCandleCount} candles • {new Date(customDataTimestamp).toLocaleTimeString()}
+                      {customCandleCount} candles • {new Date(customDataTimestamp).toLocaleTimeString()}
                     </span>
+                    {customPeriodLabel && (
+                      <span className="text-[10px] font-semibold text-foreground/80 px-2 py-0.5 rounded-lg bg-primary/5 border border-primary/10">
+                        📅 {customPeriodLabel}
+                      </span>
+                    )}
                     <button onClick={() => gateCustomBacktest(runCustomTest)} disabled={customRunning}
                       className="ml-auto flex items-center gap-1.5 text-[10px] text-primary hover:text-primary/80 disabled:opacity-50 font-medium">
                       <RefreshCw className={`w-3 h-3 ${customRunning ? 'animate-spin' : ''}`} /> Refresh
