@@ -15,14 +15,16 @@ import {
   DEFAULT_INDICATOR_PARAMS, STRATEGY_TEMPLATES,
   runCustomStrategy, exportTradesCSV,
 } from '@/lib/strategyEngine';
+import { type DateRangePreset, DATE_RANGE_OPTIONS, filterCandlesByRange, formatBacktestPeriod } from '@/lib/backtestDateRange';
 import {
   BarChart3, TrendingUp, TrendingDown, AlertTriangle, Play, Settings,
   ChevronDown, ChevronRight, Info, X, Plus, Save, Trash2,
   Maximize2, Minimize2, Download, Layers, Target, Film, RefreshCw, Wifi,
-  Shield, Zap, Activity,
+  Shield, Zap, Activity, Calendar, HelpCircle,
 } from 'lucide-react';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { AppSelect, type AppSelectOption } from '@/components/ui/app-select';
+import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 import { Capacitor } from '@capacitor/core';
 import { useIsMobile } from '@/hooks/use-mobile';
 
