@@ -1,0 +1,83 @@
+import { X } from 'lucide-react';
+import { PRESET_AVATARS, getAvatarPreset } from '@/lib/gamificationEngine';
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/integrations/supabase/client';
+import { useState } from 'react';
+
+interface Props {
+  onClose: () => void;
+}
+
+export default function AvatarPicker({ onClose }: Props) {
+  const { user } = useAuth();
+  const currentId = user?.user_metadata?.avatar_preset || 'default';
+  const [selected, setSelected] = useState(currentId);
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    if (!user || selected === currentId) {
+      onClose();
+      return;
+    }
+    setSaving(true);
+    await supabase.auth.updateUser({ data: { avatar_preset: selected } });
+    // Also update profiles table
+    await supabase.from('profiles').update({ avatar_preset: selected }).eq('id', user.id);
+    setSaving(false);
+    onClose();
+    // Refresh to pick up new metadata
+    window.location.reload();
+  };
+
+  return (
+    <div className="fixed inset-0 z-[250] flex items-end justify-center bg-black/60 backdrop-blur-sm animate-fade-in" onClick={onClose}>
+      <div className="w-full max-w-md rounded-t-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]" onClick={e => e.stopPropagation()} style={{
+        background: 'linear-gradient(180deg, hsl(222 41% 12%) 0%, hsl(222 41% 8%) 100%)',
+        border: '1px solid rgba(255,255,255,0.08)',
+      }}>
+        <div className="flex items-center justify-between mb-4">
+          <p className="text-sm font-bold text-foreground">Choose Avatar</p>
+          <button onClick={onClose} className="p-1 text-muted-foreground/40 hover:text-foreground">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-4 gap-3 mb-4">
+          {PRESET_AVATARS.map(avatar => {
+            const isActive = selected === avatar.id;
+            return (
+              <button
+                key={avatar.id}
+                onClick={() => setSelected(avatar.id)}
+                className={`flex flex-col items-center gap-1.5 p-2 rounded-xl transition-all active:scale-95 ${
+                  isActive ? 'ring-2 ring-primary' : ''
+                }`}
+                style={{
+                  background: isActive ? 'hsl(172 66% 50% / 0.08)' : 'rgba(255,255,255,0.03)',
+                  border: `1px solid ${isActive ? 'hsl(172 66% 50% / 0.3)' : 'rgba(255,255,255,0.05)'}`,
+                }}
+              >
+                <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${avatar.gradient} flex items-center justify-center`}>
+                  <span className="text-sm font-bold text-foreground">{avatar.label.charAt(0)}</span>
+                </div>
+                <span className="text-[8px] text-muted-foreground/60 font-medium">{avatar.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          onClick={handleSave}
+          disabled={saving}
+          className="w-full py-2.5 rounded-xl text-xs font-bold transition-all active:scale-[0.98] disabled:opacity-50"
+          style={{
+            background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary) / 0.8))',
+            color: 'hsl(var(--primary-foreground))',
+          }}
+        >
+          {saving ? 'Saving...' : 'Save'}
+        </button>
+      </div>
+    </div>
+  );
+}
