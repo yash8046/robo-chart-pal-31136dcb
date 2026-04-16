@@ -7,6 +7,7 @@
 export const XP_REWARDS = {
   TRADE_EXECUTED: 10,
   FIRST_TRADE: 50,
+  FIRST_TRADE_OF_DAY: 15,
   PROFIT_MILESTONE_10K: 50,
   PROFIT_MILESTONE_1L: 100,
   PROFIT_MILESTONE_10L: 200,
@@ -19,16 +20,80 @@ export const XP_REWARDS = {
   WIN_STREAK_3: 30,
   WIN_STREAK_5: 60,
   WIN_STREAK_10: 120,
+  VIEW_STOCK_DETAIL: 2,
+  USE_INDICATOR: 5,
+  SAVE_STRATEGY: 20,
+  DAILY_MISSION_COMPLETE: 0, // XP comes from mission itself
 } as const;
 
 export type XPAction = keyof typeof XP_REWARDS;
 
+// ─── Daily XP Caps ───
+export const DAILY_CAPS: Partial<Record<XPAction, number>> = {
+  VIEW_STOCK_DETAIL: 10,
+  WATCHLIST_ADD: 5,
+  USE_INDICATOR: 5,
+  AI_INSIGHT_USED: 10,
+};
+
+// ─── Streak Rewards ───
+export const STREAK_REWARDS: Record<number, number> = {
+  1: 5,
+  2: 10,
+  3: 15,
+  5: 25,
+  7: 50,
+  14: 100,
+  30: 200,
+};
+
+export function getStreakXP(day: number): number {
+  // Find the highest matching milestone
+  let xp = 5; // base
+  for (const [milestone, reward] of Object.entries(STREAK_REWARDS)) {
+    if (day >= Number(milestone)) xp = reward;
+  }
+  return xp;
+}
+
+// ─── Daily Mission Templates ───
+export interface MissionTemplate {
+  id: string;
+  title: string;
+  description: string;
+  target: number;
+  xpReward: number;
+  trackAction: string; // action key to track
+}
+
+export const MISSION_POOL: MissionTemplate[] = [
+  { id: 'trade_2', title: 'Active Trader', description: 'Execute 2 trades today', target: 2, xpReward: 20, trackAction: 'TRADE_EXECUTED' },
+  { id: 'trade_5', title: 'Power Trader', description: 'Execute 5 trades today', target: 5, xpReward: 40, trackAction: 'TRADE_EXECUTED' },
+  { id: 'ai_3', title: 'AI Explorer', description: 'Use AI insight 3 times', target: 3, xpReward: 15, trackAction: 'AI_INSIGHT_USED' },
+  { id: 'backtest_1', title: 'Time Machine', description: 'Run 1 backtest today', target: 1, xpReward: 20, trackAction: 'BACKTEST_USED' },
+  { id: 'watchlist_3', title: 'Watchful Eye', description: 'Add 3 stocks to watchlist', target: 3, xpReward: 10, trackAction: 'WATCHLIST_ADD' },
+  { id: 'view_5', title: 'Market Scout', description: 'View 5 stock details', target: 5, xpReward: 10, trackAction: 'VIEW_STOCK_DETAIL' },
+  { id: 'indicator_2', title: 'Chart Analyst', description: 'Use 2 chart indicators', target: 2, xpReward: 15, trackAction: 'USE_INDICATOR' },
+];
+
+export function pickDailyMissions(seed: string, count = 3): MissionTemplate[] {
+  // Deterministic pseudo-random based on date seed
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = ((hash << 5) - hash + seed.charCodeAt(i)) | 0;
+  }
+  const shuffled = [...MISSION_POOL].sort((a, b) => {
+    const ha = ((hash * 31 + a.id.charCodeAt(0)) | 0) % 100;
+    const hb = ((hash * 31 + b.id.charCodeAt(0)) | 0) % 100;
+    return ha - hb;
+  });
+  return shuffled.slice(0, count);
+}
+
 // ─── Level Thresholds (1–100) ───
-// Exponential curve: each level needs progressively more XP
 function generateLevelThresholds(): number[] {
-  const thresholds: number[] = [0]; // Level 1 = 0 XP
+  const thresholds: number[] = [0];
   for (let i = 1; i <= 100; i++) {
-    // Smooth curve: starts easy, gets harder
     const xp = Math.floor(50 * Math.pow(i, 1.5));
     thresholds.push(xp);
   }
@@ -70,13 +135,7 @@ export const TAG_LEVELS: { tag: UserTag; minLevel: number }[] = [
   { tag: 'Legend', minLevel: 95 },
 ];
 
-export interface SpecialTag {
-  id: string;
-  label: string;
-  condition: string;
-}
-
-export const SPECIAL_TAGS: SpecialTag[] = [
+export const SPECIAL_TAGS: { id: string; label: string; condition: string }[] = [
   { id: 'us_explorer', label: 'US Market Explorer', condition: 'Trade in US market' },
   { id: 'ai_trader', label: 'AI Trader', condition: 'Use AI insights 10 times' },
   { id: 'consistent', label: 'Consistent Trader', condition: '5 win streak' },
@@ -92,7 +151,7 @@ export function getTagForLevel(level: number): UserTag {
   return tag;
 }
 
-// ─── Achievements ───
+// ─── Achievement Icons (lucide icon names) ───
 export type AchievementCategory = 'trading' | 'market' | 'learning' | 'features';
 
 export interface Achievement {
@@ -100,45 +159,47 @@ export interface Achievement {
   title: string;
   description: string;
   category: AchievementCategory;
-  icon: string; // emoji
+  icon: string; // lucide icon name
   xpReward: number;
 }
 
 export const ACHIEVEMENTS: Achievement[] = [
   // Trading
-  { id: 'first_trade', title: 'First Steps', description: 'Complete your first trade', category: 'trading', icon: '🚀', xpReward: 50 },
-  { id: 'trades_10', title: '10 Trades', description: 'Execute 10 trades', category: 'trading', icon: '📊', xpReward: 30 },
-  { id: 'trades_50', title: 'Active Trader', description: 'Execute 50 trades', category: 'trading', icon: '⚡', xpReward: 80 },
-  { id: 'trades_100', title: 'Century', description: 'Execute 100 trades', category: 'trading', icon: '💯', xpReward: 150 },
-  { id: 'profit_10k', title: 'First ₹10K', description: 'Reach ₹10,000 profit', category: 'trading', icon: '💰', xpReward: 50 },
-  { id: 'profit_1l', title: 'Lakhpati', description: 'Reach ₹1,00,000 profit', category: 'trading', icon: '🏆', xpReward: 100 },
-  { id: 'profit_10l', title: 'Millionaire', description: 'Reach ₹10,00,000 profit', category: 'trading', icon: '👑', xpReward: 200 },
-  { id: 'win_streak_3', title: 'On a Roll', description: '3 winning trades in a row', category: 'trading', icon: '🔥', xpReward: 30 },
-  { id: 'win_streak_5', title: 'Hot Streak', description: '5 winning trades in a row', category: 'trading', icon: '🌟', xpReward: 60 },
-  
+  { id: 'first_trade', title: 'First Steps', description: 'Complete your first trade', category: 'trading', icon: 'rocket', xpReward: 50 },
+  { id: 'trades_10', title: '10 Trades', description: 'Execute 10 trades', category: 'trading', icon: 'bar-chart-3', xpReward: 30 },
+  { id: 'trades_50', title: 'Active Trader', description: 'Execute 50 trades', category: 'trading', icon: 'zap', xpReward: 80 },
+  { id: 'trades_100', title: 'Century', description: 'Execute 100 trades', category: 'trading', icon: 'award', xpReward: 150 },
+  { id: 'profit_10k', title: 'First ₹10K', description: 'Reach ₹10,000 profit', category: 'trading', icon: 'indian-rupee', xpReward: 50 },
+  { id: 'profit_1l', title: 'Lakhpati', description: 'Reach ₹1,00,000 profit', category: 'trading', icon: 'trophy', xpReward: 100 },
+  { id: 'profit_10l', title: 'Millionaire', description: 'Reach ₹10,00,000 profit', category: 'trading', icon: 'crown', xpReward: 200 },
+  { id: 'win_streak_3', title: 'On a Roll', description: '3 winning trades in a row', category: 'trading', icon: 'flame', xpReward: 30 },
+  { id: 'win_streak_5', title: 'Hot Streak', description: '5 winning trades in a row', category: 'trading', icon: 'sparkles', xpReward: 60 },
+
   // Market
-  { id: 'us_first_trade', title: 'Global Trader', description: 'Make your first US market trade', category: 'market', icon: '🌎', xpReward: 40 },
-  { id: 'multi_market', title: 'Multi-Market', description: 'Trade in both Indian & US markets', category: 'market', icon: '🗺️', xpReward: 60 },
-  { id: 'crypto_trader', title: 'Crypto Explorer', description: 'Make a crypto trade', category: 'market', icon: '₿', xpReward: 40 },
-  
+  { id: 'us_first_trade', title: 'Global Trader', description: 'Make your first US market trade', category: 'market', icon: 'globe', xpReward: 40 },
+  { id: 'multi_market', title: 'Multi-Market', description: 'Trade in both Indian & US markets', category: 'market', icon: 'map', xpReward: 60 },
+  { id: 'crypto_trader', title: 'Crypto Explorer', description: 'Make a crypto trade', category: 'market', icon: 'bitcoin', xpReward: 40 },
+
   // Learning
-  { id: 'learn_rsi', title: 'RSI Scholar', description: 'Learn about RSI indicator', category: 'learning', icon: '📈', xpReward: 20 },
-  { id: 'learn_ema', title: 'EMA Expert', description: 'Learn about EMA indicator', category: 'learning', icon: '📉', xpReward: 20 },
-  { id: 'learn_5', title: 'Knowledge Seeker', description: 'Complete 5 learning concepts', category: 'learning', icon: '🧠', xpReward: 50 },
-  { id: 'learn_10', title: 'Market Scholar', description: 'Complete 10 learning concepts', category: 'learning', icon: '🎓', xpReward: 100 },
-  
+  { id: 'learn_rsi', title: 'RSI Scholar', description: 'Learn about RSI indicator', category: 'learning', icon: 'trending-up', xpReward: 20 },
+  { id: 'learn_ema', title: 'EMA Expert', description: 'Learn about EMA indicator', category: 'learning', icon: 'trending-down', xpReward: 20 },
+  { id: 'learn_5', title: 'Knowledge Seeker', description: 'Complete 5 learning concepts', category: 'learning', icon: 'brain', xpReward: 50 },
+  { id: 'learn_10', title: 'Market Scholar', description: 'Complete 10 learning concepts', category: 'learning', icon: 'graduation-cap', xpReward: 100 },
+
   // Features
-  { id: 'used_backtest', title: 'Time Traveler', description: 'Use backtesting for the first time', category: 'features', icon: '⏳', xpReward: 30 },
-  { id: 'ai_5', title: 'AI Curious', description: 'Use AI insights 5 times', category: 'features', icon: '🤖', xpReward: 30 },
-  { id: 'ai_10', title: 'AI Power User', description: 'Use AI insights 10 times', category: 'features', icon: '✨', xpReward: 60 },
-  { id: 'watchlist_5', title: 'Watchful Eye', description: 'Add 5 stocks to watchlist', category: 'features', icon: '👁️', xpReward: 20 },
+  { id: 'used_backtest', title: 'Time Traveler', description: 'Use backtesting for the first time', category: 'features', icon: 'timer', xpReward: 30 },
+  { id: 'ai_5', title: 'AI Curious', description: 'Use AI insights 5 times', category: 'features', icon: 'bot', xpReward: 30 },
+  { id: 'ai_10', title: 'AI Power User', description: 'Use AI insights 10 times', category: 'features', icon: 'sparkle', xpReward: 60 },
+  { id: 'watchlist_5', title: 'Watchful Eye', description: 'Add 5 stocks to watchlist', category: 'features', icon: 'eye', xpReward: 20 },
+  { id: 'streak_7', title: 'Weekly Warrior', description: '7-day login streak', category: 'features', icon: 'flame', xpReward: 50 },
+  { id: 'streak_14', title: 'Dedicated Trader', description: '14-day login streak', category: 'features', icon: 'shield', xpReward: 100 },
 ];
 
 export function getAchievementById(id: string): Achievement | undefined {
   return ACHIEVEMENTS.find(a => a.id === id);
 }
 
-// ─── Level Milestones (celebration messages) ───
+// ─── Level Milestones ───
 export function getLevelMilestoneMessage(level: number): string | null {
   const milestones: Record<number, string> = {
     2: 'Trading Journey Started',
@@ -156,4 +217,22 @@ export function getLevelMilestoneMessage(level: number): string | null {
     100: 'LEGEND — Max Level!',
   };
   return milestones[level] || null;
+}
+
+// ─── Preset Avatars ───
+export const PRESET_AVATARS = [
+  { id: 'default', label: 'Default', gradient: 'from-primary/30 to-primary/10' },
+  { id: 'bull', label: 'Bull', gradient: 'from-green-500/30 to-emerald-500/10' },
+  { id: 'bear', label: 'Bear', gradient: 'from-red-500/30 to-rose-500/10' },
+  { id: 'whale', label: 'Whale', gradient: 'from-blue-500/30 to-cyan-500/10' },
+  { id: 'diamond', label: 'Diamond', gradient: 'from-purple-500/30 to-violet-500/10' },
+  { id: 'fire', label: 'Fire', gradient: 'from-orange-500/30 to-amber-500/10' },
+  { id: 'star', label: 'Star', gradient: 'from-yellow-500/30 to-amber-500/10' },
+  { id: 'shield', label: 'Shield', gradient: 'from-teal-500/30 to-cyan-500/10' },
+] as const;
+
+export type PresetAvatarId = typeof PRESET_AVATARS[number]['id'];
+
+export function getAvatarPreset(id: string) {
+  return PRESET_AVATARS.find(a => a.id === id) || PRESET_AVATARS[0];
 }
