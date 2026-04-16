@@ -38,7 +38,7 @@ export default function Positions() {
             const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
             const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
             return (
-              <div key={pos.id} className="rounded-2xl bg-card/40 p-4 active:bg-card/60 transition-colors duration-150">
+              <div key={pos.id} className="glass-surface rounded-2xl p-4 card-interactive active:bg-card/50">
                 {/* Top: Symbol + P&L */}
                 <div className="flex items-start justify-between">
                   <div>
