@@ -38,7 +38,7 @@ export default function ChartsPage() {
   );
 
   return (
-    <div className="flex flex-col h-[100dvh] overflow-hidden bg-background pb-[60px]" style={{ overscrollBehavior: 'contain', paddingTop: 'max(env(safe-area-inset-top), 0px)' }}>
+    <div className="flex flex-col h-[100dvh] overflow-hidden bg-background pb-[72px]" style={{ overscrollBehavior: 'contain', paddingTop: 'max(env(safe-area-inset-top), 0px)' }}>
       {/* SYMBOL HEADER */}
       <div className="h-12 flex-shrink-0 flex items-center justify-between glass-card-strong border-0 border-b border-border/20 px-3 z-20">
         <div className="relative flex items-center h-full">
