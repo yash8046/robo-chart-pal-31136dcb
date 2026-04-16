@@ -565,19 +565,21 @@ export default function BacktestPage() {
   const runCustomTest = async () => {
     setCustomRunning(true); setCustomError(null); setCustomResult(null);
     try {
-      let candles: OHLCV[];
+      let allCandles: OHLCV[];
       if (strategy.market === 'crypto') {
         const raw = await fetchKlines(customSymbol, customInterval, 1000);
-        candles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
+        allCandles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
         const tf = customInterval === '1h' ? '1H' : customInterval === '4h' ? '4H' : customInterval === '1d' ? '1D' : customInterval === '1w' ? '1W' : '1D';
         const selectedStock = stockOptions.find(stock => stock.symbol === customSymbol);
         const yahooSymbol = selectedStock?.yahoo_symbol || customSymbol;
         const data = await fetchYahooFinanceData(yahooSymbol, tf, true, undefined, true, true);
-        candles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
+        allCandles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       }
+      const candles = filterCandlesByRange(allCandles, customDateRange);
       setCustomCandleCount(candles.length); setCustomDataTimestamp(Date.now());
-      if (candles.length < 80) { setCustomError(`Only ${candles.length} candles. Need ≥80.`); setCustomRunning(false); return; }
+      setCustomPeriodLabel(formatBacktestPeriod(candles));
+      if (candles.length < 80) { setCustomError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); setCustomRunning(false); return; }
       const stratResult = runCustomStrategy(candles, strategy);
       setCustomResult(stratResult);
       if (isMobile) setSidebarOpen(false);
