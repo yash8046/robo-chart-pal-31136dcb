@@ -15,14 +15,16 @@ import {
   DEFAULT_INDICATOR_PARAMS, STRATEGY_TEMPLATES,
   runCustomStrategy, exportTradesCSV,
 } from '@/lib/strategyEngine';
+import { type DateRangePreset, DATE_RANGE_OPTIONS, filterCandlesByRange, formatBacktestPeriod } from '@/lib/backtestDateRange';
 import {
   BarChart3, TrendingUp, TrendingDown, AlertTriangle, Play, Settings,
   ChevronDown, ChevronRight, Info, X, Plus, Save, Trash2,
   Maximize2, Minimize2, Download, Layers, Target, Film, RefreshCw, Wifi,
-  Shield, Zap, Activity,
+  Shield, Zap, Activity, Calendar, HelpCircle,
 } from 'lucide-react';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { AppSelect, type AppSelectOption } from '@/components/ui/app-select';
+import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 import { Capacitor } from '@capacitor/core';
 import { useIsMobile } from '@/hooks/use-mobile';
 
@@ -414,6 +416,8 @@ export default function BacktestPage() {
   const [fullscreenChart, setFullscreenChart] = useState(false);
   const [presetDataTimestamp, setPresetDataTimestamp] = useState<number | null>(null);
   const [presetCandleCount, setPresetCandleCount] = useState(0);
+  const [presetDateRange, setPresetDateRange] = useState<DateRangePreset>('3m');
+  const [presetPeriodLabel, setPresetPeriodLabel] = useState('');
   const [presetConfig, setPresetConfig] = useState<BacktestConfig>({
     initialCapital: 100000,
     maxRiskPerTrade: 0.02,
@@ -439,6 +443,8 @@ export default function BacktestPage() {
   const [fullscreenCustomChart, setFullscreenCustomChart] = useState<'equity' | 'drawdown' | null>(null);
   const [customDataTimestamp, setCustomDataTimestamp] = useState<number | null>(null);
   const [customCandleCount, setCustomCandleCount] = useState(0);
+  const [customDateRange, setCustomDateRange] = useState<DateRangePreset>('3m');
+  const [customPeriodLabel, setCustomPeriodLabel] = useState('');
   const [savedStrategies, setSavedStrategies] = useState<StrategyDefinition[]>(() => {
     try { return JSON.parse(localStorage.getItem('saved_strategies') || '[]'); } catch { return []; }
   });
@@ -498,19 +504,21 @@ export default function BacktestPage() {
   const runPresetTest = async () => {
     setPresetRunning(true); setPresetError(null); setPresetResult(null);
     try {
-      let candles: OHLCV[];
+      let allCandles: OHLCV[];
       if (assetType === 'crypto') {
         const raw = await fetchKlines(presetSymbol, presetInterval, 1000);
-        candles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
+        allCandles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
         const tf = presetInterval === '1h' ? '1H' : presetInterval === '4h' ? '4H' : presetInterval === '1d' ? '1D' : presetInterval === '1w' ? '1W' : '1D';
         const selectedStock = stockOptions.find(stock => stock.symbol === presetSymbol);
         const yahooSymbol = selectedStock?.yahoo_symbol || presetSymbol;
         const data = await fetchYahooFinanceData(yahooSymbol, tf, true, undefined, true, true);
-        candles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
+        allCandles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       }
+      const candles = filterCandlesByRange(allCandles, presetDateRange);
       setPresetCandleCount(candles.length); setPresetDataTimestamp(Date.now());
-      if (candles.length < 80) { setPresetError(`Only ${candles.length} candles available. Need ≥80. Try a longer interval.`); setPresetRunning(false); return; }
+      setPresetPeriodLabel(formatBacktestPeriod(candles));
+      if (candles.length < 80) { setPresetError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); setPresetRunning(false); return; }
       const backtestResult = runBacktest(candles, presetConfig);
       setPresetResult(backtestResult);
     } catch (e: any) { setPresetError(e.message || 'Backtest failed'); }
@@ -557,19 +565,21 @@ export default function BacktestPage() {
   const runCustomTest = async () => {
     setCustomRunning(true); setCustomError(null); setCustomResult(null);
     try {
-      let candles: OHLCV[];
+      let allCandles: OHLCV[];
       if (strategy.market === 'crypto') {
         const raw = await fetchKlines(customSymbol, customInterval, 1000);
-        candles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
+        allCandles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
         const tf = customInterval === '1h' ? '1H' : customInterval === '4h' ? '4H' : customInterval === '1d' ? '1D' : customInterval === '1w' ? '1W' : '1D';
         const selectedStock = stockOptions.find(stock => stock.symbol === customSymbol);
         const yahooSymbol = selectedStock?.yahoo_symbol || customSymbol;
         const data = await fetchYahooFinanceData(yahooSymbol, tf, true, undefined, true, true);
-        candles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
+        allCandles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       }
+      const candles = filterCandlesByRange(allCandles, customDateRange);
       setCustomCandleCount(candles.length); setCustomDataTimestamp(Date.now());
-      if (candles.length < 80) { setCustomError(`Only ${candles.length} candles. Need ≥80.`); setCustomRunning(false); return; }
+      setCustomPeriodLabel(formatBacktestPeriod(candles));
+      if (candles.length < 80) { setCustomError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); setCustomRunning(false); return; }
       const stratResult = runCustomStrategy(candles, strategy);
       setCustomResult(stratResult);
       if (isMobile) setSidebarOpen(false);
@@ -723,9 +733,30 @@ export default function BacktestPage() {
           </div>
 
           <div>
-            <label className="text-[10px] text-muted-foreground/70 block mb-1.5 tracking-wide uppercase font-medium">Timeframe</label>
+            <div className="flex items-center gap-1 mb-1.5">
+              <label className="text-[10px] text-muted-foreground/70 tracking-wide uppercase font-medium">Timeframe</label>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <HelpCircle className="w-3 h-3 text-muted-foreground/40 cursor-help" />
+                  </TooltipTrigger>
+                  <TooltipContent side="top" className="max-w-[200px] text-[10px]">
+                    Timeframe = candle size. Use Date Range below to control the backtest period.
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            </div>
             <AppSelect compact value={customInterval} onChange={setCustomInterval}
               options={strategy.market === 'crypto' ? cryptoIntervalOptions : stockIntervalOptions} />
+          </div>
+
+          <div>
+            <div className="flex items-center gap-1 mb-1.5">
+              <Calendar className="w-3 h-3 text-muted-foreground/50" />
+              <label className="text-[10px] text-muted-foreground/70 tracking-wide uppercase font-medium">Date Range</label>
+            </div>
+            <AppSelect compact value={customDateRange} onChange={v => setCustomDateRange(v as DateRangePreset)}
+              options={DATE_RANGE_OPTIONS} />
           </div>
         </div>
 
@@ -1010,9 +1041,30 @@ export default function BacktestPage() {
               </div>
 
               <div>
-                <label className="text-[10px] text-muted-foreground/70 block mb-1.5 tracking-wide uppercase font-medium">Interval</label>
+                <div className="flex items-center gap-1 mb-1.5">
+                  <label className="text-[10px] text-muted-foreground/70 tracking-wide uppercase font-medium">Interval</label>
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <HelpCircle className="w-3 h-3 text-muted-foreground/40 cursor-help" />
+                      </TooltipTrigger>
+                      <TooltipContent side="top" className="max-w-[200px] text-[10px]">
+                        Interval = candle size (e.g. 1D = each candle is 1 day). Use "Date Range" to control the backtest period.
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </div>
                 <AppSelect value={presetInterval} onChange={setPresetInterval}
                   options={assetType === 'crypto' ? cryptoIntervalOptions : stockIntervalOptions} />
+              </div>
+
+              <div>
+                <div className="flex items-center gap-1 mb-1.5">
+                  <Calendar className="w-3 h-3 text-muted-foreground/50" />
+                  <label className="text-[10px] text-muted-foreground/70 tracking-wide uppercase font-medium">Date Range</label>
+                </div>
+                <AppSelect value={presetDateRange} onChange={v => setPresetDateRange(v as DateRangePreset)}
+                  options={DATE_RANGE_OPTIONS} />
               </div>
 
               <button onClick={() => gatePresetBacktest(runPresetTest)} disabled={presetRunning}
@@ -1058,13 +1110,18 @@ export default function BacktestPage() {
             </div>
           </div>
 
-          {/* Data freshness */}
+          {/* Backtest period & data freshness */}
           {presetDataTimestamp && (
-            <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl glass-card">
+            <div className="flex flex-wrap items-center gap-2.5 px-4 py-2.5 rounded-2xl glass-card">
               <div className="w-2 h-2 rounded-full bg-gain animate-pulse" />
               <span className="text-[10px] text-muted-foreground font-mono">
-                Live • {presetCandleCount} candles • {new Date(presetDataTimestamp).toLocaleTimeString()}
+                {presetCandleCount} candles • {new Date(presetDataTimestamp).toLocaleTimeString()}
               </span>
+              {presetPeriodLabel && (
+                <span className="text-[10px] font-semibold text-foreground/80 px-2 py-0.5 rounded-lg bg-primary/5 border border-primary/10">
+                  📅 {presetPeriodLabel}
+                </span>
+              )}
               <button onClick={() => gatePresetBacktest(runPresetTest)} disabled={presetRunning}
                 className="ml-auto flex items-center gap-1.5 text-[10px] text-primary hover:text-primary/80 disabled:opacity-50 font-medium">
                 <RefreshCw className={`w-3 h-3 ${presetRunning ? 'animate-spin' : ''}`} /> Refresh
@@ -1217,11 +1274,16 @@ export default function BacktestPage() {
             {customResult ? (
               <div className="p-3 space-y-3 animate-fade-in">
                 {customDataTimestamp && (
-                  <div className="flex items-center gap-2.5 px-3 py-2 rounded-2xl glass-card">
+                  <div className="flex flex-wrap items-center gap-2.5 px-3 py-2 rounded-2xl glass-card">
                     <div className="w-2 h-2 rounded-full bg-gain animate-pulse" />
                     <span className="text-[10px] text-muted-foreground font-mono">
-                      Live • {customCandleCount} candles • {new Date(customDataTimestamp).toLocaleTimeString()}
+                      {customCandleCount} candles • {new Date(customDataTimestamp).toLocaleTimeString()}
                     </span>
+                    {customPeriodLabel && (
+                      <span className="text-[10px] font-semibold text-foreground/80 px-2 py-0.5 rounded-lg bg-primary/5 border border-primary/10">
+                        📅 {customPeriodLabel}
+                      </span>
+                    )}
                     <button onClick={() => gateCustomBacktest(runCustomTest)} disabled={customRunning}
                       className="ml-auto flex items-center gap-1.5 text-[10px] text-primary hover:text-primary/80 disabled:opacity-50 font-medium">
                       <RefreshCw className={`w-3 h-3 ${customRunning ? 'animate-spin' : ''}`} /> Refresh

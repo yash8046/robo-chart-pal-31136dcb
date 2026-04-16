@@ -15,15 +15,17 @@ import {
   DEFAULT_INDICATOR_PARAMS, STRATEGY_TEMPLATES,
   runCustomStrategy, exportTradesCSV,
 } from '@/lib/strategyEngine';
+import { type DateRangePreset, DATE_RANGE_OPTIONS, filterCandlesByRange, formatBacktestPeriod } from '@/lib/backtestDateRange';
 import {
   Play, Settings, Plus, Trash2, Maximize2, Minimize2,
   Download, ChevronDown, ChevronRight, Save, Layers, Target,
   TrendingUp, TrendingDown, BarChart3, AlertTriangle, Film, Shield,
-  RefreshCw,
+  RefreshCw, Calendar, HelpCircle,
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { AppSelect, type AppSelectOption } from '@/components/ui/app-select';
+import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 
 // ============ Sub-Components ============
 
@@ -178,6 +180,8 @@ export default function StrategyBuilderPage() {
   const [symbol, setSymbol] = useState('NIFTY 50');
   const [interval, setInterval_] = useState('1d');
   const [stockOptions, setStockOptions] = useState<{ symbol: string; name: string; yahoo_symbol: string }[]>([]);
+  const [dateRange, setDateRange] = useState<DateRangePreset>('3m');
+  const [periodLabel, setPeriodLabel] = useState('');
 
   const [addIndicatorOpen, setAddIndicatorOpen] = useState(false);
   const [newIndType, setNewIndType] = useState<IndicatorType>('EMA');
@@ -243,18 +247,20 @@ export default function StrategyBuilderPage() {
   const runTest = async () => {
     setRunning(true); setError(null); setResult(null);
     try {
-      let candles: OHLCV[];
+      let allCandles: OHLCV[];
       if (strategy.market === 'crypto') {
         const raw = await fetchKlines(symbol, interval, 1000);
-        candles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
+        allCandles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
         const tf = interval === '1h' ? '1H' : interval === '4h' ? '4H' : interval === '1d' ? '1D' : interval === '1w' ? '1W' : '1D';
         const selectedStock = stockOptions.find(stock => stock.symbol === symbol);
         const yahooSymbol = selectedStock?.yahoo_symbol || symbol;
         const data = await fetchYahooFinanceData(yahooSymbol, tf, true, undefined, true, true);
-        candles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
+        allCandles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       }
-      if (candles.length < 80) { setError(`Only ${candles.length} candles. Need ≥80.`); setRunning(false); return; }
+      const candles = filterCandlesByRange(allCandles, dateRange);
+      setPeriodLabel(formatBacktestPeriod(candles));
+      if (candles.length < 80) { setError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); setRunning(false); return; }
       const stratResult = runCustomStrategy(candles, strategy);
       setResult(stratResult);
       if (isMobile) setSidebarOpen(false);
@@ -375,9 +381,30 @@ export default function StrategyBuilderPage() {
           </div>
 
           <div>
-            <label className="text-[10px] text-muted-foreground/70 block mb-1.5 tracking-wide uppercase font-medium">Timeframe</label>
+            <div className="flex items-center gap-1 mb-1.5">
+              <label className="text-[10px] text-muted-foreground/70 tracking-wide uppercase font-medium">Timeframe</label>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <HelpCircle className="w-3 h-3 text-muted-foreground/40 cursor-help" />
+                  </TooltipTrigger>
+                  <TooltipContent side="top" className="max-w-[200px] text-[10px]">
+                    Timeframe = candle size. Use Date Range below to control the backtest period.
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            </div>
             <AppSelect compact value={interval} onChange={setInterval_}
               options={strategy.market === 'crypto' ? cryptoIntervalOptions : stockIntervalOptions} />
+          </div>
+
+          <div>
+            <div className="flex items-center gap-1 mb-1.5">
+              <Calendar className="w-3 h-3 text-muted-foreground/50" />
+              <label className="text-[10px] text-muted-foreground/70 tracking-wide uppercase font-medium">Date Range</label>
+            </div>
+            <AppSelect compact value={dateRange} onChange={v => setDateRange(v as DateRangePreset)}
+              options={DATE_RANGE_OPTIONS} />
           </div>
         </div>
 
@@ -573,6 +600,15 @@ export default function StrategyBuilderPage() {
 
           {result ? (
             <div className="p-3 space-y-3 animate-fade-in">
+              {periodLabel && (
+                <div className="flex items-center gap-2.5 px-3 py-2 rounded-2xl glass-card">
+                  <div className="w-2 h-2 rounded-full bg-gain animate-pulse" />
+                  <span className="text-[10px] font-semibold text-foreground/80 px-2 py-0.5 rounded-lg bg-primary/5 border border-primary/10">
+                    📅 {periodLabel}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground font-mono">{result.totalTrades} trades</span>
+                </div>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <GlassMetricCard label="Return" value={`${result.totalReturnPct >= 0 ? '+' : ''}${result.totalReturnPct.toFixed(2)}%`}
                   sub={`₹${result.totalReturn.toFixed(0)}`} positive={result.totalReturn >= 0} />
