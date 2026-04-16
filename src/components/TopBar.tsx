@@ -27,10 +27,10 @@ export default function TopBar() {
   const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
 
   return (
-    <header className="flex items-center justify-between px-3 sm:px-5 py-2 sm:py-2.5 bg-background/80 backdrop-blur-xl border-b border-border/20 relative pt-[max(0.5rem,env(safe-area-inset-top))]">
+    <header className="flex items-center justify-between px-3 sm:px-5 py-2 sm:py-2.5 glass-card-strong border-0 border-b border-border/15 relative pt-[max(0.5rem,env(safe-area-inset-top))]">
       <div className="flex items-center gap-2 sm:gap-3">
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <div className="p-1 sm:p-1.5 rounded-lg bg-primary/10">
+          <div className="p-1 sm:p-1.5 rounded-lg bg-primary/10 shadow-[0_0_12px_hsl(172_66%_50%/0.15)]">
             <Zap className="w-4 sm:w-5 h-4 sm:h-5 text-primary" />
           </div>
           <span className="text-base sm:text-lg font-bold text-foreground tracking-tight">AlgoInsight</span>
@@ -41,17 +41,17 @@ export default function TopBar() {
             <nav className="flex items-center gap-0.5 ml-2">
               {mainNavLinks.map(link => (
                 <Link key={link.to} to={link.to}
-                  className={`text-xs px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
+                  className={`text-xs px-3 py-1.5 rounded-lg transition-all duration-200 flex items-center gap-1.5 ${
                     location.pathname === link.to
-                      ? 'bg-primary/10 text-primary font-semibold'
-                      : 'text-muted-foreground/70 hover:text-foreground hover:bg-card/50'
+                      ? 'bg-primary/10 text-primary font-semibold shadow-[0_0_8px_hsl(172_66%_50%/0.1)]'
+                      : 'text-muted-foreground/60 hover:text-foreground hover:bg-accent/30'
                   }`}>
                   {link.icon && <link.icon className="w-3 h-3" />}
                   {link.label}
                 </Link>
               ))}
             </nav>
-            <span className="text-[9px] px-2 py-0.5 rounded-full bg-warning/8 text-warning/70 font-medium">
+            <span className="text-[9px] px-2 py-0.5 rounded-full bg-warning/8 text-warning/70 font-semibold">
               SIM
             </span>
           </>
@@ -61,16 +61,16 @@ export default function TopBar() {
       <div className="flex items-center gap-2 sm:gap-2.5">
         {!isMobile && (
           <div className="flex items-center gap-1.5 text-[10px] text-gain/70">
-            <span className="w-1.5 h-1.5 rounded-full bg-gain animate-pulse" />
+            <span className="w-1.5 h-1.5 rounded-full bg-gain animate-pulse shadow-[0_0_6px_hsl(142_71%_45%/0.4)]" />
             <span className="font-mono">Live</span>
           </div>
         )}
 
         {/* Credit pill */}
-        <Link to="/credits" className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full transition-all ${
+        <Link to="/credits" className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full transition-all duration-200 ${
           isLowCredits
-            ? 'bg-warning/10 text-warning'
-            : 'bg-primary/10 text-primary hover:bg-primary/15'
+            ? 'bg-warning/10 text-warning shadow-[0_0_8px_hsl(38_92%_50%/0.15)]'
+            : 'bg-primary/10 text-primary hover:bg-primary/15 hover:shadow-[0_0_8px_hsl(172_66%_50%/0.1)]'
         }`}>
           {isLowCredits && (
             <span className="w-1.5 h-1.5 rounded-full bg-warning animate-pulse" />
@@ -84,15 +84,15 @@ export default function TopBar() {
         {/* Profile menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="relative flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 hover:bg-primary/15 transition-all outline-none ring-0 focus:ring-2 focus:ring-primary/20">
+            <button className="relative flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 hover:bg-primary/15 transition-all duration-200 outline-none ring-0 focus:ring-2 focus:ring-primary/20">
               <span className="text-xs font-bold text-primary">{userInitial}</span>
-              <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-gain border-2 border-background" />
+              <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-gain border-2 border-background shadow-[0_0_4px_hsl(142_71%_45%/0.4)]" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="end"
             sideOffset={8}
-            className="w-[280px] sm:w-[300px] p-0 rounded-2xl border border-border/30 bg-card/95 backdrop-blur-2xl shadow-2xl shadow-black/40 overflow-hidden"
+            className="w-[280px] sm:w-[300px] p-0 rounded-2xl border border-border/20 glass-card-strong shadow-2xl shadow-black/50 overflow-hidden"
           >
             {/* Profile header */}
             <div className="relative px-5 pt-5 pb-4 bg-gradient-to-br from-primary/8 via-transparent to-transparent">
@@ -104,7 +104,7 @@ export default function TopBar() {
                   <p className="text-sm font-semibold text-foreground truncate">
                     {user?.email?.split('@')[0] || 'User'}
                   </p>
-                  <p className="text-[11px] text-muted-foreground/60 truncate">{user?.email}</p>
+                  <p className="text-[11px] text-muted-foreground/50 truncate">{user?.email}</p>
                 </div>
               </div>
             </div>
@@ -148,7 +148,7 @@ export default function TopBar() {
 
             {/* Logout */}
             <div className="px-3 pb-3 pt-1">
-              <div className="border-t border-border/20 pt-2">
+              <div className="border-t border-border/15 pt-2">
                 <button
                   onClick={signOut}
                   className="flex items-center gap-3 w-full px-3.5 py-2.5 rounded-xl text-loss/70 hover:text-loss hover:bg-loss/8 transition-all duration-200 active:scale-[0.98]"
@@ -175,7 +175,7 @@ function ProfileMenuItem({
   return (
     <Link
       to={to}
-      className="group flex items-center gap-3 w-full px-3.5 py-2.5 rounded-xl hover:bg-card/60 transition-all duration-200 active:scale-[0.98]"
+      className="group flex items-center gap-3 w-full px-3.5 py-2.5 rounded-xl hover:bg-accent/30 transition-all duration-200 active:scale-[0.98]"
     >
       <div className={`p-1.5 rounded-lg ${iconBg}`}>
         <Icon className={`w-4 h-4 ${iconColor}`} />
