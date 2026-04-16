@@ -1,10 +1,11 @@
 project_id = "wfqgedgfwyfnqporblww"
 
-[functions.yahoo-finance]
-verify_jwt = false
-
-[functions.ai-analysis]
-verify_jwt = false
-
-[functions.process-email-queue]
-verify_jwt = true
+[functions]
+  [functions.ai-analysis]
+    verify_jwt = false
+  [functions.auth-email-hook]
+    verify_jwt = false
+  [functions.process-email-queue]
+    verify_jwt = true
+  [functions.yahoo-finance]
+    verify_jwt = false
