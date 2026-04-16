@@ -134,7 +134,7 @@ const Index = () => {
   return (
     <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
       {/* Sticky Header: Search + Profile */}
-      <div className="flex-shrink-0 sticky top-0 z-30 bg-background/80 backdrop-blur-xl border-b border-border/10 pt-[max(0.5rem,env(safe-area-inset-top))]">
+      <div className="flex-shrink-0 sticky top-0 z-30 glass-card-strong border-0 border-b border-border/10 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="px-4 pb-2 pt-1">
           {/* Top row: Logo + Credits + Profile */}
           <div className="flex items-center justify-between mb-2.5">
@@ -159,8 +159,8 @@ const Index = () => {
 
           {/* Search Bar */}
           <div className="relative">
-            <div className={`flex items-center gap-2.5 bg-card/60 rounded-2xl px-4 py-3 transition-all border ${
-              searchFocused ? 'border-primary/30 bg-card/80' : 'border-transparent'
+            <div className={`flex items-center gap-2.5 glass-surface rounded-2xl px-4 py-3 transition-all ${
+              searchFocused ? 'border-primary/30 bg-card/60 shadow-[0_0_12px_hsl(172_66%_50%/0.08)]' : ''
             }`}>
               <Search className="w-4 h-4 text-muted-foreground/40 flex-shrink-0" />
               <input
@@ -181,7 +181,7 @@ const Index = () => {
 
             {/* Search results dropdown */}
             {searchFocused && searchQuery && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-card/95 backdrop-blur-xl rounded-2xl border border-border/20 shadow-2xl shadow-black/40 z-50 max-h-[300px] overflow-y-auto">
+              <div className="absolute top-full left-0 right-0 mt-1 glass-card-strong rounded-2xl shadow-2xl shadow-black/40 z-50 max-h-[300px] overflow-y-auto">
                 {filteredWatchlist.length > 0 ? (
                   filteredWatchlist.slice(0, 8).map(item => (
                     <button
@@ -288,10 +288,10 @@ function ExploreTab() {
           </div>
           <div className="space-y-2">
             {topWatchlist.map(item => (
-              <button
+                <button
                 key={item.symbol}
                 onClick={() => navigate(`/stock/${item.symbol}`)}
-                className="w-full flex items-center gap-3 p-3.5 rounded-2xl bg-card/40 hover:bg-card/60 active:scale-[0.98] transition-all duration-150"
+                className="w-full flex items-center gap-3 p-3.5 rounded-2xl glass-surface card-interactive hover:bg-card/50"
               >
                 {/* Logo */}
                 <StockLogo symbol={item.symbol} name={item.name} size="md" />
