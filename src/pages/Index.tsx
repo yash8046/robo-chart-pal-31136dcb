@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { Search, Zap, Star, Briefcase, Compass, ChevronRight, ArrowUpRight, ArrowDownRight, X } from 'lucide-react';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -18,8 +18,8 @@ import TopPerformers from '@/components/TopPerformers';
 import GuidedTour from '@/components/GuidedTour';
 import TopBar from '@/components/TopBar';
 import TradingChart from '@/components/TradingChart';
-import { Link } from 'react-router-dom';
 import StockLogo from '@/components/StockLogo';
+import ProfileSidebar from '@/components/ProfileSidebar';
 
 const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
@@ -37,7 +37,9 @@ function useIsLandscape() {
     const check = () => setLandscape(window.innerWidth > window.innerHeight);
     window.addEventListener('resize', check);
     window.addEventListener('orientationchange', () => setTimeout(check, 200));
-    return () => { window.removeEventListener('resize', check); };
+    return () => {
+      window.removeEventListener('resize', check);
+    };
   }, []);
   return landscape;
 }
@@ -52,6 +54,7 @@ const Index = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('explore');
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const isLowCredits = credits !== null && credits <= 4;
 
   useEffect(() => {
@@ -82,7 +85,6 @@ const Index = () => {
 
   const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
 
-  // Desktop layout
   if (!isMobile) {
     return (
       <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
@@ -113,7 +115,6 @@ const Index = () => {
     );
   }
 
-  // Mobile landscape
   if (isLandscape) {
     return (
       <div className="flex flex-col h-[100dvh] overflow-hidden safe-area-top bg-background">
@@ -129,10 +130,8 @@ const Index = () => {
     );
   }
 
-  // ─── MOBILE PORTRAIT ───
   return (
     <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
-      {/* Sticky Header */}
       <div className="flex-shrink-0 sticky top-0 z-30 glass-card-strong border-0 border-b border-border/10 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="px-4 pb-2 pt-1">
           <div className="flex items-center justify-between mb-2.5">
@@ -149,13 +148,16 @@ const Index = () => {
                 <Zap className="w-3 h-3" />
                 <span className="text-[11px] font-mono font-bold">{credits === null ? '…' : credits}</span>
               </Link>
-              <Link to="/profile" className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 active:scale-95 transition-transform"
+              >
                 <span className="text-xs font-bold text-primary">{userInitial}</span>
-              </Link>
+              </button>
             </div>
           </div>
 
-          {/* Search Bar */}
           <div className="relative">
             <div className={`flex items-center gap-2.5 glass-surface rounded-2xl px-4 py-3 transition-all ${
               searchFocused ? 'border-primary/30 bg-card/60 shadow-[0_0_12px_hsl(172_66%_50%/0.08)]' : ''
@@ -212,7 +214,6 @@ const Index = () => {
             )}
           </div>
 
-          {/* Tab Pills */}
           <div className="flex items-center gap-1.5 mt-2.5 pb-0.5 overflow-x-auto scrollbar-thin">
             {TABS.map(tab => {
               const isActive = activeTab === tab.key;
@@ -236,7 +237,6 @@ const Index = () => {
         </div>
       </div>
 
-      {/* Content */}
       <PullToRefresh onRefresh={handleRefresh} className="flex-1">
         <div className="px-4 pt-4 pb-36 space-y-5">
           {activeTab === 'explore' && <ExploreTab />}
@@ -253,11 +253,11 @@ const Index = () => {
       </PullToRefresh>
 
       <GuidedTour />
+      <ProfileSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
     </div>
   );
 };
 
-/* ─── EXPLORE TAB ─── */
 function ExploreTab() {
   const navigate = useNavigate();
   const { watchlist } = useTradingStore();
