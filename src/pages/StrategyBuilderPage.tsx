@@ -600,6 +600,15 @@ export default function StrategyBuilderPage() {
 
           {result ? (
             <div className="p-3 space-y-3 animate-fade-in">
+              {periodLabel && (
+                <div className="flex items-center gap-2.5 px-3 py-2 rounded-2xl glass-card">
+                  <div className="w-2 h-2 rounded-full bg-gain animate-pulse" />
+                  <span className="text-[10px] font-semibold text-foreground/80 px-2 py-0.5 rounded-lg bg-primary/5 border border-primary/10">
+                    📅 {periodLabel}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground font-mono">{result.totalTrades} trades</span>
+                </div>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <GlassMetricCard label="Return" value={`${result.totalReturnPct >= 0 ? '+' : ''}${result.totalReturnPct.toFixed(2)}%`}
                   sub={`₹${result.totalReturn.toFixed(0)}`} positive={result.totalReturn >= 0} />
