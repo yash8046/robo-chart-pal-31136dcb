@@ -1,6 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useGamification, type CelebrationEvent, type GamificationState, type XPGainEvent } from '@/hooks/useGamification';
-import { useAchievementMigration } from '@/hooks/useAchievementMigration';
 import CelebrationModal from '@/components/CelebrationModal';
 import XPFloatingToast from '@/components/XPFloatingToast';
 import type { XPAction } from '@/lib/gamificationEngine';
@@ -25,9 +24,6 @@ const GamificationContext = createContext<GamificationContextType | null>(null);
 
 export function GamificationProvider({ children }: { children: ReactNode }) {
   const gamification = useGamification();
-
-  // Run migration for older users (recalculate achievements)
-  useAchievementMigration();
 
   return (
     <GamificationContext.Provider value={gamification}>
