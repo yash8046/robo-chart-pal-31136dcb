@@ -1,6 +1,7 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import { TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, FlaskConical } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
+import AnimatedNumber from '@/components/AnimatedNumber';
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -36,9 +37,11 @@ export default function PortfolioSummary() {
       <div className="px-1">
         <p className="text-[10px] text-muted-foreground/50 font-medium uppercase tracking-wider mb-0.5">Portfolio</p>
         <div className="flex items-baseline gap-2">
-          <span className={`font-mono text-xl font-bold tracking-tight ${totalValue >= initialBalance ? 'text-foreground' : 'text-loss'}`}>
-            {formatCompact(totalValue)}
-          </span>
+          <AnimatedNumber
+            value={totalValue}
+            format={formatCompact}
+            className={`font-mono text-xl font-bold tracking-tight ${totalValue >= initialBalance ? 'text-foreground' : 'text-loss'}`}
+          />
           <span className={`flex items-center gap-0.5 text-[11px] font-mono font-semibold ${returnPercent >= 0 ? 'text-gain' : 'text-loss'}`}>
             {returnPercent >= 0 ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
             {returnPercent >= 0 ? '+' : ''}{returnPercent.toFixed(2)}%
@@ -50,15 +53,19 @@ export default function PortfolioSummary() {
       <div className="grid grid-cols-2 gap-2">
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
           <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">P&L</p>
-          <p className={`font-mono text-sm font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-            {totalPnl >= 0 ? '+' : ''}{formatCompact(Math.abs(totalPnl))}
-          </p>
+          <AnimatedNumber
+            value={totalPnl}
+            format={v => `${v >= 0 ? '+' : ''}${formatCompact(Math.abs(v))}`}
+            className={`font-mono text-sm font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}
+          />
         </div>
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
           <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Cash</p>
-          <p className="font-mono text-sm font-bold text-foreground/80">
-            {formatCompact(balance)}
-          </p>
+          <AnimatedNumber
+            value={balance}
+            format={formatCompact}
+            className="font-mono text-sm font-bold text-foreground/80"
+          />
         </div>
       </div>
     </div>
