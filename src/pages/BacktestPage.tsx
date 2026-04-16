@@ -504,19 +504,21 @@ export default function BacktestPage() {
   const runPresetTest = async () => {
     setPresetRunning(true); setPresetError(null); setPresetResult(null);
     try {
-      let candles: OHLCV[];
+      let allCandles: OHLCV[];
       if (assetType === 'crypto') {
         const raw = await fetchKlines(presetSymbol, presetInterval, 1000);
-        candles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
+        allCandles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
         const tf = presetInterval === '1h' ? '1H' : presetInterval === '4h' ? '4H' : presetInterval === '1d' ? '1D' : presetInterval === '1w' ? '1W' : '1D';
         const selectedStock = stockOptions.find(stock => stock.symbol === presetSymbol);
         const yahooSymbol = selectedStock?.yahoo_symbol || presetSymbol;
         const data = await fetchYahooFinanceData(yahooSymbol, tf, true, undefined, true, true);
-        candles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
+        allCandles = data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       }
+      const candles = filterCandlesByRange(allCandles, presetDateRange);
       setPresetCandleCount(candles.length); setPresetDataTimestamp(Date.now());
-      if (candles.length < 80) { setPresetError(`Only ${candles.length} candles available. Need ≥80. Try a longer interval.`); setPresetRunning(false); return; }
+      setPresetPeriodLabel(formatBacktestPeriod(candles));
+      if (candles.length < 80) { setPresetError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); setPresetRunning(false); return; }
       const backtestResult = runBacktest(candles, presetConfig);
       setPresetResult(backtestResult);
     } catch (e: any) { setPresetError(e.message || 'Backtest failed'); }
