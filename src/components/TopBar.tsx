@@ -85,25 +85,3 @@ export default function TopBar() {
     </header>
   );
 }
-
-function ProfileMenuItem({
-  to, icon: Icon, label, sublabel, iconColor, iconBg,
-}: {
-  to: string; icon: React.ElementType; label: string; sublabel: string; iconColor: string; iconBg: string;
-}) {
-  return (
-    <Link
-      to={to}
-      className="group flex items-center gap-3 w-full px-3.5 py-2.5 rounded-xl hover:bg-accent/30 transition-all duration-200 active:scale-[0.98]"
-    >
-      <div className={`p-1.5 rounded-lg ${iconBg}`}>
-        <Icon className={`w-4 h-4 ${iconColor}`} />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-xs font-semibold text-foreground">{label}</p>
-        <p className="text-[10px] text-muted-foreground/40">{sublabel}</p>
-      </div>
-      <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/30 group-hover:text-muted-foreground/50 group-hover:translate-x-0.5 transition-all" />
-    </Link>
-  );
-}
