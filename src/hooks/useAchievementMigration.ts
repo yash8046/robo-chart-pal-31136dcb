@@ -6,11 +6,12 @@ import { useGamificationContext } from '@/contexts/GamificationContext';
 /**
  * Scans historical trade data and unlocks any achievements the user
  * has already earned but weren't tracked (pre-gamification users).
+ * Runs once per session on login.
  */
 export function useAchievementMigration() {
   const { user } = useAuth();
   const { trades, positions } = useTradingStore();
-  const { unlockedAchievements, unlockAchievement } = useGamificationContext();
+  const { unlockedAchievements, unlockAchievement, streak } = useGamificationContext();
   const ranRef = useRef(false);
 
   useEffect(() => {
@@ -48,6 +49,9 @@ export function useAchievementMigration() {
       ['us_first_trade', hasUS],
       ['multi_market', hasUS && hasIndian],
       ['crypto_trader', hasCrypto],
+      // Streak achievements
+      ['streak_7', streak.longestStreak >= 7],
+      ['streak_14', streak.longestStreak >= 14],
     ];
 
     (async () => {
@@ -57,5 +61,5 @@ export function useAchievementMigration() {
         }
       }
     })();
-  }, [user, trades, positions, unlockedAchievements, unlockAchievement]);
+  }, [user, trades, positions, unlockedAchievements, unlockAchievement, streak]);
 }

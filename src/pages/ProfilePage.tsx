@@ -1,36 +1,35 @@
-import { ArrowLeft, Trophy, Zap, Check, Lock, Sparkles } from 'lucide-react';
+import { ArrowLeft, Trophy, Zap, Check, Lock, Flame, Target } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
-import { ACHIEVEMENTS, type AchievementCategory } from '@/lib/gamificationEngine';
-import { useAchievementMigration } from '@/hooks/useAchievementMigration';
-import CelebrationModal from '@/components/CelebrationModal';
-import { useMemo } from 'react';
+import { ACHIEVEMENTS, type AchievementCategory, PRESET_AVATARS, getAvatarPreset } from '@/lib/gamificationEngine';
+import AchievementIcon from '@/components/AchievementIcon';
+import DailyMissionsCard from '@/components/DailyMissionsCard';
+import AvatarPicker from '@/components/AvatarPicker';
+import { useMemo, useState } from 'react';
 
-const CATEGORY_META: Record<AchievementCategory, { label: string; icon: string }> = {
-  trading: { label: 'Trading', icon: '📊' },
-  market: { label: 'Markets', icon: '🌎' },
-  learning: { label: 'Learning', icon: '🧠' },
-  features: { label: 'Features', icon: '⚙️' },
+const CATEGORY_META: Record<AchievementCategory, { label: string; iconName: string }> = {
+  trading: { label: 'Trading', iconName: 'bar-chart-3' },
+  market: { label: 'Markets', iconName: 'globe' },
+  learning: { label: 'Learning', iconName: 'brain' },
+  features: { label: 'Features', iconName: 'settings' },
 };
 
 export default function ProfilePage() {
   const { user } = useAuth();
   const {
     xp, level, tag, progress, xpToNext,
-    unlockedAchievements, celebration, dismissCelebration,
+    unlockedAchievements, streak, missions,
   } = useGamificationContext();
-
-  // Run migration for older users
-  useAchievementMigration();
-
   const { trades } = useTradingStore();
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
 
   const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
   const userInitial = userName.charAt(0).toUpperCase();
+  const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
+  const avatarPreset = getAvatarPreset(avatarPresetId);
 
-  const totalXP = xp;
   const completedCount = unlockedAchievements.length;
   const totalCount = ACHIEVEMENTS.length;
 
@@ -44,35 +43,31 @@ export default function ProfilePage() {
 
   return (
     <div className="flex flex-col h-[100dvh] bg-background">
-      <CelebrationModal event={celebration} onDismiss={dismissCelebration} />
-
-      <div className="flex-1 overflow-y-auto pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]">
+      <div className="flex-1 overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom,0px))]">
         {/* ─── Header ─── */}
         <div className="px-4 pt-3 safe-area-top">
           <div className="flex items-center gap-3 mb-4">
             <Link to="/" className="p-2 -ml-2 rounded-xl hover:bg-muted/20 active:scale-95 transition-transform">
               <ArrowLeft className="w-5 h-5 text-foreground" />
             </Link>
-            <h1 className="text-sm font-semibold text-foreground">Achievements</h1>
+            <h1 className="text-sm font-semibold text-foreground">Profile & Achievements</h1>
           </div>
         </div>
 
         {/* ─── Profile Card ─── */}
-        <div className="mx-4 mb-3 rounded-2xl p-4"
-          style={{
-            background: 'linear-gradient(135deg, rgba(20,30,48,0.9) 0%, rgba(10,15,25,0.95) 100%)',
-            border: '1px solid rgba(255,255,255,0.06)',
-          }}
-        >
+        <div className="mx-4 mb-3 rounded-2xl p-4" style={{
+          background: 'linear-gradient(135deg, rgba(20,30,48,0.9) 0%, rgba(10,15,25,0.95) 100%)',
+          border: '1px solid rgba(255,255,255,0.06)',
+        }}>
           <div className="flex items-center gap-3 mb-3">
-            <div className="relative shrink-0">
-              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary/30 to-primary/10 border border-primary/20 flex items-center justify-center">
+            <button onClick={() => setShowAvatarPicker(true)} className="relative shrink-0 group">
+              <div className={`w-12 h-12 rounded-full bg-gradient-to-br ${avatarPreset.gradient} border border-primary/20 flex items-center justify-center transition-transform group-active:scale-95`}>
                 <span className="text-lg font-bold text-primary">{userInitial}</span>
               </div>
               <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-primary flex items-center justify-center border-2 border-background">
                 <span className="text-[8px] font-extrabold text-primary-foreground">{level}</span>
               </div>
-            </div>
+            </button>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-foreground truncate">{userName}</p>
               <div className="flex items-center gap-1.5 mt-0.5">
@@ -81,13 +76,22 @@ export default function ProfilePage() {
                 <span className="text-[9px] text-muted-foreground/60 font-medium">{tag}</span>
               </div>
             </div>
+
+            {/* Streak badge */}
+            {streak.currentStreak > 0 && (
+              <div className="flex items-center gap-1 px-2 py-1 rounded-lg" style={{
+                background: 'linear-gradient(135deg, rgba(251,146,60,0.15), rgba(251,146,60,0.05))',
+                border: '1px solid rgba(251,146,60,0.2)',
+              }}>
+                <Flame className="w-3.5 h-3.5 text-orange-400" fill="currentColor" />
+                <span className="text-[10px] font-bold text-orange-400">{streak.currentStreak}</span>
+              </div>
+            )}
           </div>
 
           {/* XP Bar */}
           <div className="space-y-1">
-            <div className="relative h-2.5 rounded-full overflow-hidden"
-              style={{ background: 'rgba(255,255,255,0.06)' }}
-            >
+            <div className="relative h-2.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
               <div
                 className="absolute inset-y-0 left-0 rounded-full transition-all duration-1000 ease-out"
                 style={{
@@ -107,31 +111,35 @@ export default function ProfilePage() {
         </div>
 
         {/* ─── Summary Pills ─── */}
-        <div className="flex gap-2 mx-4 mb-5">
+        <div className="flex gap-2 mx-4 mb-4">
           <SummaryPill icon={<Trophy className="w-3 h-3 text-primary" />} label="Completed" value={`${completedCount}/${totalCount}`} />
-          <SummaryPill icon={<Zap className="w-3 h-3 text-warning" />} label="Total XP" value={totalXP.toLocaleString()} />
-          <SummaryPill icon={<Sparkles className="w-3 h-3 text-gain" />} label="Trades" value={trades.length.toString()} />
+          <SummaryPill icon={<Zap className="w-3 h-3 text-yellow-400" />} label="Total XP" value={xp.toLocaleString()} />
+          <SummaryPill icon={<Flame className="w-3 h-3 text-orange-400" />} label="Streak" value={`${streak.currentStreak}d`} />
         </div>
 
+        {/* ─── Daily Missions ─── */}
+        <DailyMissionsCard missions={missions} />
+
         {/* ─── Achievement Categories ─── */}
-        <div className="px-4 space-y-5">
-          {categories.map(({ cat, label, icon, items }) => (
+        <div className="px-4 space-y-5 mt-4">
+          {categories.map(({ cat, label, iconName, items }) => (
             <div key={cat}>
-              <p className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-widest mb-2.5">
-                {icon} {label}
-              </p>
+              <div className="flex items-center gap-1.5 mb-2.5">
+                <AchievementIcon name={iconName} className="w-3.5 h-3.5 text-muted-foreground/60" />
+                <p className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-widest">{label}</p>
+              </div>
               <div className="space-y-2">
                 {items.map(ach => {
                   const unlocked = unlockedAchievements.includes(ach.id);
-                  return (
-                    <AchievementCard key={ach.id} achievement={ach} unlocked={unlocked} />
-                  );
+                  return <AchievementCard key={ach.id} achievement={ach} unlocked={unlocked} />;
                 })}
               </div>
             </div>
           ))}
         </div>
       </div>
+
+      {showAvatarPicker && <AvatarPicker onClose={() => setShowAvatarPicker(false)} />}
     </div>
   );
 }
@@ -139,12 +147,10 @@ export default function ProfilePage() {
 /* ─── Summary Pill ─── */
 function SummaryPill({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <div className="flex-1 rounded-xl py-2 px-2.5 text-center"
-      style={{
-        background: 'rgba(255,255,255,0.03)',
-        border: '1px solid rgba(255,255,255,0.05)',
-      }}
-    >
+    <div className="flex-1 rounded-xl py-2 px-2.5 text-center" style={{
+      background: 'rgba(255,255,255,0.03)',
+      border: '1px solid rgba(255,255,255,0.05)',
+    }}>
       <div className="flex items-center justify-center gap-1 mb-0.5">{icon}</div>
       <p className="text-[11px] font-extrabold text-foreground font-mono">{value}</p>
       <p className="text-[8px] text-muted-foreground/40 uppercase tracking-wider">{label}</p>
@@ -157,27 +163,30 @@ function AchievementCard({ achievement, unlocked }: { achievement: typeof ACHIEV
   return (
     <div
       className={`relative flex items-center gap-3 rounded-xl p-3 transition-all duration-200 active:scale-[0.98] ${
-        unlocked ? 'achievement-unlocked' : 'opacity-50'
+        unlocked ? '' : 'opacity-45'
       }`}
       style={{
         background: unlocked
           ? 'linear-gradient(135deg, rgba(20,35,50,0.8) 0%, rgba(15,25,40,0.9) 100%)'
           : 'rgba(255,255,255,0.02)',
         border: unlocked
-          ? '1px solid rgba(56, 189, 148, 0.15)'
+          ? '1px solid hsl(172 66% 50% / 0.15)'
           : '1px solid rgba(255,255,255,0.04)',
         boxShadow: unlocked
-          ? '0 0 20px rgba(56, 189, 148, 0.06)'
+          ? '0 0 20px hsl(172 66% 50% / 0.06)'
           : 'none',
       }}
     >
       {/* Icon */}
-      <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-lg"
-        style={{
-          background: unlocked ? 'rgba(56, 189, 148, 0.1)' : 'rgba(255,255,255,0.04)',
-        }}
-      >
-        {achievement.icon}
+      <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{
+        background: unlocked ? 'hsl(172 66% 50% / 0.1)' : 'rgba(255,255,255,0.04)',
+      }}>
+        <AchievementIcon
+          name={achievement.icon}
+          className={`w-4.5 h-4.5 ${unlocked ? 'text-primary' : 'text-muted-foreground/40'}`}
+          size={18}
+          strokeWidth={unlocked ? 2 : 1.5}
+        />
       </div>
 
       {/* Content */}
@@ -193,10 +202,11 @@ function AchievementCard({ achievement, unlocked }: { achievement: typeof ACHIEV
       {/* Status */}
       <div className="shrink-0">
         {unlocked ? (
-          <div className="w-6 h-6 rounded-full bg-gain/15 flex items-center justify-center"
-            style={{ boxShadow: '0 0 8px rgba(56, 189, 148, 0.2)' }}
-          >
-            <Check className="w-3.5 h-3.5 text-gain" />
+          <div className="w-6 h-6 rounded-full flex items-center justify-center" style={{
+            background: 'hsl(172 66% 50% / 0.15)',
+            boxShadow: '0 0 8px hsl(172 66% 50% / 0.2)',
+          }}>
+            <Check className="w-3.5 h-3.5 text-primary" />
           </div>
         ) : (
           <div className="w-6 h-6 rounded-full bg-muted/10 flex items-center justify-center">

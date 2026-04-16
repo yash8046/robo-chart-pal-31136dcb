@@ -44,6 +44,78 @@ export type Database = {
         }
         Relationships: []
       }
+      daily_missions: {
+        Row: {
+          completed: boolean
+          completed_at: string | null
+          created_at: string
+          description: string
+          id: string
+          mission_date: string
+          mission_id: string
+          progress: number
+          target: number
+          title: string
+          user_id: string
+          xp_reward: number
+        }
+        Insert: {
+          completed?: boolean
+          completed_at?: string | null
+          created_at?: string
+          description: string
+          id?: string
+          mission_date?: string
+          mission_id: string
+          progress?: number
+          target?: number
+          title: string
+          user_id: string
+          xp_reward?: number
+        }
+        Update: {
+          completed?: boolean
+          completed_at?: string | null
+          created_at?: string
+          description?: string
+          id?: string
+          mission_date?: string
+          mission_id?: string
+          progress?: number
+          target?: number
+          title?: string
+          user_id?: string
+          xp_reward?: number
+        }
+        Relationships: []
+      }
+      daily_xp_caps: {
+        Row: {
+          action_type: string
+          cap_date: string
+          count: number
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          action_type: string
+          cap_date?: string
+          count?: number
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          action_type?: string
+          cap_date?: string
+          count?: number
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       email_send_log: {
         Row: {
           created_at: string
@@ -244,18 +316,21 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar_preset: string | null
           created_at: string
           email: string | null
           full_name: string | null
           id: string
         }
         Insert: {
+          avatar_preset?: string | null
           created_at?: string
           email?: string | null
           full_name?: string | null
           id: string
         }
         Update: {
+          avatar_preset?: string | null
           created_at?: string
           email?: string | null
           full_name?: string | null
@@ -484,6 +559,33 @@ export type Database = {
           updated_at?: string
           user_id?: string
           xp?: number
+        }
+        Relationships: []
+      }
+      user_streaks: {
+        Row: {
+          current_streak: number
+          id: string
+          last_login_date: string
+          longest_streak: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          current_streak?: number
+          id?: string
+          last_login_date?: string
+          longest_streak?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          current_streak?: number
+          id?: string
+          last_login_date?: string
+          longest_streak?: number
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
