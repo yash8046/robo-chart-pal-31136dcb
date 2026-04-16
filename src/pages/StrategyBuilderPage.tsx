@@ -15,15 +15,17 @@ import {
   DEFAULT_INDICATOR_PARAMS, STRATEGY_TEMPLATES,
   runCustomStrategy, exportTradesCSV,
 } from '@/lib/strategyEngine';
+import { type DateRangePreset, DATE_RANGE_OPTIONS, filterCandlesByRange, formatBacktestPeriod } from '@/lib/backtestDateRange';
 import {
   Play, Settings, Plus, Trash2, Maximize2, Minimize2,
   Download, ChevronDown, ChevronRight, Save, Layers, Target,
   TrendingUp, TrendingDown, BarChart3, AlertTriangle, Film, Shield,
-  RefreshCw,
+  RefreshCw, Calendar, HelpCircle,
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { AppSelect, type AppSelectOption } from '@/components/ui/app-select';
+import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 
 // ============ Sub-Components ============
 
