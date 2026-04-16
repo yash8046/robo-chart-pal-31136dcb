@@ -1,13 +1,8 @@
-import { Activity, Zap, BarChart3, Bitcoin, LogOut, FlaskConical, Shield, FileText, Blocks, User, Wallet, AlertTriangle, ChevronRight, Sparkles } from 'lucide-react';
+import { Activity, Zap, BarChart3, Bitcoin, FlaskConical, Blocks, Wallet } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useCredits } from '@/hooks/useCredits';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 
 export default function TopBar() {
   const location = useLocation();
@@ -81,87 +76,11 @@ export default function TopBar() {
           </span>
         </Link>
 
-        {/* Profile menu */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button className="relative flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 hover:bg-primary/15 transition-all duration-200 outline-none ring-0 focus:ring-2 focus:ring-primary/20">
-              <span className="text-xs font-bold text-primary">{userInitial}</span>
-              <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-gain border-2 border-background shadow-[0_0_4px_hsl(142_71%_45%/0.4)]" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            sideOffset={8}
-            className="w-[280px] sm:w-[300px] p-0 rounded-2xl border border-border/20 glass-card-strong shadow-2xl shadow-black/50 overflow-hidden"
-          >
-            {/* Profile header */}
-            <div className="relative px-5 pt-5 pb-4 bg-gradient-to-br from-primary/8 via-transparent to-transparent">
-              <div className="flex items-center gap-3 relative">
-                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary/15">
-                  <span className="text-base font-bold text-primary">{userInitial}</span>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-foreground truncate">
-                    {user?.email?.split('@')[0] || 'User'}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground/50 truncate">{user?.email}</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Credits card */}
-            <div className="px-3 py-2">
-              <Link
-                to="/credits"
-                className={`group flex items-center justify-between w-full px-3.5 py-3 rounded-xl transition-all duration-200 active:scale-[0.99] ${
-                  isLowCredits
-                    ? 'bg-warning/8 hover:bg-warning/12'
-                    : 'bg-primary/5 hover:bg-primary/10'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-lg ${isLowCredits ? 'bg-warning/10' : 'bg-primary/10'}`}>
-                    <Wallet className={`w-4 h-4 ${isLowCredits ? 'text-warning' : 'text-primary'}`} />
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-foreground">Credit Balance</p>
-                    <p className="text-[10px] text-muted-foreground/50">
-                      {isLowCredits ? 'Running low — top up now' : 'Tap to manage credits'}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className={`text-base font-bold font-mono ${isLowCredits ? 'text-warning' : 'text-primary'}`}>
-                    {credits === null ? '…' : credits}
-                  </span>
-                  <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/40 group-hover:translate-x-0.5 transition-transform" />
-                </div>
-              </Link>
-            </div>
-
-            {/* Menu items */}
-            <div className="px-3 pb-2 space-y-0.5">
-              <ProfileMenuItem to="/disclaimer" icon={AlertTriangle} label="Disclaimer" sublabel="Risk & liability info" iconColor="text-warning" iconBg="bg-warning/8" />
-              <ProfileMenuItem to="/privacy" icon={Shield} label="Privacy Policy" sublabel="Data & security" iconColor="text-primary" iconBg="bg-primary/8" />
-              <ProfileMenuItem to="/terms" icon={FileText} label="Terms of Service" sublabel="Usage conditions" iconColor="text-gain" iconBg="bg-gain/8" />
-            </div>
-
-            {/* Logout */}
-            <div className="px-3 pb-3 pt-1">
-              <div className="border-t border-border/15 pt-2">
-                <button
-                  onClick={signOut}
-                  className="flex items-center gap-3 w-full px-3.5 py-2.5 rounded-xl text-loss/70 hover:text-loss hover:bg-loss/8 transition-all duration-200 active:scale-[0.98]"
-                >
-                  <div className="p-1.5 rounded-lg bg-loss/8">
-                    <LogOut className="w-4 h-4" />
-                  </div>
-                  <span className="text-xs font-semibold">Sign Out</span>
-                </button>
-              </div>
-            </div>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {/* Profile link */}
+        <Link to="/profile" className="relative flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 hover:bg-primary/15 transition-all duration-200 active:scale-95">
+          <span className="text-xs font-bold text-primary">{userInitial}</span>
+          <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-gain border-2 border-background shadow-[0_0_4px_hsl(142_71%_45%/0.4)]" />
+        </Link>
       </div>
     </header>
   );
