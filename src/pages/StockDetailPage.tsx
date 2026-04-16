@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
 import SipCreateModal from '@/components/SipCreateModal';
+import AnimatedNumber from '@/components/AnimatedNumber';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import AISignals from '@/components/AISignals';
 
@@ -498,19 +499,29 @@ export default function StockDetailPage() {
         {/* Price Hero */}
         <div className="px-5 pt-3 pb-4">
           <div className="flex items-baseline gap-3">
-            <span className="font-mono text-[32px] font-bold tracking-tight text-foreground">
-              ₹{data.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
+            <AnimatedNumber
+              value={data.price}
+              format={v => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              className="font-mono text-[32px] font-bold tracking-tight text-foreground"
+            />
           </div>
           <div className="flex items-center gap-2 mt-1">
             <span className={`flex items-center gap-0.5 text-sm font-mono font-semibold ${isUp ? 'text-gain' : 'text-loss'}`}>
               {isUp ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
-              {isUp ? '+' : ''}₹{Math.abs(data.change).toFixed(2)}
+              <AnimatedNumber
+                value={Math.abs(data.change)}
+                format={v => `${isUp ? '+' : ''}₹${v.toFixed(2)}`}
+                className=""
+              />
             </span>
             <span className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-full ${
               isUp ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'
             }`}>
-              {isUp ? '+' : ''}{data.changePercent.toFixed(2)}%
+              <AnimatedNumber
+                value={data.changePercent}
+                format={v => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`}
+                className=""
+              />
             </span>
           </div>
         </div>
