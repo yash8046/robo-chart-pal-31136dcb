@@ -22,9 +22,11 @@ export function useAchievementMigration() {
     const unrealizedPnl = positions.reduce((s, p) => s + (p.currentPrice - p.entryPrice) * p.quantity, 0);
     const totalPnl = realizedPnl + unrealizedPnl;
 
-    const hasUS = trades.some(t => t.market === 'us');
-    const hasIndian = trades.some(t => t.market === 'stock');
-    const hasCrypto = trades.some(t => t.market === 'crypto');
+    const isIndian = (s: string) => s.endsWith('.NS') || s.endsWith('.BO');
+    const isCrypto = (s: string) => s.endsWith('USDT') || s.endsWith('BUSD');
+    const hasUS = trades.some(t => !isIndian(t.symbol) && !isCrypto(t.symbol));
+    const hasIndian = trades.some(t => isIndian(t.symbol));
+    const hasCrypto = trades.some(t => isCrypto(t.symbol));
 
     // Compute win streak
     let maxStreak = 0, currentStreak = 0;
