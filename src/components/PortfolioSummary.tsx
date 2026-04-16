@@ -48,14 +48,14 @@ export default function PortfolioSummary() {
 
       {/* Metrics */}
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">P&L</p>
+        <div className="glass-surface rounded-2xl p-3 space-y-0.5">
+          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">P&L</p>
           <p className={`font-mono text-sm font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
             {totalPnl >= 0 ? '+' : ''}{formatCompact(Math.abs(totalPnl))}
           </p>
         </div>
-        <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Cash</p>
+        <div className="glass-surface rounded-2xl p-3 space-y-0.5">
+          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Cash</p>
           <p className="font-mono text-sm font-bold text-foreground/80">
             {formatCompact(balance)}
           </p>
