@@ -48,7 +48,7 @@ export default function ProfilePage() {
               <Link to="/" className="p-2 -ml-2 rounded-xl hover:bg-muted/20 active:scale-95 transition-transform">
                 <ArrowLeft className="w-5 h-5 text-foreground" />
               </Link>
-              <span className="text-sm font-semibold text-foreground">Profile</span>
+              <span className="text-sm font-semibold text-foreground">Achievements</span>
               <div className="w-9" />
             </div>
 
