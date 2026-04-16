@@ -733,9 +733,30 @@ export default function BacktestPage() {
           </div>
 
           <div>
-            <label className="text-[10px] text-muted-foreground/70 block mb-1.5 tracking-wide uppercase font-medium">Timeframe</label>
+            <div className="flex items-center gap-1 mb-1.5">
+              <label className="text-[10px] text-muted-foreground/70 tracking-wide uppercase font-medium">Timeframe</label>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <HelpCircle className="w-3 h-3 text-muted-foreground/40 cursor-help" />
+                  </TooltipTrigger>
+                  <TooltipContent side="top" className="max-w-[200px] text-[10px]">
+                    Timeframe = candle size. Use Date Range below to control the backtest period.
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            </div>
             <AppSelect compact value={customInterval} onChange={setCustomInterval}
               options={strategy.market === 'crypto' ? cryptoIntervalOptions : stockIntervalOptions} />
+          </div>
+
+          <div>
+            <div className="flex items-center gap-1 mb-1.5">
+              <Calendar className="w-3 h-3 text-muted-foreground/50" />
+              <label className="text-[10px] text-muted-foreground/70 tracking-wide uppercase font-medium">Date Range</label>
+            </div>
+            <AppSelect compact value={customDateRange} onChange={v => setCustomDateRange(v as DateRangePreset)}
+              options={DATE_RANGE_OPTIONS} />
           </div>
         </div>
 
