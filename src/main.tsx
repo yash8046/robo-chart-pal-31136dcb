@@ -35,4 +35,9 @@ initAdMob().then(() => {
   setTimeout(() => showAppOpenAd(), 2000);
 });
 
+// Auto-reload on stale chunk errors (after Vite rebuilds)
+window.addEventListener('vite:preloadError', () => {
+  window.location.reload();
+});
+
 createRoot(document.getElementById("root")!).render(<App />);
