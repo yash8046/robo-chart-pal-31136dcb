@@ -1,12 +1,12 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
-import { Search, Wallet, Zap, Star, Briefcase, Compass, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, ChevronRight, X } from 'lucide-react';
+import { Search, Zap, Star, Briefcase, Compass, X } from 'lucide-react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
-import ExploreStocks from '@/components/ExploreStocks';
+import { supabase } from '@/integrations/supabase/client';
 import MarketRegionToggle from '@/components/MarketRegionToggle';
 import PullToRefresh from '@/components/PullToRefresh';
 import Watchlist from '@/components/Watchlist';
@@ -14,12 +14,12 @@ import Positions from '@/components/Positions';
 import TradeHistory from '@/components/TradeHistory';
 import TradePanel from '@/components/TradePanel';
 import PortfolioSummary from '@/components/PortfolioSummary';
-import TopPerformers from '@/components/TopPerformers';
 import GuidedTour from '@/components/GuidedTour';
 import TopBar from '@/components/TopBar';
 import TradingChart from '@/components/TradingChart';
 import { Link } from 'react-router-dom';
 import StockLogo from '@/components/StockLogo';
+import DiscoveryFeed from '@/components/DiscoveryFeed';
 
 const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
@@ -28,6 +28,25 @@ const TABS = [
 ] as const;
 
 type TabKey = typeof TABS[number]['key'];
+
+interface MarketStock {
+  symbol: string;
+  name: string;
+  price: number;
+  change: number;
+}
+
+// Hydrate cache from localStorage
+const moversCache: Record<string, { gainers: MarketStock[]; losers: MarketStock[]; ts: number }> = (() => {
+  try {
+    const stored = localStorage.getItem('explore-movers-cache');
+    return stored ? JSON.parse(stored) : {};
+  } catch { return {}; }
+})();
+const CACHE_TTL = 3 * 60_000;
+function persistMoversCache() {
+  try { localStorage.setItem('explore-movers-cache', JSON.stringify(moversCache)); } catch {}
+}
 
 function useIsLandscape() {
   const [landscape, setLandscape] = useState(
@@ -54,8 +73,48 @@ const Index = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const isLowCredits = credits !== null && credits <= 4;
 
+  // Market movers state (lifted from ExploreStocks for DiscoveryFeed)
+  const [gainers, setGainers] = useState<MarketStock[]>([]);
+  const [losers, setLosers] = useState<MarketStock[]>([]);
+  const [moversLoading, setMoversLoading] = useState(true);
+
+  const fetchMovers = useCallback(async (force = false) => {
+    const cached = moversCache[marketRegion];
+    if (!force && cached && Date.now() - cached.ts < CACHE_TTL) {
+      setGainers(cached.gainers);
+      setLosers(cached.losers);
+      setMoversLoading(false);
+      return;
+    }
+    if (cached) {
+      setGainers(cached.gainers);
+      setLosers(cached.losers);
+      setMoversLoading(false);
+    } else {
+      setMoversLoading(true);
+    }
+    try {
+      const { data } = await supabase.functions.invoke('market-movers', {
+        body: { count: 10, market: marketRegion },
+      });
+      if (data) {
+        const g = data.gainers?.length ? data.gainers : [];
+        const l = data.losers?.length ? data.losers : [];
+        setGainers(g);
+        setLosers(l);
+        moversCache[marketRegion] = { gainers: g, losers: l, ts: Date.now() };
+        persistMoversCache();
+      }
+    } catch (e) {
+      console.warn('Failed to fetch market movers:', e);
+    } finally {
+      setMoversLoading(false);
+    }
+  }, [marketRegion]);
+
   useEffect(() => {
     loadFromDB();
+    fetchMovers();
     if (Capacitor.isNativePlatform()) {
       import('@capacitor/screen-orientation').then(({ ScreenOrientation }) => {
         ScreenOrientation.lock({ orientation: 'portrait' }).catch(() => {});
@@ -68,10 +127,15 @@ const Index = () => {
     }
   }, []);
 
+  useEffect(() => {
+    fetchMovers();
+    const interval = setInterval(() => fetchMovers(), 5 * 60_000);
+    return () => clearInterval(interval);
+  }, [fetchMovers]);
+
   const handleRefresh = useCallback(async () => {
-    const refreshExplore = (ExploreStocks as any).__refresh;
-    await Promise.all([refreshExplore?.(), loadUserWatchlist()]);
-  }, [loadUserWatchlist]);
+    await Promise.all([fetchMovers(true), loadUserWatchlist()]);
+  }, [fetchMovers, loadUserWatchlist]);
 
   // Search results from watchlist master
   const filteredWatchlist = searchQuery
@@ -130,13 +194,13 @@ const Index = () => {
     );
   }
 
-  // ─── MOBILE PORTRAIT (Shopping-style) ───
+  // ─── MOBILE PORTRAIT (Discovery Feed) ───
   return (
     <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
-      {/* Sticky Header: Search + Profile */}
+      {/* Sticky Header */}
       <div className="flex-shrink-0 sticky top-0 z-30 glass-card-strong border-0 border-b border-border/10 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="px-4 pb-2 pt-1">
-          {/* Top row: Logo + Credits + Profile */}
+          {/* Top row */}
           <div className="flex items-center justify-between mb-2.5">
             <div className="flex items-center gap-1.5">
               <div className="p-1 rounded-lg bg-primary/10">
@@ -242,10 +306,18 @@ const Index = () => {
       {/* Content */}
       <PullToRefresh onRefresh={handleRefresh} className="flex-1">
         <div className="px-4 pt-4 pb-36 space-y-5">
-          {activeTab === 'explore' && <ExploreTab />}
-          {activeTab === 'watchlist' && <WatchlistTab />}
-          {activeTab === 'holdings' && <HoldingsTab />}
-          
+          {activeTab === 'explore' && (
+            <DiscoveryFeed gainers={gainers} losers={losers} loading={moversLoading} />
+          )}
+          {activeTab === 'watchlist' && <Watchlist />}
+          {activeTab === 'holdings' && (
+            <div className="space-y-5">
+              <PortfolioSummary />
+              <Positions />
+              <TradeHistory />
+              <TradePanel />
+            </div>
+          )}
         </div>
       </PullToRefresh>
 
@@ -253,89 +325,5 @@ const Index = () => {
     </div>
   );
 };
-
-/* ─── EXPLORE TAB ─── */
-function ExploreTab() {
-  const navigate = useNavigate();
-  const { watchlist } = useTradingStore();
-
-  // Watchlist preview - top 3
-  const withPrices = watchlist.filter(w => w.price > 0);
-  const topWatchlist = withPrices.slice(0, 3);
-
-  return (
-    <div className="space-y-6">
-      {/* Top Movers (from ExploreStocks) */}
-      <ExploreStocks />
-
-      {/* Trending / Top Performers */}
-      <TopPerformers />
-
-      {/* Watchlist Preview */}
-      {topWatchlist.length > 0 && (
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-1.5">
-              <Star className="w-3.5 h-3.5 text-primary/60" />
-              <span className="text-[13px] font-semibold text-foreground/80">Your Watchlist</span>
-            </div>
-            <button
-              onClick={() => {/* switch to watchlist tab handled at parent level — use a workaround */}}
-              className="text-[11px] text-primary/70 font-semibold flex items-center gap-0.5"
-            >
-              View All <ChevronRight className="w-3 h-3" />
-            </button>
-          </div>
-          <div className="space-y-2">
-            {topWatchlist.map(item => (
-                <button
-                key={item.symbol}
-                onClick={() => navigate(`/stock/${item.symbol}`)}
-                className="w-full flex items-center gap-3 p-3.5 rounded-2xl glass-surface card-interactive hover:bg-card/50"
-              >
-                {/* Logo */}
-                <StockLogo symbol={item.symbol} name={item.name} size="md" />
-                <div className="flex-1 min-w-0 text-left">
-                  <p className="text-sm font-semibold text-foreground truncate">{item.symbol}</p>
-                  <p className="text-[10px] text-muted-foreground/40 truncate">{item.name}</p>
-                </div>
-                <div className="text-right flex-shrink-0">
-                  <p className="text-sm font-mono font-bold text-foreground">
-                    ₹{item.price.toLocaleString('en-IN', { maximumFractionDigits: 1 })}
-                  </p>
-                  <div className={`flex items-center justify-end gap-0.5 text-[11px] font-mono font-semibold ${
-                    item.changePercent >= 0 ? 'text-gain' : 'text-loss'
-                  }`}>
-                    {item.changePercent >= 0
-                      ? <ArrowUpRight className="w-3 h-3" />
-                      : <ArrowDownRight className="w-3 h-3" />}
-                    {item.changePercent >= 0 ? '+' : ''}{item.changePercent.toFixed(2)}%
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ─── WATCHLIST TAB ─── */
-function WatchlistTab() {
-  return <Watchlist />;
-}
-
-/* ─── HOLDINGS TAB ─── */
-function HoldingsTab() {
-  return (
-    <div className="space-y-5">
-      <PortfolioSummary />
-      <Positions />
-      <TradeHistory />
-      <TradePanel />
-    </div>
-  );
-}
 
 export default Index;
