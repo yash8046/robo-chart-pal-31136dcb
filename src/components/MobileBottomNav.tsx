@@ -22,33 +22,78 @@ export default function MobileBottomNav() {
   if (!isMobile || isHidden) return null;
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-[150] glass-card-strong border-0 border-t border-border/15 safe-area-bottom">
-      <div className="flex items-stretch">
-        {tabs.map((tab) => {
-          const isActive = tab.to === '/'
-            ? location.pathname === '/'
-            : location.pathname.startsWith(tab.to);
-          return (
-            <Link
-              key={tab.to}
-              to={tab.to}
-              className={`relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5 min-h-[56px] transition-all duration-200 active:scale-90 ${
-                isActive
-                  ? 'text-primary'
-                  : 'text-muted-foreground/40'
-              }`}
-            >
-              {isActive && (
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-10 h-[3px] rounded-b-full bg-primary shadow-[0_0_8px_hsl(172_66%_50%/0.5)]" />
-              )}
-              <tab.icon className={`w-5 h-5 transition-transform duration-200 ${isActive ? 'scale-110' : ''}`} />
-              <span className={`text-[10px] font-semibold tracking-wide ${isActive ? 'text-primary' : ''}`}>
-                {tab.label}
-              </span>
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
+    <div className="fixed bottom-0 left-0 right-0 z-[150] px-3 safe-area-bottom" style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 8px)' }}>
+      <nav
+        className="mx-auto max-w-md rounded-2xl overflow-hidden"
+        style={{
+          background: 'hsl(222 41% 9% / 0.7)',
+          backdropFilter: 'blur(28px) saturate(1.6)',
+          WebkitBackdropFilter: 'blur(28px) saturate(1.6)',
+          border: '1px solid hsl(222 30% 100% / 0.08)',
+          boxShadow: '0 8px 32px hsl(0 0% 0% / 0.35), 0 2px 8px hsl(0 0% 0% / 0.2), inset 0 1px 0 hsl(0 0% 100% / 0.04)',
+        }}
+      >
+        <div className="flex items-stretch">
+          {tabs.map((tab) => {
+            const isActive = tab.to === '/'
+              ? location.pathname === '/'
+              : location.pathname.startsWith(tab.to);
+            return (
+              <Link
+                key={tab.to}
+                to={tab.to}
+                className="relative flex-1 flex flex-col items-center justify-center py-2 min-h-[54px] group"
+                style={{ WebkitTapHighlightColor: 'transparent' }}
+              >
+                {/* Active glow pill behind icon */}
+                <div
+                  className="absolute inset-x-1.5 top-1 bottom-1 rounded-xl transition-all duration-300 ease-out"
+                  style={{
+                    background: isActive
+                      ? 'linear-gradient(135deg, hsl(172 66% 50% / 0.12), hsl(190 70% 50% / 0.08))'
+                      : 'transparent',
+                    boxShadow: isActive
+                      ? '0 0 16px hsl(172 66% 50% / 0.12), inset 0 1px 0 hsl(172 66% 50% / 0.06)'
+                      : 'none',
+                    opacity: isActive ? 1 : 0,
+                    transform: isActive ? 'scale(1)' : 'scale(0.85)',
+                  }}
+                />
+
+                {/* Icon */}
+                <tab.icon
+                  className="relative z-10 transition-all duration-300 ease-out"
+                  style={{
+                    width: isActive ? 22 : 20,
+                    height: isActive ? 22 : 20,
+                    color: isActive ? 'hsl(172 66% 55%)' : 'hsl(215 15% 40%)',
+                    filter: isActive ? 'drop-shadow(0 0 6px hsl(172 66% 50% / 0.4))' : 'none',
+                    transform: `scale(${isActive ? 1 : 1}) translateY(${isActive ? -1 : 0}px)`,
+                  }}
+                  strokeWidth={isActive ? 2.2 : 1.8}
+                />
+
+                {/* Label */}
+                <span
+                  className="relative z-10 mt-0.5 text-[10px] font-semibold tracking-wide transition-all duration-300 ease-out"
+                  style={{
+                    color: isActive ? 'hsl(172 66% 60%)' : 'hsl(215 15% 35%)',
+                    opacity: isActive ? 1 : 0.7,
+                    transform: `translateY(${isActive ? -0.5 : 0}px)`,
+                  }}
+                >
+                  {tab.label}
+                </span>
+
+                {/* Press feedback overlay */}
+                <div className="absolute inset-0 rounded-xl opacity-0 group-active:opacity-100 transition-opacity duration-150"
+                  style={{ background: 'hsl(172 66% 50% / 0.06)' }}
+                />
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
   );
 }
