@@ -46,32 +46,25 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
         onClick={onClose}
       />
 
-      {/* Sidebar */}
+      {/* Floating card */}
       <div
         ref={ref}
-        className={`fixed top-0 right-0 bottom-0 z-[201] w-[80%] max-w-[320px] flex flex-col transition-transform duration-300 ease-out ${
-          open ? 'translate-x-0' : 'translate-x-full'
+        className={`fixed z-[201] w-[80%] max-w-[310px] right-3 transition-all duration-300 ease-out origin-top-right ${
+          open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'
         }`}
         style={{
-          background: 'rgba(10, 15, 25, 0.88)',
+          top: 'calc(env(safe-area-inset-top, 0px) + 52px)',
+          background: 'rgba(10, 15, 25, 0.92)',
           backdropFilter: 'blur(32px) saturate(1.5)',
           WebkitBackdropFilter: 'blur(32px) saturate(1.5)',
-          borderLeft: '1px solid rgba(255,255,255,0.07)',
-          boxShadow: '-12px 0 48px rgba(0,0,0,0.4)',
+          border: '1px solid rgba(255,255,255,0.08)',
+          borderRadius: '18px',
+          boxShadow: '0 16px 48px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04) inset',
+          maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - 120px)',
         }}
       >
-        {/* Close */}
-        <div className="flex justify-end p-3 safe-area-top">
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-muted/20 active:scale-90 transition-all"
-          >
-            <X className="w-5 h-5 text-muted-foreground/60" />
-          </button>
-        </div>
-
         {/* Scrollable content */}
-        <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-4 scrollbar-thin">
+        <div className="overflow-y-auto px-4 py-4 space-y-4 scrollbar-thin" style={{ maxHeight: 'inherit', borderRadius: 'inherit' }}>
           {/* Profile card */}
           <button
             onClick={() => go('/profile')}
