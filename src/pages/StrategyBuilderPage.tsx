@@ -180,6 +180,8 @@ export default function StrategyBuilderPage() {
   const [symbol, setSymbol] = useState('NIFTY 50');
   const [interval, setInterval_] = useState('1d');
   const [stockOptions, setStockOptions] = useState<{ symbol: string; name: string; yahoo_symbol: string }[]>([]);
+  const [dateRange, setDateRange] = useState<DateRangePreset>('3m');
+  const [periodLabel, setPeriodLabel] = useState('');
 
   const [addIndicatorOpen, setAddIndicatorOpen] = useState(false);
   const [newIndType, setNewIndType] = useState<IndicatorType>('EMA');
