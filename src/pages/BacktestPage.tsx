@@ -1346,10 +1346,10 @@ export default function BacktestPage() {
         </div>
       )}
     </div>
-    {showPresetPopup && <LowCreditsPopup credits={presetCredits} creditCost={presetCost} featureName="Preset Backtest" onWatchAd={handlePresetAd} onDismiss={dismissPresetPopup} />}
-    {showPresetConfirm && <CreditConfirmPopup credits={presetCredits} creditCost={presetCost} featureName="Preset Backtest" onConfirm={handlePresetConfirm} onDismiss={dismissPresetConfirm} />}
-    {showCustomPopup && <LowCreditsPopup credits={customCredits} creditCost={customCost} featureName="Custom Backtest" onWatchAd={handleCustomAd} onDismiss={dismissCustomPopup} />}
-    {showCustomConfirm && <CreditConfirmPopup credits={customCredits} creditCost={customCost} featureName="Custom Backtest" onConfirm={handleCustomConfirm} onDismiss={dismissCustomConfirm} />}
+    <LowCreditsPopup open={showPresetPopup} credits={presetCredits} needed={presetCost} onWatchAd={handlePresetAd} onClose={dismissPresetPopup} />
+    <CreditConfirmPopup open={showPresetConfirm} credits={presetCredits} cost={presetCost} featureName="Preset Backtest" onConfirm={handlePresetConfirm} onClose={dismissPresetConfirm} />
+    <LowCreditsPopup open={showCustomPopup} credits={customCredits} needed={customCost} onWatchAd={handleCustomAd} onClose={dismissCustomPopup} />
+    <CreditConfirmPopup open={showCustomConfirm} credits={customCredits} cost={customCost} featureName="Custom Backtest" onConfirm={handleCustomConfirm} onClose={dismissCustomConfirm} />
     </>
   );
 }
