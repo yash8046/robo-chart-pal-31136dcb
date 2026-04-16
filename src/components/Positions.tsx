@@ -29,7 +29,7 @@ export default function Positions() {
       </div>
 
       {positions.length === 0 ? (
-        <div className="rounded-2xl bg-card/30 p-6 text-center">
+        <div className="glass-surface rounded-2xl p-6 text-center">
           <p className="text-[12px] text-muted-foreground/40">No simulated positions</p>
         </div>
       ) : (
