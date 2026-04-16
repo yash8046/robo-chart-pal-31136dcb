@@ -1,17 +1,18 @@
-import { ArrowLeft, Star, Trophy, Sparkles, TrendingUp, BarChart3, Zap } from 'lucide-react';
+import { ArrowLeft, Trophy, Zap, Check, Lock, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { ACHIEVEMENTS, type AchievementCategory } from '@/lib/gamificationEngine';
+import { useAchievementMigration } from '@/hooks/useAchievementMigration';
 import CelebrationModal from '@/components/CelebrationModal';
-import AnimatedNumber from '@/components/AnimatedNumber';
+import { useMemo } from 'react';
 
-const CATEGORY_LABELS: Record<AchievementCategory, string> = {
-  trading: '🟢 Trading',
-  market: '🌎 Market',
-  learning: '🧠 Learning',
-  features: '⚙️ Features',
+const CATEGORY_META: Record<AchievementCategory, { label: string; icon: string }> = {
+  trading: { label: 'Trading', icon: '📊' },
+  market: { label: 'Markets', icon: '🌎' },
+  learning: { label: 'Learning', icon: '🧠' },
+  features: { label: 'Features', icon: '⚙️' },
 };
 
 export default function ProfilePage() {
@@ -20,170 +21,189 @@ export default function ProfilePage() {
     xp, level, tag, progress, xpToNext,
     unlockedAchievements, celebration, dismissCelebration,
   } = useGamificationContext();
-  const { positions, trades } = useTradingStore();
 
-  const categories = ['trading', 'market', 'learning', 'features'] as AchievementCategory[];
+  // Run migration for older users
+  useAchievementMigration();
 
-  const totalTrades = trades.length;
-  const winningTrades = trades.filter(t => (t.pnl || 0) > 0).length;
-  const winRate = totalTrades > 0 ? Math.round((winningTrades / totalTrades) * 100) : 0;
-  const realizedPnl = trades.reduce((sum, t) => sum + (t.pnl || 0), 0);
-  const unrealizedPnl = positions.reduce((sum, p) => sum + (p.currentPrice - p.entryPrice) * p.quantity, 0);
-  const totalPnl = realizedPnl + unrealizedPnl;
+  const { trades } = useTradingStore();
 
   const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
   const userInitial = userName.charAt(0).toUpperCase();
 
+  const totalXP = xp;
+  const completedCount = unlockedAchievements.length;
+  const totalCount = ACHIEVEMENTS.length;
+
+  const categories = useMemo(() => {
+    return (['trading', 'market', 'learning', 'features'] as AchievementCategory[]).map(cat => ({
+      cat,
+      ...CATEGORY_META[cat],
+      items: ACHIEVEMENTS.filter(a => a.category === cat),
+    }));
+  }, []);
+
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-background">
+    <div className="flex flex-col h-[100dvh] bg-background">
       <CelebrationModal event={celebration} onDismiss={dismissCelebration} />
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-thin">
-        {/* Header */}
-        <div className="relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-b from-primary/6 via-transparent to-transparent" />
+      <div className="flex-1 overflow-y-auto pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]">
+        {/* ─── Header ─── */}
+        <div className="px-4 pt-3 safe-area-top">
+          <div className="flex items-center gap-3 mb-4">
+            <Link to="/" className="p-2 -ml-2 rounded-xl hover:bg-muted/20 active:scale-95 transition-transform">
+              <ArrowLeft className="w-5 h-5 text-foreground" />
+            </Link>
+            <h1 className="text-sm font-semibold text-foreground">Achievements</h1>
+          </div>
+        </div>
 
-          <div className="relative px-4 pt-3 pb-4 safe-area-top">
-            <div className="flex items-center justify-between mb-4">
-              <Link to="/" className="p-2 -ml-2 rounded-xl hover:bg-muted/20 active:scale-95 transition-transform">
-                <ArrowLeft className="w-5 h-5 text-foreground" />
-              </Link>
-              <span className="text-sm font-semibold text-foreground">Achievements</span>
-              <div className="w-9" />
+        {/* ─── Profile Card ─── */}
+        <div className="mx-4 mb-3 rounded-2xl p-4"
+          style={{
+            background: 'linear-gradient(135deg, rgba(20,30,48,0.9) 0%, rgba(10,15,25,0.95) 100%)',
+            border: '1px solid rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="flex items-center gap-3 mb-3">
+            <div className="relative shrink-0">
+              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary/30 to-primary/10 border border-primary/20 flex items-center justify-center">
+                <span className="text-lg font-bold text-primary">{userInitial}</span>
+              </div>
+              <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-primary flex items-center justify-center border-2 border-background">
+                <span className="text-[8px] font-extrabold text-primary-foreground">{level}</span>
+              </div>
             </div>
-
-            {/* Avatar + level */}
-            <div className="flex items-center gap-3">
-              <div className="relative">
-                <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary/30 to-primary/5 border border-primary/20 flex items-center justify-center">
-                  <span className="text-2xl font-bold text-primary">{userInitial}</span>
-                </div>
-                <div className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-primary flex items-center justify-center border-2 border-background">
-                  <span className="text-[9px] font-extrabold text-primary-foreground">{level}</span>
-                </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-foreground truncate">{userName}</p>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <span className="px-1.5 py-0.5 rounded-md bg-primary/15 text-primary text-[9px] font-bold">Lvl {level}</span>
+                <span className="text-[9px] text-muted-foreground/50">•</span>
+                <span className="text-[9px] text-muted-foreground/60 font-medium">{tag}</span>
               </div>
+            </div>
+          </div>
 
-              <div className="flex-1 min-w-0">
-                <h1 className="text-lg font-bold text-foreground truncate">{userName}</h1>
-                <div className="flex items-center gap-2 mt-0.5">
-                  <span className="px-2 py-0.5 rounded-full bg-primary/12 text-primary text-[9px] font-bold">Level {level}</span>
-                  <span className="text-[9px] text-muted-foreground/40">•</span>
-                  <span className="text-[9px] text-muted-foreground/50 font-semibold">{tag}</span>
-                </div>
-                {/* XP bar */}
-                <div className="mt-2 space-y-0.5">
-                  <div className="h-2 rounded-full bg-muted/40 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-primary to-primary/60 transition-all duration-700"
-                      style={{ width: `${progress}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between text-[8px] text-muted-foreground/40">
-                    <span>{xp.toLocaleString()} XP</span>
-                    <span>{level < 100 ? `${xpToNext.toLocaleString()} XP to next` : 'MAX'}</span>
-                  </div>
-                </div>
-              </div>
+          {/* XP Bar */}
+          <div className="space-y-1">
+            <div className="relative h-2.5 rounded-full overflow-hidden"
+              style={{ background: 'rgba(255,255,255,0.06)' }}
+            >
+              <div
+                className="absolute inset-y-0 left-0 rounded-full transition-all duration-1000 ease-out"
+                style={{
+                  width: `${Math.max(2, progress)}%`,
+                  background: 'linear-gradient(90deg, hsl(var(--primary)), hsl(var(--primary) / 0.6))',
+                  boxShadow: '0 0 12px hsl(var(--primary) / 0.4)',
+                }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[9px]">
+              <span className="text-muted-foreground/50 font-mono">
+                {xp.toLocaleString()} / {xpToNext.toLocaleString()} XP
+              </span>
+              <span className="text-primary/70 font-bold">{Math.round(progress)}%</span>
             </div>
           </div>
         </div>
 
-        <div className="px-4 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] space-y-4">
-          {/* Stats grid */}
-          <div className="grid grid-cols-4 gap-1.5">
-            <MiniStat label="Trades" value={totalTrades} icon={<BarChart3 className="w-3.5 h-3.5 text-primary" />} />
-            <MiniStat label="Win %" value={winRate} suffix="%" icon={<TrendingUp className="w-3.5 h-3.5 text-gain" />} />
-            <MiniStat label="Badges" value={unlockedAchievements.length} icon={<Trophy className="w-3.5 h-3.5 text-warning" />} />
-            <MiniStat label="Level" value={level} icon={<Star className="w-3.5 h-3.5 text-primary" />} />
-          </div>
+        {/* ─── Summary Pills ─── */}
+        <div className="flex gap-2 mx-4 mb-5">
+          <SummaryPill icon={<Trophy className="w-3 h-3 text-primary" />} label="Completed" value={`${completedCount}/${totalCount}`} />
+          <SummaryPill icon={<Zap className="w-3 h-3 text-warning" />} label="Total XP" value={totalXP.toLocaleString()} />
+          <SummaryPill icon={<Sparkles className="w-3 h-3 text-gain" />} label="Trades" value={trades.length.toString()} />
+        </div>
 
-          {/* P&L card */}
-          <div
-            className="rounded-2xl p-4"
-            style={{
-              background: 'hsl(222 30% 100% / 0.03)',
-              border: '1px solid hsl(222 30% 100% / 0.06)',
-            }}
-          >
-            <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold mb-1">Total P&L (Simulation)</p>
-            <AnimatedNumber
-              value={totalPnl}
-              format={v => `${v >= 0 ? '+' : ''}₹${Math.abs(v).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
-              className={`font-mono text-xl font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}
-            />
-          </div>
-
-          {/* Achievements */}
-          <div>
-            <div className="flex items-center gap-2 mb-3">
-              <Trophy className="w-4 h-4 text-primary/60" />
-              <h2 className="text-xs font-bold text-foreground uppercase tracking-wider">Achievements</h2>
-              <span className="ml-auto text-[10px] text-muted-foreground/40 font-mono">
-                {unlockedAchievements.length}/{ACHIEVEMENTS.length}
-              </span>
+        {/* ─── Achievement Categories ─── */}
+        <div className="px-4 space-y-5">
+          {categories.map(({ cat, label, icon, items }) => (
+            <div key={cat}>
+              <p className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-widest mb-2.5">
+                {icon} {label}
+              </p>
+              <div className="space-y-2">
+                {items.map(ach => {
+                  const unlocked = unlockedAchievements.includes(ach.id);
+                  return (
+                    <AchievementCard key={ach.id} achievement={ach} unlocked={unlocked} />
+                  );
+                })}
+              </div>
             </div>
-
-            {categories.map(cat => {
-              const items = ACHIEVEMENTS.filter(a => a.category === cat);
-              return (
-                <div key={cat} className="mb-4">
-                  <p className="text-[10px] font-semibold text-muted-foreground/60 mb-2">{CATEGORY_LABELS[cat]}</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {items.map(ach => {
-                      const unlocked = unlockedAchievements.includes(ach.id);
-                      return (
-                        <div
-                          key={ach.id}
-                          className={`rounded-xl p-3 transition-all ${
-                            unlocked
-                              ? 'border border-primary/20'
-                              : 'border border-border/10 opacity-40'
-                          }`}
-                          style={{
-                            background: unlocked
-                              ? 'hsl(222 30% 100% / 0.04)'
-                              : 'hsl(222 30% 100% / 0.015)',
-                          }}
-                        >
-                          <div className="flex items-center gap-1.5 mb-1">
-                            <span className="text-base">{ach.icon}</span>
-                            <span className="text-[10px] font-bold text-foreground leading-tight">{ach.title}</span>
-                          </div>
-                          <p className="text-[8px] text-muted-foreground/50 leading-snug">{ach.description}</p>
-                          {unlocked && (
-                            <div className="mt-1.5 flex items-center gap-0.5 text-[8px] font-bold text-primary">
-                              <Zap className="w-2.5 h-2.5" />
-                              +{ach.xpReward} XP
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          ))}
         </div>
       </div>
     </div>
   );
 }
 
-function MiniStat({ label, value, suffix, icon }: { label: string; value: number; suffix?: string; icon: React.ReactNode }) {
+/* ─── Summary Pill ─── */
+function SummaryPill({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <div
-      className="rounded-xl p-2.5 text-center space-y-1"
+    <div className="flex-1 rounded-xl py-2 px-2.5 text-center"
       style={{
-        background: 'hsl(222 30% 100% / 0.03)',
-        border: '1px solid hsl(222 30% 100% / 0.06)',
+        background: 'rgba(255,255,255,0.03)',
+        border: '1px solid rgba(255,255,255,0.05)',
       }}
     >
-      <div className="flex justify-center">{icon}</div>
-      <p className="text-xs font-extrabold text-foreground font-mono">
-        <AnimatedNumber value={value} format={v => `${Math.round(v)}${suffix || ''}`} className="" />
-      </p>
-      <p className="text-[8px] text-muted-foreground/50 uppercase tracking-wider">{label}</p>
+      <div className="flex items-center justify-center gap-1 mb-0.5">{icon}</div>
+      <p className="text-[11px] font-extrabold text-foreground font-mono">{value}</p>
+      <p className="text-[8px] text-muted-foreground/40 uppercase tracking-wider">{label}</p>
+    </div>
+  );
+}
+
+/* ─── Achievement Card ─── */
+function AchievementCard({ achievement, unlocked }: { achievement: typeof ACHIEVEMENTS[number]; unlocked: boolean }) {
+  return (
+    <div
+      className={`relative flex items-center gap-3 rounded-xl p-3 transition-all duration-200 active:scale-[0.98] ${
+        unlocked ? 'achievement-unlocked' : 'opacity-50'
+      }`}
+      style={{
+        background: unlocked
+          ? 'linear-gradient(135deg, rgba(20,35,50,0.8) 0%, rgba(15,25,40,0.9) 100%)'
+          : 'rgba(255,255,255,0.02)',
+        border: unlocked
+          ? '1px solid rgba(56, 189, 148, 0.15)'
+          : '1px solid rgba(255,255,255,0.04)',
+        boxShadow: unlocked
+          ? '0 0 20px rgba(56, 189, 148, 0.06)'
+          : 'none',
+      }}
+    >
+      {/* Icon */}
+      <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-lg"
+        style={{
+          background: unlocked ? 'rgba(56, 189, 148, 0.1)' : 'rgba(255,255,255,0.04)',
+        }}
+      >
+        {achievement.icon}
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 min-w-0">
+        <p className="text-[11px] font-bold text-foreground leading-tight">{achievement.title}</p>
+        <p className="text-[9px] text-muted-foreground/50 leading-snug mt-0.5">{achievement.description}</p>
+        <div className="flex items-center gap-1 mt-1">
+          <Zap className="w-2.5 h-2.5 text-primary/60" />
+          <span className="text-[8px] font-bold text-primary/60">+{achievement.xpReward} XP</span>
+        </div>
+      </div>
+
+      {/* Status */}
+      <div className="shrink-0">
+        {unlocked ? (
+          <div className="w-6 h-6 rounded-full bg-gain/15 flex items-center justify-center"
+            style={{ boxShadow: '0 0 8px rgba(56, 189, 148, 0.2)' }}
+          >
+            <Check className="w-3.5 h-3.5 text-gain" />
+          </div>
+        ) : (
+          <div className="w-6 h-6 rounded-full bg-muted/10 flex items-center justify-center">
+            <Lock className="w-3 h-3 text-muted-foreground/30" />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
