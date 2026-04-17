@@ -738,7 +738,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
               />
             </div>
           )}
-          {floatingToolbar}
+          {dockedToolbars}
         </div>
       </div>
       {toolbarBottom && drawingToolbar}
