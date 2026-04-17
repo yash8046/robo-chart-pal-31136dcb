@@ -239,7 +239,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
     }));
     const volumes = candles.map((c) => ({
       time: c.time as any, value: c.volume,
-      color: c.close >= c.open ? 'rgba(76, 175, 80, 0.3)' : 'rgba(239, 68, 68, 0.3)',
+      color: c.close >= c.open ? 'rgba(0, 230, 168, 0.22)' : 'rgba(255, 107, 122, 0.22)',
     }));
 
     candleSeriesRef.current.setData(formatted);
