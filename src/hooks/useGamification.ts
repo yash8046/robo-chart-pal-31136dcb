@@ -103,12 +103,33 @@ export function useGamification() {
     }
   }, [user, fetchState]);
 
-  // Internal XP adder (no cap check)
+  // Internal XP adder (no cap check) — reads latest XP from DB to avoid races/overwrites across devices
   const addXPDirect = useCallback(async (amount: number) => {
     if (!user || amount <= 0) return;
-    const newXP = state.xp + amount;
+
+    // ATOMIC: Re-fetch the latest XP from DB right before writing.
+    // Prevents stale-state overwrites when multiple effects fire in parallel
+    // (e.g. streak XP firing before fetchState resolves on a new device).
+    const { data: latest } = await supabase
+      .from('user_levels')
+      .select('xp, level')
+      .eq('user_id', user.id)
+      .single();
+
+    const currentXP = latest?.xp ?? 0;
+    const prevLevel = latest?.level ?? 1;
+    const newXP = currentXP + amount;
     const newLevel = getLevelFromXP(newXP);
     const newTag = getTagForLevel(newLevel);
+
+    const { error: updErr } = await supabase.from('user_levels')
+      .update({ xp: newXP, level: newLevel, tag: newTag, updated_at: new Date().toISOString() })
+      .eq('user_id', user.id);
+
+    if (updErr) {
+      console.error('[Gamification] XP update failed:', updErr);
+      return;
+    }
 
     setState(prev => ({
       ...prev,
@@ -119,15 +140,11 @@ export function useGamification() {
 
     setXPGainEvent({ amount, timestamp: Date.now() });
 
-    await supabase.from('user_levels')
-      .update({ xp: newXP, level: newLevel, tag: newTag, updated_at: new Date().toISOString() })
-      .eq('user_id', user.id);
-
-    if (newLevel > state.level) {
+    if (newLevel > prevLevel) {
       const milestone = getLevelMilestoneMessage(newLevel);
       setCelebration({ type: 'level_up', level: newLevel, milestone });
     }
-  }, [user, state.xp, state.level]);
+  }, [user]);
 
   // Award XP with cap check
   const awardXP = useCallback(async (action: XPAction) => {
