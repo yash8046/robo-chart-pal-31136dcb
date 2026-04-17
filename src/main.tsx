@@ -36,8 +36,23 @@ initAdMob().then(() => {
 });
 
 // Auto-reload on stale chunk errors (after Vite rebuilds)
-window.addEventListener('vite:preloadError', () => {
-  window.location.reload();
+const reloadOnStaleChunk = (msg: string) => {
+  if (/Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(msg)) {
+    // Guard against reload loops
+    const key = '__staleChunkReloadedAt';
+    const last = Number(sessionStorage.getItem(key) || 0);
+    if (Date.now() - last > 10_000) {
+      sessionStorage.setItem(key, String(Date.now()));
+      window.location.reload();
+    }
+  }
+};
+
+window.addEventListener('vite:preloadError', () => window.location.reload());
+window.addEventListener('error', (e) => reloadOnStaleChunk(e.message || ''));
+window.addEventListener('unhandledrejection', (e) => {
+  const msg = (e.reason && (e.reason.message || String(e.reason))) || '';
+  reloadOnStaleChunk(msg);
 });
 
 createRoot(document.getElementById("root")!).render(<App />);
