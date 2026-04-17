@@ -24,21 +24,20 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Use anon client with user's auth header to validate via getClaims
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    // Validate user token using service role client
+    // Validate JWT signature/claims (no live session required — works right after refresh/sign-in)
     const token = authHeader.replace("Bearer ", "");
-    const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
-    if (authError || !user) {
-      console.error("Auth validation failed:", authError?.message);
+    const { data: claimsData, error: claimsError } = await supabaseAdmin.auth.getClaims(token);
+    const userId = claimsData?.claims?.sub as string | undefined;
+
+    if (claimsError || !userId) {
+      console.error("Auth validation failed:", claimsError?.message);
       return new Response(JSON.stringify({ error: "Invalid token" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-
-    const userId = user.id;
 
     const { action, amount, description } = await req.json();
 
