@@ -409,32 +409,34 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
     );
   }
 
-  // Premium floating glassmorphic toolbar (toolbarLeft mode) — overlays the chart
-  const floatingToolbar = !minimal && toolbarLeft && (
-    <div
-      className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 px-2 py-1.5 rounded-2xl max-w-[calc(100%-1.5rem)] overflow-x-auto scrollbar-thin"
-      style={{
-        background: 'rgba(15, 21, 37, 0.55)',
-        backdropFilter: 'blur(22px) saturate(1.6)',
-        WebkitBackdropFilter: 'blur(22px) saturate(1.6)',
-        border: '1px solid rgba(255, 255, 255, 0.07)',
-        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255,255,255,0.05) inset',
-      }}
-    >
-      {/* Timeframe pills (left) */}
-      <div className="flex items-center gap-0.5 flex-shrink-0">
+  // TradingView-style docked toolbars (toolbarLeft mode)
+  // - Top horizontal: timeframe pills, attached to top edge
+  // - Right vertical: action icons (drawing menu, indicators, alerts, magnet)
+  const dockedToolbars = !minimal && toolbarLeft && (
+    <>
+      {/* TOP DOCKED TIMEFRAME BAR */}
+      <div
+        className="absolute top-2 left-2 right-12 z-30 flex items-center gap-0.5 px-1.5 py-1 rounded-xl overflow-x-auto scrollbar-thin"
+        style={{
+          background: 'rgba(15, 21, 37, 0.6)',
+          backdropFilter: 'blur(20px) saturate(1.4)',
+          WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+          border: '1px solid rgba(255, 255, 255, 0.05)',
+          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.25)',
+        }}
+      >
         {TIMEFRAMES.map(tf => {
           const active = selectedTimeframe === tf;
           return (
             <button
               key={tf}
               onClick={() => setSelectedTimeframe(tf)}
-              className={`relative px-2.5 py-1 text-[10px] font-semibold rounded-xl transition-all duration-200 active:scale-95 whitespace-nowrap ${
-                active ? 'text-white scale-[1.02]' : 'text-muted-foreground/70 hover:text-foreground hover:bg-white/5'
+              className={`relative px-2.5 py-1 text-[10px] font-semibold rounded-lg transition-all duration-200 active:scale-95 whitespace-nowrap ${
+                active ? 'text-white' : 'text-muted-foreground/70 hover:text-foreground hover:bg-white/5'
               }`}
               style={active ? {
                 background: 'linear-gradient(135deg, #22d3ee 0%, #3b82f6 100%)',
-                boxShadow: '0 4px 14px rgba(34, 211, 238, 0.4), 0 0 0 1px rgba(34, 211, 238, 0.2)',
+                boxShadow: '0 2px 8px rgba(34, 211, 238, 0.25)',
                 fontFamily: '"Inter", -apple-system, system-ui, sans-serif',
               } : { fontFamily: '"Inter", -apple-system, system-ui, sans-serif' }}
             >
@@ -444,10 +446,17 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         })}
       </div>
 
-      <div className="w-px h-5 mx-1 flex-shrink-0" style={{ background: 'rgba(255,255,255,0.08)' }} />
-
-      {/* Action buttons (right) — circular glass */}
-      <div className="flex items-center gap-1 flex-shrink-0">
+      {/* RIGHT VERTICAL DOCKED ACTION DOCK */}
+      <div
+        className="absolute top-2 right-2 z-30 flex flex-col items-center gap-1 px-1 py-1.5 rounded-xl"
+        style={{
+          background: 'rgba(15, 21, 37, 0.6)',
+          backdropFilter: 'blur(20px) saturate(1.4)',
+          WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+          border: '1px solid rgba(255, 255, 255, 0.05)',
+          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.25)',
+        }}
+      >
         <ChartDrawingTools
           activeMode={drawingMode}
           onModeChange={setDrawingMode}
@@ -465,22 +474,21 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
 
         <button
           onClick={() => setIndicatorModalOpen(true)}
-          className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 ${
+          className={`relative w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 active:scale-90 ${
             indicators.length > 0 ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
           }`}
           style={indicators.length > 0 ? {
-            background: 'rgba(94, 234, 212, 0.12)',
-            border: '1px solid rgba(94, 234, 212, 0.35)',
-            boxShadow: '0 0 12px rgba(94, 234, 212, 0.25)',
+            background: 'rgba(94, 234, 212, 0.10)',
+            border: '1px solid rgba(94, 234, 212, 0.25)',
           } : {
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.06)',
+            background: 'rgba(255,255,255,0.03)',
+            border: '1px solid rgba(255,255,255,0.05)',
           }}
           title="Indicators"
         >
           <BarChart3 className="w-3.5 h-3.5" />
           {indicators.length > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full text-[8px] font-bold flex items-center justify-center text-white" style={{ background: 'linear-gradient(135deg, #22d3ee, #3b82f6)' }}>
+            <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full text-[8px] font-bold flex items-center justify-center text-white" style={{ background: 'linear-gradient(135deg, #22d3ee, #3b82f6)' }}>
               {indicators.length}
             </span>
           )}
@@ -507,42 +515,22 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
 
         <button
           onClick={() => setMagnetMode(m => !m)}
-          className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 ${
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 active:scale-90 ${
             magnetMode ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
           }`}
           style={magnetMode ? {
-            background: 'rgba(94, 234, 212, 0.12)',
-            border: '1px solid rgba(94, 234, 212, 0.35)',
-            boxShadow: '0 0 12px rgba(94, 234, 212, 0.25)',
+            background: 'rgba(94, 234, 212, 0.10)',
+            border: '1px solid rgba(94, 234, 212, 0.25)',
           } : {
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.06)',
+            background: 'rgba(255,255,255,0.03)',
+            border: '1px solid rgba(255,255,255,0.05)',
           }}
           title="Magnet Mode"
         >
           <Magnet className="w-3.5 h-3.5" />
         </button>
-
-        {isAndroid && (
-          <button
-            onClick={toggleLandscapeFullscreen}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground transition-all duration-200 active:scale-90"
-            style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}
-            title="Landscape"
-          >
-            <Smartphone className="w-3.5 h-3.5 rotate-90" />
-          </button>
-        )}
-        <button
-          onClick={() => toggleFullscreen()}
-          className="w-8 h-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground transition-all duration-200 active:scale-90"
-          style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}
-          title={fullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-        >
-          {fullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-        </button>
       </div>
-    </div>
+    </>
   );
 
   const drawingToolbar = !minimal && toolbarBottom && (
@@ -750,7 +738,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
               />
             </div>
           )}
-          {floatingToolbar}
+          {dockedToolbars}
         </div>
       </div>
       {toolbarBottom && drawingToolbar}

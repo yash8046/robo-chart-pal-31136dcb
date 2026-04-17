@@ -4,8 +4,10 @@ import TradingChart from '@/components/TradingChart';
 import CryptoChart from '@/components/CryptoChart';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { ChevronDown, Search } from 'lucide-react';
+import { ChevronDown, Search, Maximize2, Minimize2, Smartphone } from 'lucide-react';
 import ExplainChartButton from '@/components/ExplainChartButton';
+import { Capacitor } from '@capacitor/core';
+import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 
 type ChartMode = 'stocks' | 'crypto';
 
@@ -17,6 +19,24 @@ export default function ChartsPage() {
   const { selectedPair, setSelectedPair } = useCryptoStore();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+
+  const toggleLandscape = async () => {
+    if (!isAndroid) return;
+    try {
+      const { ScreenOrientation } = await import('@capacitor/screen-orientation');
+      const cur = await ScreenOrientation.orientation();
+      if (cur.type.startsWith('landscape')) {
+        await ScreenOrientation.unlock();
+        exitFullscreenStatusBar();
+      } else {
+        await ScreenOrientation.lock({ orientation: 'landscape' });
+        enterFullscreenStatusBar();
+      }
+    } catch (err) {
+      console.warn('[Charts] Orientation failed:', err);
+    }
+  };
 
   useEffect(() => {
     if (navState?.symbol) {
@@ -150,10 +170,26 @@ export default function ChartsPage() {
             </div>
           )}
         </div>
-        <ExplainChartButton
-          symbol={mode === 'stocks' ? selectedSymbol : selectedPair}
-          mode={mode}
-        />
+        <div className="flex items-center gap-1.5">
+          <ExplainChartButton
+            symbol={mode === 'stocks' ? selectedSymbol : selectedPair}
+            mode={mode}
+          />
+          {isAndroid && (
+            <button
+              onClick={toggleLandscape}
+              className="w-9 h-9 rounded-full flex items-center justify-center text-muted-foreground/80 hover:text-foreground transition-all active:scale-90"
+              style={{
+                background: 'rgba(255,255,255,0.04)',
+                border: '1px solid rgba(255,255,255,0.07)',
+              }}
+              title="Landscape"
+              aria-label="Toggle landscape"
+            >
+              <Smartphone className="w-4 h-4 rotate-90" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Chart area */}
