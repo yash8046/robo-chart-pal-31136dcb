@@ -98,6 +98,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   const { indicators, toggleIndicator, removeIndicator } = useChartIndicators();
   const { alerts, activeAlerts, triggeredAlerts, addAlert, removeAlert, clearTriggered, checkAlerts, requestNotificationPermission } = usePriceAlerts();
   const [indicatorModalOpen, setIndicatorModalOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const currentPriceRef = useRef(0);
 
   useEffect(() => {
