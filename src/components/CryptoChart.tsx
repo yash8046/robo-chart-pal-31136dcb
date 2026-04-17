@@ -9,6 +9,8 @@ import ChartDrawingTools from '@/components/ChartDrawingTools';
 import ChartOverlay from '@/components/ChartOverlay';
 import PriceAlertPanel from '@/components/PriceAlertPanel';
 import IndicatorManagerModal from '@/components/IndicatorManagerModal';
+import RightActionDock, { type DockItem } from '@/components/RightActionDock';
+import OHLCLegendPill from '@/components/OHLCLegendPill';
 import { useChartDrawings } from '@/hooks/useChartDrawings';
 import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { usePriceAlerts } from '@/hooks/usePriceAlerts';
