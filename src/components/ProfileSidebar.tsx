@@ -21,12 +21,13 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { user, signOut } = useAuth();
   const { xp, level, tag, progress, streak } = useGamificationContext();
   const { trades, positions } = useTradingStore();
+  const { trades: cryptoTrades } = useCryptoStore();
   const { credits } = useCredits();
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
 
   const isLowCredits = credits !== null && credits <= 4;
-  const totalTrades = trades.length;
+  const totalTrades = trades.length + cryptoTrades.length;
   const winningTrades = trades.filter(t => (t.pnl || 0) > 0).length;
   const realizedPnl = trades.reduce((sum, t) => sum + (t.pnl || 0), 0);
   const unrealizedPnl = positions.reduce((sum, p) => sum + (p.currentPrice - p.entryPrice) * p.quantity, 0);
