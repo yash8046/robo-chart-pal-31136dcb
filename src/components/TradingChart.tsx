@@ -14,6 +14,8 @@ import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { usePriceAlerts } from '@/hooks/usePriceAlerts';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
 import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
+import BottomToolDock from '@/components/BottomToolDock';
+import PinnedQuickToolbar from '@/components/PinnedQuickToolbar';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone, Pin } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
