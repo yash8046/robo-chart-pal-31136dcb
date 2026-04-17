@@ -26,6 +26,7 @@ import { Capacitor } from '@capacitor/core';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { AppSelect, type AppSelectOption } from '@/components/ui/app-select';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 
 // ============ Sub-Components ============
 
@@ -170,6 +171,7 @@ function SectionHeader({ icon, title, color, action }: { icon: React.ReactNode; 
 export default function StrategyBuilderPage() {
   const { gateWithAd: gateStrategy, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, credits, creditCost } = useRewardedAd('Strategy Backtest');
   const isMobile = useIsMobile();
+  const { awardXP, unlockAchievement } = useGamificationContext();
   
   const [strategy, setStrategy] = useState<StrategyDefinition>({ ...STRATEGY_TEMPLATES[0] });
   const [result, setResult] = useState<StrategyResult | null>(null);
@@ -263,6 +265,8 @@ export default function StrategyBuilderPage() {
       if (candles.length < 80) { setError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); setRunning(false); return; }
       const stratResult = runCustomStrategy(candles, strategy);
       setResult(stratResult);
+      awardXP('BACKTEST_USED').catch(() => {});
+      unlockAchievement('used_backtest').catch(() => {});
       if (isMobile) setSidebarOpen(false);
     } catch (e: any) { setError(e.message || 'Backtest failed'); }
     finally { setRunning(false); }
