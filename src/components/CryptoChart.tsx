@@ -388,122 +388,72 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
 
   // TradingView-style docked toolbars (toolbarLeft mode)
   const dockedToolbars = !minimal && toolbarLeft && (
-    <>
-      {/* TOP DOCKED TIMEFRAME BAR */}
-      <div
-        className="absolute top-2 left-2 right-12 z-30 flex items-center gap-0.5 px-1.5 py-1 rounded-xl overflow-x-auto scrollbar-thin"
-        style={{
-          background: 'rgba(15, 21, 37, 0.6)',
-          backdropFilter: 'blur(20px) saturate(1.4)',
-          WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
-          border: '1px solid rgba(255, 255, 255, 0.05)',
-          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.25)',
-        }}
+    <div
+      className="absolute top-0 right-0 bottom-0 z-30 flex flex-col items-center gap-1 py-2 px-1 w-10 border-l"
+      style={{
+        background: 'rgba(11, 15, 26, 0.6)',
+        backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
+        borderColor: 'rgba(255, 255, 255, 0.04)',
+      }}
+    >
+      <ChartDrawingTools
+        activeMode={drawingMode}
+        onModeChange={setDrawingMode}
+        drawings={drawings}
+        onClearAll={clearAllDrawings}
+        onUndo={undo}
+        onRedo={redo}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        showPatterns={showPatterns}
+        onTogglePatterns={() => setShowPatterns(p => !p)}
+      />
+
+      <button
+        onClick={() => setIndicatorModalOpen(true)}
+        className={`relative w-8 h-8 rounded-md flex items-center justify-center transition-colors active:scale-90 ${
+          overlayIndicators.length > 0 ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-white/5'
+        }`}
+        title="Indicators"
       >
-        {INTERVALS.map(i => {
-          const active = selectedInterval === i.value;
-          return (
-            <button
-              key={i.value}
-              onClick={() => setSelectedInterval(i.value)}
-              className={`relative px-2.5 py-1 text-[10px] font-semibold rounded-lg transition-all duration-200 active:scale-95 whitespace-nowrap ${
-                active ? 'text-white' : 'text-muted-foreground/70 hover:text-foreground hover:bg-white/5'
-              }`}
-              style={active ? {
-                background: 'linear-gradient(135deg, #22d3ee 0%, #3b82f6 100%)',
-                boxShadow: '0 2px 8px rgba(34, 211, 238, 0.25)',
-                fontFamily: '"Inter", -apple-system, system-ui, sans-serif',
-              } : { fontFamily: '"Inter", -apple-system, system-ui, sans-serif' }}
-            >
-              {i.label}
-            </button>
-          );
-        })}
-      </div>
+        <BarChart3 className="w-4 h-4" />
+        {overlayIndicators.length > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full text-[8px] font-bold flex items-center justify-center text-white bg-primary">
+            {overlayIndicators.length}
+          </span>
+        )}
+      </button>
+      <IndicatorManagerModal
+        open={indicatorModalOpen}
+        onClose={() => setIndicatorModalOpen(false)}
+        indicators={overlayIndicators}
+        onToggle={toggleIndicator}
+        onRemove={removeIndicator}
+      />
 
-      {/* RIGHT VERTICAL ACTION DOCK */}
-      <div
-        className="absolute top-2 right-2 z-30 flex flex-col items-center gap-1 px-1 py-1.5 rounded-xl"
-        style={{
-          background: 'rgba(15, 21, 37, 0.6)',
-          backdropFilter: 'blur(20px) saturate(1.4)',
-          WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
-          border: '1px solid rgba(255, 255, 255, 0.05)',
-          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.25)',
-        }}
+      <PriceAlertPanel
+        alerts={alerts}
+        activeAlerts={activeAlerts}
+        triggeredAlerts={triggeredAlerts}
+        currentSymbol={selectedPair}
+        currentPrice={livePriceINR}
+        onAdd={addAlert}
+        onRemove={removeAlert}
+        onClearTriggered={clearTriggered}
+        onRequestPermission={requestNotificationPermission}
+      />
+
+      <button
+        onClick={() => setMagnetMode(m => !m)}
+        className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors active:scale-90 ${
+          magnetMode ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-white/5'
+        }`}
+        title="Magnet Mode"
       >
-        <ChartDrawingTools
-          activeMode={drawingMode}
-          onModeChange={setDrawingMode}
-          drawings={drawings}
-          onClearAll={clearAllDrawings}
-          onUndo={undo}
-          onRedo={redo}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          showPatterns={showPatterns}
-          onTogglePatterns={() => setShowPatterns(p => !p)}
-        />
-
-        <button
-          onClick={() => setIndicatorModalOpen(true)}
-          className={`relative w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 active:scale-90 ${
-            overlayIndicators.length > 0 ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
-          }`}
-          style={overlayIndicators.length > 0 ? {
-            background: 'rgba(94, 234, 212, 0.10)',
-            border: '1px solid rgba(94, 234, 212, 0.25)',
-          } : {
-            background: 'rgba(255,255,255,0.03)',
-            border: '1px solid rgba(255,255,255,0.05)',
-          }}
-          title="Indicators"
-        >
-          <BarChart3 className="w-3.5 h-3.5" />
-          {overlayIndicators.length > 0 && (
-            <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full text-[8px] font-bold flex items-center justify-center text-white" style={{ background: 'linear-gradient(135deg, #22d3ee, #3b82f6)' }}>
-              {overlayIndicators.length}
-            </span>
-          )}
-        </button>
-        <IndicatorManagerModal
-          open={indicatorModalOpen}
-          onClose={() => setIndicatorModalOpen(false)}
-          indicators={overlayIndicators}
-          onToggle={toggleIndicator}
-          onRemove={removeIndicator}
-        />
-
-        <PriceAlertPanel
-          alerts={alerts}
-          activeAlerts={activeAlerts}
-          triggeredAlerts={triggeredAlerts}
-          currentSymbol={selectedPair}
-          currentPrice={livePriceINR}
-          onAdd={addAlert}
-          onRemove={removeAlert}
-          onClearTriggered={clearTriggered}
-          onRequestPermission={requestNotificationPermission}
-        />
-
-        <button
-          onClick={() => setMagnetMode(m => !m)}
-          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 active:scale-90 ${
-            magnetMode ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
-          }`}
-          style={magnetMode ? {
-            background: 'rgba(94, 234, 212, 0.10)',
-            border: '1px solid rgba(94, 234, 212, 0.25)',
-          } : {
-            background: 'rgba(255,255,255,0.03)',
-            border: '1px solid rgba(255,255,255,0.05)',
-          }}
-          title="Magnet Mode"
-        >
-          <Magnet className="w-3.5 h-3.5" />
-        </button>
-      </div>
-    </>
+        <Magnet className="w-4 h-4" />
+      </button>
+    </div>
   );
 
   const drawingToolbar = !minimal && toolbarBottom && (
