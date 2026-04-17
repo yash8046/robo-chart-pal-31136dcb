@@ -232,7 +232,7 @@ const Index = () => {
                 </button>
               );
             })}
-            {activeTab !== 'holdings' && <div className="ml-auto flex-shrink-0"><MarketRegionToggle /></div>}
+            {activeTab === 'watchlist' && <div className="ml-auto flex-shrink-0"><MarketRegionToggle /></div>}
           </div>
         </div>
       </div>
@@ -246,7 +246,6 @@ const Index = () => {
               <PortfolioSummary />
               <Positions />
               <TradeHistory />
-              <TradePanel />
             </div>
           )}
         </div>
