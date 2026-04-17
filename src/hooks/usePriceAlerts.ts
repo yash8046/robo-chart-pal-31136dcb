@@ -63,7 +63,8 @@ export function usePriceAlerts() {
           (alert.condition === 'below' && currentPrice <= alert.price);
         if (triggered) {
           changed = true;
-          // Browser notification
+          // Haptic + browser notification
+          haptics.success();
           try {
             if ('Notification' in window && Notification.permission === 'granted') {
               new Notification(`Price Alert: ${symbol}`, {
