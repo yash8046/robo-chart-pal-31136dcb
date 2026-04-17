@@ -27,6 +27,7 @@ import { AppSelect, type AppSelectOption } from '@/components/ui/app-select';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 import { Capacitor } from '@capacitor/core';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 
 interface StockOption { symbol: string; name: string; yahoo_symbol: string; }
 
@@ -521,6 +522,8 @@ export default function BacktestPage() {
       if (candles.length < 80) { setPresetError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); setPresetRunning(false); return; }
       const backtestResult = runBacktest(candles, presetConfig);
       setPresetResult(backtestResult);
+      awardXP('BACKTEST_USED').catch(() => {});
+      unlockAchievement('used_backtest').catch(() => {});
     } catch (e: any) { setPresetError(e.message || 'Backtest failed'); }
     finally { setPresetRunning(false); }
   };
@@ -582,6 +585,8 @@ export default function BacktestPage() {
       if (candles.length < 80) { setCustomError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); setCustomRunning(false); return; }
       const stratResult = runCustomStrategy(candles, strategy);
       setCustomResult(stratResult);
+      awardXP('BACKTEST_USED').catch(() => {});
+      unlockAchievement('used_backtest').catch(() => {});
       if (isMobile) setSidebarOpen(false);
     } catch (e: any) { setCustomError(e.message || 'Backtest failed'); }
     finally { setCustomRunning(false); }
