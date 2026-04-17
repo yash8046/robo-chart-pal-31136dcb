@@ -194,32 +194,40 @@ export default function ChartsPage() {
                     Crypto
                   </button>
                 </div>
-                <div className="max-h-64 overflow-y-auto scrollbar-thin py-1">
+                <div className="max-h-72 overflow-y-auto scrollbar-thin py-1">
                   {mode === 'stocks' ? (
-                    filteredWatchlist.length > 0 ? (
-                      filteredWatchlist.map((item) => (
-                        <button
-                          key={item.symbol}
-                          onClick={() => {
-                            setSelectedSymbol(item.symbol);
-                            setSearchOpen(false);
-                            setSearchQuery('');
-                          }}
-                          className={`w-full text-left px-3 py-3 text-xs hover:bg-accent/20 transition-colors flex items-center justify-between ${
-                            selectedSymbol === item.symbol ? 'text-primary bg-primary/5' : 'text-foreground'
-                          }`}
-                        >
-                          <span className="font-sans font-semibold">{item.symbol}</span>
-                          {item.price > 0 && (
-                            <span className="text-[10px] text-muted-foreground/60 font-mono">
-                              ₹{item.price.toLocaleString('en-IN', { maximumFractionDigits: 1 })}
+                    filteredStocks.length > 0 ? (
+                      filteredStocks.map((item) => {
+                        const isIndian = isIndianYahooSymbol(item.yahoo_symbol);
+                        return (
+                          <button
+                            key={item.symbol}
+                            onClick={() => {
+                              // Auto-switch market region so chart fetches with the right mapping
+                              setMarketRegion(isIndian ? 'IN' : 'US');
+                              setSelectedSymbol(item.symbol);
+                              setSearchOpen(false);
+                              setSearchQuery('');
+                            }}
+                            className={`w-full text-left px-3 py-2.5 text-xs hover:bg-accent/20 transition-colors flex items-center justify-between gap-2 ${
+                              selectedSymbol === item.symbol ? 'text-primary bg-primary/5' : 'text-foreground'
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="font-sans font-semibold truncate">{item.symbol}</div>
+                              <div className="text-[10px] text-muted-foreground/60 truncate">{item.name}</div>
+                            </div>
+                            <span className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold flex-shrink-0 ${
+                              isIndian ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'
+                            }`}>
+                              {isIndian ? '🇮🇳 NSE' : '🇺🇸 US'}
                             </span>
-                          )}
-                        </button>
-                      ))
+                          </button>
+                        );
+                      })
                     ) : (
                       <div className="px-3 py-6 text-[11px] text-muted-foreground/40 text-center">
-                        Add stocks to watchlist first
+                        {q ? 'No results' : 'Loading symbols…'}
                       </div>
                     )
                   ) : (
