@@ -25,6 +25,7 @@ const TermsOfService = lazy(() => import("./pages/TermsOfService.tsx"));
 const MorePage = lazy(() => import("./pages/MorePage.tsx"));
 const SipPage = lazy(() => import("./pages/SipPage.tsx"));
 const StockDetailPage = lazy(() => import("./pages/StockDetailPage.tsx"));
+const CryptoDetailPage = lazy(() => import("./pages/CryptoDetailPage.tsx"));
 const CreditsPage = lazy(() => import("./pages/CreditsPage.tsx"));
 const PricingPage = lazy(() => import("./pages/PricingPage.tsx"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage.tsx"));
@@ -89,6 +90,7 @@ const App = () => {
               <Route path="/more" element={<ProtectedRoute><MorePage /></ProtectedRoute>} />
               <Route path="/sip" element={<ProtectedRoute><SipPage /></ProtectedRoute>} />
               <Route path="/stock/:symbol" element={<ProtectedRoute><StockDetailPage /></ProtectedRoute>} />
+              <Route path="/crypto/:pair" element={<ProtectedRoute><CryptoDetailPage /></ProtectedRoute>} />
               <Route path="/credits" element={<ProtectedRoute><CreditsPage /></ProtectedRoute>} />
               <Route path="/pricing" element={<ProtectedRoute><PricingPage /></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />

@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { useNavigate } from 'react-router-dom';
 import { Star, Briefcase, Compass } from 'lucide-react';
 import TopBar from '@/components/TopBar';
-import CryptoTradePanel from '@/components/CryptoTradePanel';
 import CryptoPositions from '@/components/CryptoPositions';
 import CryptoTradeHistory from '@/components/CryptoTradeHistory';
-import CryptoAISignals from '@/components/CryptoAISignals';
 import CryptoTopMovers from '@/components/CryptoTopMovers';
 import CryptoWatchlist from '@/components/CryptoWatchlist';
-import CryptoFundamentals from '@/components/CryptoFundamentals';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { formatINR } from '@/lib/exchangeRate';
 import { FlaskConical, ArrowUpRight, ArrowDownRight } from 'lucide-react';
@@ -98,6 +96,11 @@ export default function CryptoPage() {
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
   const [activeTab, setActiveTab] = useState<TabKey>('explore');
+  const navigate = useNavigate();
+
+  const goToDetail = (symbol: string) => {
+    navigate(`/crypto/${symbol}`);
+  };
 
   useEffect(() => {
     loadExchangeRate();
@@ -114,15 +117,13 @@ export default function CryptoPage() {
     }
   }, []);
 
-  // Landscape mobile: stay simple
+  // Landscape mobile: holdings only
   if (isMobile && isLandscape) {
     return (
       <div className="flex flex-col h-[100dvh] overflow-hidden safe-area-top bg-background">
         <div className="flex-1 flex gap-3 p-3 min-h-0 overflow-y-auto scrollbar-thin">
           <div className="flex-1 flex flex-col gap-4 min-h-0">
             <CryptoSummary />
-            <CryptoTradePanel />
-            <CryptoAISignals />
             <CryptoPositions />
             <CryptoTradeHistory />
           </div>
@@ -164,20 +165,14 @@ export default function CryptoPage() {
         <div className="flex-1 overflow-y-auto scrollbar-thin pb-24">
           <div className="p-4 space-y-5">
             {activeTab === 'explore' && (
-              <div className="space-y-6">
-                <CryptoTopMovers onSelect={() => setActiveTab('holdings')} />
-                <CryptoFundamentals />
-              </div>
+              <CryptoTopMovers onSelect={goToDetail} />
             )}
             {activeTab === 'watchlist' && (
-              <CryptoWatchlist onSelect={() => setActiveTab('holdings')} />
+              <CryptoWatchlist onSelect={goToDetail} />
             )}
             {activeTab === 'holdings' && (
               <div className="space-y-5">
                 <CryptoSummary />
-                <CryptoFundamentals />
-                <CryptoTradePanel />
-                <CryptoAISignals />
                 <CryptoPositions />
                 <CryptoTradeHistory />
               </div>
@@ -188,7 +183,7 @@ export default function CryptoPage() {
     );
   }
 
-  // Desktop: tabbed layout side-by-side
+  // Desktop: tabbed layout
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-background">
       <TopBar />
@@ -216,13 +211,10 @@ export default function CryptoPage() {
         <div className="flex-1 flex gap-3 min-h-0 overflow-hidden">
           <div className="flex-1 overflow-y-auto scrollbar-thin">
             {activeTab === 'explore' && (
-              <div className="space-y-6">
-                <CryptoTopMovers onSelect={() => setActiveTab('holdings')} />
-                <CryptoFundamentals />
-              </div>
+              <CryptoTopMovers onSelect={goToDetail} />
             )}
             {activeTab === 'watchlist' && (
-              <CryptoWatchlist onSelect={() => setActiveTab('holdings')} />
+              <CryptoWatchlist onSelect={goToDetail} />
             )}
             {activeTab === 'holdings' && (
               <div className="grid grid-cols-2 gap-3">
@@ -231,13 +223,6 @@ export default function CryptoPage() {
               </div>
             )}
           </div>
-          {activeTab === 'holdings' && (
-            <div className="w-72 flex-shrink-0 flex flex-col gap-3 min-h-0 overflow-y-auto scrollbar-thin">
-              <CryptoFundamentals />
-              <CryptoTradePanel />
-              <CryptoAISignals />
-            </div>
-          )}
         </div>
       </div>
     </div>

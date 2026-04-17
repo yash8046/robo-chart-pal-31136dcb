@@ -62,7 +62,7 @@ export default function ProfilePage() {
           <div className="flex items-center gap-3 mb-3">
             <button onClick={() => setShowAvatarPicker(true)} className="relative shrink-0 group">
               <div className={`w-12 h-12 rounded-full bg-gradient-to-br ${avatarPreset.gradient} border border-primary/20 flex items-center justify-center transition-transform group-active:scale-95`}>
-                <span className="text-lg font-bold text-primary">{userInitial}</span>
+                <AchievementIcon name={avatarPreset.icon} className="w-6 h-6 text-primary" />
               </div>
               <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-primary flex items-center justify-center border-2 border-background">
                 <span className="text-[8px] font-extrabold text-primary-foreground">{level}</span>

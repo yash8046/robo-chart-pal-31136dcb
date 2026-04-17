@@ -1,0 +1,377 @@
+import { useEffect, useState, useRef, useMemo } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, Activity, ArrowUpRight, ArrowDownRight, Repeat, DollarSign, Layers } from 'lucide-react';
+import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries } from 'lightweight-charts';
+import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
+import { useCryptoData } from '@/hooks/useCryptoData';
+import { fetchAllTickers } from '@/lib/binanceApi';
+import { formatINR } from '@/lib/exchangeRate';
+import AnimatedNumber from '@/components/AnimatedNumber';
+import CryptoAISignals from '@/components/CryptoAISignals';
+import CryptoTradePanel from '@/components/CryptoTradePanel';
+import SipCreateModal from '@/components/SipCreateModal';
+import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
+import { useGamificationContext } from '@/contexts/GamificationContext';
+
+type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
+
+const INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d'] as const;
+
+function formatCompactINR(val: number) {
+  const abs = Math.abs(val);
+  const sign = val < 0 ? '-' : '';
+  if (abs >= 10000000) return `${sign}₹${(abs / 10000000).toFixed(2)}Cr`;
+  if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(2)}L`;
+  if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(1)}K`;
+  return formatINR(val);
+}
+
+function CryptoChartPanel({ pair, interval, onIntervalChange }: {
+  pair: string; interval: string; onIntervalChange: (i: string) => void;
+}) {
+  const { candles } = useCryptoData(pair, interval);
+  const { usdToInr } = useCryptoStore();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+  const indicatorRef = useRef<Map<string, any>>(new Map());
+  const [activeIndicators, setActiveIndicators] = useState<Set<IndicatorKey>>(new Set());
+  const [showMenu, setShowMenu] = useState(false);
+  const { awardXP } = useGamificationContext();
+
+  const toggle = (key: IndicatorKey) => {
+    setActiveIndicators(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else { next.add(key); awardXP('USE_INDICATOR').catch(() => {}); }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (!containerRef.current || !candles.length) return;
+    if (chartRef.current) {
+      chartRef.current.remove();
+      chartRef.current = null;
+      indicatorRef.current.clear();
+    }
+    const chart = createChart(containerRef.current, {
+      width: containerRef.current.clientWidth,
+      height: 280,
+      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: 'rgba(255,255,255,0.4)', fontSize: 10 },
+      grid: { vertLines: { color: 'rgba(255,255,255,0.03)' }, horzLines: { color: 'rgba(255,255,255,0.03)' } },
+      crosshair: { mode: 0 },
+      rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.2 } },
+      timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
+      handleScroll: { vertTouchDrag: false },
+    });
+    chartRef.current = chart;
+
+    const candleSeries = chart.addSeries(CandlestickSeries, {
+      upColor: 'hsl(142, 71%, 45%)', downColor: 'hsl(0, 84%, 60%)',
+      borderUpColor: 'hsl(142, 71%, 45%)', borderDownColor: 'hsl(0, 84%, 60%)',
+      wickUpColor: 'hsl(142, 71%, 45%)', wickDownColor: 'hsl(0, 84%, 60%)',
+    });
+    candleSeries.setData(candles.map(c => ({
+      time: c.time as any,
+      open: c.open * usdToInr, high: c.high * usdToInr,
+      low: c.low * usdToInr, close: c.close * usdToInr,
+    })));
+
+    const volSeries = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol' });
+    chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
+    volSeries.setData(candles.map(c => ({
+      time: c.time as any, value: c.volume,
+      color: c.close >= c.open ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
+    })));
+
+    const closes = candles.map(c => c.close * usdToInr);
+    const times = candles.map(c => c.time);
+
+    if (activeIndicators.has('sma20')) {
+      const v = calcSMA(closes, 20);
+      const s = chart.addSeries(LineSeries, { color: '#26c6da', lineWidth: 1 });
+      s.setData(v.map((val, i) => ({ time: times[i + (closes.length - v.length)] as any, value: val })).filter(d => d.value !== undefined));
+      indicatorRef.current.set('sma20', s);
+    }
+    if (activeIndicators.has('ema12')) {
+      const v = calcEMA(closes, 12);
+      const s = chart.addSeries(LineSeries, { color: '#f59e0b', lineWidth: 1 });
+      s.setData(v.map((val, i) => ({ time: times[i + (closes.length - v.length)] as any, value: val })).filter(d => d.value !== undefined));
+      indicatorRef.current.set('ema12', s);
+    }
+    if (activeIndicators.has('bollinger')) {
+      const bb = calcBollingerBands(closes, 20, 2);
+      const offset = closes.length - bb.length;
+      const u = chart.addSeries(LineSeries, { color: 'rgba(59,130,246,0.5)', lineWidth: 1 });
+      const l = chart.addSeries(LineSeries, { color: 'rgba(59,130,246,0.5)', lineWidth: 1 });
+      u.setData(bb.map((b, i) => ({ time: times[i + offset] as any, value: b.upper })));
+      l.setData(bb.map((b, i) => ({ time: times[i + offset] as any, value: b.lower })));
+      indicatorRef.current.set('bb_u', u);
+      indicatorRef.current.set('bb_l', l);
+    }
+
+    chart.timeScale().fitContent();
+
+    const onResize = () => {
+      if (containerRef.current && chartRef.current) {
+        try { chartRef.current.applyOptions({ width: containerRef.current.clientWidth }); } catch {}
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      try { chart.remove(); } catch {}
+      chartRef.current = null;
+      indicatorRef.current.clear();
+    };
+  }, [candles, activeIndicators, usdToInr]);
+
+  const closes = candles.map(c => c.close * usdToInr);
+  const rsiVals = activeIndicators.has('rsi') ? calcRSI(closes, 14) : [];
+  const macdData = activeIndicators.has('macd') ? calcMACD(closes) : null;
+  const latestRSI = rsiVals.length ? rsiVals[rsiVals.length - 1] : null;
+
+  const INDICATOR_OPTIONS: { key: IndicatorKey; label: string; color: string }[] = [
+    { key: 'sma20', label: 'SMA (20)', color: '#26c6da' },
+    { key: 'ema12', label: 'EMA (12)', color: '#f59e0b' },
+    { key: 'rsi', label: 'RSI (14)', color: '#8b5cf6' },
+    { key: 'macd', label: 'MACD', color: '#22c55e' },
+    { key: 'bollinger', label: 'Bollinger', color: '#3b82f6' },
+  ];
+
+  return (
+    <div className="mx-4 mb-4 rounded-2xl bg-card/40 overflow-hidden">
+      <div className="flex items-center justify-between px-3 pt-3 pb-2">
+        <div className="flex gap-1 overflow-x-auto scrollbar-thin">
+          {INTERVALS.map(tf => (
+            <button key={tf} onClick={() => onIntervalChange(tf)}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all ${
+                interval === tf ? 'bg-primary text-primary-foreground' : 'text-muted-foreground/60 hover:bg-muted/20'
+              }`}>{tf}</button>
+          ))}
+        </div>
+        <button onClick={() => setShowMenu(!showMenu)}
+          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${
+            activeIndicators.size > 0 ? 'bg-primary/10 text-primary' : 'text-muted-foreground/50 hover:bg-muted/20'
+          }`}>
+          <BarChart3 className="w-3 h-3" /> Indicators
+          {activeIndicators.size > 0 && (
+            <span className="ml-0.5 text-[9px] bg-primary text-primary-foreground rounded-full w-4 h-4 flex items-center justify-center">{activeIndicators.size}</span>
+          )}
+        </button>
+      </div>
+      {showMenu && (
+        <div className="flex flex-wrap gap-1.5 px-3 pb-2">
+          {INDICATOR_OPTIONS.map(ind => (
+            <button key={ind.key} onClick={() => toggle(ind.key)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-semibold transition-all border ${
+                activeIndicators.has(ind.key)
+                  ? 'border-primary/30 bg-primary/10 text-foreground'
+                  : 'border-border/20 text-muted-foreground/60 hover:bg-muted/10'
+              }`}>
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ind.color }} />
+              {ind.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div ref={containerRef} className="w-full touch-pan-x" style={{ height: 280, overscrollBehavior: 'contain' }} />
+      {latestRSI !== null && (
+        <div className="px-4 py-2 border-t border-border/10">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-muted-foreground/50 font-semibold">RSI (14)</span>
+            <span className={`text-xs font-mono font-bold ${latestRSI > 70 ? 'text-loss' : latestRSI < 30 ? 'text-gain' : 'text-foreground/60'}`}>
+              {latestRSI.toFixed(1)}
+              <span className="text-[9px] ml-1 text-muted-foreground/40">
+                {latestRSI > 70 ? 'Overbought' : latestRSI < 30 ? 'Oversold' : 'Neutral'}
+              </span>
+            </span>
+          </div>
+        </div>
+      )}
+      {macdData && macdData.length > 0 && (
+        <div className="px-4 py-2 border-t border-border/10">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-muted-foreground/50 font-semibold">MACD</span>
+            <span className={`text-xs font-mono font-bold ${macdData[macdData.length - 1]?.histogram >= 0 ? 'text-gain' : 'text-loss'}`}>
+              {macdData[macdData.length - 1]?.histogram?.toFixed(2)}
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface Stats {
+  lastPrice: number;
+  changePct: number;
+  high: number;
+  low: number;
+  volume: number;
+  quoteVolume: number;
+}
+
+export default function CryptoDetailPage() {
+  const { pair: routePair } = useParams<{ pair: string }>();
+  const navigate = useNavigate();
+  const { setSelectedPair, usdToInr, loadExchangeRate } = useCryptoStore();
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [interval, setInterval] = useState('1m');
+  const [sipOpen, setSipOpen] = useState(false);
+  const [tradeOpen, setTradeOpen] = useState(false);
+
+  const pair = routePair || 'BTCUSDT';
+  const pairInfo = CRYPTO_PAIRS.find(p => p.symbol === pair);
+
+  useEffect(() => {
+    setSelectedPair(pair);
+    loadExchangeRate();
+  }, [pair]);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        const map = await fetchAllTickers([pair]);
+        const t = map.get(pair.toUpperCase());
+        if (!t || !mounted) return;
+        setStats({
+          lastPrice: parseFloat(t.lastPrice) * usdToInr,
+          changePct: parseFloat(t.priceChangePercent),
+          high: parseFloat(t.highPrice) * usdToInr,
+          low: parseFloat(t.lowPrice) * usdToInr,
+          volume: parseFloat(t.volume),
+          quoteVolume: parseFloat(t.quoteVolume) * usdToInr,
+        });
+      } catch (e) {
+        console.warn('CryptoDetail fetch error:', e);
+      }
+    };
+    load();
+    const id = window.setInterval(load, 30_000);
+    return () => { mounted = false; window.clearInterval(id); };
+  }, [pair, usdToInr]);
+
+  const isUp = stats ? stats.changePct >= 0 : false;
+
+  const fundItems = useMemo(() => {
+    if (!stats) return [];
+    return [
+      { icon: TrendingUp, label: '24h High', value: formatCompactINR(stats.high) },
+      { icon: TrendingDown, label: '24h Low', value: formatCompactINR(stats.low) },
+      { icon: Activity, label: 'Volume', value: `${stats.volume.toLocaleString('en-IN', { maximumFractionDigits: 0 })} ${pairInfo?.baseAsset || ''}` },
+      { icon: Layers, label: 'Quote Vol', value: formatCompactINR(stats.quoteVolume) },
+      { icon: DollarSign, label: 'Last Price', value: formatINR(stats.lastPrice) },
+      { icon: BarChart3, label: '24h Change', value: `${stats.changePct >= 0 ? '+' : ''}${stats.changePct.toFixed(2)}%` },
+    ];
+  }, [stats, pairInfo]);
+
+  return (
+    <div className="flex flex-col h-[100dvh] bg-background">
+      {/* Header */}
+      <div className="flex items-center gap-3 px-4 pt-4 pb-2 safe-area-top">
+        <button onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-xl hover:bg-muted/30 active:scale-95 transition-transform">
+          <ArrowLeft className="w-5 h-5 text-foreground" />
+        </button>
+        <div className="flex-1 min-w-0">
+          <h1 className="text-base font-bold text-foreground truncate">{pairInfo?.label || pair}</h1>
+          <p className="text-[10px] text-muted-foreground/50 font-mono">{pairInfo?.baseAsset || pair} · Binance</p>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto pb-28">
+        {/* Price Hero */}
+        <div className="px-5 pt-3 pb-4">
+          <div className="flex items-baseline gap-3">
+            <AnimatedNumber
+              value={stats?.lastPrice || 0}
+              format={v => formatINR(v)}
+              className="font-mono text-[32px] font-bold tracking-tight text-foreground"
+            />
+          </div>
+          {stats && (
+            <div className="flex items-center gap-2 mt-1">
+              <span className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-full flex items-center gap-0.5 ${isUp ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
+                {isUp ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+                {stats.changePct >= 0 ? '+' : ''}{stats.changePct.toFixed(2)}%
+              </span>
+              <span className="text-[10px] text-muted-foreground/50 font-mono">24h</span>
+            </div>
+          )}
+        </div>
+
+        {/* Chart with indicators */}
+        <CryptoChartPanel pair={pair} interval={interval} onIntervalChange={setInterval} />
+
+        {/* Fundamentals */}
+        <div className="px-4 pb-5">
+          <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Market Stats</p>
+          {fundItems.length > 0 ? (
+            <div className="grid grid-cols-2 gap-2.5">
+              {fundItems.map((item) => (
+                <div key={item.label} className="rounded-2xl bg-card/40 p-3.5 space-y-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <item.icon className="w-3 h-3 text-muted-foreground/40" />
+                    <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">{item.label}</p>
+                  </div>
+                  <p className="font-mono text-sm font-bold text-foreground">{item.value}</p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-card/40 p-6 text-center">
+              <p className="text-xs text-muted-foreground/50">Loading market data…</p>
+            </div>
+          )}
+        </div>
+
+        {/* AI Insight */}
+        <div className="px-4 pb-5">
+          <CryptoAISignals />
+        </div>
+
+        {/* Trade panel inline (revealed by Buy/Sell sticky) */}
+        {tradeOpen && (
+          <div className="px-4 pb-5">
+            <CryptoTradePanel />
+          </div>
+        )}
+      </div>
+
+      {/* Sticky Bottom Actions */}
+      <div className="fixed bottom-0 left-0 right-0 z-[100] bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
+        <div className="flex gap-2.5 p-3.5 max-w-md mx-auto">
+          <button
+            onClick={() => setSipOpen(true)}
+            className="h-[52px] px-5 rounded-2xl text-sm font-bold flex items-center justify-center gap-1.5 bg-gradient-to-r from-primary to-blue-500 text-white shadow-lg shadow-primary/20 active:scale-[0.97] transition-transform"
+          >
+            <Repeat className="w-4 h-4" />
+            SIP
+          </button>
+          <button
+            onClick={() => setTradeOpen(o => !o)}
+            className="flex-1 h-[52px] rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-loss to-rose-500 text-white shadow-lg shadow-loss/20 active:scale-[0.97] transition-transform"
+          >
+            <TrendingDown className="w-4 h-4" />
+            Sell
+          </button>
+          <button
+            onClick={() => setTradeOpen(o => !o)}
+            className="flex-1 h-[52px] rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-gain to-emerald-500 text-white shadow-lg shadow-gain/20 active:scale-[0.97] transition-transform"
+          >
+            <TrendingUp className="w-4 h-4" />
+            Buy
+          </button>
+        </div>
+      </div>
+
+      <SipCreateModal
+        open={sipOpen}
+        onClose={() => setSipOpen(false)}
+        defaultAssetType="crypto"
+        defaultSymbol={pair}
+      />
+    </div>
+  );
+}

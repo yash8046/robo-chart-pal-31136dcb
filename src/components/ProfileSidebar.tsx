@@ -2,12 +2,14 @@ import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Trophy, Wallet, AlertTriangle, Shield, FileText, LogOut,
-  ChevronRight, TrendingUp, BarChart3, Zap, X
+  ChevronRight, TrendingUp, BarChart3, Zap, X, Flame
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCredits } from '@/hooks/useCredits';
+import { getAvatarPreset } from '@/lib/gamificationEngine';
+import AchievementIcon from '@/components/AchievementIcon';
 
 interface ProfileSidebarProps {
   open: boolean;
@@ -16,7 +18,7 @@ interface ProfileSidebarProps {
 
 export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { user, signOut } = useAuth();
-  const { xp, level, tag, progress } = useGamificationContext();
+  const { xp, level, tag, progress, streak } = useGamificationContext();
   const { trades, positions } = useTradingStore();
   const { credits } = useCredits();
   const navigate = useNavigate();
@@ -31,7 +33,8 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
 
   const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
   const userEmail = user?.email || '';
-  const userInitial = userName.charAt(0).toUpperCase();
+  const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
+  const avatarPreset = getAvatarPreset(avatarPresetId);
 
   const go = (to: string) => { onClose(); navigate(to); };
 
@@ -76,8 +79,8 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
           >
             <div className="flex items-center gap-3">
               <div className="relative">
-                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary/30 to-primary/5 border border-primary/20 flex items-center justify-center">
-                  <span className="text-lg font-bold text-primary">{userInitial}</span>
+                <div className={`w-12 h-12 rounded-full bg-gradient-to-br ${avatarPreset.gradient} border border-primary/20 flex items-center justify-center`}>
+                  <AchievementIcon name={avatarPreset.icon} className="w-6 h-6 text-primary" />
                 </div>
                 <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-primary flex items-center justify-center border-2 border-background">
                   <span className="text-[8px] font-extrabold text-primary-foreground">{level}</span>
@@ -92,6 +95,15 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                   </span>
                   <span className="text-[8px] text-muted-foreground/40">•</span>
                   <span className="text-[8px] text-muted-foreground/50 font-semibold">{tag}</span>
+                  {streak.currentStreak > 0 && (
+                    <>
+                      <span className="text-[8px] text-muted-foreground/40">•</span>
+                      <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-orange-500/15 text-orange-400 text-[8px] font-bold">
+                        <Flame className="w-2.5 h-2.5" fill="currentColor" />
+                        {streak.currentStreak}d
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-muted-foreground/30 group-hover:text-primary/40 transition-colors" />
@@ -129,9 +141,10 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
               valueColor={totalPnl >= 0 ? 'text-gain' : 'text-loss'}
             />
             <QuickStat
-              icon={<BarChart3 className="w-3 h-3 text-primary" />}
-              label="Trades"
-              value={String(totalTrades)}
+              icon={<Flame className={`w-3 h-3 ${streak.currentStreak > 0 ? 'text-orange-400' : 'text-muted-foreground/40'}`} fill={streak.currentStreak > 0 ? 'currentColor' : 'none'} />}
+              label="Streak"
+              value={`${streak.currentStreak}d`}
+              valueColor={streak.currentStreak > 0 ? 'text-orange-400' : undefined}
             />
           </div>
 

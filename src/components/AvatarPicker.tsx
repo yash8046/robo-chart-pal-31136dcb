@@ -3,6 +3,7 @@ import { PRESET_AVATARS, getAvatarPreset } from '@/lib/gamificationEngine';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useState } from 'react';
+import AchievementIcon from '@/components/AchievementIcon';
 
 interface Props {
   onClose: () => void;
@@ -58,7 +59,7 @@ export default function AvatarPicker({ onClose }: Props) {
                 }}
               >
                 <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${avatar.gradient} flex items-center justify-center`}>
-                  <span className="text-sm font-bold text-foreground">{avatar.label.charAt(0)}</span>
+                  <AchievementIcon name={avatar.icon} className="w-5 h-5 text-foreground" />
                 </div>
                 <span className="text-[8px] text-muted-foreground/60 font-medium">{avatar.label}</span>
               </button>
