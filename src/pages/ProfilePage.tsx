@@ -162,7 +162,8 @@ export default function ProfilePage() {
               <div className="space-y-2">
                 {items.map(ach => {
                   const unlocked = unlockedAchievements.includes(ach.id);
-                  return <AchievementCard key={ach.id} achievement={ach} unlocked={unlocked} />;
+                  const progress = getAchievementProgress(ach, stats, unlocked);
+                  return <AchievementCard key={ach.id} achievement={ach} unlocked={unlocked} progress={progress} />;
                 })}
               </div>
             </div>
