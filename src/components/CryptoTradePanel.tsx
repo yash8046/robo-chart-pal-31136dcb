@@ -51,13 +51,13 @@ export default function CryptoTradePanel() {
             className={`flex-1 text-[10px] font-semibold py-1.5 rounded-lg transition-all tracking-wide flex items-center justify-center gap-1 ${
               side === 'buy' ? 'bg-gain/10 text-gain' : 'text-muted-foreground/50 hover:text-foreground/70'
             }`}>
-            <TrendingUp className="w-3 h-3" /> LONG
+            <TrendingUp className="w-3 h-3" /> BUY
           </button>
           <button onClick={() => setSide('sell')}
             className={`flex-1 text-[10px] font-semibold py-1.5 rounded-lg transition-all tracking-wide flex items-center justify-center gap-1 ${
               side === 'sell' ? 'bg-loss/10 text-loss' : 'text-muted-foreground/50 hover:text-foreground/70'
             }`}>
-            <TrendingDown className="w-3 h-3" /> SHORT
+            <TrendingDown className="w-3 h-3" /> SELL
           </button>
         </div>
 
@@ -103,7 +103,7 @@ export default function CryptoTradePanel() {
               : 'bg-loss hover:brightness-110 text-destructive-foreground disabled:opacity-20 disabled:cursor-not-allowed'
           }`}>
           {side === 'buy' ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
-          {side === 'buy' ? 'LONG' : 'SHORT'} {pairInfo?.baseAsset}
+          {side === 'buy' ? 'BUY' : 'SELL'} {pairInfo?.baseAsset}
         </button>
       </div>
     </div>
