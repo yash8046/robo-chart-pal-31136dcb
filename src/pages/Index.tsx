@@ -246,7 +246,6 @@ const Index = () => {
               <PortfolioSummary />
               <Positions />
               <TradeHistory />
-              <TradePanel />
             </div>
           )}
         </div>
