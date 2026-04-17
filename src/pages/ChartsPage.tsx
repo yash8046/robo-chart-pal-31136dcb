@@ -8,6 +8,12 @@ import { ChevronDown, Search, Maximize2, Minimize2, Smartphone } from 'lucide-re
 import ExplainChartButton from '@/components/ExplainChartButton';
 import { Capacitor } from '@capacitor/core';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
+import { supabase } from '@/integrations/supabase/client';
+
+interface MasterStock { symbol: string; name: string; yahoo_symbol: string; }
+const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
+const isIndianYahooSymbol = (y?: string) =>
+  !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.includes(y));
 
 type ChartMode = 'stocks' | 'crypto';
 
@@ -24,12 +30,25 @@ export default function ChartsPage() {
   const location = useLocation();
   const navState = location.state as { mode?: ChartMode; symbol?: string } | null;
   const [mode, setMode] = useState<ChartMode>(navState?.mode || 'stocks');
-  const { watchlist, selectedSymbol, setSelectedSymbol, selectedTimeframe, setSelectedTimeframe } = useTradingStore();
+  const { watchlist, selectedSymbol, setSelectedSymbol, selectedTimeframe, setSelectedTimeframe, marketRegion, setMarketRegion } = useTradingStore();
   const { selectedPair, setSelectedPair, selectedInterval, setSelectedInterval } = useCryptoStore();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
+  const [masterStocks, setMasterStocks] = useState<MasterStock[]>([]);
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+
+  // Load full master stock list (NSE + US) when search opens
+  useEffect(() => {
+    if (!searchOpen || masterStocks.length > 0) return;
+    supabase
+      .from('watchlist_stocks')
+      .select('symbol, name, yahoo_symbol')
+      .eq('is_active', true)
+      .eq('stock_type', 'stock')
+      .order('symbol')
+      .then(({ data }) => { if (data) setMasterStocks(data); });
+  }, [searchOpen, masterStocks.length]);
 
   // Toggle fullscreen — hides header, timeframe bar, bottom nav
   const toggleFullscreen = () => {
@@ -77,16 +96,22 @@ export default function ChartsPage() {
     };
   }, []);
 
-  const currentSymbol = mode === 'stocks'
-    ? (selectedSymbol === 'NIFTY 50' ? 'NIFTY 50' : `${selectedSymbol}.NS`)
-    : CRYPTO_PAIRS.find((p) => p.symbol === selectedPair)?.label || selectedPair;
+  // Suffix display: NIFTY 50 stays bare, US stocks bare, Indian get .NS
+  const currentSymbolDisplay = (() => {
+    if (mode !== 'stocks') return CRYPTO_PAIRS.find((p) => p.symbol === selectedPair)?.label || selectedPair;
+    if (selectedSymbol === 'NIFTY 50') return 'NIFTY 50';
+    return marketRegion === 'US' ? selectedSymbol : `${selectedSymbol}.NS`;
+  })();
+  const currentSymbol = currentSymbolDisplay;
 
-  const filteredWatchlist = watchlist.filter((item) =>
-    item.symbol.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Search the master DB list (NSE + US tickers). Crypto uses local pairs.
+  const q = searchQuery.toLowerCase().trim();
+  const filteredStocks = (q
+    ? masterStocks.filter(s => s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q))
+    : masterStocks
+  ).slice(0, 60);
   const filteredCrypto = CRYPTO_PAIRS.filter((p) =>
-    p.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    p.symbol.toLowerCase().includes(searchQuery.toLowerCase())
+    p.label.toLowerCase().includes(q) || p.symbol.toLowerCase().includes(q)
   );
 
   // Active timeframe + setter (depends on mode)
@@ -169,32 +194,40 @@ export default function ChartsPage() {
                     Crypto
                   </button>
                 </div>
-                <div className="max-h-64 overflow-y-auto scrollbar-thin py-1">
+                <div className="max-h-72 overflow-y-auto scrollbar-thin py-1">
                   {mode === 'stocks' ? (
-                    filteredWatchlist.length > 0 ? (
-                      filteredWatchlist.map((item) => (
-                        <button
-                          key={item.symbol}
-                          onClick={() => {
-                            setSelectedSymbol(item.symbol);
-                            setSearchOpen(false);
-                            setSearchQuery('');
-                          }}
-                          className={`w-full text-left px-3 py-3 text-xs hover:bg-accent/20 transition-colors flex items-center justify-between ${
-                            selectedSymbol === item.symbol ? 'text-primary bg-primary/5' : 'text-foreground'
-                          }`}
-                        >
-                          <span className="font-sans font-semibold">{item.symbol}</span>
-                          {item.price > 0 && (
-                            <span className="text-[10px] text-muted-foreground/60 font-mono">
-                              ₹{item.price.toLocaleString('en-IN', { maximumFractionDigits: 1 })}
+                    filteredStocks.length > 0 ? (
+                      filteredStocks.map((item) => {
+                        const isIndian = isIndianYahooSymbol(item.yahoo_symbol);
+                        return (
+                          <button
+                            key={item.symbol}
+                            onClick={() => {
+                              // Auto-switch market region so chart fetches with the right mapping
+                              setMarketRegion(isIndian ? 'IN' : 'US');
+                              setSelectedSymbol(item.symbol);
+                              setSearchOpen(false);
+                              setSearchQuery('');
+                            }}
+                            className={`w-full text-left px-3 py-2.5 text-xs hover:bg-accent/20 transition-colors flex items-center justify-between gap-2 ${
+                              selectedSymbol === item.symbol ? 'text-primary bg-primary/5' : 'text-foreground'
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="font-sans font-semibold truncate">{item.symbol}</div>
+                              <div className="text-[10px] text-muted-foreground/60 truncate">{item.name}</div>
+                            </div>
+                            <span className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold flex-shrink-0 ${
+                              isIndian ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'
+                            }`}>
+                              {isIndian ? '🇮🇳 NSE' : '🇺🇸 US'}
                             </span>
-                          )}
-                        </button>
-                      ))
+                          </button>
+                        );
+                      })
                     ) : (
                       <div className="px-3 py-6 text-[11px] text-muted-foreground/40 text-center">
-                        Add stocks to watchlist first
+                        {q ? 'No results' : 'Loading symbols…'}
                       </div>
                     )
                   ) : (
