@@ -96,16 +96,22 @@ export default function ChartsPage() {
     };
   }, []);
 
-  const currentSymbol = mode === 'stocks'
-    ? (selectedSymbol === 'NIFTY 50' ? 'NIFTY 50' : `${selectedSymbol}.NS`)
-    : CRYPTO_PAIRS.find((p) => p.symbol === selectedPair)?.label || selectedPair;
+  // Suffix display: NIFTY 50 stays bare, US stocks bare, Indian get .NS
+  const currentSymbolDisplay = (() => {
+    if (mode !== 'stocks') return CRYPTO_PAIRS.find((p) => p.symbol === selectedPair)?.label || selectedPair;
+    if (selectedSymbol === 'NIFTY 50') return 'NIFTY 50';
+    return marketRegion === 'US' ? selectedSymbol : `${selectedSymbol}.NS`;
+  })();
+  const currentSymbol = currentSymbolDisplay;
 
-  const filteredWatchlist = watchlist.filter((item) =>
-    item.symbol.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Search the master DB list (NSE + US tickers). Crypto uses local pairs.
+  const q = searchQuery.toLowerCase().trim();
+  const filteredStocks = (q
+    ? masterStocks.filter(s => s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q))
+    : masterStocks
+  ).slice(0, 60);
   const filteredCrypto = CRYPTO_PAIRS.filter((p) =>
-    p.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    p.symbol.toLowerCase().includes(searchQuery.toLowerCase())
+    p.label.toLowerCase().includes(q) || p.symbol.toLowerCase().includes(q)
   );
 
   // Active timeframe + setter (depends on mode)
