@@ -3,7 +3,10 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
+import { useCryptoStore } from '@/stores/cryptoStore';
 import { ACHIEVEMENTS, type AchievementCategory, PRESET_AVATARS, getAvatarPreset } from '@/lib/gamificationEngine';
+import { getAchievementProgress, formatProgressLabel, type AchievementStats } from '@/lib/achievementProgress';
+import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
 import AchievementIcon from '@/components/AchievementIcon';
 import DailyMissionsCard from '@/components/DailyMissionsCard';
 import AvatarPicker from '@/components/AvatarPicker';
@@ -22,7 +25,8 @@ export default function ProfilePage() {
     xp, level, tag, progress, xpToNext,
     unlockedAchievements, streak, missions,
   } = useGamificationContext();
-  const { trades } = useTradingStore();
+  const { trades, watchlist } = useTradingStore();
+  const { trades: cryptoTrades } = useCryptoStore();
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
 
   const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
@@ -32,6 +36,33 @@ export default function ProfilePage() {
 
   const completedCount = unlockedAchievements.length;
   const totalCount = ACHIEVEMENTS.length;
+
+  // ─── Compute live progress stats for achievements ───
+  const stats: AchievementStats = useMemo(() => {
+    const totalProfit = trades.reduce((sum, t) => sum + (t.pnl || 0), 0);
+    // US trades: any trade whose symbol matches a US watchlist entry
+    const usSymbols = new Set(
+      watchlist.filter(w => !w.yahooSymbol?.endsWith('.NS') && !w.yahooSymbol?.endsWith('.BO') && !w.yahooSymbol?.startsWith('^')).map(w => w.symbol)
+    );
+    const usMarketTrades = trades.filter(t => usSymbols.has(t.symbol)).length;
+    const mastery = getOverallMastery();
+    const learningTermsMastered = mastery.filter(m => m.mastered).length;
+    const learnRaw = getLearningProgress();
+    return {
+      totalTrades: trades.length,
+      winningStreak: computeWinStreak(trades),
+      totalProfit,
+      usMarketTrades,
+      cryptoTrades: cryptoTrades.length,
+      aiInsightUses: Number(localStorage.getItem('ai_insight_uses') || 0),
+      backtestUses: Number(localStorage.getItem('backtest_uses') || 0),
+      watchlistCount: watchlist.length,
+      loginStreak: streak.currentStreak,
+      learningTermsMastered,
+      rsiTaps: learnRaw.rsi?.taps || 0,
+      emaTaps: learnRaw.ema?.taps || 0,
+    };
+  }, [trades, cryptoTrades, watchlist, streak.currentStreak]);
 
   const categories = useMemo(() => {
     return (['trading', 'market', 'learning', 'features'] as AchievementCategory[]).map(cat => ({
