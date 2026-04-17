@@ -10,7 +10,7 @@ interface TickerInfo {
   changePercent: number;
 }
 
-export default function CryptoTopMovers() {
+export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: string) => void }) {
   const { setSelectedPair, usdToInr } = useCryptoStore();
   const [tickers, setTickers] = useState<TickerInfo[]>(() => {
     try {
@@ -58,54 +58,63 @@ export default function CryptoTopMovers() {
   if (tickers.length === 0) return null;
 
   const sorted = [...tickers].sort((a, b) => b.changePercent - a.changePercent);
-  const gainers = sorted.filter(t => t.changePercent > 0).slice(0, 8);
-  const losers = [...sorted].reverse().filter(t => t.changePercent < 0).slice(0, 8);
+  const gainers = sorted.filter(t => t.changePercent > 0).slice(0, 4);
+  const losers = [...sorted].reverse().filter(t => t.changePercent < 0).slice(0, 4);
+
+  const handleClick = (sym: string) => {
+    setSelectedPair(sym);
+    onSelect?.(sym);
+  };
+
+  const Card = ({ t }: { t: TickerInfo }) => (
+    <button
+      onClick={() => handleClick(t.symbol)}
+      className={`rounded-3xl p-4 min-h-[110px] text-left active:scale-95 transition-all duration-150 glass-surface ${
+        t.changePercent >= 0
+          ? 'hover:shadow-[0_0_12px_hsl(142_71%_45%/0.08)]'
+          : 'hover:shadow-[0_0_12px_hsl(0_72%_51%/0.08)]'
+      }`}
+    >
+      <div className="font-mono text-[12px] font-bold text-foreground/90 truncate">{t.label}</div>
+      <div className="text-[10px] text-muted-foreground/50 truncate mt-1">USDT</div>
+      <div className="font-mono text-[16px] font-bold text-foreground mt-2">
+        ₹{t.price.toLocaleString('en-IN', { maximumFractionDigits: 1 })}
+      </div>
+      <div className={`font-mono text-[12px] font-semibold mt-1 ${t.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
+        {t.changePercent >= 0 ? '+' : ''}{t.changePercent.toFixed(2)}%
+      </div>
+    </button>
+  );
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-6">
       {gainers.length > 0 && (
-        <div>
-          <div className="flex items-center justify-between px-1 mb-2">
-            <div className="flex items-center gap-1.5">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <div>
+              <p className="text-[13px] font-semibold text-foreground/85">Crypto Movers</p>
+              <p className="text-[10px] font-mono text-muted-foreground/40">Live · Binance</p>
+            </div>
+          </div>
+          <div>
+            <div className="flex items-center gap-1.5 px-1 mb-2">
               <TrendingUp className="w-3.5 h-3.5 text-gain/70" />
               <span className="text-[12px] font-semibold text-foreground/80">Top Gainers</span>
             </div>
-          </div>
-          <div className="flex gap-2 overflow-x-auto scrollbar-thin pb-1">
-            {gainers.map(t => (
-              <button
-                key={t.symbol}
-                onClick={() => setSelectedPair(t.symbol)}
-                className="flex-shrink-0 bg-gain/5 hover:bg-gain/8 rounded-2xl px-3.5 py-2.5 min-w-[95px] text-left active:scale-95 transition-all duration-150"
-              >
-                <div className="font-mono text-[11px] font-bold text-foreground/90">{t.label}</div>
-                <div className="font-mono text-[13px] font-bold text-foreground mt-0.5">₹{t.price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
-                <div className="font-mono text-[11px] font-semibold text-gain mt-0.5">+{t.changePercent.toFixed(2)}%</div>
-              </button>
-            ))}
+            <div className="grid grid-cols-2 gap-3">
+              {gainers.map(t => <Card key={`g-${t.symbol}`} t={t} />)}
+            </div>
           </div>
         </div>
       )}
       {losers.length > 0 && (
         <div>
-          <div className="flex items-center justify-between px-1 mb-2">
-            <div className="flex items-center gap-1.5">
-              <TrendingDown className="w-3.5 h-3.5 text-loss/70" />
-              <span className="text-[12px] font-semibold text-foreground/80">Top Losers</span>
-            </div>
+          <div className="flex items-center gap-1.5 px-1 mb-2">
+            <TrendingDown className="w-3.5 h-3.5 text-loss/70" />
+            <span className="text-[12px] font-semibold text-foreground/80">Top Losers</span>
           </div>
-          <div className="flex gap-2 overflow-x-auto scrollbar-thin pb-1">
-            {losers.map(t => (
-              <button
-                key={t.symbol}
-                onClick={() => setSelectedPair(t.symbol)}
-                className="flex-shrink-0 bg-loss/5 hover:bg-loss/8 rounded-2xl px-3.5 py-2.5 min-w-[95px] text-left active:scale-95 transition-all duration-150"
-              >
-                <div className="font-mono text-[11px] font-bold text-foreground/90">{t.label}</div>
-                <div className="font-mono text-[13px] font-bold text-foreground mt-0.5">₹{t.price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</div>
-                <div className="font-mono text-[11px] font-semibold text-loss mt-0.5">{t.changePercent.toFixed(2)}%</div>
-              </button>
-            ))}
+          <div className="grid grid-cols-2 gap-3">
+            {losers.map(t => <Card key={`l-${t.symbol}`} t={t} />)}
           </div>
         </div>
       )}
