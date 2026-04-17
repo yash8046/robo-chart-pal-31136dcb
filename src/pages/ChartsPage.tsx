@@ -8,6 +8,12 @@ import { ChevronDown, Search, Maximize2, Minimize2, Smartphone } from 'lucide-re
 import ExplainChartButton from '@/components/ExplainChartButton';
 import { Capacitor } from '@capacitor/core';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
+import { supabase } from '@/integrations/supabase/client';
+
+interface MasterStock { symbol: string; name: string; yahoo_symbol: string; }
+const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
+const isIndianYahooSymbol = (y?: string) =>
+  !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.includes(y));
 
 type ChartMode = 'stocks' | 'crypto';
 
@@ -24,12 +30,25 @@ export default function ChartsPage() {
   const location = useLocation();
   const navState = location.state as { mode?: ChartMode; symbol?: string } | null;
   const [mode, setMode] = useState<ChartMode>(navState?.mode || 'stocks');
-  const { watchlist, selectedSymbol, setSelectedSymbol, selectedTimeframe, setSelectedTimeframe } = useTradingStore();
+  const { watchlist, selectedSymbol, setSelectedSymbol, selectedTimeframe, setSelectedTimeframe, marketRegion, setMarketRegion } = useTradingStore();
   const { selectedPair, setSelectedPair, selectedInterval, setSelectedInterval } = useCryptoStore();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
+  const [masterStocks, setMasterStocks] = useState<MasterStock[]>([]);
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+
+  // Load full master stock list (NSE + US) when search opens
+  useEffect(() => {
+    if (!searchOpen || masterStocks.length > 0) return;
+    supabase
+      .from('watchlist_stocks')
+      .select('symbol, name, yahoo_symbol')
+      .eq('is_active', true)
+      .eq('stock_type', 'stock')
+      .order('symbol')
+      .then(({ data }) => { if (data) setMasterStocks(data); });
+  }, [searchOpen, masterStocks.length]);
 
   // Toggle fullscreen — hides header, timeframe bar, bottom nav
   const toggleFullscreen = () => {
