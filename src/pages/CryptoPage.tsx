@@ -1,16 +1,26 @@
 import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { Star, Briefcase, Compass } from 'lucide-react';
 import TopBar from '@/components/TopBar';
-import CryptoChart from '@/components/CryptoChart';
 import CryptoTradePanel from '@/components/CryptoTradePanel';
 import CryptoPositions from '@/components/CryptoPositions';
 import CryptoTradeHistory from '@/components/CryptoTradeHistory';
 import CryptoAISignals from '@/components/CryptoAISignals';
 import CryptoTopMovers from '@/components/CryptoTopMovers';
+import CryptoWatchlist from '@/components/CryptoWatchlist';
+import CryptoFundamentals from '@/components/CryptoFundamentals';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { formatINR } from '@/lib/exchangeRate';
-import { ChevronDown, ChevronUp, FlaskConical, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { FlaskConical, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
+
+const TABS = [
+  { key: 'explore', label: 'Explore', icon: Compass },
+  { key: 'watchlist', label: 'Watchlist', icon: Star },
+  { key: 'holdings', label: 'Holdings', icon: Briefcase },
+] as const;
+
+type TabKey = typeof TABS[number]['key'];
 
 function useIsLandscape() {
   const [landscape, setLandscape] = useState(
@@ -25,29 +35,6 @@ function useIsLandscape() {
     };
   }, []);
   return landscape;
-}
-
-function CollapsibleSection({ title, count, defaultOpen = false, children }: {
-  title: string; count?: number; defaultOpen?: boolean; children: React.ReactNode;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <div>
-      <button
-        onClick={() => setOpen(o => !o)}
-        className="w-full flex items-center justify-between px-1 py-2 active:opacity-70 transition-opacity"
-      >
-        <span className="text-[12px] font-semibold text-foreground/80">{title}</span>
-        <div className="flex items-center gap-2">
-          {count !== undefined && (
-            <span className="text-[10px] text-muted-foreground/40 font-mono">{count}</span>
-          )}
-          {open ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground/30" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/30" />}
-        </div>
-      </button>
-      {open && <div>{children}</div>}
-    </div>
-  );
 }
 
 function CryptoSummary() {
@@ -107,9 +94,10 @@ function CryptoSummary() {
 }
 
 export default function CryptoPage() {
-  const { loadExchangeRate, loadFromDB, positions, trades } = useCryptoStore();
+  const { loadExchangeRate, loadFromDB } = useCryptoStore();
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
+  const [activeTab, setActiveTab] = useState<TabKey>('explore');
 
   useEffect(() => {
     loadExchangeRate();
@@ -126,6 +114,7 @@ export default function CryptoPage() {
     }
   }, []);
 
+  // Landscape mobile: stay simple
   if (isMobile && isLandscape) {
     return (
       <div className="flex flex-col h-[100dvh] overflow-hidden safe-area-top bg-background">
@@ -134,70 +123,121 @@ export default function CryptoPage() {
             <CryptoSummary />
             <CryptoTradePanel />
             <CryptoAISignals />
-            <CollapsibleSection title="Positions" count={positions.length} defaultOpen={false}>
-              <CryptoPositions />
-            </CollapsibleSection>
-            <CollapsibleSection title="History" count={trades.length} defaultOpen={false}>
-              <CryptoTradeHistory />
-            </CollapsibleSection>
+            <CryptoPositions />
+            <CryptoTradeHistory />
           </div>
         </div>
       </div>
     );
   }
 
+  // Mobile portrait: tabbed layout (matches stocks page)
   if (isMobile) {
     return (
       <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
         <div className="flex-shrink-0 sticky top-0 z-30">
           <TopBar />
         </div>
+
+        <div className="flex-shrink-0 px-4 pt-3 pb-2 glass-card-strong border-0 border-b border-border/10">
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-thin">
+            {TABS.map(tab => {
+              const isActive = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[12px] font-semibold whitespace-nowrap transition-all duration-200 ${
+                    isActive
+                      ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
+                      : 'bg-card/50 text-muted-foreground/60 hover:bg-card/80 hover:text-foreground/80'
+                  }`}
+                >
+                  <tab.icon className="w-3.5 h-3.5" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="flex-1 overflow-y-auto scrollbar-thin pb-24">
           <div className="p-4 space-y-5">
-            <CryptoSummary />
-            <CryptoTopMovers />
-            <div className="h-[220px] rounded-2xl overflow-hidden">
-              <CryptoChart minimal />
-            </div>
-            <CryptoTradePanel />
-            <CryptoAISignals />
-            
-            <CollapsibleSection title="Positions" count={positions.length} defaultOpen={true}>
-              <CryptoPositions />
-            </CollapsibleSection>
-            
-            <CollapsibleSection title="History" count={trades.length} defaultOpen={false}>
-              <CryptoTradeHistory />
-            </CollapsibleSection>
+            {activeTab === 'explore' && (
+              <div className="space-y-6">
+                <CryptoTopMovers onSelect={() => setActiveTab('holdings')} />
+                <CryptoFundamentals />
+              </div>
+            )}
+            {activeTab === 'watchlist' && (
+              <CryptoWatchlist onSelect={() => setActiveTab('holdings')} />
+            )}
+            {activeTab === 'holdings' && (
+              <div className="space-y-5">
+                <CryptoSummary />
+                <CryptoFundamentals />
+                <CryptoTradePanel />
+                <CryptoAISignals />
+                <CryptoPositions />
+                <CryptoTradeHistory />
+              </div>
+            )}
           </div>
         </div>
       </div>
     );
   }
 
+  // Desktop: tabbed layout side-by-side
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-background">
       <TopBar />
       <div className="flex-1 flex flex-col gap-3 p-3 overflow-hidden">
         <CryptoSummary />
-        <div className="flex-1 flex gap-3 min-h-0">
-          <div className="flex-1 flex flex-col gap-3 min-w-0">
-            <div className="flex-1 min-h-0 rounded-2xl overflow-hidden">
-              <CryptoChart minimal />
-            </div>
-            <div className="grid grid-cols-2 gap-3 flex-shrink-0" style={{ maxHeight: '240px' }}>
-              <CryptoPositions />
-              <CryptoTradeHistory />
-            </div>
+        <div className="flex items-center gap-1.5">
+          {TABS.map(tab => {
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[12px] font-semibold transition-all duration-200 ${
+                  isActive
+                    ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
+                    : 'bg-card/50 text-muted-foreground/60 hover:bg-card/80 hover:text-foreground/80'
+                }`}
+              >
+                <tab.icon className="w-3.5 h-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex-1 flex gap-3 min-h-0 overflow-hidden">
+          <div className="flex-1 overflow-y-auto scrollbar-thin">
+            {activeTab === 'explore' && (
+              <div className="space-y-6">
+                <CryptoTopMovers onSelect={() => setActiveTab('holdings')} />
+                <CryptoFundamentals />
+              </div>
+            )}
+            {activeTab === 'watchlist' && (
+              <CryptoWatchlist onSelect={() => setActiveTab('holdings')} />
+            )}
+            {activeTab === 'holdings' && (
+              <div className="grid grid-cols-2 gap-3">
+                <CryptoPositions />
+                <CryptoTradeHistory />
+              </div>
+            )}
           </div>
-          <div className="w-72 flex-shrink-0 flex flex-col gap-3 min-h-0 overflow-y-auto scrollbar-thin">
-            <div className="flex-shrink-0">
+          {activeTab === 'holdings' && (
+            <div className="w-72 flex-shrink-0 flex flex-col gap-3 min-h-0 overflow-y-auto scrollbar-thin">
+              <CryptoFundamentals />
               <CryptoTradePanel />
-            </div>
-            <div className="flex-shrink-0">
               <CryptoAISignals />
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

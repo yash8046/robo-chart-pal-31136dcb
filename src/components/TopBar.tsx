@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, Zap, BarChart3, Bitcoin, FlaskConical, Blocks, Wallet } from 'lucide-react';
+import { Activity, Zap, BarChart3, Bitcoin, FlaskConical, Blocks } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -74,7 +74,7 @@ export default function TopBar() {
             {isLowCredits && (
               <span className="w-1.5 h-1.5 rounded-full bg-warning animate-pulse" />
             )}
-            <Wallet className={`w-3 h-3 ${isLowCredits ? 'text-warning' : 'text-primary'}`} />
+            <Zap className={`w-3 h-3 ${isLowCredits ? 'text-warning' : 'text-primary'}`} />
             <span className="text-[11px] font-mono font-bold">
               {credits === null ? '…' : credits}
             </span>
