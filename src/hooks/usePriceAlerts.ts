@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { haptics } from '@/lib/haptics';
 
 export interface PriceAlert {
   id: string;
