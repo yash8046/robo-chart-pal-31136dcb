@@ -170,10 +170,26 @@ export default function ChartsPage() {
             </div>
           )}
         </div>
-        <ExplainChartButton
-          symbol={mode === 'stocks' ? selectedSymbol : selectedPair}
-          mode={mode}
-        />
+        <div className="flex items-center gap-1.5">
+          <ExplainChartButton
+            symbol={mode === 'stocks' ? selectedSymbol : selectedPair}
+            mode={mode}
+          />
+          {isAndroid && (
+            <button
+              onClick={toggleLandscape}
+              className="w-9 h-9 rounded-full flex items-center justify-center text-muted-foreground/80 hover:text-foreground transition-all active:scale-90"
+              style={{
+                background: 'rgba(255,255,255,0.04)',
+                border: '1px solid rgba(255,255,255,0.07)',
+              }}
+              title="Landscape"
+              aria-label="Toggle landscape"
+            >
+              <Smartphone className="w-4 h-4 rotate-90" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Chart area */}
