@@ -420,17 +420,17 @@ export default function StockDetailPage() {
           if (!fundData || fundData.error) return;
           setData(prev => prev ? {
             ...prev,
-            marketCap: fundData.marketCap || prev.marketCap,
-            peRatio: fundData.peRatio || prev.peRatio,
-            eps: fundData.eps || prev.eps,
+            marketCap: fundData.marketCap != null ? (isIndian ? fundData.marketCap : fundData.marketCap * rate) : prev.marketCap,
+            peRatio: fundData.peRatio ?? prev.peRatio,
+            eps: fundData.eps != null ? (isIndian ? fundData.eps : fundData.eps * rate) : prev.eps,
             high52w: fundData.high52w ? (isIndian ? fundData.high52w : fundData.high52w * rate) : prev.high52w,
             low52w: fundData.low52w ? (isIndian ? fundData.low52w : fundData.low52w * rate) : prev.low52w,
             sector: fundData.sector || prev.sector,
             industry: fundData.industry || prev.industry,
-            volume: fundData.volume || prev.volume,
-            avgVolume: fundData.avgVolume || prev.avgVolume,
-            dividendYield: fundData.dividendYield || prev.dividendYield,
-            beta: fundData.beta || prev.beta,
+            volume: fundData.volume ?? prev.volume,
+            avgVolume: fundData.avgVolume ?? prev.avgVolume,
+            dividendYield: fundData.dividendYield ?? prev.dividendYield,
+            beta: fundData.beta ?? prev.beta,
           } : prev);
         })
         .catch(e => console.warn('Fundamentals API failed', e));
@@ -481,15 +481,15 @@ export default function StockDetailPage() {
   const isUp = data.change >= 0;
 
   const fundItems: { icon: any; label: string; value: string }[] = [];
-  if (data.marketCap) fundItems.push({ icon: Building2, label: 'Market Cap', value: formatLargeNumber(data.marketCap) });
-  if (data.peRatio) fundItems.push({ icon: BarChart3, label: 'P/E Ratio', value: data.peRatio.toFixed(2) });
-  if (data.eps) fundItems.push({ icon: DollarSign, label: 'EPS', value: `₹${data.eps.toFixed(2)}` });
-  if (data.volume) fundItems.push({ icon: Activity, label: 'Volume', value: data.volume.toLocaleString('en-IN') });
-  if (data.avgVolume) fundItems.push({ icon: Layers, label: 'Avg Volume', value: data.avgVolume.toLocaleString('en-IN') });
-  if (data.high52w) fundItems.push({ icon: TrendingUp, label: '52W High', value: `₹${data.high52w.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` });
-  if (data.low52w) fundItems.push({ icon: TrendingDown, label: '52W Low', value: `₹${data.low52w.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` });
+  if (data.marketCap != null) fundItems.push({ icon: Building2, label: 'Market Cap', value: formatLargeNumber(data.marketCap) });
+  if (data.peRatio != null) fundItems.push({ icon: BarChart3, label: 'P/E Ratio', value: data.peRatio.toFixed(2) });
+  if (data.eps != null) fundItems.push({ icon: DollarSign, label: 'EPS', value: `₹${data.eps.toFixed(2)}` });
+  if (data.volume != null) fundItems.push({ icon: Activity, label: 'Volume', value: data.volume.toLocaleString('en-IN') });
+  if (data.avgVolume != null) fundItems.push({ icon: Layers, label: 'Avg Volume', value: data.avgVolume.toLocaleString('en-IN') });
+  if (data.high52w != null) fundItems.push({ icon: TrendingUp, label: '52W High', value: `₹${data.high52w.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` });
+  if (data.low52w != null) fundItems.push({ icon: TrendingDown, label: '52W Low', value: `₹${data.low52w.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` });
   if (data.dividendYield && data.dividendYield > 0) fundItems.push({ icon: Target, label: 'Div Yield', value: `${(data.dividendYield * 100).toFixed(2)}%` });
-  if (data.beta) fundItems.push({ icon: Activity, label: 'Beta', value: data.beta.toFixed(2) });
+  if (data.beta != null) fundItems.push({ icon: Activity, label: 'Beta', value: data.beta.toFixed(2) });
 
   return (
     <div className="flex flex-col h-[100dvh] bg-background">

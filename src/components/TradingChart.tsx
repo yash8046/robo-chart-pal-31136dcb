@@ -188,19 +188,22 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
 
       const resizeChart = () => {
         if (chartRef.current) {
-          chart.applyOptions({ width: chartRef.current.clientWidth, height: chartRef.current.clientHeight });
+          try {
+            chart.applyOptions({ width: chartRef.current.clientWidth, height: chartRef.current.clientHeight });
+          } catch {}
         }
       };
 
       const observer = new ResizeObserver(resizeChart);
       observer.observe(chartRef.current!);
 
-      window.addEventListener('orientationchange', () => setTimeout(resizeChart, 200));
+      const handleOrientationChange = () => window.setTimeout(resizeChart, 200);
+      window.addEventListener('orientationchange', handleOrientationChange);
 
       // Store cleanup refs on the outer scope
       cleanupRef.current = () => {
         observer.disconnect();
-        window.removeEventListener('orientationchange', resizeChart);
+        window.removeEventListener('orientationchange', handleOrientationChange);
         chart.remove();
         setChartApi(null);
         setSeriesApi(null);

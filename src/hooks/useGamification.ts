@@ -134,12 +134,11 @@ export function useGamification() {
     if (!user) return;
 
     const allowed = await checkAndIncrement(action);
-    if (!allowed) return; // Daily cap reached
+    if (allowed) {
+      const reward = XP_REWARDS[action];
+      await addXPDirect(reward);
+    }
 
-    const reward = XP_REWARDS[action];
-    await addXPDirect(reward);
-
-    // Track mission progress
     const result = await trackMissionAction(action);
     if (result.completedMission) {
       await addXPDirect(result.xp);
