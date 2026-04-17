@@ -433,9 +433,9 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         onToggleMagnet={() => setMagnetMode(m => !m)}
         showPatterns={showPatterns}
         onTogglePatterns={() => setShowPatterns(p => !p)}
+        bottomOffset={78}
       />
 
-      {/* Floating pinned quick tools (bottom-right inside chart, above the dock) */}
       <PinnedQuickToolbar
         pinnedTools={pinnedTools}
         activeMode={drawingMode}

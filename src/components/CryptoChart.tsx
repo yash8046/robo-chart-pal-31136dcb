@@ -411,6 +411,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         onToggleMagnet={() => setMagnetMode(m => !m)}
         showPatterns={showPatterns}
         onTogglePatterns={() => setShowPatterns(p => !p)}
+        bottomOffset={78}
       />
 
       <PinnedQuickToolbar
