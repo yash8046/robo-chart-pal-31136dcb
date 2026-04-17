@@ -88,9 +88,17 @@ export function useGamification() {
     }
   }, [user]);
 
-  // Award streak XP once on login
+  // Award streak XP once on login — only AFTER initial fetch completes
+  const streakXPAwardedRef = useRef(false);
   useEffect(() => {
-    if (streakXPEarned > 0 && user && !loading) {
+    if (
+      streakXPEarned > 0 &&
+      user &&
+      !loading &&
+      fetchedRef.current &&
+      !streakXPAwardedRef.current
+    ) {
+      streakXPAwardedRef.current = true;
       addXPDirect(streakXPEarned);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
