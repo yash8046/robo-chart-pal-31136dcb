@@ -9,8 +9,6 @@ import ChartDrawingTools, { categories as toolCategories } from '@/components/Ch
 import ChartOverlay from '@/components/ChartOverlay';
 import PriceAlertPanel from '@/components/PriceAlertPanel';
 import IndicatorManagerModal from '@/components/IndicatorManagerModal';
-import RightActionDock, { type DockItem } from '@/components/RightActionDock';
-import OHLCLegendPill from '@/components/OHLCLegendPill';
 import { useChartDrawings } from '@/hooks/useChartDrawings';
 import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { usePriceAlerts } from '@/hooks/usePriceAlerts';
@@ -413,84 +411,45 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
 
   // TradingView-style RIGHT vertical dock only (timeframe bar is owned by ChartsPage)
   // Slim 40px wide, edge-aligned, flat (no floating rounded panel)
-  const dockItems: DockItem[] = [
-    {
-      id: 'draw',
-      label: 'Draw',
-      render: () => (
-        <ChartDrawingTools
-          activeMode={drawingMode}
-          onModeChange={setDrawingMode}
-          drawings={drawings}
-          onClearAll={clearAllDrawings}
-          onUndo={undo}
-          onRedo={redo}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          showPatterns={showPatterns}
-          onTogglePatterns={() => setShowPatterns(p => !p)}
-          onPinTool={togglePin}
-          isPinned={isPinned}
-        />
-      ),
-    },
-    {
-      id: 'indicators',
-      label: 'Indicators',
-      render: () => (
-        <button
-          onClick={() => setIndicatorModalOpen(true)}
-          className={`relative w-8 h-8 rounded-md flex items-center justify-center transition-colors active:scale-90 ${
-            indicators.length > 0 ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-white/5'
-          }`}
-          title="Indicators"
-        >
-          <BarChart3 className="w-4 h-4" />
-          {indicators.length > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full text-[8px] font-bold flex items-center justify-center text-white bg-primary">
-              {indicators.length}
-            </span>
-          )}
-        </button>
-      ),
-    },
-    {
-      id: 'alerts',
-      label: 'Alerts',
-      render: () => (
-        <PriceAlertPanel
-          alerts={alerts}
-          activeAlerts={activeAlerts}
-          triggeredAlerts={triggeredAlerts}
-          currentSymbol={selectedSymbol}
-          currentPrice={currentPriceRef.current}
-          onAdd={addAlert}
-          onRemove={removeAlert}
-          onClearTriggered={clearTriggered}
-          onRequestPermission={requestNotificationPermission}
-        />
-      ),
-    },
-    {
-      id: 'magnet',
-      label: 'Magnet',
-      render: () => (
-        <button
-          onClick={() => setMagnetMode(m => !m)}
-          className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors active:scale-90 ${
-            magnetMode ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-white/5'
-          }`}
-          title="Magnet Mode"
-        >
-          <Magnet className="w-4 h-4" />
-        </button>
-      ),
-    },
-  ];
-
   const dockedToolbars = !minimal && toolbarLeft && (
-    <>
-      <RightActionDock items={dockItems} />
+    <div
+      className="absolute top-0 right-0 bottom-0 z-30 flex flex-col items-center gap-1 py-2 px-1 w-10 border-l"
+      style={{
+        background: 'rgba(11, 15, 26, 0.6)',
+        backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
+        borderColor: 'rgba(255, 255, 255, 0.04)',
+      }}
+    >
+      <ChartDrawingTools
+        activeMode={drawingMode}
+        onModeChange={setDrawingMode}
+        drawings={drawings}
+        onClearAll={clearAllDrawings}
+        onUndo={undo}
+        onRedo={redo}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        showPatterns={showPatterns}
+        onTogglePatterns={() => setShowPatterns(p => !p)}
+        onPinTool={togglePin}
+        isPinned={isPinned}
+      />
+
+      <button
+        onClick={() => setIndicatorModalOpen(true)}
+        className={`relative w-8 h-8 rounded-md flex items-center justify-center transition-colors active:scale-90 ${
+          indicators.length > 0 ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-white/5'
+        }`}
+        title="Indicators"
+      >
+        <BarChart3 className="w-4 h-4" />
+        {indicators.length > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full text-[8px] font-bold flex items-center justify-center text-white bg-primary">
+            {indicators.length}
+          </span>
+        )}
+      </button>
       <IndicatorManagerModal
         open={indicatorModalOpen}
         onClose={() => setIndicatorModalOpen(false)}
@@ -498,7 +457,29 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         onToggle={toggleIndicator}
         onRemove={removeIndicator}
       />
-    </>
+
+      <PriceAlertPanel
+        alerts={alerts}
+        activeAlerts={activeAlerts}
+        triggeredAlerts={triggeredAlerts}
+        currentSymbol={selectedSymbol}
+        currentPrice={currentPriceRef.current}
+        onAdd={addAlert}
+        onRemove={removeAlert}
+        onClearTriggered={clearTriggered}
+        onRequestPermission={requestNotificationPermission}
+      />
+
+      <button
+        onClick={() => setMagnetMode(m => !m)}
+        className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors active:scale-90 ${
+          magnetMode ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-white/5'
+        }`}
+        title="Magnet Mode"
+      >
+        <Magnet className="w-4 h-4" />
+      </button>
+    </div>
   );
 
   const drawingToolbar = !minimal && toolbarBottom && (
@@ -688,9 +669,6 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
           <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
-          {!minimal && toolbarLeft && (
-            <OHLCLegendPill chart={chartApi} series={seriesApi} symbol={selectedSymbol} currencySymbol={marketRegion === 'US' ? '$' : '₹'} />
-          )}
           {!minimal && (
             <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
               <ChartOverlay
