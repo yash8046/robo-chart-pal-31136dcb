@@ -49,6 +49,17 @@ export function useGamification() {
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
   const [xpGainEvent, setXPGainEvent] = useState<XPGainEvent | null>(null);
   const fetchedRef = useRef(false);
+  const fetchedForUserRef = useRef<string | null>(null);
+
+  // Reset fetch state when user changes (sign-out / switch account / new device login)
+  useEffect(() => {
+    if (user?.id !== fetchedForUserRef.current) {
+      fetchedRef.current = false;
+      fetchedForUserRef.current = user?.id ?? null;
+      setLoading(true);
+      setState({ xp: 0, level: 1, tag: 'Beginner', progress: 0, xpToNext: 50, unlockedAchievements: [] });
+    }
+  }, [user?.id]);
 
   const { streak, streakXPEarned } = useStreak();
   const { missions, trackAction: trackMissionAction, refetch: refetchMissions } = useDailyMissions();
