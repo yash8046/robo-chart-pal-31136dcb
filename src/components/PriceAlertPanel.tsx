@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Bell, BellRing, Plus, Trash2, X, ChevronDown, TrendingUp, TrendingDown } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import type { PriceAlert } from '@/hooks/usePriceAlerts';
+import { haptics } from '@/lib/haptics';
 
 interface Props {
   alerts: PriceAlert[];
@@ -43,6 +44,7 @@ export default function PriceAlertPanel({
     if (isNaN(p) || p <= 0) return;
     onAdd(currentSymbol, p, condition);
     onRequestPermission();
+    haptics.medium();
     setPrice('');
   };
 
