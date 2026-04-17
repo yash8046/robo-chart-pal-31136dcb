@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { pickDailyMissions, type MissionTemplate } from '@/lib/gamificationEngine';
+import { MISSION_POOL, pickDailyMissions, type MissionTemplate } from '@/lib/gamificationEngine';
 
 export interface DailyMission {
   id: string;
@@ -88,25 +88,23 @@ export function useDailyMissions() {
     if (!user) return { completedMission: null, xp: 0 };
     const today = new Date().toISOString().split('T')[0];
 
-    // Find matching uncompleted mission
-    const mission = missions.find(m => !m.completed && m.missionId.startsWith(actionType.toLowerCase().replace(/_/g, '_')));
-    
-    // More flexible matching: check templates for trackAction
+    const matchingMissionIds = MISSION_POOL
+      .filter((mission) => mission.trackAction === actionType)
+      .map((mission) => mission.id);
+
+    if (matchingMissionIds.length === 0) return { completedMission: null, xp: 0 };
+
     const { data: todayMissions } = await supabase
       .from('daily_missions')
       .select('*')
       .eq('user_id', user.id)
       .eq('mission_date', today)
-      .eq('completed', false);
+      .eq('completed', false)
+      .in('mission_id', matchingMissionIds);
 
     if (!todayMissions) return { completedMission: null, xp: 0 };
 
-    // Find missions that track this action
-    const templates = pickDailyMissions(today + user.id, 3);
-    const matchingTemplate = templates.find(t => t.trackAction === actionType);
-    if (!matchingTemplate) return { completedMission: null, xp: 0 };
-
-    const dbMission = todayMissions.find(m => m.mission_id === matchingTemplate.id);
+    const dbMission = todayMissions[0];
     if (!dbMission) return { completedMission: null, xp: 0 };
 
     const newProgress = Math.min(dbMission.progress + 1, dbMission.target);
@@ -143,7 +141,7 @@ export function useDailyMissions() {
     }
 
     return { completedMission: null, xp: 0 };
-  }, [user, missions]);
+  }, [user]);
 
   return { missions, loading, trackAction, refetch: fetchOrCreate };
 }

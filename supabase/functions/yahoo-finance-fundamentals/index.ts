@@ -20,88 +20,81 @@ serve(async (req) => {
       });
     }
 
-    // Use Yahoo Finance quoteSummary endpoint for fundamentals
     const modules = "summaryDetail,defaultKeyStatistics,assetProfile,financialData";
-    const url = `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(symbol)}?modules=${modules}`;
+    const encodedSymbol = encodeURIComponent(symbol);
+    const requestHeaders = {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    };
 
-    const response = await fetch(url, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-      },
-    });
+    const fetchJson = async (url: string) => {
+      const response = await fetch(url, { headers: requestHeaders });
+      if (!response.ok) return null;
+      return response.json().catch(() => null);
+    };
 
-    if (!response.ok) {
-      // Fallback: try v6 quote endpoint
-      const fallbackUrl = `https://query1.finance.yahoo.com/v6/finance/quote?symbols=${encodeURIComponent(symbol)}`;
-      const fallbackRes = await fetch(fallbackUrl, {
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        },
-      });
+    let result: any = null;
 
-      if (!fallbackRes.ok) {
-        return new Response(JSON.stringify({ error: "Failed to fetch fundamentals" }), {
-          status: 200,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
+    for (const url of [
+      `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encodedSymbol}?modules=${modules}`,
+      `https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodedSymbol}?modules=${modules}`,
+    ]) {
+      const data = await fetchJson(url);
+      result = data?.quoteSummary?.result?.[0] ?? null;
+      if (result) break;
+    }
 
-      const fallbackData = await fallbackRes.json();
-      const q = fallbackData?.quoteResponse?.result?.[0];
-      if (!q) {
-        return new Response(JSON.stringify({ error: "No data" }), {
-          status: 200,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
+    const getRaw = (obj: any) => obj?.raw ?? obj?.fmt ?? null;
+
+    if (result) {
+      const summary = result.summaryDetail || {};
+      const keyStats = result.defaultKeyStatistics || {};
+      const profile = result.assetProfile || {};
 
       return new Response(JSON.stringify({
-        marketCap: q.marketCap || null,
-        peRatio: q.trailingPE || null,
-        eps: q.epsTrailingTwelveMonths || null,
-        high52w: q.fiftyTwoWeekHigh || null,
-        low52w: q.fiftyTwoWeekLow || null,
-        sector: null,
-        industry: null,
-        volume: q.regularMarketVolume || null,
-        avgVolume: q.averageDailyVolume3Month || null,
-        dividendYield: q.trailingAnnualDividendYield || null,
-        beta: null,
+        marketCap: getRaw(summary.marketCap),
+        peRatio: getRaw(summary.trailingPE),
+        eps: getRaw(keyStats.trailingEps),
+        high52w: getRaw(summary.fiftyTwoWeekHigh),
+        low52w: getRaw(summary.fiftyTwoWeekLow),
+        sector: profile.sector || null,
+        industry: profile.industry || null,
+        volume: getRaw(summary.volume),
+        avgVolume: getRaw(summary.averageVolume),
+        dividendYield: getRaw(summary.dividendYield),
+        beta: getRaw(summary.beta),
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const data = await response.json();
-    const result = data?.quoteSummary?.result?.[0];
+    for (const url of [
+      `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodedSymbol}`,
+      `https://query2.finance.yahoo.com/v7/finance/quote?symbols=${encodedSymbol}`,
+      `https://query1.finance.yahoo.com/v6/finance/quote?symbols=${encodedSymbol}`,
+    ]) {
+      const fallbackData = await fetchJson(url);
+      const q = fallbackData?.quoteResponse?.result?.[0];
+      if (!q) continue;
 
-    if (!result) {
-      return new Response(JSON.stringify({ error: "No fundamentals data" }), {
-        status: 200,
+      return new Response(JSON.stringify({
+        marketCap: q.marketCap ?? null,
+        peRatio: q.trailingPE ?? null,
+        eps: q.epsTrailingTwelveMonths ?? null,
+        high52w: q.fiftyTwoWeekHigh ?? null,
+        low52w: q.fiftyTwoWeekLow ?? null,
+        sector: q.sector ?? null,
+        industry: q.industry ?? null,
+        volume: q.regularMarketVolume ?? null,
+        avgVolume: q.averageDailyVolume3Month ?? null,
+        dividendYield: q.trailingAnnualDividendYield ?? null,
+        beta: q.beta ?? null,
+      }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const summary = result.summaryDetail || {};
-    const keyStats = result.defaultKeyStatistics || {};
-    const profile = result.assetProfile || {};
-    const financial = result.financialData || {};
-
-    const getRaw = (obj: any) => obj?.raw ?? obj?.fmt ?? null;
-
-    return new Response(JSON.stringify({
-      marketCap: getRaw(summary.marketCap),
-      peRatio: getRaw(summary.trailingPE),
-      eps: getRaw(keyStats.trailingEps),
-      high52w: getRaw(summary.fiftyTwoWeekHigh),
-      low52w: getRaw(summary.fiftyTwoWeekLow),
-      sector: profile.sector || null,
-      industry: profile.industry || null,
-      volume: getRaw(summary.volume),
-      avgVolume: getRaw(summary.averageVolume),
-      dividendYield: getRaw(summary.dividendYield),
-      beta: getRaw(summary.beta),
-    }), {
+    return new Response(JSON.stringify({ error: "Failed to fetch fundamentals" }), {
+      status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {

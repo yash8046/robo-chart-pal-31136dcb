@@ -50,6 +50,46 @@ const CACHE_TTL: Record<string, number> = {
   '1W': 30 * 60_000,
 };
 
+const INDIAN_INDEX_SYMBOLS = new Set(['^NSEI', '^BSESN', '^NSEBANK']);
+
+function inferRegionFromSymbol(symbol: string, fallback?: 'IN' | 'US', symbolIsYahoo?: boolean): 'IN' | 'US' | undefined {
+  if (fallback) return fallback;
+  if (symbol.endsWith('.NS') || symbol.endsWith('.BO') || INDIAN_INDEX_SYMBOLS.has(symbol) || symbol.startsWith('^')) {
+    return 'IN';
+  }
+  if (symbolIsYahoo) return 'US';
+  return undefined;
+}
+
+async function invokeYahoo(symbol: string, interval: string, range: string, region?: 'IN' | 'US', symbolIsYahoo = false) {
+  const { data, error } = await supabase.functions.invoke('yahoo-finance', {
+    body: { symbol, interval, range, region, symbolIsYahoo },
+  });
+
+  if (error) throw new Error(error.message || 'Failed to fetch market data');
+  if (data.error) throw new Error(data.error);
+
+  return data as YahooResponse;
+}
+
+async function resolveYahooSymbol(symbol: string): Promise<{ symbol: string; region: 'IN' | 'US'; symbolIsYahoo: boolean } | null> {
+  if (symbol.includes('.') || symbol.startsWith('^')) return null;
+
+  const { data } = await supabase
+    .from('watchlist_stocks')
+    .select('yahoo_symbol')
+    .eq('symbol', symbol)
+    .maybeSingle();
+
+  if (!data?.yahoo_symbol) return null;
+
+  return {
+    symbol: data.yahoo_symbol,
+    region: inferRegionFromSymbol(data.yahoo_symbol, undefined, true) || 'US',
+    symbolIsYahoo: true,
+  };
+}
+
 export async function fetchYahooFinanceData(
   symbol: string,
   timeframe: string = '1D',
@@ -71,14 +111,25 @@ export async function fetchYahooFinanceData(
   const map = backtest ? BACKTEST_INTERVAL_MAP : INTERVAL_MAP;
   const params = map[timeframe] || map['1D'];
 
-  const { data, error } = await supabase.functions.invoke('yahoo-finance', {
-    body: { symbol, interval: params.interval, range: params.range, region, symbolIsYahoo },
-  });
+  const inferredRegion = inferRegionFromSymbol(symbol, region, symbolIsYahoo);
 
-  if (error) throw new Error(error.message || 'Failed to fetch market data');
-  if (data.error) throw new Error(data.error);
+  let result: YahooResponse;
 
-  const result = data as YahooResponse;
+  try {
+    result = await invokeYahoo(symbol, params.interval, params.range, inferredRegion, symbolIsYahoo);
+  } catch (primaryError) {
+    const resolved = await resolveYahooSymbol(symbol);
+    if (!resolved) throw primaryError;
+
+    result = await invokeYahoo(
+      resolved.symbol,
+      params.interval,
+      params.range,
+      resolved.region,
+      resolved.symbolIsYahoo,
+    );
+  }
+
   dataCache.set(cacheKey, { data: result, ts: Date.now() });
   return result;
 }
