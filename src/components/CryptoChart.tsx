@@ -13,6 +13,9 @@ import { useChartDrawings } from '@/hooks/useChartDrawings';
 import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { usePriceAlerts } from '@/hooks/usePriceAlerts';
 import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
+import BottomToolDock from '@/components/BottomToolDock';
+import PinnedQuickToolbar from '@/components/PinnedQuickToolbar';
+import { usePinnedTools } from '@/hooks/usePinnedTools';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
@@ -55,6 +58,8 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
   const { indicators: overlayIndicators, toggleIndicator, removeIndicator } = useChartIndicators();
   const { alerts, activeAlerts, triggeredAlerts, addAlert, removeAlert, clearTriggered, checkAlerts, requestNotificationPermission } = usePriceAlerts();
   const [indicatorModalOpen, setIndicatorModalOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const { pinnedTools, togglePin } = usePinnedTools();
 
   const exitLandscape = async () => {
     try {
