@@ -1354,7 +1354,7 @@ export default function BacktestPage() {
                     <table className="w-full text-[10px]">
                       <thead className="sticky top-0 bg-card/90 backdrop-blur-sm">
                         <tr className="text-muted-foreground/60 border-b border-border/20">
-                          <th className="text-left py-2 px-3 font-medium">#</th>
+                          <th className="text-left py-2 px-3 font-medium">Side</th>
                           <th className="text-right py-2 px-3 font-medium">Entry</th>
                           <th className="text-right py-2 px-3 font-medium">Exit</th>
                           <th className="text-right py-2 px-3 hidden sm:table-cell font-medium">Qty</th>
@@ -1367,10 +1367,21 @@ export default function BacktestPage() {
                       <tbody>
                         {customResult.trades.map((t, i) => (
                           <tr key={i} className="border-b border-border/10 hover:bg-primary/5 transition-colors">
-                            <td className="py-2 px-3 text-muted-foreground/50">{i + 1}</td>
-                            <td className="py-2 px-3 text-right font-mono">{t.entryPrice.toFixed(2)}</td>
-                            <td className="py-2 px-3 text-right font-mono">{t.exitPrice.toFixed(2)}</td>
-                            <td className="py-2 px-3 text-right font-mono hidden sm:table-cell">{t.quantity}</td>
+                            <td className={`py-2 px-3 font-semibold uppercase ${t.side === 'long' ? 'text-gain' : 'text-loss'}`}>
+                              <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] ${t.side === 'long' ? 'bg-gain/10' : 'bg-loss/10'}`}>
+                                {t.side === 'long' ? <TrendingUp className="w-2.5 h-2.5" /> : <TrendingDown className="w-2.5 h-2.5" />}
+                                {t.side === 'long' ? 'Buy' : 'Sell'}
+                              </span>
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono">
+                              <div>{t.entryPrice.toFixed(2)}</div>
+                              <div className="text-[9px] text-muted-foreground/60 font-sans">{formatTradeDate(t.entryTime)}</div>
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono">
+                              <div>{t.exitPrice.toFixed(2)}</div>
+                              <div className="text-[9px] text-muted-foreground/60 font-sans">{formatTradeDate(t.exitTime)}</div>
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono hidden sm:table-cell">{t.quantity.toFixed(2)}</td>
                             <td className={`py-2 px-3 text-right font-mono font-semibold ${t.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
                               {t.pnl >= 0 ? '+' : ''}{t.pnl.toFixed(0)}
                             </td>
