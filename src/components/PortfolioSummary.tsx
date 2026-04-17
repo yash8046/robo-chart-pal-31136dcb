@@ -60,12 +60,8 @@ export default function PortfolioSummary() {
           />
         </div>
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Cash</p>
-          <AnimatedNumber
-            value={balance}
-            format={formatCompact}
-            className="font-mono text-sm font-bold text-foreground/80"
-          />
+          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Total Trades</p>
+          <p className="font-mono text-sm font-bold text-foreground/80">{trades.length}</p>
         </div>
       </div>
     </div>
