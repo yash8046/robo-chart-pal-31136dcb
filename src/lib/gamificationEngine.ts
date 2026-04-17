@@ -225,16 +225,20 @@ export function getLevelMilestoneMessage(level: number): string | null {
   return milestones[level] || null;
 }
 
-// ─── Preset Avatars ───
+// ─── Preset Avatars (lucide icon names) ───
 export const PRESET_AVATARS = [
-  { id: 'default', label: 'Default', gradient: 'from-primary/30 to-primary/10' },
-  { id: 'bull', label: 'Bull', gradient: 'from-green-500/30 to-emerald-500/10' },
-  { id: 'bear', label: 'Bear', gradient: 'from-red-500/30 to-rose-500/10' },
-  { id: 'whale', label: 'Whale', gradient: 'from-blue-500/30 to-cyan-500/10' },
-  { id: 'diamond', label: 'Diamond', gradient: 'from-purple-500/30 to-violet-500/10' },
-  { id: 'fire', label: 'Fire', gradient: 'from-orange-500/30 to-amber-500/10' },
-  { id: 'star', label: 'Star', gradient: 'from-yellow-500/30 to-amber-500/10' },
-  { id: 'shield', label: 'Shield', gradient: 'from-teal-500/30 to-cyan-500/10' },
+  { id: 'default', label: 'Default', gradient: 'from-primary/30 to-primary/10', icon: 'user' },
+  { id: 'bull', label: 'Bull', gradient: 'from-green-500/30 to-emerald-500/10', icon: 'trending-up' },
+  { id: 'bear', label: 'Bear', gradient: 'from-red-500/30 to-rose-500/10', icon: 'trending-down' },
+  { id: 'whale', label: 'Whale', gradient: 'from-blue-500/30 to-cyan-500/10', icon: 'fish' },
+  { id: 'diamond', label: 'Diamond', gradient: 'from-purple-500/30 to-violet-500/10', icon: 'gem' },
+  { id: 'fire', label: 'Fire', gradient: 'from-orange-500/30 to-amber-500/10', icon: 'flame' },
+  { id: 'star', label: 'Star', gradient: 'from-yellow-500/30 to-amber-500/10', icon: 'star' },
+  { id: 'shield', label: 'Shield', gradient: 'from-teal-500/30 to-cyan-500/10', icon: 'shield' },
+  { id: 'rocket', label: 'Rocket', gradient: 'from-indigo-500/30 to-blue-500/10', icon: 'rocket' },
+  { id: 'crown', label: 'Crown', gradient: 'from-amber-400/30 to-yellow-500/10', icon: 'crown' },
+  { id: 'lightning', label: 'Lightning', gradient: 'from-yellow-400/30 to-amber-500/10', icon: 'zap' },
+  { id: 'trophy', label: 'Trophy', gradient: 'from-amber-500/30 to-orange-500/10', icon: 'trophy' },
 ] as const;
 
 export type PresetAvatarId = typeof PRESET_AVATARS[number]['id'];
