@@ -37,6 +37,9 @@ export function useCredits() {
     if (!user || fetchingRef.current) return;
     fetchingRef.current = true;
     try {
+      // Ensure we have a fresh session before invoking
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
       const { data, error } = await supabase.functions.invoke('manage-credits', {
         body: { action: 'get' },
       });
