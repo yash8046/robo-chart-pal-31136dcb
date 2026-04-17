@@ -77,17 +77,23 @@ export const MISSION_POOL: MissionTemplate[] = [
 ];
 
 export function pickDailyMissions(seed: string, count = 3): MissionTemplate[] {
-  // Deterministic pseudo-random based on date seed
-  let hash = 0;
+  // Strong deterministic hash (FNV-1a) for daily seed
+  let hash = 2166136261;
   for (let i = 0; i < seed.length; i++) {
-    hash = ((hash << 5) - hash + seed.charCodeAt(i)) | 0;
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
   }
-  const shuffled = [...MISSION_POOL].sort((a, b) => {
-    const ha = ((hash * 31 + a.id.charCodeAt(0)) | 0) % 100;
-    const hb = ((hash * 31 + b.id.charCodeAt(0)) | 0) % 100;
-    return ha - hb;
+  // Score each mission with a well-mixed value derived from hash + index
+  const scored = MISSION_POOL.map((m, idx) => {
+    let s = (hash + idx * 2654435761) >>> 0;
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    const score = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return { m, score };
   });
-  return shuffled.slice(0, count);
+  scored.sort((a, b) => a.score - b.score);
+  return scored.slice(0, count).map(s => s.m);
 }
 
 // ─── Level Thresholds (1–100) ───
