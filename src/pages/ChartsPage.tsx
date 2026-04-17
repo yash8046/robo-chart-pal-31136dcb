@@ -106,7 +106,7 @@ export default function ChartsPage() {
       style={{
         overscrollBehavior: 'contain',
         paddingTop: fullscreen ? 0 : 'max(env(safe-area-inset-top), 0px)',
-        paddingBottom: fullscreen ? 0 : '78px',
+        paddingBottom: fullscreen ? 0 : '134px', // 78 (bottom nav) + 56 (tool dock)
         background: '#0B0F1A',
       }}
     >
