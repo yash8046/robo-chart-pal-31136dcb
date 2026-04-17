@@ -19,6 +19,24 @@ export default function ChartsPage() {
   const { selectedPair, setSelectedPair } = useCryptoStore();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+
+  const toggleLandscape = async () => {
+    if (!isAndroid) return;
+    try {
+      const { ScreenOrientation } = await import('@capacitor/screen-orientation');
+      const cur = await ScreenOrientation.orientation();
+      if (cur.type.startsWith('landscape')) {
+        await ScreenOrientation.unlock();
+        exitFullscreenStatusBar();
+      } else {
+        await ScreenOrientation.lock({ orientation: 'landscape' });
+        enterFullscreenStatusBar();
+      }
+    } catch (err) {
+      console.warn('[Charts] Orientation failed:', err);
+    }
+  };
 
   useEffect(() => {
     if (navState?.symbol) {
