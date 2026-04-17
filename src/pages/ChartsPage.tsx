@@ -38,18 +38,39 @@ export default function ChartsPage() {
   );
 
   return (
-    <div className="flex flex-col h-[100dvh] overflow-hidden bg-background pb-[72px]" style={{ overscrollBehavior: 'contain', paddingTop: 'max(env(safe-area-inset-top), 0px)' }}>
-      {/* SYMBOL HEADER */}
-      <div className="h-12 flex-shrink-0 flex items-center justify-between glass-card-strong border-0 border-b border-border/20 px-3 z-20">
+    <div
+      className="flex flex-col h-[100dvh] overflow-hidden pb-[78px]"
+      style={{
+        overscrollBehavior: 'contain',
+        paddingTop: 'max(env(safe-area-inset-top), 0px)',
+        background: 'radial-gradient(ellipse 120% 80% at 50% 0%, rgba(99, 102, 241, 0.08) 0%, transparent 50%), #0B0F1A',
+      }}
+    >
+      {/* SYMBOL HEADER — premium floating glass */}
+      <div
+        className="h-12 flex-shrink-0 flex items-center justify-between px-3 z-20 relative"
+        style={{
+          background: 'linear-gradient(180deg, rgba(15, 21, 37, 0.85) 0%, rgba(11, 15, 26, 0.7) 100%)',
+          backdropFilter: 'blur(28px) saturate(1.6)',
+          WebkitBackdropFilter: 'blur(28px) saturate(1.6)',
+          borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
+          boxShadow: '0 1px 0 rgba(94, 234, 212, 0.06) inset, 0 6px 20px rgba(0, 0, 0, 0.25)',
+        }}
+      >
         <div className="relative flex items-center h-full">
           <button
             onClick={() => setSearchOpen(!searchOpen)}
-            className="flex items-center gap-2 px-2.5 h-full hover:bg-accent/20 transition-colors rounded-lg"
+            className="flex items-center gap-2 px-3 h-9 rounded-full transition-all active:scale-95"
+            style={{
+              background: searchOpen ? 'rgba(94, 234, 212, 0.08)' : 'rgba(255, 255, 255, 0.03)',
+              border: '1px solid rgba(255, 255, 255, 0.06)',
+              fontFamily: '"Inter", -apple-system, system-ui, sans-serif',
+            }}
           >
-            <span className="font-sans text-sm font-bold text-foreground truncate max-w-[200px] tracking-tight">
+            <span className="text-sm font-bold text-foreground truncate max-w-[200px] tracking-tight">
               {currentSymbol}
             </span>
-            <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground flex-shrink-0 transition-transform duration-200 ${searchOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground/70 flex-shrink-0 transition-transform duration-200 ${searchOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {/* Dropdown */}
