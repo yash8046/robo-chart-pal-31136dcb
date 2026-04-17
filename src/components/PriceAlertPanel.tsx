@@ -44,6 +44,7 @@ export default function PriceAlertPanel({
     if (isNaN(p) || p <= 0) return;
     onAdd(currentSymbol, p, condition);
     onRequestPermission();
+    haptics.medium();
     setPrice('');
   };
 
