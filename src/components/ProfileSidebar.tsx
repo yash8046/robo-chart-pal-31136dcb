@@ -7,6 +7,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
+import { useCryptoStore } from '@/stores/cryptoStore';
 import { useCredits } from '@/hooks/useCredits';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import AchievementIcon from '@/components/AchievementIcon';
@@ -20,12 +21,13 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { user, signOut } = useAuth();
   const { xp, level, tag, progress, streak } = useGamificationContext();
   const { trades, positions } = useTradingStore();
+  const { trades: cryptoTrades } = useCryptoStore();
   const { credits } = useCredits();
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
 
   const isLowCredits = credits !== null && credits <= 4;
-  const totalTrades = trades.length;
+  const totalTrades = trades.length + cryptoTrades.length;
   const winningTrades = trades.filter(t => (t.pnl || 0) > 0).length;
   const realizedPnl = trades.reduce((sum, t) => sum + (t.pnl || 0), 0);
   const unrealizedPnl = positions.reduce((sum, p) => sum + (p.currentPrice - p.entryPrice) * p.quantity, 0);
@@ -141,10 +143,9 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
               valueColor={totalPnl >= 0 ? 'text-gain' : 'text-loss'}
             />
             <QuickStat
-              icon={<Flame className={`w-3 h-3 ${streak.currentStreak > 0 ? 'text-orange-400' : 'text-muted-foreground/40'}`} fill={streak.currentStreak > 0 ? 'currentColor' : 'none'} />}
-              label="Streak"
-              value={`${streak.currentStreak}d`}
-              valueColor={streak.currentStreak > 0 ? 'text-orange-400' : undefined}
+              icon={<BarChart3 className="w-3 h-3 text-primary" />}
+              label="Trades"
+              value={String(totalTrades)}
             />
           </div>
 
