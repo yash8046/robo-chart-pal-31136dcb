@@ -13,14 +13,28 @@ interface Props {
   onRemove: (id: string) => void;
   onClearTriggered: () => void;
   onRequestPermission: () => void;
+  /** Controlled open state — when provided, internal trigger button is hidden. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Hide the built-in trigger button (use when controlled by external dock). */
+  triggerless?: boolean;
 }
 
 export default function PriceAlertPanel({
   alerts, activeAlerts, triggeredAlerts,
   currentSymbol, currentPrice,
   onAdd, onRemove, onClearTriggered, onRequestPermission,
+  open: openProp,
+  onOpenChange,
+  triggerless = false,
 }: Props) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (v: boolean | ((p: boolean) => boolean)) => {
+    const next = typeof v === 'function' ? (v as any)(open) : v;
+    if (openProp === undefined) setOpenState(next);
+    onOpenChange?.(next);
+  };
   const [price, setPrice] = useState('');
   const [condition, setCondition] = useState<'above' | 'below'>('above');
 
