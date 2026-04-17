@@ -155,7 +155,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
           }));
           const volData = resp.candles.map(c => ({
             time: c.time as any, value: c.volume,
-            color: c.close >= c.open ? 'rgba(38, 166, 91, 0.3)' : 'rgba(239, 83, 80, 0.3)',
+            color: c.close >= c.open ? 'rgba(0, 230, 168, 0.22)' : 'rgba(255, 107, 122, 0.22)',
           }));
 
           candleSeries.setData(candleData);
