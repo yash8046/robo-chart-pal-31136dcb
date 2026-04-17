@@ -105,24 +105,28 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
 
       const chart = createChart(chartRef.current, {
         layout: {
-          background: { color: 'hsl(222, 47%, 5%)' },
-          textColor: 'hsl(215, 15%, 50%)',
-          fontFamily: '"JetBrains Mono", monospace',
+          background: { color: '#0B0F1A' },
+          textColor: 'rgba(180, 195, 220, 0.55)',
+          fontFamily: '"Inter", -apple-system, "SF Pro Display", system-ui, sans-serif',
           fontSize: 11,
         },
         grid: {
-          vertLines: { color: 'hsl(222, 30%, 12%)' },
-          horzLines: { color: 'hsl(222, 30%, 12%)' },
+          vertLines: { color: 'rgba(120, 145, 190, 0.04)' },
+          horzLines: { color: 'rgba(120, 145, 190, 0.06)' },
         },
-        crosshair: { mode: 0 },
-        rightPriceScale: { borderColor: 'hsl(222, 30%, 18%)' },
-        timeScale: { borderColor: 'hsl(222, 30%, 18%)', timeVisible: true, secondsVisible: false, rightOffset: 10 },
+        crosshair: {
+          mode: 0,
+          vertLine: { color: 'rgba(94, 234, 212, 0.35)', width: 1, style: 2, labelBackgroundColor: '#0F1525' },
+          horzLine: { color: 'rgba(94, 234, 212, 0.35)', width: 1, style: 2, labelBackgroundColor: '#0F1525' },
+        },
+        rightPriceScale: { borderColor: 'rgba(120, 145, 190, 0.08)' },
+        timeScale: { borderColor: 'rgba(120, 145, 190, 0.08)', timeVisible: true, secondsVisible: false, rightOffset: 10 },
       });
 
       const candleSeries = chart.addSeries(CandlestickSeries, {
-        upColor: 'hsl(142, 71%, 45%)', downColor: 'hsl(0, 72%, 51%)',
-        borderUpColor: 'hsl(142, 71%, 45%)', borderDownColor: 'hsl(0, 72%, 51%)',
-        wickUpColor: 'hsl(142, 71%, 45%)', wickDownColor: 'hsl(0, 72%, 51%)',
+        upColor: '#00E6A8', downColor: '#FF6B7A',
+        borderUpColor: '#00E6A8', borderDownColor: '#FF6B7A',
+        wickUpColor: 'rgba(0, 230, 168, 0.85)', wickDownColor: 'rgba(255, 107, 122, 0.85)',
       });
 
       const volumeSeries = chart.addSeries(HistogramSeries, {
