@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import type { DrawingMode } from '@/components/ChartDrawingTools';
+import { haptics } from '@/lib/haptics';
 
 const PINNED_TOOLS_KEY = 'algoinsight_pinned_tools';
 const MAX_PINNED = 6;
