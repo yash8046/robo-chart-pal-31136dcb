@@ -74,7 +74,7 @@ export default function TopBar() {
             {isLowCredits && (
               <span className="w-1.5 h-1.5 rounded-full bg-warning animate-pulse" />
             )}
-            <Wallet className={`w-3 h-3 ${isLowCredits ? 'text-warning' : 'text-primary'}`} />
+            <Zap className={`w-3 h-3 ${isLowCredits ? 'text-warning' : 'text-primary'}`} />
             <span className="text-[11px] font-mono font-bold">
               {credits === null ? '…' : credits}
             </span>
