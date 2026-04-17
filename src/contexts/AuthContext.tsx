@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
+import { useTradingStore } from '@/stores/tradingStore';
+import { useCryptoStore } from '@/stores/cryptoStore';
 
 interface AuthContextType {
   user: User | null;
@@ -18,19 +20,60 @@ const AuthContext = createContext<AuthContextType>({
 
 export const useAuth = () => useContext(AuthContext);
 
+/**
+ * Clears all per-user persisted state from zustand stores + localStorage.
+ * Called on SIGNED_OUT and when a different user signs in.
+ */
+function resetUserScopedState() {
+  try {
+    // Clear persisted zustand stores
+    localStorage.removeItem('trading-store');
+    localStorage.removeItem('crypto-store');
+  } catch {}
+
+  // Reset in-memory zustand state to defaults
+  useTradingStore.setState({
+    balance: 1000000,
+    initialBalance: 1000000,
+    positions: [],
+    trades: [],
+    watchlist: [],
+    watchlistLoaded: false,
+    currentChartPrice: 0,
+    selectedSymbol: 'NIFTY 50',
+  });
+  useCryptoStore.setState({
+    balance: 1000000,
+    initialBalance: 1000000,
+    positions: [],
+    trades: [],
+  } as any);
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    let prevUserId: string | null = null;
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      const newUserId = session?.user?.id ?? null;
+
+      // Reset state on signout, or when switching to a different user
+      if (event === 'SIGNED_OUT' || (newUserId && prevUserId && newUserId !== prevUserId)) {
+        resetUserScopedState();
+      }
+
+      prevUserId = newUserId;
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
     });
 
     supabase.auth.getSession().then(({ data: { session } }) => {
+      prevUserId = session?.user?.id ?? null;
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
@@ -40,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = async () => {
+    resetUserScopedState();
     await supabase.auth.signOut();
   };
 

@@ -262,7 +262,7 @@ function TradesTable({ trades }: { trades: BacktestResult['trades'] }) {
               <td className={`py-2 px-3 font-semibold uppercase ${t.side === 'long' ? 'text-gain' : 'text-loss'}`}>
                 <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] ${t.side === 'long' ? 'bg-gain/10' : 'bg-loss/10'}`}>
                   {t.side === 'long' ? <TrendingUp className="w-2.5 h-2.5" /> : <TrendingDown className="w-2.5 h-2.5" />}
-                  {t.side}
+                  {t.side === 'long' ? 'Buy' : 'Sell'}
                 </span>
               </td>
               <td className="py-2 px-3 text-right font-mono">
