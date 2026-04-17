@@ -704,45 +704,6 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         </div>
       )}
 
-      {/* Top toolbar row (toolbarLeft mode) */}
-      {topToolbar}
-
-      {/* Timeframe bar (toolbarLeft mode) */}
-      {!minimal && toolbarLeft && (
-        <div className="flex items-center gap-1 px-2 py-1 bg-card/50 border-b border-border/30 overflow-x-auto scrollbar-thin flex-shrink-0">
-          {INTERVALS.map(i => (
-            <button
-              key={i.value}
-              onClick={() => setSelectedInterval(i.value)}
-              className={`px-2 py-1 text-[10px] font-mono rounded transition-colors min-h-[28px] whitespace-nowrap flex-shrink-0 active:scale-95 ${
-                selectedInterval === i.value
-                  ? 'bg-primary text-primary-foreground font-semibold'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-accent/30'
-              }`}
-            >
-              {i.label}
-            </button>
-          ))}
-          <div className="flex-1" />
-          {isAndroid && (
-            <button
-              onClick={toggleLandscapeFullscreen}
-              className="p-1 rounded hover:bg-accent transition-colors text-muted-foreground hover:text-foreground min-h-[28px] active:scale-95"
-              title="Landscape Mode"
-            >
-              <Smartphone className="w-3.5 h-3.5 rotate-90" />
-            </button>
-          )}
-          <button
-            onClick={() => toggleFullscreen()}
-            className="p-1 rounded hover:bg-accent transition-colors text-muted-foreground hover:text-foreground min-h-[28px] active:scale-95"
-            title={fullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-          >
-            {fullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-          </button>
-        </div>
-      )}
-
       {/* Loading/error for toolbarLeft mode */}
       {toolbarLeft && (loading || error) && (
         <div className="px-2 py-0.5 flex-shrink-0">
@@ -751,7 +712,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         </div>
       )}
 
-      {/* Chart area — full width, no left sidebar */}
+      {/* Chart area — full width, floating toolbar overlays in toolbarLeft mode */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
           <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
@@ -773,6 +734,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
               />
             </div>
           )}
+          {floatingToolbar}
         </div>
       </div>
       {toolbarBottom && drawingToolbar}
