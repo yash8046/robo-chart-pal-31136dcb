@@ -338,6 +338,7 @@ export default function StockDetailPage() {
   const [usdToInr, setUsdToInr] = useState(85.5);
   const [chartTf, setChartTf] = useState('1D');
   const [chartCandles, setChartCandles] = useState<YahooCandle[]>([]);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const { marketRegion, setSelectedSymbol, setSelectedTimeframe } = useTradingStore();
 
   // Sync symbol to trading store so AISignals picks it up
@@ -354,28 +355,36 @@ export default function StockDetailPage() {
   const fetchData = useCallback(async (tf: string = '1D') => {
     if (!symbol) return;
     if (!data) setLoading(true);
+    setFetchError(null);
 
     try {
-      // 1) Lookup stock row, exchange rate, and chart data ALL in parallel.
-      // We use a fast-guess yahoo symbol so chart data can fetch immediately
-      // (the edge function also resolves yahoo symbols), and then enrich with
-      // the watchlist row when it arrives.
-      const fastIsUS = !symbol.endsWith('.NS') && !symbol.endsWith('.BO') && !symbol.startsWith('^');
-      const fastRegion: 'IN' | 'US' = fastIsUS ? 'US' : 'IN';
-
-      const [stockRowRes, chartData, rate] = await Promise.all([
+      // 1) Resolve the canonical yahoo symbol from our master DB FIRST.
+      // This avoids ambiguous tickers (e.g. "LT" → Loews Corp on Yahoo,
+      // but actually Larsen & Toubro on NSE = "LT.NS"). Without DB lookup
+      // we'd fetch the wrong company entirely.
+      const [stockRowRes, rate] = await Promise.all([
         supabase
           .from('watchlist_stocks')
           .select('symbol, name, yahoo_symbol, stock_type')
           .eq('symbol', symbol)
           .maybeSingle(),
-        fetchYahooFinanceData(symbol, TF_MAP[tf] || '1D', false, fastRegion),
         getUsdToInrRate(),
       ]);
 
       const stockRow = stockRowRes.data;
       const yahooSym = stockRow?.yahoo_symbol || (symbol.includes('.') || symbol.startsWith('^') ? symbol : `${symbol}.NS`);
       const name = stockRow?.name || symbol;
+      const resolvedRegion: 'IN' | 'US' = isIndianSymbol(yahooSym) ? 'IN' : 'US';
+
+      // Now fetch chart data with the *correct* yahoo symbol + region.
+      const chartData = await fetchYahooFinanceData(
+        yahooSym,
+        TF_MAP[tf] || '1D',
+        false,
+        resolvedRegion,
+        false,
+        true, // symbolIsYahoo=true → don't re-mangle in edge function
+      );
 
       setUsdToInr(rate);
 
@@ -436,6 +445,7 @@ export default function StockDetailPage() {
         .catch(e => console.warn('Fundamentals API failed', e));
     } catch (e) {
       console.error('Failed to load stock data', e);
+      setFetchError(e instanceof Error ? e.message : 'Stock data unavailable');
       setLoading(false);
     }
   }, [symbol, data]);
@@ -471,9 +481,22 @@ export default function StockDetailPage() {
 
   if (!data) {
     return (
-      <div className="flex flex-col h-[100dvh] bg-background items-center justify-center">
-        <p className="text-sm text-muted-foreground">Stock not found</p>
-        <button onClick={() => navigate(-1)} className="mt-4 px-4 py-2 rounded-xl text-sm text-primary hover:bg-muted/20 transition-colors">Go Back</button>
+      <div className="flex flex-col h-[100dvh] bg-background items-center justify-center px-6">
+        <div className="w-14 h-14 rounded-full bg-loss/10 flex items-center justify-center mb-3">
+          <Activity className="w-7 h-7 text-loss/70" />
+        </div>
+        <p className="text-sm font-semibold text-foreground">Stock data unavailable</p>
+        <p className="text-[11px] text-muted-foreground/60 mt-1 text-center max-w-[260px]">
+          {fetchError || `We couldn't load details for ${symbol}. Please check the symbol or try again.`}
+        </p>
+        <div className="flex gap-2 mt-5">
+          <button onClick={() => navigate(-1)} className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-muted/20 transition-colors">
+            Go Back
+          </button>
+          <button onClick={() => fetchData(chartTf)} className="px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-colors active:scale-95">
+            Retry
+          </button>
+        </div>
       </div>
     );
   }
