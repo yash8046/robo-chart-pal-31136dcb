@@ -672,7 +672,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
           <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
           {!minimal && toolbarLeft && (
-            <OHLCLegendPill chart={chartApi} series={candleSeriesRef.current} symbol={selectedPair} currencySymbol="$" />
+            <OHLCLegendPill chart={chartApi} series={candleSeriesRef.current} symbol={selectedPair} currencySymbol="₹" />
           )}
           {!minimal && (
             <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
