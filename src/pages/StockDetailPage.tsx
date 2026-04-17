@@ -11,6 +11,7 @@ import SipCreateModal from '@/components/SipCreateModal';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import AISignals from '@/components/AISignals';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 
 interface StockFundamentals {
   name: string;
@@ -62,12 +63,18 @@ function StockChart({ candles, timeframe, onTimeframeChange }: {
   const [activeIndicators, setActiveIndicators] = useState<Set<IndicatorKey>>(new Set());
   const [showIndicatorMenu, setShowIndicatorMenu] = useState(false);
   const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
+  const { awardXP } = useGamificationContext();
 
   const toggleIndicator = (key: IndicatorKey) => {
     setActiveIndicators(prev => {
       const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+        // Award XP only on ADD (mirrors useChartIndicators behavior)
+        awardXP('USE_INDICATOR').catch(() => {});
+      }
       return next;
     });
   };
@@ -349,23 +356,27 @@ export default function StockDetailPage() {
     if (!data) setLoading(true);
 
     try {
-      const { data: stockRow } = await supabase
-        .from('watchlist_stocks')
-        .select('symbol, name, yahoo_symbol, stock_type')
-        .eq('symbol', symbol)
-        .maybeSingle();
+      // 1) Lookup stock row, exchange rate, and chart data ALL in parallel.
+      // We use a fast-guess yahoo symbol so chart data can fetch immediately
+      // (the edge function also resolves yahoo symbols), and then enrich with
+      // the watchlist row when it arrives.
+      const fastIsUS = !symbol.endsWith('.NS') && !symbol.endsWith('.BO') && !symbol.startsWith('^');
+      const fastRegion: 'IN' | 'US' = fastIsUS ? 'US' : 'IN';
 
-      const yahooSym = stockRow?.yahoo_symbol || (symbol.includes('.') || symbol.startsWith('^') ? symbol : `${symbol}.NS`);
-      const name = stockRow?.name || symbol;
-      const isUS = stockRow?.stock_type === 'US' || 
-        (stockRow?.yahoo_symbol && !stockRow.yahoo_symbol.endsWith('.NS') && !stockRow.yahoo_symbol.endsWith('.BO') && !stockRow.yahoo_symbol.startsWith('^')) ||
-        (!stockRow && !symbol.endsWith('.NS') && !symbol.endsWith('.BO') && !symbol.startsWith('^'));
-      const region: 'IN' | 'US' = isUS ? 'US' : 'IN';
-
-      const [chartData, rate] = await Promise.all([
-        fetchYahooFinanceData(symbol, TF_MAP[tf] || '1D', false, region),
+      const [stockRowRes, chartData, rate] = await Promise.all([
+        supabase
+          .from('watchlist_stocks')
+          .select('symbol, name, yahoo_symbol, stock_type')
+          .eq('symbol', symbol)
+          .maybeSingle(),
+        fetchYahooFinanceData(symbol, TF_MAP[tf] || '1D', false, fastRegion),
         getUsdToInrRate(),
       ]);
+
+      const stockRow = stockRowRes.data;
+      const yahooSym = stockRow?.yahoo_symbol || (symbol.includes('.') || symbol.startsWith('^') ? symbol : `${symbol}.NS`);
+      const name = stockRow?.name || symbol;
+
       setUsdToInr(rate);
 
       const isIndian = isIndianSymbol(yahooSym);
@@ -387,46 +398,44 @@ export default function StockDetailPage() {
       const latestVolume = volumes.length ? volumes[volumes.length - 1] : undefined;
       const avgVol = volumes.length ? Math.round(volumes.reduce((s, v) => s + v, 0) / volumes.length) : undefined;
 
-      let fundamentals: Partial<StockFundamentals> = {};
-      try {
-        const { data: fundData } = await supabase.functions.invoke('yahoo-finance-fundamentals', {
-          body: { symbol: yahooSym },
-        });
-        if (fundData && !fundData.error) {
-          fundamentals = {
-            marketCap: fundData.marketCap || undefined,
-            peRatio: fundData.peRatio || undefined,
-            eps: fundData.eps || undefined,
-            high52w: fundData.high52w ? (isIndian ? fundData.high52w : fundData.high52w * rate) : undefined,
-            low52w: fundData.low52w ? (isIndian ? fundData.low52w : fundData.low52w * rate) : undefined,
-            sector: fundData.sector || undefined,
-            industry: fundData.industry || undefined,
-            volume: fundData.volume || undefined,
-            avgVolume: fundData.avgVolume || undefined,
-            dividendYield: fundData.dividendYield || undefined,
-            beta: fundData.beta || undefined,
-          };
-        }
-      } catch (e) {
-        console.warn('Fundamentals API failed', e);
-      }
-
-      const high52wFinal = fundamentals.high52w || (candleHigh ? (isIndian ? candleHigh : candleHigh * rate) : undefined);
-      const low52wFinal = fundamentals.low52w || (candleLow ? (isIndian ? candleLow : candleLow * rate) : undefined);
-
-      setData({
+      // 2) Render the page IMMEDIATELY with chart + price + fallback fundamentals.
+      // This unblocks the UI (header, chart, fixed buttons) from the slow fundamentals call.
+      const baseData: StockFundamentals = {
         name, symbol, yahooSymbol: yahooSym, price, previousClose: prevCloseFinal,
         change, changePercent: changePct, currency: 'INR',
         exchange: chartData.exchangeName || (isIndian ? 'NSE' : 'NASDAQ'),
         candles,
-        ...fundamentals,
-        high52w: high52wFinal, low52w: low52wFinal,
-        volume: fundamentals.volume || latestVolume,
-        avgVolume: fundamentals.avgVolume || avgVol,
-      });
+        high52w: candleHigh ? (isIndian ? candleHigh : candleHigh * rate) : undefined,
+        low52w: candleLow ? (isIndian ? candleLow : candleLow * rate) : undefined,
+        volume: latestVolume,
+        avgVolume: avgVol,
+      };
+      setData(baseData);
+      setLoading(false);
+
+      // 3) Enrich with fundamentals in the background (non-blocking).
+      supabase.functions
+        .invoke('yahoo-finance-fundamentals', { body: { symbol: yahooSym } })
+        .then(({ data: fundData }) => {
+          if (!fundData || fundData.error) return;
+          setData(prev => prev ? {
+            ...prev,
+            marketCap: fundData.marketCap || prev.marketCap,
+            peRatio: fundData.peRatio || prev.peRatio,
+            eps: fundData.eps || prev.eps,
+            high52w: fundData.high52w ? (isIndian ? fundData.high52w : fundData.high52w * rate) : prev.high52w,
+            low52w: fundData.low52w ? (isIndian ? fundData.low52w : fundData.low52w * rate) : prev.low52w,
+            sector: fundData.sector || prev.sector,
+            industry: fundData.industry || prev.industry,
+            volume: fundData.volume || prev.volume,
+            avgVolume: fundData.avgVolume || prev.avgVolume,
+            dividendYield: fundData.dividendYield || prev.dividendYield,
+            beta: fundData.beta || prev.beta,
+          } : prev);
+        })
+        .catch(e => console.warn('Fundamentals API failed', e));
     } catch (e) {
       console.error('Failed to load stock data', e);
-    } finally {
       setLoading(false);
     }
   }, [symbol, data]);
