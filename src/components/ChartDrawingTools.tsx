@@ -206,22 +206,48 @@ export default function ChartDrawingTools({
   const [openCategory, setOpenCategory] = useState<string | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<{ top: number; left: number; maxH: number } | null>(null);
+  const [position, setPosition] = useState<{ top: number; left: number; maxH: number; width: number } | null>(null);
 
   useEffect(() => {
     if (!expanded || !buttonRef.current) return;
     const rect = buttonRef.current.getBoundingClientRect();
     const padding = 8;
-    const spaceBelow = window.innerHeight - rect.bottom - padding;
-    const spaceAbove = rect.top - padding;
-    if (spaceBelow >= 200) {
-      setPosition({ top: rect.bottom + 4, left: Math.max(padding, rect.left), maxH: spaceBelow });
-    } else if (spaceAbove >= 200) {
-      const maxH = spaceAbove;
-      setPosition({ top: Math.max(padding, rect.top - Math.min(maxH, 500) - 4), left: Math.max(padding, rect.left), maxH });
+    const PANEL_W = 240;
+    const viewportW = window.innerWidth;
+    const viewportH = window.innerHeight;
+    const width = Math.min(PANEL_W, viewportW - padding * 2);
+
+    // Edge-aware HORIZONTAL placement:
+    // Button on right edge → open panel to the LEFT (so it stays inside viewport).
+    // Button on left edge → open to the RIGHT.
+    const spaceRight = viewportW - rect.right - padding;
+    const spaceLeft = rect.left - padding;
+    let left: number;
+    if (spaceLeft >= width + 4) {
+      left = rect.left - width - 4;          // open left
+    } else if (spaceRight >= width + 4) {
+      left = rect.right + 4;                  // open right
     } else {
-      setPosition({ top: padding, left: Math.max(padding, rect.left), maxH: window.innerHeight - padding * 2 });
+      left = Math.max(padding, viewportW - width - padding); // clamp inside
     }
+
+    // VERTICAL placement
+    const spaceBelow = viewportH - rect.bottom - padding;
+    const spaceAbove = rect.top - padding;
+    let top: number;
+    let maxH: number;
+    if (spaceBelow >= 200) {
+      top = rect.bottom + 4;
+      maxH = spaceBelow;
+    } else if (spaceAbove >= 200) {
+      maxH = spaceAbove;
+      top = Math.max(padding, rect.top - Math.min(maxH, 500) - 4);
+    } else {
+      top = padding;
+      maxH = viewportH - padding * 2;
+    }
+
+    setPosition({ top, left, maxH, width });
   }, [expanded]);
 
   useEffect(() => {
