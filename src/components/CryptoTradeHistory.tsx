@@ -65,7 +65,7 @@ export default function CryptoTradeHistory() {
                     <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
                       trade.side === 'buy' ? 'bg-gain/10 text-gain/80' : 'bg-loss/10 text-loss/80'
                     }`}>
-                      {trade.side === 'buy' ? 'Long' : 'Short'}
+                      {trade.side === 'buy' ? 'Buy' : 'Sell'}
                     </span>
                   </div>
                   <p className="text-[9px] text-muted-foreground/30 mt-0.5 font-mono">
