@@ -7,6 +7,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
+import { useCryptoStore } from '@/stores/cryptoStore';
 import { useCredits } from '@/hooks/useCredits';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import AchievementIcon from '@/components/AchievementIcon';
