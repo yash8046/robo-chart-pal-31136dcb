@@ -720,7 +720,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
               />
             </div>
           )}
-          {floatingToolbar}
+          {dockedToolbars}
         </div>
       </div>
       {toolbarBottom && drawingToolbar}
