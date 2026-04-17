@@ -293,12 +293,12 @@ export default function ChartDrawingTools({
   const dropdown = expanded && position ? createPortal(
     <div
       ref={dropdownRef}
-      className="fixed z-[9999] bg-card border border-border rounded-lg shadow-xl overflow-y-auto overscroll-contain scrollbar-thin touch-pan-y"
+      className="fixed z-[9999] bg-card border border-border rounded-lg shadow-xl overflow-y-auto overscroll-contain scrollbar-thin touch-pan-y animate-fade-in"
       style={{
         top: position.top,
         left: position.left,
         maxHeight: Math.min(position.maxH, 500),
-        width: 220,
+        width: position.width,
         WebkitOverflowScrolling: 'touch' as any,
       }}
       onTouchMove={(e) => e.stopPropagation()}
