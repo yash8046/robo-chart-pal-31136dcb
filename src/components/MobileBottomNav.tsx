@@ -19,7 +19,17 @@ export default function MobileBottomNav() {
   const hiddenRoutes = ['/reset-password'];
   const isHidden = !user || hiddenRoutes.includes(location.pathname) || location.pathname.startsWith('/stock/');
 
-  if (!isMobile || isHidden) return null;
+  // Hide when charts page enters fullscreen (body class toggled by ChartsPage)
+  const [chartsFullscreen, setChartsFullscreen] = useState(false);
+  useEffect(() => {
+    const check = () => setChartsFullscreen(document.body.classList.contains('charts-fullscreen'));
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+
+  if (!isMobile || isHidden || chartsFullscreen) return null;
 
   return (
     <div
