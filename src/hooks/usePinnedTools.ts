@@ -45,8 +45,9 @@ export function usePinnedTools() {
 
   const togglePin = useCallback((mode: DrawingMode) => {
     const prev = current;
+    const wasPinned = prev.includes(mode);
     let next: DrawingMode[];
-    if (prev.includes(mode)) {
+    if (wasPinned) {
       next = prev.filter((m) => m !== mode);
     } else if (prev.length >= MAX_PINNED) {
       next = [...prev.slice(1), mode];
@@ -54,6 +55,8 @@ export function usePinnedTools() {
       next = [...prev, mode];
     }
     setPinned(next);
+    // Haptic feedback: light tap on pin/unpin
+    haptics.light();
   }, []);
 
   const isPinned = useCallback((mode: DrawingMode) => pinnedTools.includes(mode), [pinnedTools]);
