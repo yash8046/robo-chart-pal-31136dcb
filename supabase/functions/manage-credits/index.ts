@@ -26,13 +26,13 @@ Deno.serve(async (req) => {
 
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    // Validate JWT signature/claims (no live session required — works right after refresh/sign-in)
+    // Validate token and get user
     const token = authHeader.replace("Bearer ", "");
-    const { data: claimsData, error: claimsError } = await supabaseAdmin.auth.getClaims(token);
-    const userId = claimsData?.claims?.sub as string | undefined;
+    const { data: userData, error: userError } = await supabaseAdmin.auth.getUser(token);
+    const userId = userData?.user?.id;
 
-    if (claimsError || !userId) {
-      console.error("Auth validation failed:", claimsError?.message);
+    if (userError || !userId) {
+      console.error("Auth validation failed:", userError?.message);
       return new Response(JSON.stringify({ error: "Invalid token" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
