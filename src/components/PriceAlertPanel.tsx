@@ -13,14 +13,28 @@ interface Props {
   onRemove: (id: string) => void;
   onClearTriggered: () => void;
   onRequestPermission: () => void;
+  /** Controlled open state — when provided, internal trigger button is hidden. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Hide the built-in trigger button (use when controlled by external dock). */
+  triggerless?: boolean;
 }
 
 export default function PriceAlertPanel({
   alerts, activeAlerts, triggeredAlerts,
   currentSymbol, currentPrice,
   onAdd, onRemove, onClearTriggered, onRequestPermission,
+  open: openProp,
+  onOpenChange,
+  triggerless = false,
 }: Props) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (v: boolean | ((p: boolean) => boolean)) => {
+    const next = typeof v === 'function' ? (v as any)(open) : v;
+    if (openProp === undefined) setOpenState(next);
+    onOpenChange?.(next);
+  };
   const [price, setPrice] = useState('');
   const [condition, setCondition] = useState<'above' | 'below'>('above');
 
@@ -36,20 +50,21 @@ export default function PriceAlertPanel({
 
   return (
     <div className="relative">
-      <button
-        onClick={() => setOpen(o => !o)}
-        className={`flex items-center gap-1 px-2 py-1.5 rounded text-[10px] sm:text-xs font-mono transition-colors min-h-[32px] active:scale-95 ${
-          hasTriggered ? 'bg-warning/20 text-warning' : 'text-muted-foreground hover:text-foreground hover:bg-accent'
-        }`}
-        title="Price Alerts"
-      >
-        {hasTriggered ? <BellRing className="w-3.5 h-3.5 animate-pulse" /> : <Bell className="w-3.5 h-3.5" />}
-        {alerts.length > 0 && (
-          <span className="bg-primary/20 text-primary text-[9px] px-1 rounded">{activeAlerts.length}</span>
-        )}
-        <ChevronDown className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-
+      {!triggerless && (
+        <button
+          onClick={() => setOpen(o => !o)}
+          className={`flex items-center gap-1 px-2 py-1.5 rounded text-[10px] sm:text-xs font-mono transition-colors min-h-[32px] active:scale-95 ${
+            hasTriggered ? 'bg-warning/20 text-warning' : 'text-muted-foreground hover:text-foreground hover:bg-accent'
+          }`}
+          title="Price Alerts"
+        >
+          {hasTriggered ? <BellRing className="w-3.5 h-3.5 animate-pulse" /> : <Bell className="w-3.5 h-3.5" />}
+          {alerts.length > 0 && (
+            <span className="bg-primary/20 text-primary text-[9px] px-1 rounded">{activeAlerts.length}</span>
+          )}
+          <ChevronDown className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+      )}
       {open && createPortal(
         <div
           className="fixed z-[9999] bg-card border border-border rounded-lg shadow-xl p-2 sm:p-3 w-64 sm:w-72 max-h-[80dvh] overflow-y-auto scrollbar-thin"

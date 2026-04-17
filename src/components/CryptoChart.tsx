@@ -13,6 +13,9 @@ import { useChartDrawings } from '@/hooks/useChartDrawings';
 import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { usePriceAlerts } from '@/hooks/usePriceAlerts';
 import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
+import BottomToolDock from '@/components/BottomToolDock';
+import PinnedQuickToolbar from '@/components/PinnedQuickToolbar';
+import { usePinnedTools } from '@/hooks/usePinnedTools';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
@@ -55,6 +58,8 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
   const { indicators: overlayIndicators, toggleIndicator, removeIndicator } = useChartIndicators();
   const { alerts, activeAlerts, triggeredAlerts, addAlert, removeAlert, clearTriggered, checkAlerts, requestNotificationPermission } = usePriceAlerts();
   const [indicatorModalOpen, setIndicatorModalOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const { pinnedTools, togglePin } = usePinnedTools();
 
   const exitLandscape = async () => {
     try {
@@ -386,44 +391,37 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
     );
   }
 
-  // TradingView-style docked toolbars (toolbarLeft mode)
+  // TradingView-style BOTTOM dock (replaces former right-side vertical dock)
   const dockedToolbars = !minimal && toolbarLeft && (
-    <div
-      className="absolute top-0 right-0 bottom-0 z-30 flex flex-col items-center gap-1 py-2 px-1 w-10 border-l"
-      style={{
-        background: 'rgba(11, 15, 26, 0.6)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        borderColor: 'rgba(255, 255, 255, 0.04)',
-      }}
-    >
-      <ChartDrawingTools
-        activeMode={drawingMode}
-        onModeChange={setDrawingMode}
+    <>
+      <BottomToolDock
+        drawingMode={drawingMode}
+        setDrawingMode={setDrawingMode}
         drawings={drawings}
         onClearAll={clearAllDrawings}
         onUndo={undo}
         onRedo={redo}
         canUndo={canUndo}
         canRedo={canRedo}
+        indicatorsCount={overlayIndicators.length}
+        onOpenIndicators={() => setIndicatorModalOpen(true)}
+        alertsCount={alerts.length}
+        onOpenAlerts={() => setAlertsOpen(true)}
+        magnetMode={magnetMode}
+        onToggleMagnet={() => setMagnetMode(m => !m)}
         showPatterns={showPatterns}
         onTogglePatterns={() => setShowPatterns(p => !p)}
+        bottomOffset={78}
       />
 
-      <button
-        onClick={() => setIndicatorModalOpen(true)}
-        className={`relative w-8 h-8 rounded-md flex items-center justify-center transition-colors active:scale-90 ${
-          overlayIndicators.length > 0 ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-white/5'
-        }`}
-        title="Indicators"
-      >
-        <BarChart3 className="w-4 h-4" />
-        {overlayIndicators.length > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full text-[8px] font-bold flex items-center justify-center text-white bg-primary">
-            {overlayIndicators.length}
-          </span>
-        )}
-      </button>
+      <PinnedQuickToolbar
+        pinnedTools={pinnedTools}
+        activeMode={drawingMode}
+        onSelect={setDrawingMode}
+        onUnpin={togglePin}
+        bottomOffset={12}
+      />
+
       <IndicatorManagerModal
         open={indicatorModalOpen}
         onClose={() => setIndicatorModalOpen(false)}
@@ -431,7 +429,6 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         onToggle={toggleIndicator}
         onRemove={removeIndicator}
       />
-
       <PriceAlertPanel
         alerts={alerts}
         activeAlerts={activeAlerts}
@@ -442,18 +439,11 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         onRemove={removeAlert}
         onClearTriggered={clearTriggered}
         onRequestPermission={requestNotificationPermission}
+        open={alertsOpen}
+        onOpenChange={setAlertsOpen}
+        triggerless
       />
-
-      <button
-        onClick={() => setMagnetMode(m => !m)}
-        className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors active:scale-90 ${
-          magnetMode ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-white/5'
-        }`}
-        title="Magnet Mode"
-      >
-        <Magnet className="w-4 h-4" />
-      </button>
-    </div>
+    </>
   );
 
   const drawingToolbar = !minimal && toolbarBottom && (

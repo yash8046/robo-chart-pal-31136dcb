@@ -1,0 +1,90 @@
+import { MousePointer, X } from 'lucide-react';
+import { categories, type DrawingMode } from '@/components/ChartDrawingTools';
+
+interface PinnedQuickToolbarProps {
+  pinnedTools: DrawingMode[];
+  activeMode: DrawingMode;
+  onSelect: (mode: DrawingMode) => void;
+  onUnpin?: (mode: DrawingMode) => void;
+  /** Bottom offset (px) — pushed above bottom dock when present. Default 12. */
+  bottomOffset?: number;
+}
+
+const MAX_VISIBLE = 5;
+
+/**
+ * Floating circular pinned tools, bottom-right of chart.
+ * Always visible (even in fullscreen) for one-tap access.
+ */
+export default function PinnedQuickToolbar({
+  pinnedTools,
+  activeMode,
+  onSelect,
+  onUnpin,
+  bottomOffset = 12,
+}: PinnedQuickToolbarProps) {
+  const allTools = new Map<DrawingMode, { icon: any; label: string }>();
+  for (const cat of categories) {
+    for (const t of cat.tools) allTools.set(t.mode, { icon: t.icon, label: t.label });
+  }
+
+  const visible = pinnedTools.slice(0, MAX_VISIBLE);
+  const hasActive = activeMode !== 'none';
+
+  return (
+    <div
+      className="absolute right-3 z-30 flex flex-col items-end gap-1.5 pointer-events-none"
+      style={{ bottom: bottomOffset }}
+    >
+      {/* Cancel-active mini button (only when a tool is active) */}
+      {hasActive && (
+        <button
+          onClick={() => onSelect('none')}
+          className="pointer-events-auto w-8 h-8 rounded-full flex items-center justify-center text-white shadow-lg active:scale-90 transition-transform"
+          style={{
+            background: 'linear-gradient(135deg, #ef4444, #b91c1c)',
+            border: '1px solid rgba(255,255,255,0.15)',
+          }}
+          title="Exit drawing"
+          aria-label="Exit drawing mode"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      )}
+
+      {visible.map((mode) => {
+        const meta = allTools.get(mode);
+        if (!meta) return null;
+        const Icon = meta.icon;
+        const active = activeMode === mode;
+        return (
+          <button
+            key={mode}
+            onClick={() => onSelect(active ? 'none' : mode)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              onUnpin?.(mode);
+            }}
+            className="pointer-events-auto w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-90"
+            style={{
+              background: active
+                ? 'linear-gradient(135deg, #22d3ee, #3b82f6)'
+                : 'rgba(15, 21, 37, 0.78)',
+              border: '1px solid rgba(255,255,255,0.08)',
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+              boxShadow: active
+                ? '0 4px 14px rgba(34, 211, 238, 0.35)'
+                : '0 2px 8px rgba(0, 0, 0, 0.35)',
+              color: active ? 'white' : 'rgba(220, 230, 245, 0.85)',
+            }}
+            title={meta.label}
+            aria-label={meta.label}
+          >
+            <Icon className="w-4 h-4" />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
