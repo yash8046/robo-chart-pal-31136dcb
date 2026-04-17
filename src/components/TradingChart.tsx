@@ -109,35 +109,35 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
 
       const chart = createChart(chartRef.current, {
         layout: {
-          background: { type: ColorType.Solid, color: '#0a0f1a' },
-          textColor: '#6b7a99',
-          fontSize: 12,
-          fontFamily: '"JetBrains Mono", monospace',
+          background: { type: ColorType.Solid, color: '#0B0F1A' },
+          textColor: 'rgba(180, 195, 220, 0.55)',
+          fontSize: 11,
+          fontFamily: '"Inter", -apple-system, "SF Pro Display", system-ui, sans-serif',
         },
         grid: {
-          vertLines: { color: 'rgba(42, 56, 89, 0.3)' },
-          horzLines: { color: 'rgba(42, 56, 89, 0.3)' },
+          vertLines: { color: 'rgba(120, 145, 190, 0.04)' },
+          horzLines: { color: 'rgba(120, 145, 190, 0.06)' },
         },
         crosshair: {
           mode: 0,
-          vertLine: { color: 'rgba(38, 198, 218, 0.4)', labelBackgroundColor: '#1a2332' },
-          horzLine: { color: 'rgba(38, 198, 218, 0.4)', labelBackgroundColor: '#1a2332' },
+          vertLine: { color: 'rgba(94, 234, 212, 0.35)', width: 1, style: 2, labelBackgroundColor: '#0F1525' },
+          horzLine: { color: 'rgba(94, 234, 212, 0.35)', width: 1, style: 2, labelBackgroundColor: '#0F1525' },
         },
-        rightPriceScale: { borderColor: 'rgba(42, 56, 89, 0.5)' },
-        timeScale: { borderColor: 'rgba(42, 56, 89, 0.5)', timeVisible: true, rightOffset: 10 },
+        rightPriceScale: { borderColor: 'rgba(120, 145, 190, 0.08)' },
+        timeScale: { borderColor: 'rgba(120, 145, 190, 0.08)', timeVisible: true, rightOffset: 10 },
         localization: { priceFormatter: (p: number) => (marketRegion === 'US' ? '$' : '₹') + p.toFixed(2) },
       });
 
       const candleSeries = chart.addSeries(CandlestickSeries, {
-        upColor: '#22c55e', downColor: '#ef4444',
-        borderDownColor: '#ef4444', borderUpColor: '#22c55e',
-        wickDownColor: '#ef4444', wickUpColor: '#22c55e',
+        upColor: '#00E6A8', downColor: '#FF6B7A',
+        borderDownColor: '#FF6B7A', borderUpColor: '#00E6A8',
+        wickDownColor: 'rgba(255, 107, 122, 0.85)', wickUpColor: 'rgba(0, 230, 168, 0.85)',
       });
 
       const volumeSeries = chart.addSeries(HistogramSeries, {
         priceFormat: { type: 'volume' }, priceScaleId: '',
       });
-      volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+      volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
 
       setChartApi(chart);
       setSeriesApi(candleSeries);
