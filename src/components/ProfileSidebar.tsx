@@ -143,10 +143,9 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
               valueColor={totalPnl >= 0 ? 'text-gain' : 'text-loss'}
             />
             <QuickStat
-              icon={<Flame className={`w-3 h-3 ${streak.currentStreak > 0 ? 'text-orange-400' : 'text-muted-foreground/40'}`} fill={streak.currentStreak > 0 ? 'currentColor' : 'none'} />}
-              label="Streak"
-              value={`${streak.currentStreak}d`}
-              valueColor={streak.currentStreak > 0 ? 'text-orange-400' : undefined}
+              icon={<BarChart3 className="w-3 h-3 text-primary" />}
+              label="Trades"
+              value={String(totalTrades)}
             />
           </div>
 
