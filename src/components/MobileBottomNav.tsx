@@ -22,18 +22,28 @@ export default function MobileBottomNav() {
   if (!isMobile || isHidden) return null;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-[150] px-3 safe-area-bottom" style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 8px)' }}>
+    <div
+      className="fixed bottom-0 left-0 right-0 z-[150] flex justify-center px-4 pointer-events-none"
+      style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 10px)' }}
+    >
       <nav
-        className="mx-auto max-w-md rounded-2xl overflow-hidden"
+        className="pointer-events-auto relative w-full max-w-[420px] rounded-full overflow-hidden"
         style={{
-          background: 'hsl(222 41% 9% / 0.7)',
-          backdropFilter: 'blur(28px) saturate(1.6)',
-          WebkitBackdropFilter: 'blur(28px) saturate(1.6)',
-          border: '1px solid hsl(222 30% 100% / 0.08)',
-          boxShadow: '0 8px 32px hsl(0 0% 0% / 0.35), 0 2px 8px hsl(0 0% 0% / 0.2), inset 0 1px 0 hsl(0 0% 100% / 0.04)',
+          background: 'linear-gradient(180deg, rgba(15, 21, 37, 0.78) 0%, rgba(11, 15, 26, 0.88) 100%)',
+          backdropFilter: 'blur(36px) saturate(1.8)',
+          WebkitBackdropFilter: 'blur(36px) saturate(1.8)',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
+          boxShadow:
+            '0 12px 40px rgba(0, 0, 0, 0.55), 0 2px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -1px 0 rgba(0, 0, 0, 0.4)',
         }}
       >
-        <div className="flex items-stretch">
+        {/* Subtle top highlight */}
+        <div
+          className="absolute inset-x-6 top-0 h-px"
+          style={{ background: 'linear-gradient(90deg, transparent, rgba(94, 234, 212, 0.25), transparent)' }}
+        />
+
+        <div className="flex items-stretch px-1.5 py-1.5">
           {tabs.map((tab) => {
             const isActive = tab.to === '/'
               ? location.pathname === '/'
@@ -42,18 +52,18 @@ export default function MobileBottomNav() {
               <Link
                 key={tab.to}
                 to={tab.to}
-                className="relative flex-1 flex flex-col items-center justify-center py-2 min-h-[54px] group"
+                className="relative flex-1 flex flex-col items-center justify-center min-h-[52px] group"
                 style={{ WebkitTapHighlightColor: 'transparent' }}
               >
-                {/* Active glow pill behind icon */}
+                {/* Active glowing pill */}
                 <div
-                  className="absolute inset-x-1.5 top-1 bottom-1 rounded-xl transition-all duration-300 ease-out"
+                  className="absolute inset-x-1 inset-y-0.5 rounded-full transition-all duration-300 ease-out"
                   style={{
                     background: isActive
-                      ? 'linear-gradient(135deg, hsl(172 66% 50% / 0.12), hsl(190 70% 50% / 0.08))'
+                      ? 'linear-gradient(135deg, rgba(94, 234, 212, 0.18) 0%, rgba(99, 102, 241, 0.14) 50%, rgba(168, 85, 247, 0.12) 100%)'
                       : 'transparent',
                     boxShadow: isActive
-                      ? '0 0 16px hsl(172 66% 50% / 0.12), inset 0 1px 0 hsl(172 66% 50% / 0.06)'
+                      ? '0 0 24px rgba(94, 234, 212, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 1px rgba(94, 234, 212, 0.18)'
                       : 'none',
                     opacity: isActive ? 1 : 0,
                     transform: isActive ? 'scale(1)' : 'scale(0.85)',
@@ -66,28 +76,30 @@ export default function MobileBottomNav() {
                   style={{
                     width: isActive ? 22 : 20,
                     height: isActive ? 22 : 20,
-                    color: isActive ? 'hsl(172 66% 55%)' : 'hsl(215 15% 40%)',
-                    filter: isActive ? 'drop-shadow(0 0 6px hsl(172 66% 50% / 0.4))' : 'none',
-                    transform: `scale(${isActive ? 1 : 1}) translateY(${isActive ? -1 : 0}px)`,
+                    color: isActive ? 'rgb(94, 234, 212)' : 'rgba(180, 195, 220, 0.45)',
+                    filter: isActive ? 'drop-shadow(0 0 8px rgba(94, 234, 212, 0.55))' : 'none',
+                    transform: `translateY(${isActive ? -1 : 0}px)`,
                   }}
-                  strokeWidth={isActive ? 2.2 : 1.8}
+                  strokeWidth={isActive ? 2.3 : 1.8}
                 />
 
                 {/* Label */}
                 <span
-                  className="relative z-10 mt-0.5 text-[10px] font-semibold tracking-wide transition-all duration-300 ease-out"
+                  className="relative z-10 mt-0.5 text-[9.5px] font-semibold tracking-wide transition-all duration-300 ease-out"
                   style={{
-                    color: isActive ? 'hsl(172 66% 60%)' : 'hsl(215 15% 35%)',
-                    opacity: isActive ? 1 : 0.7,
-                    transform: `translateY(${isActive ? -0.5 : 0}px)`,
+                    color: isActive ? 'rgb(94, 234, 212)' : 'rgba(180, 195, 220, 0.4)',
+                    opacity: isActive ? 1 : 0.85,
+                    fontFamily: '"Inter", -apple-system, "SF Pro Display", system-ui, sans-serif',
+                    letterSpacing: '0.02em',
                   }}
                 >
                   {tab.label}
                 </span>
 
-                {/* Press feedback overlay */}
-                <div className="absolute inset-0 rounded-xl opacity-0 group-active:opacity-100 transition-opacity duration-150"
-                  style={{ background: 'hsl(172 66% 50% / 0.06)' }}
+                {/* Press feedback */}
+                <div
+                  className="absolute inset-1 rounded-full opacity-0 group-active:opacity-100 transition-opacity duration-150"
+                  style={{ background: 'rgba(94, 234, 212, 0.08)' }}
                 />
               </Link>
             );
