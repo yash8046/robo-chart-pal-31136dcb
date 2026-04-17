@@ -386,65 +386,137 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
     );
   }
 
-  // Top toolbar: drawing tools + indicators + alerts + magnet (shown when toolbarLeft)
-  const topToolbar = !minimal && toolbarLeft && (
-    <div className="flex items-center gap-1 px-2 py-1 bg-secondary/30 border-b border-border/40 overflow-x-auto scrollbar-thin flex-shrink-0">
-      <ChartDrawingTools
-        activeMode={drawingMode}
-        onModeChange={setDrawingMode}
-        drawings={drawings}
-        onClearAll={clearAllDrawings}
-        onUndo={undo}
-        onRedo={redo}
-        canUndo={canUndo}
-        canRedo={canRedo}
-        showPatterns={showPatterns}
-        onTogglePatterns={() => setShowPatterns(p => !p)}
-      />
-      <div className="w-px h-5 bg-border/40 flex-shrink-0" />
-      <button
-        onClick={() => setIndicatorModalOpen(true)}
-        className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono transition-all min-h-[30px] active:scale-95 ${
-          overlayIndicators.length > 0
-            ? 'bg-primary/10 text-primary border border-primary/20'
-            : 'text-muted-foreground hover:text-foreground hover:bg-accent/30'
-        }`}
-        title="Indicators"
-      >
-        <BarChart3 className="w-3.5 h-3.5" />
-        <span className="text-[10px]">Indicators</span>
-        {overlayIndicators.length > 0 && (
-          <span className="bg-primary/20 text-primary text-[8px] px-1 rounded-full font-semibold">{overlayIndicators.length}</span>
+  // Premium floating glassmorphic toolbar (toolbarLeft mode) — overlays the chart
+  const floatingToolbar = !minimal && toolbarLeft && (
+    <div
+      className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 px-2 py-1.5 rounded-2xl max-w-[calc(100%-1.5rem)] overflow-x-auto scrollbar-thin"
+      style={{
+        background: 'rgba(15, 21, 37, 0.55)',
+        backdropFilter: 'blur(22px) saturate(1.6)',
+        WebkitBackdropFilter: 'blur(22px) saturate(1.6)',
+        border: '1px solid rgba(255, 255, 255, 0.07)',
+        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255,255,255,0.05) inset',
+      }}
+    >
+      {/* Timeframe pills (left) */}
+      <div className="flex items-center gap-0.5 flex-shrink-0">
+        {INTERVALS.map(i => {
+          const active = selectedInterval === i.value;
+          return (
+            <button
+              key={i.value}
+              onClick={() => setSelectedInterval(i.value)}
+              className={`relative px-2.5 py-1 text-[10px] font-semibold rounded-xl transition-all duration-200 active:scale-95 whitespace-nowrap ${
+                active ? 'text-white scale-[1.02]' : 'text-muted-foreground/70 hover:text-foreground hover:bg-white/5'
+              }`}
+              style={active ? {
+                background: 'linear-gradient(135deg, #22d3ee 0%, #3b82f6 100%)',
+                boxShadow: '0 4px 14px rgba(34, 211, 238, 0.4), 0 0 0 1px rgba(34, 211, 238, 0.2)',
+                fontFamily: '"Inter", -apple-system, system-ui, sans-serif',
+              } : { fontFamily: '"Inter", -apple-system, system-ui, sans-serif' }}
+            >
+              {i.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="w-px h-5 mx-1 flex-shrink-0" style={{ background: 'rgba(255,255,255,0.08)' }} />
+
+      {/* Action buttons (right) — circular glass */}
+      <div className="flex items-center gap-1 flex-shrink-0">
+        <ChartDrawingTools
+          activeMode={drawingMode}
+          onModeChange={setDrawingMode}
+          drawings={drawings}
+          onClearAll={clearAllDrawings}
+          onUndo={undo}
+          onRedo={redo}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          showPatterns={showPatterns}
+          onTogglePatterns={() => setShowPatterns(p => !p)}
+        />
+
+        <button
+          onClick={() => setIndicatorModalOpen(true)}
+          className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 ${
+            overlayIndicators.length > 0 ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+          }`}
+          style={overlayIndicators.length > 0 ? {
+            background: 'rgba(94, 234, 212, 0.12)',
+            border: '1px solid rgba(94, 234, 212, 0.35)',
+            boxShadow: '0 0 12px rgba(94, 234, 212, 0.25)',
+          } : {
+            background: 'rgba(255,255,255,0.04)',
+            border: '1px solid rgba(255,255,255,0.06)',
+          }}
+          title="Indicators"
+        >
+          <BarChart3 className="w-3.5 h-3.5" />
+          {overlayIndicators.length > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full text-[8px] font-bold flex items-center justify-center text-white" style={{ background: 'linear-gradient(135deg, #22d3ee, #3b82f6)' }}>
+              {overlayIndicators.length}
+            </span>
+          )}
+        </button>
+        <IndicatorManagerModal
+          open={indicatorModalOpen}
+          onClose={() => setIndicatorModalOpen(false)}
+          indicators={overlayIndicators}
+          onToggle={toggleIndicator}
+          onRemove={removeIndicator}
+        />
+
+        <PriceAlertPanel
+          alerts={alerts}
+          activeAlerts={activeAlerts}
+          triggeredAlerts={triggeredAlerts}
+          currentSymbol={selectedPair}
+          currentPrice={livePriceINR}
+          onAdd={addAlert}
+          onRemove={removeAlert}
+          onClearTriggered={clearTriggered}
+          onRequestPermission={requestNotificationPermission}
+        />
+
+        <button
+          onClick={() => setMagnetMode(m => !m)}
+          className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 ${
+            magnetMode ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+          }`}
+          style={magnetMode ? {
+            background: 'rgba(94, 234, 212, 0.12)',
+            border: '1px solid rgba(94, 234, 212, 0.35)',
+            boxShadow: '0 0 12px rgba(94, 234, 212, 0.25)',
+          } : {
+            background: 'rgba(255,255,255,0.04)',
+            border: '1px solid rgba(255,255,255,0.06)',
+          }}
+          title="Magnet Mode"
+        >
+          <Magnet className="w-3.5 h-3.5" />
+        </button>
+
+        {isAndroid && (
+          <button
+            onClick={toggleLandscapeFullscreen}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground transition-all duration-200 active:scale-90"
+            style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}
+            title="Landscape"
+          >
+            <Smartphone className="w-3.5 h-3.5 rotate-90" />
+          </button>
         )}
-      </button>
-      <IndicatorManagerModal
-        open={indicatorModalOpen}
-        onClose={() => setIndicatorModalOpen(false)}
-        indicators={overlayIndicators}
-        onToggle={toggleIndicator}
-        onRemove={removeIndicator}
-      />
-      <PriceAlertPanel
-        alerts={alerts}
-        activeAlerts={activeAlerts}
-        triggeredAlerts={triggeredAlerts}
-        currentSymbol={selectedPair}
-        currentPrice={livePriceINR}
-        onAdd={addAlert}
-        onRemove={removeAlert}
-        onClearTriggered={clearTriggered}
-        onRequestPermission={requestNotificationPermission}
-      />
-      <button
-        onClick={() => setMagnetMode(m => !m)}
-        className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono transition-colors min-h-[30px] active:scale-95 ${
-          magnetMode ? 'bg-primary/20 text-primary border border-primary/20' : 'text-muted-foreground hover:text-foreground hover:bg-accent/30'
-        }`}
-        title="Magnet Mode"
-      >
-        <Magnet className="w-3.5 h-3.5" />
-        <span className="text-[10px]">{magnetMode ? 'ON' : 'Magnet'}</span>
-      </button>
+        <button
+          onClick={() => toggleFullscreen()}
+          className="w-8 h-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground transition-all duration-200 active:scale-90"
+          style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}
+          title={fullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+        >
+          {fullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+        </button>
+      </div>
     </div>
   );
 
@@ -632,45 +704,6 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         </div>
       )}
 
-      {/* Top toolbar row (toolbarLeft mode) */}
-      {topToolbar}
-
-      {/* Timeframe bar (toolbarLeft mode) */}
-      {!minimal && toolbarLeft && (
-        <div className="flex items-center gap-1 px-2 py-1 bg-card/50 border-b border-border/30 overflow-x-auto scrollbar-thin flex-shrink-0">
-          {INTERVALS.map(i => (
-            <button
-              key={i.value}
-              onClick={() => setSelectedInterval(i.value)}
-              className={`px-2 py-1 text-[10px] font-mono rounded transition-colors min-h-[28px] whitespace-nowrap flex-shrink-0 active:scale-95 ${
-                selectedInterval === i.value
-                  ? 'bg-primary text-primary-foreground font-semibold'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-accent/30'
-              }`}
-            >
-              {i.label}
-            </button>
-          ))}
-          <div className="flex-1" />
-          {isAndroid && (
-            <button
-              onClick={toggleLandscapeFullscreen}
-              className="p-1 rounded hover:bg-accent transition-colors text-muted-foreground hover:text-foreground min-h-[28px] active:scale-95"
-              title="Landscape Mode"
-            >
-              <Smartphone className="w-3.5 h-3.5 rotate-90" />
-            </button>
-          )}
-          <button
-            onClick={() => toggleFullscreen()}
-            className="p-1 rounded hover:bg-accent transition-colors text-muted-foreground hover:text-foreground min-h-[28px] active:scale-95"
-            title={fullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-          >
-            {fullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-          </button>
-        </div>
-      )}
-
       {/* Loading/error for toolbarLeft mode */}
       {toolbarLeft && (loading || error) && (
         <div className="px-2 py-0.5 flex-shrink-0">
@@ -679,7 +712,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         </div>
       )}
 
-      {/* Chart area — full width, no left sidebar */}
+      {/* Chart area — full width, floating toolbar overlays in toolbarLeft mode */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
           <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
@@ -701,6 +734,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
               />
             </div>
           )}
+          {floatingToolbar}
         </div>
       </div>
       {toolbarBottom && drawingToolbar}
