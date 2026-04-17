@@ -255,3 +255,8 @@
 .animate-fade-slide-up {
   animation: fade-slide-up 0.3s ease-out both;
 }
+
+/* Charts fullscreen: hide bottom tool dock; pinned tools remain visible. */
+body.charts-fullscreen [data-bottom-dock] {
+  display: none !important;
+}
