@@ -244,9 +244,9 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   // ---- Image attempt ---------------------------------------------------
   if (stage < sources.length) {
     const src = sources[stage];
-    // Render at 3x for crispness on retina screens (devicePixelRatio up to 3)
-    const renderPx = sizeMap.px * 3;
-    const isStorageStage = stage === 0;
+    const renderPx = sizeMap.px * 3; // 3x for retina sharpness
+    const isStorageStage = stage <= 1; // 0 = SVG, 1 = PNG
+    const isLastStage = stage === sources.length - 1;
 
     return (
       <div
@@ -256,7 +256,7 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
           <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-muted/60 to-muted/30" />
         )}
         <img
-          key={src}
+          key={`${src}-${reloadKey}`}
           src={src}
           alt={name || symbol}
           width={renderPx}
@@ -267,8 +267,8 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
           className={`w-full h-full object-contain p-1.5 transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
           onLoad={(e) => {
             const img = e.currentTarget;
-            // Reject tiny placeholder favicons (<24px) — Google sometimes returns 16x16
-            if (img.naturalWidth > 0 && img.naturalWidth < 24 && stage < sources.length - 1) {
+            // Reject tiny favicons (<24px) — Google sometimes returns 16x16
+            if (img.naturalWidth > 0 && img.naturalWidth < 24 && !isLastStage) {
               setLoaded(false);
               setStage(s => s + 1);
               return;
@@ -277,8 +277,8 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
             setLoaded(true);
             resolved[sym] = src;
             persist();
-            // If we succeeded with an external source, seed it to Storage
-            // for the next visitor — totally non-blocking.
+            // If we succeeded with an external (non-Storage) source,
+            // seed it to Storage so future renders skip third parties.
             if (!isStorageStage) {
               setTimeout(() => seedToStorage(sym, src), 1500);
             }
@@ -290,6 +290,9 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
             if (next >= sources.length) {
               resolved[sym] = '__fallback__';
               persist();
+              // Last resort: ask the server (Firecrawl + Wikipedia + Clearbit)
+              // to seed a high-quality logo for this symbol.
+              if (domain || name) requestServerSeed(sym, domain, name);
             }
           }}
         />
