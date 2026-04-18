@@ -381,7 +381,7 @@ export default function CryptoAISignals() {
   };
 
   // Convert analysis prices (USD) to INR for display consistency
-  const result = useMemo(() => {
+  const result = useMemo<AIAnalysisResult | null>(() => {
     if (!analysis) return null;
     const ai = analysis.aiSignal;
     return {
@@ -392,6 +392,7 @@ export default function CryptoAISignals() {
         targetPrice: ai.targetPrice ? ai.targetPrice * inrRate : ai.targetPrice,
       },
       priceRange: analysis.priceRange ? {
+        ...analysis.priceRange,
         low: analysis.priceRange.low * inrRate,
         high: analysis.priceRange.high * inrRate,
       } : analysis.priceRange,
