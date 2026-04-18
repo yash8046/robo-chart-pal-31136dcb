@@ -229,6 +229,14 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
     return () => window.removeEventListener('stock-logo-seeded', onSeeded);
   }, [sym]);
 
+  // If we previously cached as fallback, kick off a server seed once.
+  useEffect(() => {
+    if (cachedIsFallback && (domain || name)) {
+      requestServerSeed(sym, domain, name);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // ---- size tokens -----------------------------------------------------
   const sizeMap = {
     sm: { box: 'w-8 h-8', text: 'text-[10px]', px: 32 },
