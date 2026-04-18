@@ -125,13 +125,24 @@ export default function ChartsPage() {
     }
   };
 
+  // Detect landscape on small screens (phone) so we can collapse padding for tool dock visibility
+  const [isLandscapeSmall, setIsLandscapeSmall] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
+    const update = () => setIsLandscapeSmall(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
   return (
     <div
       className="flex flex-col h-[100dvh] overflow-hidden"
       style={{
         overscrollBehavior: 'contain',
         paddingTop: fullscreen ? 0 : 'max(env(safe-area-inset-top), 0px)',
-        paddingBottom: fullscreen ? 0 : '134px', // 78 (bottom nav) + 56 (tool dock)
+        // Landscape (phone): bottom nav is hidden via CSS, so only reserve space for the 56px tool dock.
+        paddingBottom: fullscreen ? 0 : isLandscapeSmall ? '56px' : '134px',
         background: '#0B0F1A',
       }}
     >
