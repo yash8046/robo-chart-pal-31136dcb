@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { useNavigate } from 'react-router-dom';
-import { Star, Briefcase, Compass } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Star, Briefcase, Compass, Search, Zap, X, Bitcoin } from 'lucide-react';
+import { motion } from 'framer-motion';
 import TopBar from '@/components/TopBar';
 import CryptoPositions from '@/components/CryptoPositions';
 import CryptoTradeHistory from '@/components/CryptoTradeHistory';
 import CryptoTopMovers from '@/components/CryptoTopMovers';
 import CryptoWatchlist from '@/components/CryptoWatchlist';
-import { useCryptoStore } from '@/stores/cryptoStore';
+import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { formatINR } from '@/lib/exchangeRate';
 import { FlaskConical, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useAuth } from '@/contexts/AuthContext';
+import { useCredits } from '@/hooks/useCredits';
+import ProfileSidebar from '@/components/ProfileSidebar';
 
 const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
