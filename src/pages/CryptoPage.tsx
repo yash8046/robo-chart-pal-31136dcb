@@ -155,34 +155,122 @@ export default function CryptoPage() {
   if (isMobile) {
     return (
       <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
-        <div className="flex-shrink-0 sticky top-0 z-30">
-          <TopBar />
-        </div>
-
-        <div className="flex-shrink-0 px-4 pt-3 pb-2 glass-card-strong border-0 border-b border-border/10">
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-thin">
-            {TABS.map(tab => {
-              const isActive = activeTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[12px] font-semibold whitespace-nowrap transition-all duration-200 ${
-                    isActive
-                      ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
-                      : 'bg-card/50 text-muted-foreground/60 hover:bg-card/80 hover:text-foreground/80'
+        <div className="flex-shrink-0 sticky top-0 z-30 glass-card-strong border-0 border-b border-border/10 pt-[max(0.5rem,env(safe-area-inset-top))]">
+          <div className="px-4 pb-2 pt-1">
+            {/* Brand row */}
+            <div className="flex items-center justify-between mb-2.5">
+              <div className="flex items-center gap-1.5">
+                <div className="p-1 rounded-lg bg-warning/10">
+                  <Bitcoin className="w-4 h-4 text-warning" />
+                </div>
+                <span className="text-base font-bold text-foreground tracking-tight">Crypto</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/credits"
+                  className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full transition-all ${
+                    isLowCredits ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'
                   }`}
                 >
-                  <tab.icon className="w-3.5 h-3.5" />
-                  {tab.label}
+                  <Zap className="w-3 h-3" />
+                  <span className="text-[11px] font-mono font-bold">{credits === null ? '…' : credits}</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(true)}
+                  className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 active:scale-95 transition-transform"
+                >
+                  <span className="text-xs font-bold text-primary">{userInitial}</span>
                 </button>
-              );
-            })}
+              </div>
+            </div>
+
+            {/* Glass search */}
+            <div className="relative">
+              <div className={`flex items-center gap-2.5 glass-surface rounded-2xl px-4 py-3 transition-all ${
+                searchFocused ? 'border-primary/30 bg-card/60 shadow-[0_0_12px_hsl(172_66%_50%/0.08)]' : ''
+              }`}>
+                <Search className="w-4 h-4 text-muted-foreground/40 flex-shrink-0" />
+                <input
+                  type="text"
+                  placeholder="Search pairs (e.g. BTC, SOL)"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setTimeout(() => setSearchFocused(false), 200)}
+                  className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground/30 outline-none flex-1"
+                />
+                {searchQuery && (
+                  <button onClick={() => setSearchQuery('')} className="p-0.5">
+                    <X className="w-3.5 h-3.5 text-muted-foreground/40" />
+                  </button>
+                )}
+              </div>
+
+              {searchFocused && searchQuery && (
+                <div className="absolute top-full left-0 right-0 mt-1 glass-card-strong rounded-2xl shadow-2xl shadow-black/40 z-50 max-h-[300px] overflow-y-auto">
+                  {filteredPairs.length > 0 ? (
+                    filteredPairs.map(p => (
+                      <button
+                        key={p.symbol}
+                        onMouseDown={() => goToDetail(p.symbol)}
+                        className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/20 transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-warning/30 to-card/40 border border-white/10">
+                            <span className="text-[9px] font-bold text-foreground/85">{p.baseAsset.slice(0, 3)}</span>
+                          </div>
+                          <div className="text-left">
+                            <p className="text-sm font-semibold text-foreground">{p.label}</p>
+                            <p className="text-[10px] text-muted-foreground/50">{p.baseAsset}</p>
+                          </div>
+                        </div>
+                      </button>
+                    ))
+                  ) : (
+                    <div className="px-4 py-6 text-center text-sm text-muted-foreground/40">
+                      No pairs found.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Sliding pill tabs */}
+            <div className="mt-3 pb-0.5">
+              <div className="relative inline-flex p-1 rounded-full bg-white/[0.04] border border-white/[0.06] backdrop-blur-xl">
+                {TABS.map(tab => {
+                  const isActive = activeTab === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      onClick={() => setActiveTab(tab.key)}
+                      className="relative flex items-center gap-1.5 px-4 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap transition-colors z-10"
+                      style={{ color: isActive ? 'hsl(var(--primary))' : 'rgba(180,195,220,0.55)' }}
+                    >
+                      {isActive && (
+                        <motion.div
+                          layoutId="crypto-tab-pill"
+                          transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                          className="absolute inset-0 rounded-full -z-10"
+                          style={{
+                            background: 'linear-gradient(135deg, hsl(var(--primary) / 0.22), hsl(var(--primary) / 0.08))',
+                            boxShadow: '0 0 18px hsl(var(--primary) / 0.22), inset 0 0 0 1px hsl(var(--primary) / 0.28)',
+                          }}
+                        />
+                      )}
+                      <tab.icon className="w-3.5 h-3.5" />
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto scrollbar-thin pb-24">
-          <div className="p-4 space-y-5">
+        <div className="flex-1 overflow-y-auto scrollbar-thin pb-36">
+          <div className="px-4 pt-4 space-y-5">
             {activeTab === 'explore' && (
               <CryptoTopMovers onSelect={goToDetail} />
             )}
@@ -198,6 +286,8 @@ export default function CryptoPage() {
             )}
           </div>
         </div>
+
+        <ProfileSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       </div>
     );
   }
