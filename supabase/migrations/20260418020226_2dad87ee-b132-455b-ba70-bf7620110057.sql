@@ -1,0 +1,2 @@
+ALTER TABLE public.user_watchlist ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS idx_user_watchlist_user_sort ON public.user_watchlist (user_id, sort_order);
