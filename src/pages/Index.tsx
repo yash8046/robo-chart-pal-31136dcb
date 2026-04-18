@@ -21,6 +21,16 @@ import TopBar from '@/components/TopBar';
 import TradingChart from '@/components/TradingChart';
 import StockLogo from '@/components/StockLogo';
 import ProfileSidebar from '@/components/ProfileSidebar';
+import { supabase } from '@/integrations/supabase/client';
+
+interface MasterStock {
+  symbol: string;
+  name: string;
+  yahoo_symbol: string;
+}
+
+// Module-scoped cache so the master list (751 stocks) is fetched only once per session.
+let masterStocksCache: MasterStock[] | null = null;
 
 const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
