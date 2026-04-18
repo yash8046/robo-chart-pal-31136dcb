@@ -232,7 +232,7 @@ const Index = () => {
                 </button>
               );
             })}
-            {activeTab === 'watchlist' && <div className="ml-auto flex-shrink-0"><MarketRegionToggle /></div>}
+            
           </div>
         </div>
       </div>
