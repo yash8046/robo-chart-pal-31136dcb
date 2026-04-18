@@ -27,9 +27,20 @@ serve(async (req) => {
       'BANKNIFTY': '^NSEBANK',
     };
 
-    const yahooSymbol = symbolIsYahoo
+    // Symbol alias map — fixes delisted/renamed Yahoo tickers.
+    // Add entries here whenever Yahoo returns 404 for a symbol we know is valid.
+    const SYMBOL_ALIAS: Record<string, string> = {
+      'AEGISCHEM.NS': 'AEGISLOG.NS',
+      'AEGISCHEM': 'AEGISLOG.NS',
+      'MOTHERSUMI.NS': 'MOTHERSON.NS',
+      'MOTHERSUMI': 'MOTHERSON.NS',
+    };
+
+    const rawYahooSymbol = symbolIsYahoo
       ? symbol
       : INDEX_MAP[symbol] || (symbol.includes(".") || symbol.startsWith("^") ? symbol : (region === 'US' ? symbol : `${symbol}.NS`));
+
+    const yahooSymbol = SYMBOL_ALIAS[rawYahooSymbol] || SYMBOL_ALIAS[symbol] || rawYahooSymbol;
 
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=${interval || "1d"}&range=${range || "6mo"}&includePrePost=false`;
 
