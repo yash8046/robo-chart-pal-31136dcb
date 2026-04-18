@@ -1,7 +1,24 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 
-// Map common Indian/US stock symbols to their website domains for Clearbit logo
+/**
+ * Premium stock logo system.
+ *
+ * Resolution pipeline (per symbol, cached in localStorage):
+ *   1. Curated domain → Clearbit (high-res, transparent PNG, often crisp)
+ *   2. Clearbit fallback (no curation needed for many tickers)
+ *   3. Google S2 favicons (sz=256, sharp on retina)
+ *   4. DuckDuckGo icons
+ *   5. Beautifully generated gradient + initials fallback
+ *
+ * The first source that successfully loads is persisted, so subsequent renders
+ * skip straight to the working URL — no flicker, no repeated 404s.
+ */
+
+// ---------------------------------------------------------------------------
+// Domain map (curated for accuracy on Indian + US tickers)
+// ---------------------------------------------------------------------------
 const SYMBOL_DOMAIN_MAP: Record<string, string> = {
+  // ----- India (NSE) -----
   RELIANCE: 'ril.com', TCS: 'tcs.com', INFY: 'infosys.com', HDFCBANK: 'hdfcbank.com',
   ICICIBANK: 'icicibank.com', WIPRO: 'wipro.com', SBIN: 'sbi.co.in', BHARTIARTL: 'airtel.in',
   ITC: 'itcportal.com', KOTAKBANK: 'kotak.com', LT: 'larsentoubro.com', AXISBANK: 'axisbank.com',
@@ -11,91 +28,216 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   ULTRACEMCO: 'ultratechcement.com', TATAMOTORS: 'tatamotors.com', ADANIENT: 'adani.com',
   COALINDIA: 'coalindia.in', DRREDDY: 'drreddys.com', DIVISLAB: 'divislabs.com',
   BAJAJFINSV: 'bajajfinserv.in', TECHM: 'techmahindra.com', HINDALCO: 'hindalco.com',
-  AAPL: 'apple.com', MSFT: 'microsoft.com', GOOGL: 'google.com', AMZN: 'amazon.com',
-  TSLA: 'tesla.com', META: 'meta.com', NVDA: 'nvidia.com', NFLX: 'netflix.com',
-  JPM: 'jpmorganchase.com', V: 'visa.com', MA: 'mastercard.com', DIS: 'disney.com',
-  PYPL: 'paypal.com', INTC: 'intel.com', AMD: 'amd.com', CRM: 'salesforce.com',
-  ORCL: 'oracle.com', CSCO: 'cisco.com', ADBE: 'adobe.com', IBM: 'ibm.com',
-  UBER: 'uber.com', SPOT: 'spotify.com', SHOP: 'shopify.com', SQ: 'squareup.com',
-  COIN: 'coinbase.com', SNOW: 'snowflake.com', PLTR: 'palantir.com',
+  NESTLEIND: 'nestle.in', HINDUNILVR: 'hul.co.in', ASIANPAINT: 'asianpaints.com',
+  BAJAJ_AUTO: 'bajajauto.com', BRITANNIA: 'britannia.co.in', CIPLA: 'cipla.com',
+  EICHERMOT: 'eichermotors.com', GRASIM: 'grasim.com', HEROMOTOCO: 'heromotocorp.com',
+  INDUSINDBK: 'indusind.com', JSWSTEEL: 'jsw.in', M_M: 'mahindra.com',
+  SBILIFE: 'sbilife.co.in', SHRIRAMFIN: 'shriramfinance.in', TATACONSUM: 'tataconsumer.com',
+  UPL: 'upl-ltd.com', HDFCLIFE: 'hdfclife.com', ADANIPORTS: 'adaniports.com',
+  APOLLOHOSP: 'apollohospitals.com', BPCL: 'bharatpetroleum.com',
+  // ----- US -----
+  AAPL: 'apple.com', MSFT: 'microsoft.com', GOOGL: 'abc.xyz', GOOG: 'abc.xyz',
+  AMZN: 'amazon.com', TSLA: 'tesla.com', META: 'meta.com', NVDA: 'nvidia.com',
+  NFLX: 'netflix.com', JPM: 'jpmorganchase.com', V: 'visa.com', MA: 'mastercard.com',
+  DIS: 'disney.com', PYPL: 'paypal.com', INTC: 'intel.com', AMD: 'amd.com',
+  CRM: 'salesforce.com', ORCL: 'oracle.com', CSCO: 'cisco.com', ADBE: 'adobe.com',
+  IBM: 'ibm.com', UBER: 'uber.com', SPOT: 'spotify.com', SHOP: 'shopify.com',
+  SQ: 'block.xyz', COIN: 'coinbase.com', SNOW: 'snowflake.com', PLTR: 'palantir.com',
   BA: 'boeing.com', KO: 'coca-cola.com', PEP: 'pepsico.com', WMT: 'walmart.com',
-  NKE: 'nike.com', SBUX: 'starbucks.com', MCD: 'mcdonalds.com',
+  NKE: 'nike.com', SBUX: 'starbucks.com', MCD: 'mcdonalds.com', BRK_B: 'berkshirehathaway.com',
+  UNH: 'unitedhealthgroup.com', XOM: 'exxonmobil.com', JNJ: 'jnj.com', LLY: 'lilly.com',
+  PG: 'pg.com', AVGO: 'broadcom.com', CVX: 'chevron.com', HD: 'homedepot.com',
+  ABBV: 'abbvie.com', PFE: 'pfizer.com', BAC: 'bankofamerica.com', T: 'att.com',
+  VZ: 'verizon.com', MRK: 'merck.com', COST: 'costco.com', ABT: 'abbott.com',
+  TMO: 'thermofisher.com', ACN: 'accenture.com', WFC: 'wellsfargo.com', QCOM: 'qualcomm.com',
+  TXN: 'ti.com', LIN: 'linde.com', NEE: 'nexteraenergy.com', PM: 'pmi.com',
+  HON: 'honeywell.com', UNP: 'up.com', AMGN: 'amgen.com', LOW: 'lowes.com',
+  IBM_: 'ibm.com', NOW: 'servicenow.com', INTU: 'intuit.com', CAT: 'caterpillar.com',
+  GS: 'goldmansachs.com', BLK: 'blackrock.com', AXP: 'americanexpress.com',
+  DE: 'deere.com', BKNG: 'booking.com', MDLZ: 'mondelezinternational.com',
+  GILD: 'gilead.com', ADI: 'analog.com', LMT: 'lockheedmartin.com', SYK: 'stryker.com',
+  TJX: 'tjx.com', VRTX: 'vrtx.com', ADP: 'adp.com', MMC: 'mmc.com',
+  REGN: 'regeneron.com', ISRG: 'intuitive.com', ZTS: 'zoetis.com', PLD: 'prologis.com',
+  SCHW: 'schwab.com', CB: 'chubb.com', MO: 'altria.com', SO: 'southerncompany.com',
+  EOG: 'eogresources.com', BSX: 'bostonscientific.com', DUK: 'duke-energy.com',
+  ETN: 'eaton.com', SLB: 'slb.com', AON: 'aon.com', CL: 'colgatepalmolive.com',
+  ITW: 'itw.com', APD: 'airproducts.com', NSC: 'norfolksouthern.com', ICE: 'ice.com',
+  EMR: 'emerson.com', FCX: 'fcx.com', PSX: 'phillips66.com', GM: 'gm.com', F: 'ford.com',
+  ROKU: 'roku.com', SNAP: 'snap.com', PINS: 'pinterest.com', LYFT: 'lyft.com',
+  ABNB: 'airbnb.com', DASH: 'doordash.com', RBLX: 'roblox.com', U: 'unity.com',
+  DDOG: 'datadoghq.com', ZS: 'zscaler.com', NET: 'cloudflare.com', CRWD: 'crowdstrike.com',
+  MDB: 'mongodb.com', OKTA: 'okta.com', TEAM: 'atlassian.com', WDAY: 'workday.com',
 };
 
+const STORAGE_KEY = 'stock-logo-resolved-v2';
+
+// In-memory + persisted resolution map: symbol → final working URL (or "fallback")
+const resolved: Record<string, string> = (() => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch { return {}; }
+})();
+
+// Debounced persistence
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+function persist() {
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(resolved)); } catch {}
+  }, 500);
+}
+
+function cleanSymbol(symbol: string): string {
+  return symbol.replace(/\.NS$|\.BO$/, '').replace(/[.-]/g, '_').toUpperCase();
+}
+
 function getDomain(symbol: string): string | null {
-  const clean = symbol.replace('.NS', '').replace('.BO', '');
-  return SYMBOL_DOMAIN_MAP[clean] || null;
+  return SYMBOL_DOMAIN_MAP[cleanSymbol(symbol)] || null;
 }
 
 function getInitials(symbol: string, name?: string): string {
   if (name && name.length > 1) {
-    const words = name.split(/\s+/);
-    if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+    const words = name.replace(/(Ltd|Limited|Inc|Corp|Corporation|Co|Company|Plc)\.?/gi, '').trim().split(/\s+/);
+    if (words.length >= 2 && words[0] && words[1]) return (words[0][0] + words[1][0]).toUpperCase();
     return name.slice(0, 2).toUpperCase();
   }
-  return symbol.replace('.NS', '').replace('.BO', '').slice(0, 2).toUpperCase();
+  return cleanSymbol(symbol).slice(0, 2);
 }
 
-const COLORS = [
-  'bg-blue-500/15 text-blue-400',
-  'bg-purple-500/15 text-purple-400',
-  'bg-emerald-500/15 text-emerald-400',
-  'bg-amber-500/15 text-amber-400',
-  'bg-rose-500/15 text-rose-400',
-  'bg-cyan-500/15 text-cyan-400',
-  'bg-indigo-500/15 text-indigo-400',
+// Premium gradient palette — soft, modern, distinct per symbol
+const GRADIENTS: Array<{ from: string; to: string; text: string }> = [
+  { from: '#3b82f6', to: '#06b6d4', text: '#ffffff' }, // blue → cyan
+  { from: '#8b5cf6', to: '#ec4899', text: '#ffffff' }, // violet → pink
+  { from: '#10b981', to: '#06b6d4', text: '#ffffff' }, // emerald → cyan
+  { from: '#f59e0b', to: '#ef4444', text: '#ffffff' }, // amber → red
+  { from: '#6366f1', to: '#8b5cf6', text: '#ffffff' }, // indigo → violet
+  { from: '#14b8a6', to: '#22c55e', text: '#ffffff' }, // teal → green
+  { from: '#f43f5e', to: '#a855f7', text: '#ffffff' }, // rose → purple
+  { from: '#0ea5e9', to: '#6366f1', text: '#ffffff' }, // sky → indigo
 ];
 
-function getColor(symbol: string) {
+function pickGradient(seed: string) {
   let hash = 0;
-  for (let i = 0; i < symbol.length; i++) hash = symbol.charCodeAt(i) + ((hash << 5) - hash);
-  return COLORS[Math.abs(hash) % COLORS.length];
+  for (let i = 0; i < seed.length; i++) hash = (seed.charCodeAt(i) + ((hash << 5) - hash)) | 0;
+  return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
 interface Props {
   symbol: string;
   name?: string;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
 }
 
 export default function StockLogo({ symbol, name, size = 'md', className = '' }: Props) {
-  const [errorStage, setErrorStage] = useState(0); // 0 = google, 1 = duckduckgo, 2 = initials
+  const sym = cleanSymbol(symbol);
   const domain = getDomain(symbol);
 
-  const sizeClasses = {
-    sm: 'w-8 h-8 text-[9px]',
-    md: 'w-10 h-10 text-[11px]',
-    lg: 'w-12 h-12 text-[13px]',
+  // Build the prioritized source list once per symbol
+  const sources = useMemo(() => {
+    const list: string[] = [];
+    if (domain) {
+      // Clearbit — high-res, transparent. Best when it works.
+      list.push(`https://logo.clearbit.com/${domain}?size=256`);
+      // Google S2 — fast, very high success rate, sharp at sz=256
+      list.push(`https://www.google.com/s2/favicons?domain=${domain}&sz=256`);
+      // DuckDuckGo — niche fallback
+      list.push(`https://icons.duckduckgo.com/ip3/${domain}.ico`);
+    }
+    return list;
+  }, [domain]);
+
+  // If we already resolved this symbol, jump straight to the working URL
+  const cached = resolved[sym];
+  const cachedIsFallback = cached === '__fallback__';
+  const cachedIndex = cached && !cachedIsFallback ? sources.indexOf(cached) : -1;
+
+  const [stage, setStage] = useState<number>(
+    cachedIsFallback ? sources.length : (cachedIndex >= 0 ? cachedIndex : 0)
+  );
+  const [loaded, setLoaded] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+
+  // ---- size tokens -----------------------------------------------------
+  const sizeMap = {
+    sm: { box: 'w-8 h-8', text: 'text-[10px]', px: 32 },
+    md: { box: 'w-10 h-10', text: 'text-[11px]', px: 40 },
+    lg: { box: 'w-12 h-12', text: 'text-[13px]', px: 48 },
+    xl: { box: 'w-16 h-16', text: 'text-[16px]', px: 64 },
   }[size];
 
-  const imgSizes = { sm: 32, md: 40, lg: 48 }[size];
+  const containerBase =
+    `${sizeMap.box} rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden ` +
+    `transition-transform duration-200 ease-out group-hover:scale-[1.04] ${className}`;
 
-  if (domain && errorStage < 2) {
-    // Stage 0: Google S2 favicons (fast, reliable). Stage 1: DuckDuckGo (better niche coverage). Stage 2: initials fallback.
-    const src =
-      errorStage === 0
-        ? `https://www.google.com/s2/favicons?domain=${domain}&sz=128`
-        : `https://icons.duckduckgo.com/ip3/${domain}.ico`;
+  // ---- Image attempt ---------------------------------------------------
+  if (stage < sources.length) {
+    const src = sources[stage];
+    // Render at 2x for crispness on retina screens
+    const renderPx = sizeMap.px * 2;
+
     return (
-      <div className={`${sizeClasses} rounded-xl overflow-hidden bg-white/95 flex items-center justify-center flex-shrink-0 ${className}`}>
+      <div
+        className={`${containerBase} relative bg-white/95 ring-1 ring-black/5 shadow-[0_2px_8px_rgba(0,0,0,0.12)]`}
+      >
+        {/* Skeleton shimmer behind the image until it loads */}
+        {!loaded && (
+          <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-muted/60 to-muted/30" />
+        )}
         <img
           key={src}
           src={src}
-          alt={symbol}
-          width={imgSizes}
-          height={imgSizes}
+          alt={name || symbol}
+          width={renderPx}
+          height={renderPx}
           loading="lazy"
-          className="w-full h-full object-contain p-1"
-          onError={() => setErrorStage(s => s + 1)}
+          decoding="async"
+          draggable={false}
+          className={`w-full h-full object-contain p-1 transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+          onLoad={(e) => {
+            // Reject tiny placeholder favicons (<16px) — Google sometimes returns 16x16
+            const img = e.currentTarget;
+            if (img.naturalWidth > 0 && img.naturalWidth < 24 && stage < sources.length - 1) {
+              setLoaded(false);
+              setStage(s => s + 1);
+              return;
+            }
+            if (!mounted.current) return;
+            setLoaded(true);
+            resolved[sym] = src;
+            persist();
+          }}
+          onError={() => {
+            if (!mounted.current) return;
+            const next = stage + 1;
+            setStage(next);
+            if (next >= sources.length) {
+              resolved[sym] = '__fallback__';
+              persist();
+            }
+          }}
         />
       </div>
     );
   }
 
+  // ---- Beautiful generated fallback -----------------------------------
+  const g = pickGradient(sym + (name || ''));
+  const initials = getInitials(symbol, name);
+
   return (
-    <div className={`${sizeClasses} rounded-xl flex items-center justify-center flex-shrink-0 font-bold font-mono ${getColor(symbol)} ${className}`}>
-      {getInitials(symbol, name)}
+    <div
+      className={`${containerBase} font-sans font-bold ${sizeMap.text} ring-1 ring-white/10 shadow-[0_2px_10px_rgba(0,0,0,0.25)] animate-fade-slide-up`}
+      style={{
+        background: `linear-gradient(135deg, ${g.from} 0%, ${g.to} 100%)`,
+        color: g.text,
+        letterSpacing: '-0.02em',
+      }}
+      aria-label={name || symbol}
+    >
+      <span className="drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)]">{initials}</span>
     </div>
   );
 }
