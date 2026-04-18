@@ -12,7 +12,7 @@ function formatCompact(val: number) {
 }
 
 export default function CryptoPositions() {
-  const { positions, trades, closePosition } = useCryptoStore();
+  const { positions, closePosition } = useCryptoStore();
 
   return (
     <div className="space-y-3">
@@ -76,39 +76,6 @@ export default function CryptoPositions() {
         )}
       </div>
 
-      {/* Recent Trades inline */}
-      {trades.length > 0 && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Recent Trades</span>
-            <span className="text-[10px] text-muted-foreground/40 font-mono">{trades.length}</span>
-          </div>
-          <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/15">
-            {trades.slice(0, 5).map((t) => {
-              const pair = CRYPTO_PAIRS.find(p => p.symbol === t.pair);
-              return (
-                <div key={t.id} className="flex items-center justify-between px-4 py-3 active:bg-card/60 transition-colors duration-150">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[12px] font-semibold text-foreground/85">{pair?.label || t.pair}</span>
-                      <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-                        t.side === 'buy' ? 'bg-gain/10 text-gain/80' : 'bg-loss/10 text-loss/80'
-                      }`}>
-                        {t.side === 'buy' ? 'Buy' : 'Sell'}
-                      </span>
-                    </div>
-                  </div>
-                  {t.pnl !== undefined && (
-                    <span className={`font-mono text-[11px] font-semibold ${t.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                      {t.pnl >= 0 ? '+' : ''}{formatINR(Math.abs(t.pnl))}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
