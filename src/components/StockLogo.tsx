@@ -192,11 +192,10 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   const sym = cleanSymbol(symbol);
   const domain = getDomain(symbol);
 
-  // Build the prioritized source list. Storage is always tried first.
+  // Prioritized sources: Storage SVG → Storage PNG → Clearbit → Google → DuckDuckGo
   const sources = useMemo(() => {
-    const list: string[] = [storageUrlFor(sym)];
+    const list: string[] = [...storageUrlsFor(sym)];
     if (domain) {
-      // Clearbit at 512 for retina sharpness
       list.push(`https://logo.clearbit.com/${domain}?size=512`);
       list.push(`https://www.google.com/s2/favicons?domain=${domain}&sz=256`);
       list.push(`https://icons.duckduckgo.com/ip3/${domain}.ico`);
@@ -204,7 +203,6 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
     return list;
   }, [domain, sym]);
 
-  // If we already resolved this symbol, jump straight to the working URL
   const cached = resolved[sym];
   const cachedIsFallback = cached === '__fallback__';
   const cachedIndex = cached && !cachedIsFallback ? sources.indexOf(cached) : -1;
@@ -213,8 +211,23 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
     cachedIsFallback ? sources.length : (cachedIndex >= 0 ? cachedIndex : 0)
   );
   const [loaded, setLoaded] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
+
+  // Listen for server-seed completion events from other instances
+  useEffect(() => {
+    const onSeeded = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.sym === sym) {
+        setStage(0);
+        setLoaded(false);
+        setReloadKey(k => k + 1);
+      }
+    };
+    window.addEventListener('stock-logo-seeded', onSeeded);
+    return () => window.removeEventListener('stock-logo-seeded', onSeeded);
+  }, [sym]);
 
   // ---- size tokens -----------------------------------------------------
   const sizeMap = {
