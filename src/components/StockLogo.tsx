@@ -111,15 +111,37 @@ function getInitials(symbol: string, name?: string): string {
   return cleanSymbol(symbol).slice(0, 2);
 }
 
-// Public URL for a symbol in our Storage bucket
-function storageUrlFor(sym: string): string {
-  const { data } = supabase.storage.from(BUCKET).getPublicUrl(`${sym}.png`);
-  return data.publicUrl;
+// Public URLs for a symbol — try SVG first (often seeded by Firecrawl), then PNG
+function storageUrlsFor(sym: string): string[] {
+  const svg = supabase.storage.from(BUCKET).getPublicUrl(`${sym}.svg`).data.publicUrl;
+  const png = supabase.storage.from(BUCKET).getPublicUrl(`${sym}.png`).data.publicUrl;
+  return [svg, png];
+}
+
+// Track in-flight on-demand server seeds (Firecrawl + Wikipedia + Clearbit)
+const serverSeedRequested = new Set<string>();
+
+async function requestServerSeed(sym: string, domain: string | null, name?: string) {
+  if (serverSeedRequested.has(sym)) return;
+  serverSeedRequested.add(sym);
+  try {
+    const { data } = await supabase.functions.invoke('seed-logo', {
+      body: { symbol: sym, domain, name },
+    });
+    if (data?.success) {
+      // Bust cached fallback so the component re-renders and picks up Storage URL
+      delete resolved[sym];
+      persist();
+      // Force a reload across all mounted instances of this symbol via storage event
+      window.dispatchEvent(new CustomEvent('stock-logo-seeded', { detail: { sym } }));
+    }
+  } catch {
+    // best-effort
+  }
 }
 
 /**
- * Background-seed: download a working external logo and upload it to Storage
- * so future renders can serve it from our own CDN.
+ * Background-seed: download a working external logo and upload it to Storage.
  */
 async function seedToStorage(sym: string, sourceUrl: string) {
   if (seedingInFlight.has(sym)) return;
@@ -128,15 +150,14 @@ async function seedToStorage(sym: string, sourceUrl: string) {
     const res = await fetch(sourceUrl, { mode: 'cors' });
     if (!res.ok) return;
     const blob = await res.blob();
-    // Skip if blob is suspiciously tiny (likely an error placeholder)
     if (blob.size < 500) return;
     await supabase.storage.from(BUCKET).upload(`${sym}.png`, blob, {
-      cacheControl: '31536000', // 1 year
-      upsert: false, // don't overwrite if already present
+      cacheControl: '31536000',
+      upsert: false,
       contentType: blob.type || 'image/png',
     });
   } catch {
-    // Silent — seeding is best-effort
+    // silent
   } finally {
     seedingInFlight.delete(sym);
   }
@@ -171,11 +192,10 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   const sym = cleanSymbol(symbol);
   const domain = getDomain(symbol);
 
-  // Build the prioritized source list. Storage is always tried first.
+  // Prioritized sources: Storage SVG → Storage PNG → Clearbit → Google → DuckDuckGo
   const sources = useMemo(() => {
-    const list: string[] = [storageUrlFor(sym)];
+    const list: string[] = [...storageUrlsFor(sym)];
     if (domain) {
-      // Clearbit at 512 for retina sharpness
       list.push(`https://logo.clearbit.com/${domain}?size=512`);
       list.push(`https://www.google.com/s2/favicons?domain=${domain}&sz=256`);
       list.push(`https://icons.duckduckgo.com/ip3/${domain}.ico`);
@@ -183,7 +203,6 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
     return list;
   }, [domain, sym]);
 
-  // If we already resolved this symbol, jump straight to the working URL
   const cached = resolved[sym];
   const cachedIsFallback = cached === '__fallback__';
   const cachedIndex = cached && !cachedIsFallback ? sources.indexOf(cached) : -1;
@@ -192,8 +211,31 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
     cachedIsFallback ? sources.length : (cachedIndex >= 0 ? cachedIndex : 0)
   );
   const [loaded, setLoaded] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
+
+  // Listen for server-seed completion events from other instances
+  useEffect(() => {
+    const onSeeded = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.sym === sym) {
+        setStage(0);
+        setLoaded(false);
+        setReloadKey(k => k + 1);
+      }
+    };
+    window.addEventListener('stock-logo-seeded', onSeeded);
+    return () => window.removeEventListener('stock-logo-seeded', onSeeded);
+  }, [sym]);
+
+  // If we previously cached as fallback, kick off a server seed once.
+  useEffect(() => {
+    if (cachedIsFallback && (domain || name)) {
+      requestServerSeed(sym, domain, name);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ---- size tokens -----------------------------------------------------
   const sizeMap = {
@@ -210,9 +252,9 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   // ---- Image attempt ---------------------------------------------------
   if (stage < sources.length) {
     const src = sources[stage];
-    // Render at 3x for crispness on retina screens (devicePixelRatio up to 3)
-    const renderPx = sizeMap.px * 3;
-    const isStorageStage = stage === 0;
+    const renderPx = sizeMap.px * 3; // 3x for retina sharpness
+    const isStorageStage = stage <= 1; // 0 = SVG, 1 = PNG
+    const isLastStage = stage === sources.length - 1;
 
     return (
       <div
@@ -222,7 +264,7 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
           <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-muted/60 to-muted/30" />
         )}
         <img
-          key={src}
+          key={`${src}-${reloadKey}`}
           src={src}
           alt={name || symbol}
           width={renderPx}
@@ -233,8 +275,8 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
           className={`w-full h-full object-contain p-1.5 transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
           onLoad={(e) => {
             const img = e.currentTarget;
-            // Reject tiny placeholder favicons (<24px) — Google sometimes returns 16x16
-            if (img.naturalWidth > 0 && img.naturalWidth < 24 && stage < sources.length - 1) {
+            // Reject tiny favicons (<24px) — Google sometimes returns 16x16
+            if (img.naturalWidth > 0 && img.naturalWidth < 24 && !isLastStage) {
               setLoaded(false);
               setStage(s => s + 1);
               return;
@@ -243,8 +285,8 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
             setLoaded(true);
             resolved[sym] = src;
             persist();
-            // If we succeeded with an external source, seed it to Storage
-            // for the next visitor — totally non-blocking.
+            // If we succeeded with an external (non-Storage) source,
+            // seed it to Storage so future renders skip third parties.
             if (!isStorageStage) {
               setTimeout(() => seedToStorage(sym, src), 1500);
             }
@@ -256,6 +298,9 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
             if (next >= sources.length) {
               resolved[sym] = '__fallback__';
               persist();
+              // Last resort: ask the server (Firecrawl + Wikipedia + Clearbit)
+              // to seed a high-quality logo for this symbol.
+              if (domain || name) requestServerSeed(sym, domain, name);
             }
           }}
         />
