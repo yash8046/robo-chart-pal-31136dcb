@@ -21,6 +21,16 @@ import TopBar from '@/components/TopBar';
 import TradingChart from '@/components/TradingChart';
 import StockLogo from '@/components/StockLogo';
 import ProfileSidebar from '@/components/ProfileSidebar';
+import { supabase } from '@/integrations/supabase/client';
+
+interface MasterStock {
+  symbol: string;
+  name: string;
+  yahoo_symbol: string;
+}
+
+// Module-scoped cache so the master list (751 stocks) is fetched only once per session.
+let masterStocksCache: MasterStock[] | null = null;
 
 const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
@@ -56,6 +66,7 @@ const Index = () => {
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [masterStocks, setMasterStocks] = useState<MasterStock[]>(masterStocksCache || []);
   const isLowCredits = credits !== null && credits <= 4;
 
   useEffect(() => {
@@ -72,17 +83,39 @@ const Index = () => {
     }
   }, []);
 
+  // Lazy-load full master stock list (NSE + US, 751 rows) on first focus so US
+  // tickers like AAPL/TSLA are searchable even when not in the user's watchlist.
+  useEffect(() => {
+    if (!searchFocused || masterStocksCache) return;
+    (async () => {
+      const { data } = await supabase
+        .from('watchlist_stocks')
+        .select('symbol, name, yahoo_symbol')
+        .eq('is_active', true)
+        .order('symbol')
+        .limit(2000);
+      if (data) {
+        masterStocksCache = data;
+        setMasterStocks(data);
+      }
+    })();
+  }, [searchFocused]);
+
   const handleRefresh = useCallback(async () => {
     const refreshExplore = (ExploreStocks as any).__refresh;
     await Promise.all([refreshExplore?.(), loadUserWatchlist()]);
   }, [loadUserWatchlist]);
 
-  const filteredWatchlist = searchQuery
-    ? watchlist.filter(w =>
-        w.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        w.name.toLowerCase().includes(searchQuery.toLowerCase())
-      )
+  const searchResults = searchQuery
+    ? masterStocks
+        .filter(s =>
+          s.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          s.name.toLowerCase().includes(searchQuery.toLowerCase())
+        )
+        .slice(0, 10)
     : [];
+
+  const watchlistMap = new Map(watchlist.map(w => [w.symbol, w]));
 
   const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
 
@@ -181,31 +214,46 @@ const Index = () => {
             </div>
 
             {searchFocused && searchQuery && (
-              <div className="absolute top-full left-0 right-0 mt-1 glass-card-strong rounded-2xl shadow-2xl shadow-black/40 z-50 max-h-[300px] overflow-y-auto">
-                {filteredWatchlist.length > 0 ? (
-                  filteredWatchlist.slice(0, 8).map(item => (
-                    <button
-                      key={item.symbol}
-                      onMouseDown={() => navigate(`/stock/${item.symbol}`)}
-                      className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/20 transition-colors"
-                    >
-                      <div className="flex items-center gap-3">
-                        <StockLogo symbol={item.symbol} name={item.name} size="md" />
-                        <div className="text-left">
-                          <p className="text-sm font-semibold text-foreground">{item.symbol}</p>
-                          <p className="text-[10px] text-muted-foreground/50 truncate max-w-[180px]">{item.name}</p>
+              <div className="absolute top-full left-0 right-0 mt-1 glass-card-strong rounded-2xl shadow-2xl shadow-black/40 z-50 max-h-[320px] overflow-y-auto">
+                {searchResults.length > 0 ? (
+                  searchResults.map(stock => {
+                    const live = watchlistMap.get(stock.symbol);
+                    const isUS = !stock.yahoo_symbol.endsWith('.NS')
+                      && !stock.yahoo_symbol.endsWith('.BO')
+                      && !stock.yahoo_symbol.startsWith('^');
+                    return (
+                      <button
+                        key={stock.symbol}
+                        onMouseDown={() => navigate(`/stock/${stock.symbol}`)}
+                        className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/20 transition-colors"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <StockLogo symbol={stock.symbol} name={stock.name} size="md" />
+                          <div className="text-left min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <p className="text-sm font-semibold text-foreground">{stock.symbol}</p>
+                              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] text-muted-foreground/60">
+                                {isUS ? '🇺🇸 US' : '🇮🇳 NSE'}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-muted-foreground/50 truncate max-w-[180px]">{stock.name}</p>
+                          </div>
                         </div>
-                      </div>
-                      {item.price > 0 && (
-                        <div className="text-right">
-                          <p className="text-xs font-mono font-semibold text-foreground">₹{item.price.toLocaleString('en-IN', { maximumFractionDigits: 1 })}</p>
-                          <p className={`text-[10px] font-mono ${item.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
-                            {item.changePercent >= 0 ? '+' : ''}{item.changePercent.toFixed(2)}%
-                          </p>
-                        </div>
-                      )}
-                    </button>
-                  ))
+                        {live && live.price > 0 && (
+                          <div className="text-right flex-shrink-0">
+                            <p className="text-xs font-mono font-semibold text-foreground">
+                              {isUS ? '$' : '₹'}{live.price.toLocaleString(isUS ? 'en-US' : 'en-IN', { maximumFractionDigits: 2 })}
+                            </p>
+                            <p className={`text-[10px] font-mono ${live.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
+                              {live.changePercent >= 0 ? '+' : ''}{live.changePercent.toFixed(2)}%
+                            </p>
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })
+                ) : masterStocks.length === 0 ? (
+                  <div className="px-4 py-6 text-center text-sm text-muted-foreground/40">Loading…</div>
                 ) : (
                   <div className="px-4 py-6 text-center text-sm text-muted-foreground/40">
                     No stocks found. Try a different search.
