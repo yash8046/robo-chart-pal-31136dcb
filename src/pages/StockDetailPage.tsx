@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown, Repeat } from 'lucide-react';
+import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown, Repeat, Bookmark, BookmarkCheck } from 'lucide-react';
+import { toast } from 'sonner';
 import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries } from 'lightweight-charts';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData, YahooCandle } from '@/lib/yahooFinance';
@@ -339,7 +340,37 @@ export default function StockDetailPage() {
   const [chartTf, setChartTf] = useState('1D');
   const [chartCandles, setChartCandles] = useState<YahooCandle[]>([]);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const { marketRegion, setSelectedSymbol, setSelectedTimeframe } = useTradingStore();
+  const { marketRegion, setSelectedSymbol, setSelectedTimeframe, watchlist, loadUserWatchlist } = useTradingStore();
+  const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
+  const [watchlistBusy, setWatchlistBusy] = useState(false);
+
+  const toggleWatchlist = useCallback(async () => {
+    if (!symbol || watchlistBusy) return;
+    setWatchlistBusy(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        toast.error('Please sign in to use the watchlist');
+        return;
+      }
+      if (isInWatchlist) {
+        await supabase.from('user_watchlist').delete().eq('user_id', user.id).eq('symbol', symbol);
+        toast.success(`${symbol} removed from watchlist`);
+      } else {
+        await supabase.from('user_watchlist').insert({
+          user_id: user.id,
+          symbol,
+          sort_order: watchlist.length,
+        });
+        toast.success(`${symbol} added to watchlist`);
+      }
+      await loadUserWatchlist();
+    } catch (e) {
+      toast.error('Failed to update watchlist');
+    } finally {
+      setWatchlistBusy(false);
+    }
+  }, [symbol, isInWatchlist, watchlist.length, loadUserWatchlist, watchlistBusy]);
 
   // Sync symbol to trading store so AISignals picks it up
   useEffect(() => {
@@ -525,6 +556,28 @@ export default function StockDetailPage() {
           <h1 className="text-base font-bold text-foreground truncate">{data.name}</h1>
           <p className="text-[10px] text-muted-foreground/50 font-mono">{data.symbol} · {data.exchange}</p>
         </div>
+        <button
+          onClick={toggleWatchlist}
+          disabled={watchlistBusy}
+          className="relative w-10 h-10 rounded-xl flex items-center justify-center active:scale-90 transition-all disabled:opacity-50"
+          style={{
+            background: isInWatchlist
+              ? 'linear-gradient(135deg, hsl(var(--primary) / 0.2) 0%, hsl(var(--primary) / 0.08) 100%)'
+              : 'hsl(0 0% 100% / 0.04)',
+            border: isInWatchlist
+              ? '1px solid hsl(var(--primary) / 0.4)'
+              : '1px solid hsl(0 0% 100% / 0.08)',
+            backdropFilter: 'blur(12px)',
+            boxShadow: isInWatchlist ? '0 0 16px -4px hsl(var(--primary) / 0.5)' : 'none',
+          }}
+          title={isInWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}
+        >
+          {isInWatchlist ? (
+            <BookmarkCheck className="w-4.5 h-4.5 text-primary" style={{ filter: 'drop-shadow(0 0 6px hsl(var(--primary) / 0.6))' }} />
+          ) : (
+            <Bookmark className="w-4.5 h-4.5 text-muted-foreground" />
+          )}
+        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto pb-28">
