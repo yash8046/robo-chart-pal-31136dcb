@@ -340,7 +340,37 @@ export default function StockDetailPage() {
   const [chartTf, setChartTf] = useState('1D');
   const [chartCandles, setChartCandles] = useState<YahooCandle[]>([]);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const { marketRegion, setSelectedSymbol, setSelectedTimeframe } = useTradingStore();
+  const { marketRegion, setSelectedSymbol, setSelectedTimeframe, watchlist, loadUserWatchlist } = useTradingStore();
+  const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
+  const [watchlistBusy, setWatchlistBusy] = useState(false);
+
+  const toggleWatchlist = useCallback(async () => {
+    if (!symbol || watchlistBusy) return;
+    setWatchlistBusy(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        toast.error('Please sign in to use the watchlist');
+        return;
+      }
+      if (isInWatchlist) {
+        await supabase.from('user_watchlist').delete().eq('user_id', user.id).eq('symbol', symbol);
+        toast.success(`${symbol} removed from watchlist`);
+      } else {
+        await supabase.from('user_watchlist').insert({
+          user_id: user.id,
+          symbol,
+          sort_order: watchlist.length,
+        });
+        toast.success(`${symbol} added to watchlist`);
+      }
+      await loadUserWatchlist();
+    } catch (e) {
+      toast.error('Failed to update watchlist');
+    } finally {
+      setWatchlistBusy(false);
+    }
+  }, [symbol, isInWatchlist, watchlist.length, loadUserWatchlist, watchlistBusy]);
 
   // Sync symbol to trading store so AISignals picks it up
   useEffect(() => {
