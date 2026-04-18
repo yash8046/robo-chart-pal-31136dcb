@@ -9,6 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
 import SipCreateModal from '@/components/SipCreateModal';
+import StockLogo from '@/components/StockLogo';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import AISignals from '@/components/AISignals';
@@ -552,6 +553,7 @@ export default function StockDetailPage() {
         <button onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-xl hover:bg-muted/30 active:scale-95 transition-transform">
           <ArrowLeft className="w-5 h-5 text-foreground" />
         </button>
+        <StockLogo symbol={data.symbol} name={data.name} size="md" />
         <div className="flex-1 min-w-0">
           <h1 className="text-base font-bold text-foreground truncate">{data.name}</h1>
           <p className="text-[10px] text-muted-foreground/50 font-mono">{data.symbol} · {data.exchange}</p>

@@ -111,12 +111,13 @@ function getInitials(symbol: string, name?: string): string {
   return cleanSymbol(symbol).slice(0, 2);
 }
 
-// Public URLs for a symbol — try SVG first (often seeded by Firecrawl), then PNG
+// Public URLs for a symbol — Storage may host any of svg/png/jpg/webp depending on source
 function storageUrlsFor(sym: string): string[] {
-  const svg = supabase.storage.from(BUCKET).getPublicUrl(`${sym}.svg`).data.publicUrl;
-  const png = supabase.storage.from(BUCKET).getPublicUrl(`${sym}.png`).data.publicUrl;
-  return [svg, png];
+  return ['svg', 'png', 'jpg', 'webp'].map(
+    ext => supabase.storage.from(BUCKET).getPublicUrl(`${sym}.${ext}`).data.publicUrl
+  );
 }
+const STORAGE_STAGE_COUNT = 4;
 
 // Track in-flight on-demand server seeds (Firecrawl + Wikipedia + Clearbit)
 const serverSeedRequested = new Set<string>();
@@ -253,14 +254,17 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   if (stage < sources.length) {
     const src = sources[stage];
     const renderPx = sizeMap.px * 3; // 3x for retina sharpness
-    const isStorageStage = stage <= 1; // 0 = SVG, 1 = PNG
+    const isStorageStage = stage < STORAGE_STAGE_COUNT;
     const isLastStage = stage === sources.length - 1;
+    // Anti-flicker: when we have a confirmed cached resolution, render the image
+    // immediately without the skeleton fade — it has already been served at least once.
+    const skipSkeleton = !!cached && !cachedIsFallback && src === cached;
 
     return (
       <div
         className={`${containerBase} relative bg-white/95 ring-1 ring-black/5 shadow-[0_2px_8px_rgba(0,0,0,0.12)]`}
       >
-        {!loaded && (
+        {!loaded && !skipSkeleton && (
           <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-muted/60 to-muted/30" />
         )}
         <img
@@ -272,7 +276,7 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
           loading="lazy"
           decoding="async"
           draggable={false}
-          className={`w-full h-full object-contain p-1.5 transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+          className={`w-full h-full object-contain p-1.5 ${skipSkeleton ? 'opacity-100' : `transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}`}
           onLoad={(e) => {
             const img = e.currentTarget;
             // Reject tiny favicons (<24px) — Google sometimes returns 16x16
