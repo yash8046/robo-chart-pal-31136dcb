@@ -72,15 +72,16 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   const imgSizes = { sm: 32, md: 40, lg: 48 }[size];
 
   if (domain && !imgError) {
+    // Google's S2 favicon service is free, reliable, and doesn't require auth (Clearbit shut down in 2025)
     return (
-      <div className={`${sizeClasses} rounded-xl overflow-hidden bg-muted/20 flex items-center justify-center flex-shrink-0 ${className}`}>
+      <div className={`${sizeClasses} rounded-xl overflow-hidden bg-white/95 flex items-center justify-center flex-shrink-0 ${className}`}>
         <img
-          src={`https://logo.clearbit.com/${domain}`}
+          src={`https://www.google.com/s2/favicons?domain=${domain}&sz=128`}
           alt={symbol}
           width={imgSizes}
           height={imgSizes}
           loading="lazy"
-          className="w-full h-full object-contain p-1.5"
+          className="w-full h-full object-contain p-1"
           onError={() => setImgError(true)}
         />
       </div>
