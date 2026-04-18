@@ -96,15 +96,30 @@ function CryptoSummary() {
 }
 
 export default function CryptoPage() {
-  const { loadExchangeRate, loadFromDB } = useCryptoStore();
+  const { loadExchangeRate, loadFromDB, setSelectedPair } = useCryptoStore();
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
   const [activeTab, setActiveTab] = useState<TabKey>('explore');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { credits } = useCredits();
+  const isLowCredits = credits !== null && credits <= 4;
+  const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
 
   const goToDetail = (symbol: string) => {
+    setSelectedPair(symbol);
     navigate(`/crypto/${symbol}`);
   };
+
+  const filteredPairs = searchQuery
+    ? CRYPTO_PAIRS.filter(p =>
+        p.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        p.baseAsset.toLowerCase().includes(searchQuery.toLowerCase())
+      ).slice(0, 8)
+    : [];
 
   useEffect(() => {
     loadExchangeRate();
