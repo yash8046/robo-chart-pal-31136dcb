@@ -458,7 +458,6 @@ function WatchlistRow({ item, reorderMode, onOpen, onRemove, formatPrice }: RowP
           whileTap={{ scale: reorderMode ? 1 : 0.985 }}
           className="relative flex items-center gap-3 px-3 py-3 rounded-2xl cursor-pointer select-none border border-white/[0.06] hover:border-white/[0.12] transition-colors"
         >
-        >
           {reorderMode && (
             <div
               onPointerDown={(e) => {
