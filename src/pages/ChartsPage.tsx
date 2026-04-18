@@ -258,15 +258,25 @@ export default function ChartsPage() {
             {isAndroid && (
               <button
                 onClick={toggleLandscape}
-                className="w-9 h-9 rounded-lg flex items-center justify-center text-muted-foreground/80 hover:text-foreground transition-colors active:scale-90"
+                className="relative w-9 h-9 rounded-xl flex items-center justify-center text-foreground transition-all active:scale-90 group overflow-hidden"
                 style={{
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  background: 'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(190 95% 55% / 0.12) 50%, hsl(260 80% 65% / 0.14) 100%)',
+                  border: '1px solid hsl(var(--primary) / 0.28)',
+                  backdropFilter: 'blur(16px) saturate(160%)',
+                  WebkitBackdropFilter: 'blur(16px) saturate(160%)',
+                  boxShadow: '0 4px 16px -4px hsl(var(--primary) / 0.35), inset 0 1px 0 hsl(0 0% 100% / 0.08)',
                 }}
-                title="Landscape"
-                aria-label="Toggle landscape"
+                title="Rotate to landscape"
+                aria-label="Toggle landscape orientation"
               >
-                <Smartphone className="w-4 h-4 rotate-90" />
+                {/* Shimmer sweep on tap */}
+                <span
+                  className="absolute inset-0 opacity-0 group-active:opacity-100 transition-opacity duration-300 pointer-events-none"
+                  style={{
+                    background: 'linear-gradient(120deg, transparent 30%, hsl(0 0% 100% / 0.18) 50%, transparent 70%)',
+                  }}
+                />
+                <RotateCw className="relative w-4 h-4 text-primary drop-shadow-[0_0_6px_hsl(var(--primary)/0.6)]" strokeWidth={2.4} />
               </button>
             )}
             <button
