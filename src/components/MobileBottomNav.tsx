@@ -34,6 +34,7 @@ export default function MobileBottomNav() {
 
   return (
     <div
+      data-mobile-bottom-nav
       className="fixed bottom-0 left-0 right-0 z-[150] flex justify-center px-4 pointer-events-none"
       style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 10px)' }}
     >
