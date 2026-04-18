@@ -111,15 +111,37 @@ function getInitials(symbol: string, name?: string): string {
   return cleanSymbol(symbol).slice(0, 2);
 }
 
-// Public URL for a symbol in our Storage bucket
-function storageUrlFor(sym: string): string {
-  const { data } = supabase.storage.from(BUCKET).getPublicUrl(`${sym}.png`);
-  return data.publicUrl;
+// Public URLs for a symbol — try SVG first (often seeded by Firecrawl), then PNG
+function storageUrlsFor(sym: string): string[] {
+  const svg = supabase.storage.from(BUCKET).getPublicUrl(`${sym}.svg`).data.publicUrl;
+  const png = supabase.storage.from(BUCKET).getPublicUrl(`${sym}.png`).data.publicUrl;
+  return [svg, png];
+}
+
+// Track in-flight on-demand server seeds (Firecrawl + Wikipedia + Clearbit)
+const serverSeedRequested = new Set<string>();
+
+async function requestServerSeed(sym: string, domain: string | null, name?: string) {
+  if (serverSeedRequested.has(sym)) return;
+  serverSeedRequested.add(sym);
+  try {
+    const { data } = await supabase.functions.invoke('seed-logo', {
+      body: { symbol: sym, domain, name },
+    });
+    if (data?.success) {
+      // Bust cached fallback so the component re-renders and picks up Storage URL
+      delete resolved[sym];
+      persist();
+      // Force a reload across all mounted instances of this symbol via storage event
+      window.dispatchEvent(new CustomEvent('stock-logo-seeded', { detail: { sym } }));
+    }
+  } catch {
+    // best-effort
+  }
 }
 
 /**
- * Background-seed: download a working external logo and upload it to Storage
- * so future renders can serve it from our own CDN.
+ * Background-seed: download a working external logo and upload it to Storage.
  */
 async function seedToStorage(sym: string, sourceUrl: string) {
   if (seedingInFlight.has(sym)) return;
@@ -128,15 +150,14 @@ async function seedToStorage(sym: string, sourceUrl: string) {
     const res = await fetch(sourceUrl, { mode: 'cors' });
     if (!res.ok) return;
     const blob = await res.blob();
-    // Skip if blob is suspiciously tiny (likely an error placeholder)
     if (blob.size < 500) return;
     await supabase.storage.from(BUCKET).upload(`${sym}.png`, blob, {
-      cacheControl: '31536000', // 1 year
-      upsert: false, // don't overwrite if already present
+      cacheControl: '31536000',
+      upsert: false,
       contentType: blob.type || 'image/png',
     });
   } catch {
-    // Silent — seeding is best-effort
+    // silent
   } finally {
     seedingInFlight.delete(sym);
   }
