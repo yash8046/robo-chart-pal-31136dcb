@@ -1,17 +1,19 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { supabase } from '@/integrations/supabase/client';
 
 /**
  * Premium stock logo system.
  *
  * Resolution pipeline (per symbol, cached in localStorage):
- *   1. Curated domain → Clearbit (high-res, transparent PNG, often crisp)
- *   2. Clearbit fallback (no curation needed for many tickers)
- *   3. Google S2 favicons (sz=256, sharp on retina)
+ *   1. Supabase Storage (self-hosted, stable, never expires)
+ *   2. Curated domain → Clearbit (high-res, transparent PNG)
+ *   3. Google S2 favicons (sz=256)
  *   4. DuckDuckGo icons
  *   5. Beautifully generated gradient + initials fallback
  *
- * The first source that successfully loads is persisted, so subsequent renders
- * skip straight to the working URL — no flicker, no repeated 404s.
+ * When Clearbit/Google succeeds, we **background-seed** the image into
+ * Supabase Storage so the next visitor (and this user on next reload)
+ * gets the self-hosted copy — eliminating third-party flicker forever.
  */
 
 // ---------------------------------------------------------------------------
@@ -52,7 +54,7 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   TMO: 'thermofisher.com', ACN: 'accenture.com', WFC: 'wellsfargo.com', QCOM: 'qualcomm.com',
   TXN: 'ti.com', LIN: 'linde.com', NEE: 'nexteraenergy.com', PM: 'pmi.com',
   HON: 'honeywell.com', UNP: 'up.com', AMGN: 'amgen.com', LOW: 'lowes.com',
-  IBM_: 'ibm.com', NOW: 'servicenow.com', INTU: 'intuit.com', CAT: 'caterpillar.com',
+  NOW: 'servicenow.com', INTU: 'intuit.com', CAT: 'caterpillar.com',
   GS: 'goldmansachs.com', BLK: 'blackrock.com', AXP: 'americanexpress.com',
   DE: 'deere.com', BKNG: 'booking.com', MDLZ: 'mondelezinternational.com',
   GILD: 'gilead.com', ADI: 'analog.com', LMT: 'lockheedmartin.com', SYK: 'stryker.com',
@@ -69,7 +71,8 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   MDB: 'mongodb.com', OKTA: 'okta.com', TEAM: 'atlassian.com', WDAY: 'workday.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v2';
+const STORAGE_KEY = 'stock-logo-resolved-v3';
+const BUCKET = 'stock-logos';
 
 // In-memory + persisted resolution map: symbol → final working URL (or "fallback")
 const resolved: Record<string, string> = (() => {
@@ -78,6 +81,9 @@ const resolved: Record<string, string> = (() => {
     return raw ? JSON.parse(raw) : {};
   } catch { return {}; }
 })();
+
+// Track in-flight seed uploads so we don't re-upload the same symbol
+const seedingInFlight = new Set<string>();
 
 // Debounced persistence
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
@@ -105,16 +111,47 @@ function getInitials(symbol: string, name?: string): string {
   return cleanSymbol(symbol).slice(0, 2);
 }
 
+// Public URL for a symbol in our Storage bucket
+function storageUrlFor(sym: string): string {
+  const { data } = supabase.storage.from(BUCKET).getPublicUrl(`${sym}.png`);
+  return data.publicUrl;
+}
+
+/**
+ * Background-seed: download a working external logo and upload it to Storage
+ * so future renders can serve it from our own CDN.
+ */
+async function seedToStorage(sym: string, sourceUrl: string) {
+  if (seedingInFlight.has(sym)) return;
+  seedingInFlight.add(sym);
+  try {
+    const res = await fetch(sourceUrl, { mode: 'cors' });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    // Skip if blob is suspiciously tiny (likely an error placeholder)
+    if (blob.size < 500) return;
+    await supabase.storage.from(BUCKET).upload(`${sym}.png`, blob, {
+      cacheControl: '31536000', // 1 year
+      upsert: false, // don't overwrite if already present
+      contentType: blob.type || 'image/png',
+    });
+  } catch {
+    // Silent — seeding is best-effort
+  } finally {
+    seedingInFlight.delete(sym);
+  }
+}
+
 // Premium gradient palette — soft, modern, distinct per symbol
 const GRADIENTS: Array<{ from: string; to: string; text: string }> = [
-  { from: '#3b82f6', to: '#06b6d4', text: '#ffffff' }, // blue → cyan
-  { from: '#8b5cf6', to: '#ec4899', text: '#ffffff' }, // violet → pink
-  { from: '#10b981', to: '#06b6d4', text: '#ffffff' }, // emerald → cyan
-  { from: '#f59e0b', to: '#ef4444', text: '#ffffff' }, // amber → red
-  { from: '#6366f1', to: '#8b5cf6', text: '#ffffff' }, // indigo → violet
-  { from: '#14b8a6', to: '#22c55e', text: '#ffffff' }, // teal → green
-  { from: '#f43f5e', to: '#a855f7', text: '#ffffff' }, // rose → purple
-  { from: '#0ea5e9', to: '#6366f1', text: '#ffffff' }, // sky → indigo
+  { from: '#3b82f6', to: '#06b6d4', text: '#ffffff' },
+  { from: '#8b5cf6', to: '#ec4899', text: '#ffffff' },
+  { from: '#10b981', to: '#06b6d4', text: '#ffffff' },
+  { from: '#f59e0b', to: '#ef4444', text: '#ffffff' },
+  { from: '#6366f1', to: '#8b5cf6', text: '#ffffff' },
+  { from: '#14b8a6', to: '#22c55e', text: '#ffffff' },
+  { from: '#f43f5e', to: '#a855f7', text: '#ffffff' },
+  { from: '#0ea5e9', to: '#6366f1', text: '#ffffff' },
 ];
 
 function pickGradient(seed: string) {
@@ -134,19 +171,17 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   const sym = cleanSymbol(symbol);
   const domain = getDomain(symbol);
 
-  // Build the prioritized source list once per symbol
+  // Build the prioritized source list. Storage is always tried first.
   const sources = useMemo(() => {
-    const list: string[] = [];
+    const list: string[] = [storageUrlFor(sym)];
     if (domain) {
-      // Clearbit — high-res, transparent. Best when it works.
-      list.push(`https://logo.clearbit.com/${domain}?size=256`);
-      // Google S2 — fast, very high success rate, sharp at sz=256
+      // Clearbit at 512 for retina sharpness
+      list.push(`https://logo.clearbit.com/${domain}?size=512`);
       list.push(`https://www.google.com/s2/favicons?domain=${domain}&sz=256`);
-      // DuckDuckGo — niche fallback
       list.push(`https://icons.duckduckgo.com/ip3/${domain}.ico`);
     }
     return list;
-  }, [domain]);
+  }, [domain, sym]);
 
   // If we already resolved this symbol, jump straight to the working URL
   const cached = resolved[sym];
@@ -175,14 +210,14 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   // ---- Image attempt ---------------------------------------------------
   if (stage < sources.length) {
     const src = sources[stage];
-    // Render at 2x for crispness on retina screens
-    const renderPx = sizeMap.px * 2;
+    // Render at 3x for crispness on retina screens (devicePixelRatio up to 3)
+    const renderPx = sizeMap.px * 3;
+    const isStorageStage = stage === 0;
 
     return (
       <div
         className={`${containerBase} relative bg-white/95 ring-1 ring-black/5 shadow-[0_2px_8px_rgba(0,0,0,0.12)]`}
       >
-        {/* Skeleton shimmer behind the image until it loads */}
         {!loaded && (
           <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-muted/60 to-muted/30" />
         )}
@@ -195,10 +230,10 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
           loading="lazy"
           decoding="async"
           draggable={false}
-          className={`w-full h-full object-contain p-1 transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+          className={`w-full h-full object-contain p-1.5 transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
           onLoad={(e) => {
-            // Reject tiny placeholder favicons (<16px) — Google sometimes returns 16x16
             const img = e.currentTarget;
+            // Reject tiny placeholder favicons (<24px) — Google sometimes returns 16x16
             if (img.naturalWidth > 0 && img.naturalWidth < 24 && stage < sources.length - 1) {
               setLoaded(false);
               setStage(s => s + 1);
@@ -208,6 +243,11 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
             setLoaded(true);
             resolved[sym] = src;
             persist();
+            // If we succeeded with an external source, seed it to Storage
+            // for the next visitor — totally non-blocking.
+            if (!isStorageStage) {
+              setTimeout(() => seedToStorage(sym, src), 1500);
+            }
           }}
           onError={() => {
             if (!mounted.current) return;
@@ -229,7 +269,7 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
 
   return (
     <div
-      className={`${containerBase} font-sans font-bold ${sizeMap.text} ring-1 ring-white/10 shadow-[0_2px_10px_rgba(0,0,0,0.25)] animate-fade-slide-up`}
+      className={`${containerBase} font-sans font-bold ${sizeMap.text} ring-1 ring-white/10 shadow-[0_2px_10px_rgba(0,0,0,0.25)]`}
       style={{
         background: `linear-gradient(135deg, ${g.from} 0%, ${g.to} 100%)`,
         color: g.text,
