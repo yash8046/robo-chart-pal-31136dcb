@@ -21,7 +21,7 @@ const isIndianSymbol = (yahooSymbol?: string) => {
 };
 
 export default function Watchlist() {
-  const { watchlist, selectedSymbol, setSelectedSymbol, updatePrice, loadUserWatchlist, watchlistLoaded, marketRegion } = useTradingStore();
+  const { watchlist, selectedSymbol, setSelectedSymbol, updatePrice, loadUserWatchlist, watchlistLoaded } = useTradingStore();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [showSearchModal, setShowSearchModal] = useState(false);
@@ -72,21 +72,14 @@ export default function Watchlist() {
   useEffect(() => {
     if (!showSearchModal) return;
     (async () => {
-      const isIndian = marketRegion === 'IN';
       const { data } = await supabase
         .from('watchlist_stocks')
         .select('symbol, name, yahoo_symbol, stock_type')
         .eq('is_active', true)
         .order('symbol');
-      if (data) {
-        const filtered = data.filter(s => {
-          const isIndianStock = isIndianSymbol(s.yahoo_symbol);
-          return isIndian ? isIndianStock : !isIndianStock;
-        });
-        setMasterStocks(filtered);
-      }
+      if (data) setMasterStocks(data);
     })();
-  }, [showSearchModal, marketRegion]);
+  }, [showSearchModal]);
 
   const handleAdd = async (stock: MasterStock) => {
     setAdding(stock.symbol);
@@ -104,14 +97,9 @@ export default function Watchlist() {
     await loadUserWatchlist();
   };
 
-  const regionFiltered = watchlist.filter(item => {
-    const isIndian = isIndianSymbol(item.yahooSymbol);
-    return marketRegion === 'IN' ? isIndian : !isIndian;
-  });
-
   const filtered = search
-    ? regionFiltered.filter(i => i.symbol.toLowerCase().includes(search.toLowerCase()) || i.name.toLowerCase().includes(search.toLowerCase()))
-    : regionFiltered;
+    ? watchlist.filter(i => i.symbol.toLowerCase().includes(search.toLowerCase()) || i.name.toLowerCase().includes(search.toLowerCase()))
+    : watchlist;
 
   const filteredMaster = modalSearch
     ? masterStocks.filter(s => s.symbol.toLowerCase().includes(modalSearch.toLowerCase()) || s.name.toLowerCase().includes(modalSearch.toLowerCase()))
@@ -129,12 +117,10 @@ export default function Watchlist() {
       <div className="px-4 py-2.5 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="text-[12px] font-semibold text-foreground/80">Watchlist</span>
-          <span className="text-[9px] text-muted-foreground/40 font-mono">{marketRegion === 'IN' ? '🇮🇳 NSE' : '🇺🇸 US'}</span>
+          <span className="text-[9px] text-muted-foreground/40 font-mono">All markets</span>
         </div>
         <div className="flex items-center gap-2">
-          {marketRegion === 'US' && (
-            <span className="text-[8px] text-muted-foreground/40 font-mono">1 USD = ₹{usdToInr.toFixed(2)}</span>
-          )}
+          <span className="text-[8px] text-muted-foreground/40 font-mono">1 USD = ₹{usdToInr.toFixed(2)}</span>
           <button
             onClick={() => setShowSearchModal(true)}
             className="p-1.5 rounded-lg hover:bg-card/60 transition-colors text-muted-foreground/50 hover:text-foreground"
@@ -146,7 +132,7 @@ export default function Watchlist() {
       </div>
 
       {/* Quick filter */}
-      {regionFiltered.length > 0 && (
+      {watchlist.length > 0 && (
         <div className="px-3 pb-2">
           <div className="flex items-center gap-2 bg-card/30 rounded-xl px-3 py-1.5">
             <Search className="w-3 h-3 text-muted-foreground/30" />
@@ -162,11 +148,11 @@ export default function Watchlist() {
       )}
 
       <div className="flex-1 overflow-y-auto scrollbar-thin">
-        {regionFiltered.length === 0 && (
+        {watchlist.length === 0 && (
           <div className="p-6 text-center">
             <Star className="w-8 h-8 text-muted-foreground/20 mx-auto mb-2" />
             <p className="text-xs text-muted-foreground/50 mb-2">
-              No {marketRegion === 'IN' ? 'Indian' : 'US'} stocks in your watchlist
+              No stocks in your watchlist
             </p>
             <button
               onClick={() => setShowSearchModal(true)}
@@ -213,7 +199,7 @@ export default function Watchlist() {
             </div>
           </div>
         ))}
-        {filtered.length === 0 && regionFiltered.length > 0 && (
+        {filtered.length === 0 && watchlist.length > 0 && (
           <div className="p-4 text-center text-xs text-muted-foreground/40">No matching stocks</div>
         )}
       </div>
@@ -223,7 +209,7 @@ export default function Watchlist() {
         <DialogContent className="max-w-md max-h-[70vh] flex flex-col rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-base">
-              Search {marketRegion === 'IN' ? 'Indian (NSE)' : 'US'} Stocks
+              Search Stocks
             </DialogTitle>
           </DialogHeader>
           <div className="flex items-center gap-2 bg-card/40 rounded-xl px-3 py-2">
@@ -237,7 +223,7 @@ export default function Watchlist() {
               autoFocus
             />
           </div>
-          <p className="text-[11px] text-muted-foreground/40">{masterStocks.length} {marketRegion === 'IN' ? 'NSE' : 'US'} stocks available</p>
+          <p className="text-[11px] text-muted-foreground/40">{masterStocks.length} stocks available (NSE + US)</p>
           <div className="flex-1 overflow-y-auto -mx-6 px-6 space-y-0.5 min-h-0">
             {filteredMaster.map(stock => {
               const isAdded = userSymbols.has(stock.symbol);
@@ -273,7 +259,7 @@ export default function Watchlist() {
             })}
             {filteredMaster.length === 0 && (
               <div className="py-8 text-center text-sm text-muted-foreground/40">
-                No {marketRegion === 'IN' ? 'NSE' : 'US'} stocks found
+                No stocks found
               </div>
             )}
           </div>
