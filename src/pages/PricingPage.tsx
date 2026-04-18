@@ -75,7 +75,7 @@ export default function PricingPage() {
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-2 pb-[calc(5rem+env(safe-area-inset-bottom,0px))]">
         {/* Header */}
         <div className="flex items-center gap-2 mb-1">
-          <Link to="/more" className="p-1.5 rounded-md hover:bg-accent text-muted-foreground">
+          <Link to="/profile" className="p-1.5 rounded-md hover:bg-accent text-muted-foreground">
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div className="flex-1">
