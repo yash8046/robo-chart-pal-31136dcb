@@ -167,9 +167,11 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Return 200 with success:false so supabase.functions.invoke doesn't throw.
+    // The frontend checks `data.success` and gracefully falls back to gradient initials.
     return new Response(
       JSON.stringify({ success: false, error: 'No valid logo source found' } satisfies SeedResult),
-      { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'unknown';
