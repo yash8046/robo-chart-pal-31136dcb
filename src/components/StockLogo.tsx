@@ -60,7 +60,7 @@ interface Props {
 }
 
 export default function StockLogo({ symbol, name, size = 'md', className = '' }: Props) {
-  const [imgError, setImgError] = useState(false);
+  const [errorStage, setErrorStage] = useState(0); // 0 = google, 1 = duckduckgo, 2 = initials
   const domain = getDomain(symbol);
 
   const sizeClasses = {
@@ -71,18 +71,23 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
 
   const imgSizes = { sm: 32, md: 40, lg: 48 }[size];
 
-  if (domain && !imgError) {
-    // Google's S2 favicon service is free, reliable, and doesn't require auth (Clearbit shut down in 2025)
+  if (domain && errorStage < 2) {
+    // Stage 0: Google S2 favicons (fast, reliable). Stage 1: DuckDuckGo (better niche coverage). Stage 2: initials fallback.
+    const src =
+      errorStage === 0
+        ? `https://www.google.com/s2/favicons?domain=${domain}&sz=128`
+        : `https://icons.duckduckgo.com/ip3/${domain}.ico`;
     return (
       <div className={`${sizeClasses} rounded-xl overflow-hidden bg-white/95 flex items-center justify-center flex-shrink-0 ${className}`}>
         <img
-          src={`https://www.google.com/s2/favicons?domain=${domain}&sz=128`}
+          key={src}
+          src={src}
           alt={symbol}
           width={imgSizes}
           height={imgSizes}
           loading="lazy"
           className="w-full h-full object-contain p-1"
-          onError={() => setImgError(true)}
+          onError={() => setErrorStage(s => s + 1)}
         />
       </div>
     );
