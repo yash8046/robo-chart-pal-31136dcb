@@ -66,6 +66,7 @@ const Index = () => {
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [masterStocks, setMasterStocks] = useState<MasterStock[]>(masterStocksCache || []);
   const isLowCredits = credits !== null && credits <= 4;
 
   useEffect(() => {
@@ -82,17 +83,39 @@ const Index = () => {
     }
   }, []);
 
+  // Lazy-load full master stock list (NSE + US, 751 rows) on first focus so US
+  // tickers like AAPL/TSLA are searchable even when not in the user's watchlist.
+  useEffect(() => {
+    if (!searchFocused || masterStocksCache) return;
+    (async () => {
+      const { data } = await supabase
+        .from('watchlist_stocks')
+        .select('symbol, name, yahoo_symbol')
+        .eq('is_active', true)
+        .order('symbol')
+        .limit(2000);
+      if (data) {
+        masterStocksCache = data;
+        setMasterStocks(data);
+      }
+    })();
+  }, [searchFocused]);
+
   const handleRefresh = useCallback(async () => {
     const refreshExplore = (ExploreStocks as any).__refresh;
     await Promise.all([refreshExplore?.(), loadUserWatchlist()]);
   }, [loadUserWatchlist]);
 
-  const filteredWatchlist = searchQuery
-    ? watchlist.filter(w =>
-        w.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        w.name.toLowerCase().includes(searchQuery.toLowerCase())
-      )
+  const searchResults = searchQuery
+    ? masterStocks
+        .filter(s =>
+          s.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          s.name.toLowerCase().includes(searchQuery.toLowerCase())
+        )
+        .slice(0, 10)
     : [];
+
+  const watchlistMap = new Map(watchlist.map(w => [w.symbol, w]));
 
   const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
 
