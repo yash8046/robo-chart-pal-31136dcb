@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MessageCircle, RefreshCw, X, BookOpen, Info } from 'lucide-react';
+import { MessageCircle, RefreshCw, X, BookOpen, Info, Sparkles } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
