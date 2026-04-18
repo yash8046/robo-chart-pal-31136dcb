@@ -6,7 +6,7 @@ import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { Search, X, Star, BookmarkPlus, ArrowUpRight, ArrowDownRight, Plus, GripVertical } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { motion, AnimatePresence, Reorder, useDragControls } from 'framer-motion';
+import { motion, AnimatePresence, Reorder, useDragControls, useMotionValue, useTransform } from 'framer-motion';
 import StockLogo from '@/components/StockLogo';
 
 interface MasterStock {
@@ -361,7 +361,7 @@ export default function Watchlist() {
   );
 }
 
-// ---------------- Row with swipe + reorder + long-press ----------------
+// ---------------- Row with swipe-to-remove + drag-to-reorder ----------------
 
 interface RowProps {
   item: {
@@ -384,119 +384,127 @@ function WatchlistRow({ item, reorderMode, onOpen, onRemove, formatPrice }: RowP
   const flag = isUS ? '🇺🇸' : '🇮🇳';
   const positive = item.change >= 0;
 
-  // Long-press timer to enable drag without explicit reorder mode
-  const [longPressDrag, setLongPressDrag] = useState(false);
-  let pressTimer: ReturnType<typeof setTimeout> | null = null;
+  // Swipe state — animate background reveal opacity from drag offset.
+  const x = useMotionValue(0);
+  const bgOpacity = useTransform(x, [-160, -40, 0], [1, 0.35, 0]);
+  const removeIconScale = useTransform(x, [-160, -60, 0], [1, 0.6, 0.4]);
 
-  const startLongPress = (e: React.PointerEvent) => {
-    pressTimer = setTimeout(() => {
-      setLongPressDrag(true);
-      try {
-        if ('vibrate' in navigator) navigator.vibrate?.(15);
-      } catch {}
-      dragControls.start(e);
-    }, 380);
-  };
-  const cancelLongPress = () => {
-    if (pressTimer) clearTimeout(pressTimer);
-    pressTimer = null;
-  };
+  const [removing, setRemoving] = useState(false);
 
-  const dragEnabled = reorderMode || longPressDrag;
+  const handleDragEnd = (_: any, info: { offset: { x: number }; velocity: { x: number } }) => {
+    const shouldRemove = info.offset.x < -110 || info.velocity.x < -500;
+    if (shouldRemove) {
+      setRemoving(true);
+      setTimeout(() => onRemove(), 220);
+    }
+  };
 
   return (
     <Reorder.Item
       value={item.symbol}
       dragListener={false}
       dragControls={dragControls}
-      whileDrag={{ scale: 1.02, zIndex: 20, boxShadow: '0 12px 40px rgba(0,0,0,0.45)' }}
+      whileDrag={{ scale: 1.02, zIndex: 20, boxShadow: '0 12px 40px rgba(0,0,0,0.5)' }}
       layout
-      className="relative"
+      className="relative list-none"
     >
-      {/* Swipe-reveal background (delete) */}
-      <div className="absolute inset-0 rounded-2xl bg-loss/15 flex items-center justify-end pr-5 pointer-events-none">
-        <div className="flex items-center gap-1.5 text-loss text-[11px] font-semibold">
-          <X className="w-3.5 h-3.5" />
-          Remove
-        </div>
-      </div>
-
-      <motion.div
-        drag={dragEnabled ? false : 'x'}
-        dragConstraints={{ left: -120, right: 0 }}
-        dragElastic={0.2}
-        onDragEnd={(_, info) => {
-          if (info.offset.x < -90) onRemove();
-        }}
-        onPointerDown={startLongPress}
-        onPointerUp={() => {
-          cancelLongPress();
-          // reset long-press flag after release
-          setTimeout(() => setLongPressDrag(false), 100);
-        }}
-        onPointerLeave={cancelLongPress}
-        onPointerCancel={cancelLongPress}
-        onClick={() => {
-          if (!dragEnabled) onOpen();
-        }}
-        whileTap={{ scale: dragEnabled ? 1 : 0.98 }}
-        className="relative flex items-center gap-3 px-3 py-3 rounded-2xl bg-white/[0.035] border border-white/[0.05] hover:bg-white/[0.06] hover:border-white/[0.1] transition-colors cursor-pointer select-none"
-        style={{
-          boxShadow: positive
-            ? '0 0 0 0 transparent'
-            : '0 0 0 0 transparent',
-          backdropFilter: 'blur(20px)',
-        }}
-      >
-        {/* Drag handle in reorder mode */}
-        {reorderMode && (
+      <div className="relative rounded-2xl overflow-hidden">
+        {/* Swipe-reveal red background — only visible as user drags left */}
+        <motion.div
+          style={{ opacity: bgOpacity }}
+          className="absolute inset-0 flex items-center justify-end pr-5 pointer-events-none"
+        >
           <div
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              dragControls.start(e);
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(90deg, transparent 0%, hsl(var(--loss) / 0.15) 50%, hsl(var(--loss) / 0.28) 100%)',
             }}
-            className="text-muted-foreground/40 hover:text-foreground/70 cursor-grab active:cursor-grabbing -ml-1 pr-1"
+          />
+          <motion.div
+            style={{ scale: removeIconScale }}
+            className="relative flex items-center gap-1.5 text-loss text-[11px] font-semibold"
           >
-            <GripVertical className="w-4 h-4" />
-          </div>
-        )}
+            <X className="w-3.5 h-3.5" />
+            Remove
+          </motion.div>
+        </motion.div>
 
-        <StockLogo symbol={item.symbol} name={item.name} size="md" />
-
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[13px] font-bold text-foreground/95 truncate">
-              {item.symbol.replace('.NS', '').replace('.BO', '')}
-            </span>
-            <span className="text-[10px] leading-none">{flag}</span>
-          </div>
-          <span className="text-[10.5px] text-muted-foreground/55 truncate block leading-tight mt-0.5">
-            {item.name}
-          </span>
-        </div>
-
-        <div className="text-right flex-shrink-0">
-          {item.price === 0 ? (
-            <div className="text-[10px] text-muted-foreground/35 animate-pulse">…</div>
-          ) : (
-            <>
-              <div className="font-mono text-[13px] font-bold text-foreground tracking-tight">
-                {formatPrice(item)}
-              </div>
-              <div
-                className={`mt-0.5 inline-flex items-center justify-end gap-0.5 font-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded-md ${
-                  positive
-                    ? 'text-gain bg-gain/10'
-                    : 'text-loss bg-loss/8'
-                }`}
-              >
-                {positive ? <ArrowUpRight className="w-2.5 h-2.5" /> : <ArrowDownRight className="w-2.5 h-2.5" />}
-                {positive ? '+' : ''}{item.changePercent.toFixed(2)}%
-              </div>
-            </>
+        {/* Foreground row — drags horizontally for swipe-to-remove */}
+        <motion.div
+          drag={reorderMode ? false : 'x'}
+          dragDirectionLock
+          dragConstraints={{ left: -180, right: 0 }}
+          dragElastic={{ left: 0.4, right: 0 }}
+          dragMomentum={false}
+          style={{ x }}
+          animate={removing ? { x: -400, opacity: 0 } : undefined}
+          transition={removing ? { duration: 0.22, ease: 'easeOut' } : { type: 'spring', stiffness: 500, damping: 40 }}
+          onDragEnd={handleDragEnd}
+          onClick={(e) => {
+            if (Math.abs(x.get()) > 6) {
+              e.preventDefault();
+              e.stopPropagation();
+              return;
+            }
+            if (!reorderMode) onOpen();
+          }}
+          whileTap={{ scale: reorderMode ? 1 : 0.985 }}
+          className="relative flex items-center gap-3 px-3 py-3 rounded-2xl cursor-pointer select-none border border-white/[0.06] hover:border-white/[0.12] transition-colors"
+          style={{
+            background:
+              'linear-gradient(135deg, hsl(220 25% 11% / 0.98) 0%, hsl(225 30% 8% / 0.98) 100%)',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+          }}
+        >
+          {reorderMode && (
+            <div
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                dragControls.start(e);
+              }}
+              className="text-muted-foreground/50 hover:text-foreground/80 cursor-grab active:cursor-grabbing -ml-1 pr-1 touch-none"
+            >
+              <GripVertical className="w-4 h-4" />
+            </div>
           )}
-        </div>
-      </motion.div>
+
+          <StockLogo symbol={item.symbol} name={item.name} size="md" />
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono text-[13px] font-bold text-foreground/95 truncate">
+                {item.symbol.replace('.NS', '').replace('.BO', '')}
+              </span>
+              <span className="text-[10px] leading-none">{flag}</span>
+            </div>
+            <span className="text-[10.5px] text-muted-foreground/55 truncate block leading-tight mt-0.5">
+              {item.name}
+            </span>
+          </div>
+
+          <div className="text-right flex-shrink-0">
+            {item.price === 0 ? (
+              <div className="text-[10px] text-muted-foreground/35 animate-pulse">…</div>
+            ) : (
+              <>
+                <div className="font-mono text-[13px] font-bold text-foreground tracking-tight">
+                  {formatPrice(item)}
+                </div>
+                <div
+                  className={`mt-0.5 inline-flex items-center justify-end gap-0.5 font-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded-md ${
+                    positive ? 'text-gain bg-gain/10' : 'text-loss bg-loss/10'
+                  }`}
+                >
+                  {positive ? <ArrowUpRight className="w-2.5 h-2.5" /> : <ArrowDownRight className="w-2.5 h-2.5" />}
+                  {positive ? '+' : ''}{item.changePercent.toFixed(2)}%
+                </div>
+              </>
+            )}
+          </div>
+        </motion.div>
+      </div>
     </Reorder.Item>
   );
 }
