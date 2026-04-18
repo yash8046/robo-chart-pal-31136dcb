@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MessageCircle, RefreshCw, X, BookOpen, Info } from 'lucide-react';
+import { MessageCircle, RefreshCw, X, BookOpen, Info, Sparkles } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
@@ -52,11 +52,36 @@ export default function ExplainChartButton({ symbol, mode, indicators }: Props) 
     <>
       <button
         onClick={() => gateWithAd(handleExplain)}
-        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-primary/10 border border-primary/20 hover:bg-primary/20 transition-colors text-primary text-[10px] font-semibold"
+        className="group relative flex items-center gap-1.5 px-3 h-9 rounded-xl overflow-hidden transition-all duration-300 active:scale-95 hover:scale-[1.03]"
+        style={{
+          background:
+            'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(var(--primary) / 0.08) 50%, hsl(199 89% 60% / 0.14) 100%)',
+          border: '1px solid hsl(var(--primary) / 0.35)',
+          backdropFilter: 'blur(14px) saturate(160%)',
+          WebkitBackdropFilter: 'blur(14px) saturate(160%)',
+          boxShadow:
+            '0 4px 16px -2px hsl(var(--primary) / 0.35), inset 0 1px 0 0 hsl(0 0% 100% / 0.12), inset 0 -1px 0 0 hsl(var(--primary) / 0.18)',
+          fontFamily: '"Inter", -apple-system, system-ui, sans-serif',
+        }}
         title="AI explains this chart in plain English"
       >
-        <MessageCircle className="w-3.5 h-3.5" />
-        <span>Explain Chart</span>
+        {/* Animated shimmer sweep */}
+        <span
+          className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-[1100ms] ease-out"
+          style={{
+            background:
+              'linear-gradient(110deg, transparent 30%, hsl(0 0% 100% / 0.18) 50%, transparent 70%)',
+          }}
+        />
+        {/* Soft glow blob */}
+        <span
+          className="pointer-events-none absolute -top-3 -left-3 w-10 h-10 rounded-full blur-xl opacity-60"
+          style={{ background: 'hsl(var(--primary) / 0.5)' }}
+        />
+        <Sparkles className="relative w-3.5 h-3.5 text-primary drop-shadow-[0_0_6px_hsl(var(--primary)/0.8)]" />
+        <span className="relative text-[11px] font-bold tracking-tight bg-gradient-to-r from-primary via-foreground to-primary bg-clip-text text-transparent">
+          Explain
+        </span>
       </button>
 
       <Drawer open={open} onOpenChange={setOpen}>
