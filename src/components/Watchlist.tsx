@@ -437,7 +437,13 @@ function WatchlistRow({ item, reorderMode, onOpen, onRemove, formatPrice }: RowP
           dragConstraints={{ left: -180, right: 0 }}
           dragElastic={{ left: 0.4, right: 0 }}
           dragMomentum={false}
-          style={{ x }}
+          style={{
+            x,
+            background:
+              'linear-gradient(135deg, hsl(220 25% 11% / 0.98) 0%, hsl(225 30% 8% / 0.98) 100%)',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+          }}
           animate={removing ? { x: -400, opacity: 0 } : undefined}
           transition={removing ? { duration: 0.22, ease: 'easeOut' } : { type: 'spring', stiffness: 500, damping: 40 }}
           onDragEnd={handleDragEnd}
@@ -451,12 +457,7 @@ function WatchlistRow({ item, reorderMode, onOpen, onRemove, formatPrice }: RowP
           }}
           whileTap={{ scale: reorderMode ? 1 : 0.985 }}
           className="relative flex items-center gap-3 px-3 py-3 rounded-2xl cursor-pointer select-none border border-white/[0.06] hover:border-white/[0.12] transition-colors"
-          style={{
-            background:
-              'linear-gradient(135deg, hsl(220 25% 11% / 0.98) 0%, hsl(225 30% 8% / 0.98) 100%)',
-            backdropFilter: 'blur(20px)',
-            WebkitBackdropFilter: 'blur(20px)',
-          }}
+        >
         >
           {reorderMode && (
             <div
