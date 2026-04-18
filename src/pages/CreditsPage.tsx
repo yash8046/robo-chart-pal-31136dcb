@@ -44,7 +44,7 @@ export default function CreditsPage() {
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-3 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] sm:p-4">
         {/* Header */}
         <div className="flex items-center gap-2 mb-4">
-          <Link to="/more" className="p-1.5 rounded-md hover:bg-accent text-muted-foreground">
+          <Link to="/profile" className="p-1.5 rounded-md hover:bg-accent text-muted-foreground">
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <Wallet className="w-5 h-5 text-primary" />

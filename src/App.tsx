@@ -22,7 +22,7 @@ const BacktestPage = lazy(() => import("./pages/BacktestPage.tsx"));
 const DisclaimerPage = lazy(() => import("./pages/DisclaimerPage.tsx"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy.tsx"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService.tsx"));
-const MorePage = lazy(() => import("./pages/MorePage.tsx"));
+
 const SipPage = lazy(() => import("./pages/SipPage.tsx"));
 const StockDetailPage = lazy(() => import("./pages/StockDetailPage.tsx"));
 const CryptoDetailPage = lazy(() => import("./pages/CryptoDetailPage.tsx"));
@@ -87,7 +87,7 @@ const App = () => {
               <Route path="/charts" element={<ProtectedRoute><ChartsPage /></ProtectedRoute>} />
               <Route path="/backtest" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />
               <Route path="/strategy-builder" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />
-              <Route path="/more" element={<ProtectedRoute><MorePage /></ProtectedRoute>} />
+              
               <Route path="/sip" element={<ProtectedRoute><SipPage /></ProtectedRoute>} />
               <Route path="/stock/:symbol" element={<ProtectedRoute><StockDetailPage /></ProtectedRoute>} />
               <Route path="/crypto/:pair" element={<ProtectedRoute><CryptoDetailPage /></ProtectedRoute>} />
