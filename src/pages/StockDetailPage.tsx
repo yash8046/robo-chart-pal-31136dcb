@@ -556,6 +556,28 @@ export default function StockDetailPage() {
           <h1 className="text-base font-bold text-foreground truncate">{data.name}</h1>
           <p className="text-[10px] text-muted-foreground/50 font-mono">{data.symbol} · {data.exchange}</p>
         </div>
+        <button
+          onClick={toggleWatchlist}
+          disabled={watchlistBusy}
+          className="relative w-10 h-10 rounded-xl flex items-center justify-center active:scale-90 transition-all disabled:opacity-50"
+          style={{
+            background: isInWatchlist
+              ? 'linear-gradient(135deg, hsl(var(--primary) / 0.2) 0%, hsl(var(--primary) / 0.08) 100%)'
+              : 'hsl(0 0% 100% / 0.04)',
+            border: isInWatchlist
+              ? '1px solid hsl(var(--primary) / 0.4)'
+              : '1px solid hsl(0 0% 100% / 0.08)',
+            backdropFilter: 'blur(12px)',
+            boxShadow: isInWatchlist ? '0 0 16px -4px hsl(var(--primary) / 0.5)' : 'none',
+          }}
+          title={isInWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}
+        >
+          {isInWatchlist ? (
+            <BookmarkCheck className="w-4.5 h-4.5 text-primary" style={{ filter: 'drop-shadow(0 0 6px hsl(var(--primary) / 0.6))' }} />
+          ) : (
+            <Bookmark className="w-4.5 h-4.5 text-muted-foreground" />
+          )}
+        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto pb-28">
