@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { Search, Zap, Star, Briefcase, Compass, ChevronRight, ArrowUpRight, ArrowDownRight, X } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
@@ -214,25 +215,34 @@ const Index = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 mt-2.5 pb-0.5 overflow-x-auto scrollbar-thin">
-            {TABS.map(tab => {
-              const isActive = activeTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[12px] font-semibold whitespace-nowrap transition-all duration-200 ${
-                    isActive
-                      ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
-                      : 'bg-card/50 text-muted-foreground/60 hover:bg-card/80 hover:text-foreground/80'
-                  }`}
-                >
-                  <tab.icon className="w-3.5 h-3.5" />
-                  {tab.label}
-                </button>
-              );
-            })}
-            
+          <div className="mt-3 pb-0.5">
+            <div className="relative inline-flex p-1 rounded-full bg-white/[0.04] border border-white/[0.06] backdrop-blur-xl">
+              {TABS.map(tab => {
+                const isActive = activeTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    onClick={() => setActiveTab(tab.key)}
+                    className="relative flex items-center gap-1.5 px-4 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap transition-colors z-10"
+                    style={{ color: isActive ? 'hsl(var(--primary))' : 'rgba(180,195,220,0.55)' }}
+                  >
+                    {isActive && (
+                      <motion.div
+                        layoutId="home-tab-pill"
+                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                        className="absolute inset-0 rounded-full -z-10"
+                        style={{
+                          background: 'linear-gradient(135deg, hsl(var(--primary) / 0.22), hsl(var(--primary) / 0.08))',
+                          boxShadow: '0 0 18px hsl(var(--primary) / 0.22), inset 0 0 0 1px hsl(var(--primary) / 0.28)',
+                        }}
+                      />
+                    )}
+                    <tab.icon className="w-3.5 h-3.5" />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>

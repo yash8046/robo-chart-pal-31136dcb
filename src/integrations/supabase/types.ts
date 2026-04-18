@@ -653,18 +653,21 @@ export type Database = {
         Row: {
           added_at: string
           id: string
+          sort_order: number
           symbol: string
           user_id: string
         }
         Insert: {
           added_at?: string
           id?: string
+          sort_order?: number
           symbol: string
           user_id: string
         }
         Update: {
           added_at?: string
           id?: string
+          sort_order?: number
           symbol?: string
           user_id?: string
         }

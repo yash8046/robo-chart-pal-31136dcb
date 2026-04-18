@@ -112,11 +112,13 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       const userId = await getUserId();
       if (!userId) return;
 
-      // Get user's personal watchlist symbols
+      // Get user's personal watchlist symbols ordered by sort_order
       const { data: userItems, error: uwError } = await supabase
         .from('user_watchlist')
-        .select('symbol')
-        .eq('user_id', userId);
+        .select('symbol, sort_order')
+        .eq('user_id', userId)
+        .order('sort_order', { ascending: true })
+        .order('added_at', { ascending: true });
       if (uwError) throw uwError;
 
       if (!userItems || userItems.length === 0) {
@@ -134,16 +136,20 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         .eq('is_active', true);
       if (sError) throw sError;
 
-      const watchlist: WatchlistItem[] = (stocks || []).map((d: any) => ({
-        symbol: d.symbol,
-        name: d.name,
-        price: 0,
-        change: 0,
-        changePercent: 0,
-        volume: '—',
-        type: d.stock_type as 'stock' | 'crypto',
-        yahooSymbol: d.yahoo_symbol,
-      }));
+      const stockMap = new Map((stocks || []).map((d: any) => [d.symbol, d]));
+      const watchlist: WatchlistItem[] = symbols
+        .map(s => stockMap.get(s))
+        .filter(Boolean)
+        .map((d: any) => ({
+          symbol: d.symbol,
+          name: d.name,
+          price: 0,
+          change: 0,
+          changePercent: 0,
+          volume: '—',
+          type: d.stock_type as 'stock' | 'crypto',
+          yahooSymbol: d.yahoo_symbol,
+        }));
       set({ watchlist, watchlistLoaded: true });
     } catch (e) {
       console.error('Failed to load user watchlist:', e);

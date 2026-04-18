@@ -1,11 +1,13 @@
 import { useTradingStore } from '@/stores/tradingStore';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
-import { Search, X, Star, BookmarkPlus } from 'lucide-react';
+import { Search, X, Star, BookmarkPlus, ArrowUpRight, ArrowDownRight, Plus, GripVertical } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { motion, AnimatePresence, Reorder, useDragControls } from 'framer-motion';
+import StockLogo from '@/components/StockLogo';
 
 interface MasterStock {
   symbol: string;
@@ -20,16 +22,26 @@ const isIndianSymbol = (yahooSymbol?: string) => {
   return yahooSymbol.endsWith('.NS') || yahooSymbol.endsWith('.BO') || INDIAN_INDICES.includes(yahooSymbol);
 };
 
+type RegionFilter = 'ALL' | 'IN' | 'US';
+
+const REGION_TABS: { key: RegionFilter; label: string; flag?: string }[] = [
+  { key: 'ALL', label: 'All' },
+  { key: 'IN', label: 'India', flag: '🇮🇳' },
+  { key: 'US', label: 'US', flag: '🇺🇸' },
+];
+
 export default function Watchlist() {
-  const { watchlist, selectedSymbol, setSelectedSymbol, updatePrice, loadUserWatchlist, watchlistLoaded } = useTradingStore();
+  const { watchlist, updatePrice, loadUserWatchlist, watchlistLoaded } = useTradingStore();
   const navigate = useNavigate();
-  const [search, setSearch] = useState('');
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [masterStocks, setMasterStocks] = useState<MasterStock[]>([]);
   const [modalSearch, setModalSearch] = useState('');
   const [userSymbols, setUserSymbols] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState<string | null>(null);
   const [usdToInr, setUsdToInr] = useState<number>(85.5);
+  const [region, setRegion] = useState<RegionFilter>('ALL');
+  const [orderedSymbols, setOrderedSymbols] = useState<string[]>([]);
+  const [reorderMode, setReorderMode] = useState(false);
 
   useEffect(() => {
     if (!watchlistLoaded) loadUserWatchlist();
@@ -37,6 +49,16 @@ export default function Watchlist() {
 
   useEffect(() => {
     setUserSymbols(new Set(watchlist.map(w => w.symbol)));
+  }, [watchlist]);
+
+  // Sync local order with watchlist (preserve manual order if available from DB).
+  useEffect(() => {
+    setOrderedSymbols(prev => {
+      const present = new Set(watchlist.map(w => w.symbol));
+      const kept = prev.filter(s => present.has(s));
+      const added = watchlist.map(w => w.symbol).filter(s => !kept.includes(s));
+      return [...kept, ...added];
+    });
   }, [watchlist]);
 
   useEffect(() => {
@@ -85,170 +107,242 @@ export default function Watchlist() {
     setAdding(stock.symbol);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    await supabase.from('user_watchlist').insert({ user_id: user.id, symbol: stock.symbol });
+    await supabase.from('user_watchlist').insert({
+      user_id: user.id,
+      symbol: stock.symbol,
+      sort_order: watchlist.length,
+    });
     await loadUserWatchlist();
     setAdding(null);
   };
 
-  const handleRemove = async (symbol: string) => {
+  const handleRemove = useCallback(async (symbol: string) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
     await supabase.from('user_watchlist').delete().eq('user_id', user.id).eq('symbol', symbol);
     await loadUserWatchlist();
-  };
+  }, [loadUserWatchlist]);
 
-  const filtered = search
-    ? watchlist.filter(i => i.symbol.toLowerCase().includes(search.toLowerCase()) || i.name.toLowerCase().includes(search.toLowerCase()))
-    : watchlist;
+  const persistOrder = useCallback(async (symbols: string[]) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    await Promise.all(
+      symbols.map((symbol, idx) =>
+        supabase.from('user_watchlist')
+          .update({ sort_order: idx })
+          .eq('user_id', user.id)
+          .eq('symbol', symbol)
+      )
+    );
+  }, []);
+
+  const orderedItems = useMemo(() => {
+    const map = new Map(watchlist.map(w => [w.symbol, w]));
+    return orderedSymbols.map(s => map.get(s)).filter(Boolean) as typeof watchlist;
+  }, [watchlist, orderedSymbols]);
+
+  const visibleItems = useMemo(() => {
+    if (region === 'ALL') return orderedItems;
+    if (region === 'IN') return orderedItems.filter(i => isIndianSymbol(i.yahooSymbol));
+    return orderedItems.filter(i => !isIndianSymbol(i.yahooSymbol));
+  }, [orderedItems, region]);
 
   const filteredMaster = modalSearch
     ? masterStocks.filter(s => s.symbol.toLowerCase().includes(modalSearch.toLowerCase()) || s.name.toLowerCase().includes(modalSearch.toLowerCase()))
     : masterStocks;
 
-  const displayPrice = (item: { price: number; yahooSymbol?: string }) => {
+  const formatPrice = (item: { price: number; yahooSymbol?: string }) => {
     const isUS = !isIndianSymbol(item.yahooSymbol);
     const price = isUS ? item.price * usdToInr : item.price;
     return '₹' + price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
 
   return (
-    <div className="flex flex-col h-full rounded-2xl bg-card/40 overflow-hidden">
-      {/* Header */}
-      <div className="px-4 py-2.5 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-[12px] font-semibold text-foreground/80">Watchlist</span>
-          <span className="text-[9px] text-muted-foreground/40 font-mono">All markets</span>
+    <div className="rounded-3xl glass-card-strong border border-white/[0.06] overflow-hidden">
+      {/* Title row */}
+      <div className="px-4 pt-4 pb-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <Star className="w-4 h-4 text-primary/80 flex-shrink-0" />
+          <h2 className="text-[15px] font-bold text-foreground tracking-tight">Watchlist</h2>
+          <span className="text-[10px] text-muted-foreground/40 font-mono ml-1">
+            {visibleItems.length}/{orderedItems.length}
+          </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-[8px] text-muted-foreground/40 font-mono">1 USD = ₹{usdToInr.toFixed(2)}</span>
+          <span className="text-[9px] text-muted-foreground/45 font-mono hidden xs:inline">
+            $1 = ₹{usdToInr.toFixed(2)}
+          </span>
+          {watchlist.length > 1 && (
+            <button
+              onClick={() => setReorderMode(v => !v)}
+              className={`p-1.5 rounded-lg transition-colors ${
+                reorderMode
+                  ? 'bg-primary/15 text-primary'
+                  : 'hover:bg-white/5 text-muted-foreground/55'
+              }`}
+              title="Reorder"
+            >
+              <GripVertical className="w-3.5 h-3.5" />
+            </button>
+          )}
           <button
             onClick={() => setShowSearchModal(true)}
-            className="p-1.5 rounded-lg hover:bg-card/60 transition-colors text-muted-foreground/50 hover:text-foreground"
-            title="Search & add stocks"
+            className="flex items-center gap-1 pl-2 pr-2.5 py-1.5 rounded-full bg-primary/12 hover:bg-primary/20 text-primary text-[11px] font-semibold transition-all active:scale-95"
           >
-            <Search className="w-3.5 h-3.5" />
+            <Plus className="w-3 h-3" />
+            Add
           </button>
         </div>
       </div>
 
-      {/* Quick filter */}
-      {watchlist.length > 0 && (
-        <div className="px-3 pb-2">
-          <div className="flex items-center gap-2 bg-card/30 rounded-xl px-3 py-1.5">
-            <Search className="w-3 h-3 text-muted-foreground/30" />
-            <input
-              type="text"
-              placeholder="Filter…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="bg-transparent text-xs text-foreground placeholder:text-muted-foreground/30 outline-none flex-1"
-            />
+      {/* Region segmented control */}
+      {orderedItems.length > 0 && (
+        <div className="px-4 pb-3">
+          <div className="relative inline-flex p-0.5 rounded-full bg-white/[0.04] border border-white/[0.06]">
+            {REGION_TABS.map(tab => {
+              const active = region === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  onClick={() => setRegion(tab.key)}
+                  className="relative px-3.5 py-1.5 text-[11px] font-semibold transition-colors z-10"
+                  style={{ color: active ? 'hsl(var(--primary))' : 'rgba(180,195,220,0.5)' }}
+                >
+                  {active && (
+                    <motion.div
+                      layoutId="region-pill"
+                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                      className="absolute inset-0 rounded-full -z-10"
+                      style={{
+                        background: 'linear-gradient(135deg, hsl(var(--primary) / 0.18), hsl(var(--primary) / 0.08))',
+                        boxShadow: '0 0 16px hsl(var(--primary) / 0.18), inset 0 0 0 1px hsl(var(--primary) / 0.25)',
+                      }}
+                    />
+                  )}
+                  <span className="relative inline-flex items-center gap-1">
+                    {tab.flag && <span className="text-[10px] leading-none">{tab.flag}</span>}
+                    {tab.label}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto scrollbar-thin">
-        {watchlist.length === 0 && (
-          <div className="p-6 text-center">
-            <Star className="w-8 h-8 text-muted-foreground/20 mx-auto mb-2" />
-            <p className="text-xs text-muted-foreground/50 mb-2">
-              No stocks in your watchlist
-            </p>
-            <button
-              onClick={() => setShowSearchModal(true)}
-              className="text-xs text-primary/70 hover:text-primary font-medium transition-colors"
-            >
-              Search & add stocks
-            </button>
-          </div>
-        )}
-        {filtered.map(item => (
-          <div
-            key={item.symbol}
-            className={`group w-full flex items-center justify-between px-4 py-2.5 transition-all duration-150 cursor-pointer hover:bg-card/60 ${
-              selectedSymbol === item.symbol ? 'bg-primary/5' : ''
-            }`}
-            onClick={() => navigate(`/stock/${item.symbol}`)}
+      {/* Empty state */}
+      {orderedItems.length === 0 && (
+        <div className="px-6 pb-8 pt-4 text-center">
+          <div className="mx-auto w-16 h-16 rounded-2xl flex items-center justify-center mb-4"
+            style={{
+              background: 'linear-gradient(135deg, hsl(var(--primary) / 0.18), hsl(var(--primary) / 0.04))',
+              boxShadow: '0 0 32px hsl(var(--primary) / 0.18), inset 0 0 0 1px hsl(var(--primary) / 0.2)',
+            }}
           >
-            <div className="text-left min-w-0">
-              <div className="font-mono text-[11px] font-bold text-foreground/85 truncate">{item.symbol}</div>
-              <span className="text-[9px] text-muted-foreground/40 truncate block">{item.name}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="text-right flex-shrink-0">
-                {item.price === 0 ? (
-                  <div className="text-[10px] text-muted-foreground/30 animate-pulse">…</div>
-                ) : (
-                  <>
-                    <div className="font-mono text-[11px] font-semibold text-foreground/80">
-                      {displayPrice(item)}
-                    </div>
-                    <div className={`font-mono text-[10px] font-semibold ${item.change >= 0 ? 'text-gain' : 'text-loss'}`}>
-                      {item.change >= 0 ? '+' : ''}{item.changePercent.toFixed(2)}%
-                    </div>
-                  </>
-                )}
-              </div>
-              <button
-                onClick={(e) => { e.stopPropagation(); handleRemove(item.symbol); }}
-                className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground/30 hover:text-loss"
-                title="Remove from watchlist"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </div>
+            <Star className="w-7 h-7 text-primary/80" />
           </div>
-        ))}
-        {filtered.length === 0 && watchlist.length > 0 && (
-          <div className="p-4 text-center text-xs text-muted-foreground/40">No matching stocks</div>
-        )}
-      </div>
+          <p className="text-sm font-semibold text-foreground/85 mb-1">Your watchlist is empty</p>
+          <p className="text-[11px] text-muted-foreground/50 mb-4">Track Indian and US stocks in one place</p>
+          <button
+            onClick={() => setShowSearchModal(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary text-primary-foreground text-xs font-semibold shadow-lg shadow-primary/25 active:scale-95 transition-transform"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add Stocks
+          </button>
+        </div>
+      )}
+
+      {/* Filtered-empty state */}
+      {orderedItems.length > 0 && visibleItems.length === 0 && (
+        <div className="px-4 pb-6 pt-2 text-center text-xs text-muted-foreground/45">
+          No {region === 'IN' ? 'Indian' : 'US'} stocks in your watchlist
+        </div>
+      )}
+
+      {/* List */}
+      {visibleItems.length > 0 && (
+        <Reorder.Group
+          axis="y"
+          values={visibleItems.map(i => i.symbol)}
+          onReorder={(newOrder) => {
+            // Reconstruct orderedSymbols: items not in current region keep their relative position.
+            const otherSymbols = orderedSymbols.filter(s => !visibleItems.find(v => v.symbol === s));
+            const merged = [...newOrder, ...otherSymbols];
+            // Simpler: replace the visible slice in-place inside orderedSymbols.
+            const visibleSet = new Set(visibleItems.map(v => v.symbol));
+            let cursor = 0;
+            const next = orderedSymbols.map(s => {
+              if (visibleSet.has(s)) {
+                const replacement = newOrder[cursor];
+                cursor += 1;
+                return replacement;
+              }
+              return s;
+            });
+            setOrderedSymbols(next);
+            persistOrder(next);
+          }}
+          className="px-3 pb-3 space-y-2"
+        >
+          <AnimatePresence initial={false}>
+            {visibleItems.map(item => (
+              <WatchlistRow
+                key={item.symbol}
+                item={item}
+                reorderMode={reorderMode}
+                onOpen={() => navigate(`/stock/${item.symbol}`)}
+                onRemove={() => handleRemove(item.symbol)}
+                formatPrice={formatPrice}
+              />
+            ))}
+          </AnimatePresence>
+        </Reorder.Group>
+      )}
 
       {/* Search & Add Modal */}
       <Dialog open={showSearchModal} onOpenChange={setShowSearchModal}>
         <DialogContent className="max-w-md max-h-[70vh] flex flex-col rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="text-base">
-              Search Stocks
-            </DialogTitle>
+            <DialogTitle className="text-base">Search Stocks</DialogTitle>
           </DialogHeader>
-          <div className="flex items-center gap-2 bg-card/40 rounded-xl px-3 py-2">
-            <Search className="w-4 h-4 text-muted-foreground/40" />
+          <div className="flex items-center gap-2 bg-white/[0.04] border border-white/[0.06] rounded-2xl px-3 py-2.5">
+            <Search className="w-4 h-4 text-muted-foreground/50" />
             <input
               type="text"
-              placeholder="Search by name or symbol…"
+              placeholder="Reliance, Tesla, INFY…"
               value={modalSearch}
               onChange={(e) => setModalSearch(e.target.value)}
-              className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground/30 outline-none flex-1"
+              className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground/35 outline-none flex-1"
               autoFocus
             />
           </div>
-          <p className="text-[11px] text-muted-foreground/40">{masterStocks.length} stocks available (NSE + US)</p>
-          <div className="flex-1 overflow-y-auto -mx-6 px-6 space-y-0.5 min-h-0">
+          <p className="text-[11px] text-muted-foreground/45">{masterStocks.length} stocks available (NSE + US)</p>
+          <div className="flex-1 overflow-y-auto -mx-6 px-6 space-y-1 min-h-0">
             {filteredMaster.map(stock => {
               const isAdded = userSymbols.has(stock.symbol);
               return (
                 <div
                   key={stock.symbol}
-                  className="flex items-center justify-between py-2.5 px-2 rounded-xl hover:bg-card/40 transition-colors"
+                  className="flex items-center gap-3 py-2 px-2 rounded-xl hover:bg-white/[0.03] transition-colors"
                 >
+                  <StockLogo symbol={stock.symbol} name={stock.name} size="sm" />
                   <div className="min-w-0 flex-1">
                     <div className="font-mono text-sm font-semibold text-foreground">{stock.symbol}</div>
-                    <div className="text-xs text-muted-foreground/50 truncate">{stock.name}</div>
+                    <div className="text-xs text-muted-foreground/55 truncate">{stock.name}</div>
                   </div>
                   {isAdded ? (
                     <button
                       onClick={() => handleRemove(stock.symbol)}
-                      className="text-xs text-loss/70 hover:text-loss font-medium px-3 py-1.5 rounded-lg bg-loss/5 transition-colors flex items-center gap-1"
+                      className="text-[11px] text-loss/80 hover:text-loss font-semibold px-3 py-1.5 rounded-full bg-loss/8 transition-colors"
                     >
-                      <X className="w-3 h-3" />
                       Remove
                     </button>
                   ) : (
                     <button
                       onClick={() => handleAdd(stock)}
                       disabled={adding === stock.symbol}
-                      className="text-xs text-primary/70 hover:text-primary font-medium px-3 py-1.5 rounded-lg bg-primary/5 hover:bg-primary/10 transition-colors disabled:opacity-50 flex items-center gap-1"
+                      className="text-[11px] text-primary font-semibold px-3 py-1.5 rounded-full bg-primary/10 hover:bg-primary/20 transition-colors disabled:opacity-50 inline-flex items-center gap-1"
                     >
                       <BookmarkPlus className="w-3 h-3" />
                       {adding === stock.symbol ? 'Adding…' : 'Add'}
@@ -258,13 +352,151 @@ export default function Watchlist() {
               );
             })}
             {filteredMaster.length === 0 && (
-              <div className="py-8 text-center text-sm text-muted-foreground/40">
-                No stocks found
-              </div>
+              <div className="py-8 text-center text-sm text-muted-foreground/40">No stocks found</div>
             )}
           </div>
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// ---------------- Row with swipe + reorder + long-press ----------------
+
+interface RowProps {
+  item: {
+    symbol: string;
+    name: string;
+    price: number;
+    change: number;
+    changePercent: number;
+    yahooSymbol?: string;
+  };
+  reorderMode: boolean;
+  onOpen: () => void;
+  onRemove: () => void;
+  formatPrice: (item: any) => string;
+}
+
+function WatchlistRow({ item, reorderMode, onOpen, onRemove, formatPrice }: RowProps) {
+  const dragControls = useDragControls();
+  const isUS = !isIndianSymbol(item.yahooSymbol);
+  const flag = isUS ? '🇺🇸' : '🇮🇳';
+  const positive = item.change >= 0;
+
+  // Long-press timer to enable drag without explicit reorder mode
+  const [longPressDrag, setLongPressDrag] = useState(false);
+  let pressTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const startLongPress = (e: React.PointerEvent) => {
+    pressTimer = setTimeout(() => {
+      setLongPressDrag(true);
+      try {
+        if ('vibrate' in navigator) navigator.vibrate?.(15);
+      } catch {}
+      dragControls.start(e);
+    }, 380);
+  };
+  const cancelLongPress = () => {
+    if (pressTimer) clearTimeout(pressTimer);
+    pressTimer = null;
+  };
+
+  const dragEnabled = reorderMode || longPressDrag;
+
+  return (
+    <Reorder.Item
+      value={item.symbol}
+      dragListener={false}
+      dragControls={dragControls}
+      whileDrag={{ scale: 1.02, zIndex: 20, boxShadow: '0 12px 40px rgba(0,0,0,0.45)' }}
+      layout
+      className="relative"
+    >
+      {/* Swipe-reveal background (delete) */}
+      <div className="absolute inset-0 rounded-2xl bg-loss/15 flex items-center justify-end pr-5 pointer-events-none">
+        <div className="flex items-center gap-1.5 text-loss text-[11px] font-semibold">
+          <X className="w-3.5 h-3.5" />
+          Remove
+        </div>
+      </div>
+
+      <motion.div
+        drag={dragEnabled ? false : 'x'}
+        dragConstraints={{ left: -120, right: 0 }}
+        dragElastic={0.2}
+        onDragEnd={(_, info) => {
+          if (info.offset.x < -90) onRemove();
+        }}
+        onPointerDown={startLongPress}
+        onPointerUp={() => {
+          cancelLongPress();
+          // reset long-press flag after release
+          setTimeout(() => setLongPressDrag(false), 100);
+        }}
+        onPointerLeave={cancelLongPress}
+        onPointerCancel={cancelLongPress}
+        onClick={() => {
+          if (!dragEnabled) onOpen();
+        }}
+        whileTap={{ scale: dragEnabled ? 1 : 0.98 }}
+        className="relative flex items-center gap-3 px-3 py-3 rounded-2xl bg-white/[0.035] border border-white/[0.05] hover:bg-white/[0.06] hover:border-white/[0.1] transition-colors cursor-pointer select-none"
+        style={{
+          boxShadow: positive
+            ? '0 0 0 0 transparent'
+            : '0 0 0 0 transparent',
+          backdropFilter: 'blur(20px)',
+        }}
+      >
+        {/* Drag handle in reorder mode */}
+        {reorderMode && (
+          <div
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              dragControls.start(e);
+            }}
+            className="text-muted-foreground/40 hover:text-foreground/70 cursor-grab active:cursor-grabbing -ml-1 pr-1"
+          >
+            <GripVertical className="w-4 h-4" />
+          </div>
+        )}
+
+        <StockLogo symbol={item.symbol} name={item.name} size="md" />
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className="font-mono text-[13px] font-bold text-foreground/95 truncate">
+              {item.symbol.replace('.NS', '').replace('.BO', '')}
+            </span>
+            <span className="text-[10px] leading-none">{flag}</span>
+          </div>
+          <span className="text-[10.5px] text-muted-foreground/55 truncate block leading-tight mt-0.5">
+            {item.name}
+          </span>
+        </div>
+
+        <div className="text-right flex-shrink-0">
+          {item.price === 0 ? (
+            <div className="text-[10px] text-muted-foreground/35 animate-pulse">…</div>
+          ) : (
+            <>
+              <div className="font-mono text-[13px] font-bold text-foreground tracking-tight">
+                {formatPrice(item)}
+              </div>
+              <div
+                className={`mt-0.5 inline-flex items-center justify-end gap-0.5 font-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded-md ${
+                  positive
+                    ? 'text-gain bg-gain/10'
+                    : 'text-loss bg-loss/8'
+                }`}
+              >
+                {positive ? <ArrowUpRight className="w-2.5 h-2.5" /> : <ArrowDownRight className="w-2.5 h-2.5" />}
+                {positive ? '+' : ''}{item.changePercent.toFixed(2)}%
+              </div>
+            </>
+          )}
+        </div>
+      </motion.div>
+    </Reorder.Item>
   );
 }
