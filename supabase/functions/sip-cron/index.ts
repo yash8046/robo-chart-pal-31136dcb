@@ -195,19 +195,32 @@ async function processSip(
       updated_at: new Date().toISOString(),
     }).eq("id", planId);
 
-    // 7. Email confirmation — MUST be awaited; fire-and-forget is killed
-    // when the parent edge worker tears down before the inner HTTP call lands.
+    // 7. Email confirmation — call with explicit service-role auth so the
+    // downstream function can verify this is an internal backend trigger.
     try {
-      const { error: emailErr } = await supabase.functions.invoke("send-sip-execution", {
-        body: {
-          userId, symbol,
-          amount: monthlyBudget,
-          price, quantity,
-          nextDate: nextRunAt.split("T")[0],
+      const emailResp = await fetch(`${supabaseUrl}/functions/v1/send-sip-execution`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${serviceKey}`,
+          "apikey": anonKey,
         },
+        body: JSON.stringify({
+          userId,
+          symbol,
+          amount: monthlyBudget,
+          price,
+          quantity,
+          nextDate: nextRunAt.split("T")[0],
+        }),
       });
-      if (emailErr) console.error(`[SIP ${planId}] execution email error`, emailErr);
-      else console.log(`[SIP ${planId}] execution email queued`);
+
+      const emailText = await emailResp.text();
+      if (!emailResp.ok) {
+        console.error(`[SIP ${planId}] execution email error ${emailResp.status}: ${emailText}`);
+      } else {
+        console.log(`[SIP ${planId}] execution email queued: ${emailText}`);
+      }
     } catch (e) {
       console.error(`[SIP ${planId}] execution email throw`, e);
     }
