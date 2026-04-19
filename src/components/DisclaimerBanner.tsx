@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { AlertTriangle, X, Info } from 'lucide-react';
 
 export function DisclaimerBanner() {
@@ -11,12 +11,16 @@ export function DisclaimerBanner() {
 }
 
 export function FirstUseDisclaimer() {
-  const [show, setShow] = useState(false);
-
-  useEffect(() => {
-    const dismissed = localStorage.getItem('disclaimer_accepted');
-    if (!dismissed) setShow(true);
-  }, []);
+  // Read synchronously on mount so the LCP element paints on the first render
+  // (avoids an extra render delay from a useEffect-driven state flip).
+  const [show, setShow] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return !localStorage.getItem('disclaimer_accepted');
+    } catch {
+      return false;
+    }
+  });
 
   const accept = () => {
     localStorage.setItem('disclaimer_accepted', 'true');
