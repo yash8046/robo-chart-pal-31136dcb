@@ -120,9 +120,12 @@ Deno.serve(async (req) => {
         Authorization: `Bearer ${RESEND_API_KEY}`,
       },
       body: JSON.stringify({
+        // NOTE: Until a domain is verified at resend.com/domains, Resend only
+        // allows sending to the account owner's email. Override recipient here.
         from: "Algo Insight <onboarding@resend.dev>",
-        to: [user.email],
-        subject: "Your SIP has been successfully created 🚀",
+        to: ["studiosaesthritium@gmail.com"],
+        reply_to: user.email,
+        subject: `[${user.email}] Your SIP has been successfully created 🚀`,
         html,
       }),
     });
