@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { X, Calendar as CalendarIcon } from 'lucide-react';
+import { X, Minus, Plus } from 'lucide-react';
 import { useCreateSip } from '@/hooks/useSipData';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -11,18 +11,29 @@ interface Props {
   defaultSymbol?: string;
 }
 
+const QUICK_AMOUNTS = [1000, 5000, 10000, 25000];
+const STEP = 500;
+
 export default function SipCreateModal({ open, onClose, defaultAssetType = 'stock', defaultSymbol = '' }: Props) {
   const createSip = useCreateSip();
   const amountRef = useRef<HTMLInputElement>(null);
 
   const [budget, setBudget] = useState('5000');
-  const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0]);
+  // Always use today's date — auto-deducts on this day every month
+  const startDate = new Date().toISOString().split('T')[0];
 
   useEffect(() => {
     if (open) {
+      setBudget('5000');
       setTimeout(() => amountRef.current?.focus(), 350);
     }
   }, [open]);
+
+  const adjustBudget = (delta: number) => {
+    const current = Number(budget) || 0;
+    const next = Math.max(0, current + delta);
+    setBudget(String(next));
+  };
 
   if (!open) return null;
 
@@ -98,39 +109,65 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
             </span>
           </div>
 
-          {/* Amount — hero input */}
-          <div className="space-y-1.5">
-            <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground font-semibold">
-              Monthly Amount
-            </label>
-            <div className="flex items-center gap-1 px-4 h-14 rounded-2xl bg-muted/30 border border-border/60 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15 transition-all">
-              <span className="text-2xl font-bold text-primary">₹</span>
-              <input
-                ref={amountRef}
-                type="number"
-                inputMode="numeric"
-                value={budget}
-                onChange={e => setBudget(e.target.value)}
-                placeholder="0"
-                className="bg-transparent text-2xl font-bold text-foreground placeholder:text-muted-foreground outline-none flex-1 font-mono tracking-tight"
-              />
+          {/* Amount — hero input with stepper */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground font-semibold">
+                Monthly Amount
+              </label>
+              <span className="text-[10px] text-muted-foreground/60 font-medium">
+                Auto-debits on {new Date(startDate).getDate()}{getOrdinal(new Date(startDate).getDate())} every month
+              </span>
             </div>
-          </div>
-
-          {/* Date */}
-          <div className="space-y-1.5">
-            <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground font-semibold">
-              Start Date
-            </label>
-            <div className="flex items-center gap-2.5 px-3.5 h-11 rounded-xl bg-muted/30 border border-border/60 focus-within:border-primary/50 transition-colors">
-              <CalendarIcon className="w-4 h-4 text-primary" />
-              <input
-                type="date"
-                value={startDate}
-                onChange={e => setStartDate(e.target.value)}
-                min={new Date().toISOString().split('T')[0]}
-                className="bg-transparent text-sm text-foreground outline-none flex-1 [color-scheme:dark]"
-              />
+            <div className="flex items-center gap-2 p-1.5 h-16 rounded-2xl bg-muted/30 border border-border/60 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15 transition-all">
+              <button
+                type="button"
+                onClick={() => adjustBudget(-STEP)}
+                aria-label="Decrease amount"
+                className="h-full aspect-square flex items-center justify-center rounded-xl bg-background/40 border border-border/40 text-muted-foreground hover:text-primary hover:border-primary/40 hover:bg-primary/5 active:scale-90 transition-all"
+              >
+                <Minus className="w-4 h-4" strokeWidth={2.5} />
+              </button>
+              <div className="flex-1 flex items-center justify-center gap-1">
+                <span className="text-2xl font-bold text-primary">₹</span>
+                <input
+                  ref={amountRef}
+                  type="number"
+                  inputMode="numeric"
+                  value={budget}
+                  onChange={e => setBudget(e.target.value.replace(/[^0-9]/g, ''))}
+                  placeholder="0"
+                  className="bg-transparent text-2xl font-bold text-foreground placeholder:text-muted-foreground/40 outline-none w-full text-center font-mono tracking-tight [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => adjustBudget(STEP)}
+                aria-label="Increase amount"
+                className="h-full aspect-square flex items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-[0_2px_12px_-2px_hsl(var(--primary)/0.5)] hover:brightness-110 active:scale-90 transition-all"
+              >
+                <Plus className="w-4 h-4" strokeWidth={2.8} />
+              </button>
+            </div>
+            {/* Quick chips */}
+            <div className="flex gap-1.5">
+              {QUICK_AMOUNTS.map(amt => {
+                const active = Number(budget) === amt;
+                return (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => setBudget(String(amt))}
+                    className={`flex-1 h-8 rounded-lg text-[11px] font-semibold transition-all active:scale-95 ${
+                      active
+                        ? 'bg-primary/15 text-primary border border-primary/40 shadow-[0_0_12px_-4px_hsl(var(--primary)/0.4)]'
+                        : 'bg-muted/20 text-muted-foreground border border-border/30 hover:bg-muted/40 hover:text-foreground'
+                    }`}
+                  >
+                    ₹{amt >= 1000 ? `${amt / 1000}k` : amt}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
