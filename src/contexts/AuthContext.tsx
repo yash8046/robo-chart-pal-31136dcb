@@ -66,6 +66,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         resetUserScopedState();
       }
 
+      // Init push notifications on sign-in (deferred to avoid auth deadlocks)
+      if (event === 'SIGNED_IN' && newUserId) {
+        setTimeout(() => {
+          import('@/lib/pushNotifications').then(m => m.initPushNotifications(newUserId)).catch(() => {});
+        }, 0);
+      }
+
       prevUserId = newUserId;
       setSession(session);
       setUser(session?.user ?? null);
