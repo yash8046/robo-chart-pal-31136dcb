@@ -72,7 +72,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       start_date: buildStartDate(),
     }, {
       onSuccess: () => {
-        toast.success('SIP created — first investment processed');
+        toast.success('SIP created successfully');
         onClose();
       },
     });
@@ -223,9 +223,6 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
                 })}
               </div>
             )}
-            <p className="text-[10px] text-muted-foreground/70 leading-relaxed">
-              First investment runs immediately. Next month onwards, auto-debits on day {sipDay} at 9:00 AM IST. Months with fewer days fall back to the last day.
-            </p>
           </div>
 
           {/* CTA */}
@@ -241,7 +238,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
                        disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:brightness-100
                        transition-all duration-150"
           >
-            {createSip.isPending ? 'Processing first investment…' : `Invest ₹${numericAmount.toLocaleString('en-IN')} now`}
+            {createSip.isPending ? 'Starting SIP…' : 'Start SIP'}
           </button>
         </div>
       </div>
