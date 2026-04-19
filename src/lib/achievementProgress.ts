@@ -10,6 +10,7 @@ export interface AchievementStats {
   totalProfit: number; // INR realized P&L
   usMarketTrades: number;
   cryptoTrades: number;
+  marketsTraded: number; // distinct markets traded (IN / US / Crypto), 0–3
   aiInsightUses: number;
   backtestUses: number;
   watchlistCount: number;
@@ -40,7 +41,7 @@ const RULES: Record<string, (s: AchievementStats) => ProgressInfo> = {
 
   // ─── Market
   us_first_trade:   s => mk(s.usMarketTrades, 1),
-  multi_market:     s => mk(Math.min(s.usMarketTrades > 0 ? 1 : 0, 1) + (s.totalTrades - s.usMarketTrades > 0 ? 1 : 0), 2),
+  multi_market:     s => mk(s.marketsTraded, 2),
   crypto_trader:    s => mk(s.cryptoTrades, 1),
 
   // ─── Learning

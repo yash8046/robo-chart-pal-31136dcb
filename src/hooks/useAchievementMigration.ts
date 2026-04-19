@@ -39,11 +39,36 @@ export function useAchievementMigration({
       ...cryptoTrades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
     ].sort((a, b) => a.timestamp - b.timestamp);
 
+    // Build a symbol → market map from the watchlist (covers active + previous entries).
+    // A symbol is "US" when its yahoo symbol has no Indian suffix and is not an index.
     const usSymbols = new Set(
       watchlist
         .filter(w => !w.yahooSymbol?.endsWith('.NS') && !w.yahooSymbol?.endsWith('.BO') && !w.yahooSymbol?.startsWith('^'))
         .map(w => w.symbol)
     );
+    const inSymbols = new Set(
+      watchlist
+        .filter(w => w.yahooSymbol?.endsWith('.NS') || w.yahooSymbol?.endsWith('.BO'))
+        .map(w => w.symbol)
+    );
+
+    // Heuristic fallback: if a trade's symbol isn't in the watchlist, infer market from the symbol shape.
+    // US tickers are typically 1–5 uppercase letters with no dot; Indian symbols often contain digits or are NSE-listed names.
+    const isUsSymbol = (sym: string) => {
+      if (usSymbols.has(sym)) return true;
+      if (inSymbols.has(sym)) return false;
+      return /^[A-Z]{1,5}$/.test(sym); // pure-letter ticker → likely US
+    };
+
+    const usMarketTradesCount = trades.filter(t => isUsSymbol(t.symbol)).length;
+    const inMarketTradesCount = trades.length - usMarketTradesCount;
+    const cryptoTradesCount = cryptoTrades.length;
+
+    // multi_market requires trades in at least 2 different markets (IN / US / Crypto).
+    const marketsTraded =
+      (inMarketTradesCount > 0 ? 1 : 0) +
+      (usMarketTradesCount > 0 ? 1 : 0) +
+      (cryptoTradesCount > 0 ? 1 : 0);
 
     const mastery = getOverallMastery();
     const learningProgress = getLearningProgress();
@@ -52,8 +77,9 @@ export function useAchievementMigration({
       totalTrades: combinedTrades.length,
       winningStreak: computeMaxWinStreak(combinedTrades),
       totalProfit: combinedTrades.reduce((sum, trade) => sum + (trade.pnl || 0), 0),
-      usMarketTrades: trades.filter(t => usSymbols.has(t.symbol)).length,
-      cryptoTrades: cryptoTrades.length,
+      usMarketTrades: usMarketTradesCount,
+      cryptoTrades: cryptoTradesCount,
+      marketsTraded,
       aiInsightUses: Number(localStorage.getItem('ai_insight_uses') || 0),
       backtestUses: Number(localStorage.getItem('backtest_uses') || 0),
       watchlistCount: watchlist.length,
