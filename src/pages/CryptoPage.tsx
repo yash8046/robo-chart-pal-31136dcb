@@ -181,11 +181,6 @@ export default function CryptoPage() {
               </div>
             </div>
 
-            {/* All-Time Favorites quick access */}
-            <div className="mb-2.5">
-              <CryptoFavoritesStrip onSelect={goToDetail} />
-            </div>
-
             {/* Glass search */}
             <div className="relative">
               <div className={`flex items-center gap-2.5 glass-surface rounded-2xl px-4 py-3 transition-all ${
@@ -273,7 +268,10 @@ export default function CryptoPage() {
         <div className="flex-1 overflow-y-auto scrollbar-thin pb-36">
           <div className="px-4 pt-4 space-y-5">
             {activeTab === 'explore' && (
-              <CryptoTopMovers onSelect={goToDetail} />
+              <>
+                <CryptoFavoritesStrip onSelect={goToDetail} />
+                <CryptoTopMovers onSelect={goToDetail} />
+              </>
             )}
             {activeTab === 'watchlist' && (
               <CryptoWatchlist onSelect={goToDetail} />
@@ -299,7 +297,6 @@ export default function CryptoPage() {
       <TopBar />
       <div className="flex-1 flex flex-col gap-3 p-3 overflow-hidden">
         <CryptoSummary />
-        <CryptoFavoritesStrip onSelect={goToDetail} />
         <div className="flex items-center gap-1.5">
           {TABS.map(tab => {
             const isActive = activeTab === tab.key;
@@ -320,9 +317,12 @@ export default function CryptoPage() {
           })}
         </div>
         <div className="flex-1 flex gap-3 min-h-0 overflow-hidden">
-          <div className="flex-1 overflow-y-auto scrollbar-thin">
+          <div className="flex-1 overflow-y-auto scrollbar-thin space-y-5">
             {activeTab === 'explore' && (
-              <CryptoTopMovers onSelect={goToDetail} />
+              <>
+                <CryptoFavoritesStrip onSelect={goToDetail} />
+                <CryptoTopMovers onSelect={goToDetail} />
+              </>
             )}
             {activeTab === 'watchlist' && (
               <CryptoWatchlist onSelect={goToDetail} />

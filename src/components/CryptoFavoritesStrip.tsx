@@ -1,27 +1,25 @@
 import { useEffect, useState, useRef } from 'react';
 import { Sparkles } from 'lucide-react';
 import { fetchAllTickers } from '@/lib/binanceApi';
-import { formatINR } from '@/lib/exchangeRate';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import CryptoLogo from './CryptoLogo';
 
 const FAVORITES = [
-  { symbol: 'BTCUSDT', label: 'BTC', baseAsset: 'BTC' },
-  { symbol: 'ETHUSDT', label: 'ETH', baseAsset: 'ETH' },
-  { symbol: 'SOLUSDT', label: 'SOL', baseAsset: 'SOL' },
-  { symbol: 'LINKUSDT', label: 'LINK', baseAsset: 'LINK' },
+  { symbol: 'BTCUSDT', baseAsset: 'BTC' },
+  { symbol: 'ETHUSDT', baseAsset: 'ETH' },
+  { symbol: 'SOLUSDT', baseAsset: 'SOL' },
+  { symbol: 'LINKUSDT', baseAsset: 'LINK' },
 ];
 
 interface FavTicker {
   symbol: string;
-  label: string;
   baseAsset: string;
   price: number;
   changePercent: number;
 }
 
 export default function CryptoFavoritesStrip({ onSelect }: { onSelect: (symbol: string) => void }) {
-  const { usdToInr } = useCryptoStore();
+  const { setSelectedPair, usdToInr } = useCryptoStore();
   const [tickers, setTickers] = useState<Map<string, FavTicker>>(new Map());
   const mountedRef = useRef(true);
 
@@ -37,7 +35,8 @@ export default function CryptoFavoritesStrip({ onSelect }: { onSelect: (symbol: 
           const data = map.get(f.symbol.toUpperCase());
           if (data) {
             next.set(f.symbol, {
-              ...f,
+              symbol: f.symbol,
+              baseAsset: f.baseAsset,
               price: parseFloat(data.lastPrice) * usdToInr,
               changePercent: parseFloat(data.priceChangePercent),
             });
@@ -53,51 +52,58 @@ export default function CryptoFavoritesStrip({ onSelect }: { onSelect: (symbol: 
     return () => { mountedRef.current = false; clearInterval(interval); };
   }, [usdToInr]);
 
+  const handleClick = (sym: string) => {
+    setSelectedPair(sym);
+    onSelect(sym);
+  };
+
   return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-1.5 px-1">
-        <Sparkles className="w-3 h-3 text-warning" />
-        <div className="flex items-baseline gap-1.5">
-          <span className="text-[12px] font-bold text-foreground tracking-tight">All-Time Favorites</span>
-          <span className="text-[9px] text-muted-foreground/50">Most trusted & widely used</span>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between px-1">
+        <div>
+          <div className="flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-warning" />
+            <p className="text-[13px] font-semibold text-foreground/85">All-Time Favorites</p>
+          </div>
+          <p className="text-[10px] font-mono text-muted-foreground/40 mt-0.5">Most trusted & widely used</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-1.5">
+      <div className="grid grid-cols-2 gap-3">
         {FAVORITES.map(f => {
           const t = tickers.get(f.symbol);
           const positive = (t?.changePercent ?? 0) >= 0;
           return (
             <button
               key={f.symbol}
-              onClick={() => onSelect(f.symbol)}
-              className="relative flex flex-col items-center gap-1 p-2 rounded-2xl active:scale-95 transition-transform"
-              style={{
-                background: 'linear-gradient(135deg, hsl(0 0% 100% / 0.04) 0%, hsl(0 0% 100% / 0.02) 100%)',
-                border: '1px solid hsl(0 0% 100% / 0.06)',
-                backdropFilter: 'blur(20px)',
-                WebkitBackdropFilter: 'blur(20px)',
-              }}
+              onClick={() => handleClick(f.symbol)}
+              className={`rounded-3xl p-4 min-h-[110px] text-left active:scale-95 transition-all duration-150 glass-surface ${
+                positive
+                  ? 'hover:shadow-[0_0_12px_hsl(142_71%_45%/0.08)]'
+                  : 'hover:shadow-[0_0_12px_hsl(0_72%_51%/0.08)]'
+              }`}
             >
-              <CryptoLogo baseAsset={f.baseAsset} />
-              <span className="font-mono text-[11px] font-bold text-foreground tracking-tight">{f.label}</span>
+              <div className="flex items-center gap-2">
+                <CryptoLogo baseAsset={f.baseAsset} size={26} />
+                <div className="min-w-0">
+                  <div className="font-mono text-[12px] font-bold text-foreground/90 truncate">{f.baseAsset}</div>
+                  <div className="text-[10px] text-muted-foreground/50 truncate">USDT</div>
+                </div>
+              </div>
               {t ? (
                 <>
-                  <span className="font-mono text-[9px] font-semibold text-foreground/70 truncate w-full text-center">
-                    {formatINR(t.price)}
-                  </span>
-                  <span
-                    className="font-mono text-[9px] font-bold leading-none px-1 py-0.5 rounded"
-                    style={{
-                      color: positive ? 'hsl(var(--gain))' : 'hsl(var(--loss))',
-                      background: positive ? 'hsl(var(--gain) / 0.1)' : 'hsl(var(--loss) / 0.1)',
-                    }}
-                  >
+                  <div className="font-mono text-[16px] font-bold text-foreground mt-2">
+                    ₹{t.price.toLocaleString('en-IN', { maximumFractionDigits: 1 })}
+                  </div>
+                  <div className={`font-mono text-[12px] font-semibold mt-1 ${positive ? 'text-gain' : 'text-loss'}`}>
                     {positive ? '+' : ''}{t.changePercent.toFixed(2)}%
-                  </span>
+                  </div>
                 </>
               ) : (
-                <span className="font-mono text-[9px] text-muted-foreground/40">…</span>
+                <>
+                  <div className="font-mono text-[16px] font-bold text-muted-foreground/30 mt-2">…</div>
+                  <div className="font-mono text-[12px] text-muted-foreground/30 mt-1">—</div>
+                </>
               )}
             </button>
           );
