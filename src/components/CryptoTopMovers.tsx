@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { fetchAllTickers } from '@/lib/binanceApi';
 import { TrendingUp, TrendingDown } from 'lucide-react';
+import CryptoLogo from './CryptoLogo';
 
 interface TickerInfo {
   symbol: string;
@@ -75,8 +76,13 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
           : 'hover:shadow-[0_0_12px_hsl(0_72%_51%/0.08)]'
       }`}
     >
-      <div className="font-mono text-[12px] font-bold text-foreground/90 truncate">{t.label}</div>
-      <div className="text-[10px] text-muted-foreground/50 truncate mt-1">USDT</div>
+      <div className="flex items-center gap-2">
+        <CryptoLogo baseAsset={t.label} size={26} />
+        <div className="min-w-0">
+          <div className="font-mono text-[12px] font-bold text-foreground/90 truncate">{t.label}</div>
+          <div className="text-[10px] text-muted-foreground/50 truncate">USDT</div>
+        </div>
+      </div>
       <div className="font-mono text-[16px] font-bold text-foreground mt-2">
         ₹{t.price.toLocaleString('en-IN', { maximumFractionDigits: 1 })}
       </div>

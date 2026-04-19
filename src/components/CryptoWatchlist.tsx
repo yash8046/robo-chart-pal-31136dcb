@@ -4,6 +4,7 @@ import { motion, useMotionValue, useTransform, AnimatePresence } from 'framer-mo
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { fetchAllTickers } from '@/lib/binanceApi';
 import { formatINR } from '@/lib/exchangeRate';
+import CryptoLogo from './CryptoLogo';
 
 interface PairTicker {
   symbol: string;
@@ -27,19 +28,7 @@ function saveFavorites(list: string[]) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch {}
 }
 
-function CryptoLogo({ baseAsset }: { baseAsset: string }) {
-  const colors = ['from-primary/30', 'from-warning/30', 'from-purple-500/30', 'from-emerald-500/30', 'from-pink-500/30', 'from-cyan-500/30'];
-  const c = colors[baseAsset.charCodeAt(0) % colors.length];
-  return (
-    <div
-      className={`flex items-center justify-center w-9 h-9 rounded-full bg-gradient-to-br ${c} to-card/40 border border-white/10 flex-shrink-0`}
-    >
-      <span className="text-[10px] font-bold tracking-tight text-foreground/85">
-        {baseAsset.slice(0, 3)}
-      </span>
-    </div>
-  );
-}
+// CryptoLogo is imported from './CryptoLogo' (real CDN images + initials fallback)
 
 function CryptoCard({ ticker, onSelect, onRemove }: { ticker: PairTicker; onSelect: () => void; onRemove: () => void }) {
   const x = useMotionValue(0);
