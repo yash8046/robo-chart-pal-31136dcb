@@ -100,10 +100,11 @@ Deno.serve(async (req) => {
     });
     const result = await resp.json();
     if (!resp.ok) {
-      console.error("Resend execution email error:", result);
-      return new Response(JSON.stringify({ error: result.message || "Failed" }), {
-        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      console.warn("[send-sip-execution] Resend rejected (soft-fail):", result?.message || result);
+      return new Response(
+        JSON.stringify({ success: false, skipped: true, reason: result?.message || "Resend rejected" }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
     return new Response(JSON.stringify({ success: true, id: result.id }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
