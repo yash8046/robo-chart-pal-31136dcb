@@ -460,7 +460,7 @@ export default function BacktestPage() {
   const slTypeOptions: AppSelectOption[] = useMemo(() => [{ value: 'percentage', label: '% Based' }, { value: 'atr', label: 'ATR ×' }], []);
   const tpTypeOptions: AppSelectOption[] = useMemo(() => [{ value: 'percentage', label: '% Based' }, { value: 'rr_ratio', label: 'R:R Ratio' }], []);
   const cryptoIntervalOptions: AppSelectOption[] = useMemo(() => [{ value: '1m', label: '1m' }, { value: '5m', label: '5m' }, { value: '15m', label: '15m' }, { value: '1h', label: '1H' }, { value: '4h', label: '4H' }, { value: '1d', label: '1D' }], []);
-  const stockIntervalOptions: AppSelectOption[] = useMemo(() => [{ value: '1h', label: '1H' }, { value: '4h', label: '4H' }, { value: '1d', label: '1D' }, { value: '1w', label: '1W' }], []);
+  const stockIntervalOptions: AppSelectOption[] = useMemo(() => [{ value: '1m', label: '1m' }, { value: '5m', label: '5m' }, { value: '15m', label: '15m' }, { value: '1h', label: '1H' }, { value: '4h', label: '4H' }, { value: '1d', label: '1D' }, { value: '1w', label: '1W' }], []);
 
   useEffect(() => {
     if (mode === 'preset' && assetType !== 'stock') return;
@@ -511,7 +511,8 @@ export default function BacktestPage() {
         const raw = await fetchKlines(presetSymbol, presetInterval, 1000);
         allCandles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
-        const tf = presetInterval === '1h' ? '1H' : presetInterval === '4h' ? '4H' : presetInterval === '1d' ? '1D' : presetInterval === '1w' ? '1W' : '1D';
+        const tfMap: Record<string, string> = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '1H', '4h': '4H', '1d': '1D', '1w': '1W' };
+        const tf = tfMap[presetInterval] || '1D';
         const selectedStock = stockOptions.find(stock => stock.symbol === presetSymbol);
         const yahooSymbol = selectedStock?.yahoo_symbol || presetSymbol;
         const data = await fetchYahooFinanceData(yahooSymbol, tf, true, undefined, true, true);
@@ -574,7 +575,8 @@ export default function BacktestPage() {
         const raw = await fetchKlines(customSymbol, customInterval, 1000);
         allCandles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
-        const tf = customInterval === '1h' ? '1H' : customInterval === '4h' ? '4H' : customInterval === '1d' ? '1D' : customInterval === '1w' ? '1W' : '1D';
+        const tfMap: Record<string, string> = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '1H', '4h': '4H', '1d': '1D', '1w': '1W' };
+        const tf = tfMap[customInterval] || '1D';
         const selectedStock = stockOptions.find(stock => stock.symbol === customSymbol);
         const yahooSymbol = selectedStock?.yahoo_symbol || customSymbol;
         const data = await fetchYahooFinanceData(yahooSymbol, tf, true, undefined, true, true);
