@@ -40,7 +40,13 @@ export default function ProfilePage() {
 
   // ─── Compute live progress stats for achievements ───
   const stats: AchievementStats = useMemo(() => {
-    const totalProfit = trades.reduce((sum, t) => sum + (t.pnl || 0), 0);
+    // Combine stock + crypto trades for trader achievements
+    const combinedTrades = [
+      ...trades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
+      ...cryptoTrades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
+    ].sort((a, b) => a.timestamp - b.timestamp);
+
+    const totalProfit = combinedTrades.reduce((sum, t) => sum + (t.pnl || 0), 0);
     // US trades: any trade whose symbol matches a US watchlist entry
     const usSymbols = new Set(
       watchlist.filter(w => !w.yahooSymbol?.endsWith('.NS') && !w.yahooSymbol?.endsWith('.BO') && !w.yahooSymbol?.startsWith('^')).map(w => w.symbol)
@@ -50,8 +56,8 @@ export default function ProfilePage() {
     const learningTermsMastered = mastery.filter(m => m.mastered).length;
     const learnRaw = getLearningProgress();
     return {
-      totalTrades: trades.length,
-      winningStreak: computeWinStreak(trades),
+      totalTrades: combinedTrades.length,
+      winningStreak: computeWinStreak(combinedTrades),
       totalProfit,
       usMarketTrades,
       cryptoTrades: cryptoTrades.length,
