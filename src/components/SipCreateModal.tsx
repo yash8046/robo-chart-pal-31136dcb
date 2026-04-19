@@ -51,13 +51,15 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   const isValid = defaultSymbol.trim().length > 0 && numericAmount > 0;
 
   // start_date stored as today (so first execution = now); sipDay drives next month.
-  // We embed the chosen day by using a date in the current month with that day (clamped).
+  // Build YYYY-MM-DD directly in LOCAL time to avoid UTC shifting (IST → previous day).
   const buildStartDate = (): string => {
     const now = new Date();
     const lastDayThisMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     const day = Math.min(sipDay, lastDayThisMonth);
-    const d = new Date(now.getFullYear(), now.getMonth(), day);
-    return d.toISOString().split('T')[0];
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(day).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
   };
 
   const handleSubmit = () => {
