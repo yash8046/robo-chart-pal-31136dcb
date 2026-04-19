@@ -17,11 +17,13 @@ export default function SwipeToClose({ onClose, children, actionLabel = 'Sell' }
   const startX = useRef(0);
   const startOffset = useRef(0);
   const moved = useRef(false);
+  const crossedThreshold = useRef(false);
 
   const begin = (x: number) => {
     startX.current = x;
     startOffset.current = offset;
     moved.current = false;
+    crossedThreshold.current = -offset >= TRIGGER_THRESHOLD;
     setDragging(true);
   };
 
@@ -31,6 +33,12 @@ export default function SwipeToClose({ onClose, children, actionLabel = 'Sell' }
     if (next > 0) next = 0;
     if (next < -ACTION_WIDTH * 1.4) next = -ACTION_WIDTH * 1.4;
     if (Math.abs(delta) > 6) moved.current = true;
+    // Edge-trigger haptic when crossing threshold (in either direction)
+    const nowCrossed = -next >= TRIGGER_THRESHOLD;
+    if (nowCrossed !== crossedThreshold.current) {
+      crossedThreshold.current = nowCrossed;
+      if (nowCrossed) haptics.light();
+    }
     setOffset(next);
   };
 
@@ -57,6 +65,7 @@ export default function SwipeToClose({ onClose, children, actionLabel = 'Sell' }
   };
 
   const handleAction = () => {
+    haptics.heavy();
     onClose();
     setOffset(0);
   };
