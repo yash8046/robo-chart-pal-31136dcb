@@ -14,26 +14,56 @@ import MobileBottomNav from "./components/MobileBottomNav";
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
 import { setupDeepLinkListener } from "@/lib/capacitorAuth";
 
-// Lazy-load route components to reduce initial JS bundle
-const Index = lazy(() => import("./pages/Index.tsx"));
-const Portfolio = lazy(() => import("./pages/Portfolio.tsx"));
-const CryptoPage = lazy(() => import("./pages/CryptoPage.tsx"));
-const ChartsPage = lazy(() => import("./pages/ChartsPage.tsx"));
-const BacktestPage = lazy(() => import("./pages/BacktestPage.tsx"));
-const DisclaimerPage = lazy(() => import("./pages/DisclaimerPage.tsx"));
-const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy.tsx"));
-const TermsOfService = lazy(() => import("./pages/TermsOfService.tsx"));
+/**
+ * Wraps dynamic import() to recover from stale chunk hashes after a redeploy.
+ * If the import fails (chunk no longer exists on the server), force a one-time
+ * hard reload to fetch the fresh index.html with the new asset hashes.
+ */
+const lazyWithRetry = <T extends React.ComponentType<any>>(
+  factory: () => Promise<{ default: T }>
+) =>
+  lazy(async () => {
+    try {
+      return await factory();
+    } catch (err: any) {
+      const msg = String(err?.message || err);
+      const isChunkError =
+        msg.includes("Failed to fetch dynamically imported module") ||
+        msg.includes("Importing a module script failed") ||
+        msg.includes("error loading dynamically imported module");
+      if (isChunkError && typeof window !== "undefined") {
+        const KEY = "__chunk_reloaded__";
+        if (!sessionStorage.getItem(KEY)) {
+          sessionStorage.setItem(KEY, "1");
+          window.location.reload();
+          // Return a never-resolving promise while reload happens
+          return new Promise(() => {}) as any;
+        }
+      }
+      throw err;
+    }
+  });
 
-const SipPage = lazy(() => import("./pages/SipPage.tsx"));
-const StockDetailPage = lazy(() => import("./pages/StockDetailPage.tsx"));
-const CryptoDetailPage = lazy(() => import("./pages/CryptoDetailPage.tsx"));
-const CreditsPage = lazy(() => import("./pages/CreditsPage.tsx"));
-const PricingPage = lazy(() => import("./pages/PricingPage.tsx"));
-const ProfilePage = lazy(() => import("./pages/ProfilePage.tsx"));
-const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage.tsx"));
-const AuthCallbackPage = lazy(() => import("./pages/AuthCallbackPage.tsx"));
-const NativeAuthRelay = lazy(() => import("./pages/NativeAuthRelay.tsx"));
-const NotFound = lazy(() => import("./pages/NotFound.tsx"));
+// Lazy-load route components to reduce initial JS bundle
+const Index = lazyWithRetry(() => import("./pages/Index.tsx"));
+const Portfolio = lazyWithRetry(() => import("./pages/Portfolio.tsx"));
+const CryptoPage = lazyWithRetry(() => import("./pages/CryptoPage.tsx"));
+const ChartsPage = lazyWithRetry(() => import("./pages/ChartsPage.tsx"));
+const BacktestPage = lazyWithRetry(() => import("./pages/BacktestPage.tsx"));
+const DisclaimerPage = lazyWithRetry(() => import("./pages/DisclaimerPage.tsx"));
+const PrivacyPolicy = lazyWithRetry(() => import("./pages/PrivacyPolicy.tsx"));
+const TermsOfService = lazyWithRetry(() => import("./pages/TermsOfService.tsx"));
+
+const SipPage = lazyWithRetry(() => import("./pages/SipPage.tsx"));
+const StockDetailPage = lazyWithRetry(() => import("./pages/StockDetailPage.tsx"));
+const CryptoDetailPage = lazyWithRetry(() => import("./pages/CryptoDetailPage.tsx"));
+const CreditsPage = lazyWithRetry(() => import("./pages/CreditsPage.tsx"));
+const PricingPage = lazyWithRetry(() => import("./pages/PricingPage.tsx"));
+const ProfilePage = lazyWithRetry(() => import("./pages/ProfilePage.tsx"));
+const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
+const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
+const NativeAuthRelay = lazyWithRetry(() => import("./pages/NativeAuthRelay.tsx"));
+const NotFound = lazyWithRetry(() => import("./pages/NotFound.tsx"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
