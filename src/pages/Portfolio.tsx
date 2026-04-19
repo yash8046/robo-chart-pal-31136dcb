@@ -289,31 +289,85 @@ export default function Portfolio() {
           <div className="px-4 pb-5 space-y-3">
             {sipPlans && sipPlans.filter(p => p.status === 'active').length > 0 ? (
               <>
-                <div className="flex items-center justify-between mb-2 px-1">
+                {/* SIP totals + value/profit toggle */}
+                <div className="rounded-2xl bg-card/50 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground/50 font-semibold">SIP Portfolio</p>
+                      <p className="font-mono text-xl font-bold text-foreground mt-0.5">{formatCompact(sipTotals.currentValue)}</p>
+                      <p className={`text-[11px] font-mono font-semibold mt-0.5 ${sipTotals.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                        {sipTotals.pnl >= 0 ? '+' : ''}{formatCompact(sipTotals.pnl)}
+                        {sipTotals.invested > 0 && (
+                          <span className="ml-1 opacity-70">
+                            ({sipTotals.pnl >= 0 ? '+' : ''}{((sipTotals.pnl / sipTotals.invested) * 100).toFixed(2)}%)
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <Link to="/sip" className="text-[10px] text-primary/80 font-medium px-2 py-1 rounded-lg bg-primary/10">Manage</Link>
+                  </div>
+                  <div className="flex gap-1 bg-background/40 rounded-lg p-0.5">
+                    <button
+                      onClick={() => setSipView('value')}
+                      className={`flex-1 py-1.5 rounded-md text-[10px] font-semibold transition-all ${
+                        sipView === 'value' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground/60'
+                      }`}
+                    >
+                      Units & Value
+                    </button>
+                    <button
+                      onClick={() => setSipView('profit')}
+                      className={`flex-1 py-1.5 rounded-md text-[10px] font-semibold transition-all ${
+                        sipView === 'profit' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground/60'
+                      }`}
+                    >
+                      Profit / Loss
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between mb-1 px-1 pt-1">
                   <div className="flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-primary/60" />
                     <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Active SIPs</span>
                   </div>
-                  <Link to="/sip" className="text-[10px] text-primary/70 font-medium">Manage →</Link>
                 </div>
                 <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/30">
                   {sipPlans.filter(p => p.status === 'active').map(plan => {
-                    const holding = sipHoldings?.find(h => h.symbol === plan.symbol);
+                    const holding = sipHoldings.find(h => h.symbol === plan.symbol);
+                    const hasUnits = holding && holding.total_qty > 0;
                     return (
                       <div key={plan.id} className="flex items-center justify-between px-4 py-3.5">
                         <div className="min-w-0 flex-1">
                           <p className="font-mono text-[13px] font-semibold text-foreground/90">{plan.symbol}</p>
                           <p className="text-[10px] text-muted-foreground/40 mt-0.5">
-                            ₹{plan.monthly_budget.toLocaleString('en-IN')}/mo · {plan.sip_type}
+                            ₹{plan.monthly_budget.toLocaleString('en-IN')}/mo
+                            {hasUnits && ` · ${holding!.total_qty.toFixed(4)} units`}
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className="font-mono text-[13px] font-bold text-foreground">
-                            {holding ? formatCompact(holding.total_invested) : '₹0'}
-                          </p>
-                          <p className="text-[10px] text-muted-foreground/40 font-mono">
-                            {holding ? `${holding.total_qty.toFixed(2)} units` : 'No buys yet'}
-                          </p>
+                          {!hasUnits ? (
+                            <>
+                              <p className="font-mono text-[13px] font-bold text-muted-foreground/60">₹0</p>
+                              <p className="text-[10px] text-muted-foreground/40 font-mono">No buys yet</p>
+                            </>
+                          ) : sipView === 'value' ? (
+                            <>
+                              <p className="font-mono text-[13px] font-bold text-foreground">{formatCompact(holding!.currentValue)}</p>
+                              <p className="text-[10px] text-muted-foreground/40 font-mono">
+                                Invested {formatCompact(holding!.total_invested)}
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <p className={`font-mono text-[13px] font-bold ${holding!.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                                {holding!.pnl >= 0 ? '+' : ''}{formatCompact(holding!.pnl)}
+                              </p>
+                              <p className={`text-[10px] font-mono ${holding!.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
+                                {holding!.pnlPct >= 0 ? '+' : ''}{holding!.pnlPct.toFixed(2)}%
+                              </p>
+                            </>
+                          )}
                         </div>
                       </div>
                     );
