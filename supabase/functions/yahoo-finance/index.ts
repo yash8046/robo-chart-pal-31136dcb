@@ -34,6 +34,9 @@ serve(async (req) => {
       'AEGISCHEM': 'AEGISLOG.NS',
       'MOTHERSUMI.NS': 'MOTHERSON.NS',
       'MOTHERSUMI': 'MOTHERSON.NS',
+      // US ticker changes / delistings
+      'SQ': 'XYZ',          // Block, Inc. renamed SQ → XYZ in 2025
+      'FB': 'META',         // Meta rename (legacy)
     };
 
     const rawYahooSymbol = symbolIsYahoo
