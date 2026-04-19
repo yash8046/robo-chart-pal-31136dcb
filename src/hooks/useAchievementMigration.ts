@@ -1,73 +1,110 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
-import { useGamificationContext } from '@/contexts/GamificationContext';
+import { ACHIEVEMENTS } from '@/lib/gamificationEngine';
+import { getAchievementProgress, type AchievementStats } from '@/lib/achievementProgress';
+import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
+
+interface AchievementMigrationArgs {
+  loading: boolean;
+  unlockedAchievements: string[];
+  unlockAchievement: (id: string) => Promise<void>;
+  streak: {
+    currentStreak: number;
+    longestStreak: number;
+  };
+}
 
 /**
  * Scans historical trade data and unlocks any achievements the user
  * has already earned but weren't tracked (pre-gamification users).
  * Runs once per session on login. Considers BOTH stock + crypto trades.
  */
-export function useAchievementMigration() {
+export function useAchievementMigration({
+  loading,
+  unlockedAchievements,
+  unlockAchievement,
+  streak,
+}: AchievementMigrationArgs) {
   const { user } = useAuth();
-  const { trades, positions } = useTradingStore();
+  const { trades, watchlist } = useTradingStore();
   const { trades: cryptoTrades } = useCryptoStore();
-  const { unlockedAchievements, unlockAchievement, streak } = useGamificationContext();
-  const ranRef = useRef(false);
+  const syncingRef = useRef(false);
+  const lastAttemptRef = useRef('');
 
-  useEffect(() => {
-    if (!user || ranRef.current) return;
-    if (trades.length === 0 && cryptoTrades.length === 0) return;
-    ranRef.current = true;
-
-    // Combined trades (stocks + crypto), sorted chronologically for win-streak math
-    const combined = [
+  const stats: AchievementStats = useMemo(() => {
+    const combinedTrades = [
       ...trades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
       ...cryptoTrades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
     ].sort((a, b) => a.timestamp - b.timestamp);
 
-    const totalTrades = combined.length;
-    const realizedPnl = combined.reduce((s, t) => s + (t.pnl || 0), 0);
-    const unrealizedPnl = positions.reduce((s, p) => s + (p.currentPrice - p.entryPrice) * p.quantity, 0);
-    const totalPnl = realizedPnl + unrealizedPnl;
+    const usSymbols = new Set(
+      watchlist
+        .filter(w => !w.yahooSymbol?.endsWith('.NS') && !w.yahooSymbol?.endsWith('.BO') && !w.yahooSymbol?.startsWith('^'))
+        .map(w => w.symbol)
+    );
 
-    const isIndian = (s: string) => s.endsWith('.NS') || s.endsWith('.BO');
-    const hasUS = trades.some(t => !isIndian(t.symbol));
-    const hasIndian = trades.some(t => isIndian(t.symbol));
-    const hasCrypto = cryptoTrades.length > 0;
+    const mastery = getOverallMastery();
+    const learningProgress = getLearningProgress();
 
-    // Compute win streak across all trades (chronological)
-    let maxStreak = 0, currentStreak = 0;
-    for (const t of combined) {
-      if ((t.pnl || 0) > 0) { currentStreak++; maxStreak = Math.max(maxStreak, currentStreak); }
-      else { currentStreak = 0; }
-    }
+    return {
+      totalTrades: combinedTrades.length,
+      winningStreak: computeMaxWinStreak(combinedTrades),
+      totalProfit: combinedTrades.reduce((sum, trade) => sum + (trade.pnl || 0), 0),
+      usMarketTrades: trades.filter(t => usSymbols.has(t.symbol)).length,
+      cryptoTrades: cryptoTrades.length,
+      aiInsightUses: Number(localStorage.getItem('ai_insight_uses') || 0),
+      backtestUses: Number(localStorage.getItem('backtest_uses') || 0),
+      watchlistCount: watchlist.length,
+      loginStreak: streak.longestStreak,
+      learningTermsMastered: mastery.filter(item => item.mastered).length,
+      rsiTaps: learningProgress.rsi?.taps || 0,
+      emaTaps: learningProgress.ema?.taps || 0,
+    };
+  }, [trades, cryptoTrades, watchlist, streak.longestStreak]);
 
-    const checks: [string, boolean][] = [
-      ['first_trade', totalTrades >= 1],
-      ['trades_10', totalTrades >= 10],
-      ['trades_50', totalTrades >= 50],
-      ['trades_100', totalTrades >= 100],
-      ['profit_10k', totalPnl >= 10000],
-      ['profit_1l', totalPnl >= 100000],
-      ['profit_10l', totalPnl >= 1000000],
-      ['win_streak_3', maxStreak >= 3],
-      ['win_streak_5', maxStreak >= 5],
-      ['us_first_trade', hasUS],
-      ['multi_market', hasUS && hasIndian],
-      ['crypto_trader', hasCrypto],
-      // Streak achievements
-      ['streak_7', streak.longestStreak >= 7],
-      ['streak_14', streak.longestStreak >= 14],
-    ];
+  useEffect(() => {
+    if (!user || loading || syncingRef.current) return;
+
+    const pendingIds = ACHIEVEMENTS
+      .filter(achievement => !unlockedAchievements.includes(achievement.id))
+      .filter(achievement => getAchievementProgress(achievement, stats, false).percent >= 100)
+      .map(achievement => achievement.id);
+
+    if (pendingIds.length === 0) return;
+
+    const attemptKey = `${user.id}:${pendingIds.join('|')}`;
+    if (lastAttemptRef.current === attemptKey) return;
+
+    lastAttemptRef.current = attemptKey;
+    syncingRef.current = true;
 
     (async () => {
-      for (const [id, earned] of checks) {
-        if (earned && !unlockedAchievements.includes(id)) {
+      try {
+        for (const id of pendingIds) {
           await unlockAchievement(id);
         }
+      } finally {
+        syncingRef.current = false;
       }
     })();
-  }, [user, trades, cryptoTrades, positions, unlockedAchievements, unlockAchievement, streak]);
+  }, [user, loading, stats, unlockedAchievements, unlockAchievement]);
+}
+
+function computeMaxWinStreak(trades: { pnl?: number | null }[]) {
+  let maxStreak = 0;
+  let currentStreak = 0;
+
+  for (const trade of trades) {
+    if (trade.pnl == null) continue;
+    if (trade.pnl > 0) {
+      currentStreak += 1;
+      maxStreak = Math.max(maxStreak, currentStreak);
+    } else {
+      currentStreak = 0;
+    }
+  }
+
+  return maxStreak;
 }
