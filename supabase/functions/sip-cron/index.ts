@@ -232,11 +232,8 @@ Deno.serve(async (req: Request) => {
 
     // ===== Mode A: Immediate execution of one plan (user-triggered) =====
     if (planId) {
-      const userClient = createClient(supabaseUrl, anonKey, {
-        global: { headers: { Authorization: authHeader } },
-      });
-      const { data: { user } } = await userClient.auth.getUser();
-      if (!user) {
+      const userId = isServiceRole ? undefined : (claims?.sub as string | undefined);
+      if (!isServiceRole && !userId) {
         return new Response(JSON.stringify({ error: "Unauthorized" }), {
           status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -245,19 +242,25 @@ Deno.serve(async (req: Request) => {
       const { data: plan, error: planErr } = await supabase
         .from("sip_plans").select("*").eq("id", planId).maybeSingle();
 
-      if (planErr || !plan) {
-        return new Response(JSON.stringify({ error: "Plan not found" }), {
+      if (planErr) {
+        console.error("Plan lookup error:", planErr);
+        return new Response(JSON.stringify({ error: "Plan lookup failed", detail: planErr.message }), {
+          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!plan) {
+        return new Response(JSON.stringify({ error: "Plan not found", planId }), {
           status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      if (plan.user_id !== user.id) {
+      if (!isServiceRole && plan.user_id !== userId) {
         return new Response(JSON.stringify({ error: "Forbidden" }), {
           status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
 
       const result = await processSip(supabase, plan);
-      return new Response(JSON.stringify({ result, planId }), {
+      return new Response(JSON.stringify({ planId, ...result }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
