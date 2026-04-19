@@ -127,14 +127,30 @@ export function useCreateSip() {
         toast.warning(`SIP created, first buy failed: ${execData.reason || 'Unknown error'}`);
       }
 
-      // Send "SIP created" confirmation email (non-blocking, best-effort).
-      supabase.functions.invoke('send-sip-confirmation', {
-        body: {
-          symbol: plan.symbol,
-          amount: plan.monthly_budget,
-          startDate: plan.start_date,
-        },
-      }).catch((e) => console.warn('SIP confirmation email failed:', e));
+      // Send "SIP created" confirmation email and surface the outcome to the user.
+      try {
+        const { data: emailData } = await supabase.functions.invoke('send-sip-confirmation', {
+          body: {
+            symbol: plan.symbol,
+            amount: plan.monthly_budget,
+            startDate: plan.start_date,
+          },
+        });
+        if (emailData?.skipped) {
+          toast.message('SIP created — email skipped', {
+            description: 'Email service is still being set up. Your SIP is active.',
+          });
+        } else {
+          toast.success('Confirmation email sent', {
+            description: 'Check your inbox for SIP details.',
+          });
+        }
+      } catch (e) {
+        console.warn('SIP confirmation email failed:', e);
+        toast.message('SIP created — email failed', {
+          description: 'We couldn’t send the confirmation email, but your SIP is active.',
+        });
+      }
 
       return { plan: data, execution: execData };
     },
