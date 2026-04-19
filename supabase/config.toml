@@ -13,3 +13,11 @@ project_id = "wfqgedgfwyfnqporblww"
     verify_jwt = false
   [functions.send-push]
     verify_jwt = true
+  [functions.sip-cron]
+    verify_jwt = false
+  [functions.send-sip-confirmation]
+    verify_jwt = false
+  [functions.send-sip-execution]
+    verify_jwt = false
+  [functions.send-sip-failure]
+    verify_jwt = false

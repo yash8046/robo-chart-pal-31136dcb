@@ -121,6 +121,10 @@ export function useCreateSip() {
       });
       if (execErr) {
         console.error('Immediate SIP execution failed:', execErr);
+        toast.error('SIP created, but first investment failed. Will retry next cycle.');
+      } else if (execData?.result === 'failed') {
+        console.warn('SIP first execution failed:', execData);
+        toast.warning(`SIP created, first buy failed: ${execData.reason || 'Unknown error'}`);
       }
       return { plan: data, execution: execData };
     },
