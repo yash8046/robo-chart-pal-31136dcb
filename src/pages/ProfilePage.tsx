@@ -10,6 +10,7 @@ import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
 import AchievementIcon from '@/components/AchievementIcon';
 import DailyMissionsCard from '@/components/DailyMissionsCard';
 import AvatarPicker from '@/components/AvatarPicker';
+import NotificationSettings from '@/components/NotificationSettings';
 import { useMemo, useState } from 'react';
 
 const CATEGORY_META: Record<AchievementCategory, { label: string; iconName: string }> = {
@@ -150,6 +151,9 @@ export default function ProfilePage() {
 
         {/* ─── Daily Missions ─── */}
         <DailyMissionsCard missions={missions} />
+
+        {/* ─── Notifications ─── */}
+        <div className="mt-4"><NotificationSettings /></div>
 
         {/* ─── Achievement Categories ─── */}
         <div className="px-4 space-y-5 mt-4">
