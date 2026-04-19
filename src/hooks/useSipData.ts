@@ -112,7 +112,6 @@ export function useCreateSip() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['sip-plans'] });
-      toast.success('SIP created successfully');
     },
     onError: (e: Error) => toast.error(e.message),
   });

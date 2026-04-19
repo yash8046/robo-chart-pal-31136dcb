@@ -52,11 +52,10 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       start_date: startDate,
     }, {
       onSuccess: async () => {
-        toast.success('SIP Created Successfully ✅');
+        toast.success('SIP created successfully');
+        // Fire-and-forget confirmation email — no second toast
         supabase.functions.invoke('send-sip-confirmation', {
           body: { symbol, amount: numericAmount, startDate },
-        }).then(({ error }) => {
-          if (!error) toast.success('Confirmation email sent');
         }).catch(() => {});
         onClose();
       },

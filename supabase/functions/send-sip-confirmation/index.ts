@@ -73,50 +73,26 @@ Deno.serve(async (req) => {
       year: "numeric",
     });
 
-    const html = `<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="UTF-8"><title>SIP Created</title></head>
-<body style="margin:0;padding:0;background:#f4f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6fa;padding:40px 16px;">
-    <tr><td align="center">
-      <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.06);">
-        <tr><td style="background:linear-gradient(135deg,#0891b2 0%,#06b6d4 100%);padding:36px 32px;text-align:center;">
-          <div style="color:#ffffff;font-size:13px;font-weight:600;letter-spacing:2px;text-transform:uppercase;opacity:0.9;">Algo Insight</div>
-          <h1 style="margin:12px 0 0;color:#ffffff;font-size:24px;font-weight:700;">SIP Created Successfully 🚀</h1>
-        </td></tr>
-        <tr><td style="padding:36px 32px 16px;">
-          <p style="margin:0 0 24px;color:#1a1f2e;font-size:16px;line-height:1.6;">Hi <strong>${userName}</strong>,</p>
-          <p style="margin:0 0 28px;color:#55606e;font-size:15px;line-height:1.6;">Your Systematic Investment Plan has been set up. Here are your details:</p>
-          <table width="100%" cellpadding="0" cellspacing="0" style="background:linear-gradient(135deg,#ecfeff 0%,#f0fdfa 100%);border:1px solid #a5f3fc;border-radius:16px;padding:24px;margin-bottom:24px;">
-            <tr><td>
-              <div style="color:#0e7490;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;">Investment</div>
-              <div style="color:#0c4a6e;font-size:32px;font-weight:800;letter-spacing:-0.5px;">${formattedAmount}<span style="font-size:14px;font-weight:500;color:#0e7490;"> /month</span></div>
-              <div style="height:1px;background:#a5f3fc;margin:18px 0;"></div>
-              <div style="color:#0e7490;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;">Asset</div>
-              <div style="color:#0c4a6e;font-size:22px;font-weight:700;">${symbol}</div>
-            </td></tr>
-          </table>
-          <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
-            <tr><td style="padding:12px 0;border-bottom:1px solid #eef0f4;">
-              <span style="color:#8a94a6;font-size:13px;">Start Date</span>
-              <span style="float:right;color:#1a1f2e;font-size:14px;font-weight:600;">${formattedDate}</span>
-            </td></tr>
-          </table>
-          <p style="margin:0 0 8px;color:#55606e;font-size:14px;line-height:1.6;">You can manage, pause, or stop this SIP anytime from your dashboard.</p>
-        </td></tr>
-        <tr><td style="padding:0 32px 36px;text-align:center;">
-          <p style="margin:24px 0 0;color:#9ca3af;font-size:11px;line-height:1.5;">This is a paper-trading simulation for educational purposes only.<br/>Not investment advice. SEBI/SEC compliant non-advisory tool.</p>
-        </td></tr>
+    const html = `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f6f7f9;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#1a1f2e;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;">
+    <tr><td style="padding:28px;">
+      <p style="margin:0 0 16px;font-size:14px;color:#6b7280;">Algo Insight</p>
+      <h1 style="margin:0 0 18px;font-size:20px;font-weight:600;">SIP created successfully</h1>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;">Hi ${userName},</p>
+      <p style="margin:0 0 22px;font-size:14px;line-height:1.6;">Your Systematic Investment Plan has been set up. Below are the details.</p>
+      <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:8px;margin-bottom:22px;">
+        <tr><td style="padding:14px 16px;border-bottom:1px solid #f1f3f5;font-size:13px;"><span style="color:#6b7280;">Asset</span><span style="float:right;font-weight:600;">${symbol}</span></td></tr>
+        <tr><td style="padding:14px 16px;border-bottom:1px solid #f1f3f5;font-size:13px;"><span style="color:#6b7280;">Monthly amount</span><span style="float:right;font-weight:600;">${formattedAmount}</span></td></tr>
+        <tr><td style="padding:14px 16px;border-bottom:1px solid #f1f3f5;font-size:13px;"><span style="color:#6b7280;">Frequency</span><span style="float:right;font-weight:600;">Monthly</span></td></tr>
+        <tr><td style="padding:14px 16px;font-size:13px;"><span style="color:#6b7280;">Start date</span><span style="float:right;font-weight:600;">${formattedDate}</span></td></tr>
       </table>
+      <p style="margin:0 0 8px;font-size:13px;color:#6b7280;line-height:1.6;">Auto-execution runs at 09:00 AM IST on the same day each month. You can pause or stop the SIP anytime from your dashboard.</p>
+      <p style="margin:24px 0 0;font-size:11px;color:#9ca3af;line-height:1.5;">Educational paper-trading simulation. Not investment advice.</p>
     </td></tr>
   </table>
-</body>
-</html>`;
+</body></html>`;
 
-    // IMPORTANT: replace `noreply@algoinsight.in` with the email on YOUR
-    // verified Resend domain (resend.com/domains). Until then, Resend will
-    // only deliver to the account owner's email.
-    const FROM_ADDRESS = Deno.env.get("RESEND_FROM_ADDRESS") || "Algo Insight <noreply@algoinsight.in>";
+    const FROM_ADDRESS = Deno.env.get("RESEND_FROM_ADDRESS") || "Algo Insight <onboarding@resend.dev>";
 
     const resp = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -127,7 +103,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         from: FROM_ADDRESS,
         to: [user.email],
-        subject: "Your SIP has been successfully created 🚀",
+        subject: "SIP created successfully",
         html,
       }),
     });
