@@ -35,8 +35,9 @@ export default function Portfolio() {
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [showAllTrades, setShowAllTrades] = useState(false);
   const [activeTab, setActiveTab] = useState<'positions' | 'sips'>('positions');
+  const [sipView, setSipView] = useState<'value' | 'profit'>('value');
   const { data: sipPlans } = useSipPlans();
-  const { data: sipHoldings } = useSipHoldings();
+  const { holdings: sipHoldings, totals: sipTotals } = useSipHoldingsLive();
 
   useEffect(() => {
     loadStockDB();
@@ -86,9 +87,12 @@ export default function Portfolio() {
   const cryptoPnl = cryptoCurrent - cryptoInvested;
 
   const realizedPnl = [...trades, ...cryptoTrades].reduce((s, t) => s + (t.pnl || 0), 0);
-  const totalPortfolio = balance + stockCurrent + cryptoBalance + cryptoCurrent;
+  // SIP holdings are tracked separately so they get included in total portfolio (Groww-style).
+  const sipCurrentValue = sipTotals.currentValue;
+  const sipPnl = sipTotals.pnl;
+  const totalPortfolio = balance + stockCurrent + cryptoBalance + cryptoCurrent + sipCurrentValue;
   const totalInitial = initialBalance + cryptoInitBal;
-  const totalPnl = stockPnl + cryptoPnl + realizedPnl;
+  const totalPnl = stockPnl + cryptoPnl + realizedPnl + sipPnl;
   const totalReturn = ((totalPortfolio - totalInitial) / totalInitial) * 100;
 
   const totalTrades = trades.length + cryptoTrades.length;
