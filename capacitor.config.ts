@@ -16,7 +16,7 @@ const config: CapacitorConfig = {
     // See instructions in the deep link setup section below
     SplashScreen: {
       launchShowDuration: 2000,
-      launchAutoHide: false, // we hide manually after React mounts
+       launchAutoHide: true,
       launchFadeOutDuration: 400,
       backgroundColor: "#0B0F1A",
       androidSplashResourceName: "splash",
