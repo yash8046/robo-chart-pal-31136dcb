@@ -15,8 +15,8 @@ const config: CapacitorConfig = {
     // IMPORTANT: You must also add the intent-filter to AndroidManifest.xml
     // See instructions in the deep link setup section below
     SplashScreen: {
-      launchShowDuration: 1500,
-      launchAutoHide: false, // we hide manually after fade-in completes
+      launchShowDuration: 2000,
+      launchAutoHide: false, // we hide manually after React mounts
       launchFadeOutDuration: 400,
       backgroundColor: "#0B0F1A",
       androidSplashResourceName: "splash",
@@ -24,6 +24,7 @@ const config: CapacitorConfig = {
       showSpinner: false,
       splashFullScreen: true,
       splashImmersive: true,
+      useDialog: false,
     },
   },
 };
