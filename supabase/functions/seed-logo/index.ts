@@ -214,13 +214,28 @@ Deno.serve(async (req) => {
       const fetched = await fetchAsBlob(c.url);
       if (!fetched) continue;
 
-      const path = `${sym}.${fetched.ext}`;
+      // AI upscale low-res raster logos to a crisp 512x512 PNG.
+      // Skip SVGs (already vector) and already-large images.
+      let finalBlob: Blob = fetched.blob;
+      let finalExt = fetched.ext;
+      let upscaled = false;
+      if (fetched.ext !== 'svg' && fetched.blob.size < UPSCALE_THRESHOLD_BYTES) {
+        const hi = await aiUpscale(fetched.blob);
+        if (hi) {
+          finalBlob = hi;
+          finalExt = 'png';
+          upscaled = true;
+          console.log(`Upscaled ${sym}: ${fetched.blob.size}B -> ${hi.size}B`);
+        }
+      }
+
+      const path = `${sym}.${finalExt}`;
       const { error: upErr } = await supabase.storage
         .from(BUCKET)
-        .upload(path, fetched.blob, {
+        .upload(path, finalBlob, {
           cacheControl: '31536000',
           upsert: true,
-          contentType: fetched.blob.type || `image/${fetched.ext}`,
+          contentType: finalBlob.type || `image/${finalExt}`,
         });
 
       if (upErr) {
@@ -234,7 +249,8 @@ Deno.serve(async (req) => {
           success: true,
           source: c.source,
           url: pub.publicUrl,
-          ext: fetched.ext,
+          ext: finalExt,
+          upscaled,
         } satisfies SeedResult),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
