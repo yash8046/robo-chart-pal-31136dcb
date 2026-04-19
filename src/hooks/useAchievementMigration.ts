@@ -21,11 +21,15 @@ interface AchievementMigrationArgs {
  * has already earned but weren't tracked (pre-gamification users).
  * Runs once per session on login. Considers BOTH stock + crypto trades.
  */
-export function useAchievementMigration() {
+export function useAchievementMigration({
+  loading,
+  unlockedAchievements,
+  unlockAchievement,
+  streak,
+}: AchievementMigrationArgs) {
   const { user } = useAuth();
   const { trades, watchlist } = useTradingStore();
   const { trades: cryptoTrades } = useCryptoStore();
-  const { loading, unlockedAchievements, unlockAchievement, streak }: AchievementMigrationArgs = arguments[0];
   const syncingRef = useRef(false);
   const lastAttemptRef = useRef('');
 
