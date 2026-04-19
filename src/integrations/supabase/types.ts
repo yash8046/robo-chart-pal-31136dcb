@@ -440,6 +440,7 @@ export type Database = {
           created_at: string
           id: string
           monthly_budget: number
+          next_run_at: string | null
           remaining_budget: number
           risk_level: string
           sip_type: string
@@ -455,6 +456,7 @@ export type Database = {
           created_at?: string
           id?: string
           monthly_budget?: number
+          next_run_at?: string | null
           remaining_budget?: number
           risk_level?: string
           sip_type?: string
@@ -470,6 +472,7 @@ export type Database = {
           created_at?: string
           id?: string
           monthly_budget?: number
+          next_run_at?: string | null
           remaining_budget?: number
           risk_level?: string
           sip_type?: string

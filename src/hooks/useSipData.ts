@@ -15,6 +15,7 @@ export interface SipPlan {
   status: string;
   remaining_budget: number;
   strategy: string | null;
+  next_run_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -102,16 +103,32 @@ export function useCreateSip() {
       strategy?: string;
     }) => {
       if (!user) throw new Error('Not authenticated');
+
+      // next_run_at = today at the moment of creation (immediate first execution)
+      const nextRunAt = new Date().toISOString();
+
       const { data, error } = await supabase.from('sip_plans').insert({
         ...plan,
         user_id: user.id,
         remaining_budget: plan.monthly_budget,
+        next_run_at: nextRunAt,
       }).select().single();
       if (error) throw error;
-      return data;
+
+      // Trigger immediate execution (deduct + buy + record). Awaited so UI reflects it.
+      const { data: execData, error: execErr } = await supabase.functions.invoke('sip-cron', {
+        body: { planId: data.id },
+      });
+      if (execErr) {
+        console.error('Immediate SIP execution failed:', execErr);
+      }
+      return { plan: data, execution: execData };
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['sip-plans'] });
+      qc.invalidateQueries({ queryKey: ['sip-transactions'] });
+      qc.invalidateQueries({ queryKey: ['sip-holdings'] });
+      qc.invalidateQueries({ queryKey: ['portfolio-balance'] });
     },
     onError: (e: Error) => toast.error(e.message),
   });

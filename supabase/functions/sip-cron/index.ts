@@ -7,6 +7,7 @@ const corsHeaders = {
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 
 function parseJwtClaims(token: string): Record<string, unknown> | null {
   try {
@@ -42,11 +43,134 @@ async function fetchLivePrice(symbol: string, assetType: string): Promise<number
   return 0;
 }
 
-/** Compute the next execution date one calendar month after `from`, preserving day. */
-function nextMonthDate(from: Date): string {
-  const d = new Date(from);
-  d.setMonth(d.getMonth() + 1);
-  return d.toISOString().split("T")[0];
+/**
+ * Compute next run = same `sipDay` next month at 09:00 IST.
+ * If next month doesn't have that day (e.g. Feb 31), fall back to last day of that month.
+ * `from` is the timestamp we're computing FROM (typically the just-completed run time).
+ */
+function computeNextRunAt(from: Date, sipDay: number): string {
+  // Work in IST (UTC+5:30). We want 09:00 IST = 03:30 UTC.
+  const istNow = new Date(from.getTime() + 5.5 * 3600 * 1000);
+  const year = istNow.getUTCFullYear();
+  const month = istNow.getUTCMonth() + 1; // next month (0-indexed +1)
+
+  // Last valid day of next month
+  const lastDayNextMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const day = Math.min(sipDay, lastDayNextMonth);
+
+  // Build target as IST 09:00 → convert to UTC by subtracting 5:30
+  const istTarget = new Date(Date.UTC(year, month, day, 9, 0, 0));
+  const utcTarget = new Date(istTarget.getTime() - 5.5 * 3600 * 1000);
+  return utcTarget.toISOString();
+}
+
+/** Process a single SIP plan: deduct, buy, record, update next_run_at. Returns 'success' | 'failed' | 'skipped'. */
+async function processSip(supabase: ReturnType<typeof createClient>, plan: Record<string, unknown>): Promise<"success" | "failed" | "skipped"> {
+  try {
+    const market = plan.asset_type === "crypto" ? "crypto" : "stock";
+    const monthlyBudget = Number(plan.monthly_budget);
+    const symbol = String(plan.symbol);
+    const assetType = String(plan.asset_type);
+    const userId = String(plan.user_id);
+    const planId = String(plan.id);
+
+    // 1. Check balance
+    const { data: bal } = await supabase
+      .from("portfolio_balance").select("*")
+      .eq("user_id", userId).eq("market", market).maybeSingle();
+
+    if (!bal || Number(bal.balance) < monthlyBudget) {
+      await supabase.functions.invoke("send-sip-failure", {
+        body: { userId, symbol, amount: monthlyBudget, reason: "Insufficient balance" },
+      }).catch((e) => console.error("failure email error", e));
+      return "failed";
+    }
+
+    // 2. Live price
+    const price = await fetchLivePrice(symbol, assetType);
+    if (!price || price <= 0) {
+      await supabase.functions.invoke("send-sip-failure", {
+        body: { userId, symbol, amount: monthlyBudget, reason: "Market data unavailable" },
+      }).catch((e) => console.error("failure email error", e));
+      return "failed";
+    }
+
+    const quantity = monthlyBudget / price;
+
+    // 3. Deduct balance
+    const { error: balErr } = await supabase
+      .from("portfolio_balance")
+      .update({
+        balance: Number(bal.balance) - monthlyBudget,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", bal.id);
+    if (balErr) throw balErr;
+
+    // 4. Record transaction + paper trade
+    await supabase.from("sip_transactions").insert({
+      sip_id: planId,
+      user_id: userId,
+      symbol, price, quantity,
+      total: monthlyBudget,
+      action: "buy",
+      reason: `Monthly ${plan.sip_type ?? "fixed"} SIP execution`,
+    });
+
+    await supabase.from("paper_trades").insert({
+      user_id: userId,
+      symbol, market,
+      side: "buy",
+      price, quantity,
+      total: monthlyBudget,
+      currency: "INR",
+    });
+
+    // 5. Update sip_holdings
+    const { data: existing } = await supabase
+      .from("sip_holdings").select("*")
+      .eq("user_id", userId).eq("symbol", symbol).maybeSingle();
+
+    if (existing) {
+      const newInvested = Number(existing.total_invested) + monthlyBudget;
+      const newQty = Number(existing.total_qty) + quantity;
+      await supabase.from("sip_holdings").update({
+        total_invested: newInvested,
+        total_qty: newQty,
+        avg_price: newInvested / newQty,
+        updated_at: new Date().toISOString(),
+      }).eq("id", existing.id);
+    } else {
+      await supabase.from("sip_holdings").insert({
+        user_id: userId, symbol, asset_type: assetType,
+        avg_price: price, total_qty: quantity, total_invested: monthlyBudget,
+      });
+    }
+
+    // 6. Compute & store next_run_at
+    const startDate = new Date(String(plan.start_date));
+    const sipDay = startDate.getUTCDate();
+    const nextRunAt = computeNextRunAt(new Date(), sipDay);
+    await supabase.from("sip_plans").update({
+      next_run_at: nextRunAt,
+      updated_at: new Date().toISOString(),
+    }).eq("id", planId);
+
+    // 7. Email confirmation
+    await supabase.functions.invoke("send-sip-execution", {
+      body: {
+        userId, symbol,
+        amount: monthlyBudget,
+        price, quantity,
+        nextDate: nextRunAt.split("T")[0],
+      },
+    }).catch((e) => console.error("execution email error", e));
+
+    return "success";
+  } catch (e) {
+    console.error(`processSip error for ${plan.id}:`, e);
+    return "failed";
+  }
 }
 
 Deno.serve(async (req: Request) => {
@@ -58,8 +182,14 @@ Deno.serve(async (req: Request) => {
       status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-  const claims = parseJwtClaims(authHeader.slice(7).trim());
-  if (claims?.role !== "service_role") {
+  const token = authHeader.slice(7).trim();
+  const claims = parseJwtClaims(token);
+
+  // Allow service_role (cron) OR authenticated user (immediate execution of own plan)
+  const isServiceRole = claims?.role === "service_role";
+  const isAuthenticated = claims?.role === "authenticated";
+
+  if (!isServiceRole && !isAuthenticated) {
     return new Response(JSON.stringify({ error: "Forbidden" }), {
       status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
@@ -68,149 +198,75 @@ Deno.serve(async (req: Request) => {
   try {
     const supabase = createClient(supabaseUrl, serviceKey);
 
-    const { data: plans, error: plansErr } = await supabase
-      .from("sip_plans").select("*").eq("status", "active");
+    // Parse optional body { planId } for single-plan immediate execution
+    let planId: string | undefined;
+    if (req.method === "POST") {
+      try {
+        const body = await req.json();
+        planId = body?.planId;
+      } catch { /* no body */ }
+    }
 
-    if (plansErr) throw plansErr;
-    if (!plans?.length) {
-      return new Response(JSON.stringify({ processed: 0, message: "No active SIPs" }), {
+    // ===== Mode A: Immediate execution of one plan (user-triggered) =====
+    if (planId) {
+      const userClient = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: authHeader } },
+      });
+      const { data: { user } } = await userClient.auth.getUser();
+      if (!user) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), {
+          status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: plan, error: planErr } = await supabase
+        .from("sip_plans").select("*").eq("id", planId).maybeSingle();
+
+      if (planErr || !plan) {
+        return new Response(JSON.stringify({ error: "Plan not found" }), {
+          status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (plan.user_id !== user.id) {
+        return new Response(JSON.stringify({ error: "Forbidden" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const result = await processSip(supabase, plan);
+      return new Response(JSON.stringify({ result, planId }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const now = new Date();
-    const today = now.getDate();
-    const todayStr = now.toISOString().split("T")[0];
-    let processed = 0, skipped = 0, failed = 0;
-
-    for (const plan of plans) {
-      try {
-        const startDate = new Date(plan.start_date);
-        if (today !== startDate.getDate()) { skipped++; continue; }
-        if (now < startDate) { skipped++; continue; }
-
-        // Idempotency
-        const { data: existingTx } = await supabase
-          .from("sip_transactions").select("id")
-          .eq("sip_id", plan.id)
-          .gte("executed_at", `${todayStr}T00:00:00.000Z`)
-          .lte("executed_at", `${todayStr}T23:59:59.999Z`)
-          .limit(1);
-        if (existingTx && existingTx.length > 0) { skipped++; continue; }
-
-        // 1. Check portfolio balance (deduct from matching market)
-        const market = plan.asset_type === "crypto" ? "crypto" : "stock";
-        const { data: bal } = await supabase
-          .from("portfolio_balance").select("*")
-          .eq("user_id", plan.user_id).eq("market", market).maybeSingle();
-
-        if (!bal || Number(bal.balance) < Number(plan.monthly_budget)) {
-          failed++;
-          await supabase.functions.invoke("send-sip-failure", {
-            body: {
-              userId: plan.user_id,
-              symbol: plan.symbol,
-              amount: plan.monthly_budget,
-              reason: "Insufficient balance",
-            },
-          }).catch((e) => console.error("failure email error", e));
-          continue;
-        }
-
-        // 2. Fetch live price
-        const price = await fetchLivePrice(plan.symbol, plan.asset_type);
-        if (!price || price <= 0) {
-          failed++;
-          await supabase.functions.invoke("send-sip-failure", {
-            body: {
-              userId: plan.user_id,
-              symbol: plan.symbol,
-              amount: plan.monthly_budget,
-              reason: "Market data unavailable",
-            },
-          }).catch((e) => console.error("failure email error", e));
-          continue;
-        }
-
-        const quantity = plan.monthly_budget / price;
-
-        // 3. Deduct from portfolio_balance
-        const { error: balErr } = await supabase
-          .from("portfolio_balance")
-          .update({
-            balance: Number(bal.balance) - Number(plan.monthly_budget),
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", bal.id);
-        if (balErr) throw balErr;
-
-        // 4. Insert sip_transaction
-        await supabase.from("sip_transactions").insert({
-          sip_id: plan.id,
-          user_id: plan.user_id,
-          symbol: plan.symbol,
-          price, quantity,
-          total: plan.monthly_budget,
-          action: "buy",
-          reason: `Monthly ${plan.sip_type} SIP execution`,
-        });
-
-        // 5. Insert paper_trade for portfolio history
-        await supabase.from("paper_trades").insert({
-          user_id: plan.user_id,
-          symbol: plan.symbol,
-          market,
-          side: "buy",
-          price, quantity,
-          total: plan.monthly_budget,
-          currency: "INR",
-        });
-
-        // 6. Update sip_holdings
-        const { data: existing } = await supabase
-          .from("sip_holdings").select("*")
-          .eq("user_id", plan.user_id).eq("symbol", plan.symbol).maybeSingle();
-
-        if (existing) {
-          const newInvested = Number(existing.total_invested) + Number(plan.monthly_budget);
-          const newQty = Number(existing.total_qty) + quantity;
-          await supabase.from("sip_holdings").update({
-            total_invested: newInvested,
-            total_qty: newQty,
-            avg_price: newInvested / newQty,
-            updated_at: new Date().toISOString(),
-          }).eq("id", existing.id);
-        } else {
-          await supabase.from("sip_holdings").insert({
-            user_id: plan.user_id,
-            symbol: plan.symbol,
-            asset_type: plan.asset_type,
-            avg_price: price,
-            total_qty: quantity,
-            total_invested: plan.monthly_budget,
-          });
-        }
-
-        // 7. Send execution success email
-        const nextDate = nextMonthDate(now);
-        await supabase.functions.invoke("send-sip-execution", {
-          body: {
-            userId: plan.user_id,
-            symbol: plan.symbol,
-            amount: plan.monthly_budget,
-            price, quantity,
-            nextDate,
-          },
-        }).catch((e) => console.error("execution email error", e));
-
-        processed++;
-      } catch (e) {
-        console.error(`Error processing SIP ${plan.id}:`, e);
-        failed++;
-      }
+    // ===== Mode B: Cron sweep — process all due plans =====
+    if (!isServiceRole) {
+      return new Response(JSON.stringify({ error: "Forbidden" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
-    return new Response(JSON.stringify({ processed, skipped, failed, total: plans.length }), {
+    const nowIso = new Date().toISOString();
+    const { data: plans, error: plansErr } = await supabase
+      .from("sip_plans").select("*")
+      .eq("status", "active")
+      .lte("next_run_at", nowIso);
+
+    if (plansErr) throw plansErr;
+    if (!plans?.length) {
+      return new Response(JSON.stringify({ processed: 0, message: "No due SIPs" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    let success = 0, failed = 0;
+    for (const plan of plans) {
+      const r = await processSip(supabase, plan);
+      if (r === "success") success++;
+      else if (r === "failed") failed++;
+    }
+
+    return new Response(JSON.stringify({ success, failed, total: plans.length }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
