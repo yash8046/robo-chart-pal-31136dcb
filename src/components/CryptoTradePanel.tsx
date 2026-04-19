@@ -5,11 +5,16 @@ import { formatINR } from '@/lib/exchangeRate';
 import { FlaskConical, TrendingUp, TrendingDown, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 
-export default function CryptoTradePanel() {
+interface Props {
+  forcedSide?: 'buy' | 'sell';
+  hideHeader?: boolean;
+}
+
+export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {}) {
   const { selectedPair, balance, positions, executeTrade, usdToInr } = useCryptoStore();
   const { livePrice } = useCryptoData(selectedPair, '1m');
   const [quantity, setQuantity] = useState('');
-  const [side, setSide] = useState<'buy' | 'sell'>('buy');
+  const [side, setSide] = useState<'buy' | 'sell'>(forcedSide || 'buy');
 
   const pairInfo = CRYPTO_PAIRS.find((p) => p.symbol === selectedPair);
   const currentPosition = positions.find((p) => p.pair === selectedPair);
