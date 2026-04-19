@@ -10,6 +10,7 @@ export interface AchievementStats {
   totalProfit: number; // INR realized P&L
   usMarketTrades: number;
   cryptoTrades: number;
+  marketsTraded: number; // distinct markets traded (IN / US / Crypto), 0–3
   aiInsightUses: number;
   backtestUses: number;
   watchlistCount: number;
