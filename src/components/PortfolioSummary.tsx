@@ -2,6 +2,7 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, FlaskConical } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import AnimatedNumber from '@/components/AnimatedNumber';
+import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -19,11 +20,16 @@ function formatCompact(val: number) {
 export default function PortfolioSummary() {
   const { balance, initialBalance, positions, trades } = useTradingStore();
   const isMobile = useIsMobile();
+  const { totals: sipTotals } = useSipHoldingsLive();
 
   const unrealizedPnl = positions.reduce((sum, p) => sum + (p.currentPrice - p.entryPrice) * p.quantity, 0);
   const realizedPnl = trades.reduce((sum, t) => sum + (t.pnl || 0), 0);
-  const totalPnl = unrealizedPnl + realizedPnl;
-  const totalValue = balance + positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
+  // SIP holdings are also investments → include their live value & P&L in the overall portfolio.
+  const totalPnl = unrealizedPnl + realizedPnl + sipTotals.pnl;
+  const totalValue =
+    balance +
+    positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0) +
+    sipTotals.currentValue;
   const returnPercent = ((totalValue - initialBalance) / initialBalance) * 100;
 
   return (
