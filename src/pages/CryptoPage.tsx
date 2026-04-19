@@ -317,9 +317,12 @@ export default function CryptoPage() {
           })}
         </div>
         <div className="flex-1 flex gap-3 min-h-0 overflow-hidden">
-          <div className="flex-1 overflow-y-auto scrollbar-thin">
+          <div className="flex-1 overflow-y-auto scrollbar-thin space-y-5">
             {activeTab === 'explore' && (
-              <CryptoTopMovers onSelect={goToDetail} />
+              <>
+                <CryptoFavoritesStrip onSelect={goToDetail} />
+                <CryptoTopMovers onSelect={goToDetail} />
+              </>
             )}
             {activeTab === 'watchlist' && (
               <CryptoWatchlist onSelect={goToDetail} />
