@@ -126,6 +126,16 @@ export function useCreateSip() {
         console.warn('SIP first execution failed:', execData);
         toast.warning(`SIP created, first buy failed: ${execData.reason || 'Unknown error'}`);
       }
+
+      // Send "SIP created" confirmation email (non-blocking, best-effort).
+      supabase.functions.invoke('send-sip-confirmation', {
+        body: {
+          symbol: plan.symbol,
+          amount: plan.monthly_budget,
+          startDate: plan.start_date,
+        },
+      }).catch((e) => console.warn('SIP confirmation email failed:', e));
+
       return { plan: data, execution: execData };
     },
     onSuccess: () => {
