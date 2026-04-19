@@ -67,11 +67,14 @@ Deno.serve(async (req) => {
 
     const userName = profile?.full_name || user.email.split("@")[0];
     const formattedAmount = `₹${Number(amount).toLocaleString("en-IN")}`;
-    const formattedDate = new Date(startDate).toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
+    // startDate arrives as YYYY-MM-DD. Format it directly to avoid UTC→IST timezone shift.
+    const formattedDate = (() => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(startDate);
+      if (!m) return startDate;
+      const [, y, mo, d] = m;
+      const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      return `${parseInt(d, 10)} ${monthNames[parseInt(mo, 10) - 1]} ${y}`;
+    })();
 
     const html = `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f6f7f9;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#1a1f2e;">
   <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;">
