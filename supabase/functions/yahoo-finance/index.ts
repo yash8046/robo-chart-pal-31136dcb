@@ -37,6 +37,13 @@ serve(async (req) => {
       // US ticker changes / delistings
       'SQ': 'XYZ',          // Block, Inc. renamed SQ → XYZ in 2025
       'FB': 'META',         // Meta rename (legacy)
+      // Yahoo uses dashes, not dots, for share-class tickers
+      'BRK.B': 'BRK-B',
+      'BRK.A': 'BRK-A',
+      'BRK.B.NS': 'BRK-B',
+      'BRK.A.NS': 'BRK-A',
+      'BF.B': 'BF-B',
+      'BF.A': 'BF-A',
     };
 
     const rawYahooSymbol = symbolIsYahoo

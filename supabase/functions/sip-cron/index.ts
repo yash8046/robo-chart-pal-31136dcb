@@ -107,9 +107,11 @@ async function processSip(
     }
     if (Number(bal.balance) < monthlyBudget) {
       console.warn(`[SIP ${planId}] insufficient balance: ${bal.balance} < ${monthlyBudget}`);
-      await supabase.functions.invoke("send-sip-failure", {
-        body: { userId, symbol, amount: monthlyBudget, reason: "Insufficient balance" },
-      }).catch((e) => console.error("failure email error", e));
+      try {
+        await supabase.functions.invoke("send-sip-failure", {
+          body: { userId, symbol, amount: monthlyBudget, reason: "Insufficient balance" },
+        });
+      } catch (e) { console.error("failure email error", e); }
       return { result: "failed", reason: "Insufficient balance" };
     }
 
@@ -117,9 +119,11 @@ async function processSip(
     const price = await fetchLivePrice(symbol, assetType);
     console.log(`[SIP ${planId}] price=${price}`);
     if (!price || price <= 0) {
-      await supabase.functions.invoke("send-sip-failure", {
-        body: { userId, symbol, amount: monthlyBudget, reason: "Market data unavailable" },
-      }).catch((e) => console.error("failure email error", e));
+      try {
+        await supabase.functions.invoke("send-sip-failure", {
+          body: { userId, symbol, amount: monthlyBudget, reason: "Market data unavailable" },
+        });
+      } catch (e) { console.error("failure email error", e); }
       return { result: "failed", reason: "Market data unavailable" };
     }
 
@@ -191,15 +195,22 @@ async function processSip(
       updated_at: new Date().toISOString(),
     }).eq("id", planId);
 
-    // 7. Email confirmation (best-effort)
-    supabase.functions.invoke("send-sip-execution", {
-      body: {
-        userId, symbol,
-        amount: monthlyBudget,
-        price, quantity,
-        nextDate: nextRunAt.split("T")[0],
-      },
-    }).catch((e) => console.error("execution email error", e));
+    // 7. Email confirmation — MUST be awaited; fire-and-forget is killed
+    // when the parent edge worker tears down before the inner HTTP call lands.
+    try {
+      const { error: emailErr } = await supabase.functions.invoke("send-sip-execution", {
+        body: {
+          userId, symbol,
+          amount: monthlyBudget,
+          price, quantity,
+          nextDate: nextRunAt.split("T")[0],
+        },
+      });
+      if (emailErr) console.error(`[SIP ${planId}] execution email error`, emailErr);
+      else console.log(`[SIP ${planId}] execution email queued`);
+    } catch (e) {
+      console.error(`[SIP ${planId}] execution email throw`, e);
+    }
 
     console.log(`[SIP ${planId}] success: qty=${quantity} @ ₹${price}`);
     return { result: "success", price, quantity };
