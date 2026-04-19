@@ -181,11 +181,6 @@ export default function CryptoPage() {
               </div>
             </div>
 
-            {/* All-Time Favorites quick access */}
-            <div className="mb-2.5">
-              <CryptoFavoritesStrip onSelect={goToDetail} />
-            </div>
-
             {/* Glass search */}
             <div className="relative">
               <div className={`flex items-center gap-2.5 glass-surface rounded-2xl px-4 py-3 transition-all ${
