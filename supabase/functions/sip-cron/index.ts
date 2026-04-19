@@ -30,11 +30,24 @@ async function fetchLivePrice(symbol: string, assetType: string): Promise<number
         return Number(d.price) || 0;
       }
     } else {
+      // Call our own yahoo-finance Edge Function (internal service-role call)
+      // to avoid direct Yahoo blocks from Deno runtime.
       const ySymbol = symbol.includes(".") || symbol.startsWith("^") ? symbol : `${symbol}.NS`;
-      const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${ySymbol}?interval=1d&range=5d`);
+      const fnUrl = `${supabaseUrl}/functions/v1/yahoo-finance`;
+      const r = await fetch(fnUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${serviceKey}`,
+          "apikey": anonKey,
+        },
+        body: JSON.stringify({ symbol: ySymbol, interval: "1d", range: "5d", symbolIsYahoo: true }),
+      });
       if (r.ok) {
         const d = await r.json();
-        return Number(d?.chart?.result?.[0]?.meta?.regularMarketPrice) || 0;
+        if (d?.regularMarketPrice) return Number(d.regularMarketPrice);
+        // Fallback: last candle close
+        if (d?.candles?.length) return Number(d.candles[d.candles.length - 1].close) || 0;
       }
     }
   } catch (e) {
