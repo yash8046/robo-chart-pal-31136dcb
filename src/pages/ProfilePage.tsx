@@ -47,11 +47,24 @@ export default function ProfilePage() {
     ].sort((a, b) => a.timestamp - b.timestamp);
 
     const totalProfit = combinedTrades.reduce((sum, t) => sum + (t.pnl || 0), 0);
-    // US trades: any trade whose symbol matches a US watchlist entry
+    // Build US/IN symbol sets from the watchlist, then fall back to a heuristic for trades on de-listed symbols
     const usSymbols = new Set(
       watchlist.filter(w => !w.yahooSymbol?.endsWith('.NS') && !w.yahooSymbol?.endsWith('.BO') && !w.yahooSymbol?.startsWith('^')).map(w => w.symbol)
     );
-    const usMarketTrades = trades.filter(t => usSymbols.has(t.symbol)).length;
+    const inSymbols = new Set(
+      watchlist.filter(w => w.yahooSymbol?.endsWith('.NS') || w.yahooSymbol?.endsWith('.BO')).map(w => w.symbol)
+    );
+    const isUsSymbol = (sym: string) => {
+      if (usSymbols.has(sym)) return true;
+      if (inSymbols.has(sym)) return false;
+      return /^[A-Z]{1,5}$/.test(sym);
+    };
+    const usMarketTrades = trades.filter(t => isUsSymbol(t.symbol)).length;
+    const inMarketTrades = trades.length - usMarketTrades;
+    const marketsTraded =
+      (inMarketTrades > 0 ? 1 : 0) +
+      (usMarketTrades > 0 ? 1 : 0) +
+      (cryptoTrades.length > 0 ? 1 : 0);
     const mastery = getOverallMastery();
     const learningTermsMastered = mastery.filter(m => m.mastered).length;
     const learnRaw = getLearningProgress();
@@ -61,6 +74,7 @@ export default function ProfilePage() {
       totalProfit,
       usMarketTrades,
       cryptoTrades: cryptoTrades.length,
+      marketsTraded,
       aiInsightUses: Number(localStorage.getItem('ai_insight_uses') || 0),
       backtestUses: Number(localStorage.getItem('backtest_uses') || 0),
       watchlistCount: watchlist.length,
