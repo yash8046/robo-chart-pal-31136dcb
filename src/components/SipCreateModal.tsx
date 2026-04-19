@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { X, Calendar as CalendarIcon } from 'lucide-react';
+import { X, Minus, Plus } from 'lucide-react';
 import { useCreateSip } from '@/hooks/useSipData';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -11,18 +11,29 @@ interface Props {
   defaultSymbol?: string;
 }
 
+const QUICK_AMOUNTS = [1000, 5000, 10000, 25000];
+const STEP = 500;
+
 export default function SipCreateModal({ open, onClose, defaultAssetType = 'stock', defaultSymbol = '' }: Props) {
   const createSip = useCreateSip();
   const amountRef = useRef<HTMLInputElement>(null);
 
   const [budget, setBudget] = useState('5000');
-  const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0]);
+  // Always use today's date — auto-deducts on this day every month
+  const startDate = new Date().toISOString().split('T')[0];
 
   useEffect(() => {
     if (open) {
+      setBudget('5000');
       setTimeout(() => amountRef.current?.focus(), 350);
     }
   }, [open]);
+
+  const adjustBudget = (delta: number) => {
+    const current = Number(budget) || 0;
+    const next = Math.max(0, current + delta);
+    setBudget(String(next));
+  };
 
   if (!open) return null;
 
