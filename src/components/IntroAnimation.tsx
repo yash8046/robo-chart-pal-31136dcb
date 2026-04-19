@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Zap } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 
 const SESSION_KEY = 'algoinsight_intro_shown';
 
@@ -11,9 +12,7 @@ const SESSION_KEY = 'algoinsight_intro_shown';
 export default function IntroAnimation() {
   const [show, setShow] = useState(() => {
     if (typeof window === 'undefined') return false;
-    if (!window.matchMedia) return false;
-    const isNative = window.location.protocol === 'capacitor:' || document.documentElement.classList.contains('ion-ce');
-    if (!isNative) return false;
+    if (!Capacitor.isNativePlatform()) return false;
     return !sessionStorage.getItem(SESSION_KEY);
   });
 
