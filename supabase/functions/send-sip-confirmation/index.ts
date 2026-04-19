@@ -110,11 +110,13 @@ Deno.serve(async (req) => {
 
     const result = await resp.json();
     if (!resp.ok) {
-      console.error("Resend error:", result);
-      return new Response(JSON.stringify({ error: result.message || "Failed to send" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      // Soft-fail: never break the SIP flow because of email delivery.
+      // Most common cause: Resend domain not verified → only owner inbox allowed.
+      console.warn("[send-sip-confirmation] Resend rejected (soft-fail):", result?.message || result);
+      return new Response(
+        JSON.stringify({ success: false, skipped: true, reason: result?.message || "Resend rejected" }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
 
     return new Response(JSON.stringify({ success: true, id: result.id }), {
