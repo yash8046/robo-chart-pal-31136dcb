@@ -19,7 +19,7 @@ export default function IntroAnimation() {
   useEffect(() => {
     if (!show) return;
     sessionStorage.setItem(SESSION_KEY, '1');
-    const timer = setTimeout(() => setShow(false), 1600);
+    const timer = setTimeout(() => setShow(false), 3600);
     return () => clearTimeout(timer);
   }, [show]);
 
