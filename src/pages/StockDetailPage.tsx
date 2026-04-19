@@ -498,13 +498,21 @@ export default function StockDetailPage() {
           </button>
           <div className="h-5 w-32 bg-muted/30 rounded animate-pulse" />
         </div>
-        <div className="flex-1 px-4 space-y-4">
+        <div className="flex-1 px-4 space-y-4 overflow-y-auto pb-28">
           <div className="h-20 bg-card/40 rounded-2xl animate-pulse" />
           <div className="h-[280px] bg-card/40 rounded-2xl animate-pulse" />
           <div className="grid grid-cols-2 gap-2.5">
             {[...Array(6)].map((_, i) => (
               <div key={i} className="h-16 bg-card/40 rounded-2xl animate-pulse" />
             ))}
+          </div>
+        </div>
+        {/* Sticky Bottom Actions placeholder — visible while loading */}
+        <div className="fixed bottom-0 left-0 right-0 z-30 bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
+          <div className="flex gap-2.5 p-3.5 max-w-md mx-auto">
+            <div className="h-[52px] w-[88px] rounded-2xl bg-muted/20 animate-pulse" />
+            <div className="flex-1 h-[52px] rounded-2xl bg-muted/20 animate-pulse" />
+            <div className="flex-1 h-[52px] rounded-2xl bg-muted/20 animate-pulse" />
           </div>
         </div>
       </div>
