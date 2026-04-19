@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { X, Minus, Plus } from 'lucide-react';
+import { X, Minus, Plus, Calendar } from 'lucide-react';
 import { useCreateSip } from '@/hooks/useSipData';
-import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
 interface Props {
@@ -14,17 +13,28 @@ interface Props {
 const QUICK_AMOUNTS = [1000, 5000, 10000, 25000];
 const STEP = 500;
 
+function getOrdinal(n: number): string {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return s[(v - 20) % 10] || s[v] || s[0];
+}
+
 export default function SipCreateModal({ open, onClose, defaultAssetType = 'stock', defaultSymbol = '' }: Props) {
   const createSip = useCreateSip();
   const amountRef = useRef<HTMLInputElement>(null);
 
+  const today = new Date();
+  const todayDay = today.getDate();
+
   const [budget, setBudget] = useState('5000');
-  // Always use today's date — auto-deducts on this day every month
-  const startDate = new Date().toISOString().split('T')[0];
+  const [sipDay, setSipDay] = useState<number>(todayDay);
+  const [showDayPicker, setShowDayPicker] = useState(false);
 
   useEffect(() => {
     if (open) {
       setBudget('5000');
+      setSipDay(new Date().getDate());
+      setShowDayPicker(false);
       setTimeout(() => amountRef.current?.focus(), 350);
     }
   }, [open]);
@@ -40,6 +50,16 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   const numericAmount = Number(budget) || 0;
   const isValid = defaultSymbol.trim().length > 0 && numericAmount > 0;
 
+  // start_date stored as today (so first execution = now); sipDay drives next month.
+  // We embed the chosen day by using a date in the current month with that day (clamped).
+  const buildStartDate = (): string => {
+    const now = new Date();
+    const lastDayThisMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const day = Math.min(sipDay, lastDayThisMonth);
+    const d = new Date(now.getFullYear(), now.getMonth(), day);
+    return d.toISOString().split('T')[0];
+  };
+
   const handleSubmit = () => {
     if (!isValid) return;
     const symbol = defaultSymbol.toUpperCase().trim();
@@ -49,14 +69,10 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       sip_type: 'fixed',
       monthly_budget: numericAmount,
       risk_level: 'medium',
-      start_date: startDate,
+      start_date: buildStartDate(),
     }, {
-      onSuccess: async () => {
-        toast.success('SIP created successfully');
-        // Fire-and-forget confirmation email — no second toast
-        supabase.functions.invoke('send-sip-confirmation', {
-          body: { symbol, amount: numericAmount, startDate },
-        }).catch(() => {});
+      onSuccess: () => {
+        toast.success('SIP created — first investment processed');
         onClose();
       },
     });
@@ -81,12 +97,14 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
         <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-64 h-64 rounded-full bg-primary/10 blur-3xl" />
         <div className="pointer-events-none absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
 
-        <div className="relative p-5 space-y-5 overflow-hidden">
+        <div className="relative p-5 space-y-4 overflow-hidden">
           {/* Header */}
           <div className="flex items-start justify-between">
             <div>
               <h2 className="text-xl font-bold text-foreground tracking-tight leading-tight">Start SIP</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">Auto-invests on the {new Date(startDate).getDate()}{getOrdinal(new Date(startDate).getDate())} of every month</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Invests on the {sipDay}{getOrdinal(sipDay)} of every month at 9:00 AM IST
+              </p>
             </div>
             <button
               onClick={onClose}
@@ -97,7 +115,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
             </button>
           </div>
 
-          {/* Symbol — read-only display */}
+          {/* Symbol */}
           <div className="flex items-center justify-between px-4 h-12 rounded-xl bg-primary/8 border border-primary/20">
             <div>
               <p className="text-[10px] uppercase tracking-[0.18em] text-primary/70 font-semibold">Asset</p>
@@ -108,16 +126,11 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
             </span>
           </div>
 
-          {/* Amount — hero input with stepper */}
+          {/* Amount stepper */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground font-semibold">
-                Monthly Amount
-              </label>
-              <span className="text-[10px] text-muted-foreground/60 font-medium">
-                Auto-debits on {new Date(startDate).getDate()}{getOrdinal(new Date(startDate).getDate())} every month
-              </span>
-            </div>
+            <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground font-semibold">
+              Monthly Amount
+            </label>
             <div className="flex items-center gap-2 p-1.5 h-16 rounded-2xl bg-muted/30 border border-border/60 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15 transition-all">
               <button
                 type="button"
@@ -148,7 +161,6 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
                 <Plus className="w-4 h-4" strokeWidth={2.8} />
               </button>
             </div>
-            {/* Quick chips */}
             <div className="flex gap-1.5">
               {QUICK_AMOUNTS.map(amt => {
                 const active = Number(budget) === amt;
@@ -170,6 +182,52 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
             </div>
           </div>
 
+          {/* SIP day picker */}
+          <div className="space-y-2">
+            <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground font-semibold">
+              Monthly SIP Date
+            </label>
+            <button
+              type="button"
+              onClick={() => setShowDayPicker(v => !v)}
+              className="w-full flex items-center justify-between px-4 h-12 rounded-xl bg-muted/30 border border-border/60 hover:border-primary/40 transition-all"
+            >
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-primary" />
+                <span className="text-sm font-semibold text-foreground">
+                  {sipDay}{getOrdinal(sipDay)} of every month
+                </span>
+              </div>
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+                {showDayPicker ? 'Done' : 'Change'}
+              </span>
+            </button>
+            {showDayPicker && (
+              <div className="grid grid-cols-7 gap-1.5 p-2 rounded-xl bg-muted/20 border border-border/40 animate-in fade-in slide-in-from-top-2 duration-200">
+                {Array.from({ length: 31 }, (_, i) => i + 1).map(day => {
+                  const active = day === sipDay;
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      onClick={() => setSipDay(day)}
+                      className={`h-8 rounded-md text-xs font-semibold transition-all active:scale-90 ${
+                        active
+                          ? 'bg-primary text-primary-foreground shadow-[0_2px_8px_-2px_hsl(var(--primary)/0.5)]'
+                          : 'bg-background/40 text-muted-foreground hover:bg-primary/10 hover:text-foreground'
+                      }`}
+                    >
+                      {day}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <p className="text-[10px] text-muted-foreground/70 leading-relaxed">
+              First investment runs immediately. Next month onwards, auto-debits on day {sipDay} at 9:00 AM IST. Months with fewer days fall back to the last day.
+            </p>
+          </div>
+
           {/* CTA */}
           <button
             onClick={handleSubmit}
@@ -183,16 +241,10 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
                        disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:brightness-100
                        transition-all duration-150"
           >
-            {createSip.isPending ? 'Creating…' : 'Start SIP'}
+            {createSip.isPending ? 'Processing first investment…' : `Invest ₹${numericAmount.toLocaleString('en-IN')} now`}
           </button>
         </div>
       </div>
     </div>
   );
-}
-
-function getOrdinal(n: number): string {
-  const s = ['th', 'st', 'nd', 'rd'];
-  const v = n % 100;
-  return s[(v - 20) % 10] || s[v] || s[0];
 }
