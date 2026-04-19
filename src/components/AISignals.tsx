@@ -403,16 +403,24 @@ export default function AISignals() {
   const { result, loading, error, refresh } = useStockAIAnalysis(selectedSymbol, selectedTimeframe, marketRegion);
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
   const { awardXP, unlockAchievement } = useGamificationContext();
-  const insightCountRef = useRef(0);
+  const lastTrackedTsRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (result && !loading) {
-      insightCountRef.current += 1;
-      awardXP('AI_INSIGHT_USED');
-      if (insightCountRef.current >= 5) unlockAchievement('ai_5');
-      if (insightCountRef.current >= 10) unlockAchievement('ai_10');
-    }
-  }, [result]);
+    if (!result || loading) return;
+    // Dedupe by result timestamp so cached re-renders / remounts don't double-count
+    const ts = (result as any)?.timestamp ?? null;
+    if (ts !== null && lastTrackedTsRef.current === ts) return;
+    lastTrackedTsRef.current = ts;
+
+    // Persist a lifetime counter so progress survives navigation + sessions
+    const prev = Number(localStorage.getItem('ai_insight_uses') || 0);
+    const next = prev + 1;
+    localStorage.setItem('ai_insight_uses', String(next));
+
+    awardXP('AI_INSIGHT_USED');
+    if (next >= 5) unlockAchievement('ai_5');
+    if (next >= 10) unlockAchievement('ai_10');
+  }, [result, loading, awardXP, unlockAchievement]);
 
   const detailedKey = result?.detailedSignal || result?.signal || 'hold';
   const cfg = signalConfig[detailedKey as keyof typeof signalConfig] || signalConfig[result?.signal as keyof typeof signalConfig] || signalConfig.hold;
