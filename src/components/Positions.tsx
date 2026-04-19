@@ -1,5 +1,6 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import { X, FlaskConical, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import SwipeToClose from './SwipeToClose';
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -38,43 +39,45 @@ export default function Positions() {
             const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
             const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
             return (
-              <div key={pos.id} className="glass-surface rounded-2xl p-4 card-interactive active:bg-card/50">
-                {/* Top: Symbol + P&L */}
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="font-mono text-[14px] font-bold text-foreground/90">{pos.symbol}</p>
-                    <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">
-                      {pos.quantity} shares
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="text-right">
-                      <p className={`font-mono text-[16px] font-bold flex items-center justify-end gap-0.5 ${pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                        {pnl >= 0 ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
-                        {formatCompact(Math.abs(pnl))}
-                      </p>
-                      <p className={`text-[10px] font-mono ${pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
-                        {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%
+              <SwipeToClose key={pos.id} onClose={() => closePosition(pos.id)} actionLabel="Sell">
+                <div className="glass-surface rounded-2xl p-4 card-interactive active:bg-card/50">
+                  {/* Top: Symbol + P&L */}
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="font-mono text-[14px] font-bold text-foreground/90">{pos.symbol}</p>
+                      <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">
+                        {pos.quantity} shares
                       </p>
                     </div>
-                    <button onClick={() => closePosition(pos.id)}
-                      className="p-1.5 rounded-lg bg-loss/5 hover:bg-loss/15 active:scale-90 transition-all duration-150">
-                      <X className="w-3 h-3 text-loss/60" />
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <div className="text-right">
+                        <p className={`font-mono text-[16px] font-bold flex items-center justify-end gap-0.5 ${pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                          {pnl >= 0 ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
+                          {formatCompact(Math.abs(pnl))}
+                        </p>
+                        <p className={`text-[10px] font-mono ${pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
+                          {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%
+                        </p>
+                      </div>
+                      <button onClick={() => closePosition(pos.id)}
+                        className="p-1.5 rounded-lg bg-loss/5 hover:bg-loss/15 active:scale-90 transition-all duration-150">
+                        <X className="w-3 h-3 text-loss/60" />
+                      </button>
+                    </div>
+                  </div>
+                  {/* Bottom: Entry / Current */}
+                  <div className="flex items-center gap-4 mt-2.5 pt-2.5 border-t border-border/15">
+                    <div>
+                      <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Entry</p>
+                      <p className="font-mono text-[11px] text-muted-foreground/60 font-medium">{formatINR(pos.entryPrice)}</p>
+                    </div>
+                    <div>
+                      <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Current</p>
+                      <p className="font-mono text-[11px] text-foreground/70 font-medium">{formatINR(pos.currentPrice)}</p>
+                    </div>
                   </div>
                 </div>
-                {/* Bottom: Entry / Current */}
-                <div className="flex items-center gap-4 mt-2.5 pt-2.5 border-t border-border/15">
-                  <div>
-                    <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Entry</p>
-                    <p className="font-mono text-[11px] text-muted-foreground/60 font-medium">{formatINR(pos.entryPrice)}</p>
-                  </div>
-                  <div>
-                    <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Current</p>
-                    <p className="font-mono text-[11px] text-foreground/70 font-medium">{formatINR(pos.currentPrice)}</p>
-                  </div>
-                </div>
-              </div>
+              </SwipeToClose>
             );
           })}
         </div>
