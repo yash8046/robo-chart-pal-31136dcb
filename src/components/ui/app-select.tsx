@@ -102,10 +102,10 @@ export function AppSelect({
     : 'flex items-center justify-between gap-1.5 w-full bg-secondary text-foreground text-[10px] sm:text-xs font-mono px-2.5 py-2 rounded-lg border border-border/60 hover:border-primary/40 focus:border-primary/60 focus:ring-1 focus:ring-primary/20 transition-all duration-150 min-h-[36px] cursor-pointer select-none';
 
   const dropdownClasses = mini
-    ? 'absolute z-50 mt-1 min-w-[100px] max-h-48 overflow-y-auto bg-card border border-border/80 rounded-lg shadow-xl shadow-black/30 backdrop-blur-sm scrollbar-thin'
+    ? 'absolute z-[100] mt-1 min-w-[110px] max-h-48 overflow-y-auto bg-popover border border-border rounded-lg shadow-2xl shadow-black/50 scrollbar-thin'
     : compact
-    ? 'absolute z-50 mt-1 w-full min-w-[120px] max-h-52 overflow-y-auto bg-card border border-border/80 rounded-lg shadow-xl shadow-black/30 backdrop-blur-sm scrollbar-thin'
-    : 'absolute z-50 mt-1.5 w-full min-w-[140px] max-h-64 overflow-y-auto bg-card border border-border/80 rounded-xl shadow-xl shadow-black/30 backdrop-blur-sm scrollbar-thin';
+    ? 'absolute z-[100] mt-1 w-full min-w-[120px] max-h-52 overflow-y-auto bg-popover border border-border rounded-lg shadow-2xl shadow-black/50 scrollbar-thin'
+    : 'absolute z-[100] mt-1.5 w-full min-w-[140px] max-h-64 overflow-y-auto bg-popover border border-border rounded-xl shadow-2xl shadow-black/50 scrollbar-thin';
 
   const itemClasses = mini
     ? 'flex items-center gap-1 w-full text-left px-2 py-1 text-[9px] font-mono transition-colors duration-100 cursor-pointer'
