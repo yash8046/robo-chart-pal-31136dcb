@@ -11,3 +11,5 @@ project_id = "wfqgedgfwyfnqporblww"
     verify_jwt = false
   [functions.manage-credits]
     verify_jwt = false
+  [functions.send-push]
+    verify_jwt = true
