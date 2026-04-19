@@ -36,10 +36,10 @@ async function hideNativeSplash() {
   if (!Capacitor.isNativePlatform()) return;
   try {
     const { SplashScreen } = await import("@capacitor/splash-screen");
-    // Brief hold so the glow + fade animation reads, then fade out.
+    // Hold native splash ~1.8s on cold launch, then fade smoothly into the React intro.
     setTimeout(() => {
       SplashScreen.hide({ fadeOutDuration: 400 }).catch(() => {});
-    }, 600);
+    }, 1800);
   } catch {
     // Plugin not available — ignore
   }
