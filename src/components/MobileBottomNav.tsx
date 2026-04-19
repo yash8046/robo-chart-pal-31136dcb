@@ -18,7 +18,11 @@ export default function MobileBottomNav() {
   const { user } = useAuth();
 
   const hiddenRoutes = ['/reset-password'];
-  const isHidden = !user || hiddenRoutes.includes(location.pathname) || location.pathname.startsWith('/stock/');
+  const isHidden =
+    !user ||
+    hiddenRoutes.includes(location.pathname) ||
+    location.pathname.startsWith('/stock/') ||
+    /^\/crypto\/[^/]+/.test(location.pathname);
 
   // Hide when charts page enters fullscreen (body class toggled by ChartsPage)
   const [chartsFullscreen, setChartsFullscreen] = useState(false);
