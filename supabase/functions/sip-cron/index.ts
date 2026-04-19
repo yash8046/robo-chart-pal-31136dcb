@@ -285,8 +285,8 @@ Deno.serve(async (req: Request) => {
     let success = 0, failed = 0;
     for (const plan of plans) {
       const r = await processSip(supabase, plan);
-      if (r === "success") success++;
-      else if (r === "failed") failed++;
+      if (r.result === "success") success++;
+      else failed++;
     }
 
     return new Response(JSON.stringify({ success, failed, total: plans.length }), {
