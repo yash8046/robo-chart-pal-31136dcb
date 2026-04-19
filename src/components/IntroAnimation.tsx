@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Zap } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 
 const SESSION_KEY = 'algoinsight_intro_shown';
 
@@ -11,6 +12,7 @@ const SESSION_KEY = 'algoinsight_intro_shown';
 export default function IntroAnimation() {
   const [show, setShow] = useState(() => {
     if (typeof window === 'undefined') return false;
+    if (!Capacitor.isNativePlatform()) return false;
     return !sessionStorage.getItem(SESSION_KEY);
   });
 
@@ -30,11 +32,12 @@ export default function IntroAnimation() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.5, ease: 'easeOut' }}
           className="fixed inset-0 z-[300] flex items-center justify-center pointer-events-none"
-          style={{
-            background:
-              'radial-gradient(ellipse at center, hsl(222 47% 11%) 0%, hsl(225 50% 6%) 60%, hsl(230 55% 4%) 100%)',
-          }}
         >
+          <img
+            src="/splash-screen.png"
+            alt="Algo Insight splash"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
           {/* Ambient glow */}
           <motion.div
             initial={{ opacity: 0, scale: 0.6 }}
