@@ -8,7 +8,6 @@ const corsHeaders = {
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-// Parse JWT claims without verification (verification is implicit via shared service-role secret)
 function parseJwtClaims(token: string): Record<string, unknown> | null {
   try {
     const [, payload] = token.split(".");
@@ -21,12 +20,37 @@ function parseJwtClaims(token: string): Record<string, unknown> | null {
   }
 }
 
+/** Fetch live price for a symbol via existing edge functions. */
+async function fetchLivePrice(symbol: string, assetType: string): Promise<number> {
+  try {
+    if (assetType === "crypto") {
+      const pair = symbol.endsWith("USDT") ? symbol : `${symbol}USDT`;
+      const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${pair}`);
+      if (r.ok) {
+        const d = await r.json();
+        return Number(d.price) || 0;
+      }
+    } else {
+      // Use Yahoo via internal edge function
+      const ySymbol = symbol.includes(".") || symbol.startsWith("^") ? symbol : `${symbol}.NS`;
+      const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${ySymbol}?interval=1d&range=5d`);
+      if (r.ok) {
+        const d = await r.json();
+        const price = d?.chart?.result?.[0]?.meta?.regularMarketPrice;
+        return Number(price) || 0;
+      }
+    }
+  } catch (e) {
+    console.error(`Price fetch failed for ${symbol}:`, e);
+  }
+  return 0;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
-  // Require service-role JWT — only pg_cron / trusted backends can invoke this.
   const authHeader = req.headers.get("Authorization") || req.headers.get("authorization");
   if (!authHeader?.startsWith("Bearer ")) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
@@ -46,7 +70,6 @@ Deno.serve(async (req: Request) => {
   try {
     const supabase = createClient(supabaseUrl, serviceKey);
 
-    // Fetch all active SIP plans
     const { data: plans, error: plansErr } = await supabase
       .from("sip_plans")
       .select("*")
@@ -59,23 +82,41 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const todayDate = new Date();
+    const today = todayDate.getDate();
+    const todayStr = todayDate.toISOString().split("T")[0];
     let processed = 0;
+    let skipped = 0;
 
     for (const plan of plans) {
       try {
-        // For fixed SIP: check if it's the monthly date
-        const startDay = new Date(plan.start_date).getDate();
-        const today = new Date().getDate();
-        
-        if (plan.sip_type === "fixed" && today !== startDay) {
-          continue; // Skip — not the SIP date
+        const startDate = new Date(plan.start_date);
+        const startDay = startDate.getDate();
+
+        // Only execute on the SIP day each month, and only on/after start_date
+        if (today !== startDay) { skipped++; continue; }
+        if (todayDate < startDate) { skipped++; continue; }
+
+        // Idempotency: skip if a transaction already exists for this SIP today
+        const { data: existingTx } = await supabase
+          .from("sip_transactions")
+          .select("id")
+          .eq("sip_id", plan.id)
+          .gte("executed_at", `${todayStr}T00:00:00.000Z`)
+          .lte("executed_at", `${todayStr}T23:59:59.999Z`)
+          .limit(1);
+
+        if (existingTx && existingTx.length > 0) { skipped++; continue; }
+
+        const price = await fetchLivePrice(plan.symbol, plan.asset_type);
+        if (!price || price <= 0) {
+          console.warn(`Skipping ${plan.symbol} — no price`);
+          skipped++;
+          continue;
         }
 
-        // Fetch current price (simple mock — in production use Yahoo/Binance)
-        const price = plan.monthly_budget > 0 ? plan.monthly_budget * 0.01 : 100; // placeholder
         const quantity = plan.monthly_budget / price;
 
-        // Record transaction
         await supabase.from("sip_transactions").insert({
           sip_id: plan.id,
           user_id: plan.user_id,
@@ -84,20 +125,19 @@ Deno.serve(async (req: Request) => {
           quantity,
           total: plan.monthly_budget,
           action: "buy",
-          reason: `${plan.sip_type} SIP execution`,
+          reason: `Monthly ${plan.sip_type} SIP execution`,
         });
 
-        // Upsert holding
         const { data: existing } = await supabase
           .from("sip_holdings")
           .select("*")
           .eq("user_id", plan.user_id)
           .eq("symbol", plan.symbol)
-          .single();
+          .maybeSingle();
 
         if (existing) {
-          const newTotalInvested = existing.total_invested + plan.monthly_budget;
-          const newTotalQty = existing.total_qty + quantity;
+          const newTotalInvested = Number(existing.total_invested) + Number(plan.monthly_budget);
+          const newTotalQty = Number(existing.total_qty) + quantity;
           const newAvg = newTotalInvested / newTotalQty;
           await supabase
             .from("sip_holdings")
@@ -125,12 +165,12 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    return new Response(JSON.stringify({ processed, total: plans.length }), {
+    return new Response(JSON.stringify({ processed, skipped, total: plans.length }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
     console.error("SIP cron error:", error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: (error as Error).message }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
