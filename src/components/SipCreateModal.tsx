@@ -170,6 +170,25 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
               })}
             </div>
           </div>
+
+          {/* CTA */}
+          <button
+            onClick={handleSubmit}
+            disabled={!isValid || createSip.isPending}
+            className="w-full h-12 mt-1 rounded-xl font-semibold text-sm
+                       bg-gradient-to-r from-primary to-primary/85
+                       text-primary-foreground tracking-wide
+                       shadow-[0_4px_20px_-6px_hsl(var(--primary)/0.5)]
+                       hover:brightness-110
+                       active:scale-[0.97]
+                       disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:brightness-100
+                       transition-all duration-150"
+          >
+            {createSip.isPending ? 'Creating…' : 'Start SIP'}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
