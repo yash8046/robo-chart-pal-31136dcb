@@ -14,6 +14,17 @@ const config: CapacitorConfig = {
     // Deep link support: Android handles com.algo.insight:// scheme
     // IMPORTANT: You must also add the intent-filter to AndroidManifest.xml
     // See instructions in the deep link setup section below
+    SplashScreen: {
+      launchShowDuration: 1500,
+      launchAutoHide: false, // we hide manually after fade-in completes
+      launchFadeOutDuration: 400,
+      backgroundColor: "#0B0F1A",
+      androidSplashResourceName: "splash",
+      androidScaleType: "CENTER_CROP",
+      showSpinner: false,
+      splashFullScreen: true,
+      splashImmersive: true,
+    },
   },
 };
 

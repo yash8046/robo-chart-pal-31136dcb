@@ -30,6 +30,22 @@ async function configureStatusBar() {
 
 configureStatusBar();
 
+// Smoothly hide the native splash once React has mounted, giving a gentle
+// fade-out + scale handoff into the app instead of an abrupt cut.
+async function hideNativeSplash() {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    const { SplashScreen } = await import("@capacitor/splash-screen");
+    // Brief hold so the glow + fade animation reads, then fade out.
+    setTimeout(() => {
+      SplashScreen.hide({ fadeOutDuration: 400 }).catch(() => {});
+    }, 600);
+  } catch {
+    // Plugin not available — ignore
+  }
+}
+hideNativeSplash();
+
 // Initialize AdMob and show app-open ad on native platforms
 initAdMob().then(() => {
   setTimeout(() => showAppOpenAd(), 2000);
