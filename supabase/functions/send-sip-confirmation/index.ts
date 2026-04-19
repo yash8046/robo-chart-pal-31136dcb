@@ -92,7 +92,13 @@ Deno.serve(async (req) => {
   </table>
 </body></html>`;
 
-    const FROM_ADDRESS = Deno.env.get("RESEND_FROM_ADDRESS") || "Algo Insight <onboarding@resend.dev>";
+    const RAW_FROM = Deno.env.get("RESEND_FROM_ADDRESS") || "";
+    // Must look like "email@domain" or "Name <email@domain>"
+    const FROM_VALID = /^[^<>@\s]+@[^<>@\s]+\.[^<>@\s]+$|^.+<[^<>@\s]+@[^<>@\s]+\.[^<>@\s]+>$/.test(RAW_FROM.trim());
+    const FROM_ADDRESS = FROM_VALID ? RAW_FROM.trim() : "Algo Insight <noreply@algoinsight.in>";
+    if (!FROM_VALID) {
+      console.error("[send-sip-confirmation] RESEND_FROM_ADDRESS is invalid, using fallback. Got:", RAW_FROM.slice(0, 8) + "…");
+    }
 
     const resp = await fetch("https://api.resend.com/emails", {
       method: "POST",
