@@ -89,6 +89,7 @@ interface SeedResult {
   source?: 'firecrawl' | 'wikipedia' | 'clearbit';
   url?: string;
   ext?: string;
+  upscaled?: boolean;
   error?: string;
 }
 
