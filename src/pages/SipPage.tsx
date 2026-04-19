@@ -4,7 +4,8 @@ import TopBar from '@/components/TopBar';
 import { Button } from '@/components/ui/button';
 import SipCreateModal from '@/components/SipCreateModal';
 import SipReturnCalculator from '@/components/SipReturnCalculator';
-import { useSipPlans, useSipTransactions, useSipHoldings, useToggleSipStatus, useDeleteSip, type SipPlan } from '@/hooks/useSipData';
+import { useSipPlans, useSipTransactions, useToggleSipStatus, useDeleteSip, type SipPlan } from '@/hooks/useSipData';
+import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 
 function formatCompact(n: number) {
   if (Math.abs(n) >= 1e7) return `₹${(n / 1e7).toFixed(2)}Cr`;
@@ -80,35 +81,85 @@ function SipCard({ plan, onToggle, onDelete }: { plan: SipPlan; onToggle: () => 
 }
 
 function HoldingsSummary() {
-  const { data: holdings } = useSipHoldings();
+  const { holdings, totals } = useSipHoldingsLive();
+  const [view, setView] = useState<'value' | 'profit'>('value');
 
-  if (!holdings?.length) return null;
+  if (!holdings.length) return null;
 
-  const totalInvested = holdings.reduce((s, h) => s + h.total_invested, 0);
+  const returnPct = totals.invested > 0 ? (totals.pnl / totals.invested) * 100 : 0;
 
   return (
     <div className="rounded-2xl bg-card/40 p-4 space-y-3">
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground/50 font-semibold">SIP Holdings</p>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="flex items-center justify-between">
+        <p className="text-[10px] uppercase tracking-wider text-muted-foreground/50 font-semibold">SIP Holdings</p>
+      </div>
+
+      {/* Aggregate */}
+      <div className="grid grid-cols-3 gap-2">
         <div className="rounded-xl bg-muted/20 p-2.5 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/40 uppercase">Total Invested</p>
-          <p className="font-mono text-sm font-bold text-foreground">{formatCompact(totalInvested)}</p>
+          <p className="text-[9px] text-muted-foreground/40 uppercase">Invested</p>
+          <p className="font-mono text-sm font-bold text-foreground">{formatCompact(totals.invested)}</p>
         </div>
         <div className="rounded-xl bg-muted/20 p-2.5 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/40 uppercase">Assets</p>
-          <p className="font-mono text-sm font-bold text-foreground">{holdings.length}</p>
+          <p className="text-[9px] text-muted-foreground/40 uppercase">Current</p>
+          <p className="font-mono text-sm font-bold text-foreground">{formatCompact(totals.currentValue)}</p>
+        </div>
+        <div className="rounded-xl bg-muted/20 p-2.5 space-y-0.5">
+          <p className="text-[9px] text-muted-foreground/40 uppercase">P&L</p>
+          <p className={`font-mono text-sm font-bold ${totals.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+            {totals.pnl >= 0 ? '+' : ''}{formatCompact(totals.pnl)}
+          </p>
+          <p className={`text-[9px] font-mono ${returnPct >= 0 ? 'text-gain/70' : 'text-loss/70'}`}>
+            {returnPct >= 0 ? '+' : ''}{returnPct.toFixed(2)}%
+          </p>
         </div>
       </div>
+
+      {/* Toggle */}
+      <div className="flex gap-1 bg-background/40 rounded-lg p-0.5">
+        <button
+          onClick={() => setView('value')}
+          className={`flex-1 py-1.5 rounded-md text-[10px] font-semibold transition-all ${
+            view === 'value' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground/60'
+          }`}
+        >
+          Units & Value
+        </button>
+        <button
+          onClick={() => setView('profit')}
+          className={`flex-1 py-1.5 rounded-md text-[10px] font-semibold transition-all ${
+            view === 'profit' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground/60'
+          }`}
+        >
+          Profit / Loss
+        </button>
+      </div>
+
       <div className="space-y-1.5">
         {holdings.map(h => (
           <div key={h.id} className="flex items-center justify-between py-1.5 border-b border-border/10 last:border-0">
             <div>
               <p className="text-xs font-semibold text-foreground">{h.symbol}</p>
-              <p className="text-[9px] text-muted-foreground/50">{h.total_qty.toFixed(4)} units</p>
+              <p className="text-[9px] text-muted-foreground/50 font-mono">
+                {h.total_qty.toFixed(4)} units · Avg ₹{h.avg_price.toFixed(2)}
+              </p>
             </div>
             <div className="text-right">
-              <p className="text-xs font-mono font-bold text-foreground">{formatCompact(h.total_invested)}</p>
-              <p className="text-[9px] text-muted-foreground/50">Avg: ₹{h.avg_price.toFixed(2)}</p>
+              {view === 'value' ? (
+                <>
+                  <p className="text-xs font-mono font-bold text-foreground">{formatCompact(h.currentValue)}</p>
+                  <p className="text-[9px] text-muted-foreground/50 font-mono">Inv {formatCompact(h.total_invested)}</p>
+                </>
+              ) : (
+                <>
+                  <p className={`text-xs font-mono font-bold ${h.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                    {h.pnl >= 0 ? '+' : ''}{formatCompact(h.pnl)}
+                  </p>
+                  <p className={`text-[9px] font-mono ${h.pnlPct >= 0 ? 'text-gain/70' : 'text-loss/70'}`}>
+                    {h.pnlPct >= 0 ? '+' : ''}{h.pnlPct.toFixed(2)}%
+                  </p>
+                </>
+              )}
             </div>
           </div>
         ))}
