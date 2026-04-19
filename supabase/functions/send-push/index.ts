@@ -97,12 +97,21 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   try {
-    const SERVICE_ACCOUNT_JSON = Deno.env.get('FIREBASE_SERVICE_ACCOUNT_JSON');
+    const SERVICE_ACCOUNT_RAW = Deno.env.get('FIREBASE_SERVICE_ACCOUNT_JSON');
     const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
     const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    if (!SERVICE_ACCOUNT_JSON) throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON not set');
+    if (!SERVICE_ACCOUNT_RAW) throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON not set');
 
-    const serviceAccount = JSON.parse(SERVICE_ACCOUNT_JSON);
+    // Accept either raw JSON or base64-encoded JSON
+    let serviceAccountText = SERVICE_ACCOUNT_RAW.trim();
+    if (!serviceAccountText.startsWith('{')) {
+      try {
+        serviceAccountText = atob(serviceAccountText);
+      } catch (_) {
+        throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON is neither valid JSON nor valid base64');
+      }
+    }
+    const serviceAccount = JSON.parse(serviceAccountText);
     const projectId = serviceAccount.project_id;
 
     const payload = await req.json();
