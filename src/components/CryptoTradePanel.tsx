@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useCryptoData } from '@/hooks/useCryptoData';
 import { formatINR } from '@/lib/exchangeRate';
@@ -15,6 +15,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
   const { livePrice } = useCryptoData(selectedPair, '1m');
   const [quantity, setQuantity] = useState('');
   const [side, setSide] = useState<'buy' | 'sell'>(forcedSide || 'buy');
+  useEffect(() => { if (forcedSide) setSide(forcedSide); }, [forcedSide]);
 
   const pairInfo = CRYPTO_PAIRS.find((p) => p.symbol === selectedPair);
   const currentPosition = positions.find((p) => p.pair === selectedPair);
