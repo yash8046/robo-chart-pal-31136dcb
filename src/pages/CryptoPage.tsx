@@ -8,6 +8,7 @@ import CryptoPositions from '@/components/CryptoPositions';
 import CryptoTradeHistory from '@/components/CryptoTradeHistory';
 import CryptoTopMovers from '@/components/CryptoTopMovers';
 import CryptoWatchlist from '@/components/CryptoWatchlist';
+import CryptoFavoritesStrip from '@/components/CryptoFavoritesStrip';
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { formatINR } from '@/lib/exchangeRate';
 import { FlaskConical, ArrowUpRight, ArrowDownRight } from 'lucide-react';
@@ -180,6 +181,11 @@ export default function CryptoPage() {
               </div>
             </div>
 
+            {/* All-Time Favorites quick access */}
+            <div className="mb-2.5">
+              <CryptoFavoritesStrip onSelect={goToDetail} />
+            </div>
+
             {/* Glass search */}
             <div className="relative">
               <div className={`flex items-center gap-2.5 glass-surface rounded-2xl px-4 py-3 transition-all ${
@@ -293,6 +299,7 @@ export default function CryptoPage() {
       <TopBar />
       <div className="flex-1 flex flex-col gap-3 p-3 overflow-hidden">
         <CryptoSummary />
+        <CryptoFavoritesStrip onSelect={goToDetail} />
         <div className="flex items-center gap-1.5">
           {TABS.map(tab => {
             const isActive = activeTab === tab.key;
