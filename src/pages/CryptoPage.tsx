@@ -299,6 +299,7 @@ export default function CryptoPage() {
       <TopBar />
       <div className="flex-1 flex flex-col gap-3 p-3 overflow-hidden">
         <CryptoSummary />
+        <CryptoFavoritesStrip onSelect={goToDetail} />
         <div className="flex items-center gap-1.5">
           {TABS.map(tab => {
             const isActive = activeTab === tab.key;
