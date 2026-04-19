@@ -38,11 +38,12 @@ export async function initAdMob(): Promise<void> {
       initializeForTesting: false,
     });
     isInitialized = true;
-    // preload ads
-    loadRewardedAd();
-    loadInterstitialAd();
+    // Preload ads in background — never let failures bubble up
+    loadRewardedAd().catch(() => {});
+    loadInterstitialAd().catch(() => {});
   } catch (err: any) {
     console.warn('AdMob init failed:', err?.message);
+    // Swallow — never crash the app
   }
 }
 

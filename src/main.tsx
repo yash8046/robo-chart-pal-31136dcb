@@ -30,10 +30,14 @@ async function configureStatusBar() {
 
 configureStatusBar();
 
-// Initialize AdMob and show app-open ad on native platforms
-initAdMob().then(() => {
-  setTimeout(() => showAppOpenAd(), 2000);
-});
+// Initialize AdMob on native platforms — wrapped to NEVER crash the app
+if (Capacitor.isNativePlatform()) {
+  // Defer until after first paint so a failure can't block startup
+  setTimeout(() => {
+    initAdMob().catch((e) => console.warn('AdMob init error (ignored):', e));
+    // Skip app-open ad for now — it was the most likely crash trigger on cold start
+  }, 3500);
+}
 
 // Auto-reload on stale chunk errors (after Vite rebuilds)
 const reloadOnStaleChunk = (msg: string) => {
