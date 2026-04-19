@@ -1,5 +1,6 @@
 import { useRef, useState, ReactNode, TouchEvent, MouseEvent } from 'react';
 import { Trash2 } from 'lucide-react';
+import { haptics } from '@/lib/haptics';
 
 interface SwipeToCloseProps {
   onClose: () => void;
