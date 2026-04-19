@@ -113,6 +113,11 @@ Deno.serve(async (req) => {
 </body>
 </html>`;
 
+    // IMPORTANT: replace `noreply@algoinsight.in` with the email on YOUR
+    // verified Resend domain (resend.com/domains). Until then, Resend will
+    // only deliver to the account owner's email.
+    const FROM_ADDRESS = Deno.env.get("RESEND_FROM_ADDRESS") || "Algo Insight <noreply@algoinsight.in>";
+
     const resp = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -120,12 +125,9 @@ Deno.serve(async (req) => {
         Authorization: `Bearer ${RESEND_API_KEY}`,
       },
       body: JSON.stringify({
-        // NOTE: Until a domain is verified at resend.com/domains, Resend only
-        // allows sending to the account owner's email. Override recipient here.
-        from: "Algo Insight <onboarding@resend.dev>",
-        to: ["studiosaesthritium@gmail.com"],
-        reply_to: user.email,
-        subject: `[${user.email}] Your SIP has been successfully created 🚀`,
+        from: FROM_ADDRESS,
+        to: [user.email],
+        subject: "Your SIP has been successfully created 🚀",
         html,
       }),
     });

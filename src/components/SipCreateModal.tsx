@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { X, Search, Calendar as CalendarIcon, Sparkles } from 'lucide-react';
+import { X, Search, Calendar as CalendarIcon } from 'lucide-react';
 import { useCreateSip } from '@/hooks/useSipData';
 import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 
 const RISK_LEVELS = [
   { value: 'low', label: 'Low' },
@@ -67,9 +68,12 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       start_date: startDate,
     }, {
       onSuccess: async () => {
+        toast.success('SIP Created Successfully ✅');
         // Fire-and-forget confirmation email
         supabase.functions.invoke('send-sip-confirmation', {
           body: { symbol: symbol.toUpperCase().trim(), amount: numericAmount, startDate },
+        }).then(({ error }) => {
+          if (!error) toast.success('Confirmation email sent');
         }).catch(() => {});
         onClose();
       },
@@ -80,59 +84,54 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center">
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-background/60 backdrop-blur-xl animate-in fade-in duration-300"
+        className="absolute inset-0 bg-background/70 backdrop-blur-xl animate-in fade-in duration-300"
         onClick={onClose}
       />
 
-      {/* Glass card */}
+      {/* Glass card — viewport-fit, no scroll */}
       <div
-        className="relative w-full max-w-md max-h-[88dvh] overflow-y-auto safe-area-bottom
-                   rounded-t-[28px] sm:rounded-[28px]
-                   border border-white/[0.08]
-                   bg-gradient-to-b from-white/[0.06] to-white/[0.02]
+        className="relative w-full max-w-md max-h-[90dvh] flex flex-col safe-area-bottom
+                   rounded-t-3xl sm:rounded-3xl
+                   border border-primary/15
+                   bg-card/85
                    backdrop-blur-2xl
-                   shadow-[0_20px_80px_-20px_rgba(0,0,0,0.8),0_0_0_1px_rgba(255,255,255,0.04)_inset]
-                   animate-in slide-in-from-bottom-6 duration-400"
+                   shadow-[0_20px_60px_-20px_hsl(var(--background)/0.9)]
+                   animate-in slide-in-from-bottom-4 duration-300"
       >
-        {/* Cyan glow accent */}
-        <div className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-cyan-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent" />
+        {/* Subtle primary glow */}
+        <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-64 h-64 rounded-full bg-primary/10 blur-3xl" />
+        <div className="pointer-events-none absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
 
-        <div className="relative p-6 space-y-6">
+        <div className="relative p-5 space-y-4 overflow-hidden">
           {/* Header */}
           <div className="flex items-start justify-between">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-                <span className="text-[10px] uppercase tracking-[0.2em] text-cyan-400/80 font-semibold">
-                  {assetType === 'stock' ? 'Stocks' : 'Crypto'}
-                </span>
-              </div>
-              <h2 className="text-2xl font-bold text-foreground tracking-tight">Start SIP</h2>
+            <div>
+              <h2 className="text-xl font-bold text-foreground tracking-tight leading-tight">Start SIP</h2>
               {symbol && !showSearch && (
-                <p className="text-xs text-muted-foreground/70 font-medium">{symbol}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{symbol} · {assetType === 'stock' ? 'Stocks' : 'Crypto'}</p>
               )}
             </div>
             <button
               onClick={onClose}
-              className="p-2 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.06] transition-all active:scale-95"
+              aria-label="Close"
+              className="p-1.5 rounded-full bg-muted/40 hover:bg-muted/60 transition-colors active:scale-95"
             >
               <X className="w-4 h-4 text-muted-foreground" />
             </button>
           </div>
 
-          {/* Asset toggle */}
-          <div className="relative grid grid-cols-2 p-1 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
+          {/* Asset segmented control — slim iOS style */}
+          <div className="relative grid grid-cols-2 p-0.5 rounded-full bg-muted/40 border border-border/50 h-9">
             <div
-              className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-xl bg-gradient-to-br from-cyan-500/90 to-teal-500/90 shadow-[0_4px_20px_-4px_rgba(6,182,212,0.6)] transition-transform duration-300 ease-out"
-              style={{ transform: `translateX(${assetType === 'stock' ? '4px' : 'calc(100% + 4px)'})` }}
+              className="absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] rounded-full bg-gradient-to-r from-primary to-primary/80 shadow-[0_0_12px_-2px_hsl(var(--primary)/0.5)] transition-transform duration-300 ease-out"
+              style={{ transform: `translateX(${assetType === 'stock' ? '2px' : 'calc(100% + 2px)'})` }}
             />
             {(['stock', 'crypto'] as const).map(t => (
               <button
                 key={t}
                 onClick={() => setAssetType(t)}
-                className={`relative z-10 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                  assetType === t ? 'text-white' : 'text-muted-foreground/70'
+                className={`relative z-10 text-xs font-semibold transition-colors ${
+                  assetType === t ? 'text-primary-foreground' : 'text-muted-foreground'
                 }`}
               >
                 {t === 'stock' ? 'Stocks' : 'Crypto'}
@@ -143,28 +142,26 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
           {/* Symbol */}
           {showSearch || !symbol ? (
             <div className="relative">
-              <div className="flex items-center gap-2 px-4 h-12 rounded-2xl bg-white/[0.03] border border-white/[0.06] focus-within:border-cyan-400/40 focus-within:bg-white/[0.05] transition-all">
-                <Search className="w-4 h-4 text-muted-foreground/50" />
+              <div className="flex items-center gap-2 px-3.5 h-11 rounded-xl bg-muted/30 border border-border/60 focus-within:border-primary/50 transition-colors">
+                <Search className="w-4 h-4 text-muted-foreground" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   placeholder={assetType === 'stock' ? 'Search stocks…' : 'e.g. BTCUSDT'}
-                  className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground/40 outline-none flex-1"
+                  className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none flex-1"
                 />
               </div>
               {searchResults.length > 0 && (
-                <div className="absolute top-full left-0 right-0 mt-2 rounded-2xl bg-card/95 backdrop-blur-xl border border-white/[0.08] max-h-48 overflow-y-auto z-10 shadow-2xl">
+                <div className="absolute top-full left-0 right-0 mt-1.5 rounded-xl bg-card border border-border/60 max-h-44 overflow-y-auto z-10 shadow-xl">
                   {searchResults.map(s => (
                     <button
                       key={s.symbol}
                       onClick={() => { setSymbol(s.symbol); setSearchQuery(''); setSearchResults([]); setShowSearch(false); }}
-                      className="w-full flex items-center justify-between px-4 py-3 hover:bg-white/[0.04] transition-colors text-left"
+                      className="w-full px-3.5 py-2.5 hover:bg-muted/40 transition-colors text-left"
                     >
-                      <div>
-                        <p className="text-sm font-bold text-foreground">{s.symbol}</p>
-                        <p className="text-[11px] text-muted-foreground/60 truncate">{s.name}</p>
-                      </div>
+                      <p className="text-sm font-semibold text-foreground">{s.symbol}</p>
+                      <p className="text-[11px] text-muted-foreground truncate">{s.name}</p>
                     </button>
                   ))}
                 </div>
@@ -173,49 +170,46 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
           ) : (
             <button
               onClick={() => { setSymbol(''); setShowSearch(true); }}
-              className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-white/[0.03] border border-white/[0.06] hover:border-cyan-400/30 transition-all group"
+              className="w-full flex items-center justify-between px-3.5 h-11 rounded-xl bg-muted/30 border border-border/60 hover:border-primary/40 transition-colors"
             >
-              <span className="text-sm font-bold text-foreground">{symbol}</span>
-              <span className="text-[11px] text-cyan-400/80 group-hover:text-cyan-400 transition-colors">Tap to change</span>
+              <span className="text-sm font-semibold text-foreground">{symbol}</span>
+              <Search className="w-3.5 h-3.5 text-muted-foreground" />
             </button>
           )}
 
           {/* Amount — hero input */}
-          <div className="space-y-2">
-            <label className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground/50 font-semibold">
+          <div className="space-y-1.5">
+            <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground font-semibold">
               Monthly Amount
             </label>
-            <div className="relative group">
-              <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-cyan-500/10 to-teal-500/10 opacity-0 group-focus-within:opacity-100 blur-xl transition-opacity" />
-              <div className="relative flex items-center gap-1 px-5 h-16 rounded-2xl bg-white/[0.04] border border-white/[0.08] focus-within:border-cyan-400/50 focus-within:bg-white/[0.06] transition-all">
-                <span className="text-2xl font-bold text-cyan-400/80">₹</span>
-                <input
-                  ref={amountRef}
-                  type="number"
-                  inputMode="numeric"
-                  value={budget}
-                  onChange={e => setBudget(e.target.value)}
-                  placeholder="0"
-                  className="bg-transparent text-3xl font-bold text-foreground placeholder:text-muted-foreground/30 outline-none flex-1 font-mono tracking-tight"
-                />
-              </div>
+            <div className="flex items-center gap-1 px-4 h-14 rounded-2xl bg-muted/30 border border-border/60 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15 transition-all">
+              <span className="text-2xl font-bold text-primary">₹</span>
+              <input
+                ref={amountRef}
+                type="number"
+                inputMode="numeric"
+                value={budget}
+                onChange={e => setBudget(e.target.value)}
+                placeholder="0"
+                className="bg-transparent text-2xl font-bold text-foreground placeholder:text-muted-foreground outline-none flex-1 font-mono tracking-tight"
+              />
             </div>
           </div>
 
-          {/* Risk pills */}
-          <div className="space-y-2">
-            <label className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground/50 font-semibold">
+          {/* Risk pills — minimal */}
+          <div className="space-y-1.5">
+            <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground font-semibold">
               Risk Level
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-1.5">
               {RISK_LEVELS.map(r => (
                 <button
                   key={r.value}
                   onClick={() => setRiskLevel(r.value)}
-                  className={`relative py-3 rounded-xl text-xs font-semibold transition-all active:scale-95 ${
+                  className={`py-2 rounded-lg text-xs font-semibold transition-all ${
                     riskLevel === r.value
-                      ? 'bg-gradient-to-br from-cyan-500/20 to-teal-500/10 border border-cyan-400/40 text-cyan-300 shadow-[0_0_20px_-5px_rgba(6,182,212,0.5)]'
-                      : 'bg-white/[0.03] border border-white/[0.06] text-muted-foreground/60 hover:bg-white/[0.05]'
+                      ? 'bg-primary/15 text-primary scale-[1.03] shadow-[0_0_16px_-4px_hsl(var(--primary)/0.4)]'
+                      : 'bg-muted/30 text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {r.label}
@@ -225,12 +219,12 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
           </div>
 
           {/* Date */}
-          <div className="space-y-2">
-            <label className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground/50 font-semibold">
+          <div className="space-y-1.5">
+            <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground font-semibold">
               Start Date
             </label>
-            <div className="relative flex items-center gap-3 px-4 h-12 rounded-2xl bg-white/[0.03] border border-white/[0.06] focus-within:border-cyan-400/40 transition-all">
-              <CalendarIcon className="w-4 h-4 text-cyan-400/70" />
+            <div className="flex items-center gap-2.5 px-3.5 h-11 rounded-xl bg-muted/30 border border-border/60 focus-within:border-primary/50 transition-colors">
+              <CalendarIcon className="w-4 h-4 text-primary" />
               <input
                 type="date"
                 value={startDate}
@@ -245,19 +239,16 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
           <button
             onClick={handleSubmit}
             disabled={!isValid || createSip.isPending}
-            className="relative w-full h-14 rounded-2xl font-bold text-sm overflow-hidden
-                       bg-gradient-to-r from-cyan-500 to-teal-500
-                       text-white tracking-wide
-                       shadow-[0_8px_32px_-8px_rgba(6,182,212,0.6)]
-                       hover:shadow-[0_8px_40px_-4px_rgba(6,182,212,0.8)]
-                       active:scale-[0.98]
-                       disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none
-                       transition-all duration-200 group"
+            className="w-full h-12 mt-1 rounded-xl font-semibold text-sm
+                       bg-gradient-to-r from-primary to-primary/85
+                       text-primary-foreground tracking-wide
+                       shadow-[0_4px_20px_-6px_hsl(var(--primary)/0.5)]
+                       hover:brightness-110
+                       active:scale-[0.97]
+                       disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:brightness-100
+                       transition-all duration-150"
           >
-            <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/20 to-white/0 -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
-            <span className="relative">
-              {createSip.isPending ? 'Creating…' : 'Start SIP'}
-            </span>
+            {createSip.isPending ? 'Creating…' : 'Start SIP'}
           </button>
         </div>
       </div>
