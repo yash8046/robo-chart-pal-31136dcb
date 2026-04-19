@@ -116,6 +116,36 @@ export type Database = {
         }
         Relationships: []
       }
+      device_tokens: {
+        Row: {
+          created_at: string
+          device_info: Json | null
+          id: string
+          last_seen_at: string
+          platform: string
+          token: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          device_info?: Json | null
+          id?: string
+          last_seen_at?: string
+          platform: string
+          token: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          device_info?: Json | null
+          id?: string
+          last_seen_at?: string
+          platform?: string
+          token?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       email_send_log: {
         Row: {
           created_at: string
@@ -200,6 +230,39 @@ export type Database = {
           id?: string
           token?: string
           used_at?: string | null
+        }
+        Relationships: []
+      }
+      notification_preferences: {
+        Row: {
+          ai_insights: boolean
+          announcements: boolean
+          created_at: string
+          id: string
+          price_alerts: boolean
+          sip_updates: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          ai_insights?: boolean
+          announcements?: boolean
+          created_at?: string
+          id?: string
+          price_alerts?: boolean
+          sip_updates?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          ai_insights?: boolean
+          announcements?: boolean
+          created_at?: string
+          id?: string
+          price_alerts?: boolean
+          sip_updates?: boolean
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
