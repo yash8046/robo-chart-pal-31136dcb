@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "824601819203",
+    "project_id": "algo-insight-1049f",
+    "storage_bucket": "algo-insight-1049f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:824601819203:android:d6813c8d7e81b86b13fcf6",
+        "android_client_info": {
+          "package_name": "com.algo.insight"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDXTbcv7IJ6z3xfu1rceCxtkN9o63CelEE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
