@@ -1,6 +1,7 @@
 // On-demand premium logo seeder.
 // Pipeline: Firecrawl branding (best) -> Wikipedia REST -> Clearbit 512 -> fail
-// Successful logos are uploaded to the public 'stock-logos' bucket as {SYMBOL}.png|svg
+// Raster results are AI-upscaled to crisp 512x512 PNGs via Lovable AI (Gemini image)
+// before being uploaded to the public 'stock-logos' bucket as {SYMBOL}.png|svg
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const corsHeaders = {
@@ -10,12 +11,85 @@ const corsHeaders = {
 
 const BUCKET = 'stock-logos';
 const MIN_BYTES = 800; // reject suspiciously tiny "placeholder" responses
+const UPSCALE_THRESHOLD_BYTES = 40_000; // anything under ~40KB likely benefits from upscaling
+
+// ---------------------------------------------------------------------------
+// AI Upscaler: turn a low-res raster logo into a sharp 512x512 PNG.
+// Uses Lovable AI Gateway (free Gemini image model) — no extra API key needed.
+// ---------------------------------------------------------------------------
+async function blobToDataUrl(blob: Blob): Promise<string> {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+  const b64 = btoa(bin);
+  const mime = blob.type || 'image/png';
+  return `data:${mime};base64,${b64}`;
+}
+
+function dataUrlToBlob(dataUrl: string): Blob | null {
+  try {
+    const m = dataUrl.match(/^data:(.+);base64,(.+)$/);
+    if (!m) return null;
+    const mime = m[1];
+    const bin = atob(m[2]);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  } catch {
+    return null;
+  }
+}
+
+async function aiUpscale(blob: Blob): Promise<Blob | null> {
+  const key = Deno.env.get('LOVABLE_API_KEY');
+  if (!key) return null;
+  try {
+    const dataUrl = await blobToDataUrl(blob);
+    const res = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: 'google/gemini-2.5-flash-image',
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: 'Upscale this company logo to a crisp, high-resolution 512x512 PNG. Preserve the EXACT original design, colors, typography and proportions — do not redesign, do not add or remove elements. Center it on a clean transparent background with subtle padding. Output only the upscaled logo image.',
+              },
+              { type: 'image_url', image_url: { url: dataUrl } },
+            ],
+          },
+        ],
+        modalities: ['image', 'text'],
+      }),
+    });
+    if (!res.ok) {
+      console.warn('AI upscale failed:', res.status, await res.text().catch(() => ''));
+      return null;
+    }
+    const data = await res.json();
+    const outUrl = data?.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    if (!outUrl) return null;
+    const outBlob = dataUrlToBlob(outUrl);
+    if (!outBlob || outBlob.size < 1000) return null;
+    return outBlob;
+  } catch (e) {
+    console.warn('AI upscale error:', e instanceof Error ? e.message : e);
+    return null;
+  }
+}
 
 interface SeedResult {
   success: boolean;
   source?: 'firecrawl' | 'wikipedia' | 'clearbit';
   url?: string;
   ext?: string;
+  upscaled?: boolean;
   error?: string;
 }
 
@@ -141,13 +215,28 @@ Deno.serve(async (req) => {
       const fetched = await fetchAsBlob(c.url);
       if (!fetched) continue;
 
-      const path = `${sym}.${fetched.ext}`;
+      // AI upscale low-res raster logos to a crisp 512x512 PNG.
+      // Skip SVGs (already vector) and already-large images.
+      let finalBlob: Blob = fetched.blob;
+      let finalExt = fetched.ext;
+      let upscaled = false;
+      if (fetched.ext !== 'svg' && fetched.blob.size < UPSCALE_THRESHOLD_BYTES) {
+        const hi = await aiUpscale(fetched.blob);
+        if (hi) {
+          finalBlob = hi;
+          finalExt = 'png';
+          upscaled = true;
+          console.log(`Upscaled ${sym}: ${fetched.blob.size}B -> ${hi.size}B`);
+        }
+      }
+
+      const path = `${sym}.${finalExt}`;
       const { error: upErr } = await supabase.storage
         .from(BUCKET)
-        .upload(path, fetched.blob, {
+        .upload(path, finalBlob, {
           cacheControl: '31536000',
           upsert: true,
-          contentType: fetched.blob.type || `image/${fetched.ext}`,
+          contentType: finalBlob.type || `image/${finalExt}`,
         });
 
       if (upErr) {
@@ -161,7 +250,8 @@ Deno.serve(async (req) => {
           success: true,
           source: c.source,
           url: pub.publicUrl,
-          ext: fetched.ext,
+          ext: finalExt,
+          upscaled,
         } satisfies SeedResult),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
