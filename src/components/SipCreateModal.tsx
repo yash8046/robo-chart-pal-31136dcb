@@ -1,13 +1,11 @@
 import { useState, useEffect } from 'react';
-import { X, TrendingUp, Zap, ArrowDownCircle, Search } from 'lucide-react';
+import { X, TrendingUp, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCreateSip } from '@/hooks/useSipData';
 
 const SIP_TYPES = [
   { value: 'fixed', label: 'Fixed SIP', desc: 'Date-based monthly buy', icon: TrendingUp },
-  { value: 'smart', label: 'Smart SIP', desc: 'AI signal-based entry', icon: Zap },
-  { value: 'dip', label: 'Dip SIP', desc: 'Buy on market dips', icon: ArrowDownCircle },
 ];
 
 const RISK_LEVELS = [
