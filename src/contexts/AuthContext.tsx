@@ -70,7 +70,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_IN' && newUserId) {
         setTimeout(() => {
           import('@/lib/pushNotifications').then(m => m.initPushNotifications(newUserId)).catch(() => {});
+          import('@/lib/analytics').then(m => m.setAnalyticsUserId(newUserId)).catch(() => {});
         }, 0);
+      }
+      if (event === 'SIGNED_OUT') {
+        import('@/lib/analytics').then(m => m.setAnalyticsUserId(null)).catch(() => {});
       }
 
       prevUserId = newUserId;

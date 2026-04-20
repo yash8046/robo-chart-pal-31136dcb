@@ -13,6 +13,7 @@ import IntroAnimation from "@/components/IntroAnimation";
 import MobileBottomNav from "./components/MobileBottomNav";
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
 import { setupDeepLinkListener } from "@/lib/capacitorAuth";
+import { useAnalyticsPageViews } from "@/hooks/useAnalyticsPageViews";
 
 /**
  * Wraps dynamic import() to recover from stale chunk hashes after a redeploy.
@@ -85,6 +86,7 @@ const standaloneRouteMap = {
 /** Re-applies native status bar config on every route change */
 function StatusBarGuard() {
   useAndroidStatusBar(false);
+  useAnalyticsPageViews();
   return null;
 }
 

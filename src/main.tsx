@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
 import { initAdMob, showAppOpenAd } from "./lib/adService";
+import { initAnalytics } from "./lib/analytics";
 import { Capacitor } from "@capacitor/core";
 
 // Disable console in production on native platforms
@@ -29,6 +30,9 @@ async function configureStatusBar() {
 }
 
 configureStatusBar();
+
+// Initialize Firebase Analytics — never blocks startup
+initAnalytics().catch((e) => console.warn('Analytics init error (ignored):', e));
 
 // Initialize AdMob on native platforms — wrapped to NEVER crash the app
 if (Capacitor.isNativePlatform()) {
