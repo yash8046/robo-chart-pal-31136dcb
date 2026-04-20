@@ -662,28 +662,6 @@ export default function StockDetailPage() {
               />
             </span>
           </div>
-          {(data.dayHigh != null || data.dayLow != null) && (
-            <div className="flex items-center gap-2 mt-2.5">
-              {data.dayHigh != null && (
-                <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-gain/8 border border-gain/15">
-                  <TrendingUp className="w-3 h-3 text-gain" />
-                  <span className="text-[9px] uppercase tracking-wider text-muted-foreground/60 font-semibold">Today H</span>
-                  <span className="text-[11px] font-mono font-bold text-gain">
-                    ₹{data.dayHigh.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                  </span>
-                </div>
-              )}
-              {data.dayLow != null && (
-                <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-loss/8 border border-loss/15">
-                  <TrendingDown className="w-3 h-3 text-loss" />
-                  <span className="text-[9px] uppercase tracking-wider text-muted-foreground/60 font-semibold">Today L</span>
-                  <span className="text-[11px] font-mono font-bold text-loss">
-                    ₹{data.dayLow.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Candlestick Chart with Indicators */}
