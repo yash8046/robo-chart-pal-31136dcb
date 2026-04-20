@@ -662,28 +662,6 @@ export default function StockDetailPage() {
               />
             </span>
           </div>
-          {(data.dayHigh != null || data.dayLow != null) && (
-            <div className="flex items-center gap-2 mt-2.5">
-              {data.dayHigh != null && (
-                <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-gain/8 border border-gain/15">
-                  <TrendingUp className="w-3 h-3 text-gain" />
-                  <span className="text-[9px] uppercase tracking-wider text-muted-foreground/60 font-semibold">Today H</span>
-                  <span className="text-[11px] font-mono font-bold text-gain">
-                    ₹{data.dayHigh.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                  </span>
-                </div>
-              )}
-              {data.dayLow != null && (
-                <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-loss/8 border border-loss/15">
-                  <TrendingDown className="w-3 h-3 text-loss" />
-                  <span className="text-[9px] uppercase tracking-wider text-muted-foreground/60 font-semibold">Today L</span>
-                  <span className="text-[11px] font-mono font-bold text-loss">
-                    ₹{data.dayLow.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Candlestick Chart with Indicators */}
@@ -692,6 +670,36 @@ export default function StockDetailPage() {
           timeframe={chartTf}
           onTimeframeChange={handleTimeframeChange}
         />
+
+        {/* Today's Range Bar */}
+        {data.dayHigh != null && data.dayLow != null && data.dayHigh > data.dayLow && (
+          <div className="px-4 pb-3">
+            <div className="rounded-2xl bg-card/40 p-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Today's Range</p>
+                <span className="text-[10px] font-mono text-muted-foreground/60">
+                  {(((data.dayHigh - data.dayLow) / data.dayLow) * 100).toFixed(2)}%
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-[10px] font-mono">
+                  <span className="text-loss">L ₹{data.dayLow.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                  <span className="text-gain">H ₹{data.dayHigh.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                </div>
+                <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
+                  <div
+                    className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
+                    style={{ width: `${Math.min(100, Math.max(0, ((data.price - data.dayLow) / (data.dayHigh - data.dayLow)) * 100))}%` }}
+                  />
+                  <div
+                    className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
+                    style={{ left: `${Math.min(97, Math.max(3, ((data.price - data.dayLow) / (data.dayHigh - data.dayLow)) * 100))}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* 52-Week Range Bar */}
         {data.high52w != null && data.low52w != null && (
