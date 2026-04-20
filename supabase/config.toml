@@ -12,7 +12,7 @@ project_id = "wfqgedgfwyfnqporblww"
   [functions.manage-credits]
     verify_jwt = false
   [functions.send-push]
-    verify_jwt = true
+    verify_jwt = false
   [functions.notify-market-insight]
     verify_jwt = false
   [functions.notify-education]
