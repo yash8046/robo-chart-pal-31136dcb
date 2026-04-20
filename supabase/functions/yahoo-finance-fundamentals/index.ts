@@ -108,6 +108,46 @@ serve(async (req) => {
       });
     }
 
+    // Yahoo's quoteSummary + v7/quote endpoints both return 401 since late 2024
+    // (require auth/crumb). Fall back to the public chart endpoint which still
+    // works — it gives us 52w high/low + volume so the UI isn't completely empty.
+    const chartUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodedSymbol}?interval=1d&range=1y`;
+    const chartData = await fetchJson(chartUrl);
+    const chartResult = chartData?.chart?.result?.[0];
+    if (chartResult) {
+      const meta = chartResult.meta || {};
+      const closes: number[] = (chartResult.indicators?.quote?.[0]?.close || []).filter(
+        (v: any) => typeof v === "number" && isFinite(v),
+      );
+      const highs: number[] = (chartResult.indicators?.quote?.[0]?.high || []).filter(
+        (v: any) => typeof v === "number" && isFinite(v),
+      );
+      const lows: number[] = (chartResult.indicators?.quote?.[0]?.low || []).filter(
+        (v: any) => typeof v === "number" && isFinite(v),
+      );
+      const volumes: number[] = (chartResult.indicators?.quote?.[0]?.volume || []).filter(
+        (v: any) => typeof v === "number" && isFinite(v) && v > 0,
+      );
+
+      return new Response(JSON.stringify({
+        marketCap: null,
+        peRatio: null,
+        eps: null,
+        high52w: meta.fiftyTwoWeekHigh ?? (highs.length ? Math.max(...highs) : null),
+        low52w: meta.fiftyTwoWeekLow ?? (lows.length ? Math.min(...lows) : null),
+        sector: null,
+        industry: null,
+        volume: meta.regularMarketVolume ?? (volumes.length ? volumes[volumes.length - 1] : null),
+        avgVolume: volumes.length
+          ? Math.round(volumes.reduce((a, b) => a + b, 0) / volumes.length)
+          : null,
+        dividendYield: null,
+        beta: null,
+      }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     return new Response(JSON.stringify({ error: "Failed to fetch fundamentals" }), {
       status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
