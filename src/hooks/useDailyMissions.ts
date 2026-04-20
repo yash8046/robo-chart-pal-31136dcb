@@ -3,6 +3,23 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { MISSION_POOL, pickDailyMissions, type MissionTemplate } from '@/lib/gamificationEngine';
 
+function getLocalDateString() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getPreviousLocalDateString() {
+  const previous = new Date();
+  previous.setDate(previous.getDate() - 1);
+  const year = previous.getFullYear();
+  const month = String(previous.getMonth() + 1).padStart(2, '0');
+  const day = String(previous.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export interface DailyMission {
   id: string;
   missionId: string;
@@ -21,7 +38,7 @@ export function useDailyMissions() {
 
   const fetchOrCreate = useCallback(async () => {
     if (!user) return;
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateString();
 
     // Check existing missions for today
     const { data: existing } = await supabase
@@ -45,8 +62,17 @@ export function useDailyMissions() {
       return;
     }
 
+    const previousDay = getPreviousLocalDateString();
+    const { data: previousMissions } = await supabase
+      .from('daily_missions')
+      .select('mission_id')
+      .eq('user_id', user.id)
+      .eq('mission_date', previousDay);
+
+    const previousMissionIds = (previousMissions || []).map((mission) => mission.mission_id);
+
     // Generate new missions for today
-    const templates = pickDailyMissions(today + user.id, 3);
+    const templates = pickDailyMissions(today + user.id, 3, previousMissionIds);
     const inserts = templates.map((t: MissionTemplate) => ({
       user_id: user.id,
       mission_date: today,
@@ -86,7 +112,7 @@ export function useDailyMissions() {
   // Increment progress for a mission action
   const trackAction = useCallback(async (actionType: string): Promise<{ completedMission: DailyMission | null; xp: number }> => {
     if (!user) return { completedMission: null, xp: 0 };
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateString();
 
     const matchingMissionIds = MISSION_POOL
       .filter((mission) => mission.trackAction === actionType)
