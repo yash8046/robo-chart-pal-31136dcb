@@ -683,8 +683,8 @@ export default function StockDetailPage() {
               </div>
               <div className="space-y-1.5">
                 <div className="flex justify-between text-[10px] font-mono">
-                  <span className="text-loss">L ₹{data.dayLow.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
-                  <span className="text-gain">H ₹{data.dayHigh.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                  <span className="text-loss">₹{data.dayLow.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                  <span className="text-gain">₹{data.dayHigh.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
                 </div>
                 <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
                   <div
