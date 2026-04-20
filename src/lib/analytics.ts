@@ -64,7 +64,7 @@ export async function logScreenView(screenName: string, screenClass?: string) {
       const a = await initWebAnalytics();
       if (!a) return;
       const { logEvent: webLog } = await import('firebase/analytics');
-      webLog(a, 'screen_view', { screen_name: screenName, screen_class: screenClass || screenName });
+      (webLog as any)(a, 'screen_view', { screen_name: screenName, screen_class: screenClass || screenName });
     }
   } catch {}
 }
