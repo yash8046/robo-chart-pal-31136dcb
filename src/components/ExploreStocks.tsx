@@ -64,28 +64,37 @@ export default function ExploreStocks() {
     }
 
     try {
-      const [{ data: inData }, { data: usData }] = await Promise.all([
+      const [inRes, usRes] = await Promise.allSettled([
         supabase.functions.invoke('market-movers', { body: { count: 4, market: 'IN' } }),
         supabase.functions.invoke('market-movers', { body: { count: 4, market: 'US' } }),
       ]);
 
-      const nextMarkets: Record<MarketKey, MarketMovers> = {
-        IN: {
-          gainers: inData?.gainers?.length ? inData.gainers : [],
-          losers: inData?.losers?.length ? inData.losers : [],
-        },
-        US: {
-          gainers: usData?.gainers?.length ? usData.gainers : [],
-          losers: usData?.losers?.length ? usData.losers : [],
-        },
-      };
+      const inData = inRes.status === 'fulfilled' ? (inRes.value as any)?.data : null;
+      const usData = usRes.status === 'fulfilled' ? (usRes.value as any)?.data : null;
 
-      setMarkets(nextMarkets);
-      moversCache.IN = { data: nextMarkets.IN, ts: Date.now() };
-      moversCache.US = { data: nextMarkets.US, ts: Date.now() };
-      persistMoversCache();
+      const inHasData = !!(inData?.gainers?.length || inData?.losers?.length);
+      const usHasData = !!(usData?.gainers?.length || usData?.losers?.length);
+
+      // Only overwrite a market's data if the new payload contains rows.
+      // Otherwise keep cached/previous values so the section doesn't vanish.
+      setMarkets((prev) => ({
+        IN: inHasData
+          ? { gainers: inData.gainers || [], losers: inData.losers || [] }
+          : (moversCache.IN?.data || prev.IN),
+        US: usHasData
+          ? { gainers: usData.gainers || [], losers: usData.losers || [] }
+          : (moversCache.US?.data || prev.US),
+      }));
+
+      if (inHasData) moversCache.IN = { data: { gainers: inData.gainers, losers: inData.losers }, ts: Date.now() };
+      if (usHasData) moversCache.US = { data: { gainers: usData.gainers, losers: usData.losers }, ts: Date.now() };
+      if (inHasData || usHasData) persistMoversCache();
+
+      if (!inHasData && !usHasData) {
+        console.warn('market-movers: empty response for both markets, keeping cached data');
+      }
     } catch (e) {
-      console.warn('Failed to fetch market movers:', e);
+      console.warn('Failed to fetch market movers (keeping cached):', e);
     } finally {
       setLoading(false);
     }
