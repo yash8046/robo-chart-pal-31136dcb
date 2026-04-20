@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
+import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { useCredits } from '@/hooks/useCredits';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import AchievementIcon from '@/components/AchievementIcon';
@@ -21,17 +22,28 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { user, signOut } = useAuth();
   const { xp, level, tag, progress, streak } = useGamificationContext();
   const { trades, positions } = useTradingStore();
-  const { trades: cryptoTrades } = useCryptoStore();
+  const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
+  const { totals: sipTotals } = useSipHoldingsLive();
   const { credits } = useCredits();
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
 
   const isLowCredits = credits !== null && credits <= 4;
   const totalTrades = trades.length + cryptoTrades.length;
-  const winningTrades = trades.filter(t => (t.pnl || 0) > 0).length;
-  const realizedPnl = trades.reduce((sum, t) => sum + (t.pnl || 0), 0);
-  const unrealizedPnl = positions.reduce((sum, p) => sum + (p.currentPrice - p.entryPrice) * p.quantity, 0);
-  const totalPnl = realizedPnl + unrealizedPnl;
+  const winningTrades =
+    trades.filter(t => (t.pnl || 0) > 0).length +
+    cryptoTrades.filter(t => (t.pnl || 0) > 0).length;
+
+  // Stock realized + unrealized
+  const stockRealized = trades.reduce((sum, t) => sum + (t.pnl || 0), 0);
+  const stockUnrealized = positions.reduce((sum, p) => sum + (p.currentPrice - p.entryPrice) * p.quantity, 0);
+  // Crypto realized + unrealized (prices already INR-converted in store)
+  const cryptoRealized = cryptoTrades.reduce((sum, t) => sum + (t.pnl || 0), 0);
+  const cryptoUnrealized = cryptoPositions.reduce((sum, p) => sum + (p.currentPrice - p.entryPrice) * p.quantity, 0);
+  // SIP unrealized P&L
+  const sipPnl = sipTotals?.pnl || 0;
+
+  const totalPnl = stockRealized + stockUnrealized + cryptoRealized + cryptoUnrealized + sipPnl;
 
   const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
   const userEmail = user?.email || '';
