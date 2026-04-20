@@ -37,12 +37,22 @@ interface StockFundamentals {
   avgVolume?: number;
   dividendYield?: number;
   beta?: number;
+  dayHigh?: number;
+  dayLow?: number;
 }
 
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
 const TIMEFRAMES = ['1D', '1W', '1M', '1Y'] as const;
-const TF_MAP: Record<string, string> = { '1D': '1D', '1W': '1W', '1M': '1D', '1Y': '1D' };
+// Map UI timeframes → distinct interval/range presets in yahooFinance.ts.
+// Without distinct keys, 1D/1M/1Y all collapse to "1d/6mo" and the chart
+// looks identical across timeframes.
+const TF_MAP: Record<string, string> = {
+  '1D': 'SD_1D',
+  '1W': 'SD_1W',
+  '1M': 'SD_1M',
+  '1Y': 'SD_1Y',
+};
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (y?: string) => !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.includes(y));
@@ -409,14 +419,21 @@ export default function StockDetailPage() {
       const resolvedRegion: 'IN' | 'US' = isIndianSymbol(yahooSym) ? 'IN' : 'US';
 
       // Now fetch chart data with the *correct* yahoo symbol + region.
-      const chartData = await fetchYahooFinanceData(
-        yahooSym,
-        TF_MAP[tf] || '1D',
-        false,
-        resolvedRegion,
-        false,
-        true, // symbolIsYahoo=true → don't re-mangle in edge function
-      );
+      // Always fetch an intraday snapshot in parallel so we can show today's high/low,
+      // regardless of which UI timeframe the user picked.
+      const [chartData, intradayData] = await Promise.all([
+        fetchYahooFinanceData(
+          yahooSym,
+          TF_MAP[tf] || 'SD_1D',
+          false,
+          resolvedRegion,
+          false,
+          true, // symbolIsYahoo=true → don't re-mangle in edge function
+        ),
+        tf === '1D'
+          ? Promise.resolve(null)
+          : fetchYahooFinanceData(yahooSym, 'SD_1D', false, resolvedRegion, false, true).catch(() => null),
+      ]);
 
       setUsdToInr(rate);
 
@@ -439,6 +456,30 @@ export default function StockDetailPage() {
       const latestVolume = volumes.length ? volumes[volumes.length - 1] : undefined;
       const avgVol = volumes.length ? Math.round(volumes.reduce((s, v) => s + v, 0) / volumes.length) : undefined;
 
+      // ─── Today's intraday high / low ───
+      const intradayCandles = (tf === '1D' ? candles : intradayData?.candles) || [];
+      let dayHighRaw: number | undefined;
+      let dayLowRaw: number | undefined;
+      if (intradayCandles.length) {
+        // Restrict to candles falling on the most recent trading day in the snapshot.
+        const lastTs = intradayCandles[intradayCandles.length - 1].time * 1000;
+        const lastDate = new Date(lastTs);
+        const sameDay = intradayCandles.filter((c) => {
+          const d = new Date(c.time * 1000);
+          return (
+            d.getFullYear() === lastDate.getFullYear() &&
+            d.getMonth() === lastDate.getMonth() &&
+            d.getDate() === lastDate.getDate()
+          );
+        });
+        if (sameDay.length) {
+          dayHighRaw = Math.max(...sameDay.map((c) => c.high));
+          dayLowRaw = Math.min(...sameDay.map((c) => c.low));
+        }
+      }
+      const dayHigh = dayHighRaw != null ? (isIndian ? dayHighRaw : dayHighRaw * rate) : undefined;
+      const dayLow = dayLowRaw != null ? (isIndian ? dayLowRaw : dayLowRaw * rate) : undefined;
+
       // 2) Render the page IMMEDIATELY with chart + price + fallback fundamentals.
       // This unblocks the UI (header, chart, fixed buttons) from the slow fundamentals call.
       const baseData: StockFundamentals = {
@@ -450,6 +491,8 @@ export default function StockDetailPage() {
         low52w: candleLow ? (isIndian ? candleLow : candleLow * rate) : undefined,
         volume: latestVolume,
         avgVolume: avgVol,
+        dayHigh,
+        dayLow,
       };
       setData(baseData);
       setLoading(false);
@@ -619,6 +662,28 @@ export default function StockDetailPage() {
               />
             </span>
           </div>
+          {(data.dayHigh != null || data.dayLow != null) && (
+            <div className="flex items-center gap-2 mt-2.5">
+              {data.dayHigh != null && (
+                <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-gain/8 border border-gain/15">
+                  <TrendingUp className="w-3 h-3 text-gain" />
+                  <span className="text-[9px] uppercase tracking-wider text-muted-foreground/60 font-semibold">Today H</span>
+                  <span className="text-[11px] font-mono font-bold text-gain">
+                    ₹{data.dayHigh.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+              )}
+              {data.dayLow != null && (
+                <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-loss/8 border border-loss/15">
+                  <TrendingDown className="w-3 h-3 text-loss" />
+                  <span className="text-[9px] uppercase tracking-wider text-muted-foreground/60 font-semibold">Today L</span>
+                  <span className="text-[11px] font-mono font-bold text-loss">
+                    ₹{data.dayLow.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Candlestick Chart with Indicators */}

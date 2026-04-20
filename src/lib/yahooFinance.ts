@@ -26,6 +26,12 @@ const INTERVAL_MAP: Record<string, { interval: string; range: string }> = {
   '4H': { interval: '1h', range: '3mo' },
   '1D': { interval: '1d', range: '6mo' },
   '1W': { interval: '1wk', range: '2y' },
+  // Stock-detail dashboard presets (distinct keys so we don't clash with
+  // the chart/backtest meaning of "1D" = "1-day candles").
+  'SD_1D': { interval: '5m', range: '1d' },
+  'SD_1W': { interval: '30m', range: '5d' },
+  'SD_1M': { interval: '1d', range: '1mo' },
+  'SD_1Y': { interval: '1wk', range: '1y' },
 };
 
 const BACKTEST_INTERVAL_MAP: Record<string, { interval: string; range: string }> = {
@@ -48,6 +54,10 @@ const CACHE_TTL: Record<string, number> = {
   '4H': 10 * 60_000,
   '1D': 15 * 60_000,
   '1W': 30 * 60_000,
+  'SD_1D': 60_000,
+  'SD_1W': 5 * 60_000,
+  'SD_1M': 15 * 60_000,
+  'SD_1Y': 30 * 60_000,
 };
 
 const INDIAN_INDEX_SYMBOLS = new Set(['^NSEI', '^BSESN', '^NSEBANK']);
