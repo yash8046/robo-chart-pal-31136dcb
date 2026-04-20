@@ -37,12 +37,22 @@ interface StockFundamentals {
   avgVolume?: number;
   dividendYield?: number;
   beta?: number;
+  dayHigh?: number;
+  dayLow?: number;
 }
 
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
 const TIMEFRAMES = ['1D', '1W', '1M', '1Y'] as const;
-const TF_MAP: Record<string, string> = { '1D': '1D', '1W': '1W', '1M': '1D', '1Y': '1D' };
+// Map UI timeframes → distinct interval/range presets in yahooFinance.ts.
+// Without distinct keys, 1D/1M/1Y all collapse to "1d/6mo" and the chart
+// looks identical across timeframes.
+const TF_MAP: Record<string, string> = {
+  '1D': 'SD_1D',
+  '1W': 'SD_1W',
+  '1M': 'SD_1M',
+  '1Y': 'SD_1Y',
+};
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (y?: string) => !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.includes(y));
