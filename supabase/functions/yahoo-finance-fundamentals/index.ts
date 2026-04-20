@@ -20,8 +20,23 @@ serve(async (req) => {
       });
     }
 
+    // Yahoo uses dashes, not dots, for share-class tickers (BRK.B → BRK-B).
+    // Mirror the alias map from yahoo-finance/index.ts so fundamentals
+    // never get a 404 for known renames/share-classes.
+    const SYMBOL_ALIAS: Record<string, string> = {
+      'BRK.B': 'BRK-B',
+      'BRK.A': 'BRK-A',
+      'BRK.B.NS': 'BRK-B',
+      'BRK.A.NS': 'BRK-A',
+      'BF.B': 'BF-B',
+      'BF.A': 'BF-A',
+      'SQ': 'XYZ',
+      'FB': 'META',
+    };
+    const resolvedSymbol = SYMBOL_ALIAS[symbol] || symbol;
+
     const modules = "summaryDetail,defaultKeyStatistics,assetProfile,financialData";
-    const encodedSymbol = encodeURIComponent(symbol);
+    const encodedSymbol = encodeURIComponent(resolvedSymbol);
     const requestHeaders = {
       "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
     };
@@ -88,6 +103,46 @@ serve(async (req) => {
         avgVolume: q.averageDailyVolume3Month ?? null,
         dividendYield: q.trailingAnnualDividendYield ?? null,
         beta: q.beta ?? null,
+      }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Yahoo's quoteSummary + v7/quote endpoints both return 401 since late 2024
+    // (require auth/crumb). Fall back to the public chart endpoint which still
+    // works — it gives us 52w high/low + volume so the UI isn't completely empty.
+    const chartUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodedSymbol}?interval=1d&range=1y`;
+    const chartData = await fetchJson(chartUrl);
+    const chartResult = chartData?.chart?.result?.[0];
+    if (chartResult) {
+      const meta = chartResult.meta || {};
+      const closes: number[] = (chartResult.indicators?.quote?.[0]?.close || []).filter(
+        (v: any) => typeof v === "number" && isFinite(v),
+      );
+      const highs: number[] = (chartResult.indicators?.quote?.[0]?.high || []).filter(
+        (v: any) => typeof v === "number" && isFinite(v),
+      );
+      const lows: number[] = (chartResult.indicators?.quote?.[0]?.low || []).filter(
+        (v: any) => typeof v === "number" && isFinite(v),
+      );
+      const volumes: number[] = (chartResult.indicators?.quote?.[0]?.volume || []).filter(
+        (v: any) => typeof v === "number" && isFinite(v) && v > 0,
+      );
+
+      return new Response(JSON.stringify({
+        marketCap: null,
+        peRatio: null,
+        eps: null,
+        high52w: meta.fiftyTwoWeekHigh ?? (highs.length ? Math.max(...highs) : null),
+        low52w: meta.fiftyTwoWeekLow ?? (lows.length ? Math.min(...lows) : null),
+        sector: null,
+        industry: null,
+        volume: meta.regularMarketVolume ?? (volumes.length ? volumes[volumes.length - 1] : null),
+        avgVolume: volumes.length
+          ? Math.round(volumes.reduce((a, b) => a + b, 0) / volumes.length)
+          : null,
+        dividendYield: null,
+        beta: null,
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
