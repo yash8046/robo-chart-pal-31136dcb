@@ -76,7 +76,7 @@ export const MISSION_POOL: MissionTemplate[] = [
   { id: 'indicator_2', title: 'Chart Analyst', description: 'Use 2 chart indicators', target: 2, xpReward: 15, trackAction: 'USE_INDICATOR' },
 ];
 
-export function pickDailyMissions(seed: string, count = 3): MissionTemplate[] {
+export function pickDailyMissions(seed: string, count = 3, excludeMissionIds: string[] = []): MissionTemplate[] {
   // Strong deterministic hash (FNV-1a) for daily seed
   let hash = 2166136261;
   for (let i = 0; i < seed.length; i++) {
@@ -93,7 +93,21 @@ export function pickDailyMissions(seed: string, count = 3): MissionTemplate[] {
     return { m, score };
   });
   scored.sort((a, b) => a.score - b.score);
-  return scored.slice(0, count).map(s => s.m);
+
+  const excluded = new Set(excludeMissionIds);
+  const preferred = scored
+    .map((entry) => entry.m)
+    .filter((mission) => !excluded.has(mission.id));
+
+  if (preferred.length >= count) {
+    return preferred.slice(0, count);
+  }
+
+  const fallback = scored
+    .map((entry) => entry.m)
+    .filter((mission) => !preferred.some((candidate) => candidate.id === mission.id));
+
+  return [...preferred, ...fallback].slice(0, count);
 }
 
 // ─── Level Thresholds (1–100) ───
