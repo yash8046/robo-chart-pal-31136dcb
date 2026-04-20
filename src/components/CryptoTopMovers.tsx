@@ -41,10 +41,16 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
             });
           }
         }
-        setTickers(valid);
-        try { localStorage.setItem('crypto-top-movers', JSON.stringify(valid)); } catch {}
+        // Only overwrite if we got a meaningful payload — keeps previous data visible on partial/empty responses
+        if (valid.length > 0) {
+          setTickers(valid);
+          try { localStorage.setItem('crypto-top-movers', JSON.stringify(valid)); } catch {}
+        } else {
+          console.warn('CryptoTopMovers: empty ticker response, keeping previous data');
+        }
       } catch (e) {
-        console.warn('CryptoTopMovers fetch error:', e);
+        // Keep showing previous tickers on transient network errors
+        console.warn('CryptoTopMovers fetch error (keeping cached):', e);
       }
     };
 
