@@ -162,6 +162,7 @@ Deno.serve(async (req) => {
         all_users: true,
         title, body,
         category: 'market_insight',
+        ignore_daily_cap: true,
         data: { phase, url: '/' },
       }),
     });

@@ -48,6 +48,7 @@ Deno.serve(async (req) => {
         all_users: true,
         title: tip.title, body: tip.body,
         category: 'education',
+        ignore_daily_cap: true,
         data: { url: '/' },
       }),
     });
