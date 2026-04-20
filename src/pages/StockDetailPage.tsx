@@ -419,14 +419,21 @@ export default function StockDetailPage() {
       const resolvedRegion: 'IN' | 'US' = isIndianSymbol(yahooSym) ? 'IN' : 'US';
 
       // Now fetch chart data with the *correct* yahoo symbol + region.
-      const chartData = await fetchYahooFinanceData(
-        yahooSym,
-        TF_MAP[tf] || '1D',
-        false,
-        resolvedRegion,
-        false,
-        true, // symbolIsYahoo=true → don't re-mangle in edge function
-      );
+      // Always fetch an intraday snapshot in parallel so we can show today's high/low,
+      // regardless of which UI timeframe the user picked.
+      const [chartData, intradayData] = await Promise.all([
+        fetchYahooFinanceData(
+          yahooSym,
+          TF_MAP[tf] || 'SD_1D',
+          false,
+          resolvedRegion,
+          false,
+          true, // symbolIsYahoo=true → don't re-mangle in edge function
+        ),
+        tf === '1D'
+          ? Promise.resolve(null)
+          : fetchYahooFinanceData(yahooSym, 'SD_1D', false, resolvedRegion, false, true).catch(() => null),
+      ]);
 
       setUsdToInr(rate);
 
@@ -449,6 +456,30 @@ export default function StockDetailPage() {
       const latestVolume = volumes.length ? volumes[volumes.length - 1] : undefined;
       const avgVol = volumes.length ? Math.round(volumes.reduce((s, v) => s + v, 0) / volumes.length) : undefined;
 
+      // ─── Today's intraday high / low ───
+      const intradayCandles = (tf === '1D' ? candles : intradayData?.candles) || [];
+      let dayHighRaw: number | undefined;
+      let dayLowRaw: number | undefined;
+      if (intradayCandles.length) {
+        // Restrict to candles falling on the most recent trading day in the snapshot.
+        const lastTs = intradayCandles[intradayCandles.length - 1].time * 1000;
+        const lastDate = new Date(lastTs);
+        const sameDay = intradayCandles.filter((c) => {
+          const d = new Date(c.time * 1000);
+          return (
+            d.getFullYear() === lastDate.getFullYear() &&
+            d.getMonth() === lastDate.getMonth() &&
+            d.getDate() === lastDate.getDate()
+          );
+        });
+        if (sameDay.length) {
+          dayHighRaw = Math.max(...sameDay.map((c) => c.high));
+          dayLowRaw = Math.min(...sameDay.map((c) => c.low));
+        }
+      }
+      const dayHigh = dayHighRaw != null ? (isIndian ? dayHighRaw : dayHighRaw * rate) : undefined;
+      const dayLow = dayLowRaw != null ? (isIndian ? dayLowRaw : dayLowRaw * rate) : undefined;
+
       // 2) Render the page IMMEDIATELY with chart + price + fallback fundamentals.
       // This unblocks the UI (header, chart, fixed buttons) from the slow fundamentals call.
       const baseData: StockFundamentals = {
@@ -460,6 +491,8 @@ export default function StockDetailPage() {
         low52w: candleLow ? (isIndian ? candleLow : candleLow * rate) : undefined,
         volume: latestVolume,
         avgVolume: avgVol,
+        dayHigh,
+        dayLow,
       };
       setData(baseData);
       setLoading(false);
