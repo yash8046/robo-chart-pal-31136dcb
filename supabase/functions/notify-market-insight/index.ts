@@ -30,19 +30,29 @@ async function fetchMovers() {
   const symbols = NSE_POOL.map((s) => `${s}.NS`).join(',');
   const url = `https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symbols}&range=1d&interval=1d`;
   const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-  if (!res.ok) return { gainers: [], losers: [], niftyChange: null as number | null };
 
-  const data = await res.json();
   const results: { symbol: string; name: string; change: number }[] = [];
-  for (const sym of NSE_POOL) {
-    const yahooSym = `${sym}.NS`;
-    const sparkData = data?.spark?.result?.find((r: any) => r.symbol === yahooSym);
-    if (!sparkData?.response?.[0]) continue;
-    const meta = sparkData.response[0].meta;
-    const price = meta?.regularMarketPrice;
-    const prev = meta?.previousClose || meta?.chartPreviousClose;
-    if (price && prev > 0) {
-      results.push({ symbol: sym, name: NSE_NAMES[sym] || sym, change: ((price - prev) / prev) * 100 });
+
+  if (res.ok) {
+    const data = await res.json();
+    // Yahoo's spark response is a flat object keyed by yahoo symbol:
+    //   { "RELIANCE.NS": { close: [...], chartPreviousClose: 1365, ... }, ... }
+    for (const sym of NSE_POOL) {
+      const yahooSym = `${sym}.NS`;
+      const entry = data?.[yahooSym];
+      if (!entry) continue;
+      const closeArr: number[] = (entry.close || []).filter(
+        (v: any) => typeof v === 'number' && isFinite(v),
+      );
+      const last = closeArr.length ? closeArr[closeArr.length - 1] : null;
+      const prev = entry.previousClose ?? entry.chartPreviousClose ?? null;
+      if (last && prev && prev > 0) {
+        results.push({
+          symbol: sym,
+          name: NSE_NAMES[sym] || sym,
+          change: ((last - prev) / prev) * 100,
+        });
+      }
     }
   }
   results.sort((a, b) => b.change - a.change);
@@ -50,13 +60,16 @@ async function fetchMovers() {
   // NIFTY 50 index
   let niftyChange: number | null = null;
   try {
-    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/^NSEI?interval=1d&range=1d`,
+    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/^NSEI?interval=1d&range=5d`,
       { headers: { 'User-Agent': 'Mozilla/5.0' } });
     if (r.ok) {
       const j = await r.json();
       const m = j?.chart?.result?.[0]?.meta;
-      if (m?.regularMarketPrice && m?.previousClose) {
-        niftyChange = ((m.regularMarketPrice - m.previousClose) / m.previousClose) * 100;
+      const price = m?.regularMarketPrice;
+      // Indexes use chartPreviousClose; previousClose is often undefined.
+      const prev = m?.previousClose ?? m?.chartPreviousClose;
+      if (price && prev && prev > 0) {
+        niftyChange = ((price - prev) / prev) * 100;
       }
     }
   } catch {}
