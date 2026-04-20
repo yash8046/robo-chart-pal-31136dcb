@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useCredits } from '@/hooks/useCredits';
 import ProfileSidebar from '@/components/ProfileSidebar';
+import NotificationCenter from '@/components/NotificationCenter';
 
 export default function TopBar() {
   const location = useLocation();
@@ -79,6 +80,9 @@ export default function TopBar() {
               {credits === null ? '…' : credits}
             </span>
           </Link>
+
+          {/* Notification bell + center */}
+          <NotificationCenter />
 
           {/* Profile button - opens sidebar */}
           <button

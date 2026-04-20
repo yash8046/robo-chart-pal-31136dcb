@@ -1,9 +1,14 @@
-// Send Firebase Cloud Messaging push notifications via FCM HTTP v1 API.
-// Called from other edge functions (server-to-server) or by admins for broadcasts.
+// Send Firebase Cloud Messaging push notifications + write to in-app notification center.
+// Enforces per-user quiet hours and daily caps.
 //
 // Body:
 //   { user_ids?: string[], all_users?: boolean, title: string, body: string,
-//     data?: Record<string,string>, category?: 'price_alerts'|'ai_insights'|'sip_updates'|'announcements' }
+//     data?: Record<string,string>,
+//     category?: 'price_alert'|'sip'|'announcement'|'market_insight'|'education',
+//     skip_push?: boolean,           // only write to notification center
+//     skip_center?: boolean,         // only push, no in-app row
+//     ignore_quiet_hours?: boolean,  // for testing/critical alerts
+//     ignore_daily_cap?: boolean }
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 
@@ -14,6 +19,7 @@ const corsHeaders = {
 };
 
 const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+const IST_OFFSET_MIN = 330; // UTC+5:30
 
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
@@ -36,7 +42,6 @@ async function getAccessToken(serviceAccount: any): Promise<string> {
 
   const unsigned = `${enc(header)}.${enc(claim)}`;
 
-  // Import the PEM private key
   const pem = (serviceAccount.private_key as string)
     .replace(/-----BEGIN PRIVATE KEY-----/, '')
     .replace(/-----END PRIVATE KEY-----/, '')
@@ -51,9 +56,7 @@ async function getAccessToken(serviceAccount: any): Promise<string> {
   );
   const sigBuf = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', cryptoKey, new TextEncoder().encode(unsigned));
   const sig = btoa(String.fromCharCode(...new Uint8Array(sigBuf)))
-    .replace(/=/g, '')
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_');
+    .replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
   const jwt = `${unsigned}.${sig}`;
 
   const tokRes = await fetch('https://oauth2.googleapis.com/token', {
@@ -68,12 +71,8 @@ async function getAccessToken(serviceAccount: any): Promise<string> {
 }
 
 async function sendFcm(
-  projectId: string,
-  accessToken: string,
-  token: string,
-  title: string,
-  body: string,
-  data: Record<string, string>
+  projectId: string, accessToken: string, token: string,
+  title: string, body: string, data: Record<string, string>
 ) {
   const url = `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`;
   const message = {
@@ -93,6 +92,16 @@ async function sendFcm(
   return { ok: res.ok, status: res.status, body: await res.text() };
 }
 
+// Returns true if "now" (UTC) falls in [start, end) hours in IST.
+function isQuietHourIST(startHour: number, endHour: number): boolean {
+  const istMinutes = (new Date().getUTCHours() * 60 + new Date().getUTCMinutes() + IST_OFFSET_MIN) % 1440;
+  const istHour = Math.floor(istMinutes / 60);
+  if (startHour === endHour) return false;
+  if (startHour < endHour) return istHour >= startHour && istHour < endHour;
+  // Wrap (e.g. 22 → 7)
+  return istHour >= startHour || istHour < endHour;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -102,25 +111,24 @@ Deno.serve(async (req) => {
     const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     if (!SERVICE_ACCOUNT_RAW) throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON not set');
 
-    // Accept either raw JSON or base64-encoded JSON
     let serviceAccountText = SERVICE_ACCOUNT_RAW.trim();
     if (!serviceAccountText.startsWith('{')) {
-      try {
-        serviceAccountText = atob(serviceAccountText);
-      } catch (_) {
-        throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON is neither valid JSON nor valid base64');
-      }
+      try { serviceAccountText = atob(serviceAccountText); }
+      catch { throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON is neither valid JSON nor valid base64'); }
     }
     const serviceAccount = JSON.parse(serviceAccountText);
     const projectId = serviceAccount.project_id;
 
     const payload = await req.json();
-    const { user_ids, all_users, title, body, data = {}, category } = payload || {};
+    const {
+      user_ids, all_users, title, body, data = {}, category,
+      skip_push = false, skip_center = false,
+      ignore_quiet_hours = false, ignore_daily_cap = false,
+    } = payload || {};
 
     if (!title || !body) {
       return new Response(JSON.stringify({ error: 'title and body required' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
@@ -129,8 +137,8 @@ Deno.serve(async (req) => {
     // ─── Resolve target user IDs ───
     let targetUserIds: string[] = [];
     if (all_users) {
-      const { data: rows } = await admin.from('device_tokens').select('user_id');
-      targetUserIds = Array.from(new Set((rows || []).map((r: any) => r.user_id)));
+      const { data: prefRows } = await admin.from('notification_preferences').select('user_id');
+      targetUserIds = Array.from(new Set((prefRows || []).map((r: any) => r.user_id)));
     } else if (Array.isArray(user_ids) && user_ids.length) {
       targetUserIds = user_ids;
     }
@@ -141,40 +149,108 @@ Deno.serve(async (req) => {
       });
     }
 
-    // ─── Filter by notification preferences (if category given) ───
+    // ─── Load preferences for all targets (single query) ───
+    const { data: prefs } = await admin
+      .from('notification_preferences')
+      .select('user_id, price_alerts, ai_insights, sip_updates, announcements, market_insights, education, quiet_hours_start, quiet_hours_end, daily_cap')
+      .in('user_id', targetUserIds);
+    const prefMap = new Map<string, any>((prefs || []).map((p: any) => [p.user_id, p]));
+
+    // ─── Filter by category opt-in (default true if no row) ───
     if (category) {
-      const { data: prefs } = await admin
-        .from('notification_preferences')
-        .select('user_id, price_alerts, ai_insights, sip_updates, announcements')
-        .in('user_id', targetUserIds);
-      const allowed = new Set(
-        (prefs || [])
-          .filter((p: any) => p[category] === true)
-          .map((p: any) => p.user_id)
-      );
-      // Users without a prefs row default to allowed
-      targetUserIds = targetUserIds.filter((id) => allowed.has(id) || !(prefs || []).some((p: any) => p.user_id === id));
+      // Map category → preference column
+      const catColumn: Record<string, string> = {
+        price_alert: 'price_alerts',
+        sip: 'sip_updates',
+        announcement: 'announcements',
+        market_insight: 'market_insights',
+        education: 'education',
+      };
+      const col = catColumn[category];
+      if (col) {
+        targetUserIds = targetUserIds.filter((id) => {
+          const p = prefMap.get(id);
+          return !p || p[col] === true;
+        });
+      }
     }
 
-    // ─── Fetch tokens ───
-    const { data: tokenRows } = await admin
-      .from('device_tokens')
-      .select('id, user_id, token, platform')
-      .in('user_id', targetUserIds);
+    // ─── Daily cap (count today's notifications already sent per user) ───
+    if (!ignore_daily_cap && targetUserIds.length) {
+      const startOfDay = new Date();
+      startOfDay.setUTCHours(0, 0, 0, 0);
+      const { data: todayCounts } = await admin
+        .from('notifications')
+        .select('user_id')
+        .in('user_id', targetUserIds)
+        .gte('created_at', startOfDay.toISOString());
+      const counts = new Map<string, number>();
+      for (const row of todayCounts || []) {
+        counts.set(row.user_id, (counts.get(row.user_id) || 0) + 1);
+      }
+      targetUserIds = targetUserIds.filter((id) => {
+        const cap = prefMap.get(id)?.daily_cap ?? 5;
+        return (counts.get(id) || 0) < cap;
+      });
+    }
 
-    if (!tokenRows?.length) {
-      return new Response(JSON.stringify({ sent: 0, skipped: 'no tokens' }), {
+    if (!targetUserIds.length) {
+      return new Response(JSON.stringify({ sent: 0, skipped: 'opt-out or capped' }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
+    // ─── Write to notification center (always, even if push is suppressed) ───
+    if (!skip_center) {
+      const rows = targetUserIds.map((uid) => ({
+        user_id: uid,
+        category: category || 'announcement',
+        title, body,
+        data: Object.keys(data || {}).length ? data : null,
+      }));
+      // Insert in chunks to avoid request size issues
+      for (let i = 0; i < rows.length; i += 500) {
+        await admin.from('notifications').insert(rows.slice(i, i + 500));
+      }
+    }
+
+    // ─── Quiet hours: skip push (but center row remains) ───
+    let pushTargets = targetUserIds;
+    if (!ignore_quiet_hours) {
+      pushTargets = targetUserIds.filter((id) => {
+        const p = prefMap.get(id);
+        const start = p?.quiet_hours_start ?? 22;
+        const end = p?.quiet_hours_end ?? 7;
+        return !isQuietHourIST(start, end);
+      });
+    }
+
+    if (skip_push || !pushTargets.length) {
+      return new Response(JSON.stringify({
+        sent: 0, center_written: skip_center ? 0 : targetUserIds.length,
+        skipped_quiet: targetUserIds.length - pushTargets.length,
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
+    // ─── Fetch tokens for push targets ───
+    const { data: tokenRows } = await admin
+      .from('device_tokens')
+      .select('id, user_id, token, platform')
+      .in('user_id', pushTargets);
+
+    if (!tokenRows?.length) {
+      return new Response(JSON.stringify({
+        sent: 0, center_written: skip_center ? 0 : targetUserIds.length, skipped: 'no tokens',
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
     const accessToken = await getAccessToken(serviceAccount);
 
-    // ─── Send (in parallel batches of 50) ───
     let sent = 0, failed = 0;
     const stale: string[] = [];
     const stringData: Record<string, string> = {};
     for (const [k, v] of Object.entries(data || {})) stringData[k] = String(v);
+    if (category) stringData.category = category;
 
     for (let i = 0; i < tokenRows.length; i += 50) {
       const batch = tokenRows.slice(i, i + 50);
@@ -185,7 +261,6 @@ Deno.serve(async (req) => {
         if (r.ok) sent++;
         else {
           failed++;
-          // 404 / 410 = unregistered token — clean up
           if (r.status === 404 || r.status === 410 || /UNREGISTERED|INVALID_ARGUMENT/.test(r.body)) {
             stale.push(batch[idx].id);
           }
@@ -193,18 +268,17 @@ Deno.serve(async (req) => {
       });
     }
 
-    if (stale.length) {
-      await admin.from('device_tokens').delete().in('id', stale);
-    }
+    if (stale.length) await admin.from('device_tokens').delete().in('id', stale);
 
-    return new Response(JSON.stringify({ sent, failed, stale: stale.length }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return new Response(JSON.stringify({
+      sent, failed, stale: stale.length,
+      center_written: skip_center ? 0 : targetUserIds.length,
+      skipped_quiet: targetUserIds.length - pushTargets.length,
+    }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   } catch (err) {
     console.error('[send-push]', err);
-    return new Response(JSON.stringify({ error: String(err?.message || err) }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    return new Response(JSON.stringify({ error: String((err as any)?.message || err) }), {
+      status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
 });

@@ -238,8 +238,13 @@ export type Database = {
           ai_insights: boolean
           announcements: boolean
           created_at: string
+          daily_cap: number
+          education: boolean
           id: string
+          market_insights: boolean
           price_alerts: boolean
+          quiet_hours_end: number
+          quiet_hours_start: number
           sip_updates: boolean
           updated_at: string
           user_id: string
@@ -248,8 +253,13 @@ export type Database = {
           ai_insights?: boolean
           announcements?: boolean
           created_at?: string
+          daily_cap?: number
+          education?: boolean
           id?: string
+          market_insights?: boolean
           price_alerts?: boolean
+          quiet_hours_end?: number
+          quiet_hours_start?: number
           sip_updates?: boolean
           updated_at?: string
           user_id: string
@@ -258,10 +268,48 @@ export type Database = {
           ai_insights?: boolean
           announcements?: boolean
           created_at?: string
+          daily_cap?: number
+          education?: boolean
           id?: string
+          market_insights?: boolean
           price_alerts?: boolean
+          quiet_hours_end?: number
+          quiet_hours_start?: number
           sip_updates?: boolean
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          body: string
+          category: string
+          created_at: string
+          data: Json | null
+          id: string
+          read: boolean
+          title: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          category: string
+          created_at?: string
+          data?: Json | null
+          id?: string
+          read?: boolean
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          category?: string
+          created_at?: string
+          data?: Json | null
+          id?: string
+          read?: boolean
+          title?: string
           user_id?: string
         }
         Relationships: []
