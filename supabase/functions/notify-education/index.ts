@@ -1,0 +1,65 @@
+// Daily 7 PM IST learning tip — rotates through a curated list (1 per day, deterministic by day-of-year).
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
+const TIPS: { title: string; body: string }[] = [
+  { title: '🎓 What is SIP?', body: 'Systematic Investment Plans average your cost over time — small amounts, regular intervals.' },
+  { title: '📐 Understanding CAGR', body: 'CAGR shows your true annual return — better than simple average for multi-year investments.' },
+  { title: '⚖️ P/E Ratio basics', body: 'Price-to-Earnings tells you how much you pay per ₹1 of company profit. Lower isn’t always better.' },
+  { title: '🛡️ Diversification', body: 'Spreading investments across sectors reduces single-stock risk. Don’t put all eggs in one basket.' },
+  { title: '📊 Reading RSI', body: 'RSI above 70 = potentially overbought, below 30 = oversold. Use with other signals.' },
+  { title: '🔁 What is MACD?', body: 'MACD shows momentum changes when its line crosses the signal line. Confirms trend shifts.' },
+  { title: '📈 Support & Resistance', body: 'Support: price level buyers step in. Resistance: where sellers cap upside. Watch breakouts.' },
+  { title: '💡 Stop-loss discipline', body: 'A stop-loss caps your downside. Define it before you enter, not after a loss.' },
+  { title: '🪙 Dollar-cost averaging', body: 'Investing fixed amounts regularly smooths out volatility — especially useful in crypto.' },
+  { title: '🌊 Volume confirms price', body: 'A breakout on high volume is more reliable than one on thin volume.' },
+  { title: '📏 Position sizing', body: 'Risk only 1-2% of your capital per trade. Survival > big wins.' },
+  { title: '🧮 Sharpe Ratio', body: 'Measures return per unit of risk. Higher = better risk-adjusted performance.' },
+  { title: '🔍 Bollinger Bands', body: 'Price touching the upper band ≠ sell. Trends often ride bands. Look for context.' },
+  { title: '🏦 What is dividend yield?', body: 'Annual dividend ÷ share price. A 4% yield means ₹4/year for every ₹100 invested.' },
+  { title: '📅 Market timing trap', body: 'Time *in* the market beats timing the market. Long-term compounding wins.' },
+  { title: '🧠 Fear & greed cycle', body: 'Markets swing on emotion. Buy when others fear, stay calm when others get greedy.' },
+  { title: '🔄 Rebalancing', body: 'Periodically restore your target allocation — sells winners, buys laggards. Locks in discipline.' },
+  { title: '🎯 EMA vs SMA', body: 'EMA reacts faster to recent price; SMA is smoother. Both have their place.' },
+  { title: '🌐 Beta explained', body: 'Beta > 1 = stock moves more than market. Beta < 1 = less volatile. Useful for portfolio risk.' },
+  { title: '📓 Journal your trades', body: 'Logging entries, exits, and reasons turns experience into a data-driven edge.' },
+];
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+
+  try {
+    const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+    const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+
+    // Day-of-year deterministic pick → consistent for everyone same day
+    const now = new Date();
+    const start = Date.UTC(now.getUTCFullYear(), 0, 0);
+    const dayOfYear = Math.floor((now.getTime() - start) / 86_400_000);
+    const tip = TIPS[dayOfYear % TIPS.length];
+
+    const r = await fetch(`${SUPABASE_URL}/functions/v1/send-push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_ROLE}` },
+      body: JSON.stringify({
+        all_users: true,
+        title: tip.title, body: tip.body,
+        category: 'education',
+        data: { url: '/' },
+      }),
+    });
+    const result = await r.json();
+
+    return new Response(JSON.stringify({ tip, push: result }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  } catch (err) {
+    console.error('[notify-education]', err);
+    return new Response(JSON.stringify({ error: String((err as any)?.message || err) }), {
+      status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+});
