@@ -11,13 +11,11 @@ function getLocalDateString() {
   return `${year}-${month}-${day}`;
 }
 
-function getPreviousLocalDateString() {
-  const previous = new Date();
-  previous.setDate(previous.getDate() - 1);
-  const year = previous.getFullYear();
-  const month = String(previous.getMonth() + 1).padStart(2, '0');
-  const day = String(previous.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+function missionIdsEqual(a: string[], b: string[]) {
+  if (a.length !== b.length) return false;
+  const sortedA = [...a].sort();
+  const sortedB = [...b].sort();
+  return sortedA.every((id, index) => id === sortedB[index]);
 }
 
 export interface DailyMission {
@@ -40,7 +38,43 @@ export function useDailyMissions() {
     if (!user) return;
     const today = getLocalDateString();
 
-    // Check existing missions for today
+    const { data: recentRows } = await supabase
+      .from('daily_missions')
+      .select('mission_id, mission_date')
+      .eq('user_id', user.id)
+      .lt('mission_date', today)
+      .order('mission_date', { ascending: false });
+
+    const recentDates = [...new Set((recentRows || []).map((row) => row.mission_date))].slice(0, 2);
+    const previousDate = recentDates[0];
+    const previousMissionIds = (recentRows || [])
+      .filter((row) => row.mission_date === previousDate)
+      .map((row) => row.mission_id);
+    const recentMissionIds = (recentRows || [])
+      .filter((row) => recentDates.includes(row.mission_date))
+      .map((row) => row.mission_id);
+    const previousTrackActions = previousMissionIds
+      .map((missionId) => MISSION_POOL.find((mission) => mission.id === missionId)?.trackAction)
+      .filter((trackAction): trackAction is string => Boolean(trackAction));
+
+    const buildDailyMissions = () => pickDailyMissions(
+      `${today}:${user.id}`,
+      3,
+      recentMissionIds,
+      previousTrackActions,
+    );
+
+    const mapDbMission = (m: any) => ({
+      id: m.id,
+      missionId: m.mission_id,
+      title: m.title,
+      description: m.description,
+      target: m.target,
+      progress: m.progress,
+      xpReward: m.xp_reward,
+      completed: m.completed,
+    });
+
     const { data: existing } = await supabase
       .from('daily_missions')
       .select('*')
@@ -48,31 +82,43 @@ export function useDailyMissions() {
       .eq('mission_date', today);
 
     if (existing && existing.length > 0) {
-      setMissions(existing.map(m => ({
-        id: m.id,
-        missionId: m.mission_id,
-        title: m.title,
-        description: m.description,
-        target: m.target,
-        progress: m.progress,
-        xpReward: m.xp_reward,
-        completed: m.completed,
-      })));
+      const existingMissionIds = existing.map((mission) => mission.mission_id);
+      const canRerollToday = existing.every((mission) => !mission.completed && mission.progress === 0);
+      const repeatedFromYesterday = previousMissionIds.length > 0 && missionIdsEqual(existingMissionIds, previousMissionIds);
+
+      if (!canRerollToday || !repeatedFromYesterday) {
+        setMissions(existing.map(mapDbMission));
+        setLoading(false);
+        return;
+      }
+
+      const templates = buildDailyMissions();
+      const updated = await Promise.all(
+        existing.map((mission, index) =>
+          supabase
+            .from('daily_missions')
+            .update({
+              mission_id: templates[index].id,
+              title: templates[index].title,
+              description: templates[index].description,
+              target: templates[index].target,
+              progress: 0,
+              xp_reward: templates[index].xpReward,
+              completed: false,
+              completed_at: null,
+            })
+            .eq('id', mission.id)
+            .select()
+            .single()
+        )
+      );
+
+      setMissions(updated.map(({ data }) => mapDbMission(data)));
       setLoading(false);
       return;
     }
 
-    const previousDay = getPreviousLocalDateString();
-    const { data: previousMissions } = await supabase
-      .from('daily_missions')
-      .select('mission_id')
-      .eq('user_id', user.id)
-      .eq('mission_date', previousDay);
-
-    const previousMissionIds = (previousMissions || []).map((mission) => mission.mission_id);
-
-    // Generate new missions for today
-    const templates = pickDailyMissions(today + user.id, 3, previousMissionIds);
+    const templates = buildDailyMissions();
     const inserts = templates.map((t: MissionTemplate) => ({
       user_id: user.id,
       mission_date: today,
@@ -91,16 +137,7 @@ export function useDailyMissions() {
       .select();
 
     if (created) {
-      setMissions(created.map(m => ({
-        id: m.id,
-        missionId: m.mission_id,
-        title: m.title,
-        description: m.description,
-        target: m.target,
-        progress: m.progress,
-        xpReward: m.xp_reward,
-        completed: m.completed,
-      })));
+      setMissions(created.map(mapDbMission));
     }
     setLoading(false);
   }, [user]);

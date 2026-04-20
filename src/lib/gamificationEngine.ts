@@ -70,44 +70,72 @@ export const MISSION_POOL: MissionTemplate[] = [
   { id: 'trade_2', title: 'Active Trader', description: 'Execute 2 trades today', target: 2, xpReward: 20, trackAction: 'TRADE_EXECUTED' },
   { id: 'trade_5', title: 'Power Trader', description: 'Execute 5 trades today', target: 5, xpReward: 40, trackAction: 'TRADE_EXECUTED' },
   { id: 'ai_3', title: 'AI Explorer', description: 'Use AI insight 3 times', target: 3, xpReward: 15, trackAction: 'AI_INSIGHT_USED' },
+  { id: 'ai_5', title: 'Signal Hunter', description: 'Use AI insight 5 times', target: 5, xpReward: 25, trackAction: 'AI_INSIGHT_USED' },
   { id: 'backtest_1', title: 'Time Machine', description: 'Run 1 backtest today', target: 1, xpReward: 20, trackAction: 'BACKTEST_USED' },
-  { id: 'watchlist_3', title: 'Watchful Eye', description: 'Add 3 stocks to watchlist', target: 3, xpReward: 10, trackAction: 'WATCHLIST_ADD' },
+  { id: 'backtest_2', title: 'Strategy Tester', description: 'Run 2 backtests today', target: 2, xpReward: 30, trackAction: 'BACKTEST_USED' },
+  { id: 'watchlist_1', title: 'Quick Add', description: 'Add 1 stock to watchlist', target: 1, xpReward: 8, trackAction: 'WATCHLIST_ADD' },
+  { id: 'watchlist_3', title: 'Watchful Eye', description: 'Add 3 stocks to watchlist', target: 3, xpReward: 12, trackAction: 'WATCHLIST_ADD' },
   { id: 'view_5', title: 'Market Scout', description: 'View 5 stock details', target: 5, xpReward: 10, trackAction: 'VIEW_STOCK_DETAIL' },
+  { id: 'view_8', title: 'Deep Scanner', description: 'View 8 stock details', target: 8, xpReward: 18, trackAction: 'VIEW_STOCK_DETAIL' },
   { id: 'indicator_2', title: 'Chart Analyst', description: 'Use 2 chart indicators', target: 2, xpReward: 15, trackAction: 'USE_INDICATOR' },
+  { id: 'indicator_4', title: 'Indicator Pro', description: 'Use 4 chart indicators', target: 4, xpReward: 25, trackAction: 'USE_INDICATOR' },
 ];
 
-export function pickDailyMissions(seed: string, count = 3, excludeMissionIds: string[] = []): MissionTemplate[] {
-  // Strong deterministic hash (FNV-1a) for daily seed
+function scoreMission(seed: string, mission: MissionTemplate, index: number) {
   let hash = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    hash ^= seed.charCodeAt(i);
+  const input = `${seed}:${mission.id}:${mission.trackAction}:${index}`;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
   }
-  // Score each mission with a well-mixed value derived from hash + index
-  const scored = MISSION_POOL.map((m, idx) => {
-    let s = (hash + idx * 2654435761) >>> 0;
-    s = (s + 0x6D2B79F5) >>> 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    const score = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    return { m, score };
-  });
-  scored.sort((a, b) => a.score - b.score);
 
-  const excluded = new Set(excludeMissionIds);
-  const preferred = scored
-    .map((entry) => entry.m)
-    .filter((mission) => !excluded.has(mission.id));
+  let mixed = (hash + index * 2654435761) >>> 0;
+  mixed = (mixed + 0x6D2B79F5) >>> 0;
+  let t = Math.imul(mixed ^ (mixed >>> 15), 1 | mixed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
 
-  if (preferred.length >= count) {
-    return preferred.slice(0, count);
+export function pickDailyMissions(
+  seed: string,
+  count = 3,
+  excludeMissionIds: string[] = [],
+  excludeTrackActions: string[] = []
+): MissionTemplate[] {
+  const ranked = MISSION_POOL
+    .map((mission, index) => ({ mission, score: scoreMission(seed, mission, index) }))
+    .sort((a, b) => a.score - b.score)
+    .map((entry) => entry.mission);
+
+  const excludedMissionIds = new Set(excludeMissionIds);
+  const excludedTrackActions = new Set(excludeTrackActions);
+  const selected: MissionTemplate[] = [];
+  const usedTrackActions = new Set<string>();
+
+  for (const mission of ranked) {
+    if (excludedMissionIds.has(mission.id)) continue;
+    if (excludedTrackActions.has(mission.trackAction)) continue;
+    if (usedTrackActions.has(mission.trackAction)) continue;
+    selected.push(mission);
+    usedTrackActions.add(mission.trackAction);
+    if (selected.length === count) return selected;
   }
 
-  const fallback = scored
-    .map((entry) => entry.m)
-    .filter((mission) => !preferred.some((candidate) => candidate.id === mission.id));
+  for (const mission of ranked) {
+    if (excludedMissionIds.has(mission.id)) continue;
+    if (usedTrackActions.has(mission.trackAction)) continue;
+    selected.push(mission);
+    usedTrackActions.add(mission.trackAction);
+    if (selected.length === count) return selected;
+  }
 
-  return [...preferred, ...fallback].slice(0, count);
+  for (const mission of ranked) {
+    if (selected.some((item) => item.id === mission.id)) continue;
+    selected.push(mission);
+    if (selected.length === count) break;
+  }
+
+  return selected;
 }
 
 // ─── Level Thresholds (1–100) ───
