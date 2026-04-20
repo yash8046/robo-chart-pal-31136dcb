@@ -20,8 +20,23 @@ serve(async (req) => {
       });
     }
 
+    // Yahoo uses dashes, not dots, for share-class tickers (BRK.B → BRK-B).
+    // Mirror the alias map from yahoo-finance/index.ts so fundamentals
+    // never get a 404 for known renames/share-classes.
+    const SYMBOL_ALIAS: Record<string, string> = {
+      'BRK.B': 'BRK-B',
+      'BRK.A': 'BRK-A',
+      'BRK.B.NS': 'BRK-B',
+      'BRK.A.NS': 'BRK-A',
+      'BF.B': 'BF-B',
+      'BF.A': 'BF-A',
+      'SQ': 'XYZ',
+      'FB': 'META',
+    };
+    const resolvedSymbol = SYMBOL_ALIAS[symbol] || symbol;
+
     const modules = "summaryDetail,defaultKeyStatistics,assetProfile,financialData";
-    const encodedSymbol = encodeURIComponent(symbol);
+    const encodedSymbol = encodeURIComponent(resolvedSymbol);
     const requestHeaders = {
       "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
     };
