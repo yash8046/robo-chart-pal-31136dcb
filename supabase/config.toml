@@ -13,6 +13,10 @@ project_id = "wfqgedgfwyfnqporblww"
     verify_jwt = false
   [functions.send-push]
     verify_jwt = true
+  [functions.notify-market-insight]
+    verify_jwt = false
+  [functions.notify-education]
+    verify_jwt = false
   [functions.sip-cron]
     verify_jwt = false
   [functions.send-sip-confirmation]
