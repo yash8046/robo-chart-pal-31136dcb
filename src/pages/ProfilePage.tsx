@@ -12,6 +12,7 @@ import DailyMissionsCard from '@/components/DailyMissionsCard';
 import AvatarPicker from '@/components/AvatarPicker';
 import NotificationSettings from '@/components/NotificationSettings';
 import { useMemo, useState } from 'react';
+import { useSipTransactions } from '@/hooks/useSipData';
 
 const CATEGORY_META: Record<AchievementCategory, { label: string; iconName: string }> = {
   trading: { label: 'Trading', iconName: 'bar-chart-3' },
@@ -28,6 +29,7 @@ export default function ProfilePage() {
   } = useGamificationContext();
   const { trades, watchlist } = useTradingStore();
   const { trades: cryptoTrades } = useCryptoStore();
+  const { data: sipTransactions = [] } = useSipTransactions();
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
 
   const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
@@ -44,6 +46,7 @@ export default function ProfilePage() {
     const combinedTrades = [
       ...trades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
       ...cryptoTrades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
+      ...sipTransactions.map(t => ({ pnl: 0, timestamp: new Date(t.executed_at).getTime() })),
     ].sort((a, b) => a.timestamp - b.timestamp);
 
     const totalProfit = combinedTrades.reduce((sum, t) => sum + (t.pnl || 0), 0);
@@ -83,7 +86,7 @@ export default function ProfilePage() {
       rsiTaps: learnRaw.rsi?.taps || 0,
       emaTaps: learnRaw.ema?.taps || 0,
     };
-  }, [trades, cryptoTrades, watchlist, streak.currentStreak]);
+  }, [trades, cryptoTrades, sipTransactions, watchlist, streak.currentStreak]);
 
   const categories = useMemo(() => {
     return (['trading', 'market', 'learning', 'features'] as AchievementCategory[]).map(cat => ({

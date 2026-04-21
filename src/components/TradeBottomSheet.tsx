@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles } from 'lucide-react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
+import { useSipTransactions } from '@/hooks/useSipData';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -89,6 +90,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
   const { balance, positions, executeTrade, loadFromDB, trades } = useTradingStore();
   const { trades: cryptoTrades } = useCryptoStore();
   const { awardXP, unlockAchievement } = useGamificationContext();
+  const { data: sipTransactions = [] } = useSipTransactions();
   const [quantity, setQuantity] = useState('1');
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -132,7 +134,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
 
       // Gamification: award XP for trade
       awardXP('TRADE_EXECUTED');
-      const tradeCount = trades.length + cryptoTrades.length + 1;
+      const tradeCount = trades.length + cryptoTrades.length + sipTransactions.length + 1;
       if (tradeCount === 1) unlockAchievement('first_trade');
       if (tradeCount >= 10) unlockAchievement('trades_10');
       if (tradeCount >= 50) unlockAchievement('trades_50');
