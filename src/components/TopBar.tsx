@@ -4,6 +4,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useCredits } from '@/hooks/useCredits';
+import { getAvatarPreset } from '@/lib/gamificationEngine';
+import AchievementIcon from '@/components/AchievementIcon';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import NotificationCenter from '@/components/NotificationCenter';
 
@@ -23,7 +25,8 @@ export default function TopBar() {
     { to: '/strategy-builder', label: 'Strategy', icon: Blocks },
   ];
 
-  const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
+  const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
+  const avatarPreset = getAvatarPreset(avatarPresetId);
 
   return (
     <>
@@ -87,9 +90,14 @@ export default function TopBar() {
           {/* Profile button - opens sidebar */}
           <button
             onClick={() => setSidebarOpen(true)}
-            className="relative flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 hover:bg-primary/15 transition-all duration-200 active:scale-90"
+            className="relative flex items-center justify-center w-8 h-8 rounded-full active:scale-90 transition-all duration-200 overflow-hidden"
+            style={{
+              background: `linear-gradient(135deg, ${avatarPreset.gradient.includes('from-') ? 'hsl(var(--primary) / 0.15)' : 'hsl(var(--primary) / 0.15)'})`,
+            }}
           >
-            <span className="text-xs font-bold text-primary">{userInitial}</span>
+            <div className={`w-full h-full rounded-full bg-gradient-to-br ${avatarPreset.gradient} flex items-center justify-center`}>
+              <AchievementIcon name={avatarPreset.icon} className="w-4 h-4 text-foreground" />
+            </div>
             <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-gain border-2 border-background shadow-[0_0_4px_hsl(142_71%_45%/0.4)]" />
           </button>
         </div>
