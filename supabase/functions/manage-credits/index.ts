@@ -26,16 +26,15 @@ Deno.serve(async (req) => {
 
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    // Validate token using getClaims (works even when session is expired on server)
+    // Validate token by creating a user-scoped client and calling getUser
     const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
       global: { headers: { Authorization: authHeader } },
     });
-    const token = authHeader.replace("Bearer ", "");
-    const { data: claimsData, error: claimsError } = await userClient.auth.getClaims(token);
-    const userId = claimsData?.claims?.sub as string | undefined;
+    const { data: userData, error: userError } = await userClient.auth.getUser();
+    const userId = userData?.user?.id;
 
-    if (claimsError || !userId) {
-      console.error("Auth validation failed:", claimsError?.message);
+    if (userError || !userId) {
+      console.error("Auth validation failed:", userError?.message);
       return new Response(JSON.stringify({ error: "Invalid token" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
