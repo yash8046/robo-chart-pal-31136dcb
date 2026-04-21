@@ -87,6 +87,7 @@ async function triggerHaptic() {
 
 export default function TradeBottomSheet({ open, onClose, side, symbol, price, stockName }: Props) {
   const { balance, positions, executeTrade, loadFromDB, trades } = useTradingStore();
+  const { trades: cryptoTrades } = useCryptoStore();
   const { awardXP, unlockAchievement } = useGamificationContext();
   const [quantity, setQuantity] = useState('1');
   const [processing, setProcessing] = useState(false);
