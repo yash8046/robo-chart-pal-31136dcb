@@ -287,77 +287,17 @@ export default function BottomToolDock({
         bottomOffset={56 + bottomOffset}
         heightPct={60}
       >
-        {/* Quick actions row */}
-        <div className="flex items-center gap-2 px-2 pb-2 mb-2 border-b border-white/5">
-          <button
-            onClick={() => { setDrawingMode('none'); setDrawSheetOpen(false); }}
-            className={`flex-1 px-3 py-2 rounded-lg text-xs font-semibold transition-colors active:scale-95 ${
-              drawingMode === 'none' ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-white/5'
-            }`}
-          >
-            Select
-          </button>
-          <button
-            onClick={onUndo}
-            disabled={!canUndo}
-            className="px-3 py-2 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-white/5 active:scale-95 disabled:opacity-30"
-          >
-            Undo
-          </button>
-          <button
-            onClick={onRedo}
-            disabled={!canRedo}
-            className="px-3 py-2 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-white/5 active:scale-95 disabled:opacity-30"
-          >
-            Redo
-          </button>
-        </div>
-
-        {/* Categories list */}
-        <div className="space-y-3 pb-4">
-          {categories.map((cat) => (
-            <div key={cat.name}>
-              <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
-                {cat.name}
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {cat.tools.map((tool) => {
-                  const active = drawingMode === tool.mode;
-                  const pinned = isPinned(tool.mode);
-                  const ToolIcon = tool.icon;
-                  return (
-                    <div key={tool.mode} className="relative">
-                      <button
-                        onClick={() => {
-                          setDrawingMode(tool.mode);
-                          setDrawSheetOpen(false);
-                        }}
-                        className={`w-full flex flex-col items-center justify-center gap-1 px-1 py-2.5 rounded-lg text-[10px] font-medium transition-all active:scale-95 ${
-                          active
-                            ? 'bg-primary/15 text-primary border border-primary/30'
-                            : 'text-foreground/85 hover:bg-white/5 border border-white/5'
-                        }`}
-                      >
-                        <ToolIcon className="w-4 h-4" />
-                        <span className="truncate w-full text-center leading-tight">{tool.label}</span>
-                      </button>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); togglePin(tool.mode); }}
-                        className={`absolute top-1 right-1 w-5 h-5 rounded-full flex items-center justify-center transition-colors ${
-                          pinned ? 'text-primary' : 'text-muted-foreground/30 hover:text-muted-foreground'
-                        }`}
-                        title={pinned ? 'Unpin' : 'Pin to quick access'}
-                        aria-label={pinned ? 'Unpin tool' : 'Pin tool'}
-                      >
-                        <Pin className="w-3 h-3" fill={pinned ? 'currentColor' : 'none'} />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
+        <DrawingToolsSheet
+          drawingMode={drawingMode}
+          setDrawingMode={setDrawingMode}
+          onClose={() => setDrawSheetOpen(false)}
+          onUndo={onUndo}
+          onRedo={onRedo}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          isPinned={isPinned}
+          togglePin={togglePin}
+        />
       </ToolBottomSheet>
     </>
   );
