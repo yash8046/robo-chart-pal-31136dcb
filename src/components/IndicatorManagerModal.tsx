@@ -261,7 +261,13 @@ export default function IndicatorManagerModal({ open, onClose, indicators, onTog
             )}
           </>
         )}
+        {/* Top glow line */}
+        <div className="pointer-events-none absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/25 to-transparent rounded-t-[18px]" />
       </div>
+      <style>{`
+        @keyframes glass-fade-in { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes glass-scale-in { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
+      `}</style>
     </div>,
     document.body
   );
