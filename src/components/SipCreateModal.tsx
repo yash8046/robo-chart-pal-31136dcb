@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { X, Minus, Plus, Calendar } from 'lucide-react';
-import { useCreateSip } from '@/hooks/useSipData';
+import { X, Minus, Plus, Calendar, Lock } from 'lucide-react';
+import { useCreateSip, useSipPlans } from '@/hooks/useSipData';
+import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 
 interface Props {
