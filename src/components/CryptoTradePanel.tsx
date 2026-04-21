@@ -18,6 +18,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
   const { trades: stockTrades } = useTradingStore();
   const { livePrice } = useCryptoData(selectedPair, '1m');
   const { awardXP, unlockAchievement } = useGamificationContext();
+  const { data: sipTransactions = [] } = useSipTransactions();
   const [quantity, setQuantity] = useState('');
   const [side, setSide] = useState<'buy' | 'sell'>(forcedSide || 'buy');
   useEffect(() => { if (forcedSide) setSide(forcedSide); }, [forcedSide]);
@@ -42,7 +43,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
 
     // Gamification: award XP for crypto trade
     awardXP('TRADE_EXECUTED').catch(() => {});
-    const totalTradeCount = stockTrades.length + cryptoTrades.length + 1;
+    const totalTradeCount = stockTrades.length + cryptoTrades.length + sipTransactions.length + 1;
     if (totalTradeCount === 1) unlockAchievement('first_trade');
     if (totalTradeCount >= 10) unlockAchievement('trades_10');
     if (totalTradeCount >= 50) unlockAchievement('trades_50');
