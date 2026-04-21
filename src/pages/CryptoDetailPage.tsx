@@ -231,6 +231,15 @@ export default function CryptoDetailPage() {
     loadExchangeRate();
   }, [pair]);
 
+  // Track VIEW_STOCK_DETAIL for gamification (once per pair visit)
+  useEffect(() => {
+    if (pair && !viewTrackedRef.current) {
+      viewTrackedRef.current = true;
+      awardPageXP('VIEW_STOCK_DETAIL').catch(() => {});
+    }
+    return () => { viewTrackedRef.current = false; };
+  }, [pair, awardPageXP]);
+
   useEffect(() => {
     let mounted = true;
     const load = async () => {
