@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { supabase } from '@/integrations/supabase/client';
-import { useSipPlans } from '@/hooks/useSipData';
+import { useSipPlans, useDeleteSip } from '@/hooks/useSipData';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import {
   TrendingUp, TrendingDown, DollarSign, BarChart3, Bitcoin,
