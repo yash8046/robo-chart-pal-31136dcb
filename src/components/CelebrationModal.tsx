@@ -1,12 +1,8 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect } from 'react';
 import { X, Trophy, Star, Sparkles, Target } from 'lucide-react';
 import type { CelebrationEvent } from '@/hooks/useGamification';
 import { Capacitor } from '@capacitor/core';
-
-interface Props {
-  event: CelebrationEvent | null;
-  onDismiss: () => void;
-}
+import GlassPopup from '@/components/ui/glass-popup';
 
 async function triggerHaptic(intensity: 'light' | 'medium' | 'heavy' = 'medium') {
   if (!Capacitor.isNativePlatform()) return;
@@ -17,7 +13,7 @@ async function triggerHaptic(intensity: 'light' | 'medium' | 'heavy' = 'medium')
   } catch {}
 }
 
-export default function CelebrationModal({ event, onDismiss }: Props) {
+export default function CelebrationModal({ event, onDismiss }: { event: CelebrationEvent | null; onDismiss: () => void }) {
   useEffect(() => {
     if (!event) return;
     triggerHaptic(event.type === 'level_up' ? 'heavy' : 'medium');
@@ -30,62 +26,82 @@ export default function CelebrationModal({ event, onDismiss }: Props) {
   const isLevelUp = event.type === 'level_up';
   const isMission = event.type === 'mission_complete';
 
+  const iconEl = isLevelUp
+    ? <Star className="w-5 h-5 text-primary" fill="currentColor" />
+    : isMission
+      ? <Target className="w-5 h-5 text-primary" />
+      : <Trophy className="w-5 h-5 text-primary" />;
+
+  const titleText = isLevelUp ? 'Level Up' : isMission ? 'Mission Complete' : 'Achievement Unlocked';
+
   return (
-    <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-fade-in" onClick={onDismiss}>
-      <div className="relative w-[85vw] max-w-sm mx-auto" onClick={e => e.stopPropagation()}>
-        <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-primary/40 via-primary/20 to-transparent blur-2xl scale-110 animate-pulse" />
-
-        <div className="relative rounded-3xl border border-primary/30 bg-gradient-to-br from-card via-background to-card/80 p-6 text-center shadow-[0_0_60px_-10px_hsl(var(--primary)/0.4)]">
-          <button onClick={onDismiss} className="absolute top-3 right-3 p-1 text-muted-foreground/40 hover:text-foreground">
-            <X className="w-4 h-4" />
-          </button>
-
-          <div className="mx-auto mb-4 w-16 h-16 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center border border-primary/20">
-            {isLevelUp ? (
-              <Star className="w-8 h-8 text-primary animate-scale-in" fill="currentColor" />
-            ) : isMission ? (
-              <Target className="w-8 h-8 text-primary animate-scale-in" />
-            ) : (
-              <Trophy className="w-8 h-8 text-primary animate-scale-in" />
-            )}
-          </div>
-
-          <Sparkles className="absolute top-6 left-6 w-4 h-4 text-primary/40 animate-pulse" />
-          <Sparkles className="absolute bottom-8 right-8 w-3 h-3 text-primary/30 animate-pulse" />
-
-          {isLevelUp ? (
-            <>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-primary font-bold mb-1">Level Up</p>
-              <p className="text-4xl font-extrabold text-foreground mb-1">Level {event.level}</p>
-              {event.milestone && (
-                <p className="text-xs text-muted-foreground font-medium">{event.milestone}</p>
-              )}
-            </>
-          ) : isMission ? (
-            <>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-primary font-bold mb-1">Mission Complete</p>
-              <p className="text-lg font-bold text-foreground">{event.missionTitle}</p>
-              <div className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[9px] font-bold">
-                +{event.xpGained} XP
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-primary font-bold mb-1">Achievement Unlocked</p>
-              <p className="text-lg font-bold text-foreground">{event.achievement?.title}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{event.achievement?.description}</p>
-              <div className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[9px] font-bold">
-                +{event.achievement?.xpReward} XP
-              </div>
-            </>
-          )}
-
-          <div className="mt-4 h-1 rounded-full bg-muted overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-primary to-primary/60 rounded-full animate-[grow_1s_ease-out_forwards]"
-                 style={{ width: '100%' }} />
-          </div>
+    <GlassPopup
+      open
+      onClose={onDismiss}
+      centered
+      maxWidth={320}
+      showClose={false}
+      zIndex={9500}
+    >
+      <div className="text-center py-2">
+        {/* Icon */}
+        <div className="mx-auto mb-3 w-14 h-14 rounded-2xl flex items-center justify-center relative"
+          style={{
+            background: 'linear-gradient(135deg, hsl(var(--primary) / 0.2), hsl(var(--primary) / 0.05))',
+            border: '1px solid hsl(var(--primary) / 0.25)',
+            boxShadow: '0 0 24px -4px hsl(var(--primary) / 0.35)',
+          }}
+        >
+          {iconEl}
+          <Sparkles className="absolute -top-1 -right-1 w-3 h-3 text-primary/50 animate-pulse" />
         </div>
+
+        {/* Label */}
+        <p className="text-[9px] uppercase tracking-[0.2em] text-primary font-bold mb-1">{titleText}</p>
+
+        {isLevelUp ? (
+          <>
+            <p className="text-3xl font-extrabold text-foreground mb-0.5">Level {event.level}</p>
+            {event.milestone && <p className="text-[11px] text-foreground/50 font-medium">{event.milestone}</p>}
+          </>
+        ) : isMission ? (
+          <>
+            <p className="text-base font-bold text-foreground">{event.missionTitle}</p>
+            <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-bold"
+              style={{ background: 'hsl(var(--primary) / 0.12)', color: 'hsl(var(--primary))' }}
+            >
+              +{event.xpGained} XP
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="text-base font-bold text-foreground">{event.achievement?.title}</p>
+            <p className="text-[11px] text-foreground/50 mt-0.5">{event.achievement?.description}</p>
+            <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-bold"
+              style={{ background: 'hsl(var(--primary) / 0.12)', color: 'hsl(var(--primary))' }}
+            >
+              +{event.achievement?.xpReward} XP
+            </div>
+          </>
+        )}
+
+        {/* Progress bar */}
+        <div className="mt-3 h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
+          <div className="h-full rounded-full animate-[grow_1s_ease-out_forwards]"
+            style={{
+              width: '100%',
+              background: 'linear-gradient(90deg, hsl(var(--primary)), hsl(var(--primary) / 0.5))',
+            }}
+          />
+        </div>
+
+        <button
+          onClick={onDismiss}
+          className="mt-3 text-[10px] text-foreground/30 hover:text-foreground/60 transition-colors"
+        >
+          Tap to dismiss
+        </button>
       </div>
-    </div>
+    </GlassPopup>
   );
 }
