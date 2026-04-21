@@ -6,6 +6,7 @@ import { FlaskConical, TrendingUp, TrendingDown, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
+import { useSipTransactions } from '@/hooks/useSipData';
 
 interface Props {
   forcedSide?: 'buy' | 'sell';
