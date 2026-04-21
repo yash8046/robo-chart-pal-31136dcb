@@ -70,7 +70,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   };
 
   const handleSubmit = () => {
-    if (!isValid) return;
+    if (!isValid || sipLimitReached) return;
     const symbol = defaultSymbol.toUpperCase().trim();
     createSip.mutate({
       asset_type: defaultAssetType,

@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
-import { FlaskConical, Download, Check, ChevronRight } from 'lucide-react';
+import { FlaskConical, Download, Check, ChevronRight, Lock } from 'lucide-react';
 import { exportTradesToCSV } from '@/lib/csvExport';
+import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
+import { Link } from 'react-router-dom';
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -11,6 +13,14 @@ export default function TradeHistory() {
   const { trades } = useTradingStore();
   const [saved, setSaved] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const { plan } = useSubscription();
+  const hasFullHistory = PLAN_LIMITS[plan].fullHistory;
+
+  // Filter trades: free users see only last 7 days
+  const sevenDaysAgo = new Date();
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+  const filteredTrades = hasFullHistory ? trades : trades.filter(t => new Date(t.timestamp) >= sevenDaysAgo);
+  const hiddenCount = trades.length - filteredTrades.length;
 
   const handleExport = async () => {
     try {
@@ -27,7 +37,7 @@ export default function TradeHistory() {
     }
   };
 
-  const visible = showAll ? trades : trades.slice(0, 8);
+  const visible = showAll ? filteredTrades : filteredTrades.slice(0, 8);
 
   return (
     <div className="space-y-2">
