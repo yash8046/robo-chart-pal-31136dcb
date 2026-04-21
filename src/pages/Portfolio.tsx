@@ -465,3 +465,38 @@ export default function Portfolio() {
     </div>
   );
 }
+
+function SipSellButton({ planId, symbol, hasUnits }: { planId: string; symbol: string; hasUnits: boolean }) {
+  const deleteSip = useDeleteSip();
+  const [confirming, setConfirming] = useState(false);
+
+  if (!hasUnits) return null;
+
+  if (confirming) {
+    return (
+      <div className="flex items-center gap-1">
+        <button
+          onClick={() => { deleteSip.mutate(planId); setConfirming(false); }}
+          className="px-2 py-1 rounded-lg bg-loss/15 text-[9px] font-bold text-loss active:scale-90 transition-all"
+        >
+          Confirm
+        </button>
+        <button
+          onClick={() => setConfirming(false)}
+          className="px-2 py-1 rounded-lg bg-muted/30 text-[9px] font-bold text-muted-foreground active:scale-90 transition-all"
+        >
+          Cancel
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <button
+      onClick={() => setConfirming(true)}
+      className="px-2.5 py-1.5 rounded-lg bg-loss/10 hover:bg-loss/20 active:scale-90 transition-all duration-150 text-[10px] font-bold text-loss/80"
+    >
+      Sell
+    </button>
+  );
+}
