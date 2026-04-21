@@ -132,7 +132,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
 
       // Gamification: award XP for trade
       awardXP('TRADE_EXECUTED');
-      const tradeCount = trades.length + 1;
+      const tradeCount = trades.length + cryptoTrades.length + 1;
       if (tradeCount === 1) unlockAchievement('first_trade');
       if (tradeCount >= 10) unlockAchievement('trades_10');
       if (tradeCount >= 50) unlockAchievement('trades_50');
