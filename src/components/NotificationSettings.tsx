@@ -21,7 +21,7 @@ type Prefs = {
 const DEFAULTS: Prefs = {
   price_alerts: true, ai_insights: true, sip_updates: true, announcements: true,
   market_insights: true, education: true,
-  quiet_hours_start: 22, quiet_hours_end: 7, daily_cap: 5,
+  quiet_hours_start: 22, quiet_hours_end: 7, daily_cap: 4,
 };
 
 const ROWS: { key: keyof Prefs; label: string; desc: string }[] = [

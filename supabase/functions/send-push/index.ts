@@ -229,7 +229,7 @@ Deno.serve(async (req) => {
         counts.set(row.user_id, (counts.get(row.user_id) || 0) + 1);
       }
       targetUserIds = targetUserIds.filter((id) => {
-        const cap = prefMap.get(id)?.daily_cap ?? 2;
+        const cap = prefMap.get(id)?.daily_cap ?? 4;
         return (counts.get(id) || 0) < cap;
       });
     }
