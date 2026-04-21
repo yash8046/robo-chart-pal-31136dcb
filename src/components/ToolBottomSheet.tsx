@@ -69,17 +69,17 @@ export default function ToolBottomSheet({
 
       <div
         ref={sheetRef}
-        className="fixed left-0 right-0 z-[9001] flex flex-col rounded-t-[18px]"
+        className="fixed left-0 right-0 z-[9001] flex flex-col rounded-t-[24px]"
         style={{
           bottom: bottomOffset,
           height: `${heightPct}vh`,
           maxHeight: `calc(100dvh - ${bottomOffset + 60}px)`,
-          background: 'rgba(15, 21, 37, 0.78)',
-          backdropFilter: 'blur(20px) saturate(140%)',
-          WebkitBackdropFilter: 'blur(20px) saturate(140%)',
-          border: '1px solid rgba(255,255,255,0.08)',
+          background: 'linear-gradient(180deg, rgba(12, 17, 30, 0.92), rgba(8, 11, 22, 0.96))',
+          backdropFilter: 'blur(25px) saturate(150%)',
+          WebkitBackdropFilter: 'blur(25px) saturate(150%)',
+          border: '1px solid hsl(var(--foreground) / 0.07)',
           borderBottom: 'none',
-          boxShadow: '0 -8px 40px -8px rgba(56, 189, 248, 0.12), 0 0 0 1px rgba(255,255,255,0.04) inset',
+          boxShadow: '0 -12px 50px -10px rgba(0, 0, 0, 0.6), 0 0 0 1px hsl(var(--foreground) / 0.03) inset, 0 -2px 20px -5px hsl(var(--primary) / 0.06)',
           animation: 'tool-sheet-up 220ms cubic-bezier(0.16, 1, 0.3, 1)',
         }}
         onTouchStart={onTouchStart}
