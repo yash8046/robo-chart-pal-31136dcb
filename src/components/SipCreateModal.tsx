@@ -23,6 +23,11 @@ function getOrdinal(n: number): string {
 
 export default function SipCreateModal({ open, onClose, defaultAssetType = 'stock', defaultSymbol = '' }: Props) {
   const createSip = useCreateSip();
+  const { data: sipPlans } = useSipPlans();
+  const { plan } = useSubscription();
+  const limits = PLAN_LIMITS[plan];
+  const activeSipCount = sipPlans?.filter(s => s.status === 'active').length ?? 0;
+  const sipLimitReached = limits.maxSips !== Infinity && activeSipCount >= limits.maxSips;
   const amountRef = useRef<HTMLInputElement>(null);
 
   const today = new Date();
