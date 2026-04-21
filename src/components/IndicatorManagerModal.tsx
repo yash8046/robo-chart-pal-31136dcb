@@ -38,15 +38,23 @@ export default function IndicatorManagerModal({ open, onClose, indicators, onTog
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-2 sm:p-4" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-black/30 backdrop-blur-[6px]" style={{ animation: 'glass-fade-in 200ms ease-out' }} />
 
       <div
-        className={`relative flex flex-col rounded-xl border border-border/50 bg-card/95 backdrop-blur-xl shadow-2xl overflow-hidden ${
+        className={`relative flex flex-col rounded-[18px] overflow-hidden ${
           isLandscape
             ? 'w-full max-w-lg max-h-[92dvh] flex-row'
             : 'w-full max-w-md max-h-[85dvh]'
         }`}
-        style={isLandscape ? { flexDirection: 'row', maxWidth: '600px' } : undefined}
+        style={{
+          background: 'rgba(15, 21, 37, 0.78)',
+          backdropFilter: 'blur(20px) saturate(140%)',
+          WebkitBackdropFilter: 'blur(20px) saturate(140%)',
+          border: '1px solid rgba(255,255,255,0.08)',
+          boxShadow: '0 8px 40px -8px rgba(56, 189, 248, 0.18), 0 0 0 1px rgba(255,255,255,0.04) inset',
+          animation: 'glass-scale-in 250ms cubic-bezier(0.16, 1, 0.3, 1)',
+          ...(isLandscape ? { flexDirection: 'row' as const, maxWidth: '600px' } : {}),
+        }}
         onClick={e => e.stopPropagation()}
       >
         {isLandscape ? (
