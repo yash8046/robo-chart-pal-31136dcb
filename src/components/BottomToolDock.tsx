@@ -3,6 +3,7 @@ import { Pencil, BarChart3, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, 
 import { useDockOrder, type DockItemId } from '@/hooks/useDockOrder';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
 import ToolBottomSheet from '@/components/ToolBottomSheet';
+import DrawingToolsSheet from '@/components/DrawingToolsSheet';
 import { categories, type DrawingMode, type DrawingLine } from '@/components/ChartDrawingTools';
 
 interface BottomToolDockProps {
