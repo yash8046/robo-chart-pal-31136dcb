@@ -1,4 +1,5 @@
-// Daily 7 PM IST learning tip — rotates through a curated list (1 per day, deterministic by day-of-year).
+// Daily 6:30 PM IST learning tip — rotates through a curated list (1 per day, deterministic by day-of-year).
+// Includes deduplication via phase='education_daily' in send-push.
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -8,8 +9,8 @@ const corsHeaders = {
 const TIPS: { title: string; body: string }[] = [
   { title: '🎓 What is SIP?', body: 'Systematic Investment Plans average your cost over time — small amounts, regular intervals.' },
   { title: '📐 Understanding CAGR', body: 'CAGR shows your true annual return — better than simple average for multi-year investments.' },
-  { title: '⚖️ P/E Ratio basics', body: 'Price-to-Earnings tells you how much you pay per ₹1 of company profit. Lower isn’t always better.' },
-  { title: '🛡️ Diversification', body: 'Spreading investments across sectors reduces single-stock risk. Don’t put all eggs in one basket.' },
+  { title: '⚖️ P/E Ratio basics', body: 'Price-to-Earnings tells you how much you pay per ₹1 of company profit. Lower isn\'t always better.' },
+  { title: '🛡️ Diversification', body: 'Spreading investments across sectors reduces single-stock risk. Don\'t put all eggs in one basket.' },
   { title: '📊 Reading RSI', body: 'RSI above 70 = potentially overbought, below 30 = oversold. Use with other signals.' },
   { title: '🔁 What is MACD?', body: 'MACD shows momentum changes when its line crosses the signal line. Confirms trend shifts.' },
   { title: '📈 Support & Resistance', body: 'Support: price level buyers step in. Resistance: where sellers cap upside. Watch breakouts.' },
@@ -35,11 +36,12 @@ Deno.serve(async (req) => {
     const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
     const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
-    // Day-of-year deterministic pick → consistent for everyone same day
     const now = new Date();
     const start = Date.UTC(now.getUTCFullYear(), 0, 0);
     const dayOfYear = Math.floor((now.getTime() - start) / 86_400_000);
     const tip = TIPS[dayOfYear % TIPS.length];
+
+    console.log(`[notify-education] day=${dayOfYear} tip="${tip.title}" ts=${now.toISOString()}`);
 
     const r = await fetch(`${SUPABASE_URL}/functions/v1/send-push`, {
       method: 'POST',
@@ -48,11 +50,14 @@ Deno.serve(async (req) => {
         all_users: true,
         title: tip.title, body: tip.body,
         category: 'education',
+        phase: 'education_daily',
         ignore_daily_cap: true,
-        data: { url: '/' },
+        data: { phase: 'education_daily', url: '/' },
       }),
     });
     const result = await r.json();
+
+    console.log(`[notify-education] result=${JSON.stringify(result)}`);
 
     return new Response(JSON.stringify({ tip, push: result }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
