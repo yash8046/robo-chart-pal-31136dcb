@@ -16,6 +16,8 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import ProfileSidebar from '@/components/ProfileSidebar';
+import AchievementIcon from '@/components/AchievementIcon';
+import { getAvatarPreset } from '@/lib/gamificationEngine';
 
 const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
@@ -104,6 +106,8 @@ export default function CryptoPage() {
   const { credits } = useCredits();
   const isLowCredits = credits !== null && credits <= 4;
   const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
+  const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
+  const avatarPreset = getAvatarPreset(avatarPresetId);
 
   const goToDetail = (symbol: string) => {
     setSelectedPair(symbol);

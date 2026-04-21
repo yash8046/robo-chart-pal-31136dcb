@@ -21,6 +21,8 @@ import TopBar from '@/components/TopBar';
 import TradingChart from '@/components/TradingChart';
 import StockLogo from '@/components/StockLogo';
 import ProfileSidebar from '@/components/ProfileSidebar';
+import AchievementIcon from '@/components/AchievementIcon';
+import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { supabase } from '@/integrations/supabase/client';
 
 interface MasterStock {
@@ -118,6 +120,8 @@ const Index = () => {
   const watchlistMap = new Map(watchlist.map(w => [w.symbol, w]));
 
   const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
+  const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
+  const avatarPreset = getAvatarPreset(avatarPresetId);
 
   if (!isMobile) {
     return (
