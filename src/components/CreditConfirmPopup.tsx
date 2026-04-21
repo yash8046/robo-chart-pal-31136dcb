@@ -1,5 +1,5 @@
-import { Brain, Wallet } from 'lucide-react';
-import GlassPopup, { GlassButton, CreditsPill } from '@/components/ui/glass-popup';
+import { Brain } from 'lucide-react';
+import GlassPopup, { GlassButton } from '@/components/ui/glass-popup';
 
 interface Props {
   open: boolean;
@@ -17,26 +17,24 @@ export default function CreditConfirmPopup({ open, onClose, onConfirm, credits, 
     <GlassPopup
       open={open}
       onClose={onClose}
-      title={`Get ${featureName}?`}
-      subtitle={`Uses ${cost} credit${cost !== 1 ? 's' : ''} · ${credits ?? 0} available`}
-      icon={<Brain className="w-4 h-4 text-primary" />}
-      creditsBadge={<CreditsPill credits={credits} />}
+      title={featureName}
+      subtitle={`Uses ${cost} credit${cost !== 1 ? 's' : ''} · ${credits ?? 0} remaining`}
+      icon={<Brain className="w-4 h-4" style={{ color: 'rgba(255,255,255,0.5)' }} />}
       maxWidth={340}
     >
-      <div className="space-y-2.5">
+      <div className="space-y-3 pt-1">
         <GlassButton onClick={onConfirm}>
-          <Brain className="w-4 h-4" />
           Continue — {cost} Credit{cost !== 1 ? 's' : ''}
         </GlassButton>
 
-        <div className="flex items-center justify-center gap-1.5 text-[10px] text-foreground/40">
-          <Wallet className="w-3 h-3" />
-          <span>Remaining: <span className="font-mono font-semibold text-foreground/70">{remaining}</span></span>
-        </div>
+        <p className="text-center text-[10px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
+          {remaining} credit{remaining !== 1 ? 's' : ''} remaining after this
+        </p>
 
         <button
           onClick={onClose}
-          className="w-full py-1.5 text-[11px] text-foreground/40 hover:text-foreground transition-colors"
+          className="w-full py-1 text-[11px] transition-colors"
+          style={{ color: 'rgba(255,255,255,0.3)' }}
         >
           Cancel
         </button>
