@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { supabase } from '@/integrations/supabase/client';
-import { useSipPlans } from '@/hooks/useSipData';
+import { useSipPlans, useDeleteSip } from '@/hooks/useSipData';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import {
   TrendingUp, TrendingDown, DollarSign, BarChart3, Bitcoin,
@@ -337,37 +337,42 @@ export default function Portfolio() {
                     const holding = sipHoldings.find(h => h.symbol === plan.symbol);
                     const hasUnits = holding && holding.total_qty > 0;
                     return (
-                      <div key={plan.id} className="flex items-center justify-between px-4 py-3.5">
-                        <div className="min-w-0 flex-1">
-                          <p className="font-mono text-[13px] font-semibold text-foreground/90">{plan.symbol}</p>
-                          <p className="text-[10px] text-muted-foreground/40 mt-0.5">
-                            ₹{plan.monthly_budget.toLocaleString('en-IN')}/mo
-                            {hasUnits && ` · ${holding!.total_qty.toFixed(4)} units`}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          {!hasUnits ? (
-                            <>
-                              <p className="font-mono text-[13px] font-bold text-muted-foreground/60">₹0</p>
-                              <p className="text-[10px] text-muted-foreground/40 font-mono">No buys yet</p>
-                            </>
-                          ) : sipView === 'value' ? (
-                            <>
-                              <p className="font-mono text-[13px] font-bold text-foreground">{formatCompact(holding!.currentValue)}</p>
-                              <p className="text-[10px] text-muted-foreground/40 font-mono">
-                                Invested {formatCompact(holding!.total_invested)}
-                              </p>
-                            </>
-                          ) : (
-                            <>
-                              <p className={`font-mono text-[13px] font-bold ${holding!.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                                {holding!.pnl >= 0 ? '+' : ''}{formatCompact(holding!.pnl)}
-                              </p>
-                              <p className={`text-[10px] font-mono ${holding!.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
-                                {holding!.pnlPct >= 0 ? '+' : ''}{holding!.pnlPct.toFixed(2)}%
-                              </p>
-                            </>
-                          )}
+                      <div key={plan.id} className="px-4 py-3.5">
+                        <div className="flex items-center justify-between">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-mono text-[13px] font-semibold text-foreground/90">{plan.symbol}</p>
+                            <p className="text-[10px] text-muted-foreground/40 mt-0.5">
+                              ₹{plan.monthly_budget.toLocaleString('en-IN')}/mo
+                              {hasUnits && ` · ${holding!.total_qty.toFixed(4)} units`}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className="text-right">
+                              {!hasUnits ? (
+                                <>
+                                  <p className="font-mono text-[13px] font-bold text-muted-foreground/60">₹0</p>
+                                  <p className="text-[10px] text-muted-foreground/40 font-mono">No buys yet</p>
+                                </>
+                              ) : sipView === 'value' ? (
+                                <>
+                                  <p className="font-mono text-[13px] font-bold text-foreground">{formatCompact(holding!.currentValue)}</p>
+                                  <p className="text-[10px] text-muted-foreground/40 font-mono">
+                                    Invested {formatCompact(holding!.total_invested)}
+                                  </p>
+                                </>
+                              ) : (
+                                <>
+                                  <p className={`font-mono text-[13px] font-bold ${holding!.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                                    {holding!.pnl >= 0 ? '+' : ''}{formatCompact(holding!.pnl)}
+                                  </p>
+                                  <p className={`text-[10px] font-mono ${holding!.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
+                                    {holding!.pnlPct >= 0 ? '+' : ''}{holding!.pnlPct.toFixed(2)}%
+                                  </p>
+                                </>
+                              )}
+                            </div>
+                            <SipSellButton planId={plan.id} symbol={plan.symbol} hasUnits={!!hasUnits} />
+                          </div>
                         </div>
                       </div>
                     );
@@ -458,5 +463,40 @@ export default function Portfolio() {
         )}
       </div>
     </div>
+  );
+}
+
+function SipSellButton({ planId, symbol, hasUnits }: { planId: string; symbol: string; hasUnits: boolean }) {
+  const deleteSip = useDeleteSip();
+  const [confirming, setConfirming] = useState(false);
+
+  if (!hasUnits) return null;
+
+  if (confirming) {
+    return (
+      <div className="flex items-center gap-1">
+        <button
+          onClick={() => { deleteSip.mutate(planId); setConfirming(false); }}
+          className="px-2 py-1 rounded-lg bg-loss/15 text-[9px] font-bold text-loss active:scale-90 transition-all"
+        >
+          Confirm
+        </button>
+        <button
+          onClick={() => setConfirming(false)}
+          className="px-2 py-1 rounded-lg bg-muted/30 text-[9px] font-bold text-muted-foreground active:scale-90 transition-all"
+        >
+          Cancel
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <button
+      onClick={() => setConfirming(true)}
+      className="px-2.5 py-1.5 rounded-lg bg-loss/10 hover:bg-loss/20 active:scale-90 transition-all duration-150 text-[10px] font-bold text-loss/80"
+    >
+      Sell
+    </button>
   );
 }
