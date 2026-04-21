@@ -529,6 +529,14 @@ export default function StockDetailPage() {
 
   useEffect(() => { fetchData(chartTf); }, [symbol]);
 
+  // Track VIEW_STOCK_DETAIL for gamification (once per symbol visit)
+  useEffect(() => {
+    if (symbol && !viewTrackedRef.current) {
+      viewTrackedRef.current = true;
+      awardPageXP('VIEW_STOCK_DETAIL').catch(() => {});
+    }
+    return () => { viewTrackedRef.current = false; };
+  }, [symbol, awardPageXP]);
   const handleTimeframeChange = useCallback((tf: string) => {
     setChartTf(tf);
     fetchData(tf);
