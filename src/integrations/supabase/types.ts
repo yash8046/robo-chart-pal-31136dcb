@@ -717,9 +717,11 @@ export type Database = {
           daily_insight_count: number
           daily_us_insight_count: number
           id: string
+          last_daily_claim: string | null
           monthly_credits: number
           monthly_credits_used: number
           plan: string
+          purchased_credits: number
           updated_at: string
           user_id: string
         }
@@ -736,9 +738,11 @@ export type Database = {
           daily_insight_count?: number
           daily_us_insight_count?: number
           id?: string
+          last_daily_claim?: string | null
           monthly_credits?: number
           monthly_credits_used?: number
           plan?: string
+          purchased_credits?: number
           updated_at?: string
           user_id: string
         }
@@ -755,9 +759,11 @@ export type Database = {
           daily_insight_count?: number
           daily_us_insight_count?: number
           id?: string
+          last_daily_claim?: string | null
           monthly_credits?: number
           monthly_credits_used?: number
           plan?: string
+          purchased_credits?: number
           updated_at?: string
           user_id?: string
         }

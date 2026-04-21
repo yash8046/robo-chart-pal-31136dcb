@@ -1,25 +1,43 @@
-import { ArrowLeft, Check, X, Star, Zap, Crown, Sparkles, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowLeft, Check, X, Star, Zap, Crown, Sparkles, ChevronRight, Shield, Infinity as InfinityIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
-import { useSubscription, type PlanType } from '@/hooks/useSubscription';
+import { useSubscription, PLAN_LIMITS, type PlanType } from '@/hooks/useSubscription';
 
 const plans = [
+  {
+    id: 'starter' as PlanType,
+    name: 'Free',
+    price: '₹0',
+    period: '',
+    tagline: 'Get started with basic features',
+    icon: Zap,
+    features: [
+      { text: '5 daily credits (claim)', included: true },
+      { text: '5 active SIPs max', included: true },
+      { text: 'Last 7 days trade history', included: true },
+      { text: 'Basic AI insights', included: true },
+      { text: 'Ads enabled', included: true },
+      { text: 'Monthly credits', included: false },
+      { text: 'Full trade history', included: false },
+    ],
+    buttonLabel: 'Current',
+  },
   {
     id: 'starter_plus' as PlanType,
     name: 'Starter',
     price: '₹99',
     period: '/mo',
-    tagline: 'Unlock full history & remove limits',
+    tagline: 'Unlock full history & more credits',
     icon: Zap,
-    accent: 'hsl(var(--primary))',
     features: [
-      { text: 'Full trade history', included: true },
-      { text: 'Basic AI insights', included: true },
-      { text: '1 backtest per day', included: true },
-      { text: 'US market preview', included: true },
-      { text: 'Earn credits via ads', included: true },
-      { text: 'Detailed reports', included: false },
-      { text: 'Full US market', included: false },
+      { text: '20 monthly + 5 daily credits', included: true, highlight: true },
+      { text: 'Unlimited SIPs', included: true, highlight: true },
+      { text: 'Full trade history', included: true, highlight: true },
+      { text: 'AI insights', included: true },
+      { text: '3 backtests per day', included: true },
+      { text: 'Ads enabled', included: true },
+      { text: 'Ad-free experience', included: false },
     ],
     buttonLabel: 'Upgrade',
   },
@@ -31,16 +49,14 @@ const plans = [
     tagline: 'For serious traders who want an edge',
     icon: Star,
     popular: true,
-    accent: 'hsl(var(--primary))',
     features: [
-      { text: '5 daily credits + 100 bonus', included: true, highlight: true },
+      { text: '100 monthly + 5 daily credits', included: true, highlight: true },
+      { text: 'Unlimited SIPs', included: true },
       { text: 'Full trade history', included: true },
-      { text: 'Detailed PnL & win rate reports', included: true, highlight: true },
+      { text: 'Detailed reports & win rate', included: true, highlight: true },
       { text: 'Full US market access', included: true, highlight: true },
       { text: '10 backtests per day', included: true },
-      { text: '"Why this signal?" AI depth', included: true, highlight: true },
-      { text: 'Advanced AI breakdown', included: false },
-      { text: 'Export & alerts', included: false },
+      { text: 'Ads enabled', included: true },
     ],
     buttonLabel: 'Upgrade Now',
   },
@@ -49,18 +65,16 @@ const plans = [
     name: 'Pro',
     price: '₹499',
     period: '/mo',
-    tagline: 'Premium analysis with zero interruptions',
+    tagline: 'Premium with zero interruptions',
     icon: Crown,
-    accent: 'hsl(var(--primary))',
     features: [
-      { text: '250 monthly credits', included: true, highlight: true },
+      { text: '250 monthly + 5 daily credits', included: true, highlight: true },
       { text: 'No ads — distraction free', included: true, highlight: true },
       { text: 'Advanced multi-section AI', included: true, highlight: true },
+      { text: 'Unlimited SIPs & backtests', included: true },
       { text: 'Priority AI processing', included: true },
       { text: 'Strategy comparison', included: true },
       { text: 'Export reports (PDF/CSV)', included: true },
-      { text: 'Smart price alerts', included: true },
-      { text: 'Unlimited backtests', included: true },
     ],
     buttonLabel: 'Go Pro',
   },
@@ -83,12 +97,36 @@ export default function PricingPage() {
           </div>
         </div>
 
-        {/* Subheading */}
         <p className="text-[11px] text-muted-foreground text-center mb-4">
           Choose the plan that fits your trading style
         </p>
 
-        {/* 3 Plans — vertical stack, premium cards */}
+        {/* Plan comparison table header */}
+        <div className="rounded-xl border border-primary/20 bg-primary/[0.04] p-3 mb-3">
+          <div className="grid grid-cols-4 gap-1 text-center">
+            <div className="text-[8px] text-muted-foreground/60 font-semibold">Feature</div>
+            <div className="text-[8px] text-muted-foreground font-semibold">Free</div>
+            <div className="text-[8px] text-primary font-bold">₹299</div>
+            <div className="text-[8px] text-muted-foreground font-semibold">₹499</div>
+          </div>
+          <div className="h-px bg-border/20 my-1.5" />
+          {[
+            { label: 'Monthly Credits', vals: ['0', '100', '250'] },
+            { label: 'Daily Claim', vals: ['5', '5', '5'] },
+            { label: 'SIP Limit', vals: ['5', '∞', '∞'] },
+            { label: 'Trade History', vals: ['7 days', 'Full', 'Full'] },
+            { label: 'Ads', vals: ['Yes', 'Yes', 'No'] },
+          ].map((row, i) => (
+            <div key={i} className="grid grid-cols-4 gap-1 text-center py-0.5">
+              <div className="text-[8px] text-muted-foreground text-left">{row.label}</div>
+              {row.vals.map((v, j) => (
+                <div key={j} className={`text-[8px] font-mono font-semibold ${j === 1 ? 'text-primary' : 'text-foreground/70'}`}>{v}</div>
+              ))}
+            </div>
+          ))}
+        </div>
+
+        {/* Plans */}
         <div className="space-y-3 mb-5">
           {plans.map((p) => {
             const isCurrent = p.id === currentPlan;
@@ -104,7 +142,6 @@ export default function PricingPage() {
                     : 'border-border/60 bg-card/60'
                   }`}
               >
-                {/* Popular badge */}
                 {isPop && (
                   <div className="absolute top-0 right-0 bg-primary text-primary-foreground text-[8px] font-bold px-3 py-1 rounded-bl-xl flex items-center gap-1">
                     <Star className="w-2.5 h-2.5" fill="currentColor" /> MOST POPULAR
@@ -112,7 +149,6 @@ export default function PricingPage() {
                 )}
 
                 <div className="p-4">
-                  {/* Plan name + price row */}
                   <div className="flex items-end justify-between mb-2">
                     <div className="flex items-center gap-2">
                       <div className={`p-1.5 rounded-lg ${isPop ? 'bg-primary/15' : 'bg-muted'}`}>
@@ -125,14 +161,12 @@ export default function PricingPage() {
                     </div>
                     <div className="text-right">
                       <span className="text-xl font-extrabold text-foreground tracking-tight">{p.price}</span>
-                      <span className="text-[10px] text-muted-foreground">{p.period}</span>
+                      {p.period && <span className="text-[10px] text-muted-foreground">{p.period}</span>}
                     </div>
                   </div>
 
-                  {/* Divider */}
                   <div className={`h-px mb-3 ${isPop ? 'bg-primary/15' : 'bg-border/40'}`} />
 
-                  {/* Features — 2 column on wider, single on narrow */}
                   <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mb-3">
                     {p.features.map((f, i) => (
                       <div key={i} className="flex items-center gap-1.5">
@@ -152,7 +186,6 @@ export default function PricingPage() {
                     ))}
                   </div>
 
-                  {/* CTA Button */}
                   {isCurrent ? (
                     <div className="w-full py-2.5 rounded-xl bg-muted/80 text-center text-[10px] font-semibold text-muted-foreground">
                       Current Plan
@@ -174,34 +207,21 @@ export default function PricingPage() {
           })}
         </div>
 
-        {/* Free plan note */}
-        <div className="rounded-xl border border-border/40 bg-card/40 p-3 mb-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-primary/70" />
-              <div>
-                <p className="text-[10px] font-semibold text-foreground">Using the Free plan?</p>
-                <p className="text-[9px] text-muted-foreground">10 credits on signup • Watch ads or buy top-ups anytime</p>
-              </div>
-            </div>
-            <Link to="/credits" className="p-1">
-              <ChevronRight className="w-4 h-4 text-muted-foreground" />
-            </Link>
-          </div>
-        </div>
-
         {/* Top-up packs */}
         <div className="rounded-xl border border-border/40 bg-card/40 p-3 mb-4">
-          <h3 className="text-[10px] font-bold text-foreground mb-2 uppercase tracking-wider">Top-Up Packs</h3>
+          <h3 className="text-[10px] font-bold text-foreground mb-2 uppercase tracking-wider flex items-center gap-1.5">
+            <Shield className="w-3 h-3 text-primary" />
+            Credit Top-Ups (Never Expire)
+          </h3>
           <div className="flex gap-2">
             {[
-              { credits: 25, price: '₹49' },
-              { credits: 60, price: '₹99', best: true },
-              { credits: 150, price: '₹199' },
+              { credits: 25, price: '₹49', productId: 'credits_25' },
+              { credits: 60, price: '₹99', best: true, productId: 'credits_60' },
+              { credits: 150, price: '₹199', productId: 'credits_150' },
             ].map((pack) => (
               <div
                 key={pack.credits}
-                className={`flex-1 rounded-xl border p-2.5 text-center transition-colors
+                className={`flex-1 rounded-xl border p-2.5 text-center transition-colors cursor-pointer active:scale-[0.97]
                   ${pack.best ? 'border-primary/30 bg-primary/[0.06]' : 'border-border/40 bg-background/30'}`}
               >
                 {pack.best && (
@@ -213,12 +233,11 @@ export default function PricingPage() {
               </div>
             ))}
           </div>
-          <p className="text-[8px] text-muted-foreground/50 mt-2 text-center">Valid for 30 days • Available for all plans</p>
+          <p className="text-[8px] text-muted-foreground/50 mt-2 text-center">Purchased credits never expire • Available for all plans</p>
         </div>
 
-        {/* Disclaimer */}
         <p className="text-[8px] text-muted-foreground/40 text-center px-4 mb-4 leading-relaxed">
-          This analysis is for informational purposes only and does not constitute financial advice. Prices exclude applicable taxes.
+          This is for informational purposes only and does not constitute financial advice. Prices exclude applicable taxes. Subscriptions are managed via Google Play.
         </p>
       </div>
     </div>

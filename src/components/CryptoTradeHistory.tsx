@@ -1,13 +1,22 @@
 import { useState } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { formatINR } from '@/lib/exchangeRate';
-import { FlaskConical, Download, Check, ChevronRight } from 'lucide-react';
+import { FlaskConical, Download, Check, ChevronRight, Lock } from 'lucide-react';
 import { exportTradesToCSV } from '@/lib/csvExport';
+import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
+import { Link } from 'react-router-dom';
 
 export default function CryptoTradeHistory() {
   const { trades } = useCryptoStore();
   const [saved, setSaved] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const { plan } = useSubscription();
+  const hasFullHistory = PLAN_LIMITS[plan].fullHistory;
+
+  const sevenDaysAgo = new Date();
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+  const filteredTrades = hasFullHistory ? trades : trades.filter(t => new Date(t.timestamp) >= sevenDaysAgo);
+  const hiddenCount = trades.length - filteredTrades.length;
 
   const handleExport = async () => {
     try {
@@ -28,7 +37,7 @@ export default function CryptoTradeHistory() {
     }
   };
 
-  const visible = showAll ? trades : trades.slice(0, 8);
+  const visible = showAll ? filteredTrades : filteredTrades.slice(0, 8);
 
   return (
     <div className="space-y-2">
@@ -86,10 +95,17 @@ export default function CryptoTradeHistory() {
         </div>
       )}
 
-      {trades.length > 8 && (
+      {hiddenCount > 0 && (
+        <Link to="/pricing" className="flex items-center justify-center gap-1.5 py-2 text-[10px] text-warning/70 font-medium">
+          <Lock className="w-3 h-3" />
+          {hiddenCount} older trades hidden • Upgrade for full history
+        </Link>
+      )}
+
+      {filteredTrades.length > 8 && (
         <button onClick={() => setShowAll(!showAll)}
           className="w-full py-2 text-[11px] text-primary/70 font-medium flex items-center justify-center gap-1 active:scale-[0.98]">
-          {showAll ? 'Show Less' : `View All ${trades.length} Trades`}
+          {showAll ? 'Show Less' : `View All ${filteredTrades.length} Trades`}
           <ChevronRight className={`w-3 h-3 transition-transform duration-150 ${showAll ? 'rotate-90' : ''}`} />
         </button>
       )}

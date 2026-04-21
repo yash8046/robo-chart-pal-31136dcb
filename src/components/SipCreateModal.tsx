@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { X, Minus, Plus, Calendar } from 'lucide-react';
-import { useCreateSip } from '@/hooks/useSipData';
+import { X, Minus, Plus, Calendar, Lock } from 'lucide-react';
+import { useCreateSip, useSipPlans } from '@/hooks/useSipData';
+import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 
 interface Props {
@@ -21,6 +23,11 @@ function getOrdinal(n: number): string {
 
 export default function SipCreateModal({ open, onClose, defaultAssetType = 'stock', defaultSymbol = '' }: Props) {
   const createSip = useCreateSip();
+  const { data: sipPlans } = useSipPlans();
+  const { plan } = useSubscription();
+  const limits = PLAN_LIMITS[plan];
+  const activeSipCount = sipPlans?.filter(s => s.status === 'active').length ?? 0;
+  const sipLimitReached = limits.maxSips !== Infinity && activeSipCount >= limits.maxSips;
   const amountRef = useRef<HTMLInputElement>(null);
 
   const today = new Date();
@@ -63,7 +70,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   };
 
   const handleSubmit = () => {
-    if (!isValid) return;
+    if (!isValid || sipLimitReached) return;
     const symbol = defaultSymbol.toUpperCase().trim();
     createSip.mutate({
       asset_type: defaultAssetType,

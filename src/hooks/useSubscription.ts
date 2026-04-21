@@ -17,6 +17,8 @@ export interface Subscription {
   daily_backtest_count: number;
   daily_us_insight_count: number;
   billing_cycle_end: string | null;
+  last_daily_claim: string | null;
+  purchased_credits: number;
 }
 
 export const PLAN_LIMITS = {
@@ -24,13 +26,14 @@ export const PLAN_LIMITS = {
     label: 'Free',
     price: '₹0',
     priceNum: 0,
-    dailyCredits: 0,
+    dailyCredits: 5,
     monthlyCredits: 0,
     bonusCredits: 10,
     maxDailyInsights: 3,
     maxDailyBacktests: 1,
     maxDailyUsInsights: 2,
     maxAdsPerDay: 5,
+    maxSips: 5,
     usBacktest: false,
     detailedReports: false,
     priorityProcessing: false,
@@ -42,16 +45,17 @@ export const PLAN_LIMITS = {
     insightDepth: 'basic' as const,
   },
   starter_plus: {
-    label: 'Starter Plus',
+    label: 'Starter',
     price: '₹99/mo',
     priceNum: 99,
-    dailyCredits: 0,
-    monthlyCredits: 0,
+    dailyCredits: 5,
+    monthlyCredits: 20,
     bonusCredits: 0,
-    maxDailyInsights: 3,
-    maxDailyBacktests: 1,
-    maxDailyUsInsights: 2,
+    maxDailyInsights: 5,
+    maxDailyBacktests: 3,
+    maxDailyUsInsights: 3,
     maxAdsPerDay: 5,
+    maxSips: Infinity,
     usBacktest: false,
     detailedReports: false,
     priorityProcessing: false,
@@ -67,12 +71,13 @@ export const PLAN_LIMITS = {
     price: '₹299/mo',
     priceNum: 299,
     dailyCredits: 5,
-    monthlyCredits: 0,
-    bonusCredits: 100,
+    monthlyCredits: 100,
+    bonusCredits: 0,
     maxDailyInsights: Infinity,
     maxDailyBacktests: 10,
     maxDailyUsInsights: Infinity,
     maxAdsPerDay: 5,
+    maxSips: Infinity,
     usBacktest: true,
     detailedReports: true,
     priorityProcessing: false,
@@ -87,13 +92,14 @@ export const PLAN_LIMITS = {
     label: 'Pro',
     price: '₹499/mo',
     priceNum: 499,
-    dailyCredits: 0,
+    dailyCredits: 5,
     monthlyCredits: 250,
     bonusCredits: 0,
     maxDailyInsights: Infinity,
     maxDailyBacktests: Infinity,
     maxDailyUsInsights: Infinity,
     maxAdsPerDay: 0,
+    maxSips: Infinity,
     usBacktest: true,
     detailedReports: true,
     priorityProcessing: true,
@@ -105,6 +111,20 @@ export const PLAN_LIMITS = {
     insightDepth: 'advanced' as const,
   },
 };
+
+/** Google Play product IDs */
+export const PLAY_PRODUCT_IDS = {
+  subscriptions: {
+    starter_plus: 'algo_99',
+    trader: 'algo_299',
+    pro: 'algo_499',
+  },
+  topups: {
+    credits_25: 'credits_25',
+    credits_60: 'credits_60',
+    credits_150: 'credits_150',
+  },
+} as const;
 
 export function useSubscription() {
   const { user } = useAuth();
@@ -124,7 +144,7 @@ export function useSubscription() {
         .maybeSingle();
 
       if (!error && data) {
-        // Check if daily credits need reset (24h) — only for plans with daily credits
+        // Check if daily credits need reset (24h)
         const resetAt = new Date(data.daily_credits_reset_at);
         const now = new Date();
         const hoursSinceReset = (now.getTime() - resetAt.getTime()) / (1000 * 60 * 60);
@@ -172,15 +192,20 @@ export function useSubscription() {
 
   const dailyCreditsRemaining = Math.max(0, (subscription?.daily_credits ?? 0) - (subscription?.daily_credits_used ?? 0));
   const monthlyCreditsRemaining = Math.max(0, (subscription?.monthly_credits ?? 0) - (subscription?.monthly_credits_used ?? 0));
+  const purchasedCredits = subscription?.purchased_credits ?? 0;
   const bonusCreditsRemaining = subscription?.bonus_credits_expiry
     ? new Date(subscription.bonus_credits_expiry) > new Date() ? (subscription?.bonus_credits ?? 0) : 0
     : (subscription?.bonus_credits ?? 0);
 
-  const totalCreditsAvailable = dailyCreditsRemaining + monthlyCreditsRemaining + bonusCreditsRemaining;
+  const totalCreditsAvailable = dailyCreditsRemaining + monthlyCreditsRemaining + bonusCreditsRemaining + purchasedCredits;
 
   const hoursUntilReset = subscription?.daily_credits_reset_at
     ? Math.max(0, 24 - ((Date.now() - new Date(subscription.daily_credits_reset_at).getTime()) / (1000 * 60 * 60)))
     : 24;
+
+  // Daily claim check
+  const today = new Date().toISOString().slice(0, 10);
+  const canClaimDaily = !subscription?.last_daily_claim || (subscription.last_daily_claim as string) !== today;
 
   return {
     subscription,
@@ -190,8 +215,10 @@ export function useSubscription() {
     dailyCreditsRemaining,
     monthlyCreditsRemaining,
     bonusCreditsRemaining,
+    purchasedCredits,
     totalCreditsAvailable,
     hoursUntilReset,
+    canClaimDaily,
     refetch: fetchSubscription,
   };
 }
