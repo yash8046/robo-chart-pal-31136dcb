@@ -58,7 +58,7 @@ export default function AvatarPicker({ onClose }: Props) {
                   border: `1px solid ${isActive ? 'hsl(172 66% 50% / 0.3)' : 'rgba(255,255,255,0.05)'}`,
                 }}
               >
-                <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${avatar.gradient} flex items-center justify-center`}>
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary/30 to-primary/10 flex items-center justify-center">
                   <AchievementIcon name={avatar.icon} className="w-5 h-5 text-foreground" />
                 </div>
                 <span className="text-[8px] text-muted-foreground/60 font-medium">{avatar.label}</span>
