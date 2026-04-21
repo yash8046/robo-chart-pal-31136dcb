@@ -220,6 +220,8 @@ export default function CryptoDetailPage() {
   const [interval, setInterval] = useState('1m');
   const [sipOpen, setSipOpen] = useState(false);
   const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell' }>({ open: false, side: 'buy' });
+  const { awardXP: awardPageXP } = useGamificationContext();
+  const viewTrackedRef = useRef(false);
 
   const pair = routePair || 'BTCUSDT';
   const pairInfo = CRYPTO_PAIRS.find(p => p.symbol === pair);
