@@ -62,10 +62,12 @@ export default function TopBar() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-2.5">
-          <div className="flex items-center gap-1.5 text-[10px] text-gain/70">
-            <span className="w-1.5 h-1.5 rounded-full bg-gain animate-pulse shadow-[0_0_6px_hsl(142_71%_45%/0.4)]" />
-            <span className="font-mono">Live</span>
-          </div>
+          {!isMobile && (
+            <div className="flex items-center gap-1.5 text-[10px] text-gain/70">
+              <span className="w-1.5 h-1.5 rounded-full bg-gain animate-pulse shadow-[0_0_6px_hsl(142_71%_45%/0.4)]" />
+              <span className="font-mono">Live</span>
+            </div>
+          )}
 
           {/* Credit pill */}
           <Link to="/credits" className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full transition-all duration-200 ${
@@ -88,15 +90,15 @@ export default function TopBar() {
           {/* Profile button - opens sidebar */}
           <button
             onClick={() => setSidebarOpen(true)}
-            className="relative flex items-center justify-center w-8 h-8 rounded-full active:scale-90 transition-all duration-200 overflow-hidden"
+            className="relative flex items-center justify-center w-8 h-8 rounded-full active:scale-90 transition-all duration-200"
             style={{
-              background: `linear-gradient(135deg, ${avatarPreset.gradient.includes('from-') ? 'hsl(var(--primary) / 0.15)' : 'hsl(var(--primary) / 0.15)'})`,
+              background: 'hsl(var(--primary) / 0.15)',
             }}
           >
             <div className={`w-full h-full rounded-full bg-gradient-to-br ${avatarPreset.gradient} flex items-center justify-center`}>
-              <AchievementIcon name={avatarPreset.icon} className="w-4 h-4 text-foreground" />
+              <AchievementIcon name={avatarPreset.icon} className="w-4 h-4 text-primary" />
             </div>
-            <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-gain border-2 border-background shadow-[0_0_4px_hsl(142_71%_45%/0.4)]" />
+            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-gain border-2 border-background shadow-[0_0_6px_hsl(142_71%_45%/0.4)]" />
           </button>
         </div>
       </header>
