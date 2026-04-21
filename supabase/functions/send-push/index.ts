@@ -1,13 +1,14 @@
 // Send Firebase Cloud Messaging push notifications + write to in-app notification center.
-// Enforces per-user quiet hours and daily caps.
+// Enforces per-user quiet hours, daily caps, and per-category deduplication.
 //
 // Body:
 //   { user_ids?: string[], all_users?: boolean, title: string, body: string,
 //     data?: Record<string,string>,
 //     category?: 'price_alert'|'sip'|'announcement'|'market_insight'|'education',
+//     phase?: string,                // sub-category dedup key (e.g. 'pre_market','close')
 //     skip_push?: boolean,           // only write to notification center
 //     skip_center?: boolean,         // only push, no in-app row
-//     ignore_quiet_hours?: boolean,  // for testing/critical alerts
+//     ignore_quiet_hours?: boolean,
 //     ignore_daily_cap?: boolean }
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
@@ -19,11 +20,10 @@ const corsHeaders = {
 };
 
 const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
-const IST_OFFSET_MIN = 330; // UTC+5:30
+const IST_OFFSET_MIN = 330;
 
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
-// ─── Build a Google OAuth2 access token from the service account JSON ───
 async function getAccessToken(serviceAccount: any): Promise<string> {
   if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) return cachedToken.token;
 
@@ -92,14 +92,44 @@ async function sendFcm(
   return { ok: res.ok, status: res.status, body: await res.text() };
 }
 
-// Returns true if "now" (UTC) falls in [start, end) hours in IST.
 function isQuietHourIST(startHour: number, endHour: number): boolean {
   const istMinutes = (new Date().getUTCHours() * 60 + new Date().getUTCMinutes() + IST_OFFSET_MIN) % 1440;
   const istHour = Math.floor(istMinutes / 60);
   if (startHour === endHour) return false;
   if (startHour < endHour) return istHour >= startHour && istHour < endHour;
-  // Wrap (e.g. 22 → 7)
   return istHour >= startHour || istHour < endHour;
+}
+
+// ─── Deduplication: check if this category+phase was already sent today ───
+async function isDuplicateBroadcast(
+  admin: any,
+  category: string,
+  phase: string | undefined
+): Promise<boolean> {
+  // Build today's IST date string for dedup
+  const now = new Date();
+  const istMs = now.getTime() + IST_OFFSET_MIN * 60_000;
+  const istDate = new Date(istMs);
+  const dateStr = istDate.toISOString().slice(0, 10); // YYYY-MM-DD in IST
+
+  // Check if a notification with this category was already created today (IST)
+  const istDayStart = new Date(`${dateStr}T00:00:00+05:30`);
+  const istDayEnd = new Date(`${dateStr}T23:59:59+05:30`);
+
+  let query = admin
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .eq('category', category)
+    .gte('created_at', istDayStart.toISOString())
+    .lte('created_at', istDayEnd.toISOString());
+
+  // If phase is provided, check in data->phase for sub-dedup
+  if (phase) {
+    query = query.contains('data', { phase });
+  }
+
+  const { count } = await query;
+  return (count ?? 0) > 0;
 }
 
 Deno.serve(async (req) => {
@@ -121,7 +151,7 @@ Deno.serve(async (req) => {
 
     const payload = await req.json();
     const {
-      user_ids, all_users, title, body, data = {}, category,
+      user_ids, all_users, title, body, data = {}, category, phase,
       skip_push = false, skip_center = false,
       ignore_quiet_hours = false, ignore_daily_cap = false,
     } = payload || {};
@@ -133,6 +163,17 @@ Deno.serve(async (req) => {
     }
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+
+    // ─── Dedup: skip if already sent this category+phase today ───
+    if (all_users && category) {
+      const dup = await isDuplicateBroadcast(admin, category, phase);
+      if (dup) {
+        console.log(`[send-push] DEDUP: ${category}/${phase || 'all'} already sent today, skipping.`);
+        return new Response(JSON.stringify({ sent: 0, skipped: 'dedup' }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+    }
 
     // ─── Resolve target user IDs ───
     let targetUserIds: string[] = [];
@@ -149,16 +190,15 @@ Deno.serve(async (req) => {
       });
     }
 
-    // ─── Load preferences for all targets (single query) ───
+    // ─── Load preferences ───
     const { data: prefs } = await admin
       .from('notification_preferences')
       .select('user_id, price_alerts, ai_insights, sip_updates, announcements, market_insights, education, quiet_hours_start, quiet_hours_end, daily_cap')
       .in('user_id', targetUserIds);
     const prefMap = new Map<string, any>((prefs || []).map((p: any) => [p.user_id, p]));
 
-    // ─── Filter by category opt-in (default true if no row) ───
+    // ─── Filter by category opt-in ───
     if (category) {
-      // Map category → preference column
       const catColumn: Record<string, string> = {
         price_alert: 'price_alerts',
         sip: 'sip_updates',
@@ -175,7 +215,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    // ─── Daily cap (count today's notifications already sent per user) ───
+    // ─── Daily cap (max 2 per user/day for broadcast) ───
     if (!ignore_daily_cap && targetUserIds.length) {
       const startOfDay = new Date();
       startOfDay.setUTCHours(0, 0, 0, 0);
@@ -189,7 +229,7 @@ Deno.serve(async (req) => {
         counts.set(row.user_id, (counts.get(row.user_id) || 0) + 1);
       }
       targetUserIds = targetUserIds.filter((id) => {
-        const cap = prefMap.get(id)?.daily_cap ?? 5;
+        const cap = prefMap.get(id)?.daily_cap ?? 2;
         return (counts.get(id) || 0) < cap;
       });
     }
@@ -200,21 +240,21 @@ Deno.serve(async (req) => {
       });
     }
 
-    // ─── Write to notification center (always, even if push is suppressed) ───
+    // ─── Write to notification center ───
+    const notifData = { ...(data || {}), ...(phase ? { phase } : {}) };
     if (!skip_center) {
       const rows = targetUserIds.map((uid) => ({
         user_id: uid,
         category: category || 'announcement',
         title, body,
-        data: Object.keys(data || {}).length ? data : null,
+        data: Object.keys(notifData).length ? notifData : null,
       }));
-      // Insert in chunks to avoid request size issues
       for (let i = 0; i < rows.length; i += 500) {
         await admin.from('notifications').insert(rows.slice(i, i + 500));
       }
     }
 
-    // ─── Quiet hours: skip push (but center row remains) ───
+    // ─── Quiet hours: skip push ───
     let pushTargets = targetUserIds;
     if (!ignore_quiet_hours) {
       pushTargets = targetUserIds.filter((id) => {
@@ -226,19 +266,21 @@ Deno.serve(async (req) => {
     }
 
     if (skip_push || !pushTargets.length) {
+      console.log(`[send-push] ${category}/${phase || '-'}: center=${skip_center ? 0 : targetUserIds.length}, push=0 (quiet/skip)`);
       return new Response(JSON.stringify({
         sent: 0, center_written: skip_center ? 0 : targetUserIds.length,
         skipped_quiet: targetUserIds.length - pushTargets.length,
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
-    // ─── Fetch tokens for push targets ───
+    // ─── Fetch tokens ───
     const { data: tokenRows } = await admin
       .from('device_tokens')
       .select('id, user_id, token, platform')
       .in('user_id', pushTargets);
 
     if (!tokenRows?.length) {
+      console.log(`[send-push] ${category}/${phase || '-'}: no device tokens found`);
       return new Response(JSON.stringify({
         sent: 0, center_written: skip_center ? 0 : targetUserIds.length, skipped: 'no tokens',
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -249,7 +291,7 @@ Deno.serve(async (req) => {
     let sent = 0, failed = 0;
     const stale: string[] = [];
     const stringData: Record<string, string> = {};
-    for (const [k, v] of Object.entries(data || {})) stringData[k] = String(v);
+    for (const [k, v] of Object.entries(notifData)) stringData[k] = String(v);
     if (category) stringData.category = category;
 
     for (let i = 0; i < tokenRows.length; i += 50) {
@@ -269,6 +311,8 @@ Deno.serve(async (req) => {
     }
 
     if (stale.length) await admin.from('device_tokens').delete().in('id', stale);
+
+    console.log(`[send-push] ${category}/${phase || '-'}: sent=${sent} failed=${failed} stale=${stale.length} center=${skip_center ? 0 : targetUserIds.length} users=${targetUserIds.length} ts=${new Date().toISOString()}`);
 
     return new Response(JSON.stringify({
       sent, failed, stale: stale.length,
