@@ -16,6 +16,8 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import ProfileSidebar from '@/components/ProfileSidebar';
+import AchievementIcon from '@/components/AchievementIcon';
+import { getAvatarPreset } from '@/lib/gamificationEngine';
 
 const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
@@ -104,6 +106,8 @@ export default function CryptoPage() {
   const { credits } = useCredits();
   const isLowCredits = credits !== null && credits <= 4;
   const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
+  const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
+  const avatarPreset = getAvatarPreset(avatarPresetId);
 
   const goToDetail = (symbol: string) => {
     setSelectedPair(symbol);
@@ -174,9 +178,13 @@ export default function CryptoPage() {
                 <button
                   type="button"
                   onClick={() => setSidebarOpen(true)}
-                  className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 active:scale-95 transition-transform"
+                  className="relative flex items-center justify-center w-8 h-8 rounded-full active:scale-95 transition-transform"
+                  style={{ background: 'hsl(var(--primary) / 0.15)' }}
                 >
-                  <span className="text-xs font-bold text-primary">{userInitial}</span>
+                  <div className={`w-full h-full rounded-full bg-gradient-to-br ${avatarPreset.gradient} flex items-center justify-center`}>
+                    <AchievementIcon name={avatarPreset.icon} className="w-4 h-4 text-primary" />
+                  </div>
+                  <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-gain border-2 border-background shadow-[0_0_6px_hsl(142_71%_45%/0.4)]" />
                 </button>
               </div>
             </div>
