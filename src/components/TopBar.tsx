@@ -62,12 +62,10 @@ export default function TopBar() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-2.5">
-          {!isMobile && (
-            <div className="flex items-center gap-1.5 text-[10px] text-gain/70">
-              <span className="w-1.5 h-1.5 rounded-full bg-gain animate-pulse shadow-[0_0_6px_hsl(142_71%_45%/0.4)]" />
-              <span className="font-mono">Live</span>
-            </div>
-          )}
+          <div className="flex items-center gap-1.5 text-[10px] text-gain/70">
+            <span className="w-1.5 h-1.5 rounded-full bg-gain animate-pulse shadow-[0_0_6px_hsl(142_71%_45%/0.4)]" />
+            <span className="font-mono">Live</span>
+          </div>
 
           {/* Credit pill */}
           <Link to="/credits" className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full transition-all duration-200 ${
