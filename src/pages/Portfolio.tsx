@@ -1,4 +1,4 @@
-import { useTradingStore } from '@/stores/tradingStore';
+import { useTradingStore } from '@/stores/tradingStore'; // refresh
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEffect, useState } from 'react';
