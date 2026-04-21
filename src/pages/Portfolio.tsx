@@ -337,37 +337,42 @@ export default function Portfolio() {
                     const holding = sipHoldings.find(h => h.symbol === plan.symbol);
                     const hasUnits = holding && holding.total_qty > 0;
                     return (
-                      <div key={plan.id} className="flex items-center justify-between px-4 py-3.5">
-                        <div className="min-w-0 flex-1">
-                          <p className="font-mono text-[13px] font-semibold text-foreground/90">{plan.symbol}</p>
-                          <p className="text-[10px] text-muted-foreground/40 mt-0.5">
-                            ₹{plan.monthly_budget.toLocaleString('en-IN')}/mo
-                            {hasUnits && ` · ${holding!.total_qty.toFixed(4)} units`}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          {!hasUnits ? (
-                            <>
-                              <p className="font-mono text-[13px] font-bold text-muted-foreground/60">₹0</p>
-                              <p className="text-[10px] text-muted-foreground/40 font-mono">No buys yet</p>
-                            </>
-                          ) : sipView === 'value' ? (
-                            <>
-                              <p className="font-mono text-[13px] font-bold text-foreground">{formatCompact(holding!.currentValue)}</p>
-                              <p className="text-[10px] text-muted-foreground/40 font-mono">
-                                Invested {formatCompact(holding!.total_invested)}
-                              </p>
-                            </>
-                          ) : (
-                            <>
-                              <p className={`font-mono text-[13px] font-bold ${holding!.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                                {holding!.pnl >= 0 ? '+' : ''}{formatCompact(holding!.pnl)}
-                              </p>
-                              <p className={`text-[10px] font-mono ${holding!.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
-                                {holding!.pnlPct >= 0 ? '+' : ''}{holding!.pnlPct.toFixed(2)}%
-                              </p>
-                            </>
-                          )}
+                      <div key={plan.id} className="px-4 py-3.5">
+                        <div className="flex items-center justify-between">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-mono text-[13px] font-semibold text-foreground/90">{plan.symbol}</p>
+                            <p className="text-[10px] text-muted-foreground/40 mt-0.5">
+                              ₹{plan.monthly_budget.toLocaleString('en-IN')}/mo
+                              {hasUnits && ` · ${holding!.total_qty.toFixed(4)} units`}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className="text-right">
+                              {!hasUnits ? (
+                                <>
+                                  <p className="font-mono text-[13px] font-bold text-muted-foreground/60">₹0</p>
+                                  <p className="text-[10px] text-muted-foreground/40 font-mono">No buys yet</p>
+                                </>
+                              ) : sipView === 'value' ? (
+                                <>
+                                  <p className="font-mono text-[13px] font-bold text-foreground">{formatCompact(holding!.currentValue)}</p>
+                                  <p className="text-[10px] text-muted-foreground/40 font-mono">
+                                    Invested {formatCompact(holding!.total_invested)}
+                                  </p>
+                                </>
+                              ) : (
+                                <>
+                                  <p className={`font-mono text-[13px] font-bold ${holding!.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                                    {holding!.pnl >= 0 ? '+' : ''}{formatCompact(holding!.pnl)}
+                                  </p>
+                                  <p className={`text-[10px] font-mono ${holding!.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
+                                    {holding!.pnlPct >= 0 ? '+' : ''}{holding!.pnlPct.toFixed(2)}%
+                                  </p>
+                                </>
+                              )}
+                            </div>
+                            <SipSellButton planId={plan.id} symbol={plan.symbol} hasUnits={!!hasUnits} />
+                          </div>
                         </div>
                       </div>
                     );
