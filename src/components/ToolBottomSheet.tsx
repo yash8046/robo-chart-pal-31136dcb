@@ -69,17 +69,17 @@ export default function ToolBottomSheet({
 
       <div
         ref={sheetRef}
-        className="fixed left-0 right-0 z-[9001] flex flex-col rounded-t-[18px]"
+        className="fixed left-0 right-0 z-[9001] flex flex-col rounded-t-[24px]"
         style={{
           bottom: bottomOffset,
           height: `${heightPct}vh`,
           maxHeight: `calc(100dvh - ${bottomOffset + 60}px)`,
-          background: 'rgba(15, 21, 37, 0.78)',
-          backdropFilter: 'blur(20px) saturate(140%)',
-          WebkitBackdropFilter: 'blur(20px) saturate(140%)',
-          border: '1px solid rgba(255,255,255,0.08)',
+          background: 'linear-gradient(180deg, rgba(12, 17, 30, 0.92), rgba(8, 11, 22, 0.96))',
+          backdropFilter: 'blur(25px) saturate(150%)',
+          WebkitBackdropFilter: 'blur(25px) saturate(150%)',
+          border: '1px solid hsl(var(--foreground) / 0.07)',
           borderBottom: 'none',
-          boxShadow: '0 -8px 40px -8px rgba(56, 189, 248, 0.12), 0 0 0 1px rgba(255,255,255,0.04) inset',
+          boxShadow: '0 -12px 50px -10px rgba(0, 0, 0, 0.6), 0 0 0 1px hsl(var(--foreground) / 0.03) inset, 0 -2px 20px -5px hsl(var(--primary) / 0.06)',
           animation: 'tool-sheet-up 220ms cubic-bezier(0.16, 1, 0.3, 1)',
         }}
         onTouchStart={onTouchStart}
@@ -87,22 +87,28 @@ export default function ToolBottomSheet({
         onTouchEnd={onTouchEnd}
       >
         {/* Top glow */}
-        <div className="pointer-events-none absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/25 to-transparent rounded-t-[18px]" />
+        <div className="pointer-events-none absolute top-0 left-0 right-0 h-px rounded-t-[24px]"
+          style={{ background: 'linear-gradient(90deg, transparent, hsl(var(--primary) / 0.15), transparent)' }} />
 
         {/* Drag handle */}
-        <div className="flex justify-center pt-2 pb-1 flex-shrink-0">
-          <div className="w-8 h-1 rounded-full bg-white/15" />
+        <div className="flex justify-center pt-2.5 pb-1.5 flex-shrink-0">
+          <div className="w-9 h-[3px] rounded-full" style={{ background: 'hsl(var(--foreground) / 0.12)' }} />
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-4 pb-2 flex-shrink-0 border-b border-white/5">
-          <h3 className="text-[13px] font-semibold text-foreground tracking-tight">{title}</h3>
+        <div className="flex items-center justify-between px-5 pb-2 flex-shrink-0"
+          style={{ borderBottom: '1px solid hsl(var(--foreground) / 0.04)' }}>
+          <h3 className="text-[13px] font-semibold text-foreground" style={{ letterSpacing: '-0.01em' }}>{title}</h3>
           <button
             onClick={onClose}
-            className="w-7 h-7 rounded-lg flex items-center justify-center text-foreground/40 hover:text-foreground hover:bg-white/5 active:scale-90 transition-all"
+            className="w-6 h-6 rounded-full flex items-center justify-center transition-all duration-150 active:scale-90"
+            style={{
+              background: 'hsl(var(--foreground) / 0.06)',
+              color: 'hsl(var(--foreground) / 0.4)',
+            }}
             aria-label="Close"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-3 h-3" />
           </button>
         </div>
 
