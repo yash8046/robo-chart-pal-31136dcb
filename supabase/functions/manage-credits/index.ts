@@ -8,14 +8,12 @@ const corsHeaders = {
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
   try {
-    // Verify user JWT
     const authHeader = req.headers.get("Authorization");
     if (!authHeader?.startsWith("Bearer ")) {
       return new Response(JSON.stringify({ error: "No authorization header" }), {
@@ -25,8 +23,6 @@ Deno.serve(async (req) => {
     }
 
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
-
-    // Validate token by creating a user-scoped client and calling getUser
     const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
       global: { headers: { Authorization: authHeader } },
     });
@@ -34,7 +30,6 @@ Deno.serve(async (req) => {
     const userId = userData?.user?.id;
 
     if (userError || !userId) {
-      console.error("Auth validation failed:", userError?.message);
       return new Response(JSON.stringify({ error: "Invalid token" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -43,14 +38,14 @@ Deno.serve(async (req) => {
 
     const { action, amount, description } = await req.json();
 
-    if (!action || !["get", "deduct", "add"].includes(action)) {
-      return new Response(JSON.stringify({ error: "Invalid action. Must be get, deduct, or add." }), {
+    if (!action || !["get", "deduct", "add", "add_purchased"].includes(action)) {
+      return new Response(JSON.stringify({ error: "Invalid action" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    // Ensure user has a credits row (for existing users who signed up before this feature)
+    // Ensure user has a credits row
     const { data: existing } = await supabaseAdmin
       .from("user_credits")
       .select("credits")
@@ -60,10 +55,6 @@ Deno.serve(async (req) => {
     if (!existing) {
       await supabaseAdmin.from("user_credits").insert({ user_id: userId, credits: 10 });
     }
-
-    // Default amounts: 1 credit for ads, 2 for manual add
-    const DEFAULT_ADD = 1;
-    const DEFAULT_DEDUCT = 1;
 
     if (action === "get") {
       const { data } = await supabaseAdmin
@@ -78,9 +69,15 @@ Deno.serve(async (req) => {
     }
 
     if (action === "deduct") {
-      const deductAmount = typeof amount === "number" && amount > 0 ? amount : 2;
+      const deductAmount = typeof amount === "number" && amount > 0 ? amount : 1;
 
-      // Fetch current credits
+      // Get subscription for priority deduction
+      const { data: sub } = await supabaseAdmin
+        .from("user_subscriptions")
+        .select("daily_credits, daily_credits_used, monthly_credits, monthly_credits_used, purchased_credits, bonus_credits, bonus_credits_expiry")
+        .eq("user_id", userId)
+        .single();
+
       const { data: current } = await supabaseAdmin
         .from("user_credits")
         .select("credits")
@@ -94,13 +91,51 @@ Deno.serve(async (req) => {
         });
       }
 
-      const newCredits = current.credits - deductAmount;
+      // Deduction priority: daily → monthly → purchased/bonus → general pool
+      let remaining = deductAmount;
+      const subUpdates: Record<string, unknown> = {};
 
+      if (sub) {
+        // 1. Daily credits first
+        const dailyAvail = Math.max(0, (sub.daily_credits ?? 0) - (sub.daily_credits_used ?? 0));
+        if (dailyAvail > 0 && remaining > 0) {
+          const fromDaily = Math.min(dailyAvail, remaining);
+          subUpdates.daily_credits_used = (sub.daily_credits_used ?? 0) + fromDaily;
+          remaining -= fromDaily;
+        }
+
+        // 2. Monthly credits
+        if (remaining > 0) {
+          const monthlyAvail = Math.max(0, (sub.monthly_credits ?? 0) - (sub.monthly_credits_used ?? 0));
+          if (monthlyAvail > 0) {
+            const fromMonthly = Math.min(monthlyAvail, remaining);
+            subUpdates.monthly_credits_used = (sub.monthly_credits_used ?? 0) + fromMonthly;
+            remaining -= fromMonthly;
+          }
+        }
+
+        // 3. Purchased credits (never expire)
+        if (remaining > 0 && (sub.purchased_credits ?? 0) > 0) {
+          const fromPurchased = Math.min(sub.purchased_credits ?? 0, remaining);
+          subUpdates.purchased_credits = (sub.purchased_credits ?? 0) - fromPurchased;
+          remaining -= fromPurchased;
+        }
+
+        // Update subscription if any sub-level credits were used
+        if (Object.keys(subUpdates).length > 0) {
+          await supabaseAdmin
+            .from("user_subscriptions")
+            .update(subUpdates)
+            .eq("user_id", userId);
+        }
+      }
+
+      // Deduct from general credit pool
+      const newCredits = current.credits - deductAmount;
       await supabaseAdmin
         .from("user_credits")
         .update({ credits: newCredits, updated_at: new Date().toISOString() })
         .eq("user_id", userId);
-
 
       return new Response(JSON.stringify({ credits: newCredits, deducted: deductAmount }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -108,8 +143,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "add") {
-      const addAmount = typeof amount === "number" && amount > 0 ? amount : 2;
-
+      const addAmount = typeof amount === "number" && amount > 0 ? amount : 1;
       const { data: current } = await supabaseAdmin
         .from("user_credits")
         .select("credits")
@@ -117,14 +151,53 @@ Deno.serve(async (req) => {
         .single();
 
       const newCredits = (current?.credits ?? 0) + addAmount;
-
       await supabaseAdmin
         .from("user_credits")
         .update({ credits: newCredits, updated_at: new Date().toISOString() })
         .eq("user_id", userId);
 
-
       return new Response(JSON.stringify({ credits: newCredits, added: addAmount }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "add_purchased") {
+      // Add purchased credits (never expire, stored separately)
+      const addAmount = typeof amount === "number" && amount > 0 ? amount : 0;
+      if (addAmount <= 0) {
+        return new Response(JSON.stringify({ error: "Invalid amount" }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      // Update purchased_credits in subscription
+      const { data: sub } = await supabaseAdmin
+        .from("user_subscriptions")
+        .select("purchased_credits")
+        .eq("user_id", userId)
+        .single();
+
+      const newPurchased = (sub?.purchased_credits ?? 0) + addAmount;
+      await supabaseAdmin
+        .from("user_subscriptions")
+        .update({ purchased_credits: newPurchased })
+        .eq("user_id", userId);
+
+      // Also add to general credits pool
+      const { data: current } = await supabaseAdmin
+        .from("user_credits")
+        .select("credits")
+        .eq("user_id", userId)
+        .single();
+
+      const newCredits = (current?.credits ?? 0) + addAmount;
+      await supabaseAdmin
+        .from("user_credits")
+        .update({ credits: newCredits, updated_at: new Date().toISOString() })
+        .eq("user_id", userId);
+
+      return new Response(JSON.stringify({ credits: newCredits, purchased_credits: newPurchased, added: addAmount }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
