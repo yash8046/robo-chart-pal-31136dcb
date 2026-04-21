@@ -354,6 +354,8 @@ export default function StockDetailPage() {
   const { marketRegion, setSelectedSymbol, setSelectedTimeframe, watchlist, loadUserWatchlist } = useTradingStore();
   const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
+  const { awardXP: awardPageXP } = useGamificationContext();
+  const viewTrackedRef = useRef(false);
 
   const toggleWatchlist = useCallback(async () => {
     if (!symbol || watchlistBusy) return;
