@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles } from 'lucide-react';
 import { useTradingStore } from '@/stores/tradingStore';
+import { useCryptoStore } from '@/stores/cryptoStore';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
