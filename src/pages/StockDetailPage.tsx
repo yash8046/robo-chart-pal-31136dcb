@@ -354,6 +354,8 @@ export default function StockDetailPage() {
   const { marketRegion, setSelectedSymbol, setSelectedTimeframe, watchlist, loadUserWatchlist } = useTradingStore();
   const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
+  const { awardXP: awardPageXP } = useGamificationContext();
+  const viewTrackedRef = useRef(false);
 
   const toggleWatchlist = useCallback(async () => {
     if (!symbol || watchlistBusy) return;
@@ -527,6 +529,14 @@ export default function StockDetailPage() {
 
   useEffect(() => { fetchData(chartTf); }, [symbol]);
 
+  // Track VIEW_STOCK_DETAIL for gamification (once per symbol visit)
+  useEffect(() => {
+    if (symbol && !viewTrackedRef.current) {
+      viewTrackedRef.current = true;
+      awardPageXP('VIEW_STOCK_DETAIL').catch(() => {});
+    }
+    return () => { viewTrackedRef.current = false; };
+  }, [symbol, awardPageXP]);
   const handleTimeframeChange = useCallback((tf: string) => {
     setChartTf(tf);
     fetchData(tf);
