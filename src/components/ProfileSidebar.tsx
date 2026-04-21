@@ -9,6 +9,7 @@ import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
+import { useSipTransactions } from '@/hooks/useSipData';
 import { useCredits } from '@/hooks/useCredits';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import AchievementIcon from '@/components/AchievementIcon';
@@ -24,12 +25,13 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { trades, positions } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
   const { totals: sipTotals } = useSipHoldingsLive();
+  const { data: sipTransactions = [] } = useSipTransactions();
   const { credits } = useCredits();
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
 
   const isLowCredits = credits !== null && credits <= 4;
-  const totalTrades = trades.length + cryptoTrades.length;
+  const totalTrades = trades.length + cryptoTrades.length + sipTransactions.length;
   const winningTrades =
     trades.filter(t => (t.pnl || 0) > 0).length +
     cryptoTrades.filter(t => (t.pnl || 0) > 0).length;
