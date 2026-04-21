@@ -4,6 +4,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useCredits } from '@/hooks/useCredits';
+import { getAvatarPreset } from '@/lib/gamificationEngine';
+import AchievementIcon from '@/components/AchievementIcon';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import NotificationCenter from '@/components/NotificationCenter';
 
@@ -23,7 +25,8 @@ export default function TopBar() {
     { to: '/strategy-builder', label: 'Strategy', icon: Blocks },
   ];
 
-  const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
+  const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
+  const avatarPreset = getAvatarPreset(avatarPresetId);
 
   return (
     <>
