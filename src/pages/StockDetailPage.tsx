@@ -357,6 +357,10 @@ export default function StockDetailPage() {
   const [watchlistBusy, setWatchlistBusy] = useState(false);
   const { awardXP: awardPageXP } = useGamificationContext();
   const viewTrackedRef = useRef(false);
+  const { data: sipHoldings } = useSipHoldings();
+  const { data: sipPlans } = useSipPlans();
+  const currentHolding = sipHoldings?.find(h => h.symbol === symbol);
+  const activeSipCount = sipPlans?.filter(p => p.symbol === symbol && p.status === 'active').length ?? 0;
 
   const toggleWatchlist = useCallback(async () => {
     if (!symbol || watchlistBusy) return;
