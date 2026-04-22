@@ -10,6 +10,7 @@ import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
 import SipCreateModal from '@/components/SipCreateModal';
 import StockLogo from '@/components/StockLogo';
+import { useSipHoldings, useSipPlans } from '@/hooks/useSipData';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import AISignals from '@/components/AISignals';
@@ -356,6 +357,10 @@ export default function StockDetailPage() {
   const [watchlistBusy, setWatchlistBusy] = useState(false);
   const { awardXP: awardPageXP } = useGamificationContext();
   const viewTrackedRef = useRef(false);
+  const { data: sipHoldings } = useSipHoldings();
+  const { data: sipPlans } = useSipPlans();
+  const currentHolding = sipHoldings?.find(h => h.symbol === symbol);
+  const activeSipCount = sipPlans?.filter(p => p.symbol === symbol && p.status === 'active').length ?? 0;
 
   const toggleWatchlist = useCallback(async () => {
     if (!symbol || watchlistBusy) return;
@@ -771,6 +776,51 @@ export default function StockDetailPage() {
             </div>
           )}
         </div>
+
+        {/* SIP Holdings for this stock */}
+        {(currentHolding || activeSipCount > 0) && (
+          <div className="px-4 pb-5">
+            <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">SIP Holdings</p>
+            <div className="rounded-2xl bg-card/40 p-4 space-y-3">
+              {currentHolding && (
+                <>
+                  <div className="flex justify-between items-center">
+                    <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">Total Invested</span>
+                    <span className="text-sm font-mono font-bold text-foreground">₹{currentHolding.total_invested.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">Quantity</span>
+                    <span className="text-sm font-mono font-bold text-foreground">{currentHolding.total_qty.toLocaleString('en-IN', { maximumFractionDigits: 4 })}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">Avg Price</span>
+                    <span className="text-sm font-mono font-bold text-foreground">₹{currentHolding.avg_price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                  </div>
+                  {data && currentHolding.avg_price > 0 && (
+                    <div className="flex justify-between items-center">
+                      <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">P&L</span>
+                      {(() => {
+                        const pnl = (data.price - currentHolding.avg_price) * currentHolding.total_qty;
+                        const pnlPct = ((data.price - currentHolding.avg_price) / currentHolding.avg_price) * 100;
+                        return (
+                          <span className={`text-sm font-mono font-bold ${pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                            {pnl >= 0 ? '+' : ''}₹{pnl.toLocaleString('en-IN', { maximumFractionDigits: 2 })} ({pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%)
+                          </span>
+                        );
+                      })()}
+                    </div>
+                  )}
+                </>
+              )}
+              {activeSipCount > 0 && (
+                <div className="flex justify-between items-center pt-1 border-t border-border/10">
+                  <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">Active SIPs</span>
+                  <span className="text-xs font-semibold text-primary">{activeSipCount} running</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* AI Insight Section — exact same component as stocks page */}
         <div className="px-4 pb-5">
