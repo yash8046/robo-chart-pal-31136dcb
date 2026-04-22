@@ -94,6 +94,7 @@ const App = () => {
   useEffect(() => {
     document.title = "AlgoInsight v1.1 — AI Market Analysis";
     setupDeepLinkListener();
+    initNativeGoogleAuth();
   }, []);
 
   const standaloneRoute = standaloneRouteMap[window.location.pathname as keyof typeof standaloneRouteMap];
