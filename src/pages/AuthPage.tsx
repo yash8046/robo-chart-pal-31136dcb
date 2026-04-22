@@ -18,15 +18,12 @@ export default function AuthPage() {
     setGoogleLoading(true);
     try {
       if (isNative()) {
-        // In Capacitor: open published web app in system browser
-        // where Lovable Cloud managed OAuth works correctly.
-        // Session syncs when user returns to native app.
+        // Native: uses Capacitor Google Auth plugin (native account selector)
         const { error } = await nativeGoogleSignIn();
         if (error) throw error;
-        // Don't reset loading — user is in external browser
-        return;
+        toast.success('Signed in with Google!');
       } else {
-        // On web: use Lovable Cloud managed OAuth
+        // Web: use Lovable Cloud managed OAuth
         const result = await lovable.auth.signInWithOAuth("google", {
           redirect_uri: window.location.origin,
         });

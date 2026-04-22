@@ -17,6 +17,11 @@
 			"splashFullScreen": true,
 			"splashImmersive": true,
 			"useDialog": false
+		},
+		"GoogleAuth": {
+			"scopes": ["profile", "email"],
+			"serverClientId": "REPLACE_WITH_WEB_CLIENT_ID",
+			"forceCodeForRefreshToken": true
 		}
 	}
 }

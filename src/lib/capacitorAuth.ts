@@ -1,74 +1,90 @@
 import { Capacitor } from '@capacitor/core';
-import { Browser } from '@capacitor/browser';
 import { App } from '@capacitor/app';
 import { supabase } from '@/integrations/supabase/client';
 
 const CUSTOM_SCHEME = 'com.algo.insight';
 const CALLBACK_PATH = 'auth/callback';
 
-/**
- * The published web URL where Lovable Cloud OAuth proxy is active.
- * The native flow opens the /native-auth relay page on this domain.
- */
-const PUBLISHED_ORIGIN = 'https://robo-chart-pal.lovable.app';
-
 /** Whether the app is running inside a native Capacitor shell */
 export const isNative = () => Capacitor.isNativePlatform();
 
-const buildPublishedUrl = (path: string) => `${PUBLISHED_ORIGIN}${path}`;
-
 /**
- * Initiate Google OAuth inside Capacitor.
+ * Initiate Google OAuth inside Capacitor using the NATIVE Google Auth plugin.
  * 
- * Complete flow:
- * 1. Opens published web app's /native-auth relay page in system browser
- * 2. Relay page triggers Lovable Cloud managed Google OAuth
- * 3. OAuth returns to https://.../auth/callback?native=1
- * 4. Callback page extracts tokens and redirects to com.algo.insight://auth/callback#access_token=...&refresh_token=...
- * 5. Android intercepts deep link → opens native app
- * 6. Deep link listener below captures tokens → sets Supabase session
- * 7. AuthContext detects session → user is logged in
+ * Flow:
+ * 1. Opens native Google account selector on Android
+ * 2. User picks account & consents
+ * 3. Plugin returns idToken (server auth code)
+ * 4. We call supabase.auth.signInWithIdToken() to create/login session
+ * 5. AuthContext detects session → user is logged in
+ * 
+ * No browser, no redirects, no relay page needed.
  */
 export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
   try {
-    await Browser.open({ 
-      url: buildPublishedUrl('/native-auth'),
-      windowName: '_self',
+    // Dynamic import so web builds don't pull in the native plugin
+    const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
+
+    const result = await GoogleAuth.signIn();
+    
+    const idToken = result.authentication?.idToken;
+    if (!idToken) {
+      throw new Error('No ID token returned from Google Sign-In');
+    }
+
+    // Exchange the Google ID token for a Supabase session
+    const { error } = await supabase.auth.signInWithIdToken({
+      provider: 'google',
+      token: idToken,
     });
+
+    if (error) throw error;
+
+    console.log('[CapacitorAuth] Native Google sign-in successful');
     return {};
   } catch (e) {
+    console.error('[CapacitorAuth] Native Google sign-in error:', e);
     return { error: e instanceof Error ? e : new Error(String(e)) };
   }
 }
 
 /**
- * Set up listeners for:
- * 1. Deep link callbacks (com.algo.insight://auth/callback#tokens)
- * 2. App resume events (fallback session check)
- * 
+ * Initialize the Google Auth plugin.
+ * Call once at app startup (only runs on native).
+ */
+export async function initNativeGoogleAuth() {
+  if (!isNative()) return;
+  
+  try {
+    const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
+    GoogleAuth.initialize({
+      clientId: '824601819203-REPLACE_WITH_WEB_CLIENT_ID.apps.googleusercontent.com',
+      scopes: ['profile', 'email'],
+      grantOfflineAccess: true,
+    });
+    console.log('[CapacitorAuth] GoogleAuth initialized');
+  } catch (e) {
+    console.warn('[CapacitorAuth] GoogleAuth init failed (expected on web):', e);
+  }
+}
+
+/**
+ * Set up listeners for deep link callbacks (legacy fallback).
  * Call this once at app startup.
  */
 export function setupDeepLinkListener(onAuthenticated?: () => void) {
   if (!isNative()) return;
 
-  // PRIMARY: Listen for deep link callbacks with tokens
+  // Listen for deep link callbacks (fallback for other auth flows)
   App.addListener('appUrlOpen', async ({ url }) => {
     console.log('[CapacitorAuth] appUrlOpen:', url);
     
     if (!url.startsWith(`${CUSTOM_SCHEME}://${CALLBACK_PATH}`)) return;
 
-    // Close the system browser
-    try {
-      await Browser.close();
-    } catch {
-      // Browser may already be closed
-    }
-
-    // Extract tokens — they could be in fragment (#) or query (?)
+    // Extract tokens from fragment or query
     let accessToken: string | null = null;
     let refreshToken: string | null = null;
 
-    // Try URL fragment first (#access_token=...&refresh_token=...)
     const hashPart = url.split('#')[1];
     if (hashPart) {
       const params = new URLSearchParams(hashPart);
@@ -76,7 +92,6 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
       refreshToken = params.get('refresh_token');
     }
 
-    // Fallback: try query params (?access_token=...&refresh_token=...)
     if (!accessToken || !refreshToken) {
       const queryPart = url.split('?')[1]?.split('#')[0];
       if (queryPart) {
@@ -88,33 +103,25 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
 
     if (accessToken && refreshToken) {
       try {
-        console.log('[CapacitorAuth] Setting session from deep link tokens');
         await supabase.auth.setSession({
           access_token: accessToken,
           refresh_token: refreshToken,
         });
-        console.log('[CapacitorAuth] Session set successfully');
+        console.log('[CapacitorAuth] Session set from deep link');
         onAuthenticated?.();
       } catch (e) {
         console.error('[CapacitorAuth] Failed to set session from deep link', e);
       }
-    } else {
-      console.warn('[CapacitorAuth] Deep link received but no tokens found in URL');
     }
   });
 
-  // FALLBACK: Refresh session when app resumes from background
+  // Refresh session when app resumes
   App.addListener('resume', async () => {
-    console.log('[CapacitorAuth] App resumed, checking session...');
     try {
-      // Try refreshing the session in case it was set via shared cookies
       const { data } = await supabase.auth.getSession();
       if (data.session) {
-        console.log('[CapacitorAuth] Session found on resume');
         onAuthenticated?.();
       }
-    } catch {
-      // No session available
-    }
+    } catch {}
   });
 }

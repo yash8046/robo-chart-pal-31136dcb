@@ -12,7 +12,7 @@ import { DisclaimerBanner, FirstUseDisclaimer } from "@/components/DisclaimerBan
 import IntroAnimation from "@/components/IntroAnimation";
 import MobileBottomNav from "./components/MobileBottomNav";
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
-import { setupDeepLinkListener } from "@/lib/capacitorAuth";
+import { setupDeepLinkListener, initNativeGoogleAuth } from "@/lib/capacitorAuth";
 import { useAnalyticsPageViews } from "@/hooks/useAnalyticsPageViews";
 
 /**
@@ -94,6 +94,7 @@ const App = () => {
   useEffect(() => {
     document.title = "AlgoInsight v1.1 — AI Market Analysis";
     setupDeepLinkListener();
+    initNativeGoogleAuth();
   }, []);
 
   const standaloneRoute = standaloneRouteMap[window.location.pathname as keyof typeof standaloneRouteMap];

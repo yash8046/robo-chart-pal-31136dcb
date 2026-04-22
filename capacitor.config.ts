@@ -11,9 +11,6 @@ const config: CapacitorConfig = {
     androidScheme: 'https',
   },
   plugins: {
-    // Deep link support: Android handles com.algo.insight:// scheme
-    // IMPORTANT: You must also add the intent-filter to AndroidManifest.xml
-    // See instructions in the deep link setup section below
     SplashScreen: {
       launchShowDuration: 2000,
        launchAutoHide: true,
@@ -25,6 +22,11 @@ const config: CapacitorConfig = {
       splashFullScreen: true,
       splashImmersive: true,
       useDialog: false,
+    },
+    GoogleAuth: {
+      scopes: ["profile", "email"],
+      serverClientId: "REPLACE_WITH_WEB_CLIENT_ID",
+      forceCodeForRefreshToken: true,
     },
   },
 };
