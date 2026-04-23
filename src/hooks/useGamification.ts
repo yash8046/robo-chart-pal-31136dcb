@@ -92,7 +92,7 @@ export function useGamification() {
       const unlockedAchievements = (achieveRes.data || []).map((a: any) => a.achievement_id);
       const derivedLevel = getLevelFromXP(xp);
       const safeLevel = Math.max(1, Math.min(storedLevel, derivedLevel));
-      const currentFloor = safeLevel <= 1 ? 0 : getThresholdForLevel(safeLevel);
+      const currentFloor = safeLevel <= 1 ? 0 : getThresholdForLevel(safeLevel - 1);
       const xpNeededThisLevel = getXPForNextLevel(safeLevel);
       const safeXpInLevel = Math.max(0, xp - currentFloor);
 
@@ -156,7 +156,7 @@ export function useGamification() {
     const newTag = getTagForLevel(safeLevel);
     const prevLevel = Number(result.prev_level);
 
-    const currentFloor = safeLevel <= 1 ? 0 : getThresholdForLevel(safeLevel);
+    const currentFloor = safeLevel <= 1 ? 0 : getThresholdForLevel(safeLevel - 1);
     const xpNeededThisLevel = getXPForNextLevel(safeLevel);
     const safeXpInLevel = Math.max(0, newXP - currentFloor);
 
