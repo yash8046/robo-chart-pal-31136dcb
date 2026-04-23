@@ -122,33 +122,21 @@ export function useGamification() {
     }
   }, [user, fetchState]);
 
-  // Internal XP adder (no cap check) — reads latest XP from DB to avoid races/overwrites across devices
+  // Internal XP adder — uses server-side RPC for atomic, tamper-proof XP updates
   const addXPDirect = useCallback(async (amount: number) => {
     if (!user || amount <= 0) return;
 
-    // ATOMIC: Re-fetch the latest XP from DB right before writing.
-    // Prevents stale-state overwrites when multiple effects fire in parallel
-    // (e.g. streak XP firing before fetchState resolves on a new device).
-    const { data: latest } = await supabase
-      .from('user_levels')
-      .select('xp, level')
-      .eq('user_id', user.id)
-      .single();
+    const { data, error } = await supabase.rpc('award_xp', {
+      _user_id: user.id,
+      _amount: amount,
+    });
 
-    const currentXP = latest?.xp ?? 0;
-    const prevLevel = latest?.level ?? 1;
-    const newXP = currentXP + amount;
-    const newLevel = getLevelFromXP(newXP);
-    const newTag = getTagForLevel(newLevel);
-
-    const { error: updErr } = await supabase.from('user_levels')
-      .update({ xp: newXP, level: newLevel, tag: newTag, updated_at: new Date().toISOString() })
-      .eq('user_id', user.id);
-
-    if (updErr) {
-      console.error('[Gamification] XP update failed:', updErr);
+    if (error || !data || data.error) {
+      console.error('[Gamification] XP update failed:', error || data?.error);
       return;
     }
+
+    const { xp: newXP, level: newLevel, tag: newTag, prev_level: prevLevel } = data;
 
     setState(prev => ({
       ...prev,
