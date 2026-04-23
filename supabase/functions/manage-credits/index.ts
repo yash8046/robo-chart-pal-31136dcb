@@ -143,6 +143,14 @@ Deno.serve(async (req) => {
     }
 
     if (action === "add") {
+      // Only service-role (payment webhooks, admin) can add credits
+      const token = authHeader.slice(7).trim();
+      if (token !== serviceRoleKey) {
+        return new Response(JSON.stringify({ error: "Forbidden" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
       const addAmount = typeof amount === "number" && amount > 0 ? amount : 1;
       const { data: current } = await supabaseAdmin
         .from("user_credits")
