@@ -1,4 +1,5 @@
 import { useTradingStore } from '@/stores/tradingStore'; // refresh
+import DesktopLayout from '@/components/DesktopLayout';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEffect, useState } from 'react';
