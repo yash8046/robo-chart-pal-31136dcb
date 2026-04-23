@@ -414,17 +414,7 @@ export default function AISignals() {
     if (ts !== null && lastTrackedTsRef.current === ts) return;
     lastTrackedTsRef.current = ts;
 
-    // Persist a lifetime counter scoped to user
-    const userId = document.querySelector<HTMLElement>('[data-user-id]')?.dataset?.userId;
-    if (userId) {
-      const next = incrementUserCounter(userId, 'ai_insight_uses');
-      if (next >= 5) unlockAchievement('ai_5');
-      if (next >= 10) unlockAchievement('ai_10');
-    }
-
     awardXP('AI_INSIGHT_USED');
-    if (next >= 5) unlockAchievement('ai_5');
-    if (next >= 10) unlockAchievement('ai_10');
   }, [result, loading, awardXP, unlockAchievement]);
 
   const detailedKey = result?.detailedSignal || result?.signal || 'hold';
