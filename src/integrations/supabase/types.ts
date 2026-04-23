@@ -859,6 +859,18 @@ export type Database = {
           read_ct: number
         }[]
       }
+      reroll_daily_mission: {
+        Args: {
+          _mission_db_id: string
+          _new_description: string
+          _new_mission_id: string
+          _new_target: number
+          _new_title: string
+          _new_xp_reward: number
+          _user_id: string
+        }
+        Returns: Json
+      }
       update_mission_progress: {
         Args: { _mission_id: string; _user_id: string }
         Returns: Json
