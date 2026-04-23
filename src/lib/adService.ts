@@ -7,7 +7,7 @@
  * to avoid prepare/show conflicts (only one interstitial can be loaded at a time).
  */
 
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { AdMob, AdOptions, RewardAdOptions } from '@capacitor-community/admob';
 import { isAdFreeCached } from '@/lib/billingService';
 
