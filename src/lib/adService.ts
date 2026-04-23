@@ -7,7 +7,7 @@
  * to avoid prepare/show conflicts (only one interstitial can be loaded at a time).
  */
 
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { AdMob, AdOptions, RewardAdOptions } from '@capacitor-community/admob';
 import { isAdFreeCached } from '@/lib/billingService';
 
@@ -175,10 +175,34 @@ export async function showRewardedAd(feature = 'Feature'): Promise<AdResult> {
   }
 }
 
-// ============ APP OPEN (uses shared interstitial) ============
+// ============ APP OPEN (native App Open Ad via custom plugin) ============
+interface AppOpenAdPlugin {
+  preloadAd(): Promise<{ loaded: boolean }>;
+  showAdIfAvailable(): Promise<{ shown: boolean }>;
+}
+
+const AppOpenAdNative = registerPlugin<AppOpenAdPlugin>('AppOpenAd');
+
 export async function showAppOpenAd(): Promise<AdResult> {
-  // App open just shows the shared interstitial on app resume
+  if (!isNative()) return { granted: true, adShown: false };
+  if (shouldSuppressAds()) return { granted: true, adShown: false, message: 'ad-free' };
+
+  try {
+    await AppOpenAdNative.showAdIfAvailable();
+    return { granted: true, adShown: true };
+  } catch (err: any) {
+    console.warn('App Open Ad show failed:', err?.message);
+  }
+  // Fallback to interstitial if native plugin unavailable
   return showInterstitialAd();
+}
+
+/** Preload the native App Open Ad for next use */
+export async function preloadAppOpenAd(): Promise<void> {
+  if (!isNative() || shouldSuppressAds()) return;
+  try {
+    await AppOpenAdNative.preloadAd();
+  } catch {}
 }
 
 // ============ SMART SHOW (post-action) ============

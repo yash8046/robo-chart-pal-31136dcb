@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Register custom plugins before super.onCreate
         registerPlugin(BillingPlugin.class);
+        registerPlugin(AppOpenAdPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
