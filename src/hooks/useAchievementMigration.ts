@@ -6,6 +6,7 @@ import { ACHIEVEMENTS } from '@/lib/gamificationEngine';
 import { getAchievementProgress, type AchievementStats } from '@/lib/achievementProgress';
 import { getUserCounter } from '@/lib/userLocalStorage';
 import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
+import type { TrackingKey } from '@/lib/userLocalStorage';
 
 interface AchievementMigrationArgs {
   loading: boolean;
@@ -81,8 +82,8 @@ export function useAchievementMigration({
       usMarketTrades: usMarketTradesCount,
       cryptoTrades: cryptoTradesCount,
       marketsTraded,
-      aiInsightUses: Number(localStorage.getItem('ai_insight_uses') || 0),
-      backtestUses: Number(localStorage.getItem('backtest_uses') || 0),
+      aiInsightUses: gc('ai_insight_uses'),
+      backtestUses: gc('backtest_uses'),
       watchlistCount: watchlist.length,
       loginStreak: streak.longestStreak,
       learningTermsMastered: mastery.filter(item => item.mastered).length,
@@ -91,16 +92,16 @@ export function useAchievementMigration({
       emaTaps: learningProgress.ema?.taps || 0,
       longTrades: trades.filter(t => (t as any).side === 'long' || (t as any).side === 'buy').length,
       shortTrades: trades.filter(t => (t as any).side === 'short' || (t as any).side === 'sell').length,
-      drawingUses: Number(localStorage.getItem('drawing_uses') || 0),
-      indicatorUses: Number(localStorage.getItem('indicator_uses') || 0),
-      sipCount: Number(localStorage.getItem('sip_count') || 0),
-      strategyUses: Number(localStorage.getItem('strategy_uses') || 0),
-      exportUses: Number(localStorage.getItem('export_uses') || 0),
-      priceAlertCount: Number(localStorage.getItem('price_alert_count') || 0),
-      fullscreenUses: Number(localStorage.getItem('fullscreen_uses') || 0),
-      explainChartUses: Number(localStorage.getItem('explain_chart_uses') || 0),
-      stocksViewed: Number(localStorage.getItem('stocks_viewed_count') || 0),
-      missionsCompleted: Number(localStorage.getItem('missions_completed') || 0),
+      drawingUses: gc('drawing_uses'),
+      indicatorUses: gc('indicator_uses'),
+      sipCount: gc('sip_count'),
+      strategyUses: gc('strategy_uses'),
+      exportUses: gc('export_uses'),
+      priceAlertCount: gc('price_alert_count'),
+      fullscreenUses: gc('fullscreen_uses'),
+      explainChartUses: gc('explain_chart_uses'),
+      stocksViewed: gc('stocks_viewed_count'),
+      missionsCompleted: gc('missions_completed'),
     };
   }, [trades, cryptoTrades, watchlist, streak.longestStreak]);
 
