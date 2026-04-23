@@ -23,10 +23,9 @@ const config: CapacitorConfig = {
       splashImmersive: true,
       useDialog: false,
     },
-    GoogleAuth: {
-      scopes: ["profile", "email"],
-      serverClientId: "REPLACE_WITH_WEB_CLIENT_ID",
-      forceCodeForRefreshToken: true,
+    FirebaseAuthentication: {
+      skipNativeAuth: false,
+      providers: ["google.com"],
     },
   },
 };
@@ -37,12 +36,12 @@ export default config;
  * ═══════════════════════════════════════════════════════════════
  * ANDROID DEEP LINK SETUP (REQUIRED FOR GOOGLE LOGIN IN APP)
  * ═══════════════════════════════════════════════════════════════
- * 
+ *
  * After running `npx cap sync android`, add this intent-filter to:
  *   android/app/src/main/AndroidManifest.xml
- * 
+ *
  * Inside the <activity> tag (alongside the existing intent-filters):
- * 
+ *
  * ```xml
  * <!-- Deep link for OAuth callback -->
  * <intent-filter>
@@ -52,7 +51,7 @@ export default config;
  *     <data android:scheme="com.algo.insight" />
  * </intent-filter>
  * ```
- * 
+ *
  * This allows Android to intercept com.algo.insight://auth/callback URLs
  * and open the native app instead of the browser.
  * ═══════════════════════════════════════════════════════════════
