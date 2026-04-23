@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import DesktopLayout from '@/components/DesktopLayout';
 import { Wallet, Play, ShoppingCart, ArrowLeft, AlertTriangle, Gift, Crown, Clock, ChevronRight, Sparkles, Zap, CalendarCheck, Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';

@@ -1,4 +1,5 @@
 import { ArrowLeft, Trophy, Zap, Check, Lock, Flame, Target } from 'lucide-react';
+import DesktopLayout from '@/components/DesktopLayout';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGamificationContext } from '@/contexts/GamificationContext';

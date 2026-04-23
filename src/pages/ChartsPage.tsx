@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import DesktopLayout from '@/components/DesktopLayout';
 import { useLocation } from 'react-router-dom';
 import TradingChart from '@/components/TradingChart';
 import CryptoChart from '@/components/CryptoChart';

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import DesktopLayout from '@/components/DesktopLayout';
 import { ArrowLeft, Check, X, Star, Zap, Crown, Sparkles, ChevronRight, Shield, Infinity as InfinityIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
