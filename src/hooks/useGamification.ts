@@ -77,27 +77,32 @@ export function useGamification() {
         supabase.from('user_achievements').select('achievement_id').eq('user_id', user.id),
       ]);
 
-      let xp = 0, level = 1, tag = 'Beginner';
+      let xp = 0;
+      let storedLevel = 1;
+      let tag = 'Beginner';
 
       if (levelRes.data) {
         xp = levelRes.data.xp;
-        level = levelRes.data.level;
+        storedLevel = levelRes.data.level;
         tag = levelRes.data.tag;
       } else {
         await supabase.from('user_levels').insert({ user_id: user.id, xp: 0, level: 1, tag: 'Beginner' });
       }
 
       const unlockedAchievements = (achieveRes.data || []).map((a: any) => a.achievement_id);
-
-      // For level 1 (clamped), floor is 0; otherwise floor is threshold(level)
-      const currentFloor = level <= 1 ? 0 : getThresholdForLevel(level);
-      const nextCeiling = getThresholdForLevel(level <= 1 ? 1 : level + 1);
+      const derivedLevel = getLevelFromXP(xp);
+      const safeLevel = Math.max(1, Math.min(storedLevel, derivedLevel));
+      const currentFloor = safeLevel <= 1 ? 0 : getThresholdForLevel(safeLevel);
+      const xpNeededThisLevel = getXPForNextLevel(safeLevel);
+      const safeXpInLevel = Math.max(0, xp - currentFloor);
 
       setState({
-        xp, level, tag,
-        progress: getXPProgress(xp, level),
-        xpToNext: nextCeiling - currentFloor,
-        xpInLevel: xp - currentFloor,
+        xp,
+        level: safeLevel,
+        tag: getTagForLevel(safeLevel),
+        progress: getXPProgress(xp, safeLevel),
+        xpToNext: xpNeededThisLevel,
+        xpInLevel: Math.min(safeXpInLevel, xpNeededThisLevel),
         unlockedAchievements,
       });
     } catch (e) {
