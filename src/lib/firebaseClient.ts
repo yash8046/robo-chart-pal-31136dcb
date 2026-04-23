@@ -1,5 +1,15 @@
 import { initializeApp, getApps } from 'firebase/app';
+import {
+  getAuth,
+  getRedirectResult,
+  GoogleAuthProvider,
+  setPersistence,
+  signInWithPopup,
+  signInWithRedirect,
+  browserLocalPersistence,
+} from 'firebase/auth';
 import { getMessaging, getToken, onMessage, isSupported, type Messaging } from 'firebase/messaging';
+import { supabase } from '@/integrations/supabase/client';
 
 // Public Firebase web config — safe to expose
 export const firebaseConfig = {
@@ -19,6 +29,69 @@ let messaging: Messaging | null = null;
 
 export function getFirebaseApp() {
   return getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+}
+
+export function getFirebaseAuth() {
+  return getAuth(getFirebaseApp());
+}
+
+async function exchangeGoogleUserToSession() {
+  const auth = getFirebaseAuth();
+  const user = auth.currentUser;
+
+  if (!user) {
+    throw new Error('Google sign-in did not return a user session');
+  }
+
+  const idToken = await user.getIdToken(true);
+  const { error } = await supabase.auth.signInWithIdToken({
+    provider: 'google',
+    token: idToken,
+  });
+
+  if (error) throw error;
+}
+
+export async function signInWithGoogleWeb(): Promise<{ redirected?: boolean; error?: Error }> {
+  const auth = getFirebaseAuth();
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+
+  try {
+    await setPersistence(auth, browserLocalPersistence);
+    await signInWithPopup(auth, provider);
+    await exchangeGoogleUserToSession();
+    return {};
+  } catch (error: any) {
+    const code = error?.code || '';
+    const shouldRedirect = [
+      'auth/popup-blocked',
+      'auth/popup-closed-by-user',
+      'auth/cancelled-popup-request',
+    ].includes(code);
+
+    if (shouldRedirect) {
+      await signInWithRedirect(auth, provider);
+      return { redirected: true };
+    }
+
+    return { error: error instanceof Error ? error : new Error(String(error)) };
+  }
+}
+
+export async function completeGoogleWebRedirectSignIn(): Promise<{ completed: boolean; error?: Error }> {
+  try {
+    const auth = getFirebaseAuth();
+    const result = await getRedirectResult(auth);
+    if (!result?.user) {
+      return { completed: false };
+    }
+
+    await exchangeGoogleUserToSession();
+    return { completed: true };
+  } catch (error) {
+    return { completed: false, error: error instanceof Error ? error : new Error(String(error)) };
+  }
 }
 
 export async function getFirebaseMessaging(): Promise<Messaging | null> {

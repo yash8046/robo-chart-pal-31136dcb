@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Zap, Mail, Lock, User, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { isNative, nativeGoogleSignIn } from '@/lib/capacitorAuth';
+import { completeGoogleWebRedirectSignIn, signInWithGoogleWeb } from '@/lib/firebaseClient';
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -13,6 +14,32 @@ export default function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
+  useEffect(() => {
+    if (isNative()) return;
+
+    let active = true;
+
+    const completeRedirectSignIn = async () => {
+      try {
+        setGoogleLoading(true);
+        const result = await completeGoogleWebRedirectSignIn();
+        if (!active) return;
+        if (result.error) throw result.error;
+        if (result.completed) toast.success('Signed in with Google!');
+      } catch (error: any) {
+        if (active) toast.error(error.message || 'Google sign-in failed');
+      } finally {
+        if (active) setGoogleLoading(false);
+      }
+    };
+
+    completeRedirectSignIn();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
     try {
@@ -22,14 +49,11 @@ export default function AuthPage() {
         if (error) throw error;
         toast.success('Signed in with Google!');
       } else {
-        // Web: use Supabase OAuth directly (custom Google credentials)
-        const { error } = await supabase.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo: window.location.origin,
-          },
-        });
-        if (error) throw error;
+        const result = await signInWithGoogleWeb();
+        if (result.error) throw result.error;
+        if (!result.redirected) {
+          toast.success('Signed in with Google!');
+        }
       }
     } catch (error: any) {
       toast.error(error.message || 'Google sign-in failed');
