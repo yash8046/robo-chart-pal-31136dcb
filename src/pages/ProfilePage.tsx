@@ -8,6 +8,7 @@ import { useCryptoStore } from '@/stores/cryptoStore';
 import { ACHIEVEMENTS, type AchievementCategory, getAvatarPreset } from '@/lib/gamificationEngine';
 import { getAchievementProgress, formatProgressLabel, type AchievementStats } from '@/lib/achievementProgress';
 import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
+import { getUserCounter } from '@/lib/userLocalStorage';
 import AchievementIcon from '@/components/AchievementIcon';
 import DailyMissionsCard from '@/components/DailyMissionsCard';
 import AvatarPicker from '@/components/AvatarPicker';
@@ -79,8 +80,8 @@ export default function ProfilePage() {
       usMarketTrades,
       cryptoTrades: cryptoTrades.length,
       marketsTraded,
-      aiInsightUses: Number(localStorage.getItem('ai_insight_uses') || 0),
-      backtestUses: Number(localStorage.getItem('backtest_uses') || 0),
+      aiInsightUses: user ? getUserCounter(user.id, 'ai_insight_uses') : 0,
+      backtestUses: user ? getUserCounter(user.id, 'backtest_uses') : 0,
       watchlistCount: watchlist.length,
       loginStreak: streak.currentStreak,
       learningTermsMastered,
@@ -89,16 +90,16 @@ export default function ProfilePage() {
       emaTaps: learnRaw.ema?.taps || 0,
       longTrades: trades.filter(t => t.side === 'buy').length,
       shortTrades: trades.filter(t => t.side === 'sell').length,
-      drawingUses: Number(localStorage.getItem('drawing_uses') || 0),
-      indicatorUses: Number(localStorage.getItem('indicator_uses') || 0),
-      sipCount: Number(localStorage.getItem('sip_count') || 0),
-      strategyUses: Number(localStorage.getItem('strategy_uses') || 0),
-      exportUses: Number(localStorage.getItem('export_uses') || 0),
-      priceAlertCount: Number(localStorage.getItem('price_alert_count') || 0),
-      fullscreenUses: Number(localStorage.getItem('fullscreen_uses') || 0),
-      explainChartUses: Number(localStorage.getItem('explain_chart_uses') || 0),
-      stocksViewed: Number(localStorage.getItem('stocks_viewed_count') || 0),
-      missionsCompleted: Number(localStorage.getItem('missions_completed') || 0),
+      drawingUses: user ? getUserCounter(user.id, 'drawing_uses') : 0,
+      indicatorUses: user ? getUserCounter(user.id, 'indicator_uses') : 0,
+      sipCount: user ? getUserCounter(user.id, 'sip_count') : 0,
+      strategyUses: user ? getUserCounter(user.id, 'strategy_uses') : 0,
+      exportUses: user ? getUserCounter(user.id, 'export_uses') : 0,
+      priceAlertCount: user ? getUserCounter(user.id, 'price_alert_count') : 0,
+      fullscreenUses: user ? getUserCounter(user.id, 'fullscreen_uses') : 0,
+      explainChartUses: user ? getUserCounter(user.id, 'explain_chart_uses') : 0,
+      stocksViewed: user ? getUserCounter(user.id, 'stocks_viewed_count') : 0,
+      missionsCompleted: user ? getUserCounter(user.id, 'missions_completed') : 0,
     };
   }, [trades, cryptoTrades, sipTransactions, watchlist, streak.currentStreak]);
 
