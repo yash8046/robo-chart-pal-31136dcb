@@ -93,27 +93,31 @@ export function useDailyMissions() {
       }
 
       const templates = buildDailyMissions();
-      const updated = await Promise.all(
+      // Use server-side RPC for rerolling (no client UPDATE policy)
+      await Promise.all(
         existing.map((mission, index) =>
-          supabase
-            .from('daily_missions')
-            .update({
-              mission_id: templates[index].id,
-              title: templates[index].title,
-              description: templates[index].description,
-              target: templates[index].target,
-              progress: 0,
-              xp_reward: templates[index].xpReward,
-              completed: false,
-              completed_at: null,
-            })
-            .eq('id', mission.id)
-            .select()
-            .single()
+          supabase.rpc('reroll_daily_mission', {
+            _user_id: user.id,
+            _mission_db_id: mission.id,
+            _new_mission_id: templates[index].id,
+            _new_title: templates[index].title,
+            _new_description: templates[index].description,
+            _new_target: templates[index].target,
+            _new_xp_reward: templates[index].xpReward,
+          })
         )
       );
 
-      setMissions(updated.map(({ data }) => mapDbMission(data)));
+      // Re-fetch after reroll
+      const { data: refreshed } = await supabase
+        .from('daily_missions')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('mission_date', today);
+
+      if (refreshed) {
+        setMissions(refreshed.map(mapDbMission));
+      }
       setLoading(false);
       return;
     }
@@ -170,17 +174,22 @@ export function useDailyMissions() {
     const dbMission = todayMissions[0];
     if (!dbMission) return { completedMission: null, xp: 0 };
 
-    const newProgress = Math.min(dbMission.progress + 1, dbMission.target);
-    const justCompleted = newProgress >= dbMission.target && !dbMission.completed;
+    // Use server-side RPC for progress updates
+    const { data: rawResult, error: rpcErr } = await supabase.rpc('update_mission_progress', {
+      _user_id: user.id,
+      _mission_id: dbMission.id,
+    });
 
-    await supabase
-      .from('daily_missions')
-      .update({
-        progress: newProgress,
-        completed: justCompleted || dbMission.completed,
-        completed_at: justCompleted ? new Date().toISOString() : dbMission.completed_at,
-      })
-      .eq('id', dbMission.id);
+    if (rpcErr) {
+      console.error('[Missions] progress update failed:', rpcErr);
+      return { completedMission: null, xp: 0 };
+    }
+
+    const result = rawResult as Record<string, unknown> | null;
+    if (!result || result.error) return { completedMission: null, xp: 0 };
+
+    const newProgress = Number(result.progress);
+    const justCompleted = Boolean(result.completed);
 
     // Update local state
     setMissions(prev => prev.map(m =>

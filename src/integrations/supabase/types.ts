@@ -828,10 +828,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      award_xp: { Args: { _amount: number; _user_id: string }; Returns: Json }
       check_and_increment_xp_cap: {
         Args: { _action_type: string; _cap: number; _user_id: string }
         Returns: boolean
       }
+      check_in_streak: { Args: { _user_id: string }; Returns: Json }
       delete_email: {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
@@ -856,6 +858,22 @@ export type Database = {
           msg_id: number
           read_ct: number
         }[]
+      }
+      reroll_daily_mission: {
+        Args: {
+          _mission_db_id: string
+          _new_description: string
+          _new_mission_id: string
+          _new_target: number
+          _new_title: string
+          _new_xp_reward: number
+          _user_id: string
+        }
+        Returns: Json
+      }
+      update_mission_progress: {
+        Args: { _mission_id: string; _user_id: string }
+        Returns: Json
       }
     }
     Enums: {
