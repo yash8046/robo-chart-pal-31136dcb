@@ -349,6 +349,7 @@ export default function StockDetailPage() {
   const isMobile = useIsMobile();
   const [data, setData] = useState<StockFundamentals | null>(null);
   const [loading, setLoading] = useState(true);
+  const hasLoadedRef = useRef(false);
   const [sipOpen, setSipOpen] = useState(false);
   const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell' }>({ open: false, side: 'buy' });
   const [usdToInr, setUsdToInr] = useState(85.5);
@@ -406,7 +407,7 @@ export default function StockDetailPage() {
 
   const fetchData = useCallback(async (tf: string = '1D') => {
     if (!symbol) return;
-    if (!data) setLoading(true);
+    if (!hasLoadedRef.current) setLoading(true);
     setFetchError(null);
 
     try {
@@ -452,11 +453,20 @@ export default function StockDetailPage() {
       const price = isIndian ? rawPrice : rawPrice * rate;
       const prevClose = chartData.previousClose || rawPrice;
       const prevCloseFinal = isIndian ? prevClose : prevClose * rate;
-      const change = price - prevCloseFinal;
-      const changePct = prevCloseFinal > 0 ? (change / prevCloseFinal) * 100 : 0;
 
       const candles = chartData.candles || [];
       setChartCandles(candles);
+
+      // Compute change relative to the timeframe:
+      // 1D → current price vs previous close (daily change)
+      // 1W/1M/1Y → current price vs first candle's open (period change)
+      let refPrice = prevCloseFinal;
+      if (tf !== '1D' && candles.length > 0) {
+        const firstOpen = candles[0].open;
+        refPrice = isIndian ? firstOpen : firstOpen * rate;
+      }
+      const change = price - refPrice;
+      const changePct = refPrice > 0 ? (change / refPrice) * 100 : 0;
 
       const highs = candles.map(c => c.high);
       const lows = candles.map(c => c.low);
@@ -493,7 +503,7 @@ export default function StockDetailPage() {
       // 2) Render the page IMMEDIATELY with chart + price + fallback fundamentals.
       // This unblocks the UI (header, chart, fixed buttons) from the slow fundamentals call.
       const baseData: StockFundamentals = {
-        name, symbol, yahooSymbol: yahooSym, price, previousClose: prevCloseFinal,
+        name, symbol, yahooSymbol: yahooSym, price, previousClose: refPrice,
         change, changePercent: changePct, currency: 'INR',
         exchange: chartData.exchangeName || (isIndian ? 'NSE' : 'NASDAQ'),
         candles,
@@ -506,9 +516,10 @@ export default function StockDetailPage() {
       };
       setData(baseData);
       setLoading(false);
+      hasLoadedRef.current = true;
 
       // 3) Enrich with fundamentals in the background (non-blocking).
-      supabase.functions
+      if (tf === '1D') supabase.functions
         .invoke('yahoo-finance-fundamentals', { body: { symbol: yahooSym } })
         .then(({ data: fundData }) => {
           if (!fundData || fundData.error) return;
@@ -533,7 +544,7 @@ export default function StockDetailPage() {
       setFetchError(e instanceof Error ? e.message : 'Stock data unavailable');
       setLoading(false);
     }
-  }, [symbol, data]);
+  }, [symbol]);
 
   useEffect(() => { fetchData(chartTf); }, [symbol]);
 
