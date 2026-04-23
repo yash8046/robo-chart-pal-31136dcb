@@ -1,5 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
+const GOOGLE_WEB_CLIENT_ID = process.env.VITE_GOOGLE_WEB_CLIENT_ID || '824601819203-tjv0qh87k7np2s1ad93kgddgn6co8smp.apps.googleusercontent.com';
+
 const config: CapacitorConfig = {
   appId: 'com.algo.insight',
   appName: 'Algo Insight',
@@ -26,6 +28,7 @@ const config: CapacitorConfig = {
     FirebaseAuthentication: {
       skipNativeAuth: false,
       providers: ["google.com"],
+      googleClientId: GOOGLE_WEB_CLIENT_ID,
     },
   },
 };

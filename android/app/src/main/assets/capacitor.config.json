@@ -20,7 +20,8 @@
 		},
 		"FirebaseAuthentication": {
 			"skipNativeAuth": false,
-			"providers": ["google.com"]
+			"providers": ["google.com"],
+			"googleClientId": "824601819203-tjv0qh87k7np2s1ad93kgddgn6co8smp.apps.googleusercontent.com"
 		}
 	}
 }
