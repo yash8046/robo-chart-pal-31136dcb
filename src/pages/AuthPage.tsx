@@ -23,11 +23,14 @@ export default function AuthPage() {
         if (error) throw error;
         toast.success('Signed in with Google!');
       } else {
-        // Web: use Lovable Cloud managed OAuth
-        const result = await lovable.auth.signInWithOAuth("google", {
-          redirect_uri: window.location.origin,
+        // Web: use Supabase OAuth directly (custom Google credentials)
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: window.location.origin,
+          },
         });
-        if (result.error) throw result.error;
+        if (error) throw error;
       }
     } catch (error: any) {
       toast.error(error.message || 'Google sign-in failed');
