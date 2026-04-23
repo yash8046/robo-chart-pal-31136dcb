@@ -6,6 +6,7 @@ import { DAILY_CAPS, type XPAction } from '@/lib/gamificationEngine';
 /**
  * Checks and increments daily XP caps for spam protection.
  * Returns true if the action is allowed (under cap), false if capped.
+ * Uses a server-side security definer function to prevent client manipulation.
  */
 export function useDailyXPCap() {
   const { user } = useAuth();
@@ -15,35 +16,18 @@ export function useDailyXPCap() {
     const cap = DAILY_CAPS[action];
     if (!cap) return true; // No cap for this action
 
-    const today = new Date().toISOString().split('T')[0];
+    const { data, error } = await supabase.rpc('check_and_increment_xp_cap', {
+      _user_id: user.id,
+      _action_type: action,
+      _cap: cap,
+    });
 
-    // Try to get existing cap record
-    const { data } = await supabase
-      .from('daily_xp_caps')
-      .select('*')
-      .eq('user_id', user.id)
-      .eq('cap_date', today)
-      .eq('action_type', action)
-      .single();
-
-    if (!data) {
-      // First action today
-      await supabase.from('daily_xp_caps').insert({
-        user_id: user.id,
-        cap_date: today,
-        action_type: action,
-        count: 1,
-      });
-      return true;
+    if (error) {
+      console.error('XP cap check failed:', error);
+      return false;
     }
 
-    if (data.count >= cap) return false; // Capped
-
-    await supabase.from('daily_xp_caps')
-      .update({ count: data.count + 1, updated_at: new Date().toISOString() })
-      .eq('id', data.id);
-
-    return true;
+    return data === true;
   }, [user]);
 
   return { checkAndIncrement };
