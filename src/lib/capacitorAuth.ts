@@ -26,7 +26,9 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
     // Dynamic import so web builds don't pull in the native plugin
     const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
 
-    const result = await FirebaseAuthentication.signInWithGoogle();
+    const result = await FirebaseAuthentication.signInWithGoogle({
+      serverClientId: GOOGLE_WEB_CLIENT_ID,
+    });
 
     const idToken = result.credential?.idToken;
     if (!idToken) {
