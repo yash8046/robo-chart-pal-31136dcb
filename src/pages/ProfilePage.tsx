@@ -98,6 +98,7 @@ export default function ProfilePage() {
   }, []);
 
   return (
+    <DesktopLayout>
     <div className="flex flex-col h-[100dvh] bg-background">
       <div className="flex-1 overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom,0px))]">
         {/* ─── Header ─── */}
@@ -201,6 +202,7 @@ export default function ProfilePage() {
 
       {showAvatarPicker && <AvatarPicker onClose={() => setShowAvatarPicker(false)} />}
     </div>
+    </DesktopLayout>
   );
 }
 

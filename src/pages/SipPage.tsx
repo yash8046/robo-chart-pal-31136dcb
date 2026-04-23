@@ -228,6 +228,7 @@ export default function SipPage() {
   const pausedPlans = plans?.filter(p => p.status !== 'active') || [];
 
   return (
+    <DesktopLayout>
     <div className="flex h-[calc(100dvh-1.75rem)] max-h-[calc(100dvh-1.75rem)] min-h-0 flex-col overflow-hidden overscroll-none">
       <TopBar />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-3 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] space-y-4">
@@ -325,5 +326,6 @@ export default function SipPage() {
 
       <SipCreateModal open={createOpen} onClose={() => setCreateOpen(false)} />
     </div>
+    </DesktopLayout>
   );
 }

@@ -85,6 +85,7 @@ export default function PricingPage() {
   const { plan: currentPlan } = useSubscription();
 
   return (
+    <DesktopLayout>
     <div className="flex h-[calc(100dvh-1.75rem)] max-h-[calc(100dvh-1.75rem)] min-h-0 flex-col overflow-hidden overscroll-none">
       <TopBar />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-2 pb-[calc(5rem+env(safe-area-inset-bottom,0px))]">
@@ -242,5 +243,6 @@ export default function PricingPage() {
         </p>
       </div>
     </div>
+    </DesktopLayout>
   );
 }
