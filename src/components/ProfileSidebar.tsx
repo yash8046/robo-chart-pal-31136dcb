@@ -134,8 +134,10 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                 />
               </div>
               <div className="flex justify-between mt-0.5">
+                <span className="text-[7px] text-muted-foreground/40 font-mono">
+                  {Math.max(0, xpInLevel).toLocaleString()} / {Math.max(0, xpToNext).toLocaleString()} XP
+                </span>
                 <span className="text-[7px] text-muted-foreground/40 font-mono">{`${Math.max(0, Math.round(progress))}%`}</span>
-                <span className="text-[7px] text-muted-foreground/40 font-mono">{xp.toLocaleString()} XP</span>
               </div>
             </div>
           </button>
