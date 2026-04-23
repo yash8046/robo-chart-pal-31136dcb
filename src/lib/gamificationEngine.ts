@@ -271,24 +271,29 @@ export function getAchievementById(id: string): Achievement | undefined {
   return ACHIEVEMENTS.find(a => a.id === id);
 }
 
-// ─── Level Milestones ───
+// ─── Level Milestones (infinite — every 10/25/50/100 levels) ───
 export function getLevelMilestoneMessage(level: number): string | null {
   const milestones: Record<number, string> = {
     2: 'Trading Journey Started',
     5: 'Getting the Hang of It',
     10: 'Serious Trader',
     15: 'Market Navigator',
-    20: 'Quarter Century',
+    20: 'Rising Star',
     25: 'Silver Trader',
-    30: 'Experienced',
-    40: 'Veteran',
-    50: 'Half Century — Pro Status',
-    60: 'Market Master',
-    75: 'Elite Trader',
-    90: 'Almost Legend',
-    100: 'LEGEND — Max Level!',
+    30: 'Pro Status Unlocked',
+    40: 'Veteran Trader',
+    50: 'Half Century — Expert',
+    75: 'Master Trader',
+    100: 'Grandmaster Achieved!',
+    150: 'Mythic Status!',
+    200: 'Immortal Legend!',
   };
-  return milestones[level] || null;
+  if (milestones[level]) return milestones[level];
+  // Dynamic milestones every 50 levels beyond 200
+  if (level > 200 && level % 50 === 0) return `Level ${level} — Unstoppable!`;
+  // Every 100 levels beyond 200
+  if (level > 200 && level % 100 === 0) return `Level ${level} — Legendary!`;
+  return null;
 }
 
 // ─── Preset Avatars (lucide icon names) ───
