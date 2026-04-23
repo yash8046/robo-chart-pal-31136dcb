@@ -178,10 +178,13 @@ export function useGamification() {
     }
   }, [user, checkAndIncrement, addXPDirect, trackMissionAction]);
 
-  // Unlock achievement
+  // Unlock achievement — use a ref for the unlocked list to avoid re-creating this callback on every unlock
+  const unlockedRef = useRef(state.unlockedAchievements);
+  unlockedRef.current = state.unlockedAchievements;
+
   const unlockAchievement = useCallback(async (achievementId: string) => {
     if (!user) return;
-    if (state.unlockedAchievements.includes(achievementId)) return;
+    if (unlockedRef.current.includes(achievementId)) return;
 
     const achievement = getAchievementById(achievementId);
     if (!achievement) return;
@@ -196,7 +199,7 @@ export function useGamification() {
 
     await addXPDirect(achievement.xpReward);
     setCelebration({ type: 'achievement', achievement });
-  }, [user, state.unlockedAchievements, addXPDirect]);
+  }, [user, addXPDirect]);
 
   const dismissCelebration = useCallback(() => setCelebration(null), []);
   const dismissXPGain = useCallback(() => setXPGainEvent(null), []);
