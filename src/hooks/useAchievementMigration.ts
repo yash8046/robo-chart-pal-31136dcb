@@ -85,8 +85,21 @@ export function useAchievementMigration({
       watchlistCount: watchlist.length,
       loginStreak: streak.longestStreak,
       learningTermsMastered: mastery.filter(item => item.mastered).length,
+      learningTermsTotal: mastery.length,
       rsiTaps: learningProgress.rsi?.taps || 0,
       emaTaps: learningProgress.ema?.taps || 0,
+      longTrades: trades.filter(t => (t as any).side === 'long' || (t as any).side === 'buy').length,
+      shortTrades: trades.filter(t => (t as any).side === 'short' || (t as any).side === 'sell').length,
+      drawingUses: Number(localStorage.getItem('drawing_uses') || 0),
+      indicatorUses: Number(localStorage.getItem('indicator_uses') || 0),
+      sipCount: Number(localStorage.getItem('sip_count') || 0),
+      strategyUses: Number(localStorage.getItem('strategy_uses') || 0),
+      exportUses: Number(localStorage.getItem('export_uses') || 0),
+      priceAlertCount: Number(localStorage.getItem('price_alert_count') || 0),
+      fullscreenUses: Number(localStorage.getItem('fullscreen_uses') || 0),
+      explainChartUses: Number(localStorage.getItem('explain_chart_uses') || 0),
+      stocksViewed: Number(localStorage.getItem('stocks_viewed_count') || 0),
+      missionsCompleted: Number(localStorage.getItem('missions_completed') || 0),
     };
   }, [trades, cryptoTrades, watchlist, streak.longestStreak]);
 
