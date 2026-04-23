@@ -22,6 +22,7 @@ import TradingChart from '@/components/TradingChart';
 import StockLogo from '@/components/StockLogo';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import AchievementIcon from '@/components/AchievementIcon';
+import DesktopLayout from '@/components/DesktopLayout';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { supabase } from '@/integrations/supabase/client';
 
