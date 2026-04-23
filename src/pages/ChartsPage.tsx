@@ -137,6 +137,7 @@ export default function ChartsPage() {
   }, []);
 
   return (
+    <DesktopLayout hideSidebar>
     <div
       className="flex flex-col h-[100dvh] overflow-hidden"
       style={{
