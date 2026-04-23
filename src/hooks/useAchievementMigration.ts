@@ -36,6 +36,7 @@ export function useAchievementMigration({
   const lastAttemptRef = useRef('');
 
   const stats: AchievementStats = useMemo(() => {
+    const gc = (key: TrackingKey) => user ? getUserCounter(user.id, key) : 0;
     const combinedTrades = [
       ...trades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
       ...cryptoTrades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
@@ -103,7 +104,7 @@ export function useAchievementMigration({
       stocksViewed: gc('stocks_viewed_count'),
       missionsCompleted: gc('missions_completed'),
     };
-  }, [trades, cryptoTrades, watchlist, streak.longestStreak]);
+  }, [trades, cryptoTrades, watchlist, streak.longestStreak, user]);
 
   useEffect(() => {
     if (!user || loading || syncingRef.current) return;
