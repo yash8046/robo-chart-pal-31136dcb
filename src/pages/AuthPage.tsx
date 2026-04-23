@@ -18,15 +18,17 @@ export default function AuthPage() {
     setGoogleLoading(true);
     try {
       if (isNative()) {
+        // Native: uses Capacitor Google Auth plugin (native account selector)
         const { error } = await nativeGoogleSignIn();
         if (error) throw error;
-        return;
+        toast.success('Signed in with Google!');
+      } else {
+        // Web: use Lovable Cloud managed OAuth
+        const result = await lovable.auth.signInWithOAuth("google", {
+          redirect_uri: window.location.origin,
+        });
+        if (result.error) throw result.error;
       }
-
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
-      });
-      if (result.error) throw result.error;
     } catch (error: any) {
       toast.error(error.message || 'Google sign-in failed');
     } finally {

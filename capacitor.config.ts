@@ -5,20 +5,28 @@ const config: CapacitorConfig = {
   appName: 'Algo Insight',
   webDir: 'dist',
   server: {
+    // For dev: uncomment below line and replace with your sandbox URL
+    // url: 'https://a7e49e9c-df92-462b-b2eb-f8503170d316.lovableproject.com?forceHideBadge=true',
+    // For production: comment out the url above
     androidScheme: 'https',
   },
   plugins: {
     SplashScreen: {
       launchShowDuration: 2000,
-      launchAutoHide: true,
+       launchAutoHide: true,
       launchFadeOutDuration: 400,
-      backgroundColor: '#0B0F1A',
-      androidSplashResourceName: 'splash',
-      androidScaleType: 'CENTER_CROP',
+      backgroundColor: "#0B0F1A",
+      androidSplashResourceName: "splash",
+      androidScaleType: "CENTER_CROP",
       showSpinner: false,
       splashFullScreen: true,
       splashImmersive: true,
       useDialog: false,
+    },
+    GoogleAuth: {
+      scopes: ["profile", "email"],
+      serverClientId: "REPLACE_WITH_WEB_CLIENT_ID",
+      forceCodeForRefreshToken: true,
     },
   },
 };
@@ -27,7 +35,7 @@ export default config;
 
 /**
  * ═══════════════════════════════════════════════════════════════
- * ANDROID DEEP LINK SETUP (ONLY NEEDED FOR WEB OAUTH FALLBACKS)
+ * ANDROID DEEP LINK SETUP (REQUIRED FOR GOOGLE LOGIN IN APP)
  * ═══════════════════════════════════════════════════════════════
  * 
  * After running `npx cap sync android`, add this intent-filter to:

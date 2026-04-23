@@ -1,33 +1,46 @@
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
-import { Browser } from '@capacitor/browser';
 import { supabase } from '@/integrations/supabase/client';
 
 const CUSTOM_SCHEME = 'com.algo.insight';
 const CALLBACK_PATH = 'auth/callback';
-const PUBLISHED_AUTH_ORIGIN = 'https://robo-chart-pal.lovable.app';
 
+/** Whether the app is running inside a native Capacitor shell */
 export const isNative = () => Capacitor.isNativePlatform();
 
-function getPublicAuthOrigin() {
-  if (typeof window === 'undefined') return PUBLISHED_AUTH_ORIGIN;
-
-  const { origin } = window.location;
-  const isLocalOrigin =
-    origin.includes('localhost') ||
-    origin.includes('127.0.0.1') ||
-    origin.startsWith('capacitor://');
-
-  return isLocalOrigin ? PUBLISHED_AUTH_ORIGIN : origin;
-}
-
+/**
+ * Initiate Google OAuth inside Capacitor using the NATIVE Google Auth plugin.
+ * 
+ * Flow:
+ * 1. Opens native Google account selector on Android
+ * 2. User picks account & consents
+ * 3. Plugin returns idToken (server auth code)
+ * 4. We call supabase.auth.signInWithIdToken() to create/login session
+ * 5. AuthContext detects session → user is logged in
+ * 
+ * No browser, no redirects, no relay page needed.
+ */
 export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
   try {
-    const relayUrl = `${getPublicAuthOrigin()}/native-auth`;
-    await Browser.open({
-      url: relayUrl,
-      windowName: '_self',
+    // Dynamic import so web builds don't pull in the native plugin
+    const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
+
+    const result = await GoogleAuth.signIn();
+    
+    const idToken = result.authentication?.idToken;
+    if (!idToken) {
+      throw new Error('No ID token returned from Google Sign-In');
+    }
+
+    // Exchange the Google ID token for a Supabase session
+    const { error } = await supabase.auth.signInWithIdToken({
+      provider: 'google',
+      token: idToken,
     });
+
+    if (error) throw error;
+
+    console.log('[CapacitorAuth] Native Google sign-in successful');
     return {};
   } catch (e) {
     console.error('[CapacitorAuth] Native Google sign-in error:', e);
@@ -35,20 +48,40 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
   }
 }
 
+/**
+ * Initialize the Google Auth plugin.
+ * Call once at app startup (only runs on native).
+ */
 export async function initNativeGoogleAuth() {
   if (!isNative()) return;
+  
+  try {
+    const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
+    GoogleAuth.initialize({
+      clientId: '824601819203-REPLACE_WITH_WEB_CLIENT_ID.apps.googleusercontent.com',
+      scopes: ['profile', 'email'],
+      grantOfflineAccess: true,
+    });
+    console.log('[CapacitorAuth] GoogleAuth initialized');
+  } catch (e) {
+    console.warn('[CapacitorAuth] GoogleAuth init failed (expected on web):', e);
+  }
 }
 
+/**
+ * Set up listeners for deep link callbacks (legacy fallback).
+ * Call this once at app startup.
+ */
 export function setupDeepLinkListener(onAuthenticated?: () => void) {
   if (!isNative()) return;
 
+  // Listen for deep link callbacks (fallback for other auth flows)
   App.addListener('appUrlOpen', async ({ url }) => {
     console.log('[CapacitorAuth] appUrlOpen:', url);
-
+    
     if (!url.startsWith(`${CUSTOM_SCHEME}://${CALLBACK_PATH}`)) return;
 
-    void Browser.close().catch(() => {});
-
+    // Extract tokens from fragment or query
     let accessToken: string | null = null;
     let refreshToken: string | null = null;
 
@@ -82,6 +115,7 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
     }
   });
 
+  // Refresh session when app resumes
   App.addListener('resume', async () => {
     try {
       const { data } = await supabase.auth.getSession();

@@ -5,4 +5,6 @@
     <string name="title_activity_main">Algo Insight</string>
     <string name="package_name">com.algo.insight</string>
     <string name="custom_url_scheme">com.algo.insight</string>
+    <!-- Google OAuth Web Client ID — get from Firebase Console > Authentication > Sign-in method > Google -->
+    <string name="server_client_id">REPLACE_WITH_WEB_CLIENT_ID</string>
 </resources>
