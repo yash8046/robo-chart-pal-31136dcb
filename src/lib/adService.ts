@@ -21,11 +21,23 @@ const cooldowns = {
 };
 
 // ============ Config ============
-const AD_UNITS = {
+// Set to true during development to use Google test ad units
+const USE_TEST_ADS = true;
+
+const PRODUCTION_AD_UNITS = {
   interstitial: 'ca-app-pub-8367984144739081/7653194773',
   rewarded: 'ca-app-pub-8367984144739081/5710658769',
   appOpen: 'ca-app-pub-8367984144739081/6340113106',
 };
+
+// Official Google AdMob test ad unit IDs
+const TEST_AD_UNITS = {
+  interstitial: 'ca-app-pub-3940256099942544/1033173712',
+  rewarded: 'ca-app-pub-3940256099942544/5224354917',
+  appOpen: 'ca-app-pub-3940256099942544/9257395921',
+};
+
+const AD_UNITS = USE_TEST_ADS ? TEST_AD_UNITS : PRODUCTION_AD_UNITS;
 
 export interface AdResult {
   granted: boolean;
