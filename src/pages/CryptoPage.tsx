@@ -300,51 +300,81 @@ export default function CryptoPage() {
     );
   }
 
-  // Desktop: tabbed layout
+  // Desktop: professional 3-column layout
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-background">
-      <TopBar />
-      <div className="flex-1 flex flex-col gap-3 p-3 overflow-hidden">
-        <CryptoSummary />
-        <div className="flex items-center gap-1.5">
-          {TABS.map(tab => {
-            const isActive = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[12px] font-semibold transition-all duration-200 ${
-                  isActive
-                    ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
-                    : 'bg-card/50 text-muted-foreground/60 hover:bg-card/80 hover:text-foreground/80'
-                }`}
-              >
-                <tab.icon className="w-3.5 h-3.5" />
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex-1 flex gap-3 min-h-0 overflow-hidden">
-          <div className="flex-1 overflow-y-auto scrollbar-thin space-y-5">
-            {activeTab === 'explore' && (
-              <>
-                <CryptoFavoritesStrip onSelect={goToDetail} />
-                <CryptoTopMovers onSelect={goToDetail} />
-              </>
-            )}
-            {activeTab === 'watchlist' && (
-              <CryptoWatchlist onSelect={goToDetail} />
-            )}
-            {activeTab === 'holdings' && (
-              <div className="grid grid-cols-2 gap-3">
-                <CryptoPositions />
-                <CryptoTradeHistory />
+    <DesktopLayout>
+      <div className="flex-1 flex flex-col gap-4 p-4 overflow-hidden">
+        {/* Top: Summary + search + tabs */}
+        <div className="flex items-center gap-4 flex-shrink-0">
+          <div className="flex-1"><CryptoSummary /></div>
+          <div className="relative w-64">
+            <div className="flex items-center gap-2.5 glass-surface rounded-xl px-3 py-2.5">
+              <Search className="w-4 h-4 text-muted-foreground/40 flex-shrink-0" />
+              <input type="text" placeholder="Search pairs…" value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setTimeout(() => setSearchFocused(false), 200)}
+                className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground/30 outline-none flex-1" />
+              {searchQuery && <button onClick={() => setSearchQuery('')} className="p-0.5"><X className="w-3.5 h-3.5 text-muted-foreground/40" /></button>}
+            </div>
+            {searchFocused && searchQuery && filteredPairs.length > 0 && (
+              <div className="absolute top-full left-0 right-0 mt-1 glass-card-strong rounded-xl shadow-2xl shadow-black/40 z-50 max-h-[300px] overflow-y-auto">
+                {filteredPairs.map(p => (
+                  <button key={p.symbol} onMouseDown={() => goToDetail(p.symbol)}
+                    className="w-full flex items-center gap-2.5 px-4 py-2.5 hover:bg-muted/20 transition-colors text-left">
+                    <span className="text-sm font-semibold text-foreground">{p.label}</span>
+                    <span className="text-[10px] text-muted-foreground/50">{p.baseAsset}</span>
+                  </button>
+                ))}
               </div>
             )}
           </div>
+          <div className="flex items-center gap-1.5">
+            {TABS.map(tab => {
+              const isActive = activeTab === tab.key;
+              return (
+                <button key={tab.key} onClick={() => setActiveTab(tab.key)}
+                  className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-semibold transition-all duration-200 ${
+                    isActive
+                      ? 'bg-primary/12 text-primary shadow-[0_0_8px_hsl(172_66%_50%/0.1)]'
+                      : 'text-muted-foreground/60 hover:bg-accent/20 hover:text-foreground/80'
+                  }`}>
+                  <tab.icon className="w-3.5 h-3.5" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Main content */}
+        <div className="flex-1 flex gap-4 min-h-0 overflow-hidden">
+          {activeTab === 'explore' && (
+            <>
+              <div className="flex-1 overflow-y-auto scrollbar-thin space-y-5">
+                <CryptoFavoritesStrip onSelect={goToDetail} />
+                <CryptoTopMovers onSelect={goToDetail} />
+              </div>
+              <div className="w-[300px] flex-shrink-0 overflow-y-auto scrollbar-thin">
+                <CryptoWatchlist onSelect={goToDetail} />
+              </div>
+            </>
+          )}
+          {activeTab === 'watchlist' && (
+            <div className="flex-1 overflow-y-auto scrollbar-thin">
+              <CryptoWatchlist onSelect={goToDetail} />
+            </div>
+          )}
+          {activeTab === 'holdings' && (
+            <div className="flex-1 overflow-y-auto scrollbar-thin">
+              <div className="grid grid-cols-2 gap-4">
+                <CryptoPositions />
+                <CryptoTradeHistory />
+              </div>
+            </div>
+          )}
         </div>
       </div>
-    </div>
+    </DesktopLayout>
   );
 }
