@@ -3,3 +3,14 @@ apply plugin: 'com.google.gms.google-services'
 
 android {
 }
+
+dependencies {
+    // Google Play Billing
+    implementation 'com.android.billingclient:billing:7.1.1'
+
+    // AdMob mediation — AppLovin adapter (auto-fallback when configured in AdMob dashboard)
+    implementation 'com.google.ads.mediation:applovin:12.6.1.0'
+
+    // AppLovin SDK (direct, for manual fallback if mediation not configured)
+    implementation 'com.applovin:applovin-sdk:12.6.1'
+}
