@@ -1,5 +1,3 @@
-/// <reference types="@capacitor-firebase/authentication" />
-
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
@@ -7,27 +5,20 @@ const config: CapacitorConfig = {
   appName: 'Algo Insight',
   webDir: 'dist',
   server: {
-    // For dev: uncomment below line and replace with your sandbox URL
-    // url: 'https://a7e49e9c-df92-462b-b2eb-f8503170d316.lovableproject.com?forceHideBadge=true',
-    // For production: comment out the url above
     androidScheme: 'https',
   },
   plugins: {
     SplashScreen: {
       launchShowDuration: 2000,
-       launchAutoHide: true,
+      launchAutoHide: true,
       launchFadeOutDuration: 400,
-      backgroundColor: "#0B0F1A",
-      androidSplashResourceName: "splash",
-      androidScaleType: "CENTER_CROP",
+      backgroundColor: '#0B0F1A',
+      androidSplashResourceName: 'splash',
+      androidScaleType: 'CENTER_CROP',
       showSpinner: false,
       splashFullScreen: true,
       splashImmersive: true,
       useDialog: false,
-    },
-    FirebaseAuthentication: {
-      skipNativeAuth: false,
-      providers: ["google.com"],
     },
   },
 };

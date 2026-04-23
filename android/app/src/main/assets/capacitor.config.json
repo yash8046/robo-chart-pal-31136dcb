@@ -17,12 +17,6 @@
 			"splashFullScreen": true,
 			"splashImmersive": true,
 			"useDialog": false
-		},
-		"FirebaseAuthentication": {
-			"skipNativeAuth": false,
-			"providers": [
-				"google.com"
-			]
 		}
 	}
 }
