@@ -4,6 +4,7 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { ACHIEVEMENTS } from '@/lib/gamificationEngine';
 import { getAchievementProgress, type AchievementStats } from '@/lib/achievementProgress';
+import { getUserCounter } from '@/lib/userLocalStorage';
 import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
 
 interface AchievementMigrationArgs {
