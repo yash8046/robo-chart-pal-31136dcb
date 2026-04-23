@@ -174,17 +174,22 @@ export function useDailyMissions() {
     const dbMission = todayMissions[0];
     if (!dbMission) return { completedMission: null, xp: 0 };
 
-    const newProgress = Math.min(dbMission.progress + 1, dbMission.target);
-    const justCompleted = newProgress >= dbMission.target && !dbMission.completed;
+    // Use server-side RPC for progress updates
+    const { data: rawResult, error: rpcErr } = await supabase.rpc('update_mission_progress', {
+      _user_id: user.id,
+      _mission_id: dbMission.id,
+    });
 
-    await supabase
-      .from('daily_missions')
-      .update({
-        progress: newProgress,
-        completed: justCompleted || dbMission.completed,
-        completed_at: justCompleted ? new Date().toISOString() : dbMission.completed_at,
-      })
-      .eq('id', dbMission.id);
+    if (rpcErr) {
+      console.error('[Missions] progress update failed:', rpcErr);
+      return { completedMission: null, xp: 0 };
+    }
+
+    const result = rawResult as Record<string, unknown> | null;
+    if (!result || result.error) return { completedMission: null, xp: 0 };
+
+    const newProgress = Number(result.progress);
+    const justCompleted = Boolean(result.completed);
 
     // Update local state
     setMissions(prev => prev.map(m =>
