@@ -40,8 +40,10 @@ if (Capacitor.isNativePlatform()) {
       await initBilling();
       // 2. Init AdMob — skips if user has ₹499 plan
       await initAdMob();
-      // 3. Show app-open ad (with cooldown protection)
-      showAppOpenAd().catch(() => {});
+      // 3. Show startup interstitial ad (after content loads, AdMob policy compliant)
+      setTimeout(() => {
+        showAppOpenAd().catch(() => {});
+      }, 2000);
     } catch (e) {
       console.warn('Monetization init error (ignored):', e);
     }
