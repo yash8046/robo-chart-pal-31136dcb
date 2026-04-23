@@ -22,6 +22,7 @@ import TradingChart from '@/components/TradingChart';
 import StockLogo from '@/components/StockLogo';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import AchievementIcon from '@/components/AchievementIcon';
+import DesktopLayout from '@/components/DesktopLayout';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -125,31 +126,91 @@ const Index = () => {
 
   if (!isMobile) {
     return (
-      <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
-        <TopBar />
-        <div className="flex-1 flex flex-col gap-3 p-3 overflow-hidden">
-          <div className="flex items-center gap-3">
+      <DesktopLayout>
+        <div className="flex-1 flex flex-col gap-4 p-4 overflow-hidden">
+          {/* Top bar: Portfolio summary + region toggle + search */}
+          <div className="flex items-center gap-4 flex-shrink-0">
             <div className="flex-1" data-tour="portfolio"><PortfolioSummary /></div>
+            <div className="relative w-72">
+              <div className="flex items-center gap-2.5 glass-surface rounded-xl px-3 py-2.5">
+                <Search className="w-4 h-4 text-muted-foreground/40 flex-shrink-0" />
+                <input
+                  type="text"
+                  placeholder="Search stocks…"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setTimeout(() => setSearchFocused(false), 200)}
+                  className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground/30 outline-none flex-1"
+                />
+                {searchQuery && (
+                  <button onClick={() => setSearchQuery('')} className="p-0.5">
+                    <X className="w-3.5 h-3.5 text-muted-foreground/40" />
+                  </button>
+                )}
+              </div>
+              {searchFocused && searchQuery && searchResults.length > 0 && (
+                <div className="absolute top-full left-0 right-0 mt-1 glass-card-strong rounded-xl shadow-2xl shadow-black/40 z-50 max-h-[320px] overflow-y-auto">
+                  {searchResults.map(stock => {
+                    const live = watchlistMap.get(stock.symbol);
+                    const isUS = !stock.yahoo_symbol.endsWith('.NS') && !stock.yahoo_symbol.endsWith('.BO') && !stock.yahoo_symbol.startsWith('^');
+                    return (
+                      <button key={stock.symbol} onMouseDown={() => navigate(`/stock/${stock.symbol}`)}
+                        className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-muted/20 transition-colors">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <StockLogo symbol={stock.symbol} name={stock.name} size="md" />
+                          <div className="text-left min-w-0">
+                            <p className="text-sm font-semibold text-foreground">{stock.symbol}</p>
+                            <p className="text-[10px] text-muted-foreground/50 truncate">{stock.name}</p>
+                          </div>
+                        </div>
+                        {live && live.price > 0 && (
+                          <div className="text-right flex-shrink-0 ml-2">
+                            <p className="text-xs font-mono font-semibold text-foreground">
+                              {isUS ? '$' : '₹'}{live.price.toLocaleString(isUS ? 'en-US' : 'en-IN', { maximumFractionDigits: 2 })}
+                            </p>
+                            <p className={`text-[10px] font-mono ${live.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
+                              {live.changePercent >= 0 ? '+' : ''}{live.changePercent.toFixed(2)}%
+                            </p>
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
             <MarketRegionToggle />
           </div>
-          <div className="flex-1 flex gap-3 min-h-0">
-            <div className="w-64 flex-shrink-0" data-tour="watchlist"><Watchlist /></div>
-            <div className="flex-1 flex flex-col gap-3 min-w-0">
+
+          {/* 3-column dashboard */}
+          <div className="flex-1 flex gap-4 min-h-0">
+            {/* Left: Watchlist */}
+            <div className="w-[280px] flex-shrink-0 flex flex-col gap-4 min-h-0 overflow-y-auto scrollbar-thin" data-tour="watchlist">
+              <Watchlist />
+              <TopPerformers />
+            </div>
+
+            {/* Center: Chart + Holdings */}
+            <div className="flex-1 flex flex-col gap-4 min-w-0">
               <div className="flex-1 min-h-0 rounded-2xl overflow-hidden" data-tour="chart">
                 <TradingChart minimal />
               </div>
-              <div className="grid grid-cols-2 gap-3 flex-shrink-0" style={{ maxHeight: '180px' }}>
+              <div className="grid grid-cols-2 gap-4 flex-shrink-0" style={{ maxHeight: '200px' }}>
                 <div className="rounded-2xl bg-card/40 overflow-hidden"><Positions /></div>
                 <div className="rounded-2xl bg-card/40 overflow-hidden"><TradeHistory /></div>
               </div>
             </div>
-            <div className="w-72 flex-shrink-0 flex flex-col gap-3 min-h-0 overflow-y-auto scrollbar-thin">
+
+            {/* Right: Trade Panel + Explore */}
+            <div className="w-[300px] flex-shrink-0 flex flex-col gap-4 min-h-0 overflow-y-auto scrollbar-thin">
               <div className="flex-shrink-0" data-tour="trade-panel"><TradePanel /></div>
+              <ExploreStocks />
             </div>
           </div>
         </div>
         <GuidedTour />
-      </div>
+      </DesktopLayout>
     );
   }
 

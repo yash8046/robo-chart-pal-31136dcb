@@ -1,4 +1,5 @@
 import { useTradingStore } from '@/stores/tradingStore'; // refresh
+import DesktopLayout from '@/components/DesktopLayout';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEffect, useState } from 'react';
@@ -107,8 +108,9 @@ export default function Portfolio() {
   const hasHoldings = positions.length > 0 || cryptoPositions.length > 0;
 
   return (
+    <DesktopLayout>
     <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
-      <TopBar />
+      <div className="md:hidden"><TopBar /></div>
 
       {/* Minimal sim banner */}
       <div className="flex items-center justify-between px-4 py-1.5 border-b border-border/40">
@@ -463,6 +465,7 @@ export default function Portfolio() {
         )}
       </div>
     </div>
+    </DesktopLayout>
   );
 }
 

@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown, Repeat, Bookmark, BookmarkCheck } from 'lucide-react';
+import { useIsMobile } from '@/hooks/use-mobile';
+import DesktopLayout from '@/components/DesktopLayout';
 import { toast } from 'sonner';
 import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries } from 'lightweight-charts';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -612,9 +614,10 @@ export default function StockDetailPage() {
   if (data.dividendYield && data.dividendYield > 0) fundItems.push({ icon: Target, label: 'Div Yield', value: `${(data.dividendYield * 100).toFixed(2)}%` });
   if (data.beta != null) fundItems.push({ icon: Activity, label: 'Beta', value: data.beta.toFixed(2) });
 
-  return (
-    <div className="flex flex-col h-[100dvh] bg-background">
-      {/* Header */}
+  const isMobile = useIsMobile();
+
+  const mainContent = (
+    <div className={`flex flex-col ${isMobile ? 'h-[100dvh]' : 'h-full'} bg-background`}>
       <div className="flex items-center gap-3 px-4 pt-4 pb-2 safe-area-top">
         <button onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-xl hover:bg-muted/30 active:scale-95 transition-transform">
           <ArrowLeft className="w-5 h-5 text-foreground" />
@@ -872,8 +875,13 @@ export default function StockDetailPage() {
       />
     </div>
   );
-}
 
+  if (!isMobile) {
+    return <DesktopLayout hideSidebar>{mainContent}</DesktopLayout>;
+  }
+
+  return mainContent;
+}
 function FundCard({ icon: Icon, label, value }: { icon: any; label: string; value: string }) {
   return (
     <div className="rounded-2xl bg-card/40 p-3.5 space-y-1.5">

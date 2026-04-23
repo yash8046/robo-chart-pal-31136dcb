@@ -1,5 +1,7 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useIsMobile } from '@/hooks/use-mobile';
+import DesktopLayout from '@/components/DesktopLayout';
 import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, Activity, ArrowUpRight, ArrowDownRight, Repeat, DollarSign, Layers } from 'lucide-react';
 import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries } from 'lightweight-charts';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
@@ -278,7 +280,9 @@ export default function CryptoDetailPage() {
     ];
   }, [stats, pairInfo]);
 
-  return (
+  const isMobile = useIsMobile();
+
+  const content = (
     <div className="flex flex-col h-[100dvh] bg-background">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 pt-4 pb-2 safe-area-top">
@@ -398,4 +402,7 @@ export default function CryptoDetailPage() {
       />
     </div>
   );
+
+  if (!isMobile) return <DesktopLayout hideSidebar>{content}</DesktopLayout>;
+  return content;
 }
