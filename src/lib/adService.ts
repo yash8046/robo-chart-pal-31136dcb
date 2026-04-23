@@ -75,7 +75,7 @@ export async function initAdMob(): Promise<void> {
 
   try {
     await AdMob.initialize({
-      initializeForTesting: false,
+      initializeForTesting: USE_TEST_ADS,
     });
     isInitialized = true;
 
