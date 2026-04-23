@@ -35,20 +35,11 @@ export function getFirebaseAuth() {
   return getAuth(getFirebaseApp());
 }
 
-async function exchangeGoogleUserToSession() {
-  const auth = getFirebaseAuth();
-  const user = auth.currentUser;
-
-  if (!user) {
-    throw new Error('Google sign-in did not return a user session');
-  }
-
-  const idToken = await user.getIdToken(true);
+async function exchangeCredentialToSession(googleIdToken: string) {
   const { error } = await supabase.auth.signInWithIdToken({
     provider: 'google',
-    token: idToken,
+    token: googleIdToken,
   });
-
   if (error) throw error;
 }
 
@@ -59,8 +50,11 @@ export async function signInWithGoogleWeb(): Promise<{ redirected?: boolean; err
 
   try {
     await setPersistence(auth, browserLocalPersistence);
-    await signInWithPopup(auth, provider);
-    await exchangeGoogleUserToSession();
+    const result = await signInWithPopup(auth, provider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    const rawGoogleIdToken = credential?.idToken;
+    if (!rawGoogleIdToken) throw new Error('No Google ID token returned');
+    await exchangeCredentialToSession(rawGoogleIdToken);
     return {};
   } catch (error: any) {
     const code = error?.code || '';
@@ -87,7 +81,10 @@ export async function completeGoogleWebRedirectSignIn(): Promise<{ completed: bo
       return { completed: false };
     }
 
-    await exchangeGoogleUserToSession();
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    const rawGoogleIdToken = credential?.idToken;
+    if (!rawGoogleIdToken) throw new Error('No Google ID token from redirect');
+    await exchangeCredentialToSession(rawGoogleIdToken);
     return { completed: true };
   } catch (error) {
     return { completed: false, error: error instanceof Error ? error : new Error(String(error)) };
