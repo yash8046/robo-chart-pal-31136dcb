@@ -102,7 +102,7 @@ async function loadInterstitialAd(): Promise<void> {
   try {
     await AdMob.prepareInterstitial({
       adId: AD_UNITS.interstitial,
-      isTesting: false,
+      isTesting: USE_TEST_ADS,
     });
     interstitialAdLoaded = true;
   } catch (err: any) {
@@ -142,7 +142,7 @@ async function loadRewardedAd(): Promise<void> {
   try {
     await AdMob.prepareRewardVideoAd({
       adId: AD_UNITS.rewarded,
-      isTesting: false,
+      isTesting: USE_TEST_ADS,
     });
     rewardedAdLoaded = true;
   } catch (err: any) {
@@ -182,7 +182,7 @@ async function loadAppOpenAd(): Promise<void> {
   try {
     await AdMob.prepareInterstitial({
       adId: AD_UNITS.appOpen,
-      isTesting: false,
+      isTesting: USE_TEST_ADS,
     });
     appOpenAdLoaded = true;
   } catch (err: any) {
