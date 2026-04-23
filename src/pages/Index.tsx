@@ -127,89 +127,146 @@ const Index = () => {
   if (!isMobile) {
     return (
       <DesktopLayout>
-        <div className="flex-1 flex flex-col gap-4 p-4 overflow-hidden">
-          {/* Top bar: Portfolio summary + region toggle + search */}
-          <div className="flex items-center gap-4 flex-shrink-0">
-            <div className="flex-1" data-tour="portfolio"><PortfolioSummary /></div>
-            <div className="relative w-72">
-              <div className="flex items-center gap-2.5 glass-surface rounded-xl px-3 py-2.5">
-                <Search className="w-4 h-4 text-muted-foreground/40 flex-shrink-0" />
-                <input
-                  type="text"
-                  placeholder="Search stocks…"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onFocus={() => setSearchFocused(true)}
-                  onBlur={() => setTimeout(() => setSearchFocused(false), 200)}
-                  className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground/30 outline-none flex-1"
-                />
-                {searchQuery && (
-                  <button onClick={() => setSearchQuery('')} className="p-0.5">
-                    <X className="w-3.5 h-3.5 text-muted-foreground/40" />
-                  </button>
+        <div className="flex-1 flex flex-col h-full overflow-hidden">
+          {/* ── Header ── */}
+          <div className="flex-shrink-0 px-8 pt-6 pb-4 border-b border-border/10">
+            <div className="flex items-center gap-6 max-w-[1600px] mx-auto">
+              {/* Search */}
+              <div className="relative flex-1 max-w-xl">
+                <div className={`flex items-center gap-3 glass-surface rounded-2xl px-5 py-3 transition-all ${
+                  searchFocused ? 'border-primary/30 bg-card/60 shadow-[0_0_16px_hsl(172_66%_50%/0.1)]' : ''
+                }`}>
+                  <Search className="w-5 h-5 text-muted-foreground/40 flex-shrink-0" />
+                  <input
+                    type="text"
+                    placeholder="Search stocks (e.g. Reliance, Tesla)"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onFocus={() => setSearchFocused(true)}
+                    onBlur={() => setTimeout(() => setSearchFocused(false), 200)}
+                    className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground/30 outline-none flex-1"
+                  />
+                  {searchQuery && (
+                    <button onClick={() => setSearchQuery('')} className="p-0.5">
+                      <X className="w-4 h-4 text-muted-foreground/40" />
+                    </button>
+                  )}
+                </div>
+                {searchFocused && searchQuery && searchResults.length > 0 && (
+                  <div className="absolute top-full left-0 right-0 mt-1.5 glass-card-strong rounded-2xl shadow-2xl shadow-black/40 z-50 max-h-[360px] overflow-y-auto">
+                    {searchResults.map(stock => {
+                      const live = watchlistMap.get(stock.symbol);
+                      const isUS = !stock.yahoo_symbol.endsWith('.NS') && !stock.yahoo_symbol.endsWith('.BO') && !stock.yahoo_symbol.startsWith('^');
+                      return (
+                        <button key={stock.symbol} onMouseDown={() => navigate(`/stock/${stock.symbol}`)}
+                          className="w-full flex items-center justify-between px-5 py-3 hover:bg-muted/20 transition-colors">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <StockLogo symbol={stock.symbol} name={stock.name} size="md" />
+                            <div className="text-left min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <p className="text-sm font-semibold text-foreground">{stock.symbol}</p>
+                                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] text-muted-foreground/60">
+                                  {isUS ? '🇺🇸 US' : '🇮🇳 NSE'}
+                                </span>
+                              </div>
+                              <p className="text-[10px] text-muted-foreground/50 truncate">{stock.name}</p>
+                            </div>
+                          </div>
+                          {live && live.price > 0 && (
+                            <div className="text-right flex-shrink-0 ml-3">
+                              <p className="text-xs font-mono font-semibold text-foreground">
+                                {isUS ? '$' : '₹'}{live.price.toLocaleString(isUS ? 'en-US' : 'en-IN', { maximumFractionDigits: 2 })}
+                              </p>
+                              <p className={`text-[10px] font-mono ${live.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
+                                {live.changePercent >= 0 ? '+' : ''}{live.changePercent.toFixed(2)}%
+                              </p>
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
-              {searchFocused && searchQuery && searchResults.length > 0 && (
-                <div className="absolute top-full left-0 right-0 mt-1 glass-card-strong rounded-xl shadow-2xl shadow-black/40 z-50 max-h-[320px] overflow-y-auto">
-                  {searchResults.map(stock => {
-                    const live = watchlistMap.get(stock.symbol);
-                    const isUS = !stock.yahoo_symbol.endsWith('.NS') && !stock.yahoo_symbol.endsWith('.BO') && !stock.yahoo_symbol.startsWith('^');
-                    return (
-                      <button key={stock.symbol} onMouseDown={() => navigate(`/stock/${stock.symbol}`)}
-                        className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-muted/20 transition-colors">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <StockLogo symbol={stock.symbol} name={stock.name} size="md" />
-                          <div className="text-left min-w-0">
-                            <p className="text-sm font-semibold text-foreground">{stock.symbol}</p>
-                            <p className="text-[10px] text-muted-foreground/50 truncate">{stock.name}</p>
-                          </div>
-                        </div>
-                        {live && live.price > 0 && (
-                          <div className="text-right flex-shrink-0 ml-2">
-                            <p className="text-xs font-mono font-semibold text-foreground">
-                              {isUS ? '$' : '₹'}{live.price.toLocaleString(isUS ? 'en-US' : 'en-IN', { maximumFractionDigits: 2 })}
-                            </p>
-                            <p className={`text-[10px] font-mono ${live.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
-                              {live.changePercent >= 0 ? '+' : ''}{live.changePercent.toFixed(2)}%
-                            </p>
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })}
+
+              {/* Tabs */}
+              <div className="inline-flex p-1 rounded-full glass-surface border border-border/20">
+                {TABS.map(tab => {
+                  const isActive = activeTab === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      onClick={() => setActiveTab(tab.key)}
+                      className="relative flex items-center gap-2 px-5 py-2 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors z-10"
+                      style={{ color: isActive ? 'hsl(var(--primary))' : 'rgba(180,195,220,0.55)' }}
+                    >
+                      {isActive && (
+                        <motion.div
+                          layoutId="desktop-tab-pill"
+                          transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                          className="absolute inset-0 rounded-full -z-10"
+                          style={{
+                            background: 'linear-gradient(135deg, hsl(var(--primary) / 0.22), hsl(var(--primary) / 0.08))',
+                            boxShadow: '0 0 18px hsl(var(--primary) / 0.22), inset 0 0 0 1px hsl(var(--primary) / 0.28)',
+                          }}
+                        />
+                      )}
+                      <tab.icon className="w-4 h-4" />
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Right: region + credits + profile */}
+              <div className="flex items-center gap-3 flex-shrink-0">
+                <MarketRegionToggle />
+                <Link to="/credits" className={`flex items-center gap-1.5 px-3 py-2 rounded-full transition-all ${
+                  isLowCredits ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'
+                }`}>
+                  <Zap className="w-3.5 h-3.5" />
+                  <span className="text-xs font-mono font-bold">{credits === null ? '…' : credits}</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(true)}
+                  className="relative flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-transform"
+                  style={{ background: 'hsl(var(--primary) / 0.15)' }}
+                >
+                  <div className={`w-full h-full rounded-full bg-gradient-to-br ${avatarPreset.gradient} flex items-center justify-center`}>
+                    <AchievementIcon name={avatarPreset.icon} className="w-4.5 h-4.5 text-primary" />
+                  </div>
+                  <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-gain border-2 border-background shadow-[0_0_6px_hsl(142_71%_45%/0.4)]" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Body: 2-column ── */}
+          <div className="flex-1 min-h-0 flex gap-6 px-8 py-6 max-w-[1600px] mx-auto w-full overflow-hidden">
+            {/* Left: active tab content */}
+            <div className="flex-1 min-w-0 overflow-y-auto scrollbar-thin pr-2">
+              {activeTab === 'explore' && <DesktopExploreTab />}
+              {activeTab === 'watchlist' && <Watchlist />}
+              {activeTab === 'holdings' && (
+                <div className="space-y-6">
+                  <PortfolioSummary />
+                  <Positions />
                 </div>
               )}
             </div>
-            <MarketRegionToggle />
-          </div>
 
-          {/* 3-column dashboard */}
-          <div className="flex-1 flex gap-4 min-h-0">
-            {/* Left: Watchlist */}
-            <div className="w-[280px] flex-shrink-0 flex flex-col gap-4 min-h-0 overflow-y-auto scrollbar-thin" data-tour="watchlist">
-              <Watchlist />
-              <TopPerformers />
-            </div>
-
-            {/* Center: Chart + Holdings */}
-            <div className="flex-1 flex flex-col gap-4 min-w-0">
-              <div className="flex-1 min-h-0 rounded-2xl overflow-hidden" data-tour="chart">
-                <TradingChart minimal />
+            {/* Right: India Movers sticky panel */}
+            <div className="w-[320px] 2xl:w-[360px] flex-shrink-0 overflow-y-auto scrollbar-thin">
+              <div className="sticky top-0 space-y-5">
+                <TopPerformers />
               </div>
-              <div className="grid grid-cols-2 gap-4 flex-shrink-0" style={{ maxHeight: '200px' }}>
-                <div className="rounded-2xl bg-card/40 overflow-hidden"><Positions /></div>
-                <div className="rounded-2xl bg-card/40 overflow-hidden"><TradeHistory /></div>
-              </div>
-            </div>
-
-            {/* Right: Trade Panel + Explore */}
-            <div className="w-[300px] flex-shrink-0 flex flex-col gap-4 min-h-0 overflow-y-auto scrollbar-thin">
-              <div className="flex-shrink-0" data-tour="trade-panel"><TradePanel /></div>
-              <ExploreStocks />
             </div>
           </div>
         </div>
+
         <GuidedTour />
+        <ProfileSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       </DesktopLayout>
     );
   }
