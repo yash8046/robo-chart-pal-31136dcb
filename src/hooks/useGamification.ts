@@ -152,18 +152,20 @@ export function useGamification() {
 
     const newXP = Number(result.xp);
     const newLevel = Number(result.level);
-    const newTag = String(result.tag);
+    const safeLevel = getLevelFromXP(newXP);
+    const newTag = getTagForLevel(safeLevel);
     const prevLevel = Number(result.prev_level);
 
-    const currentFloor = newLevel <= 1 ? 0 : getThresholdForLevel(newLevel);
-    const nextCeiling = getThresholdForLevel(newLevel <= 1 ? 1 : newLevel + 1);
+    const currentFloor = safeLevel <= 1 ? 0 : getThresholdForLevel(safeLevel);
+    const xpNeededThisLevel = getXPForNextLevel(safeLevel);
+    const safeXpInLevel = Math.max(0, newXP - currentFloor);
 
     setState(prev => ({
       ...prev,
-      xp: newXP, level: newLevel, tag: newTag,
-      progress: getXPProgress(newXP, newLevel),
-      xpToNext: nextCeiling - currentFloor,
-      xpInLevel: newXP - currentFloor,
+      xp: newXP, level: safeLevel, tag: newTag,
+      progress: getXPProgress(newXP, safeLevel),
+      xpToNext: xpNeededThisLevel,
+      xpInLevel: Math.min(safeXpInLevel, xpNeededThisLevel),
     }));
 
     setXPGainEvent({ amount, timestamp: Date.now() });
