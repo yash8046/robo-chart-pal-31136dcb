@@ -176,17 +176,20 @@ export async function showRewardedAd(feature = 'Feature'): Promise<AdResult> {
 }
 
 // ============ APP OPEN (native App Open Ad via custom plugin) ============
+interface AppOpenAdPlugin {
+  preloadAd(): Promise<{ loaded: boolean }>;
+  showAdIfAvailable(): Promise<{ shown: boolean }>;
+}
+
+const AppOpenAdNative = registerPlugin<AppOpenAdPlugin>('AppOpenAd');
+
 export async function showAppOpenAd(): Promise<AdResult> {
   if (!isNative()) return { granted: true, adShown: false };
   if (shouldSuppressAds()) return { granted: true, adShown: false, message: 'ad-free' };
 
   try {
-    const { Capacitor } = await import('@capacitor/core');
-    const AppOpenAd = Capacitor.Plugins['AppOpenAd'] as any;
-    if (AppOpenAd?.showAdIfAvailable) {
-      await AppOpenAd.showAdIfAvailable();
-      return { granted: true, adShown: true };
-    }
+    await AppOpenAdNative.showAdIfAvailable();
+    return { granted: true, adShown: true };
   } catch (err: any) {
     console.warn('App Open Ad show failed:', err?.message);
   }
@@ -198,11 +201,7 @@ export async function showAppOpenAd(): Promise<AdResult> {
 export async function preloadAppOpenAd(): Promise<void> {
   if (!isNative() || shouldSuppressAds()) return;
   try {
-    const { Capacitor } = await import('@capacitor/core');
-    const AppOpenAd = Capacitor.Plugins['AppOpenAd'] as any;
-    if (AppOpenAd?.preloadAd) {
-      await AppOpenAd.preloadAd();
-    }
+    await AppOpenAdNative.preloadAd();
   } catch {}
 }
 
