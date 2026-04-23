@@ -12,7 +12,12 @@
           "package_name": "com.algo.insight"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "824601819203-tjv0qh87k7np2s1ad93kgddgn6co8smp.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDXTbcv7IJ6z3xfu1rceCxtkN9o63CelEE"
