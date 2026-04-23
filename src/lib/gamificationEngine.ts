@@ -151,7 +151,7 @@ export function getLevelFromXP(xp: number): number {
 }
 
 export function getXPForNextLevel(level: number): number {
-  return getThresholdForLevel(level + 1);
+  return getThresholdForLevel(level + 1) - getThresholdForLevel(level);
 }
 
 export function getXPProgress(xp: number, level: number): number {
