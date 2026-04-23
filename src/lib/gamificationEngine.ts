@@ -20,8 +20,8 @@ export const XP_REWARDS = {
   WIN_STREAK_3: 30,
   WIN_STREAK_5: 60,
   WIN_STREAK_10: 120,
-  VIEW_STOCK_DETAIL: 2,
-  USE_INDICATOR: 5,
+  VIEW_STOCK_DETAIL: 0,
+  USE_INDICATOR: 0,
   SAVE_STRATEGY: 20,
   DAILY_MISSION_COMPLETE: 0, // XP comes from mission itself
 } as const;
@@ -30,9 +30,7 @@ export type XPAction = keyof typeof XP_REWARDS;
 
 // ─── Daily XP Caps ───
 export const DAILY_CAPS: Partial<Record<XPAction, number>> = {
-  VIEW_STOCK_DETAIL: 10,
   WATCHLIST_ADD: 5,
-  USE_INDICATOR: 5,
   AI_INSIGHT_USED: 10,
 };
 
@@ -153,7 +151,7 @@ export function getLevelFromXP(xp: number): number {
 }
 
 export function getXPForNextLevel(level: number): number {
-  return getThresholdForLevel(level + 1);
+  return getThresholdForLevel(level + 1) - getThresholdForLevel(level);
 }
 
 export function getXPProgress(xp: number, level: number): number {

@@ -25,7 +25,7 @@ const CATEGORY_META: Record<AchievementCategory, { label: string; iconName: stri
 export default function ProfilePage() {
   const { user } = useAuth();
   const {
-    xp, level, tag, progress, xpToNext,
+    xp, level, tag, progress, xpToNext, xpInLevel,
     unlockedAchievements, streak, missions,
   } = useGamificationContext();
   const { trades, watchlist } = useTradingStore();
@@ -172,7 +172,7 @@ export default function ProfilePage() {
             </div>
             <div className="flex items-center justify-between text-[9px]">
               <span className="text-muted-foreground/50 font-mono">
-                {xp.toLocaleString()} / {xpToNext.toLocaleString()} XP
+                {xpInLevel.toLocaleString()} / {xpToNext.toLocaleString()} XP
               </span>
               <span className="text-primary/70 font-bold">{Math.round(progress)}%</span>
             </div>
