@@ -87,7 +87,10 @@ export async function completeGoogleWebRedirectSignIn(): Promise<{ completed: bo
       return { completed: false };
     }
 
-    await exchangeGoogleUserToSession();
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    const rawGoogleIdToken = credential?.idToken;
+    if (!rawGoogleIdToken) throw new Error('No Google ID token from redirect');
+    await exchangeCredentialToSession(rawGoogleIdToken);
     return { completed: true };
   } catch (error) {
     return { completed: false, error: error instanceof Error ? error : new Error(String(error)) };
