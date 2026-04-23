@@ -29,6 +29,7 @@ import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/comp
 import { Capacitor } from '@capacitor/core';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { showAdAfterAction } from '@/lib/adService';
 
 interface StockOption { symbol: string; name: string; yahoo_symbol: string; }
 
@@ -527,6 +528,8 @@ export default function BacktestPage() {
       setPresetResult(backtestResult);
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
+      // Show ad after backtest completes
+      showAdAfterAction(2000).catch(() => {});
     } catch (e: any) { setPresetError(e.message || 'Backtest failed'); }
     finally { setPresetRunning(false); }
   };

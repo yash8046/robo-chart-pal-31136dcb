@@ -4,6 +4,7 @@ import { useCreateSip, useSipPlans } from '@/hooks/useSipData';
 import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
+import { showAdAfterAction } from '@/lib/adService';
 
 interface Props {
   open: boolean;
@@ -83,6 +84,8 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       onSuccess: () => {
         toast.success('SIP created successfully');
         onClose();
+        // Show ad after SIP creation
+        showAdAfterAction(1500).catch(() => {});
       },
     });
   };
