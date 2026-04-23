@@ -84,8 +84,21 @@ export default function ProfilePage() {
       watchlistCount: watchlist.length,
       loginStreak: streak.currentStreak,
       learningTermsMastered,
+      learningTermsTotal: mastery.length,
       rsiTaps: learnRaw.rsi?.taps || 0,
       emaTaps: learnRaw.ema?.taps || 0,
+      longTrades: trades.filter(t => t.side === 'buy').length,
+      shortTrades: trades.filter(t => t.side === 'sell').length,
+      drawingUses: Number(localStorage.getItem('drawing_uses') || 0),
+      indicatorUses: Number(localStorage.getItem('indicator_uses') || 0),
+      sipCount: Number(localStorage.getItem('sip_count') || 0),
+      strategyUses: Number(localStorage.getItem('strategy_uses') || 0),
+      exportUses: Number(localStorage.getItem('export_uses') || 0),
+      priceAlertCount: Number(localStorage.getItem('price_alert_count') || 0),
+      fullscreenUses: Number(localStorage.getItem('fullscreen_uses') || 0),
+      explainChartUses: Number(localStorage.getItem('explain_chart_uses') || 0),
+      stocksViewed: Number(localStorage.getItem('stocks_viewed_count') || 0),
+      missionsCompleted: Number(localStorage.getItem('missions_completed') || 0),
     };
   }, [trades, cryptoTrades, sipTransactions, watchlist, streak.currentStreak]);
 
