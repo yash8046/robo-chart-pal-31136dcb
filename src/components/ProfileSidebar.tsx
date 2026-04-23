@@ -21,7 +21,7 @@ interface ProfileSidebarProps {
 
 export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { user, signOut } = useAuth();
-  const { xp, level, tag, progress, streak } = useGamificationContext();
+  const { xp, level, tag, progress, xpInLevel, xpToNext, streak } = useGamificationContext();
   const { trades, positions } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
   const { totals: sipTotals } = useSipHoldingsLive();
