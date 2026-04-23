@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { incrementUserCounter, type TrackingKey } from '@/lib/userLocalStorage';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   XP_REWARDS,
@@ -157,9 +158,24 @@ export function useGamification() {
     }
   }, [user]);
 
+  // Map XP actions to localStorage tracking keys
+  const ACTION_TO_TRACKING: Partial<Record<XPAction, TrackingKey>> = {
+    AI_INSIGHT_USED: 'ai_insight_uses',
+    BACKTEST_USED: 'backtest_uses',
+    USE_INDICATOR: 'indicator_uses',
+    SAVE_STRATEGY: 'strategy_uses',
+    VIEW_STOCK_DETAIL: 'stocks_viewed_count',
+  };
+
   // Award XP with cap check
   const awardXP = useCallback(async (action: XPAction) => {
     if (!user) return;
+
+    // Increment user-scoped tracking counter
+    const trackingKey = ACTION_TO_TRACKING[action];
+    if (trackingKey) {
+      incrementUserCounter(user.id, trackingKey);
+    }
 
     const allowed = await checkAndIncrement(action);
     if (allowed) {
