@@ -425,7 +425,7 @@ export default function StockDetailPage() {
       ]);
 
       const stockRow = stockRowRes.data;
-      const yahooSym = stockRow?.yahoo_symbol || (symbol.includes('.') || symbol.startsWith('^') ? symbol : `${symbol}.NS`);
+      const yahooSym = stockRow?.yahoo_symbol || (symbol.includes('.') || symbol.startsWith('^') ? symbol : (marketRegion === 'US' ? symbol : `${symbol}.NS`));
       const name = stockRow?.name || symbol;
       const resolvedRegion: 'IN' | 'US' = isIndianSymbol(yahooSym) ? 'IN' : 'US';
 

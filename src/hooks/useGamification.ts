@@ -89,11 +89,15 @@ export function useGamification() {
 
       const unlockedAchievements = (achieveRes.data || []).map((a: any) => a.achievement_id);
 
+      // For level 1 (clamped), floor is 0; otherwise floor is threshold(level)
+      const currentFloor = level <= 1 ? 0 : getThresholdForLevel(level);
+      const nextCeiling = getThresholdForLevel(level <= 1 ? 1 : level + 1);
+
       setState({
         xp, level, tag,
         progress: getXPProgress(xp, level),
-        xpToNext: getXPForNextLevel(level),
-        xpInLevel: xp - getThresholdForLevel(level),
+        xpToNext: nextCeiling - currentFloor,
+        xpInLevel: xp - currentFloor,
         unlockedAchievements,
       });
     } catch (e) {
