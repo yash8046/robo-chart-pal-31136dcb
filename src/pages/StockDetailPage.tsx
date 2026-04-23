@@ -452,11 +452,20 @@ export default function StockDetailPage() {
       const price = isIndian ? rawPrice : rawPrice * rate;
       const prevClose = chartData.previousClose || rawPrice;
       const prevCloseFinal = isIndian ? prevClose : prevClose * rate;
-      const change = price - prevCloseFinal;
-      const changePct = prevCloseFinal > 0 ? (change / prevCloseFinal) * 100 : 0;
 
       const candles = chartData.candles || [];
       setChartCandles(candles);
+
+      // Compute change relative to the timeframe:
+      // 1D → current price vs previous close (daily change)
+      // 1W/1M/1Y → current price vs first candle's open (period change)
+      let refPrice = prevCloseFinal;
+      if (tf !== '1D' && candles.length > 0) {
+        const firstOpen = candles[0].open;
+        refPrice = isIndian ? firstOpen : firstOpen * rate;
+      }
+      const change = price - refPrice;
+      const changePct = refPrice > 0 ? (change / refPrice) * 100 : 0;
 
       const highs = candles.map(c => c.high);
       const lows = candles.map(c => c.low);
