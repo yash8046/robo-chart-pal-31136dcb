@@ -138,49 +138,46 @@ export function pickDailyMissions(
   return selected;
 }
 
-// ─── Level Thresholds (1–100) ───
-function generateLevelThresholds(): number[] {
-  const thresholds: number[] = [0];
-  for (let i = 1; i <= 100; i++) {
-    const xp = Math.floor(50 * Math.pow(i, 1.5));
-    thresholds.push(xp);
-  }
-  return thresholds;
+// ─── Level Thresholds (infinite — computed on the fly) ───
+export function getThresholdForLevel(level: number): number {
+  if (level <= 0) return 0;
+  return Math.floor(50 * Math.pow(level, 1.5));
 }
 
-export const LEVEL_THRESHOLDS = generateLevelThresholds();
-
 export function getLevelFromXP(xp: number): number {
-  for (let i = LEVEL_THRESHOLDS.length - 1; i >= 0; i--) {
-    if (xp >= LEVEL_THRESHOLDS[i]) return i;
+  let level = 1;
+  while (xp >= getThresholdForLevel(level)) {
+    level++;
   }
-  return 1;
+  return level - 1 < 1 ? 1 : level - 1;
 }
 
 export function getXPForNextLevel(level: number): number {
-  if (level >= 100) return LEVEL_THRESHOLDS[100];
-  return LEVEL_THRESHOLDS[level + 1];
+  return getThresholdForLevel(level + 1);
 }
 
 export function getXPProgress(xp: number, level: number): number {
-  if (level >= 100) return 100;
-  const currentThreshold = LEVEL_THRESHOLDS[level];
-  const nextThreshold = LEVEL_THRESHOLDS[level + 1];
+  const currentThreshold = getThresholdForLevel(level);
+  const nextThreshold = getThresholdForLevel(level + 1);
+  if (nextThreshold === currentThreshold) return 100;
   const progress = ((xp - currentThreshold) / (nextThreshold - currentThreshold)) * 100;
   return Math.min(100, Math.max(0, progress));
 }
 
-// ─── Tags ───
-export type UserTag = 'Beginner' | 'Rookie' | 'Amateur' | 'Intermediate' | 'Pro' | 'Expert' | 'Legend';
+// ─── Tags (infinite tiers like PUBG / Free Fire) ───
+export type UserTag = 'Beginner' | 'Rookie' | 'Amateur' | 'Intermediate' | 'Pro' | 'Expert' | 'Master' | 'Grandmaster' | 'Mythic' | 'Immortal';
 
 export const TAG_LEVELS: { tag: UserTag; minLevel: number }[] = [
   { tag: 'Beginner', minLevel: 1 },
-  { tag: 'Rookie', minLevel: 5 },
-  { tag: 'Amateur', minLevel: 15 },
-  { tag: 'Intermediate', minLevel: 30 },
-  { tag: 'Pro', minLevel: 50 },
-  { tag: 'Expert', minLevel: 75 },
-  { tag: 'Legend', minLevel: 95 },
+  { tag: 'Rookie', minLevel: 3 },
+  { tag: 'Amateur', minLevel: 8 },
+  { tag: 'Intermediate', minLevel: 15 },
+  { tag: 'Pro', minLevel: 30 },
+  { tag: 'Expert', minLevel: 50 },
+  { tag: 'Master', minLevel: 75 },
+  { tag: 'Grandmaster', minLevel: 100 },
+  { tag: 'Mythic', minLevel: 150 },
+  { tag: 'Immortal', minLevel: 200 },
 ];
 
 export const SPECIAL_TAGS: { id: string; label: string; condition: string }[] = [
