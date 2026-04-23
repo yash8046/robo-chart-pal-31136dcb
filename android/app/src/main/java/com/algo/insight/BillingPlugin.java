@@ -1,0 +1,316 @@
+package com.algo.insight;
+
+import android.util.Log;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.android.billingclient.api.*;
+import com.getcapacitor.*;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@CapacitorPlugin(name = "PlayBilling")
+public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
+
+    private static final String TAG = "PlayBilling";
+    private BillingClient billingClient;
+    private PluginCall pendingPurchaseCall;
+
+    @Override
+    public void load() {
+        billingClient = BillingClient.newBuilder(getContext())
+                .setListener(this)
+                .enablePendingPurchases()
+                .build();
+
+        billingClient.startConnection(new BillingClientStateListener() {
+            @Override
+            public void onBillingSetupFinished(@NonNull BillingResult result) {
+                Log.d(TAG, "Billing setup finished: " + result.getResponseCode());
+            }
+
+            @Override
+            public void onBillingServiceDisconnected() {
+                Log.w(TAG, "Billing service disconnected");
+            }
+        });
+    }
+
+    private void ensureConnected(Runnable onReady, PluginCall call) {
+        if (billingClient.isReady()) {
+            onReady.run();
+            return;
+        }
+        billingClient.startConnection(new BillingClientStateListener() {
+            @Override
+            public void onBillingSetupFinished(@NonNull BillingResult result) {
+                if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) {
+                    onReady.run();
+                } else {
+                    call.reject("Billing connect failed: " + result.getResponseCode());
+                }
+            }
+
+            @Override
+            public void onBillingServiceDisconnected() {
+                call.reject("Billing service disconnected");
+            }
+        });
+    }
+
+    /**
+     * Query active subscriptions.
+     */
+    @PluginMethod
+    public void getActiveSubscriptions(PluginCall call) {
+        ensureConnected(() -> {
+            billingClient.queryPurchasesAsync(
+                    QueryPurchasesParams.newBuilder()
+                            .setProductType(BillingClient.ProductType.SUBS)
+                            .build(),
+                    (result, purchases) -> {
+                        try {
+                            JSONArray arr = new JSONArray();
+                            for (Purchase p : purchases) {
+                                if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+                                    JSONObject obj = new JSONObject();
+                                    obj.put("productId", p.getProducts().get(0));
+                                    obj.put("purchaseToken", p.getPurchaseToken());
+                                    obj.put("orderId", p.getOrderId());
+                                    obj.put("isAcknowledged", p.isAcknowledged());
+                                    arr.put(obj);
+
+                                    // Auto-acknowledge if needed
+                                    if (!p.isAcknowledged()) {
+                                        AcknowledgePurchaseParams ackParams =
+                                                AcknowledgePurchaseParams.newBuilder()
+                                                        .setPurchaseToken(p.getPurchaseToken())
+                                                        .build();
+                                        billingClient.acknowledgePurchase(ackParams, ackResult -> {
+                                            Log.d(TAG, "Acknowledged: " + ackResult.getResponseCode());
+                                        });
+                                    }
+                                }
+                            }
+                            JSObject ret = new JSObject();
+                            ret.put("subscriptions", arr.toString());
+                            call.resolve(ret);
+                        } catch (Exception e) {
+                            call.reject("Parse error", e);
+                        }
+                    });
+        }, call);
+    }
+
+    /**
+     * Query one-time (INAPP) purchases.
+     */
+    @PluginMethod
+    public void getInAppPurchases(PluginCall call) {
+        ensureConnected(() -> {
+            billingClient.queryPurchasesAsync(
+                    QueryPurchasesParams.newBuilder()
+                            .setProductType(BillingClient.ProductType.INAPP)
+                            .build(),
+                    (result, purchases) -> {
+                        try {
+                            JSONArray arr = new JSONArray();
+                            for (Purchase p : purchases) {
+                                if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+                                    JSONObject obj = new JSONObject();
+                                    obj.put("productId", p.getProducts().get(0));
+                                    obj.put("purchaseToken", p.getPurchaseToken());
+                                    obj.put("orderId", p.getOrderId());
+                                    obj.put("isAcknowledged", p.isAcknowledged());
+                                    arr.put(obj);
+                                }
+                            }
+                            JSObject ret = new JSObject();
+                            ret.put("purchases", arr.toString());
+                            call.resolve(ret);
+                        } catch (Exception e) {
+                            call.reject("Parse error", e);
+                        }
+                    });
+        }, call);
+    }
+
+    /**
+     * Launch a subscription purchase flow.
+     * Expects: { productId: string, offerToken: string }
+     */
+    @PluginMethod
+    public void purchaseSubscription(PluginCall call) {
+        String productId = call.getString("productId");
+        if (productId == null) {
+            call.reject("productId is required");
+            return;
+        }
+
+        ensureConnected(() -> {
+            List<QueryProductDetailsParams.Product> products = new ArrayList<>();
+            products.add(QueryProductDetailsParams.Product.newBuilder()
+                    .setProductId(productId)
+                    .setProductType(BillingClient.ProductType.SUBS)
+                    .build());
+
+            billingClient.queryProductDetailsAsync(
+                    QueryProductDetailsParams.newBuilder().setProductList(products).build(),
+                    (result, detailsList) -> {
+                        if (detailsList == null || detailsList.isEmpty()) {
+                            call.reject("Product not found: " + productId);
+                            return;
+                        }
+
+                        ProductDetails details = detailsList.get(0);
+                        List<ProductDetails.SubscriptionOfferDetails> offers =
+                                details.getSubscriptionOfferDetails();
+
+                        if (offers == null || offers.isEmpty()) {
+                            call.reject("No offers for product: " + productId);
+                            return;
+                        }
+
+                        // Use first offer (base plan) or match offerToken
+                        String requestedOffer = call.getString("offerToken");
+                        ProductDetails.SubscriptionOfferDetails selectedOffer = offers.get(0);
+                        if (requestedOffer != null) {
+                            for (ProductDetails.SubscriptionOfferDetails o : offers) {
+                                if (o.getOfferToken().equals(requestedOffer)) {
+                                    selectedOffer = o;
+                                    break;
+                                }
+                            }
+                        }
+
+                        List<BillingFlowParams.ProductDetailsParams> params = new ArrayList<>();
+                        params.add(BillingFlowParams.ProductDetailsParams.newBuilder()
+                                .setProductDetails(details)
+                                .setOfferToken(selectedOffer.getOfferToken())
+                                .build());
+
+                        pendingPurchaseCall = call;
+
+                        BillingFlowParams flowParams = BillingFlowParams.newBuilder()
+                                .setProductDetailsParamsList(params)
+                                .build();
+
+                        billingClient.launchBillingFlow(getActivity(), flowParams);
+                    });
+        }, call);
+    }
+
+    /**
+     * Launch a one-time (INAPP) purchase flow.
+     * Expects: { productId: string }
+     */
+    @PluginMethod
+    public void purchaseInApp(PluginCall call) {
+        String productId = call.getString("productId");
+        if (productId == null) {
+            call.reject("productId is required");
+            return;
+        }
+
+        ensureConnected(() -> {
+            List<QueryProductDetailsParams.Product> products = new ArrayList<>();
+            products.add(QueryProductDetailsParams.Product.newBuilder()
+                    .setProductId(productId)
+                    .setProductType(BillingClient.ProductType.INAPP)
+                    .build());
+
+            billingClient.queryProductDetailsAsync(
+                    QueryProductDetailsParams.newBuilder().setProductList(products).build(),
+                    (result, detailsList) -> {
+                        if (detailsList == null || detailsList.isEmpty()) {
+                            call.reject("Product not found: " + productId);
+                            return;
+                        }
+
+                        ProductDetails details = detailsList.get(0);
+                        List<BillingFlowParams.ProductDetailsParams> params = new ArrayList<>();
+                        params.add(BillingFlowParams.ProductDetailsParams.newBuilder()
+                                .setProductDetails(details)
+                                .build());
+
+                        pendingPurchaseCall = call;
+
+                        BillingFlowParams flowParams = BillingFlowParams.newBuilder()
+                                .setProductDetailsParamsList(params)
+                                .build();
+
+                        billingClient.launchBillingFlow(getActivity(), flowParams);
+                    });
+        }, call);
+    }
+
+    /**
+     * Consume an INAPP purchase (for consumables like credit packs).
+     * Expects: { purchaseToken: string }
+     */
+    @PluginMethod
+    public void consumePurchase(PluginCall call) {
+        String token = call.getString("purchaseToken");
+        if (token == null) {
+            call.reject("purchaseToken is required");
+            return;
+        }
+
+        ConsumeParams params = ConsumeParams.newBuilder()
+                .setPurchaseToken(token)
+                .build();
+
+        billingClient.consumeAsync(params, (result, outToken) -> {
+            if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) {
+                JSObject ret = new JSObject();
+                ret.put("consumed", true);
+                call.resolve(ret);
+            } else {
+                call.reject("Consume failed: " + result.getResponseCode());
+            }
+        });
+    }
+
+    // -------- PurchasesUpdatedListener --------
+
+    @Override
+    public void onPurchasesUpdated(@NonNull BillingResult result, @Nullable List<Purchase> purchases) {
+        if (pendingPurchaseCall == null) return;
+
+        if (result.getResponseCode() == BillingClient.BillingResponseCode.OK && purchases != null) {
+            try {
+                Purchase p = purchases.get(0);
+
+                // Auto-acknowledge subscriptions
+                if (!p.isAcknowledged() && p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+                    AcknowledgePurchaseParams ackParams = AcknowledgePurchaseParams.newBuilder()
+                            .setPurchaseToken(p.getPurchaseToken())
+                            .build();
+                    billingClient.acknowledgePurchase(ackParams, ack -> {
+                        Log.d(TAG, "Purchase acknowledged: " + ack.getResponseCode());
+                    });
+                }
+
+                JSObject ret = new JSObject();
+                ret.put("productId", p.getProducts().get(0));
+                ret.put("purchaseToken", p.getPurchaseToken());
+                ret.put("orderId", p.getOrderId());
+                ret.put("state", p.getPurchaseState());
+                pendingPurchaseCall.resolve(ret);
+            } catch (Exception e) {
+                pendingPurchaseCall.reject("Purchase parse error", e);
+            }
+        } else if (result.getResponseCode() == BillingClient.BillingResponseCode.USER_CANCELED) {
+            pendingPurchaseCall.reject("User cancelled");
+        } else {
+            pendingPurchaseCall.reject("Purchase failed: " + result.getResponseCode());
+        }
+
+        pendingPurchaseCall = null;
+    }
+}

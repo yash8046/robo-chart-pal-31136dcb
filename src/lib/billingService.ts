@@ -1,0 +1,179 @@
+/**
+ * Google Play Billing Service — wraps native BillingPlugin via Capacitor bridge.
+ * Provides subscription state, purchase flows, and ad-free entitlement checks.
+ */
+
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
+// ============ Types ============
+
+interface PlayBillingPlugin {
+  getActiveSubscriptions(): Promise<{ subscriptions: string }>;
+  getInAppPurchases(): Promise<{ purchases: string }>;
+  purchaseSubscription(opts: { productId: string; offerToken?: string }): Promise<PurchaseResult>;
+  purchaseInApp(opts: { productId: string }): Promise<PurchaseResult>;
+  consumePurchase(opts: { purchaseToken: string }): Promise<{ consumed: boolean }>;
+}
+
+interface PurchaseResult {
+  productId: string;
+  purchaseToken: string;
+  orderId: string;
+  state: number;
+}
+
+interface ActiveSubscription {
+  productId: string;
+  purchaseToken: string;
+  orderId: string;
+  isAcknowledged: boolean;
+}
+
+// ============ Plugin ============
+
+const PlayBilling = registerPlugin<PlayBillingPlugin>('PlayBilling');
+
+// ============ State ============
+
+let cachedSubscriptions: ActiveSubscription[] = [];
+let lastFetchedAt = 0;
+const CACHE_TTL = 5 * 60 * 1000; // 5 min
+
+// Product IDs that grant ad-free experience
+const AD_FREE_PRODUCT_IDS = ['algo_499'];
+
+// ============ API ============
+
+function isNative() {
+  return Capacitor.isNativePlatform();
+}
+
+/**
+ * Fetch active subscriptions from Google Play.
+ * Caches result for 5 minutes.
+ */
+export async function fetchActiveSubscriptions(force = false): Promise<ActiveSubscription[]> {
+  if (!isNative()) return [];
+
+  if (!force && cachedSubscriptions.length > 0 && Date.now() - lastFetchedAt < CACHE_TTL) {
+    return cachedSubscriptions;
+  }
+
+  try {
+    const result = await PlayBilling.getActiveSubscriptions();
+    cachedSubscriptions = JSON.parse(result.subscriptions || '[]');
+    lastFetchedAt = Date.now();
+
+    // Persist locally for offline checks
+    try {
+      localStorage.setItem('__billing_subs', JSON.stringify({
+        subs: cachedSubscriptions,
+        ts: Date.now(),
+      }));
+    } catch {}
+
+    return cachedSubscriptions;
+  } catch (err) {
+    console.warn('Failed to fetch subscriptions:', err);
+
+    // Fallback to local cache
+    try {
+      const raw = localStorage.getItem('__billing_subs');
+      if (raw) {
+        const { subs, ts } = JSON.parse(raw);
+        if (Date.now() - ts < 24 * 60 * 60 * 1000) {
+          cachedSubscriptions = subs;
+          return subs;
+        }
+      }
+    } catch {}
+
+    return [];
+  }
+}
+
+/**
+ * Check if user has an ad-free subscription (₹499 Pro plan).
+ */
+export async function isAdFreeUser(): Promise<boolean> {
+  const subs = await fetchActiveSubscriptions();
+  return subs.some(s => AD_FREE_PRODUCT_IDS.includes(s.productId));
+}
+
+/**
+ * Quick synchronous check using cached state. Use after initial fetch.
+ */
+export function isAdFreeCached(): boolean {
+  // Check memory cache first
+  if (cachedSubscriptions.some(s => AD_FREE_PRODUCT_IDS.includes(s.productId))) {
+    return true;
+  }
+
+  // Check localStorage fallback
+  try {
+    const raw = localStorage.getItem('__billing_subs');
+    if (raw) {
+      const { subs, ts } = JSON.parse(raw);
+      if (Date.now() - ts < 24 * 60 * 60 * 1000) {
+        return subs.some((s: ActiveSubscription) => AD_FREE_PRODUCT_IDS.includes(s.productId));
+      }
+    }
+  } catch {}
+
+  return false;
+}
+
+/**
+ * Launch subscription purchase flow.
+ */
+export async function purchaseSubscription(productId: string, offerToken?: string): Promise<PurchaseResult | null> {
+  if (!isNative()) return null;
+
+  try {
+    const result = await PlayBilling.purchaseSubscription({ productId, offerToken });
+    // Refresh cached state
+    await fetchActiveSubscriptions(true);
+    return result;
+  } catch (err: any) {
+    if (err?.message?.includes('cancelled')) return null;
+    throw err;
+  }
+}
+
+/**
+ * Launch one-time purchase flow (credit packs).
+ */
+export async function purchaseInApp(productId: string): Promise<PurchaseResult | null> {
+  if (!isNative()) return null;
+
+  try {
+    const result = await PlayBilling.purchaseInApp({ productId });
+    return result;
+  } catch (err: any) {
+    if (err?.message?.includes('cancelled')) return null;
+    throw err;
+  }
+}
+
+/**
+ * Consume a one-time purchase (required for consumables like credit packs).
+ */
+export async function consumePurchase(purchaseToken: string): Promise<boolean> {
+  if (!isNative()) return false;
+
+  try {
+    const result = await PlayBilling.consumePurchase({ purchaseToken });
+    return result.consumed;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Initialize billing — call on app start.
+ * Fetches active subs and sets cached state.
+ */
+export async function initBilling(): Promise<void> {
+  if (!isNative()) return;
+  await fetchActiveSubscriptions(true);
+}

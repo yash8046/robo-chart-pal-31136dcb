@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { showRewardedAd } from '@/lib/adService';
+import { showRewardedAd, showAdAfterAction } from '@/lib/adService';
 import { useCredits } from '@/hooks/useCredits';
 import { toast } from 'sonner';
 
@@ -21,13 +21,11 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
     if (pendingRef.current) return;
 
     if (!hasEnoughCredits(creditCost)) {
-      // Not enough credits → show low credits popup
       pendingCallbackRef.current = callback;
       setShowLowCreditsPopup(true);
       return;
     }
 
-    // Has enough credits → show confirmation popup
     pendingCallbackRef.current = callback;
     setShowConfirmPopup(true);
   }, [creditCost, hasEnoughCredits]);
@@ -74,7 +72,6 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
     }
     setShowLowCreditsPopup(false);
 
-    // If now has enough credits, show confirmation
     const cb = pendingCallbackRef.current;
     if (cb && hasEnoughCredits(creditCost)) {
       setShowConfirmPopup(true);
@@ -121,4 +118,26 @@ export function useInterstitialAd() {
   }, []);
 
   return { showInterstitial };
+}
+
+/**
+ * Hook to show an ad after a non-core action (trade, SIP, backtest completion).
+ * Returns a fire-and-forget function.
+ */
+export function usePostActionAd() {
+  const pendingRef = useRef(false);
+
+  const triggerPostActionAd = useCallback(async (delayMs = 2500) => {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
+    try {
+      await showAdAfterAction(delayMs);
+    } catch {
+      // silently ignore — never block UX
+    } finally {
+      pendingRef.current = false;
+    }
+  }, []);
+
+  return { triggerPostActionAd };
 }
