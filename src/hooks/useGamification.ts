@@ -89,11 +89,15 @@ export function useGamification() {
 
       const unlockedAchievements = (achieveRes.data || []).map((a: any) => a.achievement_id);
 
+      // For level 1 (clamped), floor is 0; otherwise floor is threshold(level)
+      const currentFloor = level <= 1 ? 0 : getThresholdForLevel(level);
+      const nextCeiling = getThresholdForLevel(level <= 1 ? 1 : level + 1);
+
       setState({
         xp, level, tag,
         progress: getXPProgress(xp, level),
-        xpToNext: getXPForNextLevel(level),
-        xpInLevel: xp - getThresholdForLevel(level),
+        xpToNext: nextCeiling - currentFloor,
+        xpInLevel: xp - currentFloor,
         unlockedAchievements,
       });
     } catch (e) {
@@ -146,12 +150,15 @@ export function useGamification() {
     const newTag = String(result.tag);
     const prevLevel = Number(result.prev_level);
 
+    const currentFloor = newLevel <= 1 ? 0 : getThresholdForLevel(newLevel);
+    const nextCeiling = getThresholdForLevel(newLevel <= 1 ? 1 : newLevel + 1);
+
     setState(prev => ({
       ...prev,
       xp: newXP, level: newLevel, tag: newTag,
       progress: getXPProgress(newXP, newLevel),
-      xpToNext: getXPForNextLevel(newLevel),
-      xpInLevel: newXP - getThresholdForLevel(newLevel),
+      xpToNext: nextCeiling - currentFloor,
+      xpInLevel: newXP - currentFloor,
     }));
 
     setXPGainEvent({ amount, timestamp: Date.now() });
