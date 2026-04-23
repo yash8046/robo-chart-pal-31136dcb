@@ -147,6 +147,9 @@ export function useDailyMissions() {
       setMissions(created.map(mapDbMission));
     }
     setLoading(false);
+    } finally {
+      fetchingRef.current = false;
+    }
   }, [user]);
 
   useEffect(() => {
