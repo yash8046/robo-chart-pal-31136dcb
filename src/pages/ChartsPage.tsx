@@ -377,6 +377,7 @@ export default function ChartsPage() {
           }}
         />
       )}
+    </div>
     </DesktopLayout>
   );
 }
