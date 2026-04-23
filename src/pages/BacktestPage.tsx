@@ -1432,6 +1432,6 @@ export default function BacktestPage() {
     <CreditConfirmPopup open={showPresetConfirm} credits={presetCredits} cost={presetCost} featureName="Preset Backtest" onConfirm={handlePresetConfirm} onClose={dismissPresetConfirm} />
     <LowCreditsPopup open={showCustomPopup} credits={customCredits} needed={customCost} onWatchAd={handleCustomAd} onClose={dismissCustomPopup} />
     <CreditConfirmPopup open={showCustomConfirm} credits={customCredits} cost={customCost} featureName="Custom Backtest" onConfirm={handleCustomConfirm} onClose={dismissCustomConfirm} />
-    </>
+    </DesktopLayout>
   );
 }
