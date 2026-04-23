@@ -324,7 +324,7 @@ export default function SipPage() {
         </p>
       </div>
 
-      <SipCreateModal open={createOpen} onClose={() => setCreateOpen(false)} />
+      <SipCreateModal open={createOpen} onClose={() => setCreateOpen(false)} allowSymbolInput />
     </div>
     </DesktopLayout>
   );

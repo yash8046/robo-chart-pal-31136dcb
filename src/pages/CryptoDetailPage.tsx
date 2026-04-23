@@ -4,6 +4,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import DesktopLayout from '@/components/DesktopLayout';
 import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, Activity, ArrowUpRight, ArrowDownRight, Repeat, DollarSign, Layers } from 'lucide-react';
 import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries } from 'lightweight-charts';
+import CryptoLogo from '@/components/CryptoLogo';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useCryptoData } from '@/hooks/useCryptoData';
 import { fetchAllTickers } from '@/lib/binanceApi';
@@ -289,6 +290,7 @@ export default function CryptoDetailPage() {
         <button onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-xl hover:bg-muted/30 active:scale-95 transition-transform">
           <ArrowLeft className="w-5 h-5 text-foreground" />
         </button>
+        <CryptoLogo baseAsset={pairInfo?.baseAsset || pair.replace(/USDT$/, '')} size={36} />
         <div className="flex-1 min-w-0">
           <h1 className="text-base font-bold text-foreground truncate">{pairInfo?.label || pair}</h1>
           <p className="text-[10px] text-muted-foreground/50 font-mono">{pairInfo?.baseAsset || pair} · Binance</p>

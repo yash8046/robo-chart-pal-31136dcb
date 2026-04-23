@@ -11,6 +11,7 @@ interface Props {
   onClose: () => void;
   defaultAssetType?: 'stock' | 'crypto';
   defaultSymbol?: string;
+  allowSymbolInput?: boolean;
 }
 
 const QUICK_AMOUNTS = [1000, 5000, 10000, 25000];
@@ -22,7 +23,7 @@ function getOrdinal(n: number): string {
   return s[(v - 20) % 10] || s[v] || s[0];
 }
 
-export default function SipCreateModal({ open, onClose, defaultAssetType = 'stock', defaultSymbol = '' }: Props) {
+export default function SipCreateModal({ open, onClose, defaultAssetType = 'stock', defaultSymbol = '', allowSymbolInput = false }: Props) {
   const createSip = useCreateSip();
   const { data: sipPlans } = useSipPlans();
   const { plan } = useSubscription();
@@ -37,15 +38,19 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   const [budget, setBudget] = useState('5000');
   const [sipDay, setSipDay] = useState<number>(todayDay);
   const [showDayPicker, setShowDayPicker] = useState(false);
+  const [symbolInput, setSymbolInput] = useState(defaultSymbol);
+  const [assetType, setAssetType] = useState<'stock' | 'crypto'>(defaultAssetType);
 
   useEffect(() => {
     if (open) {
       setBudget('5000');
       setSipDay(new Date().getDate());
       setShowDayPicker(false);
+      setSymbolInput(defaultSymbol);
+      setAssetType(defaultAssetType);
       setTimeout(() => amountRef.current?.focus(), 350);
     }
-  }, [open]);
+  }, [open, defaultSymbol, defaultAssetType]);
 
   const adjustBudget = (delta: number) => {
     const current = Number(budget) || 0;
@@ -56,7 +61,8 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   if (!open) return null;
 
   const numericAmount = Number(budget) || 0;
-  const isValid = defaultSymbol.trim().length > 0 && numericAmount > 0;
+  const activeSymbol = allowSymbolInput ? symbolInput : defaultSymbol;
+  const isValid = activeSymbol.trim().length > 0 && numericAmount > 0;
 
   // start_date stored as today (so first execution = now); sipDay drives next month.
   // Build YYYY-MM-DD directly in LOCAL time to avoid UTC shifting (IST → previous day).
@@ -72,9 +78,9 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
 
   const handleSubmit = () => {
     if (!isValid || sipLimitReached) return;
-    const symbol = defaultSymbol.toUpperCase().trim();
+    const symbol = activeSymbol.toUpperCase().trim();
     createSip.mutate({
-      asset_type: defaultAssetType,
+      asset_type: assetType,
       symbol,
       sip_type: 'fixed',
       monthly_budget: numericAmount,
@@ -128,15 +134,42 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
           </div>
 
           {/* Symbol */}
-          <div className="flex items-center justify-between px-4 h-12 rounded-xl bg-primary/8 border border-primary/20">
-            <div>
-              <p className="text-[10px] uppercase tracking-[0.18em] text-primary/70 font-semibold">Asset</p>
-              <p className="text-base font-bold text-foreground mt-0.5">{defaultSymbol || '—'}</p>
+          {allowSymbolInput ? (
+            <div className="space-y-2">
+              <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground font-semibold">
+                Symbol
+              </label>
+              <input
+                type="text"
+                value={symbolInput}
+                onChange={e => setSymbolInput(e.target.value.toUpperCase().replace(/[^A-Z0-9._^-]/g, ''))}
+                placeholder="e.g. RELIANCE, BTCUSDT"
+                className="w-full px-4 h-12 rounded-xl bg-muted/30 border border-border/60 text-base font-bold text-foreground placeholder:text-muted-foreground/30 outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/15 transition-all"
+              />
+              <div className="flex gap-1.5">
+                {(['stock', 'crypto'] as const).map(t => (
+                  <button key={t} type="button" onClick={() => setAssetType(t)}
+                    className={`flex-1 h-8 rounded-lg text-[11px] font-semibold transition-all active:scale-95 ${
+                      assetType === t
+                        ? 'bg-primary/15 text-primary border border-primary/40'
+                        : 'bg-muted/20 text-muted-foreground border border-border/30 hover:bg-muted/40'
+                    }`}>
+                    {t === 'stock' ? 'Stock' : 'Crypto'}
+                  </button>
+                ))}
+              </div>
             </div>
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
-              {defaultAssetType === 'stock' ? 'Stock' : 'Crypto'}
-            </span>
-          </div>
+          ) : (
+            <div className="flex items-center justify-between px-4 h-12 rounded-xl bg-primary/8 border border-primary/20">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.18em] text-primary/70 font-semibold">Asset</p>
+                <p className="text-base font-bold text-foreground mt-0.5">{defaultSymbol || '—'}</p>
+              </div>
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+                {defaultAssetType === 'stock' ? 'Stock' : 'Crypto'}
+              </span>
+            </div>
+          )}
 
           {/* Amount stepper */}
           <div className="space-y-2">
