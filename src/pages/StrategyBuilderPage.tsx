@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import DesktopLayout from '@/components/DesktopLayout';
 import { createChart, LineSeries, type IChartApi } from 'lightweight-charts';
 import TopBar from '@/components/TopBar';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
@@ -545,7 +546,7 @@ export default function StrategyBuilderPage() {
   );
 
   return (
-    <>
+    <DesktopLayout>
     <div className="flex flex-col h-[100dvh] overflow-hidden">
       <div className="flex-shrink-0">
         <TopBar />
@@ -736,6 +737,6 @@ export default function StrategyBuilderPage() {
     </div>
     <LowCreditsPopup open={showLowCreditsPopup} credits={credits} needed={creditCost} onWatchAd={handleWatchAd} onClose={dismissPopup} />
     <CreditConfirmPopup open={showConfirmPopup} credits={credits} cost={creditCost} featureName="Strategy Backtest" onConfirm={handleConfirm} onClose={dismissConfirm} />
-    </>
+    </DesktopLayout>
   );
 }

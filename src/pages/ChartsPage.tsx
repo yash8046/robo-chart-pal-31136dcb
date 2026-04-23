@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import DesktopLayout from '@/components/DesktopLayout';
 import { useLocation } from 'react-router-dom';
 import TradingChart from '@/components/TradingChart';
 import CryptoChart from '@/components/CryptoChart';
@@ -136,6 +137,7 @@ export default function ChartsPage() {
   }, []);
 
   return (
+    <DesktopLayout hideSidebar>
     <div
       className="flex flex-col h-[100dvh] overflow-hidden"
       style={{
@@ -376,5 +378,6 @@ export default function ChartsPage() {
         />
       )}
     </div>
+    </DesktopLayout>
   );
 }

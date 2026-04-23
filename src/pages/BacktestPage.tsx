@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import DesktopLayout from '@/components/DesktopLayout';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
@@ -917,7 +918,7 @@ export default function BacktestPage() {
   );
 
   return (
-    <>
+    <DesktopLayout>
     <div className="flex flex-col h-[100dvh] overflow-hidden">
       <div className="flex-shrink-0">
         <TopBar />
@@ -1431,6 +1432,6 @@ export default function BacktestPage() {
     <CreditConfirmPopup open={showPresetConfirm} credits={presetCredits} cost={presetCost} featureName="Preset Backtest" onConfirm={handlePresetConfirm} onClose={dismissPresetConfirm} />
     <LowCreditsPopup open={showCustomPopup} credits={customCredits} needed={customCost} onWatchAd={handleCustomAd} onClose={dismissCustomPopup} />
     <CreditConfirmPopup open={showCustomConfirm} credits={customCredits} cost={customCost} featureName="Custom Backtest" onConfirm={handleCustomConfirm} onClose={dismissCustomConfirm} />
-    </>
+    </DesktopLayout>
   );
 }
