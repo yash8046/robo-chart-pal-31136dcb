@@ -519,7 +519,7 @@ export default function StockDetailPage() {
       hasLoadedRef.current = true;
 
       // 3) Enrich with fundamentals in the background (non-blocking).
-      supabase.functions
+      if (tf === '1D') supabase.functions
         .invoke('yahoo-finance-fundamentals', { body: { symbol: yahooSym } })
         .then(({ data: fundData }) => {
           if (!fundData || fundData.error) return;
