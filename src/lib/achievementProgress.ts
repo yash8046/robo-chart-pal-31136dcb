@@ -97,6 +97,7 @@ const RULES: Record<string, (s: AchievementStats) => ProgressInfo> = {
   explain_chart:    s => mk(s.explainChartUses, 1),
   viewed_50_stocks: s => mk(s.stocksViewed, 50),
   mission_complete_10: s => mk(s.missionsCompleted, 10),
+  trades_1000:      s => mk(s.totalTrades, 1000),
 };
 
 function mk(current: number, target: number, unit?: string): ProgressInfo {

@@ -265,6 +265,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'explain_chart', title: 'Chart Whisperer', description: 'Use Explain Chart feature', category: 'features', icon: 'message-circle-question', xpReward: 20 },
   { id: 'viewed_50_stocks', title: 'Stock Scanner', description: 'View 50 different stock details', category: 'features', icon: 'scan-search', xpReward: 50 },
   { id: 'mission_complete_10', title: 'Mission Accomplished', description: 'Complete 10 daily missions', category: 'features', icon: 'check-check', xpReward: 60 },
+  { id: 'trades_1000', title: 'Thousand Club', description: 'Execute 1000 trades', category: 'trading', icon: 'medal', xpReward: 500 },
 ];
 
 export function getAchievementById(id: string): Achievement | undefined {
