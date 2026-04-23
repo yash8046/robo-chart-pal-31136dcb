@@ -1,38 +1,33 @@
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import { supabase } from '@/integrations/supabase/client';
 
 const CUSTOM_SCHEME = 'com.algo.insight';
 const CALLBACK_PATH = 'auth/callback';
 
-/** Whether the app is running inside a native Capacitor shell */
 export const isNative = () => Capacitor.isNativePlatform();
 
-/**
- * Initiate Google OAuth inside Capacitor using the NATIVE Google Auth plugin.
- * 
- * Flow:
- * 1. Opens native Google account selector on Android
- * 2. User picks account & consents
- * 3. Plugin returns idToken (server auth code)
- * 4. We call supabase.auth.signInWithIdToken() to create/login session
- * 5. AuthContext detects session → user is logged in
- * 
- * No browser, no redirects, no relay page needed.
- */
 export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
   try {
-    // Dynamic import so web builds don't pull in the native plugin
-    const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
+    const result = await FirebaseAuthentication.signInWithGoogle();
 
-    const result = await GoogleAuth.signIn();
-    
-    const idToken = result.authentication?.idToken;
+    const idToken = result.credential?.idToken;
     if (!idToken) {
-      throw new Error('No ID token returned from Google Sign-In');
+      const refreshed = await FirebaseAuthentication.getIdToken();
+      if (!refreshed?.token) {
+        throw new Error('No ID token returned from native Google Sign-In');
+      }
+
+      const { error } = await supabase.auth.signInWithIdToken({
+        provider: 'google',
+        token: refreshed.token,
+      });
+
+      if (error) throw error;
+      return {};
     }
 
-    // Exchange the Google ID token for a Supabase session
     const { error } = await supabase.auth.signInWithIdToken({
       provider: 'google',
       token: idToken,
@@ -40,7 +35,6 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
 
     if (error) throw error;
 
-    console.log('[CapacitorAuth] Native Google sign-in successful');
     return {};
   } catch (e) {
     console.error('[CapacitorAuth] Native Google sign-in error:', e);
@@ -48,40 +42,25 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
   }
 }
 
-/**
- * Initialize the Google Auth plugin.
- * Call once at app startup (only runs on native).
- */
 export async function initNativeGoogleAuth() {
   if (!isNative()) return;
-  
+
   try {
-    const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
-    GoogleAuth.initialize({
-      clientId: '824601819203-REPLACE_WITH_WEB_CLIENT_ID.apps.googleusercontent.com',
-      scopes: ['profile', 'email'],
-      grantOfflineAccess: true,
-    });
-    console.log('[CapacitorAuth] GoogleAuth initialized');
+    await FirebaseAuthentication.getCurrentUser();
+    console.log('[CapacitorAuth] FirebaseAuthentication ready');
   } catch (e) {
-    console.warn('[CapacitorAuth] GoogleAuth init failed (expected on web):', e);
+    console.warn('[CapacitorAuth] FirebaseAuthentication init check failed:', e);
   }
 }
 
-/**
- * Set up listeners for deep link callbacks (legacy fallback).
- * Call this once at app startup.
- */
 export function setupDeepLinkListener(onAuthenticated?: () => void) {
   if (!isNative()) return;
 
-  // Listen for deep link callbacks (fallback for other auth flows)
   App.addListener('appUrlOpen', async ({ url }) => {
     console.log('[CapacitorAuth] appUrlOpen:', url);
-    
+
     if (!url.startsWith(`${CUSTOM_SCHEME}://${CALLBACK_PATH}`)) return;
 
-    // Extract tokens from fragment or query
     let accessToken: string | null = null;
     let refreshToken: string | null = null;
 
@@ -115,7 +94,6 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
     }
   });
 
-  // Refresh session when app resumes
   App.addListener('resume', async () => {
     try {
       const { data } = await supabase.auth.getSession();
