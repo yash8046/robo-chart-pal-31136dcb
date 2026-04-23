@@ -9,6 +9,7 @@ import {
   getTagForLevel,
   getXPProgress,
   getXPForNextLevel,
+  getThresholdForLevel,
   getAchievementById,
   getLevelMilestoneMessage,
   Achievement,
@@ -92,6 +93,7 @@ export function useGamification() {
         xp, level, tag,
         progress: getXPProgress(xp, level),
         xpToNext: getXPForNextLevel(level),
+        xpInLevel: xp - getThresholdForLevel(level),
         unlockedAchievements,
       });
     } catch (e) {
@@ -149,6 +151,7 @@ export function useGamification() {
       xp: newXP, level: newLevel, tag: newTag,
       progress: getXPProgress(newXP, newLevel),
       xpToNext: getXPForNextLevel(newLevel),
+      xpInLevel: newXP - getThresholdForLevel(newLevel),
     }));
 
     setXPGainEvent({ amount, timestamp: Date.now() });
