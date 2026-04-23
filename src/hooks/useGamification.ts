@@ -126,17 +126,21 @@ export function useGamification() {
   const addXPDirect = useCallback(async (amount: number) => {
     if (!user || amount <= 0) return;
 
-    const { data, error } = await supabase.rpc('award_xp', {
+    const { data: rawData, error } = await supabase.rpc('award_xp', {
       _user_id: user.id,
       _amount: amount,
     });
 
-    if (error || !data || data.error) {
-      console.error('[Gamification] XP update failed:', error || data?.error);
+    const result = rawData as Record<string, unknown> | null;
+    if (error || !result || result.error) {
+      console.error('[Gamification] XP update failed:', error || result?.error);
       return;
     }
 
-    const { xp: newXP, level: newLevel, tag: newTag, prev_level: prevLevel } = data;
+    const newXP = Number(result.xp);
+    const newLevel = Number(result.level);
+    const newTag = String(result.tag);
+    const prevLevel = Number(result.prev_level);
 
     setState(prev => ({
       ...prev,
