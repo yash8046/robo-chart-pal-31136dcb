@@ -411,22 +411,26 @@ export default function StockDetailPage() {
     setFetchError(null);
 
     try {
-      // 1) Resolve the canonical yahoo symbol from our master DB FIRST.
-      // This avoids ambiguous tickers (e.g. "LT" → Loews Corp on Yahoo,
-      // but actually Larsen & Toubro on NSE = "LT.NS"). Without DB lookup
-      // we'd fetch the wrong company entirely.
+      const normalizedSymbol = decodeURIComponent(symbol).trim();
+      const candidateSymbols = Array.from(new Set([
+        normalizedSymbol,
+        normalizedSymbol.replace(/-/g, '.'),
+        normalizedSymbol.replace(/\./g, '-'),
+      ].filter(Boolean)));
+
       const [stockRowRes, rate] = await Promise.all([
         supabase
           .from('watchlist_stocks')
           .select('symbol, name, yahoo_symbol, stock_type')
-          .eq('symbol', symbol)
+          .in('symbol', candidateSymbols)
           .maybeSingle(),
         getUsdToInrRate(),
       ]);
 
       const stockRow = stockRowRes.data;
-      const yahooSym = stockRow?.yahoo_symbol || (symbol.includes('.') || symbol.startsWith('^') ? symbol : (marketRegion === 'US' ? symbol : `${symbol}.NS`));
-      const name = stockRow?.name || symbol;
+      const yahooSym = stockRow?.yahoo_symbol || (normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' ? normalizedSymbol : `${normalizedSymbol}.NS`));
+      const displaySymbol = stockRow?.symbol || normalizedSymbol;
+      const name = stockRow?.name || displaySymbol;
       const resolvedRegion: 'IN' | 'US' = isIndianSymbol(yahooSym) ? 'IN' : 'US';
 
       // Now fetch chart data with the *correct* yahoo symbol + region.
