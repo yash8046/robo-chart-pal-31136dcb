@@ -1,3 +1,5 @@
+/// <reference types="@capacitor-firebase/authentication" />
+
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
@@ -23,10 +25,9 @@ const config: CapacitorConfig = {
       splashImmersive: true,
       useDialog: false,
     },
-    GoogleAuth: {
-      scopes: ["profile", "email"],
-      serverClientId: "REPLACE_WITH_WEB_CLIENT_ID",
-      forceCodeForRefreshToken: true,
+    FirebaseAuthentication: {
+      skipNativeAuth: false,
+      providers: ["google.com"],
     },
   },
 };
@@ -35,7 +36,7 @@ export default config;
 
 /**
  * ═══════════════════════════════════════════════════════════════
- * ANDROID DEEP LINK SETUP (REQUIRED FOR GOOGLE LOGIN IN APP)
+ * ANDROID DEEP LINK SETUP (ONLY NEEDED FOR WEB OAUTH FALLBACKS)
  * ═══════════════════════════════════════════════════════════════
  * 
  * After running `npx cap sync android`, add this intent-filter to:

@@ -18,7 +18,7 @@ export default function AuthPage() {
     setGoogleLoading(true);
     try {
       if (isNative()) {
-        // Native: uses Capacitor Google Auth plugin (native account selector)
+        // Native: uses Capacitor Firebase Authentication (native account selector)
         const { error } = await nativeGoogleSignIn();
         if (error) throw error;
         toast.success('Signed in with Google!');
