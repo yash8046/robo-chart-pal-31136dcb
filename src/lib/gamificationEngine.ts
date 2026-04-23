@@ -143,24 +143,29 @@ export function getThresholdForLevel(level: number): number {
 }
 
 export function getLevelFromXP(xp: number): number {
+  const normalizedXP = Math.max(0, xp);
   let level = 1;
-  while (xp >= getThresholdForLevel(level)) {
+  while (normalizedXP >= getThresholdForLevel(level)) {
     level++;
   }
-  return level - 1 < 1 ? 1 : level - 1;
+  return Math.max(1, level);
 }
 
 export function getXPForNextLevel(level: number): number {
-  return getThresholdForLevel(level + 1) - getThresholdForLevel(level);
+  const normalizedLevel = Math.max(1, level);
+  const currentThreshold = normalizedLevel <= 1 ? 0 : getThresholdForLevel(normalizedLevel - 1);
+  const nextThreshold = getThresholdForLevel(normalizedLevel);
+  return Math.max(0, nextThreshold - currentThreshold);
 }
 
 export function getXPProgress(xp: number, level: number): number {
-  // For level 1 (clamped minimum), progress runs from 0 → threshold(1)
-  // since users start at 0 XP but are displayed as level 1.
-  const currentThreshold = level <= 1 ? 0 : getThresholdForLevel(level);
-  const nextThreshold = getThresholdForLevel(level <= 1 ? 1 : level + 1);
+  const normalizedXP = Math.max(0, xp);
+  const derivedLevel = getLevelFromXP(normalizedXP);
+  const safeLevel = Math.max(1, Math.min(level, derivedLevel));
+  const currentThreshold = safeLevel <= 1 ? 0 : getThresholdForLevel(safeLevel - 1);
+  const nextThreshold = getThresholdForLevel(safeLevel);
   if (nextThreshold <= currentThreshold) return 100;
-  const progress = ((xp - currentThreshold) / (nextThreshold - currentThreshold)) * 100;
+  const progress = ((normalizedXP - currentThreshold) / (nextThreshold - currentThreshold)) * 100;
   return Math.min(100, Math.max(0, progress));
 }
 

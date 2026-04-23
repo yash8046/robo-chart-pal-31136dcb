@@ -21,7 +21,7 @@ interface ProfileSidebarProps {
 
 export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { user, signOut } = useAuth();
-  const { xp, level, tag, progress, streak } = useGamificationContext();
+  const { xp, level, tag, progress, xpInLevel, xpToNext, streak } = useGamificationContext();
   const { trades, positions } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
   const { totals: sipTotals } = useSipHoldingsLive();
@@ -134,10 +134,10 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                 />
               </div>
               <div className="flex justify-between mt-0.5">
-                <span className="text-[7px] text-muted-foreground/40 font-mono">{xp.toLocaleString()} XP</span>
                 <span className="text-[7px] text-muted-foreground/40 font-mono">
-                  {`${Math.round(progress)}%`}
+                  {Math.max(0, xpInLevel).toLocaleString()} / {Math.max(0, xpToNext).toLocaleString()} XP
                 </span>
+                <span className="text-[7px] text-muted-foreground/40 font-mono">{`${Math.max(0, Math.round(progress))}%`}</span>
               </div>
             </div>
           </button>
