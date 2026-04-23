@@ -537,13 +537,15 @@ export default function StockDetailPage() {
   useEffect(() => { fetchData(chartTf); }, [symbol]);
 
   // Track VIEW_STOCK_DETAIL for gamification (once per symbol visit)
+  const awardPageXPRef = useRef(awardPageXP);
+  awardPageXPRef.current = awardPageXP;
   useEffect(() => {
     if (symbol && !viewTrackedRef.current) {
       viewTrackedRef.current = true;
-      awardPageXP('VIEW_STOCK_DETAIL').catch(() => {});
+      awardPageXPRef.current('VIEW_STOCK_DETAIL').catch(() => {});
     }
     return () => { viewTrackedRef.current = false; };
-  }, [symbol, awardPageXP]);
+  }, [symbol]);
   const handleTimeframeChange = useCallback((tf: string) => {
     setChartTf(tf);
     fetchData(tf);
