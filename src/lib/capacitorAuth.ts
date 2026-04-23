@@ -1,40 +1,33 @@
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
-import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
+import { Browser } from '@capacitor/browser';
 import { supabase } from '@/integrations/supabase/client';
 
 const CUSTOM_SCHEME = 'com.algo.insight';
 const CALLBACK_PATH = 'auth/callback';
+const PUBLISHED_AUTH_ORIGIN = 'https://robo-chart-pal.lovable.app';
 
 export const isNative = () => Capacitor.isNativePlatform();
 
+function getPublicAuthOrigin() {
+  if (typeof window === 'undefined') return PUBLISHED_AUTH_ORIGIN;
+
+  const { origin } = window.location;
+  const isLocalOrigin =
+    origin.includes('localhost') ||
+    origin.includes('127.0.0.1') ||
+    origin.startsWith('capacitor://');
+
+  return isLocalOrigin ? PUBLISHED_AUTH_ORIGIN : origin;
+}
+
 export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
   try {
-    const result = await FirebaseAuthentication.signInWithGoogle();
-
-    const idToken = result.credential?.idToken;
-    if (!idToken) {
-      const refreshed = await FirebaseAuthentication.getIdToken();
-      if (!refreshed?.token) {
-        throw new Error('No ID token returned from native Google Sign-In');
-      }
-
-      const { error } = await supabase.auth.signInWithIdToken({
-        provider: 'google',
-        token: refreshed.token,
-      });
-
-      if (error) throw error;
-      return {};
-    }
-
-    const { error } = await supabase.auth.signInWithIdToken({
-      provider: 'google',
-      token: idToken,
+    const relayUrl = `${getPublicAuthOrigin()}/native-auth`;
+    await Browser.open({
+      url: relayUrl,
+      windowName: '_self',
     });
-
-    if (error) throw error;
-
     return {};
   } catch (e) {
     console.error('[CapacitorAuth] Native Google sign-in error:', e);
@@ -44,13 +37,6 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
 
 export async function initNativeGoogleAuth() {
   if (!isNative()) return;
-
-  try {
-    await FirebaseAuthentication.getCurrentUser();
-    console.log('[CapacitorAuth] FirebaseAuthentication ready');
-  } catch (e) {
-    console.warn('[CapacitorAuth] FirebaseAuthentication init check failed:', e);
-  }
 }
 
 export function setupDeepLinkListener(onAuthenticated?: () => void) {
@@ -60,6 +46,8 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
     console.log('[CapacitorAuth] appUrlOpen:', url);
 
     if (!url.startsWith(`${CUSTOM_SCHEME}://${CALLBACK_PATH}`)) return;
+
+    void Browser.close().catch(() => {});
 
     let accessToken: string | null = null;
     let refreshToken: string | null = null;
