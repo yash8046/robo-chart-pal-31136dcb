@@ -172,7 +172,7 @@ export default function ProfilePage() {
             </div>
             <div className="flex items-center justify-between text-[9px]">
               <span className="text-muted-foreground/50 font-mono">
-                {xp.toLocaleString()} / {xpToNext.toLocaleString()} XP
+                {(gamification.xpInLevel).toLocaleString()} / {xpToNext.toLocaleString()} XP
               </span>
               <span className="text-primary/70 font-bold">{Math.round(progress)}%</span>
             </div>
