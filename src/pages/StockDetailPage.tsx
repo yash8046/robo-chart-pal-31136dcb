@@ -614,9 +614,10 @@ export default function StockDetailPage() {
   if (data.dividendYield && data.dividendYield > 0) fundItems.push({ icon: Target, label: 'Div Yield', value: `${(data.dividendYield * 100).toFixed(2)}%` });
   if (data.beta != null) fundItems.push({ icon: Activity, label: 'Beta', value: data.beta.toFixed(2) });
 
-  return (
-    <div className="flex flex-col h-[100dvh] bg-background">
-      {/* Header */}
+  const isMobile = useIsMobile();
+
+  const mainContent = (
+    <div className={`flex flex-col ${isMobile ? 'h-[100dvh]' : 'h-full'} bg-background`}>
       <div className="flex items-center gap-3 px-4 pt-4 pb-2 safe-area-top">
         <button onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-xl hover:bg-muted/30 active:scale-95 transition-transform">
           <ArrowLeft className="w-5 h-5 text-foreground" />
