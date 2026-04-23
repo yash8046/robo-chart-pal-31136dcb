@@ -33,9 +33,12 @@ export function useDailyMissions() {
   const { user } = useAuth();
   const [missions, setMissions] = useState<DailyMission[]>([]);
   const [loading, setLoading] = useState(true);
+  const fetchingRef = useRef(false);
 
   const fetchOrCreate = useCallback(async () => {
-    if (!user) return;
+    if (!user || fetchingRef.current) return;
+    fetchingRef.current = true;
+    try {
     const today = getLocalDateString();
 
     const { data: recentRows } = await supabase
