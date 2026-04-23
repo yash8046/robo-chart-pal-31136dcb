@@ -280,7 +280,9 @@ export default function CryptoDetailPage() {
     ];
   }, [stats, pairInfo]);
 
-  return (
+  const isMobile = useIsMobile();
+
+  const content = (
     <div className="flex flex-col h-[100dvh] bg-background">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 pt-4 pb-2 safe-area-top">
@@ -400,4 +402,7 @@ export default function CryptoDetailPage() {
       />
     </div>
   );
+
+  if (!isMobile) return <DesktopLayout hideSidebar>{content}</DesktopLayout>;
+  return content;
 }
