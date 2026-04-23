@@ -95,6 +95,21 @@ const App = () => {
     document.title = "AlgoInsight v1.1 — AI Market Analysis";
     setupDeepLinkListener();
     initNativeGoogleAuth();
+
+    // Intercept OAuth error fragments that HashRouter would treat as routes
+    const hash = window.location.hash;
+    if (hash && hash.includes('error=')) {
+      const params = new URLSearchParams(hash.replace(/^#/, ''));
+      const errorDesc = params.get('error_description');
+      if (errorDesc) {
+        // Dynamically import to avoid circular deps
+        import('sonner').then(({ toast }) => {
+          toast.error(errorDesc.replace(/\+/g, ' '));
+        });
+      }
+      // Clear the error hash and go to root
+      window.location.hash = '/';
+    }
   }, []);
 
   const standaloneRoute = standaloneRouteMap[window.location.pathname as keyof typeof standaloneRouteMap];
