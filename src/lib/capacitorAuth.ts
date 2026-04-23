@@ -9,25 +9,25 @@ const CALLBACK_PATH = 'auth/callback';
 export const isNative = () => Capacitor.isNativePlatform();
 
 /**
- * Initiate Google OAuth inside Capacitor using the NATIVE Google Auth plugin.
- * 
+ * Initiate Google OAuth inside Capacitor using Firebase Authentication plugin.
+ *
  * Flow:
  * 1. Opens native Google account selector on Android
  * 2. User picks account & consents
- * 3. Plugin returns idToken (server auth code)
+ * 3. Plugin returns idToken
  * 4. We call supabase.auth.signInWithIdToken() to create/login session
  * 5. AuthContext detects session → user is logged in
- * 
+ *
  * No browser, no redirects, no relay page needed.
  */
 export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
   try {
     // Dynamic import so web builds don't pull in the native plugin
-    const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
+    const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
 
-    const result = await GoogleAuth.signIn();
-    
-    const idToken = result.authentication?.idToken;
+    const result = await FirebaseAuthentication.signInWithGoogle();
+
+    const idToken = result.credential?.idToken;
     if (!idToken) {
       throw new Error('No ID token returned from Google Sign-In');
     }
@@ -49,22 +49,18 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
 }
 
 /**
- * Initialize the Google Auth plugin.
+ * Initialize Firebase Authentication plugin.
  * Call once at app startup (only runs on native).
  */
 export async function initNativeGoogleAuth() {
   if (!isNative()) return;
-  
+
   try {
-    const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
-    GoogleAuth.initialize({
-      clientId: '824601819203-REPLACE_WITH_WEB_CLIENT_ID.apps.googleusercontent.com',
-      scopes: ['profile', 'email'],
-      grantOfflineAccess: true,
-    });
-    console.log('[CapacitorAuth] GoogleAuth initialized');
+    const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+    // No explicit init needed — plugin auto-configures from google-services.json
+    console.log('[CapacitorAuth] FirebaseAuthentication ready');
   } catch (e) {
-    console.warn('[CapacitorAuth] GoogleAuth init failed (expected on web):', e);
+    console.warn('[CapacitorAuth] FirebaseAuthentication init failed (expected on web):', e);
   }
 }
 
@@ -78,7 +74,7 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
   // Listen for deep link callbacks (fallback for other auth flows)
   App.addListener('appUrlOpen', async ({ url }) => {
     console.log('[CapacitorAuth] appUrlOpen:', url);
-    
+
     if (!url.startsWith(`${CUSTOM_SCHEME}://${CALLBACK_PATH}`)) return;
 
     // Extract tokens from fragment or query
