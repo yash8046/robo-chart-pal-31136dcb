@@ -93,27 +93,31 @@ export function useDailyMissions() {
       }
 
       const templates = buildDailyMissions();
-      const updated = await Promise.all(
+      // Use server-side RPC for rerolling (no client UPDATE policy)
+      await Promise.all(
         existing.map((mission, index) =>
-          supabase
-            .from('daily_missions')
-            .update({
-              mission_id: templates[index].id,
-              title: templates[index].title,
-              description: templates[index].description,
-              target: templates[index].target,
-              progress: 0,
-              xp_reward: templates[index].xpReward,
-              completed: false,
-              completed_at: null,
-            })
-            .eq('id', mission.id)
-            .select()
-            .single()
+          supabase.rpc('reroll_daily_mission', {
+            _user_id: user.id,
+            _mission_db_id: mission.id,
+            _new_mission_id: templates[index].id,
+            _new_title: templates[index].title,
+            _new_description: templates[index].description,
+            _new_target: templates[index].target,
+            _new_xp_reward: templates[index].xpReward,
+          })
         )
       );
 
-      setMissions(updated.map(({ data }) => mapDbMission(data)));
+      // Re-fetch after reroll
+      const { data: refreshed } = await supabase
+        .from('daily_missions')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('mission_date', today);
+
+      if (refreshed) {
+        setMissions(refreshed.map(mapDbMission));
+      }
       setLoading(false);
       return;
     }
