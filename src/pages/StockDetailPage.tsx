@@ -349,6 +349,7 @@ export default function StockDetailPage() {
   const isMobile = useIsMobile();
   const [data, setData] = useState<StockFundamentals | null>(null);
   const [loading, setLoading] = useState(true);
+  const hasLoadedRef = useRef(false);
   const [sipOpen, setSipOpen] = useState(false);
   const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell' }>({ open: false, side: 'buy' });
   const [usdToInr, setUsdToInr] = useState(85.5);
@@ -406,7 +407,7 @@ export default function StockDetailPage() {
 
   const fetchData = useCallback(async (tf: string = '1D') => {
     if (!symbol) return;
-    setLoading(prev => prev); // preserve current loading state
+    if (!hasLoadedRef.current) setLoading(true);
     setFetchError(null);
 
     try {
@@ -515,6 +516,7 @@ export default function StockDetailPage() {
       };
       setData(baseData);
       setLoading(false);
+      hasLoadedRef.current = true;
 
       // 3) Enrich with fundamentals in the background (non-blocking).
       supabase.functions
