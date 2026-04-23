@@ -233,8 +233,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'us_trade_10', title: 'Wall Street Regular', description: 'Make 10 US market trades', category: 'market', icon: 'landmark', xpReward: 60 },
 
   // Learning
-  { id: 'learn_rsi', title: 'RSI Scholar', description: 'Learn about RSI indicator', category: 'learning', icon: 'trending-up', xpReward: 20 },
-  { id: 'learn_ema', title: 'EMA Expert', description: 'Learn about EMA indicator', category: 'learning', icon: 'trending-down', xpReward: 20 },
+  { id: 'learn_rsi', title: 'RSI Scholar', description: 'View the RSI indicator info', category: 'learning', icon: 'trending-up', xpReward: 20 },
+  { id: 'learn_ema', title: 'EMA Expert', description: 'View the EMA indicator info', category: 'learning', icon: 'trending-down', xpReward: 20 },
   { id: 'learn_5', title: 'Knowledge Seeker', description: 'Complete 5 learning concepts', category: 'learning', icon: 'brain', xpReward: 50 },
   { id: 'learn_10', title: 'Market Scholar', description: 'Complete 10 learning concepts', category: 'learning', icon: 'graduation-cap', xpReward: 100 },
   { id: 'learn_all', title: 'Master of Markets', description: 'Master every indicator term', category: 'learning', icon: 'book-open-check', xpReward: 200 },
