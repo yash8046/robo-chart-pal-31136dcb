@@ -217,30 +217,57 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'trades_10', title: '10 Trades', description: 'Execute 10 trades', category: 'trading', icon: 'bar-chart-3', xpReward: 30 },
   { id: 'trades_50', title: 'Active Trader', description: 'Execute 50 trades', category: 'trading', icon: 'zap', xpReward: 80 },
   { id: 'trades_100', title: 'Century', description: 'Execute 100 trades', category: 'trading', icon: 'award', xpReward: 150 },
+  { id: 'trades_250', title: 'Quarter Thousand', description: 'Execute 250 trades', category: 'trading', icon: 'target', xpReward: 200 },
+  { id: 'trades_500', title: 'Half-K Trader', description: 'Execute 500 trades', category: 'trading', icon: 'swords', xpReward: 300 },
   { id: 'profit_10k', title: 'First ₹10K', description: 'Reach ₹10,000 profit', category: 'trading', icon: 'indian-rupee', xpReward: 50 },
   { id: 'profit_1l', title: 'Lakhpati', description: 'Reach ₹1,00,000 profit', category: 'trading', icon: 'trophy', xpReward: 100 },
   { id: 'profit_10l', title: 'Millionaire', description: 'Reach ₹10,00,000 profit', category: 'trading', icon: 'crown', xpReward: 200 },
   { id: 'win_streak_3', title: 'On a Roll', description: '3 winning trades in a row', category: 'trading', icon: 'flame', xpReward: 30 },
   { id: 'win_streak_5', title: 'Hot Streak', description: '5 winning trades in a row', category: 'trading', icon: 'sparkles', xpReward: 60 },
+  { id: 'win_streak_10', title: 'Unstoppable', description: '10 winning trades in a row', category: 'trading', icon: 'shield-check', xpReward: 120 },
+  { id: 'long_trade_10', title: 'Bull Run', description: 'Execute 10 long trades', category: 'trading', icon: 'arrow-up-circle', xpReward: 25 },
+  { id: 'short_trade_10', title: 'Bear Attack', description: 'Execute 10 short trades', category: 'trading', icon: 'arrow-down-circle', xpReward: 25 },
 
   // Market
   { id: 'us_first_trade', title: 'Global Trader', description: 'Make your first US market trade', category: 'market', icon: 'globe', xpReward: 40 },
   { id: 'multi_market', title: 'Multi-Market', description: 'Trade in both Indian & US markets', category: 'market', icon: 'map', xpReward: 60 },
   { id: 'crypto_trader', title: 'Crypto Explorer', description: 'Make a crypto trade', category: 'market', icon: 'bitcoin', xpReward: 40 },
+  { id: 'crypto_10', title: 'Crypto Regular', description: 'Make 10 crypto trades', category: 'market', icon: 'coins', xpReward: 60 },
+  { id: 'us_trade_10', title: 'Wall Street Regular', description: 'Make 10 US market trades', category: 'market', icon: 'landmark', xpReward: 60 },
 
   // Learning
   { id: 'learn_rsi', title: 'RSI Scholar', description: 'Learn about RSI indicator', category: 'learning', icon: 'trending-up', xpReward: 20 },
   { id: 'learn_ema', title: 'EMA Expert', description: 'Learn about EMA indicator', category: 'learning', icon: 'trending-down', xpReward: 20 },
   { id: 'learn_5', title: 'Knowledge Seeker', description: 'Complete 5 learning concepts', category: 'learning', icon: 'brain', xpReward: 50 },
   { id: 'learn_10', title: 'Market Scholar', description: 'Complete 10 learning concepts', category: 'learning', icon: 'graduation-cap', xpReward: 100 },
+  { id: 'learn_all', title: 'Master of Markets', description: 'Master every indicator term', category: 'learning', icon: 'book-open-check', xpReward: 200 },
 
-  // Features
+  // Features — Charts & Tools
   { id: 'used_backtest', title: 'Time Traveler', description: 'Use backtesting for the first time', category: 'features', icon: 'timer', xpReward: 30 },
+  { id: 'backtest_5', title: 'Strategy Scientist', description: 'Run 5 backtests', category: 'features', icon: 'flask-conical', xpReward: 50 },
+  { id: 'backtest_20', title: 'Backtest Guru', description: 'Run 20 backtests', category: 'features', icon: 'test-tubes', xpReward: 100 },
   { id: 'ai_5', title: 'AI Curious', description: 'Use AI insights 5 times', category: 'features', icon: 'bot', xpReward: 30 },
   { id: 'ai_10', title: 'AI Power User', description: 'Use AI insights 10 times', category: 'features', icon: 'sparkle', xpReward: 60 },
+  { id: 'ai_25', title: 'AI Analyst', description: 'Use AI insights 25 times', category: 'features', icon: 'brain-circuit', xpReward: 100 },
   { id: 'watchlist_5', title: 'Watchful Eye', description: 'Add 5 stocks to watchlist', category: 'features', icon: 'eye', xpReward: 20 },
+  { id: 'watchlist_15', title: 'Market Tracker', description: 'Add 15 stocks to watchlist', category: 'features', icon: 'list-checks', xpReward: 40 },
   { id: 'streak_7', title: 'Weekly Warrior', description: '7-day login streak', category: 'features', icon: 'flame', xpReward: 50 },
   { id: 'streak_14', title: 'Dedicated Trader', description: '14-day login streak', category: 'features', icon: 'shield', xpReward: 100 },
+  { id: 'streak_30', title: 'Monthly Master', description: '30-day login streak', category: 'features', icon: 'calendar-check', xpReward: 200 },
+  { id: 'used_drawing', title: 'Chart Artist', description: 'Use a drawing tool on charts', category: 'features', icon: 'pencil-ruler', xpReward: 20 },
+  { id: 'drawings_10', title: 'Technical Painter', description: 'Create 10 chart drawings', category: 'features', icon: 'pen-tool', xpReward: 40 },
+  { id: 'used_indicator', title: 'Indicator Novice', description: 'Add your first chart indicator', category: 'features', icon: 'activity', xpReward: 15 },
+  { id: 'indicators_5', title: 'Indicator Collector', description: 'Use 5 different indicators', category: 'features', icon: 'gauge', xpReward: 40 },
+  { id: 'created_sip', title: 'SIP Starter', description: 'Create your first SIP plan', category: 'features', icon: 'calendar-plus', xpReward: 30 },
+  { id: 'sip_3', title: 'Disciplined Investor', description: 'Create 3 SIP plans', category: 'features', icon: 'repeat', xpReward: 60 },
+  { id: 'used_strategy', title: 'Strategy Crafter', description: 'Save a custom strategy', category: 'features', icon: 'puzzle', xpReward: 30 },
+  { id: 'used_export', title: 'Data Exporter', description: 'Export trade data as CSV', category: 'features', icon: 'download', xpReward: 15 },
+  { id: 'used_price_alert', title: 'Alert Setter', description: 'Set your first price alert', category: 'features', icon: 'bell-ring', xpReward: 15 },
+  { id: 'alerts_5', title: 'Alert Pro', description: 'Set 5 price alerts', category: 'features', icon: 'bell-plus', xpReward: 30 },
+  { id: 'used_fullscreen', title: 'Full Focus', description: 'Use fullscreen chart mode', category: 'features', icon: 'maximize', xpReward: 10 },
+  { id: 'explain_chart', title: 'Chart Whisperer', description: 'Use Explain Chart feature', category: 'features', icon: 'message-circle-question', xpReward: 20 },
+  { id: 'viewed_50_stocks', title: 'Stock Scanner', description: 'View 50 different stock details', category: 'features', icon: 'scan-search', xpReward: 50 },
+  { id: 'mission_complete_10', title: 'Mission Accomplished', description: 'Complete 10 daily missions', category: 'features', icon: 'check-check', xpReward: 60 },
 ];
 
 export function getAchievementById(id: string): Achievement | undefined {
