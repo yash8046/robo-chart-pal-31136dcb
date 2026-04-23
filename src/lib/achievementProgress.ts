@@ -65,8 +65,8 @@ const RULES: Record<string, (s: AchievementStats) => ProgressInfo> = {
   us_trade_10:      s => mk(s.usMarketTrades, 10),
 
   // ─── Learning
-  learn_rsi:        s => mk(s.rsiTaps, 5),
-  learn_ema:        s => mk(s.emaTaps, 5),
+  learn_rsi:        s => mk(s.rsiTaps, 1),
+  learn_ema:        s => mk(s.emaTaps, 1),
   learn_5:          s => mk(s.learningTermsMastered, 5),
   learn_10:         s => mk(s.learningTermsMastered, 10),
   learn_all:        s => mk(s.learningTermsMastered, Math.max(s.learningTermsTotal, 1)),
@@ -97,6 +97,7 @@ const RULES: Record<string, (s: AchievementStats) => ProgressInfo> = {
   explain_chart:    s => mk(s.explainChartUses, 1),
   viewed_50_stocks: s => mk(s.stocksViewed, 50),
   mission_complete_10: s => mk(s.missionsCompleted, 10),
+  trades_1000:      s => mk(s.totalTrades, 1000),
 };
 
 function mk(current: number, target: number, unit?: string): ProgressInfo {

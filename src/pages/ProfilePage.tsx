@@ -1,17 +1,16 @@
-import { ArrowLeft, Trophy, Zap, Check, Lock, Flame, Target } from 'lucide-react';
+import { ArrowLeft, Trophy, Zap, Check, Lock, Flame, ChevronDown, ChevronUp } from 'lucide-react';
 import DesktopLayout from '@/components/DesktopLayout';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
-import { ACHIEVEMENTS, type AchievementCategory, PRESET_AVATARS, getAvatarPreset } from '@/lib/gamificationEngine';
+import { ACHIEVEMENTS, type AchievementCategory, getAvatarPreset } from '@/lib/gamificationEngine';
 import { getAchievementProgress, formatProgressLabel, type AchievementStats } from '@/lib/achievementProgress';
 import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
 import AchievementIcon from '@/components/AchievementIcon';
 import DailyMissionsCard from '@/components/DailyMissionsCard';
 import AvatarPicker from '@/components/AvatarPicker';
-import NotificationSettings from '@/components/NotificationSettings';
 import { useMemo, useState } from 'react';
 import { useSipTransactions } from '@/hooks/useSipData';
 
@@ -32,18 +31,20 @@ export default function ProfilePage() {
   const { trades: cryptoTrades } = useCryptoStore();
   const { data: sipTransactions = [] } = useSipTransactions();
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+  const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>({});
 
   const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
-  const userInitial = userName.charAt(0).toUpperCase();
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
   const avatarPreset = getAvatarPreset(avatarPresetId);
 
   const completedCount = unlockedAchievements.length;
   const totalCount = ACHIEVEMENTS.length;
+  const overallPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+  const toggleCat = (cat: string) => setExpandedCats(prev => ({ ...prev, [cat]: !prev[cat] }));
 
   // ─── Compute live progress stats for achievements ───
   const stats: AchievementStats = useMemo(() => {
-    // Combine stock + crypto trades for trader achievements
     const combinedTrades = [
       ...trades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
       ...cryptoTrades.map(t => ({ pnl: t.pnl, timestamp: t.timestamp })),
@@ -51,7 +52,6 @@ export default function ProfilePage() {
     ].sort((a, b) => a.timestamp - b.timestamp);
 
     const totalProfit = combinedTrades.reduce((sum, t) => sum + (t.pnl || 0), 0);
-    // Build US/IN symbol sets from the watchlist, then fall back to a heuristic for trades on de-listed symbols
     const usSymbols = new Set(
       watchlist.filter(w => !w.yahooSymbol?.endsWith('.NS') && !w.yahooSymbol?.endsWith('.BO') && !w.yahooSymbol?.startsWith('^')).map(w => w.symbol)
     );
@@ -103,12 +103,12 @@ export default function ProfilePage() {
   }, [trades, cryptoTrades, sipTransactions, watchlist, streak.currentStreak]);
 
   const categories = useMemo(() => {
-    return (['trading', 'market', 'learning', 'features'] as AchievementCategory[]).map(cat => ({
-      cat,
-      ...CATEGORY_META[cat],
-      items: ACHIEVEMENTS.filter(a => a.category === cat),
-    }));
-  }, []);
+    return (['trading', 'market', 'learning', 'features'] as AchievementCategory[]).map(cat => {
+      const items = ACHIEVEMENTS.filter(a => a.category === cat);
+      const unlocked = items.filter(a => unlockedAchievements.includes(a.id)).length;
+      return { cat, ...CATEGORY_META[cat], items, unlocked, total: items.length };
+    });
+  }, [unlockedAchievements]);
 
   return (
     <DesktopLayout>
@@ -146,8 +146,6 @@ export default function ProfilePage() {
                 <span className="text-[9px] text-muted-foreground/60 font-medium">{tag}</span>
               </div>
             </div>
-
-            {/* Streak badge */}
             {streak.currentStreak > 0 && (
               <div className="flex items-center gap-1 px-2 py-1 rounded-lg" style={{
                 background: 'linear-gradient(135deg, rgba(251,146,60,0.15), rgba(251,146,60,0.05))',
@@ -190,26 +188,81 @@ export default function ProfilePage() {
         {/* ─── Daily Missions ─── */}
         <DailyMissionsCard missions={missions} />
 
-        {/* ─── Notifications ─── */}
-        <div className="mt-4"><NotificationSettings /></div>
-
-        {/* ─── Achievement Categories ─── */}
-        <div className="px-4 space-y-5 mt-4">
-          {categories.map(({ cat, label, iconName, items }) => (
-            <div key={cat}>
-              <div className="flex items-center gap-1.5 mb-2.5">
-                <AchievementIcon name={iconName} className="w-3.5 h-3.5 text-muted-foreground/60" />
-                <p className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-widest">{label}</p>
-              </div>
-              <div className="space-y-2">
-                {items.map(ach => {
-                  const unlocked = unlockedAchievements.includes(ach.id);
-                  const progress = getAchievementProgress(ach, stats, unlocked);
-                  return <AchievementCard key={ach.id} achievement={ach} unlocked={unlocked} progress={progress} />;
-                })}
-              </div>
+        {/* ─── Overall Achievement Progress ─── */}
+        <div className="mx-4 mt-4 mb-3 rounded-2xl p-4" style={{
+          background: 'linear-gradient(135deg, rgba(20,30,48,0.9) 0%, rgba(10,15,25,0.95) 100%)',
+          border: '1px solid rgba(255,255,255,0.06)',
+        }}>
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <Trophy className="w-4 h-4 text-primary" />
+              <p className="text-xs font-bold text-foreground">Achievement Progress</p>
             </div>
-          ))}
+            <span className="text-[10px] font-bold text-primary">{overallPercent}%</span>
+          </div>
+          <div className="relative h-2 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
+            <div
+              className="absolute inset-y-0 left-0 rounded-full transition-all duration-700"
+              style={{
+                width: `${Math.max(2, overallPercent)}%`,
+                background: 'linear-gradient(90deg, #3b82f6 0%, #22d3ee 100%)',
+              }}
+            />
+          </div>
+          <p className="text-[9px] text-muted-foreground/50 mt-1.5 font-mono">{completedCount} of {totalCount} achievements unlocked</p>
+        </div>
+
+        {/* ─── Achievement Categories (Collapsible) ─── */}
+        <div className="px-4 space-y-2 mt-2 mb-4">
+          {categories.map(({ cat, label, iconName, items, unlocked, total }) => {
+            const isExpanded = expandedCats[cat] ?? false;
+            const catPercent = total > 0 ? Math.round((unlocked / total) * 100) : 0;
+            return (
+              <div key={cat} className="rounded-xl overflow-hidden" style={{
+                background: 'rgba(255,255,255,0.02)',
+                border: '1px solid rgba(255,255,255,0.05)',
+              }}>
+                {/* Category Header */}
+                <button
+                  onClick={() => toggleCat(cat)}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-3 active:scale-[0.99] transition-transform"
+                >
+                  <AchievementIcon name={iconName} className="w-4 h-4 text-primary/70" />
+                  <div className="flex-1 min-w-0 text-left">
+                    <div className="flex items-center gap-2">
+                      <p className="text-[11px] font-bold text-foreground">{label}</p>
+                      <span className="text-[9px] text-muted-foreground/50 font-mono">{unlocked}/{total}</span>
+                    </div>
+                    <div className="relative h-1 rounded-full overflow-hidden mt-1" style={{ background: 'rgba(255,255,255,0.06)' }}>
+                      <div
+                        className="absolute inset-y-0 left-0 rounded-full transition-all duration-500"
+                        style={{
+                          width: `${Math.max(2, catPercent)}%`,
+                          background: 'linear-gradient(90deg, hsl(var(--primary)), hsl(var(--primary) / 0.6))',
+                        }}
+                      />
+                    </div>
+                  </div>
+                  {isExpanded ? (
+                    <ChevronUp className="w-3.5 h-3.5 text-muted-foreground/40 shrink-0" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/40 shrink-0" />
+                  )}
+                </button>
+
+                {/* Achievements List */}
+                {isExpanded && (
+                  <div className="px-3 pb-3 space-y-2">
+                    {items.map(ach => {
+                      const isUnlocked = unlockedAchievements.includes(ach.id);
+                      const prog = getAchievementProgress(ach, stats, isUnlocked);
+                      return <AchievementCard key={ach.id} achievement={ach} unlocked={isUnlocked} progress={prog} />;
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -235,7 +288,6 @@ function SummaryPill({ icon, label, value }: { icon: React.ReactNode; label: str
 
 /* ─── Win streak helper ─── */
 function computeWinStreak(trades: { pnl?: number }[]): number {
-  // Count consecutive winning trades from most recent backwards (only sells with pnl)
   let streak = 0;
   for (const t of trades) {
     if (t.pnl == null) continue;
@@ -269,7 +321,6 @@ function AchievementCard({ achievement, unlocked, progress }: {
           : 'none',
       }}
     >
-      {/* Icon */}
       <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{
         background: unlocked ? 'hsl(172 66% 50% / 0.1)' : 'rgba(255,255,255,0.04)',
       }}>
@@ -281,14 +332,12 @@ function AchievementCard({ achievement, unlocked, progress }: {
         />
       </div>
 
-      {/* Content */}
       <div className="flex-1 min-w-0">
         <p className={`text-[11px] font-bold leading-tight ${unlocked ? 'text-foreground' : 'text-foreground/80'}`}>
           {achievement.title}
         </p>
         <p className="text-[9px] text-muted-foreground/60 leading-snug mt-0.5">{achievement.description}</p>
 
-        {/* Progress bar — only when locked + target > 1 */}
         {showBar && (
           <div className="mt-1.5">
             <div className="relative h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
@@ -309,14 +358,12 @@ function AchievementCard({ achievement, unlocked, progress }: {
           </div>
         )}
 
-        {/* XP reward */}
         <div className="flex items-center gap-1 mt-1">
           <Zap className="w-2.5 h-2.5 text-primary/60" />
           <span className="text-[8px] font-bold text-primary/60">+{achievement.xpReward} XP</span>
         </div>
       </div>
 
-      {/* Status */}
       <div className="shrink-0">
         {unlocked ? (
           <div className="w-6 h-6 rounded-full flex items-center justify-center" style={{
