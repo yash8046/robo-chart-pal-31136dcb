@@ -38,13 +38,14 @@ export interface GamificationState {
   tag: string;
   progress: number;
   xpToNext: number;
+  xpInLevel: number;
   unlockedAchievements: string[];
 }
 
 export function useGamification() {
   const { user } = useAuth();
   const [state, setState] = useState<GamificationState>({
-    xp: 0, level: 1, tag: 'Beginner', progress: 0, xpToNext: 50, unlockedAchievements: [],
+    xp: 0, level: 1, tag: 'Beginner', progress: 0, xpToNext: 50, xpInLevel: 0, unlockedAchievements: [],
   });
   const [loading, setLoading] = useState(true);
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
@@ -58,7 +59,7 @@ export function useGamification() {
       fetchedRef.current = false;
       fetchedForUserRef.current = user?.id ?? null;
       setLoading(true);
-      setState({ xp: 0, level: 1, tag: 'Beginner', progress: 0, xpToNext: 50, unlockedAchievements: [] });
+      setState({ xp: 0, level: 1, tag: 'Beginner', progress: 0, xpToNext: 50, xpInLevel: 0, unlockedAchievements: [] });
     }
   }, [user?.id]);
 
