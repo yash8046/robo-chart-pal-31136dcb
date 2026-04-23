@@ -406,7 +406,7 @@ export default function StockDetailPage() {
 
   const fetchData = useCallback(async (tf: string = '1D') => {
     if (!symbol) return;
-    if (!data) setLoading(true);
+    setLoading(prev => prev); // preserve current loading state
     setFetchError(null);
 
     try {
