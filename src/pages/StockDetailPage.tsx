@@ -346,6 +346,7 @@ function StockChart({ candles, timeframe, onTimeframeChange }: {
 export default function StockDetailPage() {
   const { symbol } = useParams<{ symbol: string }>();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const [data, setData] = useState<StockFundamentals | null>(null);
   const [loading, setLoading] = useState(true);
   const [sipOpen, setSipOpen] = useState(false);
@@ -615,8 +616,6 @@ export default function StockDetailPage() {
   if (data.low52w != null) fundItems.push({ icon: TrendingDown, label: '52W Low', value: `₹${data.low52w.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` });
   if (data.dividendYield && data.dividendYield > 0) fundItems.push({ icon: Target, label: 'Div Yield', value: `${(data.dividendYield * 100).toFixed(2)}%` });
   if (data.beta != null) fundItems.push({ icon: Activity, label: 'Beta', value: data.beta.toFixed(2) });
-
-  const isMobile = useIsMobile();
 
   const mainContent = (
     <div className={`flex flex-col ${isMobile ? 'h-[100dvh]' : 'h-full'} bg-background`}>
