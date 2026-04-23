@@ -11,7 +11,6 @@ import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import { timeAgo } from '@/lib/cacheUtils';
 import type { SentimentData } from '@/hooks/useAIAnalysis';
-import { incrementUserCounter } from '@/lib/userLocalStorage';
 import ConfidenceGauge from '@/components/ConfidenceGauge';
 import { type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import { useTechnicalSummary } from '@/hooks/useTechnicalSummary';
