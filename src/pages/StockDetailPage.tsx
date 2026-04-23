@@ -875,8 +875,13 @@ export default function StockDetailPage() {
       />
     </div>
   );
-}
 
+  if (!isMobile) {
+    return <DesktopLayout hideSidebar>{mainContent}</DesktopLayout>;
+  }
+
+  return mainContent;
+}
 function FundCard({ icon: Icon, label, value }: { icon: any; label: string; value: string }) {
   return (
     <div className="rounded-2xl bg-card/40 p-3.5 space-y-1.5">
