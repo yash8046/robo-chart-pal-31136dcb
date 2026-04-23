@@ -441,6 +441,14 @@ const Index = () => {
   );
 };
 
+function DesktopExploreTab() {
+  return (
+    <div className="space-y-6">
+      <ExploreStocks />
+    </div>
+  );
+}
+
 function ExploreTab() {
   const navigate = useNavigate();
   const { watchlist } = useTradingStore();
