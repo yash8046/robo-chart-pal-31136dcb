@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { BookmarkPlus, BookmarkCheck, FlaskConical, TrendingUp, TrendingDown, Zap } from 'lucide-react';
 import { toast } from 'sonner';
+import { showAdAfterAction } from '@/lib/adService';
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (yahooSymbol?: string) => {
@@ -44,6 +45,8 @@ export default function TradePanel() {
     }
     executeTrade(selectedSymbol, side, price, Number(quantity));
     setQuantity('1');
+    // Show interstitial ad after trade execution
+    showAdAfterAction(1500).catch(() => {});
   };
 
   const handleAddToWatchlist = async () => {

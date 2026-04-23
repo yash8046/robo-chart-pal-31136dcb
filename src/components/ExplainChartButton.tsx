@@ -6,6 +6,7 @@ import LowCreditsPopup from '@/components/LowCreditsPopup';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
+import { showAdAfterAction } from '@/lib/adService';
 
 interface Props {
   symbol: string;
@@ -64,6 +65,8 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       setExplanation(data.explanation);
+      // Show ad after chart explanation
+      showAdAfterAction(2000).catch(() => {});
     } catch (err: any) {
       console.error('Explain chart error:', err);
       toast.error('Failed to explain chart. Please try again.');
