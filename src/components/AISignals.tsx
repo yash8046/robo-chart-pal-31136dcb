@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
 import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Target, AlertTriangle, Sparkles, Shield, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info, ChevronDown, ChevronUp, Zap } from 'lucide-react';
 import InfoButton from '@/components/InfoButton';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
@@ -413,10 +414,13 @@ export default function AISignals() {
     if (ts !== null && lastTrackedTsRef.current === ts) return;
     lastTrackedTsRef.current = ts;
 
-    // Persist a lifetime counter so progress survives navigation + sessions
-    const prev = Number(localStorage.getItem('ai_insight_uses') || 0);
-    const next = prev + 1;
-    localStorage.setItem('ai_insight_uses', String(next));
+    // Persist a lifetime counter scoped to user
+    const userId = document.querySelector<HTMLElement>('[data-user-id]')?.dataset?.userId;
+    if (userId) {
+      const next = incrementUserCounter(userId, 'ai_insight_uses');
+      if (next >= 5) unlockAchievement('ai_5');
+      if (next >= 10) unlockAchievement('ai_10');
+    }
 
     awardXP('AI_INSIGHT_USED');
     if (next >= 5) unlockAchievement('ai_5');
