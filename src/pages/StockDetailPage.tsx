@@ -507,7 +507,7 @@ export default function StockDetailPage() {
       // 2) Render the page IMMEDIATELY with chart + price + fallback fundamentals.
       // This unblocks the UI (header, chart, fixed buttons) from the slow fundamentals call.
       const baseData: StockFundamentals = {
-        name, symbol, yahooSymbol: yahooSym, price, previousClose: refPrice,
+        name, symbol: displaySymbol, yahooSymbol: yahooSym, price, previousClose: refPrice,
         change, changePercent: changePct, currency: 'INR',
         exchange: chartData.exchangeName || (isIndian ? 'NSE' : 'NASDAQ'),
         candles,
