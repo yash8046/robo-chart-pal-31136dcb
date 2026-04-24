@@ -21,7 +21,9 @@ export default function FnoOptionChain() {
         if (cancelled) return;
         setSpot(price);
         updatePrice('NIFTY 50', price, data.previousClose || price);
-      } catch {}
+      } catch (err) {
+        console.warn('Failed to refresh F&O spot:', err);
+      }
     };
     load();
     const id = setInterval(load, 60_000);
