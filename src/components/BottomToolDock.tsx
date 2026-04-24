@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil, BarChart3, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin, Wrench, X } from 'lucide-react';
 import { useDockOrder, type DockItemId } from '@/hooks/useDockOrder';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
@@ -95,6 +95,13 @@ export default function BottomToolDock({
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
   const visibleOrder = editMode ? order : order.filter((id) => !isHidden(id));
+  const pinnedToolMeta = useMemo(() => {
+    const map = new Map<DrawingMode, { icon: any; label: string }>();
+    for (const cat of categories) {
+      for (const tool of cat.tools) map.set(tool.mode, { icon: tool.icon, label: tool.label });
+    }
+    return map;
+  }, []);
 
   const clearLongPress = () => {
     if (pressTimerRef.current) {
@@ -294,8 +301,51 @@ export default function BottomToolDock({
           </div>
         )}
 
-        {/* Items row — scrollable horizontally if needed */}
-        <div className="flex-1 flex items-center gap-1 px-2 overflow-x-auto scrollbar-thin h-full">
+        {/* Items row — landscape spreads controls evenly and embeds pinned tools in the dock */}
+        <div className={`flex-1 flex items-center px-2 overflow-x-auto scrollbar-thin h-full ${isLandscapeSmall && !editMode ? 'justify-evenly gap-0.5' : 'gap-1'}`}>
+          {isLandscapeSmall && !editMode && (
+            <>
+              <button
+                onClick={() => setPinPickerOpen(true)}
+                className="relative h-11 min-w-11 px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform"
+                style={{
+                  color: pinnedTools.length > 0 ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.7)',
+                  background: pinnedTools.length > 0 ? 'hsl(var(--primary) / 0.12)' : 'hsl(var(--foreground) / 0.04)',
+                  border: '1px solid hsl(var(--border) / 0.25)',
+                }}
+                aria-label="Pin drawing tools"
+                title="Pin tools"
+              >
+                <Pin className="w-[17px] h-[17px]" fill={pinnedTools.length > 0 ? 'currentColor' : 'none'} />
+                <span className="text-[8px] font-medium leading-none">Pin</span>
+              </button>
+
+              {pinnedTools.map((mode) => {
+                const meta = pinnedToolMeta.get(mode);
+                if (!meta) return null;
+                const Icon = meta.icon;
+                const active = drawingMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    onClick={() => setDrawingMode(active ? 'none' : mode)}
+                    className="relative h-11 min-w-11 px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform"
+                    style={{
+                      color: active ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.78)',
+                      background: active ? 'hsl(var(--primary) / 0.14)' : 'hsl(var(--foreground) / 0.03)',
+                      border: '1px solid hsl(var(--border) / 0.18)',
+                    }}
+                    aria-label={meta.label}
+                    title={meta.label}
+                  >
+                    <Icon className="w-[17px] h-[17px]" strokeWidth={active ? 2.4 : 2} />
+                    <span className="max-w-12 truncate text-[8px] font-medium leading-none">{meta.label}</span>
+                  </button>
+                );
+              })}
+            </>
+          )}
+
           {visibleOrder.map((id, idx) => {
             const meta = ITEM_META[id];
             const Icon = meta.icon;
