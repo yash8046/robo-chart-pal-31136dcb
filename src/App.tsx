@@ -16,6 +16,7 @@ import { setupDeepLinkListener, initNativeGoogleAuth } from "@/lib/capacitorAuth
 import { useAnalyticsPageViews } from "@/hooks/useAnalyticsPageViews";
 import { useTradingStore } from "@/stores/tradingStore";
 import { useCryptoStore } from "@/stores/cryptoStore";
+import { supabase } from "@/integrations/supabase/client";
 
 /**
  * Wraps dynamic import() to recover from stale chunk hashes after a redeploy.
