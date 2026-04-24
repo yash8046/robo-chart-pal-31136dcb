@@ -5,6 +5,7 @@ import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { BookmarkPlus, BookmarkCheck, FlaskConical, TrendingUp, TrendingDown, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import { showAdAfterAction } from '@/lib/adService';
+import { daysToExpiry, optionDisplayName } from '@/lib/fno';
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (yahooSymbol?: string) => {
@@ -13,7 +14,7 @@ const isIndianSymbol = (yahooSymbol?: string) => {
 };
 
 export default function TradePanel() {
-  const { selectedSymbol, watchlist, executeTrade, balance, positions, loadUserWatchlist, currentChartPrice, marketRegion } = useTradingStore();
+  const { selectedSymbol, watchlist, executeTrade, executeOptionTrade, balance, positions, loadUserWatchlist, currentChartPrice, marketRegion, assetMode, selectedOption } = useTradingStore();
   const [quantity, setQuantity] = useState('1');
   const [orderType, setOrderType] = useState<'market' | 'limit'>('market');
   const [addingToWatchlist, setAddingToWatchlist] = useState(false);
@@ -29,16 +30,28 @@ export default function TradePanel() {
   const isInWatchlist = !!currentAsset;
   const rawPrice = currentAsset?.price || currentChartPrice || 0;
   const isUS = marketRegion === 'US' || (currentAsset && !isIndianSymbol(currentAsset.yahooSymbol));
-  const price = isUS ? rawPrice * usdToInr : rawPrice;
-  const total = price * Number(quantity);
+  const isFno = assetMode === 'fno' && !!selectedOption;
+  const price = isFno ? selectedOption.premium : isUS ? rawPrice * usdToInr : rawPrice;
+  const lotSize = isFno ? selectedOption.lotSize : 1;
+  const total = price * Number(quantity) * lotSize;
   const canBuy = total <= balance && Number(quantity) > 0 && price > 0;
 
-  const currentPosition = positions.find(p => p.symbol === selectedSymbol);
+  const currentPosition = positions.find(p => isFno ? p.option?.id === selectedOption.id : p.symbol === selectedSymbol);
   const heldQty = currentPosition?.quantity || 0;
-  const canSell = heldQty > 0 && Number(quantity) > 0 && Number(quantity) <= heldQty && price > 0;
+  const canSell = !isFno && heldQty > 0 && Number(quantity) > 0 && Number(quantity) <= heldQty && price > 0;
 
   const handleTrade = (side: 'buy' | 'sell') => {
     if (Number(quantity) <= 0 || price <= 0) return;
+    if (isFno) {
+      if (side === 'sell') {
+        toast.error('F&O MVP supports option buying only');
+        return;
+      }
+      executeOptionTrade(selectedOption, 'buy', price, Number(quantity));
+      setQuantity('1');
+      showAdAfterAction(1500).catch(() => {});
+      return;
+    }
     if (side === 'sell' && !canSell) {
       toast.error(heldQty === 0 ? `No ${selectedSymbol} shares to close` : `Max close quantity: ${heldQty}`);
       return;
@@ -107,8 +120,17 @@ export default function TradePanel() {
         <div>
           <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Symbol</label>
           <div className="bg-card/30 rounded-xl px-3 py-2 font-mono text-sm font-bold text-foreground/90 mt-0.5">
-            {selectedSymbol}
+            {isFno ? optionDisplayName(selectedOption) : selectedSymbol}
           </div>
+          {isFno && (
+            <div className="flex items-center gap-1.5 mt-1 font-mono text-[10px] text-muted-foreground/35">
+              <span>{selectedOption.expiry}</span>
+              <span>·</span>
+              <span>{daysToExpiry(selectedOption.expiry)}D</span>
+              <span>·</span>
+              <span>Lot: {selectedOption.lotSize}</span>
+            </div>
+          )}
         </div>
 
         {/* Price */}
@@ -145,6 +167,12 @@ export default function TradePanel() {
             <span className="text-muted-foreground/40">Order Value</span>
             <span className="font-mono font-bold text-foreground/80">₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
           </div>
+          {isFno && (
+            <div className="flex justify-between text-[10px]">
+              <span className="text-muted-foreground/40">Lots × Lot Size</span>
+              <span className="font-mono text-muted-foreground/50">{quantity || 0} × {lotSize}</span>
+            </div>
+          )}
           <div className="flex justify-between text-[10px]">
             <span className="text-muted-foreground/40">Cash Available</span>
             <span className="font-mono text-muted-foreground/50">₹{balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
@@ -158,7 +186,7 @@ export default function TradePanel() {
             <TrendingUp className="w-3.5 h-3.5" />
             LONG
           </button>
-          <button onClick={() => handleTrade('sell')} disabled={!canSell}
+          <button onClick={() => handleTrade('sell')} disabled={isFno || !canSell}
             className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-loss text-destructive-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
             <TrendingDown className="w-3.5 h-3.5" />
             SHORT
