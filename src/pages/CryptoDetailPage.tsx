@@ -11,7 +11,7 @@ import { fetchAllTickers } from '@/lib/binanceApi';
 import { formatINR } from '@/lib/exchangeRate';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import CryptoAISignals from '@/components/CryptoAISignals';
-import CryptoTradePanel from '@/components/CryptoTradePanel';
+import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 import SipCreateModal from '@/components/SipCreateModal';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -378,23 +378,15 @@ export default function CryptoDetailPage() {
         </div>
       </div>
 
-      {/* Crypto Trade bottom sheet (Buy/Sell) — mirrors stocks UX */}
-      {tradeSheet.open && (
-        <div className="fixed inset-0 z-[100] flex items-end justify-center">
-          <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setTradeSheet(s => ({ ...s, open: false }))} />
-          <div className="relative w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-card border border-border/50 safe-area-bottom animate-in slide-in-from-bottom-4 duration-300">
-            <div className="flex items-center justify-between px-4 pt-4 pb-2">
-              <h2 className="text-base font-bold text-foreground">
-                {tradeSheet.side === 'buy' ? 'Buy' : 'Sell'} {pairInfo?.baseAsset || pair}
-              </h2>
-              <button onClick={() => setTradeSheet(s => ({ ...s, open: false }))} className="p-1.5 rounded-full hover:bg-muted transition-colors text-muted-foreground text-lg leading-none">×</button>
-            </div>
-            <div className="px-2 pb-4">
-              <CryptoTradePanel forcedSide={tradeSheet.side} hideHeader />
-            </div>
-          </div>
-        </div>
-      )}
+      <CryptoTradeBottomSheet
+        open={tradeSheet.open}
+        onClose={() => setTradeSheet(s => ({ ...s, open: false }))}
+        side={tradeSheet.side}
+        pair={pair}
+        priceUsd={stats ? stats.lastPrice / usdToInr : 0}
+        cryptoName={pairInfo?.label || pair}
+        baseAsset={pairInfo?.baseAsset || pair.replace(/USDT$/, '')}
+      />
 
       <SipCreateModal
         open={sipOpen}
