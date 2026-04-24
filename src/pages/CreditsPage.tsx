@@ -105,7 +105,7 @@ export default function CreditsPage() {
       try { await showRewardedAd('Credits'); } catch { /* web */ }
       const success = await addCredits(1, 'ad_reward');
       if (success) toast.success('Earned 1 credit!');
-      else toast.error('Please wait before watching another ad.');
+      else toast.error('Could not add reward credit. Please try again.');
     } catch {
       toast.error('Something went wrong. Try again.');
     } finally {
