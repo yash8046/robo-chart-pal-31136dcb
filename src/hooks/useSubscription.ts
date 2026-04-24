@@ -55,10 +55,10 @@ export const PLAN_LIMITS = {
     maxDailyBacktests: 3,
     maxDailyUsInsights: 3,
     maxAdsPerDay: 5,
-    maxSips: Infinity,
+    maxSips: 10,
     usBacktest: false,
     detailedReports: false,
-    priorityProcessing: false,
+    priorityProcessing: true,
     exportReports: false,
     smartAlerts: false,
     strategyComparison: false,
@@ -205,7 +205,7 @@ export function useSubscription() {
 
   // Daily claim check. Treat future/local-date claims as already claimed so the UI
   // never calls the claim function when the backend has already marked today.
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const lastDailyClaim = subscription?.last_daily_claim as string | null | undefined;
   const canClaimDaily = !lastDailyClaim || lastDailyClaim < today;
 
