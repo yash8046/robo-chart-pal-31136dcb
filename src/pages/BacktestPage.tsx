@@ -573,6 +573,7 @@ export default function BacktestPage() {
   };
 
   const runCustomTest = async (): Promise<boolean> => {
+    if (isMobile) setSidebarOpen(false);
     setCustomRunning(true); setCustomError(null); setCustomResult(null);
     try {
       let allCandles: OHLCV[];
@@ -596,7 +597,6 @@ export default function BacktestPage() {
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
       showAdAfterAction(2000).catch(() => {});
-      if (isMobile) setSidebarOpen(false);
       return true;
     } catch (e: any) { setCustomError(e.message || 'Backtest failed'); return false; }
     finally { setCustomRunning(false); }
