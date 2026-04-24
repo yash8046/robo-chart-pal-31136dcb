@@ -195,8 +195,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         .select('*')
         .eq('market', 'stock')
         .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(50);
+        .order('created_at', { ascending: false });
       if (tradeData) {
         set({
           trades: tradeData.map((t: any) => ({

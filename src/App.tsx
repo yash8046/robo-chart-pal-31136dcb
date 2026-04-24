@@ -14,6 +14,9 @@ import MobileBottomNav from "./components/MobileBottomNav";
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
 import { setupDeepLinkListener, initNativeGoogleAuth } from "@/lib/capacitorAuth";
 import { useAnalyticsPageViews } from "@/hooks/useAnalyticsPageViews";
+import { useTradingStore } from "@/stores/tradingStore";
+import { useCryptoStore } from "@/stores/cryptoStore";
+import { supabase } from "@/integrations/supabase/client";
 
 /**
  * Wraps dynamic import() to recover from stale chunk hashes after a redeploy.
@@ -87,6 +90,38 @@ const standaloneRouteMap = {
 function StatusBarGuard() {
   useAndroidStatusBar(false);
   useAnalyticsPageViews();
+  const loadStockDB = useTradingStore((state) => state.loadFromDB);
+  const loadCryptoDB = useCryptoStore((state) => state.loadFromDB);
+
+  useEffect(() => {
+    loadStockDB();
+    loadCryptoDB();
+  }, [loadCryptoDB, loadStockDB]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('global-paper-trades-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'paper_trades' }, (payload) => {
+        const market = typeof payload.new === 'object' && payload.new && 'market' in payload.new
+          ? (payload.new as { market?: string }).market
+          : typeof payload.old === 'object' && payload.old && 'market' in payload.old
+            ? (payload.old as { market?: string }).market
+            : undefined;
+
+        if (market === 'crypto') loadCryptoDB();
+        else if (market === 'stock') loadStockDB();
+        else {
+          loadStockDB();
+          loadCryptoDB();
+        }
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [loadCryptoDB, loadStockDB]);
+
   return null;
 }
 
