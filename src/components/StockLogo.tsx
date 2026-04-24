@@ -6,12 +6,12 @@ import { supabase } from '@/integrations/supabase/client';
  *
  * Resolution pipeline (per symbol, cached in localStorage):
  *   1. Supabase Storage (self-hosted, stable, never expires)
- *   2. Curated domain → Clearbit (high-res, transparent PNG)
+ *   2. On-demand Firecrawl-seeded Storage image
  *   3. Google S2 favicons (sz=256)
  *   4. DuckDuckGo icons
  *   5. Beautifully generated gradient + initials fallback
  *
- * When Clearbit/Google succeeds, we **background-seed** the image into
+ * When a remote image succeeds, we **background-seed** the image into
  * Supabase Storage so the next visitor (and this user on next reload)
  * gets the self-hosted copy — eliminating third-party flicker forever.
  */
@@ -119,7 +119,7 @@ function storageUrlsFor(sym: string): string[] {
 }
 const STORAGE_STAGE_COUNT = 4;
 
-// Track in-flight on-demand server seeds (Firecrawl + Wikipedia + Clearbit)
+// Track in-flight on-demand server seeds (Firecrawl + Wikipedia)
 const serverSeedRequested = new Set<string>();
 
 async function requestServerSeed(sym: string, domain: string | null, name?: string) {
@@ -193,11 +193,10 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   const sym = cleanSymbol(symbol);
   const domain = getDomain(symbol);
 
-  // Prioritized sources: Storage SVG → Storage PNG → Clearbit → Google → DuckDuckGo
+  // Prioritized sources: Storage-hosted image → Google → DuckDuckGo
   const sources = useMemo(() => {
     const list: string[] = [...storageUrlsFor(sym)];
     if (domain) {
-      list.push(`https://logo.clearbit.com/${domain}?size=512`);
       list.push(`https://www.google.com/s2/favicons?domain=${domain}&sz=256`);
       list.push(`https://icons.duckduckgo.com/ip3/${domain}.ico`);
     }
@@ -302,7 +301,7 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
             if (next >= sources.length) {
               resolved[sym] = '__fallback__';
               persist();
-              // Last resort: ask the server (Firecrawl + Wikipedia + Clearbit)
+              // Last resort: ask the server (Firecrawl + Wikipedia)
               // to seed a high-quality logo for this symbol.
               if (domain || name) requestServerSeed(sym, domain, name);
             }
