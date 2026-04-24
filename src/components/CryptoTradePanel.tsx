@@ -22,6 +22,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
   const { data: sipTransactions = [] } = useSipTransactions();
   const [quantity, setQuantity] = useState('');
   const [side, setSide] = useState<'buy' | 'sell'>(forcedSide || 'buy');
+  const [orderType, setOrderType] = useState<'market' | 'limit'>('market');
   useEffect(() => { if (forcedSide) setSide(forcedSide); }, [forcedSide]);
 
   const pairInfo = CRYPTO_PAIRS.find((p) => p.symbol === selectedPair);
@@ -30,21 +31,22 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
   const livePriceINR = livePrice * usdToInr;
   const total = livePriceINR * (parseFloat(quantity) || 0);
   const pairLabel = pairInfo?.label || selectedPair;
-  const canTrade = livePrice > 0 && parseFloat(quantity) > 0 &&
-    (side === 'sell' ? (heldQty > 0 && parseFloat(quantity) <= heldQty) : total <= balance);
+  const canTradeSide = (tradeSide: 'buy' | 'sell') => livePrice > 0 && parseFloat(quantity) > 0 &&
+    (tradeSide === 'sell' ? (heldQty > 0 && parseFloat(quantity) <= heldQty) : total <= balance);
+  const canTrade = canTradeSide(side);
 
-  const handleTrade = async () => {
-    if (!canTrade) {
-      if (side === 'sell') {
+  const handleTrade = async (tradeSide = side) => {
+    if (!canTradeSide(tradeSide)) {
+      if (tradeSide === 'sell') {
         toast.error(heldQty === 0 ? `No ${pairInfo?.baseAsset} to close` : `Max: ${heldQty} ${pairInfo?.baseAsset}`);
       }
       return;
     }
     try {
-      const executed = await executeTrade(selectedPair, side, livePrice, parseFloat(quantity));
+      const executed = await executeTrade(selectedPair, tradeSide, livePrice, parseFloat(quantity));
       if (!executed) return;
       setQuantity('');
-      toast.success(`${side === 'buy' ? 'Long' : 'Short'} simulated`);
+      toast.success(`${tradeSide === 'buy' ? 'Long' : 'Short'} simulated`);
     } catch (err: any) {
       toast.error(err?.message || 'Trade failed. Please try again.');
       return;
@@ -85,8 +87,10 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
 
         <div className="flex gap-1 bg-card/30 rounded-xl p-0.5">
           {(['market', 'limit'] as const).map(type => (
-            <button key={type} disabled
-              className="flex-1 py-1.5 text-[10px] font-semibold rounded-lg transition-all capitalize tracking-wide bg-primary/10 text-primary disabled:opacity-100">
+            <button key={type} onClick={() => setOrderType(type)}
+              className={`flex-1 py-1.5 text-[10px] font-semibold rounded-lg transition-all capitalize tracking-wide ${
+                orderType === type ? 'bg-primary/10 text-primary' : 'text-muted-foreground/50 hover:text-foreground/70'
+              }`}>
               {type}
             </button>
           ))}
@@ -155,12 +159,12 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
           </button>
         ) : (
           <div className="flex gap-2">
-            <button onClick={() => { setSide('buy'); handleTrade(); }} disabled={!(livePrice > 0 && parseFloat(quantity) > 0 && total <= balance)}
+            <button onClick={() => { setSide('buy'); handleTrade('buy'); }} disabled={!canTradeSide('buy')}
               className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gain text-primary-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
               <TrendingUp className="w-3.5 h-3.5" />
               LONG
             </button>
-            <button onClick={() => { setSide('sell'); handleTrade(); }} disabled={!(heldQty > 0 && parseFloat(quantity) > 0 && parseFloat(quantity) <= heldQty && livePrice > 0)}
+            <button onClick={() => { setSide('sell'); handleTrade('sell'); }} disabled={!canTradeSide('sell')}
               className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-loss text-destructive-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
               <TrendingDown className="w-3.5 h-3.5" />
               SHORT
