@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
+import { supabase } from '@/integrations/supabase/client';
 import { formatINR } from '@/lib/exchangeRate';
 import { FlaskConical, Download, Check, ChevronRight, Lock } from 'lucide-react';
 import { exportTradesToCSV } from '@/lib/csvExport';
@@ -7,11 +8,27 @@ import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
 import { Link } from 'react-router-dom';
 
 export default function CryptoTradeHistory() {
-  const { trades } = useCryptoStore();
+  const { trades, loadFromDB } = useCryptoStore();
   const [saved, setSaved] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const { plan } = useSubscription();
   const hasFullHistory = PLAN_LIMITS[plan].fullHistory;
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('crypto-paper-trades-refresh')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'paper_trades', filter: 'market=eq.crypto' }, () => {
+        loadFromDB();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'paper_positions', filter: 'market=eq.crypto' }, () => {
+        loadFromDB();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [loadFromDB]);
 
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
