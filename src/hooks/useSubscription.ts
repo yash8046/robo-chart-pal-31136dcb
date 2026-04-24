@@ -203,9 +203,11 @@ export function useSubscription() {
     ? Math.max(0, 24 - ((Date.now() - new Date(subscription.daily_credits_reset_at).getTime()) / (1000 * 60 * 60)))
     : 24;
 
-  // Daily claim check
+  // Daily claim check. Treat future/local-date claims as already claimed so the UI
+  // never calls the claim function when the backend has already marked today.
   const today = new Date().toISOString().slice(0, 10);
-  const canClaimDaily = !subscription?.last_daily_claim || (subscription.last_daily_claim as string) !== today;
+  const lastDailyClaim = subscription?.last_daily_claim as string | null | undefined;
+  const canClaimDaily = !lastDailyClaim || lastDailyClaim < today;
 
   return {
     subscription,
