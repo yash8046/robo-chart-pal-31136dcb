@@ -21,6 +21,8 @@ export default function CreditConfirmPopup({ open, onClose, onConfirm, credits, 
       subtitle={`Uses ${cost} credit${cost !== 1 ? 's' : ''} · ${credits ?? 0} remaining`}
       icon={<Brain className="w-4 h-4" style={{ color: 'rgba(255,255,255,0.5)' }} />}
       maxWidth={340}
+      closeOnBackdrop={false}
+      swipeToClose={false}
     >
       <div className="space-y-3 pt-1">
         <GlassButton onClick={onConfirm}>
