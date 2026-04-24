@@ -4,7 +4,7 @@ import { useCreateSip, useSipPlans } from '@/hooks/useSipData';
 import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { showAdAfterAction } from '@/lib/adService';
+import { showAdBeforeAction } from '@/lib/adService';
 
 interface Props {
   open: boolean;
@@ -77,8 +77,9 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     return `${yyyy}-${mm}-${dd}`;
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!isValid || sipLimitReached) return;
+    await showAdBeforeAction();
     const symbol = activeSymbol.toUpperCase().trim();
     createSip.mutate({
       asset_type: assetType,
@@ -91,8 +92,6 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       onSuccess: () => {
         toast.success('SIP created successfully');
         onClose();
-        // Show ad after SIP creation
-        showAdAfterAction(1500).catch(() => {});
       },
       onError: (error: Error) => {
         if (error.message.toLowerCase().includes('free plan limit')) {

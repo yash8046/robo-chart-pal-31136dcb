@@ -6,7 +6,6 @@ import LowCreditsPopup from '@/components/LowCreditsPopup';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
-import { showAdAfterAction } from '@/lib/adService';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 
 interface Props {
@@ -66,8 +65,6 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
       if (data?.error) throw new Error(data.error);
       setExplanation(data.explanation);
       trackFeatureUse('explain_chart_uses').catch(() => {});
-      // Show ad after chart explanation
-      showAdAfterAction(2000).catch(() => {});
     } catch (err: any) {
       console.error('Explain chart error:', err);
       toast.error('Failed to explain chart. Please try again.');

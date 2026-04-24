@@ -3,7 +3,6 @@ import DesktopLayout from '@/components/DesktopLayout';
 import { createChart, LineSeries, type IChartApi } from 'lightweight-charts';
 import TopBar from '@/components/TopBar';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
-import { showAdAfterAction } from '@/lib/adService';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { fetchKlines } from '@/lib/binanceApi';
@@ -273,7 +272,6 @@ export default function StrategyBuilderPage() {
       setResult(stratResult);
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
-      showAdAfterAction(2000).catch(() => {});
     } catch (e: any) { setError(e.message || 'Backtest failed'); }
     finally { setRunning(false); }
   };

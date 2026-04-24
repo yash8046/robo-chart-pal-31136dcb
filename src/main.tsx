@@ -42,7 +42,7 @@ if (Capacitor.isNativePlatform()) {
     } catch (e) {
       console.warn('Monetization init error (ignored):', e);
     }
-  }, 3500);
+  }, 0);
 }
 
 // Show interstitial whenever the app returns to foreground.
