@@ -29,6 +29,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
   const heldQty = currentPosition?.quantity || 0;
   const livePriceINR = livePrice * usdToInr;
   const total = livePriceINR * (parseFloat(quantity) || 0);
+  const pairLabel = pairInfo?.label || selectedPair;
   const canTrade = livePrice > 0 && parseFloat(quantity) > 0 &&
     (side === 'sell' ? (heldQty > 0 && parseFloat(quantity) <= heldQty) : total <= balance);
 
@@ -66,85 +67,106 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
   };
 
   return (
-    <div className="rounded-2xl bg-card/40 overflow-hidden">
+    <div className="flex flex-col rounded-2xl bg-card/40 overflow-hidden">
       {!hideHeader && (
-        <div className="px-4 py-2.5 flex items-center gap-2">
-          <Zap className="w-3.5 h-3.5 text-warning/70" />
-          <span className="text-[12px] font-semibold text-foreground/80">Trade</span>
+        <div className="px-4 py-2.5 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Zap className="w-3.5 h-3.5 text-warning/70" />
+            <span className="text-[12px] font-semibold text-foreground/80">Simulate</span>
+          </div>
         </div>
       )}
 
-      <div className="px-4 pb-4 space-y-3">
-        {/* Buy / Sell Toggle */}
-        <div className="flex gap-1 bg-background/40 rounded-xl p-1">
-          {!forcedSide && (
-            <>
-              <button
-                onClick={() => setSide('buy')}
-                className={`flex-1 py-2 rounded-lg text-[11px] font-bold transition-all ${
-                  side === 'buy' ? 'bg-gain/15 text-gain' : 'text-muted-foreground/60'
-                }`}
-              >
-                <TrendingUp className="w-3 h-3 inline mr-1" />
-                Long
-              </button>
-              <button
-                onClick={() => setSide('sell')}
-                className={`flex-1 py-2 rounded-lg text-[11px] font-bold transition-all ${
-                  side === 'sell' ? 'bg-loss/15 text-loss' : 'text-muted-foreground/60'
-                }`}
-              >
-                <TrendingDown className="w-3 h-3 inline mr-1" />
-                Short
-              </button>
-            </>
+      <div className="p-3 pt-0 space-y-2.5">
+        <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-warning/5">
+          <FlaskConical className="w-2.5 h-2.5 text-warning/50" />
+          <span className="text-[9px] text-warning/50 font-medium">Virtual Money</span>
+        </div>
+
+        <div className="flex gap-1 bg-card/30 rounded-xl p-0.5">
+          {(['market', 'limit'] as const).map(type => (
+            <button key={type} disabled
+              className="flex-1 py-1.5 text-[10px] font-semibold rounded-lg transition-all capitalize tracking-wide bg-primary/10 text-primary disabled:opacity-100">
+              {type}
+            </button>
+          ))}
+        </div>
+
+        <div>
+          <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Symbol</label>
+          <div className="bg-card/30 rounded-xl px-3 py-2 font-mono text-sm font-bold text-foreground/90 mt-0.5">
+            {pairLabel}
+          </div>
+        </div>
+
+        <div>
+          <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Price</label>
+          <div className="bg-card/30 rounded-xl px-3 py-2 font-mono text-sm font-bold text-foreground/90 mt-0.5">
+            {livePriceINR > 0 ? formatINR(livePriceINR) : '…'}
+          </div>
+          {livePrice > 0 && (
+            <div className="font-mono text-[10px] text-muted-foreground/30 mt-0.5">
+              ${livePrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ₹{usdToInr.toFixed(2)}/USD
+            </div>
           )}
         </div>
 
-        {/* Price */}
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] text-muted-foreground/50">Price</span>
-          <span className="font-mono text-xs text-foreground/80">{formatINR(livePriceINR)}</span>
-        </div>
-
-        {/* Quantity */}
         <div>
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-[10px] text-muted-foreground/50">Quantity</span>
-            {side === 'sell' && heldQty > 0 && (
-              <button onClick={setMaxSell} className="text-[9px] text-primary/70 font-semibold">
-                Max: {heldQty}
+          <div className="flex items-center justify-between">
+            <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Quantity</label>
+            {heldQty > 0 && (
+              <button onClick={setMaxSell} className="text-[9px] text-primary/60 hover:text-primary font-mono transition-colors">
+                Held: {heldQty} (Max)
               </button>
             )}
           </div>
           <input
             type="number"
+            min="0"
+            step="any"
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
             placeholder="0.00"
-            className="w-full bg-background/50 rounded-xl px-3 py-2.5 text-sm font-mono text-foreground placeholder:text-muted-foreground/30 border border-border/20 focus:border-primary/30 focus:outline-none"
+            className="w-full bg-card/30 rounded-xl px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground/30 border-0 focus:outline-none focus:ring-1 focus:ring-primary/20 mt-0.5 transition-all"
           />
         </div>
 
-        {/* Total */}
-        <div className="flex items-center justify-between pt-1 border-t border-border/10">
-          <span className="text-[10px] text-muted-foreground/50">Total</span>
-          <span className="font-mono text-sm font-semibold text-foreground">{formatINR(total)}</span>
+        <div className="space-y-1 py-2">
+          <div className="flex justify-between text-[10px]">
+            <span className="text-muted-foreground/40">Order Value</span>
+            <span className="font-mono font-bold text-foreground/80">{formatINR(total)}</span>
+          </div>
+          <div className="flex justify-between text-[10px]">
+            <span className="text-muted-foreground/40">Cash Available</span>
+            <span className="font-mono text-muted-foreground/50">{formatINR(balance)}</span>
+          </div>
         </div>
 
-        {/* Execute */}
-        <button
-          onClick={handleTrade}
-          disabled={!canTrade}
-          className={`w-full py-3 rounded-xl text-xs font-bold transition-all active:scale-[0.97] ${
-            side === 'buy'
-              ? 'bg-gain/90 text-gain-foreground disabled:bg-gain/20 disabled:text-gain/40'
-              : 'bg-loss/90 text-loss-foreground disabled:bg-loss/20 disabled:text-loss/40'
-          }`}
-        >
-          <FlaskConical className="w-3 h-3 inline mr-1.5" />
-          {side === 'buy' ? 'Simulate Long' : 'Simulate Short'}
-        </button>
+        {forcedSide ? (
+          <button
+            onClick={handleTrade}
+            disabled={!canTrade}
+            className={`w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all disabled:opacity-20 disabled:cursor-not-allowed ${
+              side === 'buy' ? 'bg-gain text-primary-foreground hover:brightness-110' : 'bg-loss text-destructive-foreground hover:brightness-110'
+            }`}
+          >
+            {side === 'buy' ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
+            {side === 'buy' ? 'LONG' : 'SHORT'}
+          </button>
+        ) : (
+          <div className="flex gap-2">
+            <button onClick={() => { setSide('buy'); handleTrade(); }} disabled={!(livePrice > 0 && parseFloat(quantity) > 0 && total <= balance)}
+              className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gain text-primary-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
+              <TrendingUp className="w-3.5 h-3.5" />
+              LONG
+            </button>
+            <button onClick={() => { setSide('sell'); handleTrade(); }} disabled={!(heldQty > 0 && parseFloat(quantity) > 0 && parseFloat(quantity) <= heldQty && livePrice > 0)}
+              className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-loss text-destructive-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
+              <TrendingDown className="w-3.5 h-3.5" />
+              SHORT
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
