@@ -148,7 +148,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
 
         {forcedSide ? (
           <button
-            onClick={handleTrade}
+            onClick={() => handleTrade()}
             disabled={!canTrade}
             className={`w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all disabled:opacity-20 disabled:cursor-not-allowed ${
               side === 'buy' ? 'bg-gain text-primary-foreground hover:brightness-110' : 'bg-loss text-destructive-foreground hover:brightness-110'
