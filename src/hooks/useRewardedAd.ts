@@ -15,9 +15,9 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
   const { credits, deductCredits, hasEnoughCredits, addCredits } = useCredits();
   const [showLowCreditsPopup, setShowLowCreditsPopup] = useState(false);
   const [showConfirmPopup, setShowConfirmPopup] = useState(false);
-  const pendingCallbackRef = useRef<(() => void) | null>(null);
+  const pendingCallbackRef = useRef<(() => void | boolean | Promise<void | boolean>) | null>(null);
 
-  const gateWithAd = useCallback(async (callback: () => void) => {
+  const gateWithAd = useCallback(async (callback: () => void | boolean | Promise<void | boolean>) => {
     if (pendingRef.current) return;
 
     if (!hasEnoughCredits(creditCost)) {
@@ -37,16 +37,15 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
     if (!cb) return;
 
     pendingRef.current = true;
-    // Fire callback IMMEDIATELY for instant UI feedback (optimistic)
-    cb();
-    // Deduct credits in background
-    deductCredits(creditCost, featureName).then(success => {
-      if (!success) {
-        toast.error('Credit deduction failed. Please try again.');
+    try {
+      const completed = await Promise.resolve(cb());
+      if (completed !== false) {
+        const success = await deductCredits(creditCost, featureName);
+        if (!success) toast.error('Credit deduction failed. Please try again.');
       }
-    }).finally(() => {
+    } finally {
       pendingRef.current = false;
-    });
+    }
   }, [featureName, creditCost, deductCredits]);
 
   const dismissConfirm = useCallback(() => {

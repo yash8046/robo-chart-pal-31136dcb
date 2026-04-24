@@ -505,7 +505,7 @@ export default function BacktestPage() {
     if (selectedPreset === id) setSelectedPreset('default');
   };
 
-  const runPresetTest = async () => {
+  const runPresetTest = async (): Promise<boolean> => {
     setPresetRunning(true); setPresetError(null); setPresetResult(null);
     try {
       let allCandles: OHLCV[];
@@ -523,14 +523,15 @@ export default function BacktestPage() {
       const candles = filterCandlesByRange(allCandles, presetDateRange);
       setPresetCandleCount(candles.length); setPresetDataTimestamp(Date.now());
       setPresetPeriodLabel(formatBacktestPeriod(candles));
-      if (candles.length < 80) { setPresetError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); setPresetRunning(false); return; }
+      if (candles.length < 80) { setPresetError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); return false; }
       const backtestResult = runBacktest(candles, presetConfig);
       setPresetResult(backtestResult);
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
       // Show ad after backtest completes
       showAdAfterAction(2000).catch(() => {});
-    } catch (e: any) { setPresetError(e.message || 'Backtest failed'); }
+      return true;
+    } catch (e: any) { setPresetError(e.message || 'Backtest failed'); return false; }
     finally { setPresetRunning(false); }
   };
 
@@ -571,7 +572,7 @@ export default function BacktestPage() {
     setSavedStrategies(updated); localStorage.setItem('saved_strategies', JSON.stringify(updated));
   };
 
-  const runCustomTest = async () => {
+  const runCustomTest = async (): Promise<boolean> => {
     setCustomRunning(true); setCustomError(null); setCustomResult(null);
     try {
       let allCandles: OHLCV[];
@@ -589,14 +590,15 @@ export default function BacktestPage() {
       const candles = filterCandlesByRange(allCandles, customDateRange);
       setCustomCandleCount(candles.length); setCustomDataTimestamp(Date.now());
       setCustomPeriodLabel(formatBacktestPeriod(candles));
-      if (candles.length < 80) { setCustomError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); setCustomRunning(false); return; }
+      if (candles.length < 80) { setCustomError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); return false; }
       const stratResult = runCustomStrategy(candles, strategy);
       setCustomResult(stratResult);
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
       showAdAfterAction(2000).catch(() => {});
       if (isMobile) setSidebarOpen(false);
-    } catch (e: any) { setCustomError(e.message || 'Backtest failed'); }
+      return true;
+    } catch (e: any) { setCustomError(e.message || 'Backtest failed'); return false; }
     finally { setCustomRunning(false); }
   };
 
