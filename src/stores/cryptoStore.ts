@@ -218,8 +218,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
         .select('*')
         .eq('market', 'crypto')
         .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(50);
+        .order('created_at', { ascending: false });
       if (tradeData) {
         set({
           trades: tradeData.map((t: any) => ({
