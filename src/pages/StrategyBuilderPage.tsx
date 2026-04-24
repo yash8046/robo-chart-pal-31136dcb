@@ -555,7 +555,7 @@ export default function StrategyBuilderPage() {
       </div>
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
         {/* Mobile: Toggle bar */}
-        {isMobile && (
+        {isMobile && !running && (
           <button 
             onClick={() => setSidebarOpen(!sidebarOpen)} 
             className="flex items-center gap-2.5 px-4 py-2.5 glass-card-strong border-b border-border/20 active:bg-accent/30 min-h-[48px] transition-colors"
@@ -570,7 +570,7 @@ export default function StrategyBuilderPage() {
         )}
 
         {/* Sidebar */}
-        {sidebarOpen && (
+        {sidebarOpen && !(isMobile && running) && (
           <div className={`${isMobile ? 'max-h-[60vh] border-b border-border/20' : 'w-72 lg:w-80 border-r border-border/20'} glass-card-strong flex-shrink-0 overflow-hidden`}>
             {strategyPanel}
           </div>
@@ -719,11 +719,13 @@ export default function StrategyBuilderPage() {
               </div>
             </div>
           ) : running ? (
-            <div className="flex flex-col items-center justify-center gap-4 py-16 flex-1">
-              <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center glow-primary">
+            <div className="flex-1 flex items-start justify-center px-3 pt-8 pb-6">
+              <div className="w-full max-w-sm glass-card rounded-2xl border border-primary/15 p-5 flex flex-col items-center justify-center gap-3">
+              <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center glow-primary flex-shrink-0">
                 <RefreshCw className="w-7 h-7 text-primary animate-spin" />
               </div>
               <p className="text-xs text-muted-foreground font-medium">Running strategy...</p>
+              </div>
             </div>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center gap-4 py-12">
