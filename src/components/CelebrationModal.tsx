@@ -41,6 +41,8 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
       centered
       maxWidth={320}
       showClose={false}
+      closeOnBackdrop={false}
+      swipeToClose={false}
       zIndex={9500}
     >
       <div className="text-center py-2">
