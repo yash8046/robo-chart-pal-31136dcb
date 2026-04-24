@@ -202,7 +202,9 @@ Deno.serve(async (req) => {
     console.log(`[notify-market-insight] phase=${phase} ts=${new Date().toISOString()}`);
 
     const movers = await fetchMovers();
-    const { title, body } = await aiSummary(phase, movers);
+    const kind = selectKind(phase);
+    const insight = await aiSummary(phase, movers, kind);
+    const { title, body } = insight;
 
     const r = await fetch(`${SUPABASE_URL}/functions/v1/send-push`, {
       method: 'POST',
@@ -213,7 +215,20 @@ Deno.serve(async (req) => {
         category: 'market_insight',
         phase,
         ignore_daily_cap: true,
-        data: { phase, url: '/' },
+        dedupe_window_minutes: 360,
+        data: {
+          phase,
+          type: kind,
+          url: '/',
+          badge: insight.badge,
+          importance: insight.importance,
+          change: insight.change,
+          symbols: insight.symbols,
+          sparkline: insight.sparkline,
+          dedupe_key: insight.dedupe_key,
+          cta: 'Tap to view full analysis',
+          snapshot: { NIFTY: movers.niftyChange, SENSEX: null, BANKNIFTY: null },
+        },
       }),
     });
     const result = await r.json();
