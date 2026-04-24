@@ -256,9 +256,10 @@
   animation: fade-slide-up 0.3s ease-out both;
 }
 
-/* Charts fullscreen: hide bottom tool dock; pinned tools remain visible. */
-body.charts-fullscreen [data-bottom-dock] {
-  display: none !important;
+/* Charts fullscreen: dock collapses to a floating FAB (handled in component).
+   The dock element stays mounted so the FAB and pin tools remain accessible. */
+body.charts-fullscreen [data-bottom-dock][data-compact="true"] {
+  /* Compact-mode styles applied inline in component; this hook reserved for overrides. */
 }
 
 /* Landscape on small screens (phones): hide the mobile bottom nav so the

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { MousePointer, X } from 'lucide-react';
 import { categories, type DrawingMode } from '@/components/ChartDrawingTools';
 
@@ -31,10 +32,22 @@ export default function PinnedQuickToolbar({
   const visible = pinnedTools.slice(0, MAX_VISIBLE);
   const hasActive = activeMode !== 'none';
 
+  // In landscape on phones the dock sits flush at viewport bottom (56px tall),
+  // so lift the pinned toolbar above it to avoid overlap.
+  const [isLandscapeSmall, setIsLandscapeSmall] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
+    const update = () => setIsLandscapeSmall(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  const effectiveBottom = isLandscapeSmall ? 56 + bottomOffset : bottomOffset;
+
   return (
     <div
       className="absolute right-3 z-30 flex flex-col items-end gap-1.5 pointer-events-none"
-      style={{ bottom: bottomOffset }}
+      style={{ bottom: effectiveBottom, paddingRight: 'env(safe-area-inset-right, 0px)' }}
     >
       {/* Cancel-active mini button (only when a tool is active) */}
       {hasActive && (

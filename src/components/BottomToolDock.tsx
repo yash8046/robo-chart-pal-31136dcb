@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pencil, BarChart3, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin } from 'lucide-react';
+import { Pencil, BarChart3, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin, Wrench, X } from 'lucide-react';
 import { useDockOrder, type DockItemId } from '@/hooks/useDockOrder';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
 import ToolBottomSheet from '@/components/ToolBottomSheet';
@@ -61,6 +61,33 @@ export default function BottomToolDock({
   const [editMode, setEditMode] = useState(false);
   const [drawSheetOpen, setDrawSheetOpen] = useState(false);
   const pressTimerRef = useRef<number | null>(null);
+
+  // Fullscreen detection — observes body class set by ChartsPage
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(
+    typeof document !== 'undefined' && document.body.classList.contains('charts-fullscreen')
+  );
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const update = () => setIsFullscreen(document.body.classList.contains('charts-fullscreen'));
+    const mo = new MutationObserver(update);
+    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    update();
+    return () => mo.disconnect();
+  }, []);
+
+  // Landscape-on-phone detection (height-constrained)
+  const [isLandscapeSmall, setIsLandscapeSmall] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
+    const update = () => setIsLandscapeSmall(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  // Compact (FAB) mode used in fullscreen — keeps tools accessible without occupying space
+  const compact = isFullscreen;
+  const [fabOpen, setFabOpen] = useState(false);
 
   // Drag state
   const dragFromRef = useRef<number | null>(null);
@@ -125,17 +152,99 @@ export default function BottomToolDock({
     return null;
   };
 
-  return (
-    <>
+  // Compact FAB renderer — used in fullscreen so tools (incl. Pin via Draw sheet) stay reachable.
+  const renderCompactFab = () => {
+    const fabItems = order.filter((id) => !isHidden(id));
+    return (
       <div
         data-bottom-dock
+        data-compact="true"
+        className="fixed z-[150] flex flex-col items-end gap-2 pointer-events-none"
+        style={{
+          right: 12,
+          bottom: `calc(${bottomOffset}px + env(safe-area-inset-bottom, 0px) + 12px)`,
+          paddingRight: 'env(safe-area-inset-right, 0px)',
+        }}
+      >
+        {fabOpen && (
+          <div className="flex flex-col items-end gap-1.5 pointer-events-auto animate-fade-slide-up">
+            {fabItems.map((id) => {
+              const meta = ITEM_META[id];
+              const Icon = meta.icon;
+              const active = isItemActive(id);
+              const badge = itemBadge(id);
+              return (
+                <button
+                  key={id}
+                  onClick={() => { handleItemTap(id); setFabOpen(false); }}
+                  className="relative w-10 h-10 rounded-full flex items-center justify-center active:scale-90 transition-transform"
+                  style={{
+                    background: active
+                      ? 'linear-gradient(135deg, #22d3ee, #3b82f6)'
+                      : 'rgba(15, 21, 37, 0.92)',
+                    border: '1px solid rgba(255,255,255,0.10)',
+                    backdropFilter: 'blur(12px)',
+                    WebkitBackdropFilter: 'blur(12px)',
+                    boxShadow: active
+                      ? '0 4px 14px rgba(34, 211, 238, 0.35)'
+                      : '0 2px 10px rgba(0, 0, 0, 0.4)',
+                    color: active ? 'white' : 'rgba(220, 230, 245, 0.9)',
+                  }}
+                  title={meta.label}
+                  aria-label={meta.label}
+                >
+                  <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.4 : 2} />
+                  {badge != null && (
+                    <span
+                      className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center text-white"
+                      style={{ background: '#22d3ee' }}
+                    >
+                      {badge > 99 ? '99+' : badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <button
+          onClick={() => setFabOpen((v) => !v)}
+          className="pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center text-white active:scale-90 transition-transform"
+          style={{
+            background: fabOpen
+              ? 'linear-gradient(135deg, #ef4444, #b91c1c)'
+              : 'linear-gradient(135deg, #22d3ee, #3b82f6)',
+            border: '1px solid rgba(255,255,255,0.15)',
+            boxShadow: '0 6px 18px rgba(34, 211, 238, 0.35), 0 2px 6px rgba(0,0,0,0.4)',
+          }}
+          title={fabOpen ? 'Close tools' : 'Open tools'}
+          aria-label="Toggle tools"
+          aria-expanded={fabOpen}
+        >
+          {fabOpen ? <X className="w-5 h-5" /> : <Wrench className="w-5 h-5" />}
+        </button>
+      </div>
+    );
+  };
+
+  return (
+    <>
+      {compact ? renderCompactFab() : (
+      <div
+        data-bottom-dock
+        data-compact="false"
         className="fixed left-0 right-0 z-[140] flex items-center border-t"
         style={{
-          bottom: bottomOffset,
+          // In landscape on phones the bottom nav is hidden via CSS, so flush the dock to the
+          // viewport bottom (no phantom gap from a no-longer-present nav reservation).
+          bottom: isLandscapeSmall ? 0 : bottomOffset,
           height: 56,
           background: '#0F1525',
           borderColor: 'rgba(255,255,255,0.06)',
           paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 0px)',
+          paddingRight: 'env(safe-area-inset-right, 0px)',
+          paddingLeft: 'env(safe-area-inset-left, 0px)',
         }}
         onContextMenu={(e) => {
           if (!editMode) {
@@ -278,6 +387,7 @@ export default function BottomToolDock({
           })}
         </div>
       </div>
+      )}
 
       {/* DRAW BOTTOM SHEET */}
       <ToolBottomSheet
