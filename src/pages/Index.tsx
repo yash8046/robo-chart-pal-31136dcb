@@ -239,6 +239,7 @@ const Index = () => {
                   );
                 })}
               </div>
+              {modeSwitch}
 
               {/* Right: region + credits + profile */}
               <div className="flex items-center gap-3 flex-shrink-0">
@@ -268,8 +269,8 @@ const Index = () => {
           <div className="flex-1 min-h-0 flex gap-6 px-8 py-6 max-w-[1600px] mx-auto w-full overflow-hidden">
             {/* Left: active tab content */}
             <div className="flex-1 min-w-0 overflow-y-auto scrollbar-thin pr-2">
-              {activeTab === 'explore' && <DesktopExploreTab />}
-              {activeTab === 'watchlist' && <Watchlist />}
+                  {activeTab === 'explore' && (assetMode === 'fno' ? <FnoOptionChain /> : <DesktopExploreTab />)}
+                  {activeTab === 'watchlist' && (assetMode === 'fno' ? <FnoOptionChain /> : <Watchlist />)}
               {activeTab === 'holdings' && (
                 <div className="space-y-6">
                   {modeSwitch}
