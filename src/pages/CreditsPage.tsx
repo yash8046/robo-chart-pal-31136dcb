@@ -484,13 +484,11 @@ export default function CreditsPage() {
                 Credit Packs
               </div>
               <div className="grid grid-cols-3 gap-2">
-                {[
-                  { credits: 25, price: '₹49' },
-                  { credits: 60, price: '₹99', best: true },
-                  { credits: 150, price: '₹199' },
-                ].map((pack) => (
+                {CREDIT_PACKS.map((pack) => (
                   <button
                     key={pack.credits}
+                    onClick={() => handleTopUp(pack)}
+                    disabled={billingLoading === pack.productId}
                     className="relative min-h-24 min-w-0 rounded-3xl border p-2 text-center transition-all active:scale-95"
                     style={{
                       background: pack.best ? 'linear-gradient(160deg, hsl(var(--primary) / 0.13), hsl(var(--gain) / 0.08))' : 'hsl(var(--background) / 0.38)',
@@ -498,7 +496,9 @@ export default function CreditsPage() {
                     }}
                   >
                     {pack.best && <span className="mb-1 block text-[7px] font-black uppercase text-primary">Best</span>}
-                    <span className="block font-mono text-xl font-black text-foreground">{pack.credits}</span>
+                    <span className="block font-mono text-xl font-black text-foreground">
+                      {billingLoading === pack.productId ? <Loader2 className="mx-auto h-5 w-5 animate-spin" /> : pack.credits}
+                    </span>
                     <span className="block text-[8px] text-muted-foreground">credits</span>
                     <span className="mt-1 block text-xs font-extrabold text-primary">{pack.price}</span>
                   </button>
