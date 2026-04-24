@@ -11,6 +11,14 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
+async function verifyGooglePlayPurchase(result: { productId: string; purchaseToken: string; orderId?: string }, productType: 'subs' | 'inapp') {
+  const { data, error } = await supabase.functions.invoke('verify-google-play-purchase', {
+    body: { productId: result.productId, purchaseToken: result.purchaseToken, orderId: result.orderId, productType },
+  });
+  if (error || data?.error) throw new Error(data?.error || 'Purchase verification failed');
+  return data;
+}
+
 const DAILY_REWARDS = [1, 1, 2, 2, 2, 3, 5];
 
 const PLAN_CARDS: {
@@ -167,9 +175,14 @@ export default function CreditsPage() {
     setBillingLoading(productId);
     try {
       const result = await purchaseSubscription(productId);
-      if (result) toast.success('Purchase started. Your plan will update after Google Play confirms it.');
-    } catch {
-      toast.error('Could not start Google Play billing. Please try again.');
+      if (result) {
+        await verifyGooglePlayPurchase(result, 'subs');
+        toast.success('Plan verified and credits added.');
+        fetchCredits();
+        refetch();
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not verify Google Play billing.');
     } finally {
       setBillingLoading(null);
     }
@@ -182,16 +195,17 @@ export default function CreditsPage() {
       const result = await purchaseInApp(pack.productId);
       if (!result) return;
 
+      await verifyGooglePlayPurchase(result, 'inapp');
       const consumed = await consumePurchase(result.purchaseToken);
       if (consumed) {
         toast.success(`${pack.credits} credits purchased!`);
         fetchCredits();
         refetch();
       } else {
-        toast.success('Purchase confirmed. Credits will refresh shortly.');
+        toast.success('Credits added. Purchase consumption will retry from Google Play.');
       }
-    } catch {
-      toast.error('Could not complete top-up. Please try again.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not complete top-up.');
     } finally {
       setBillingLoading(null);
     }
