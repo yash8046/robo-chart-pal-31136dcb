@@ -114,7 +114,11 @@ export default function CreditsPage() {
     setClaiming(true);
     try {
       const { data, error } = await supabase.functions.invoke('claim-daily-credits');
-      if (error || data?.error) {
+      if (data?.claimed || error?.context?.status === 429) {
+        toast.info('Already claimed today. Come back tomorrow.');
+        setClaimedDay(streakDay);
+        refetch();
+      } else if (error || data?.error) {
         toast.error(data?.error || 'Could not claim credits. Try again later.');
       } else {
         toast.success(`Claimed ${data.added} credits!`);
