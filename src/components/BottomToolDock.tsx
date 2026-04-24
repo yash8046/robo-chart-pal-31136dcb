@@ -236,11 +236,15 @@ export default function BottomToolDock({
         data-compact="false"
         className="fixed left-0 right-0 z-[140] flex items-center border-t"
         style={{
-          bottom: bottomOffset,
+          // In landscape on phones the bottom nav is hidden via CSS, so flush the dock to the
+          // viewport bottom (no phantom gap from a no-longer-present nav reservation).
+          bottom: isLandscapeSmall ? 0 : bottomOffset,
           height: 56,
           background: '#0F1525',
           borderColor: 'rgba(255,255,255,0.06)',
           paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 0px)',
+          paddingRight: 'env(safe-area-inset-right, 0px)',
+          paddingLeft: 'env(safe-area-inset-left, 0px)',
         }}
         onContextMenu={(e) => {
           if (!editMode) {
