@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { incrementUserCounter, type TrackingKey } from '@/lib/userLocalStorage';
+import { getUserCounter, incrementUserCounter, type TrackingKey } from '@/lib/userLocalStorage';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   XP_REWARDS,
@@ -184,49 +184,6 @@ export function useGamification() {
     }
   }, [user]);
 
-  // Map XP actions to localStorage tracking keys
-  const ACTION_TO_TRACKING: Partial<Record<XPAction, TrackingKey>> = {
-    AI_INSIGHT_USED: 'ai_insight_uses',
-    BACKTEST_USED: 'backtest_uses',
-    USE_INDICATOR: 'indicator_uses',
-    SAVE_STRATEGY: 'strategy_uses',
-    VIEW_STOCK_DETAIL: 'stocks_viewed_count',
-  };
-
-  // Award XP with cap check
-  const awardXP = useCallback(async (action: XPAction) => {
-    if (!user) return;
-
-    // Increment user-scoped tracking counter
-    const trackingKey = ACTION_TO_TRACKING[action];
-    if (trackingKey) {
-      incrementUserCounter(user.id, trackingKey);
-    }
-
-    const allowed = await checkAndIncrement(action);
-    if (allowed) {
-      const reward = XP_REWARDS[action];
-      await addXPDirect(reward);
-    }
-
-    const result = await trackMissionAction(action);
-    if (result.completedMission) {
-      await addXPDirect(result.xp);
-      setCelebration(prev => {
-        const next = {
-          type: 'mission_complete',
-          missionTitle: result.completedMission.title,
-          xpGained: result.xp,
-        } as CelebrationEvent;
-        if (prev) {
-          celebrationQueueRef.current.push(next);
-          return prev;
-        }
-        return next;
-      });
-    }
-  }, [user, checkAndIncrement, addXPDirect, trackMissionAction]);
-
   // Unlock achievement — use a ref for the unlocked list to avoid re-creating this callback on every unlock
   const unlockedRef = useRef(state.unlockedAchievements);
   unlockedRef.current = state.unlockedAchievements;
@@ -256,6 +213,70 @@ export function useGamification() {
       return next;
     });
   }, [user, addXPDirect]);
+
+  const trackFeatureUse = useCallback(async (key: TrackingKey) => {
+    if (!user) return 0;
+    const next = incrementUserCounter(user.id, key);
+    const unlocks: Partial<Record<TrackingKey, [string, number][]>> = {
+      drawing_uses: [['used_drawing', 1], ['drawings_10', 10]],
+      indicator_uses: [['used_indicator', 1], ['indicators_5', 5]],
+      sip_count: [['created_sip', 1], ['sip_3', 3]],
+      strategy_uses: [['used_strategy', 1]],
+      export_uses: [['used_export', 1]],
+      price_alert_count: [['used_price_alert', 1], ['alerts_5', 5]],
+      fullscreen_uses: [['used_fullscreen', 1]],
+      explain_chart_uses: [['explain_chart', 1]],
+      missions_completed: [['mission_complete_10', 10]],
+    };
+    for (const [achievementId, target] of unlocks[key] ?? []) {
+      if (next >= target) await unlockAchievement(achievementId);
+    }
+    return next;
+  }, [user, unlockAchievement]);
+
+  // Map XP actions to localStorage tracking keys
+  const ACTION_TO_TRACKING: Partial<Record<XPAction, TrackingKey>> = {
+    AI_INSIGHT_USED: 'ai_insight_uses',
+    BACKTEST_USED: 'backtest_uses',
+    USE_INDICATOR: 'indicator_uses',
+    SAVE_STRATEGY: 'strategy_uses',
+    VIEW_STOCK_DETAIL: 'stocks_viewed_count',
+  };
+
+  // Award XP with cap check
+  const awardXP = useCallback(async (action: XPAction) => {
+    if (!user) return;
+
+    // Increment user-scoped tracking counter
+    const trackingKey = ACTION_TO_TRACKING[action];
+    if (trackingKey) {
+      trackFeatureUse(trackingKey).catch(() => {});
+    }
+
+    const allowed = await checkAndIncrement(action);
+    if (allowed) {
+      const reward = XP_REWARDS[action];
+      await addXPDirect(reward);
+    }
+
+    const result = await trackMissionAction(action);
+    if (result.completedMission) {
+      trackFeatureUse('missions_completed').catch(() => {});
+      await addXPDirect(result.xp);
+      setCelebration(prev => {
+        const next = {
+          type: 'mission_complete',
+          missionTitle: result.completedMission.title,
+          xpGained: result.xp,
+        } as CelebrationEvent;
+        if (prev) {
+          celebrationQueueRef.current.push(next);
+          return prev;
+        }
+        return next;
+      });
+    }
+  }, [user, checkAndIncrement, addXPDirect, trackMissionAction, trackFeatureUse]);
 
   const dismissCelebration = useCallback(() => {
     setCelebration(celebrationQueueRef.current.shift() ?? null);
