@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
+import { supabase } from '@/integrations/supabase/client';
 import { FlaskConical, Download, Check, ChevronRight, Lock } from 'lucide-react';
 import { exportTradesToCSV } from '@/lib/csvExport';
 import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
@@ -10,11 +11,27 @@ function formatINR(val: number) {
 }
 
 export default function TradeHistory() {
-  const { trades } = useTradingStore();
+  const { trades, loadFromDB } = useTradingStore();
   const [saved, setSaved] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const { plan } = useSubscription();
   const hasFullHistory = PLAN_LIMITS[plan].fullHistory;
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('stock-paper-trades-refresh')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'paper_trades', filter: 'market=eq.stock' }, () => {
+        loadFromDB();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'paper_positions', filter: 'market=eq.stock' }, () => {
+        loadFromDB();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [loadFromDB]);
 
   // Filter trades: free users see only last 7 days
   const sevenDaysAgo = new Date();
