@@ -15,6 +15,8 @@ interface GlassPopupProps {
   zIndex?: number;
   centered?: boolean;
   className?: string;
+  closeOnBackdrop?: boolean;
+  swipeToClose?: boolean;
   /** @deprecated Use subtitle for credit info instead */
   creditsBadge?: ReactNode;
 }
@@ -36,6 +38,8 @@ export default function GlassPopup({
   zIndex = 8000,
   centered = false,
   className = '',
+  closeOnBackdrop = true,
+  swipeToClose = true,
 }: GlassPopupProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const dragStartY = useRef<number | null>(null);
@@ -49,11 +53,13 @@ export default function GlassPopup({
   }, [open, onClose]);
 
   const onTouchStart = useCallback((e: React.TouchEvent) => {
+    if (!swipeToClose || centered) return;
     dragStartY.current = e.touches[0].clientY;
     dragOffset.current = 0;
-  }, []);
+  }, [centered, swipeToClose]);
 
   const onTouchMove = useCallback((e: React.TouchEvent) => {
+    if (!swipeToClose || centered) return;
     if (dragStartY.current === null) return;
     const dy = e.touches[0].clientY - dragStartY.current;
     if (dy < 0) return;
@@ -62,9 +68,10 @@ export default function GlassPopup({
       cardRef.current.style.transform = `translateY(${dy}px)`;
       cardRef.current.style.opacity = String(Math.max(0.3, 1 - dy / 300));
     }
-  }, []);
+  }, [centered, swipeToClose]);
 
   const onTouchEnd = useCallback(() => {
+    if (!swipeToClose || centered) return;
     if (dragOffset.current > 80) {
       onClose();
     } else if (cardRef.current) {
@@ -73,7 +80,7 @@ export default function GlassPopup({
     }
     dragStartY.current = null;
     dragOffset.current = 0;
-  }, [onClose]);
+  }, [centered, onClose, swipeToClose]);
 
   if (!open) return null;
 
@@ -93,7 +100,7 @@ export default function GlassPopup({
           WebkitBackdropFilter: 'blur(4px)',
           animation: 'gp-fade-in 200ms ease-out',
         }}
-        onClick={onClose}
+        onClick={closeOnBackdrop ? onClose : undefined}
       />
 
       {/* Card */}
