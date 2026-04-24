@@ -200,81 +200,36 @@ export function AppSelect({
         )} />
       </button>
 
-      {open && (
+      {open && useSheet && createPortal(
+        <div className="fixed inset-0 z-[10000] flex items-end" role="dialog" aria-modal="true">
+          <button
+            type="button"
+            className="absolute inset-0 bg-background/60 backdrop-blur-sm"
+            aria-label="Close select"
+            onClick={() => { setOpen(false); setSearch(''); }}
+          />
+          <div
+            ref={dropdownRef}
+            className="relative w-full max-h-[58dvh] overflow-y-auto rounded-t-2xl bg-popover border-t border-border shadow-2xl scrollbar-thin"
+            style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)', animation: 'slide-up 0.18s ease-out' }}
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-4 py-3 bg-popover border-b border-border/50">
+              <span className="text-xs font-bold text-foreground truncate">{placeholder}</span>
+              <button type="button" onClick={() => { setOpen(false); setSearch(''); }} className="text-[11px] font-semibold text-primary px-2 py-1 rounded-lg hover:bg-primary/10">Done</button>
+            </div>
+            {optionList}
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {open && !useSheet && (
         <div
           ref={dropdownRef}
           className={dropdownClasses}
           style={{ animation: 'scale-in 0.15s ease-out' }}
         >
-          {/* Search input */}
-          {searchable && (
-            <div className="sticky top-0 bg-card border-b border-border/60 p-1.5">
-              <div className="flex items-center gap-1.5 bg-secondary/80 rounded-md px-2 py-1.5 border border-border/40">
-                <Search className="w-3 h-3 text-muted-foreground flex-shrink-0" />
-                <input
-                  ref={searchRef}
-                  type="text"
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                  placeholder="Search..."
-                  className="bg-transparent text-foreground text-[10px] font-mono outline-none w-full placeholder:text-muted-foreground/50"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Options */}
-          <div className="py-0.5">
-            {filtered.length === 0 && (
-              <div className={cn(
-                'text-muted-foreground text-center',
-                mini ? 'px-2 py-2 text-[8px]' : 'px-3 py-3 text-[10px]',
-              )}>
-                No results found
-              </div>
-            )}
-            {filtered.map(option => {
-              const isSelected = option.value === value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  onMouseDown={e => e.preventDefault()}
-                  onClick={() => handleSelect(option.value)}
-                  className={cn(
-                    itemClasses,
-                    isSelected
-                      ? 'bg-primary/10 text-primary'
-                      : 'text-foreground hover:bg-accent/60 active:bg-accent',
-                  )}
-                >
-                  <Check className={cn(
-                    'flex-shrink-0 transition-opacity duration-100',
-                    mini ? 'w-2.5 h-2.5' : 'w-3 h-3',
-                    isSelected ? 'opacity-100 text-primary' : 'opacity-0',
-                  )} />
-                  <div className="flex-1 min-w-0">
-                    <span className={cn(
-                      'truncate block',
-                      isSelected && 'font-semibold',
-                    )}>
-                      {option.label}
-                    </span>
-                    {option.sublabel && (
-                      <span className="text-muted-foreground text-[8px] truncate block">{option.sublabel}</span>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Footer count */}
-          {searchable && options.length > 10 && (
-            <div className="sticky bottom-0 bg-card border-t border-border/40 px-2 py-1 text-[8px] text-muted-foreground/50 text-center">
-              {filtered.length} of {options.length}
-            </div>
-          )}
+          {optionList}
         </div>
       )}
     </div>
