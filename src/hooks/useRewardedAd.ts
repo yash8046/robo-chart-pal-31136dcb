@@ -59,13 +59,13 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
       try {
         await showRewardedAd(featureName);
       } catch {
-        // Ad not available on web — grant anyway
+        // Ad not available on web — continue
       }
       const success = await addCredits(1, 'ad_reward');
       if (success) {
         toast.success('Earned 1 credit!');
       } else {
-        toast.error('Please wait before watching another ad.');
+        toast.error('Could not add reward credit. Please try again.');
       }
     } catch {
       toast.error('Something went wrong. Try again.');
@@ -73,12 +73,12 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
     setShowLowCreditsPopup(false);
 
     const cb = pendingCallbackRef.current;
-    if (cb && hasEnoughCredits(creditCost)) {
+    if (cb) {
       setShowConfirmPopup(true);
     } else {
       pendingCallbackRef.current = null;
     }
-  }, [featureName, creditCost, addCredits, hasEnoughCredits]);
+  }, [featureName, addCredits]);
 
   const dismissPopup = useCallback(() => {
     setShowLowCreditsPopup(false);

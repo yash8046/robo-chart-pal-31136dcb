@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
-import { initAdMob, showAppOpenAd } from "./lib/adService";
+import { initAdMob, showResumeInterstitialAd, showStartupInterstitialAd } from "./lib/adService";
 import { initBilling } from "./lib/billingService";
 import { initAnalytics } from "./lib/analytics";
 import { Capacitor } from "@capacitor/core";
@@ -36,28 +36,21 @@ initAnalytics().catch((e) => console.warn('Analytics init error (ignored):', e))
 if (Capacitor.isNativePlatform()) {
   setTimeout(async () => {
     try {
-      // 1. Init billing — determines if user is ad-free
       await initBilling();
-      // 2. Init AdMob — skips if user has ₹499 plan
       await initAdMob();
-      // 3. Show startup interstitial ad (after content loads, AdMob policy compliant)
-      setTimeout(() => {
-        showAppOpenAd().catch(() => {});
-      }, 2000);
+      showStartupInterstitialAd().catch(() => {});
     } catch (e) {
       console.warn('Monetization init error (ignored):', e);
     }
   }, 3500);
 }
 
-// Handle app resume — show app-open ad on foreground return.
-// The 30s cooldown inside showAppOpenAd() + isAnyAdShowing guard prevents loops
-// caused by `isActive=true` firing right after an ad dismissal.
+// Show interstitial whenever the app returns to foreground.
 if (Capacitor.isNativePlatform()) {
   import("@capacitor/app").then(({ App: CapApp }) => {
     CapApp.addListener("appStateChange", ({ isActive }) => {
       if (isActive) {
-        showAppOpenAd().catch(() => {});
+        showResumeInterstitialAd().catch(() => {});
       }
     });
   }).catch(() => {});
