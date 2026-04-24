@@ -153,8 +153,8 @@ interface CryptoState {
   usdToInr: number;
   setSelectedPair: (pair: string) => void;
   setSelectedInterval: (interval: string) => void;
-  executeTrade: (pair: string, side: 'buy' | 'sell', price: number, quantity: number) => void;
-  closePosition: (id: string) => void;
+  executeTrade: (pair: string, side: 'buy' | 'sell', price: number, quantity: number) => Promise<boolean>;
+  closePosition: (id: string) => Promise<boolean>;
   updatePositionPrice: (pair: string, price: number) => void;
   loadExchangeRate: () => Promise<void>;
   loadFromDB: () => Promise<void>;
@@ -230,7 +230,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
             quantity: Number(t.quantity),
             total: Number(t.total),
             timestamp: new Date(t.created_at).getTime(),
-            pnl: t.pnl ? Number(t.pnl) : undefined,
+            pnl: t.pnl === null ? undefined : Number(t.pnl),
           })),
         });
       }
@@ -251,12 +251,12 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
 
   executeTrade: async (pair, side, price, quantity) => {
     const userId = await getUserId();
-    if (!userId) return;
+    if (!userId) return false;
 
     const state = get();
     const inrPrice = price * state.usdToInr;
     const total = inrPrice * quantity;
-    if (side === 'buy' && total > state.balance) return;
+    if (side === 'buy' && total > state.balance) return false;
 
     const trade: CryptoTrade = {
       id: crypto.randomUUID(),
@@ -277,15 +277,19 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
         trades: [trade, ...state.trades],
       });
 
-      await Promise.all([
+      const results = await Promise.all([
         supabase.from('paper_trades').insert({ id: trade.id, symbol: pair, side, price: inrPrice, quantity, total, market: 'crypto', currency: 'INR', user_id: userId }),
         supabase.from('paper_positions').insert({ id: pos.id, symbol: pair, side: 'long', entry_price: inrPrice, quantity, current_price: inrPrice, market: 'crypto', currency: 'INR', user_id: userId }),
         supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'crypto').eq('user_id', userId),
       ]);
+      const failed = results.find(r => r.error);
+      if (failed?.error) throw failed.error;
+      await get().loadFromDB();
+      return true;
     } else {
       const pos = state.positions.find((p) => p.pair === pair);
-      if (!pos) return;
-      if (quantity > pos.quantity) return;
+      if (!pos) return false;
+      if (quantity > pos.quantity) return false;
 
       const sellTotal = inrPrice * quantity;
       const pnl = (inrPrice - pos.entryPrice) * quantity;
@@ -300,33 +304,39 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
           positions: state.positions.filter((p) => p.id !== pos.id),
           trades: [trade, ...state.trades],
         });
-        await Promise.all([
+        const results = await Promise.all([
           supabase.from('paper_trades').insert({ id: trade.id, symbol: pair, side, price: inrPrice, quantity, total: sellTotal, pnl, market: 'crypto', currency: 'INR', user_id: userId }),
           supabase.from('paper_positions').delete().eq('id', pos.id),
           supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'crypto').eq('user_id', userId),
         ]);
+        const failed = results.find(r => r.error);
+        if (failed?.error) throw failed.error;
       } else {
         set({
           balance: newBalance,
           positions: state.positions.map(p => p.id === pos.id ? { ...p, quantity: remainingQty } : p),
           trades: [trade, ...state.trades],
         });
-        await Promise.all([
+        const results = await Promise.all([
           supabase.from('paper_trades').insert({ id: trade.id, symbol: pair, side, price: inrPrice, quantity, total: sellTotal, pnl, market: 'crypto', currency: 'INR', user_id: userId }),
           supabase.from('paper_positions').update({ quantity: remainingQty }).eq('id', pos.id),
           supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'crypto').eq('user_id', userId),
         ]);
+        const failed = results.find(r => r.error);
+        if (failed?.error) throw failed.error;
       }
+      await get().loadFromDB();
+      return true;
     }
   },
 
   closePosition: async (id) => {
     const userId = await getUserId();
-    if (!userId) return;
+    if (!userId) return false;
 
     const state = get();
     const pos = state.positions.find((p) => p.id === id);
-    if (!pos) return;
+    if (!pos) return false;
     const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
     const trade: CryptoTrade = {
       id: crypto.randomUUID(),
@@ -342,11 +352,15 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       trades: [trade, ...state.trades],
     });
 
-    await Promise.all([
+    const results = await Promise.all([
       supabase.from('paper_trades').insert({ id: trade.id, symbol: pos.pair, side: 'sell', price: pos.currentPrice, quantity: pos.quantity, total: trade.total, pnl, market: 'crypto', currency: 'INR', user_id: userId }),
       supabase.from('paper_positions').delete().eq('id', id),
       supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'crypto').eq('user_id', userId),
     ]);
+    const failed = results.find(r => r.error);
+    if (failed?.error) throw failed.error;
+    await get().loadFromDB();
+    return true;
   },
 }), {
   name: 'crypto-store',

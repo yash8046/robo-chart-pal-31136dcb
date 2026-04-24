@@ -32,15 +32,22 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
   const canTrade = livePrice > 0 && parseFloat(quantity) > 0 &&
     (side === 'sell' ? (heldQty > 0 && parseFloat(quantity) <= heldQty) : total <= balance);
 
-  const handleTrade = () => {
+  const handleTrade = async () => {
     if (!canTrade) {
       if (side === 'sell') {
         toast.error(heldQty === 0 ? `No ${pairInfo?.baseAsset} to close` : `Max: ${heldQty} ${pairInfo?.baseAsset}`);
       }
       return;
     }
-    executeTrade(selectedPair, side, livePrice, parseFloat(quantity));
-    setQuantity('');
+    try {
+      const executed = await executeTrade(selectedPair, side, livePrice, parseFloat(quantity));
+      if (!executed) return;
+      setQuantity('');
+      toast.success(`${side === 'buy' ? 'Long' : 'Short'} simulated`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Trade failed. Please try again.');
+      return;
+    }
 
     // Gamification: award XP for crypto trade
     awardXP('TRADE_EXECUTED').catch(() => {});

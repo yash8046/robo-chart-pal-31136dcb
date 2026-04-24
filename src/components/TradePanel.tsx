@@ -37,16 +37,21 @@ export default function TradePanel() {
   const heldQty = currentPosition?.quantity || 0;
   const canSell = heldQty > 0 && Number(quantity) > 0 && Number(quantity) <= heldQty && price > 0;
 
-  const handleTrade = (side: 'buy' | 'sell') => {
+  const handleTrade = async (side: 'buy' | 'sell') => {
     if (Number(quantity) <= 0 || price <= 0) return;
     if (side === 'sell' && !canSell) {
       toast.error(heldQty === 0 ? `No ${selectedSymbol} shares to close` : `Max close quantity: ${heldQty}`);
       return;
     }
-    executeTrade(selectedSymbol, side, price, Number(quantity));
-    setQuantity('1');
-    // Show interstitial ad after trade execution
-    showAdAfterAction(1500).catch(() => {});
+    try {
+      const executed = await executeTrade(selectedSymbol, side, price, Number(quantity));
+      if (!executed) return;
+      setQuantity('1');
+      toast.success(`${side === 'buy' ? 'Long' : 'Short'} simulated`);
+      showAdAfterAction(1500).catch(() => {});
+    } catch (err: any) {
+      toast.error(err?.message || 'Trade failed. Please try again.');
+    }
   };
 
   const handleAddToWatchlist = async () => {

@@ -127,7 +127,12 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
     if (!canExecute || processing) return;
     setProcessing(true);
     try {
-      await executeTrade(symbol, side, price, qty);
+      const executed = await executeTrade(symbol, side, price, qty);
+      if (!executed) {
+        toast.error('Order was not executed. Please check balance or quantity.');
+        setProcessing(false);
+        return;
+      }
       setSuccess(true);
       triggerHaptic();
       toast.success(`${isBuy ? 'Buy' : 'Sell'} order executed`);
