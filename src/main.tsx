@@ -50,7 +50,9 @@ if (Capacitor.isNativePlatform()) {
   }, 3500);
 }
 
-// Handle app resume — show app-open ad on foreground return
+// Handle app resume — show app-open ad on foreground return.
+// The 30s cooldown inside showAppOpenAd() + isAnyAdShowing guard prevents loops
+// caused by `isActive=true` firing right after an ad dismissal.
 if (Capacitor.isNativePlatform()) {
   import("@capacitor/app").then(({ App: CapApp }) => {
     CapApp.addListener("appStateChange", ({ isActive }) => {
