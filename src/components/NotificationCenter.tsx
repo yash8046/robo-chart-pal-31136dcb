@@ -1,17 +1,31 @@
-import { Bell, Check, Trash2, TrendingUp, GraduationCap, AlertTriangle, Wallet, Megaphone } from 'lucide-react';
+import { Bell, Check, Trash2, TrendingUp, GraduationCap, AlertTriangle, Wallet, Megaphone, Flame, Brain, Newspaper, ArrowUpRight, ArrowDownRight, Sparkles } from 'lucide-react';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useNotifications, type NotificationRow } from '@/hooks/useNotifications';
 import { useNavigate } from 'react-router-dom';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
-const CATEGORY_META: Record<NotificationRow['category'], { icon: any; color: string; label: string }> = {
-  market_insight: { icon: TrendingUp,    color: 'text-primary',   label: 'Market' },
-  education:      { icon: GraduationCap, color: 'text-info',      label: 'Learn'  },
-  price_alert:    { icon: AlertTriangle, color: 'text-warning',   label: 'Alert'  },
-  sip:            { icon: Wallet,        color: 'text-gain',      label: 'SIP'    },
-  announcement:   { icon: Megaphone,     color: 'text-foreground',label: 'News'   },
+const CATEGORY_META: Record<string, { icon: any; color: string; label: string; glow: string }> = {
+  market_insight: { icon: TrendingUp, color: 'text-primary', label: 'Market', glow: 'bg-primary/10 border-primary/20' },
+  education: { icon: GraduationCap, color: 'text-info', label: 'Learn', glow: 'bg-info/10 border-info/20' },
+  price_alert: { icon: AlertTriangle, color: 'text-warning', label: 'Alert', glow: 'bg-warning/10 border-warning/20' },
+  sip: { icon: Wallet, color: 'text-gain', label: 'SIP', glow: 'bg-gain/10 border-gain/20' },
+  announcement: { icon: Megaphone, color: 'text-foreground', label: 'News', glow: 'bg-card/50 border-border/20' },
+  gainers: { icon: ArrowUpRight, color: 'text-gain', label: 'Gainers', glow: 'bg-gain/10 border-gain/25' },
+  losers: { icon: ArrowDownRight, color: 'text-loss', label: 'Losers', glow: 'bg-loss/10 border-loss/25' },
+  trending: { icon: Flame, color: 'text-warning', label: 'Trending', glow: 'bg-warning/10 border-warning/25' },
+  insight: { icon: Brain, color: 'text-primary', label: 'Insight', glow: 'bg-primary/10 border-primary/25' },
+  summary: { icon: Newspaper, color: 'text-info', label: 'Summary', glow: 'bg-info/10 border-info/25' },
 };
+
+const TABS = [
+  { id: 'all', label: 'All' },
+  { id: 'market', label: 'Market' },
+  { id: 'insights', label: 'Insights' },
+  { id: 'learn', label: 'Learn' },
+] as const;
+
+type TabId = typeof TABS[number]['id'];
 
 function timeAgo(iso: string) {
   const ms = Date.now() - new Date(iso).getTime();
