@@ -1,5 +1,5 @@
 // Send Firebase Cloud Messaging push notifications + write to in-app notification center.
-// Enforces per-user quiet hours, daily caps, and per-category deduplication.
+// Enforces per-user quiet hours, daily caps, and smart per-topic deduplication.
 //
 // Body:
 //   { user_ids?: string[], all_users?: boolean, title: string, body: string,
@@ -9,7 +9,8 @@
 //     skip_push?: boolean,           // only write to notification center
 //     skip_center?: boolean,         // only push, no in-app row
 //     ignore_quiet_hours?: boolean,
-//     ignore_daily_cap?: boolean }
+//     ignore_daily_cap?: boolean,
+//     dedupe_window_minutes?: number }
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 
@@ -104,8 +105,21 @@ function isQuietHourIST(startHour: number, endHour: number): boolean {
 async function isDuplicateBroadcast(
   admin: any,
   category: string,
-  phase: string | undefined
+  phase: string | undefined,
+  dedupeKey?: string,
+  windowMinutes = 360
 ): Promise<boolean> {
+  if (dedupeKey) {
+    const since = new Date(Date.now() - windowMinutes * 60_000).toISOString();
+    const { count } = await admin
+      .from('notifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('category', category)
+      .contains('data', { dedupe_key: dedupeKey })
+      .gte('created_at', since);
+    return (count ?? 0) > 0;
+  }
+
   // Build today's IST date string for dedup
   const now = new Date();
   const istMs = now.getTime() + IST_OFFSET_MIN * 60_000;
@@ -154,6 +168,7 @@ Deno.serve(async (req) => {
       user_ids, all_users, title, body, data = {}, category, phase,
       skip_push = false, skip_center = false,
       ignore_quiet_hours = false, ignore_daily_cap = false,
+      dedupe_window_minutes = 360,
     } = payload || {};
 
     if (!title || !body) {
@@ -166,9 +181,9 @@ Deno.serve(async (req) => {
 
     // ─── Dedup: skip if already sent this category+phase today ───
     if (all_users && category) {
-      const dup = await isDuplicateBroadcast(admin, category, phase);
+      const dup = await isDuplicateBroadcast(admin, category, phase, data?.dedupe_key, dedupe_window_minutes);
       if (dup) {
-        console.log(`[send-push] DEDUP: ${category}/${phase || 'all'} already sent today, skipping.`);
+        console.log(`[send-push] DEDUP: ${category}/${data?.dedupe_key || phase || 'all'} already sent recently, skipping.`);
         return new Response(JSON.stringify({ sent: 0, skipped: 'dedup' }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
