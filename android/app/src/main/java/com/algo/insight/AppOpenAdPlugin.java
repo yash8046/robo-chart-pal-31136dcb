@@ -30,8 +30,8 @@ public class AppOpenAdPlugin extends Plugin {
         Application app = getActivity().getApplication();
         if (app instanceof AlgoInsightApp) {
             getActivity().runOnUiThread(() -> {
-                ((AlgoInsightApp) app).getAppOpenAdManager().showAdIfAvailable();
-                call.resolve(new JSObject().put("shown", true));
+                boolean shown = ((AlgoInsightApp) app).getAppOpenAdManager().showAdIfAvailable();
+                call.resolve(new JSObject().put("shown", shown));
             });
         } else {
             call.reject("App not initialized");

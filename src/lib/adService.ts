@@ -196,12 +196,14 @@ export async function showAppOpenAd(): Promise<AdResult> {
   if (shouldSuppressAds()) return { granted: true, adShown: false, message: 'ad-free' };
 
   try {
-    await AppOpenAdNative.showAdIfAvailable();
-    return { granted: true, adShown: true };
+    const result = await AppOpenAdNative.showAdIfAvailable();
+    if (result?.shown) {
+      return { granted: true, adShown: true };
+    }
   } catch (err: any) {
     console.warn('App Open Ad show failed:', err?.message);
   }
-  // Fallback to interstitial if native plugin unavailable
+  // Fallback to interstitial if native app open ad isn't ready / unavailable
   return showInterstitialAd();
 }
 

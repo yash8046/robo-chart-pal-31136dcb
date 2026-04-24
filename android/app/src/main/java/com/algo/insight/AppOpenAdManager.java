@@ -89,22 +89,22 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
         return (System.currentTimeMillis() - loadTime) > AD_EXPIRY_MS;
     }
 
-    /** Show ad if available. Called on cold start and foreground resume. */
-    public void showAdIfAvailable() {
+    /** Show ad if available. Returns true if shown, false otherwise. */
+    public boolean showAdIfAvailable() {
         if (isShowingAd) {
             Log.d(TAG, "Already showing an ad");
-            return;
+            return false;
         }
 
         if (!isAdAvailable()) {
             Log.d(TAG, "No ad available, loading one");
             loadAd();
-            return;
+            return false;
         }
 
         if (currentActivity == null) {
             Log.d(TAG, "No current activity to show ad on");
-            return;
+            return false;
         }
 
         Log.d(TAG, "Showing App Open Ad");
@@ -116,7 +116,6 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
                 Log.d(TAG, "App Open Ad dismissed");
                 appOpenAd = null;
                 isShowingAd = false;
-                // Preload next ad
                 loadAd();
             }
 
@@ -135,6 +134,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
         });
 
         appOpenAd.show(currentActivity);
+        return true;
     }
 
     // ─── DefaultLifecycleObserver (process lifecycle) ───
