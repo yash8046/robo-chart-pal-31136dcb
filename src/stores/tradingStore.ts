@@ -400,5 +400,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     watchlist: state.watchlist,
     watchlistLoaded: state.watchlistLoaded,
     marketRegion: state.marketRegion,
+    assetMode: state.assetMode,
+    selectedOption: state.selectedOption,
   }),
 }));
