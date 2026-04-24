@@ -10,14 +10,14 @@ const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-async function fetchLivePrice(symbol: string, assetType: string): Promise<number> {
+async function fetchLivePrice(symbol: string, assetType: string): Promise<{ price: number; marketOpen: boolean; source: string }> {
   try {
     if (assetType === "crypto") {
       const pair = symbol.endsWith("USDT") ? symbol : `${symbol}USDT`;
       const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${pair}`);
       if (r.ok) {
         const d = await r.json();
-        return Number(d.price) || 0;
+        return { price: Number(d.price) || 0, marketOpen: true, source: "binance" };
       }
     } else {
       const ySymbol = symbol.includes(".") || symbol.startsWith("^") ? symbol : `${symbol}.NS`;
@@ -29,18 +29,41 @@ async function fetchLivePrice(symbol: string, assetType: string): Promise<number
           "Authorization": `Bearer ${serviceKey}`,
           "apikey": anonKey,
         },
-        body: JSON.stringify({ symbol: ySymbol, interval: "1d", range: "5d", symbolIsYahoo: true }),
+        body: JSON.stringify({ symbol: ySymbol, interval: "1d", range: "7d", symbolIsYahoo: true }),
       });
       if (r.ok) {
         const d = await r.json();
-        if (d?.regularMarketPrice) return Number(d.regularMarketPrice);
-        if (d?.candles?.length) return Number(d.candles[d.candles.length - 1].close) || 0;
+        const lastCandle = d?.candles?.length ? d.candles[d.candles.length - 1] : null;
+        const price = Number(d?.regularMarketPrice || lastCandle?.close || 0);
+        const marketOpen = Boolean(lastCandle?.time && isSameIstDate(new Date(lastCandle.time * 1000), new Date()));
+        return { price, marketOpen, source: "yahoo-finance" };
       }
     }
   } catch (e) {
     console.error(`Price fetch failed for ${symbol}:`, e);
   }
-  return 0;
+  return { price: 0, marketOpen: false, source: "unavailable" };
+}
+
+function getIstParts(date: Date) {
+  const ist = new Date(date.getTime() + 5.5 * 3600 * 1000);
+  return { year: ist.getUTCFullYear(), month: ist.getUTCMonth(), day: ist.getUTCDate(), weekday: ist.getUTCDay() };
+}
+
+function isSameIstDate(a: Date, b: Date): boolean {
+  const x = getIstParts(a);
+  const y = getIstParts(b);
+  return x.year === y.year && x.month === y.month && x.day === y.day;
+}
+
+function isWeekendIst(date: Date): boolean {
+  const { weekday } = getIstParts(date);
+  return weekday === 0 || weekday === 6;
+}
+
+function computeExecutionKey(planId: string, dueAt: string | null | undefined): string {
+  const basis = dueAt || new Date().toISOString();
+  return `${planId}:${basis.slice(0, 10)}`;
 }
 
 function computeNextRunAt(from: Date, sipDay: number): string {
@@ -79,72 +102,64 @@ async function processSip(
     if (!bal) {
       return { result: "failed", reason: "Portfolio balance not initialized" };
     }
-    if (Number(bal.balance) < monthlyBudget) {
-      try {
-        await supabase.functions.invoke("send-sip-failure", {
-          body: { userId, symbol, amount: monthlyBudget, reason: "Insufficient balance" },
-        });
-      } catch (e) { console.error("failure email error", e); }
-      return { result: "failed", reason: "Insufficient balance" };
+    const startDate = new Date(String(plan.start_date));
+    const sipDay = startDate.getUTCDate();
+    const nextRunAt = computeNextRunAt(new Date(), sipDay);
+    const dueAt = typeof plan.next_run_at === "string" ? plan.next_run_at : null;
+    const executionKey = computeExecutionKey(planId, dueAt);
+
+    if (market === "stock" && isWeekendIst(new Date())) {
+      console.log(`[SIP ${planId}] skipped weekend; retrying next cron tick`);
+      return { result: "failed", reason: "Market closed: weekend" };
     }
 
-    const price = await fetchLivePrice(symbol, assetType);
-    if (!price || price <= 0) {
+    const priceData = await fetchLivePrice(symbol, assetType);
+    const price = priceData.price;
+    if (!price || price <= 0 || (market === "stock" && !priceData.marketOpen)) {
       try {
         await supabase.functions.invoke("send-sip-failure", {
-          body: { userId, symbol, amount: monthlyBudget, reason: "Market data unavailable" },
+          body: { userId, symbol, amount: monthlyBudget, reason: "Market data unavailable or market closed" },
         });
       } catch (e) { console.error("failure email error", e); }
-      return { result: "failed", reason: "Market data unavailable" };
+      return { result: "failed", reason: "Market data unavailable or market closed" };
     }
 
     const quantity = monthlyBudget / price;
-
-    const { error: balErr } = await supabase
-      .from("portfolio_balance")
-      .update({ balance: Number(bal.balance) - monthlyBudget, updated_at: new Date().toISOString() })
-      .eq("id", bal.id);
-    if (balErr) {
-      return { result: "failed", reason: "Balance update failed" };
-    }
-
-    const { error: txErr } = await supabase.from("sip_transactions").insert({
-      sip_id: planId, user_id: userId, symbol, price, quantity,
-      total: monthlyBudget, action: "buy",
-      reason: `Monthly ${plan.sip_type ?? "fixed"} SIP execution`,
+    const { data: allocation, error: allocationErr } = await supabase.rpc("execute_sip_allocation", {
+      _plan_id: planId,
+      _user_id: userId,
+      _market: market,
+      _symbol: symbol,
+      _asset_type: assetType,
+      _amount: monthlyBudget,
+      _price: price,
+      _quantity: quantity,
+      _execution_key: executionKey,
+      _next_run_at: nextRunAt,
+      _reason: `Monthly ${plan.sip_type ?? "fixed"} SIP execution`,
     });
-    if (txErr) console.error(`[SIP ${planId}] sip_transactions insert error`, txErr);
+
+    if (allocationErr) {
+      console.error(`[SIP ${planId}] allocation rpc error`, allocationErr);
+      return { result: "failed", reason: "Transaction failed" };
+    }
+    if (allocation?.result !== "success") {
+      if (allocation?.reason === "Insufficient balance") {
+        try {
+          await supabase.functions.invoke("send-sip-failure", {
+            body: { userId, symbol, amount: monthlyBudget, reason: "Insufficient balance" },
+          });
+        } catch (e) { console.error("failure email error", e); }
+      }
+      console.log(`[SIP ${planId}] ${allocation?.result}: ${allocation?.reason || "unknown"}`);
+      return { result: allocation?.result === "duplicate" ? "success" : "failed", reason: allocation?.reason };
+    }
 
     const { error: tradeErr } = await supabase.from("paper_trades").insert({
       user_id: userId, symbol, market, side: "buy",
       price, quantity, total: monthlyBudget, currency: "INR",
     });
     if (tradeErr) console.error(`[SIP ${planId}] paper_trades insert error`, tradeErr);
-
-    const { data: existing } = await supabase
-      .from("sip_holdings").select("*")
-      .eq("user_id", userId).eq("symbol", symbol).maybeSingle();
-
-    if (existing) {
-      const newInvested = Number(existing.total_invested) + monthlyBudget;
-      const newQty = Number(existing.total_qty) + quantity;
-      await supabase.from("sip_holdings").update({
-        total_invested: newInvested, total_qty: newQty,
-        avg_price: newInvested / newQty, updated_at: new Date().toISOString(),
-      }).eq("id", existing.id);
-    } else {
-      await supabase.from("sip_holdings").insert({
-        user_id: userId, symbol, asset_type: assetType,
-        avg_price: price, total_qty: quantity, total_invested: monthlyBudget,
-      });
-    }
-
-    const startDate = new Date(String(plan.start_date));
-    const sipDay = startDate.getUTCDate();
-    const nextRunAt = computeNextRunAt(new Date(), sipDay);
-    await supabase.from("sip_plans").update({
-      next_run_at: nextRunAt, updated_at: new Date().toISOString(),
-    }).eq("id", planId);
 
     try {
       const emailResp = await fetch(`${supabaseUrl}/functions/v1/send-sip-execution`, {
