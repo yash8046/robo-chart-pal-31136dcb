@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import type { DrawingMode, DrawingLine } from '@/components/ChartDrawingTools';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 
 const STORAGE_KEY = 'chart_drawings';
 const MAX_UNDO = 50;
@@ -18,6 +19,7 @@ function saveDrawings(symbol: string, drawings: DrawingLine[]) {
 }
 
 export function useChartDrawings(symbol: string) {
+  const { trackFeatureUse } = useGamificationContext();
   const [drawingMode, setDrawingMode] = useState<DrawingMode>('none');
   const drawingModeRef = useRef<DrawingMode>('none');
   const [drawings, setDrawings] = useState<DrawingLine[]>(() => loadDrawings(symbol));
@@ -49,7 +51,8 @@ export function useChartDrawings(symbol: string) {
       pushUndo(prev);
       return [...prev, d];
     });
-  }, [pushUndo]);
+    trackFeatureUse('drawing_uses').catch(() => {});
+  }, [pushUndo, trackFeatureUse]);
 
   const clearAllDrawings = useCallback(() => {
     setDrawings((prev) => {
