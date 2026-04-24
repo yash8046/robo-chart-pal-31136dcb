@@ -88,10 +88,14 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   watchlistLoaded: false,
   currentChartPrice: 0,
   marketRegion: 'IN',
+  assetMode: 'stocks',
+  selectedOption: null,
 
   setSelectedSymbol: (symbol) => set({ selectedSymbol: symbol, currentChartPrice: 0 }),
   setSelectedTimeframe: (tf) => set({ selectedTimeframe: tf }),
   setMarketRegion: (region) => set({ marketRegion: region }),
+  setAssetMode: (mode) => set({ assetMode: mode }),
+  setSelectedOption: (contract) => set({ selectedOption: contract }),
 
   loadWatchlistFromDB: async () => {
     try {
@@ -251,6 +255,23 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     set(updates);
   },
 
+  updateOptionPremiums: (spot, contracts) => {
+    const state = get();
+    const byId = new Map((contracts || []).map(c => [c.id, c]));
+    set({
+      selectedOption: state.selectedOption
+        ? (byId.get(state.selectedOption.id) || { ...state.selectedOption, premium: state.selectedOption.premium, spot })
+        : null,
+      positions: state.positions.map(pos => {
+        if (pos.instrumentType !== 'option' || !pos.option) return pos;
+        const fresh = byId.get(pos.option.id);
+        const isExpired = new Date(`${pos.option.expiry}T15:30:00+05:30`).getTime() <= Date.now();
+        const currentPrice = isExpired ? settleOptionValue(pos.option, spot) : (fresh?.premium ?? pos.currentPrice);
+        return { ...pos, currentPrice, option: fresh || { ...pos.option, spot, premium: currentPrice } };
+      }).filter(pos => !(pos.instrumentType === 'option' && pos.currentPrice <= 0 && new Date(`${pos.option?.expiry}T15:30:00+05:30`).getTime() <= Date.now())),
+    });
+  },
+
   executeTrade: async (symbol, side, price, quantity) => {
     const userId = await getUserId();
     if (!userId) return;
@@ -322,6 +343,22 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     }
   },
 
+  executeOptionTrade: async (contract, side, premium, lots) => {
+    const total = premium * contract.lotSize * lots;
+    const state = get();
+    if (side === 'sell') return;
+    if (total > state.balance || lots <= 0) return;
+    const trade: Trade = {
+      id: crypto.randomUUID(), symbol: `${contract.symbol} ${contract.strike} ${contract.type}`, side: 'buy',
+      price: premium, quantity: lots, total, timestamp: Date.now(), instrumentType: 'option', lotSize: contract.lotSize,
+    };
+    const position: Position = {
+      id: crypto.randomUUID(), symbol: trade.symbol, side: 'long', entryPrice: premium, quantity: lots,
+      currentPrice: premium, timestamp: Date.now(), instrumentType: 'option', lotSize: contract.lotSize, option: contract,
+    };
+    set({ balance: state.balance - total, positions: [...state.positions, position], trades: [trade, ...state.trades] });
+  },
+
   closePosition: async (positionId) => {
     const userId = await getUserId();
     if (!userId) return;
@@ -329,13 +366,14 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const state = get();
     const pos = state.positions.find(p => p.id === positionId);
     if (!pos) return;
-    const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
+    const multiplier = pos.instrumentType === 'option' ? (pos.lotSize || pos.option?.lotSize || 1) : 1;
+    const pnl = (pos.currentPrice - pos.entryPrice) * multiplier * pos.quantity;
     const trade: Trade = {
       id: crypto.randomUUID(),
       symbol: pos.symbol, side: 'sell',
       price: pos.currentPrice, quantity: pos.quantity,
-      total: pos.currentPrice * pos.quantity,
-      timestamp: Date.now(), pnl,
+      total: pos.currentPrice * multiplier * pos.quantity,
+      timestamp: Date.now(), pnl, instrumentType: pos.instrumentType, lotSize: pos.lotSize,
     };
     const newBalance = state.balance + trade.total;
     set({
