@@ -29,7 +29,8 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   const { plan } = useSubscription();
   const limits = PLAN_LIMITS[plan];
   const activeSipCount = sipPlans?.filter(s => s.status === 'active').length ?? 0;
-  const sipLimitReached = limits.maxSips !== Infinity && activeSipCount >= limits.maxSips;
+  const projectedActiveSipCount = activeSipCount + (createSip.isPending ? 1 : 0);
+  const sipLimitReached = limits.maxSips !== Infinity && projectedActiveSipCount >= limits.maxSips;
   const amountRef = useRef<HTMLInputElement>(null);
 
   const today = new Date();
@@ -92,6 +93,11 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
         onClose();
         // Show ad after SIP creation
         showAdAfterAction(1500).catch(() => {});
+      },
+      onError: (error: Error) => {
+        if (error.message.toLowerCase().includes('free plan limit')) {
+          toast.error('Free plan limit reached. Upgrade for unlimited SIPs.');
+        }
       },
     });
   };

@@ -154,7 +154,12 @@ export function useCreateSip() {
 
       return { plan: data, execution: execData };
     },
-    onSuccess: () => {
+    onSuccess: ({ plan }) => {
+      qc.setQueryData<SipPlan[]>(['sip-plans', user?.id], (old) => {
+        if (!old) return [plan as SipPlan];
+        if (old.some((p) => p.id === plan.id)) return old;
+        return [plan as SipPlan, ...old];
+      });
       qc.invalidateQueries({ queryKey: ['sip-plans'] });
       qc.invalidateQueries({ queryKey: ['sip-transactions'] });
       qc.invalidateQueries({ queryKey: ['sip-holdings'] });

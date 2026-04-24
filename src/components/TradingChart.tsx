@@ -327,6 +327,8 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
               canRedo={canRedo}
               showPatterns={showPatterns}
               onTogglePatterns={() => setShowPatterns(p => !p)}
+              onPinTool={togglePin}
+              isPinned={isPinned}
             />
             <button
               onClick={() => setIndicatorModalOpen(true)}
@@ -407,6 +409,13 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
               candleData={candleDataRef.current}
             />
           </div>
+          <PinnedQuickToolbar
+            pinnedTools={pinnedTools}
+            activeMode={drawingMode}
+            onSelect={setDrawingMode}
+            onUnpin={togglePin}
+            bottomOffset={12}
+          />
         </div>
       </div>
     );

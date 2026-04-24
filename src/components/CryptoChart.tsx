@@ -59,7 +59,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
   const { alerts, activeAlerts, triggeredAlerts, addAlert, removeAlert, clearTriggered, checkAlerts, requestNotificationPermission } = usePriceAlerts();
   const [indicatorModalOpen, setIndicatorModalOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
-  const { pinnedTools, togglePin } = usePinnedTools();
+  const { pinnedTools, togglePin, isPinned } = usePinnedTools();
 
   const exitLandscape = async () => {
     try {
@@ -307,6 +307,8 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
               canRedo={canRedo}
               showPatterns={showPatterns}
               onTogglePatterns={() => setShowPatterns(p => !p)}
+              onPinTool={togglePin}
+              isPinned={isPinned}
             />
             <button
               onClick={() => setIndicatorModalOpen(true)}
@@ -386,6 +388,13 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
               candleData={formattedCandlesRef.current}
             />
           </div>
+          <PinnedQuickToolbar
+            pinnedTools={pinnedTools}
+            activeMode={drawingMode}
+            onSelect={setDrawingMode}
+            onUnpin={togglePin}
+            bottomOffset={12}
+          />
         </div>
       </div>
     );

@@ -268,17 +268,18 @@ export default function DrawingToolsSheet({
                   }}
                 />
 
-                {/* Pin indicator */}
+                {/* Pin indicator — always visible on touch devices */}
                 <button
                   onClick={(e) => { e.stopPropagation(); togglePin(tool.mode); haptics.light(); }}
-                  className="absolute top-2 right-2 w-5 h-5 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-all duration-150"
+                  className="absolute top-2 right-2 w-6 h-6 rounded-full flex items-center justify-center transition-all duration-150 active:scale-90"
                   style={{
-                    opacity: pinned ? 1 : undefined,
-                    background: pinned ? 'hsl(var(--primary) / 0.12)' : 'transparent',
-                    color: pinned ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.25)',
+                    background: pinned ? 'hsl(var(--primary) / 0.14)' : 'hsl(var(--foreground) / 0.08)',
+                    border: `1px solid ${pinned ? 'hsl(var(--primary) / 0.28)' : 'hsl(var(--foreground) / 0.08)'}`,
+                    color: pinned ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.45)',
                   }}
+                  aria-label={pinned ? `Unpin ${tool.label}` : `Pin ${tool.label}`}
                 >
-                  <Pin className="w-2.5 h-2.5" fill={pinned ? 'currentColor' : 'none'} />
+                  <Pin className="w-3 h-3" fill={pinned ? 'currentColor' : 'none'} />
                 </button>
 
                 <div

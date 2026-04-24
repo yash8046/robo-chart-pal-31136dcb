@@ -51,6 +51,7 @@ export function useGamification() {
   const [loading, setLoading] = useState(true);
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
   const [xpGainEvent, setXPGainEvent] = useState<XPGainEvent | null>(null);
+  const celebrationQueueRef = useRef<CelebrationEvent[]>([]);
   const fetchedRef = useRef(false);
   const fetchedForUserRef = useRef<string | null>(null);
 
@@ -172,7 +173,14 @@ export function useGamification() {
 
     if (newLevel > prevLevel) {
       const milestone = getLevelMilestoneMessage(newLevel);
-      setCelebration({ type: 'level_up', level: newLevel, milestone });
+      setCelebration(prev => {
+        const next = { type: 'level_up', level: newLevel, milestone } as CelebrationEvent;
+        if (prev) {
+          celebrationQueueRef.current.push(next);
+          return prev;
+        }
+        return next;
+      });
     }
   }, [user]);
 
@@ -204,10 +212,17 @@ export function useGamification() {
     const result = await trackMissionAction(action);
     if (result.completedMission) {
       await addXPDirect(result.xp);
-      setCelebration({
-        type: 'mission_complete',
-        missionTitle: result.completedMission.title,
-        xpGained: result.xp,
+      setCelebration(prev => {
+        const next = {
+          type: 'mission_complete',
+          missionTitle: result.completedMission.title,
+          xpGained: result.xp,
+        } as CelebrationEvent;
+        if (prev) {
+          celebrationQueueRef.current.push(next);
+          return prev;
+        }
+        return next;
       });
     }
   }, [user, checkAndIncrement, addXPDirect, trackMissionAction]);
@@ -232,10 +247,19 @@ export function useGamification() {
       .insert({ user_id: user.id, achievement_id: achievementId });
 
     await addXPDirect(achievement.xpReward);
-    setCelebration({ type: 'achievement', achievement });
+    setCelebration(prev => {
+      const next = { type: 'achievement', achievement } as CelebrationEvent;
+      if (prev) {
+        celebrationQueueRef.current.push(next);
+        return prev;
+      }
+      return next;
+    });
   }, [user, addXPDirect]);
 
-  const dismissCelebration = useCallback(() => setCelebration(null), []);
+  const dismissCelebration = useCallback(() => {
+    setCelebration(celebrationQueueRef.current.shift() ?? null);
+  }, []);
   const dismissXPGain = useCallback(() => setXPGainEvent(null), []);
 
   return {
