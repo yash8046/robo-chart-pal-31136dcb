@@ -22,13 +22,13 @@ export default function PortfolioSummary() {
   const isMobile = useIsMobile();
   const { totals: sipTotals } = useSipHoldingsLive();
 
-  const unrealizedPnl = positions.reduce((sum, p) => sum + (p.currentPrice - p.entryPrice) * (p.instrumentType === 'option' ? (p.lotSize || p.option?.lotSize || 1) : 1) * p.quantity, 0);
+  const unrealizedPnl = positions.reduce((sum, p) => sum + (p.currentPrice - p.entryPrice) * p.quantity, 0);
   const realizedPnl = trades.reduce((sum, t) => sum + (t.pnl || 0), 0);
   // SIP holdings are also investments → include their live value & P&L in the overall portfolio.
   const totalPnl = unrealizedPnl + realizedPnl + sipTotals.pnl;
   const totalValue =
     balance +
-    positions.reduce((sum, p) => sum + p.currentPrice * (p.instrumentType === 'option' ? (p.lotSize || p.option?.lotSize || 1) : 1) * p.quantity, 0) +
+    positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0) +
     sipTotals.currentValue;
   const returnPercent = ((totalValue - initialBalance) / initialBalance) * 100;
 
