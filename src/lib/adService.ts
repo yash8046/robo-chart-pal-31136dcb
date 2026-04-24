@@ -214,7 +214,7 @@ export async function preloadAppOpenAd(): Promise<void> {
 }
 
 // ============ SMART SHOW (post-action) ============
-export async function showAdAfterAction(delayMs = 2500): Promise<AdResult> {
+export async function showAdAfterAction(delayMs = 800): Promise<AdResult> {
   if (!isNative() || shouldSuppressAds()) return { granted: true, adShown: false };
   await new Promise(r => setTimeout(r, delayMs));
   return showInterstitialAd();
