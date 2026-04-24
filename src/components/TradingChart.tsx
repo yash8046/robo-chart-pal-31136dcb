@@ -38,7 +38,10 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   const toggleFullscreen = () => {
     setFullscreen(prev => {
       const next = !prev;
-      if (next) enterFullscreenStatusBar();
+      if (next) {
+        enterFullscreenStatusBar();
+        trackFeatureUse('fullscreen_uses').catch(() => {});
+      }
       else exitFullscreenStatusBar();
       return next;
     });
@@ -81,6 +84,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         await ScreenOrientation.lock({ orientation: 'landscape' });
         setLandscapeFullscreen(true);
         setFullscreen(true);
+        trackFeatureUse('fullscreen_uses').catch(() => {});
         enterFullscreenStatusBar();
       } else {
         await exitLandscape();
