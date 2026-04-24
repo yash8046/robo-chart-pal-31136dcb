@@ -360,12 +360,13 @@ export default function ChartDrawingTools({
                       {onPinTool && (
                         <button
                           onClick={(e) => { e.stopPropagation(); onPinTool(tool.mode); }}
-                          className={`p-1 rounded transition-colors flex-shrink-0 ${
+                          className={`p-1.5 rounded transition-colors flex-shrink-0 ${
                             isPinned?.(tool.mode) ? 'text-primary' : 'text-muted-foreground/30 hover:text-muted-foreground'
                           }`}
                           title={isPinned?.(tool.mode) ? 'Unpin from toolbar' : 'Pin to toolbar'}
+                          aria-label={isPinned?.(tool.mode) ? `Unpin ${tool.label}` : `Pin ${tool.label}`}
                         >
-                          <Pin className="w-3 h-3" />
+                          <Pin className="w-3.5 h-3.5" fill={isPinned?.(tool.mode) ? 'currentColor' : 'none'} />
                         </button>
                       )}
                     </div>
