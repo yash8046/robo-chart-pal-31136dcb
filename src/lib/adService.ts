@@ -17,9 +17,11 @@ let rewardedAdLoaded = false;
 let interstitialAdLoaded = false;
 
 // Cooldown tracking (ms)
+// Shorter interstitial cooldown so buy/sell/SIP ads actually surface.
+// AdMob policy allows frequent interstitials as long as they don't interrupt mid-action.
 const cooldowns = {
   rewarded:      { last: 0, min: 30_000 },   // 30s between rewarded
-  interstitial:  { last: 0, min: 60_000 },    // 60s between interstitials / app-open
+  interstitial:  { last: 0, min: 20_000 },   // 20s between interstitials
 };
 
 // ============ Config ============
@@ -113,10 +115,17 @@ export async function showInterstitialAd(): Promise<AdResult> {
   if (isCooldownActive('interstitial')) return { granted: true, adShown: false, message: 'cooldown' };
 
   try {
+    // If not ready, try loading & wait briefly so user-triggered ads actually fire
     if (!interstitialAdLoaded) {
-      // Not ready yet — load for next time, don't block
-      loadInterstitialAd().catch(() => {});
-      return { granted: true, adShown: false, message: 'not-ready' };
+      await loadInterstitialAd().catch(() => {});
+      // brief poll: up to 3s for ad to load
+      const start = Date.now();
+      while (!interstitialAdLoaded && Date.now() - start < 3000) {
+        await new Promise(r => setTimeout(r, 200));
+      }
+      if (!interstitialAdLoaded) {
+        return { granted: true, adShown: false, message: 'not-ready' };
+      }
     }
 
     await AdMob.showInterstitial();

@@ -271,20 +271,47 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
           </div>
 
           {/* CTA */}
-          <button
-            onClick={handleSubmit}
-            disabled={!isValid || createSip.isPending}
-            className="w-full h-12 mt-1 rounded-xl font-semibold text-sm
-                       bg-gradient-to-r from-primary to-primary/85
-                       text-primary-foreground tracking-wide
-                       shadow-[0_4px_20px_-6px_hsl(var(--primary)/0.5)]
-                       hover:brightness-110
-                       active:scale-[0.97]
-                       disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:brightness-100
-                       transition-all duration-150"
-          >
-            {createSip.isPending ? 'Starting SIP…' : 'Start SIP'}
-          </button>
+          {sipLimitReached ? (
+            <div className="space-y-2 mt-1">
+              <div className="flex items-start gap-2 p-3 rounded-xl bg-warning/10 border border-warning/30">
+                <Lock className="w-4 h-4 text-warning flex-shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-xs font-semibold text-foreground">Free plan limit reached</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    You've used all {limits.maxSips} active SIPs on the Free plan. Upgrade for unlimited SIPs.
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/pricing"
+                onClick={onClose}
+                className="w-full h-12 flex items-center justify-center rounded-xl font-semibold text-sm
+                           bg-gradient-to-r from-primary to-primary/85
+                           text-primary-foreground tracking-wide
+                           shadow-[0_4px_20px_-6px_hsl(var(--primary)/0.5)]
+                           hover:brightness-110
+                           active:scale-[0.97]
+                           transition-all duration-150"
+              >
+                Upgrade Plan
+              </Link>
+            </div>
+          ) : (
+            <button
+              onClick={handleSubmit}
+              disabled={!isValid || createSip.isPending}
+              className="w-full h-12 mt-1 rounded-xl font-semibold text-sm
+                         bg-gradient-to-r from-primary to-primary/85
+                         text-primary-foreground tracking-wide
+                         shadow-[0_4px_20px_-6px_hsl(var(--primary)/0.5)]
+                         hover:brightness-110
+                         active:scale-[0.97]
+                         disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:brightness-100
+                         transition-all duration-150"
+            >
+              {createSip.isPending ? 'Starting SIP…' : 'Start SIP'}
+            </button>
+          )}
         </div>
       </div>
     </div>
