@@ -153,8 +153,8 @@ interface CryptoState {
   usdToInr: number;
   setSelectedPair: (pair: string) => void;
   setSelectedInterval: (interval: string) => void;
-  executeTrade: (pair: string, side: 'buy' | 'sell', price: number, quantity: number) => void;
-  closePosition: (id: string) => void;
+  executeTrade: (pair: string, side: 'buy' | 'sell', price: number, quantity: number) => Promise<boolean>;
+  closePosition: (id: string) => Promise<boolean>;
   updatePositionPrice: (pair: string, price: number) => void;
   loadExchangeRate: () => Promise<void>;
   loadFromDB: () => Promise<void>;
