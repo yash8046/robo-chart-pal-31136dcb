@@ -5,6 +5,7 @@ import { FlaskConical, Download, Check, ChevronRight, Lock } from 'lucide-react'
 import { exportTradesToCSV } from '@/lib/csvExport';
 import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
 import { Link } from 'react-router-dom';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -15,6 +16,7 @@ export default function TradeHistory() {
   const [saved, setSaved] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const { plan } = useSubscription();
+  const { trackFeatureUse } = useGamificationContext();
   const hasFullHistory = PLAN_LIMITS[plan].fullHistory;
 
   useEffect(() => {
@@ -42,6 +44,7 @@ export default function TradeHistory() {
   const handleExport = async () => {
     try {
       const uri = await exportTradesToCSV(trades);
+      trackFeatureUse('export_uses').catch(() => {});
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
       if (uri) {
