@@ -14,6 +14,7 @@ import Watchlist from '@/components/Watchlist';
 import Positions from '@/components/Positions';
 import TradeHistory from '@/components/TradeHistory';
 import TradePanel from '@/components/TradePanel';
+import FnoOptionChain from '@/components/FnoOptionChain';
 import PortfolioSummary from '@/components/PortfolioSummary';
 import TopPerformers from '@/components/TopPerformers';
 import GuidedTour from '@/components/GuidedTour';
@@ -60,7 +61,7 @@ function useIsLandscape() {
 
 const Index = () => {
   const navigate = useNavigate();
-  const { loadFromDB, positions, trades, loadUserWatchlist, watchlist, marketRegion } = useTradingStore();
+  const { loadFromDB, positions, trades, loadUserWatchlist, watchlist, marketRegion, assetMode, setAssetMode, setSelectedSymbol, setMarketRegion } = useTradingStore();
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
   const { user } = useAuth();
@@ -123,6 +124,27 @@ const Index = () => {
   const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
   const avatarPreset = getAvatarPreset(avatarPresetId);
+  const modeSwitch = (
+    <div className="inline-flex p-1 rounded-full bg-white/[0.04] border border-white/[0.06] backdrop-blur-xl">
+      {(['stocks', 'fno'] as const).map(mode => {
+        const active = assetMode === mode;
+        return (
+          <button
+            key={mode}
+            onClick={() => {
+              setAssetMode(mode);
+              if (mode === 'fno') { setSelectedSymbol('NIFTY 50'); setMarketRegion('IN'); }
+            }}
+            className="relative px-4 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap transition-colors z-10"
+            style={{ color: active ? 'hsl(var(--primary))' : 'rgba(180,195,220,0.55)' }}
+          >
+            {active && <motion.div layoutId="asset-mode-pill" className="absolute inset-0 rounded-full -z-10" style={{ background: 'linear-gradient(135deg, hsl(var(--primary) / 0.22), hsl(var(--primary) / 0.08))', boxShadow: '0 0 18px hsl(var(--primary) / 0.22), inset 0 0 0 1px hsl(var(--primary) / 0.28)' }} />}
+            {mode === 'stocks' ? 'Stocks' : 'F&O'}
+          </button>
+        );
+      })}
+    </div>
+  );
 
   if (!isMobile) {
     return (
@@ -250,6 +272,7 @@ const Index = () => {
               {activeTab === 'watchlist' && <Watchlist />}
               {activeTab === 'holdings' && (
                 <div className="space-y-6">
+                  {modeSwitch}
                   <PortfolioSummary />
                   <Positions />
                 </div>
@@ -277,6 +300,8 @@ const Index = () => {
         <div className="flex-1 flex gap-1 p-1.5 min-h-0 overflow-y-auto scrollbar-thin">
           <div className="flex-1 flex flex-col gap-3">
             <PortfolioSummary />
+            {modeSwitch}
+            {assetMode === 'fno' && <FnoOptionChain />}
             <TradePanel />
             <Positions />
           </div>
@@ -390,6 +415,7 @@ const Index = () => {
           </div>
 
           <div className="mt-3 pb-0.5">
+            <div className="mb-2">{modeSwitch}</div>
             <div className="relative inline-flex p-1 rounded-full bg-white/[0.04] border border-white/[0.06] backdrop-blur-xl">
               {TABS.map(tab => {
                 const isActive = activeTab === tab.key;
@@ -423,8 +449,8 @@ const Index = () => {
 
       <PullToRefresh onRefresh={handleRefresh} className="flex-1">
         <div className="px-4 pt-4 pb-36 space-y-5">
-          {activeTab === 'explore' && <ExploreTab />}
-          {activeTab === 'watchlist' && <Watchlist />}
+          {activeTab === 'explore' && (assetMode === 'fno' ? <FnoOptionChain /> : <ExploreTab />)}
+          {activeTab === 'watchlist' && (assetMode === 'fno' ? <FnoOptionChain /> : <Watchlist />)}
           {activeTab === 'holdings' && (
             <div className="space-y-5">
               <PortfolioSummary />
