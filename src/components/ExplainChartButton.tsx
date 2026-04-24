@@ -18,20 +18,18 @@ interface Props {
 
 /** Parse markdown-style bold and color-code sentiment words */
 function RichText({ text }: { text: string }) {
-  // Split by **bold** markers
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  const normalized = text
+    .replace(/^[-*]\s+/, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .trim();
+  const parts = normalized.split(/(bullish|bearish|support|resistance|uptrend|downtrend|breakout|breakdown|recovery|decline|strong|weak|long|short)/gi);
   return (
     <>
       {parts.map((part, i) => {
-        if (part.startsWith('**') && part.endsWith('**')) {
-          const inner = part.slice(2, -2);
-          // Color sentiment words
-          const lower = inner.toLowerCase();
-          const isBullish = /bullish|support|uptrend|buy|strong|breakout|recovery/i.test(lower);
-          const isBearish = /bearish|resistance|downtrend|sell|weak|breakdown|decline/i.test(lower);
-          const color = isBullish ? 'text-gain' : isBearish ? 'text-loss' : 'text-foreground';
-          return <span key={i} className={`font-bold ${color}`}>{inner}</span>;
-        }
+        const isBullish = /^(bullish|support|uptrend|breakout|recovery|strong|long)$/i.test(part);
+        const isBearish = /^(bearish|resistance|downtrend|breakdown|decline|weak|short)$/i.test(part);
+        if (isBullish || isBearish) return <span key={i} className={`font-bold ${isBullish ? 'text-gain' : 'text-loss'}`}>{part}</span>;
         return <span key={i}>{part}</span>;
       })}
     </>
@@ -105,10 +103,15 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
 
   // Parse sections from explanation
   const parseSections = (text: string) => {
-    const blocks = text.split('\n\n').filter(Boolean);
+    const blocks = text
+      .replace(/\r\n/g, '\n')
+      .split(/\n{2,}|(?=^#{1,3}\s)|(?=^\*\*[^*]+\*\*\s*:?)|(?=^[-*]\s+)/gm)
+      .map(block => block.trim())
+      .filter(Boolean);
     return blocks.map((block, i) => {
-      const isHeading = block.startsWith('**') || block.startsWith('##');
-      const clean = block.replace(/^[#*\s]+/, '').replace(/\*\*$/, '');
+      const singleLine = block.replace(/\n+/g, ' ').trim();
+      const isHeading = /^(#{1,3}\s+|\*\*[^*]+\*\*:?$)/.test(singleLine);
+      const clean = singleLine.replace(/^#{1,3}\s+/, '').replace(/^\*\*(.*?)\*\*:?$/, '$1').trim();
       return { id: i, isHeading, text: isHeading ? clean : block };
     });
   };
