@@ -17,11 +17,10 @@ let rewardedAdLoaded = false;
 let interstitialAdLoaded = false;
 
 // Cooldown tracking (ms)
-// Shorter interstitial cooldown so buy/sell/SIP ads actually surface.
-// AdMob policy allows frequent interstitials as long as they don't interrupt mid-action.
+// No cooldown on interstitials — they fire on every buy/sell/SIP action.
 const cooldowns = {
   rewarded:      { last: 0, min: 30_000 },   // 30s between rewarded
-  interstitial:  { last: 0, min: 20_000 },   // 20s between interstitials
+  interstitial:  { last: 0, min: 0 },        // no cooldown
 };
 
 // ============ Config ============
