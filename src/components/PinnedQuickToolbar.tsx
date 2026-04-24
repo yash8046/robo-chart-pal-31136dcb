@@ -43,6 +43,17 @@ export default function PinnedQuickToolbar({
     return () => mq.removeEventListener('change', update);
   }, []);
   const effectiveBottom = isLandscapeSmall ? 56 + bottomOffset : bottomOffset;
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const update = () => setIsFullscreen(document.body.classList.contains('charts-fullscreen'));
+    const mo = new MutationObserver(update);
+    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    update();
+    return () => mo.disconnect();
+  }, []);
+
+  if (isLandscapeSmall && !isFullscreen) return null;
 
   return (
     <div
