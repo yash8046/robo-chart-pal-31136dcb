@@ -60,6 +60,7 @@ export default function BottomToolDock({
   const { pinnedTools, togglePin, isPinned } = usePinnedTools();
   const [editMode, setEditMode] = useState(false);
   const [drawSheetOpen, setDrawSheetOpen] = useState(false);
+  const [pinPickerOpen, setPinPickerOpen] = useState(false);
   const pressTimerRef = useRef<number | null>(null);
 
   // Fullscreen detection — observes body class set by ChartsPage
@@ -168,6 +169,23 @@ export default function BottomToolDock({
       >
         {fabOpen && (
           <div className="flex flex-col items-end gap-1.5 pointer-events-auto animate-fade-slide-up">
+            <button
+              onClick={() => { setPinPickerOpen(true); setFabOpen(false); }}
+              className="relative w-10 h-10 rounded-full flex items-center justify-center active:scale-90 transition-transform"
+              style={{
+                background: pinnedTools.length > 0 ? 'hsl(var(--primary) / 0.18)' : 'hsl(var(--card) / 0.92)',
+                border: '1px solid hsl(var(--border) / 0.35)',
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+                boxShadow: '0 2px 10px hsl(var(--background) / 0.4)',
+                color: pinnedTools.length > 0 ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.9)',
+              }}
+              title="Pin tools"
+              aria-label="Pin drawing tools"
+            >
+              <Pin className="w-[18px] h-[18px]" fill={pinnedTools.length > 0 ? 'currentColor' : 'none'} />
+            </button>
+
             {fabItems.map((id) => {
               const meta = ITEM_META[id];
               const Icon = meta.icon;
@@ -391,8 +409,8 @@ export default function BottomToolDock({
 
       {/* DRAW BOTTOM SHEET */}
       <ToolBottomSheet
-        open={drawSheetOpen}
-        onClose={() => setDrawSheetOpen(false)}
+        open={drawSheetOpen || pinPickerOpen}
+        onClose={() => { setDrawSheetOpen(false); setPinPickerOpen(false); }}
         title="Drawing Tools"
         bottomOffset={56 + bottomOffset}
         heightPct={60}
@@ -400,7 +418,7 @@ export default function BottomToolDock({
         <DrawingToolsSheet
           drawingMode={drawingMode}
           setDrawingMode={setDrawingMode}
-          onClose={() => setDrawSheetOpen(false)}
+          onClose={() => { setDrawSheetOpen(false); setPinPickerOpen(false); }}
           onUndo={onUndo}
           onRedo={onRedo}
           canUndo={canUndo}
