@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { showRewardedAd, showAdAfterAction } from '@/lib/adService';
+import { showRewardedAd, showAdAfterAction, showAdBeforeAction } from '@/lib/adService';
 import { useCredits } from '@/hooks/useCredits';
 import { toast } from 'sonner';
 
@@ -38,6 +38,7 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
 
     pendingRef.current = true;
     try {
+      await showAdBeforeAction();
       const completed = await Promise.resolve(cb());
       if (completed !== false) {
         const success = await deductCredits(creditCost, featureName);

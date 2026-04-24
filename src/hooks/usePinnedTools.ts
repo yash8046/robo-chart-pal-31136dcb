@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import type { DrawingMode } from '@/components/ChartDrawingTools';
 import { haptics } from '@/lib/haptics';
-import { showInterstitialAd } from '@/lib/adService';
+import { showAdBeforeAction } from '@/lib/adService';
 
 const PINNED_TOOLS_KEY = 'algoinsight_pinned_tools';
 const MAX_PINNED = 6;
@@ -44,7 +44,7 @@ if (typeof window !== 'undefined') {
 export function usePinnedTools() {
   const pinnedTools = useSyncExternalStore(subscribe, () => current, () => current);
 
-  const togglePin = useCallback((mode: DrawingMode) => {
+  const togglePin = useCallback(async (mode: DrawingMode) => {
     const prev = current;
     const wasPinned = prev.includes(mode);
     let next: DrawingMode[];
@@ -55,11 +55,10 @@ export function usePinnedTools() {
     } else {
       next = [...prev, mode];
     }
+    await showAdBeforeAction();
     setPinned(next);
     // Haptic feedback: light tap on pin/unpin
     haptics.light();
-    // Show interstitial ad on tool pin/unpin
-    showInterstitialAd().catch(() => {});
   }, []);
 
   const isPinned = useCallback((mode: DrawingMode) => pinnedTools.includes(mode), [pinnedTools]);

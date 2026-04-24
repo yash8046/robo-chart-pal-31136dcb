@@ -4,7 +4,6 @@ import { type OHLCV, generateRuleBasedSignal, predictNextPrice } from '@/lib/tec
 import { supabase } from '@/integrations/supabase/client';
 import type { SentimentData, PriceRange, TimeHorizon } from './useAIAnalysis';
 import { getSmartTTL, isOnCooldown, setCooldown } from '@/lib/cacheUtils';
-import { showAdAfterAction } from '@/lib/adService';
 
 export interface StockAIResult {
   signal: 'buy' | 'sell' | 'hold';
@@ -151,8 +150,6 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
 
       cache.set(cacheKey, { result: newResult, expiry: Date.now() + ttl });
       setResult(newResult);
-      // Show ad after AI insight generation
-      showAdAfterAction(2000).catch(() => {});
     } catch (e: any) {
       console.error(`Stock AI analysis error (${symbol}):`, e);
       try {

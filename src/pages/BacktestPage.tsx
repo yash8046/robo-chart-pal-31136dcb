@@ -29,7 +29,7 @@ import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/comp
 import { Capacitor } from '@capacitor/core';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import { showAdAfterAction } from '@/lib/adService';
+import { showAdBeforeAction } from '@/lib/adService';
 
 interface StockOption { symbol: string; name: string; yahoo_symbol: string; }
 
@@ -525,11 +525,10 @@ export default function BacktestPage() {
       setPresetPeriodLabel(formatBacktestPeriod(candles));
       if (candles.length < 80) { setPresetError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); return false; }
       const backtestResult = runBacktest(candles, presetConfig);
+      await showAdBeforeAction();
       setPresetResult(backtestResult);
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
-      // Show ad after backtest completes
-      showAdAfterAction(2000).catch(() => {});
       return true;
     } catch (e: any) { setPresetError(e.message || 'Backtest failed'); return false; }
     finally { setPresetRunning(false); }
@@ -595,10 +594,10 @@ export default function BacktestPage() {
       setCustomPeriodLabel(formatBacktestPeriod(candles));
       if (candles.length < 80) { setCustomError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); return false; }
       const stratResult = runCustomStrategy(candles, strategy);
+      await showAdBeforeAction();
       setCustomResult(stratResult);
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
-      showAdAfterAction(2000).catch(() => {});
       return true;
     } catch (e: any) { setCustomError(e.message || 'Backtest failed'); return false; }
     finally { setCustomRunning(false); }

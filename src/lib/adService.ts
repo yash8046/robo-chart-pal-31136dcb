@@ -212,6 +212,14 @@ export async function showAdAfterAction(delayMs = 1000): Promise<AdResult> {
   return showInterstitialAd();
 }
 
+export async function showAdBeforeAction(): Promise<AdResult> {
+  return showInterstitialAd();
+}
+
+export async function showRewardedInterstitialAfterExecution(delayMs = 5000): Promise<AdResult> {
+  return showAdAfterAction(delayMs);
+}
+
 export async function showStartupInterstitialAd(): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   await new Promise((resolve) => setTimeout(resolve, STARTUP_DELAY_MS));

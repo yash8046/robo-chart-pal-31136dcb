@@ -1,7 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { type OHLCV, generateRuleBasedSignal, predictNextPrice, type TradeSignal } from '@/lib/technicalIndicators';
-import { showAdAfterAction } from '@/lib/adService';
 
 export interface SentimentData {
   news: { score: number; label: string; topHeadlines: string[] };
@@ -128,8 +127,6 @@ export function useAIAnalysis() {
 
       cache.set(cacheKey, { result, expiry: Date.now() + CACHE_TTL });
       setAnalysis(result);
-      // Show ad after crypto AI insight
-      showAdAfterAction(2000).catch(() => {});
     } catch (e: any) {
       console.error('AI analysis error:', e);
       const ruleSignal = generateRuleBasedSignal(candles);

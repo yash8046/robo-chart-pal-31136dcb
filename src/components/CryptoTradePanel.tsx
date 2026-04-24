@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
-import { showAdAfterAction } from '@/lib/adService';
+import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
 
 interface Props {
   forcedSide?: 'buy' | 'sell';
@@ -60,8 +60,8 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
     if (totalTradeCount >= 50) unlockAchievement('trades_50');
     if (totalTradeCount >= 100) unlockAchievement('trades_100');
     unlockAchievement('crypto_trader');
-    // Show interstitial ad after trade
-    showAdAfterAction(1500).catch(() => {});
+    // Show rewarded interstitial 5s after trade execution
+    showRewardedInterstitialAfterExecution(5000).catch(() => {});
   };
 
   const setMaxSell = () => {
