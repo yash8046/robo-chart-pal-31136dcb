@@ -12,10 +12,23 @@ function getNotificationRetentionCutoff() {
 
 export type NotificationRow = {
   id: string;
-  category: 'market_insight' | 'education' | 'price_alert' | 'sip' | 'announcement';
+  category: 'market_insight' | 'education' | 'price_alert' | 'sip' | 'announcement' | string;
   title: string;
   body: string;
-  data: any;
+  data: {
+    url?: string;
+    phase?: string;
+    type?: string;
+    badge?: string;
+    importance?: number;
+    change?: number;
+    symbols?: string[];
+    sparkline?: number[];
+    snapshot?: Record<string, number | null>;
+    dedupe_key?: string;
+    cta?: string;
+    [key: string]: any;
+  } | null;
   read: boolean;
   created_at: string;
 };
@@ -38,7 +51,12 @@ export function useNotifications() {
       .gte('created_at', getNotificationRetentionCutoff())
       .order('created_at', { ascending: false })
       .limit(50);
-    setItems((data || []) as NotificationRow[]);
+    const sorted = ((data || []) as NotificationRow[]).sort((a, b) => {
+      const important = (b.data?.importance ?? 0) - (a.data?.importance ?? 0);
+      if (important !== 0 && !a.read && !b.read) return important;
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+    setItems(sorted);
     setLoading(false);
   }, [user]);
 
@@ -50,7 +68,9 @@ export function useNotifications() {
       .channel(`notifications-${user.id}`)
       .on('postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
-        (payload) => setItems((prev) => [payload.new as NotificationRow, ...prev].slice(0, 50))
+        (payload) => setItems((prev) => [payload.new as NotificationRow, ...prev]
+          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+          .slice(0, 50))
       )
       .subscribe();
 
