@@ -1,0 +1,276 @@
+import { useEffect, useRef, useState } from 'react';
+import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { toast } from 'sonner';
+import { useCryptoStore } from '@/stores/cryptoStore';
+import { useTradingStore } from '@/stores/tradingStore';
+import { useSipTransactions } from '@/hooks/useSipData';
+import { useGamificationContext } from '@/contexts/GamificationContext';
+import { formatINR } from '@/lib/exchangeRate';
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  side: 'buy' | 'sell';
+  pair: string;
+  priceUsd: number;
+  cryptoName: string;
+  baseAsset: string;
+}
+
+function ConfettiCanvas({ active }: { active: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (!active || !canvasRef.current) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    canvas.width = canvas.offsetWidth * 2;
+    canvas.height = canvas.offsetHeight * 2;
+    ctx.scale(2, 2);
+
+    const colors = ['hsl(142, 71%, 45%)', 'hsl(217, 91%, 60%)', 'hsl(38, 92%, 50%)', 'hsl(262, 83%, 58%)', 'hsl(330, 81%, 60%)', 'hsl(187, 85%, 53%)'];
+    const particles: { x: number; y: number; vx: number; vy: number; size: number; color: string; rotation: number; rv: number; opacity: number }[] = [];
+
+    for (let i = 0; i < 60; i++) {
+      particles.push({
+        x: canvas.offsetWidth / 2 + (Math.random() - 0.5) * 40,
+        y: canvas.offsetHeight / 2,
+        vx: (Math.random() - 0.5) * 8,
+        vy: -Math.random() * 10 - 4,
+        size: Math.random() * 5 + 3,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rotation: Math.random() * 360,
+        rv: (Math.random() - 0.5) * 10,
+        opacity: 1,
+      });
+    }
+
+    let frame = 0;
+    const animate = () => {
+      ctx.clearRect(0, 0, canvas.offsetWidth, canvas.offsetHeight);
+      let alive = false;
+      particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.25;
+        p.rotation += p.rv;
+        p.opacity -= 0.012;
+        if (p.opacity <= 0) return;
+        alive = true;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rotation * Math.PI) / 180);
+        ctx.globalAlpha = Math.max(0, p.opacity);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        ctx.restore();
+      });
+      frame++;
+      if (alive && frame < 120) requestAnimationFrame(animate);
+    };
+    requestAnimationFrame(animate);
+  }, [active]);
+
+  if (!active) return null;
+  return <canvas ref={canvasRef} className="absolute inset-0 z-20 h-full w-full pointer-events-none" />;
+}
+
+async function triggerHaptic() {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const { Haptics, ImpactStyle } = await import('@capacitor/haptics');
+      await Haptics.impact({ style: ImpactStyle.Heavy });
+    } catch {}
+  }
+}
+
+export default function CryptoTradeBottomSheet({ open, onClose, side, pair, priceUsd, cryptoName, baseAsset }: Props) {
+  const { balance, positions, executeTrade, loadFromDB, trades, usdToInr } = useCryptoStore();
+  const { trades: stockTrades } = useTradingStore();
+  const { data: sipTransactions = [] } = useSipTransactions();
+  const { awardXP, unlockAchievement } = useGamificationContext();
+  const [quantity, setQuantity] = useState('1');
+  const [processing, setProcessing] = useState(false);
+  const [success, setSuccess] = useState(false);
+
+  const position = positions.find(p => p.pair === pair);
+  const heldQty = position?.quantity || 0;
+  const qty = Number(quantity) || 0;
+  const priceInr = priceUsd * usdToInr;
+  const total = priceInr * qty;
+  const isBuy = side === 'buy';
+
+  const canExecute = qty > 0 && priceUsd > 0 && (
+    isBuy ? total <= balance : (heldQty > 0 && qty <= heldQty)
+  );
+
+  const errorMsg = qty > 0 ? (
+    isBuy && total > balance ? 'Insufficient balance' :
+    !isBuy && heldQty === 0 ? `No ${baseAsset} to close` :
+    !isBuy && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
+    null
+  ) : null;
+
+  useEffect(() => {
+    if (open) {
+      setQuantity('1');
+      setProcessing(false);
+      setSuccess(false);
+      loadFromDB();
+    }
+  }, [open, loadFromDB]);
+
+  if (!open) return null;
+
+  const handleConfirm = async () => {
+    if (!canExecute || processing) return;
+    setProcessing(true);
+    try {
+      const executed = await executeTrade(pair, side, priceUsd, qty);
+      if (!executed) {
+        toast.error('Order was not executed. Please check balance or quantity.');
+        setProcessing(false);
+        return;
+      }
+      setSuccess(true);
+      triggerHaptic();
+      toast.success(`${isBuy ? 'Long' : 'Short'} simulated`);
+
+      awardXP('TRADE_EXECUTED').catch(() => {});
+      const tradeCount = stockTrades.length + trades.length + sipTransactions.length + 1;
+      if (tradeCount === 1) unlockAchievement('first_trade');
+      if (tradeCount >= 10) unlockAchievement('trades_10');
+      if (tradeCount >= 50) unlockAchievement('trades_50');
+      if (tradeCount >= 100) unlockAchievement('trades_100');
+      unlockAchievement('crypto_trader');
+
+      setTimeout(() => { onClose(); }, 1800);
+    } catch (err: any) {
+      toast.error(err?.message || 'Order failed. Try again.');
+      setProcessing(false);
+    }
+  };
+
+  const quickQty = isBuy
+    ? [0.001, 0.01, 0.05, 0.1]
+    : [heldQty * 0.25, heldQty * 0.5, heldQty * 0.75, heldQty].filter(v => v > 0).map(v => Number(v.toFixed(8)));
+
+  return (
+    <div className="fixed inset-0 z-[200] flex items-end justify-center">
+      <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative w-full max-w-md rounded-t-3xl bg-card border-t border-border/30 safe-area-bottom animate-in slide-in-from-bottom-4 duration-300 overflow-hidden">
+        <ConfettiCanvas active={success} />
+
+        {success && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-t-3xl bg-card/95 backdrop-blur-sm animate-in fade-in duration-300">
+            <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-4 animate-in zoom-in-50 duration-500 ${isBuy ? 'bg-gain/10' : 'bg-loss/10'}`}>
+              <CheckCircle2 className={`w-10 h-10 ${isBuy ? 'text-gain' : 'text-loss'}`} />
+            </div>
+            <p className="text-xl font-bold text-foreground animate-in fade-in slide-in-from-bottom-2 duration-500">Order Executed!</p>
+            <p className="text-sm text-muted-foreground mt-1.5 animate-in fade-in slide-in-from-bottom-2 duration-700">
+              {qty} {baseAsset} {isBuy ? 'opened long' : 'closed'} at {formatINR(priceInr)}
+            </p>
+            <div className="flex items-center gap-1 mt-3 text-xs text-muted-foreground/40 animate-in fade-in duration-1000">
+              <Sparkles className="w-3 h-3" />
+              Portfolio updated
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between px-5 pt-5 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${isBuy ? 'bg-gain/10' : 'bg-loss/10'}`}>
+              {isBuy ? <TrendingUp className="w-4 h-4 text-gain" /> : <TrendingDown className="w-4 h-4 text-loss" />}
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-foreground">{isBuy ? 'Buy' : 'Sell'} {baseAsset}</h2>
+              <p className="text-[10px] text-muted-foreground/50">{cryptoName}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-full hover:bg-muted/30 transition-colors">
+            <X className="w-4 h-4 text-muted-foreground" />
+          </button>
+        </div>
+
+        <div className="px-5 pb-5 space-y-4">
+          <div className="flex items-center justify-between rounded-xl bg-muted/20 px-4 py-3">
+            <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Market Price</span>
+            <span className="font-mono text-lg font-bold text-foreground">{priceInr > 0 ? formatINR(priceInr) : '…'}</span>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Quantity</label>
+              {!isBuy && heldQty > 0 && <span className="text-[10px] text-muted-foreground/40 font-mono">Held: {heldQty}</span>}
+            </div>
+            <input
+              type="number"
+              min="0"
+              step="any"
+              value={quantity}
+              onChange={e => setQuantity(e.target.value)}
+              className="w-full bg-muted/20 rounded-xl px-4 py-3 font-mono text-lg font-bold text-foreground border border-border/20 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+              autoFocus
+            />
+            {quickQty.length > 0 && (
+              <div className="flex gap-2">
+                {quickQty.map((q, i) => (
+                  <button
+                    key={`${q}-${i}`}
+                    onClick={() => setQuantity(String(q))}
+                    className={`flex-1 py-1.5 rounded-lg text-[11px] font-semibold transition-all border ${
+                      Number(quantity) === q
+                        ? 'border-primary/30 bg-primary/10 text-primary'
+                        : 'border-border/20 text-muted-foreground/50 hover:bg-muted/20'
+                    }`}
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2 rounded-xl bg-muted/10 p-4">
+            <div className="flex justify-between text-xs">
+              <span className="text-muted-foreground/50">Order Value</span>
+              <span className="font-mono font-bold text-foreground">{formatINR(total)}</span>
+            </div>
+            <div className="flex justify-between text-xs">
+              <span className="text-muted-foreground/50">Available Balance</span>
+              <span className="font-mono text-muted-foreground/70">{formatINR(balance)}</span>
+            </div>
+            {isBuy && qty > 0 && (
+              <div className="flex justify-between text-xs">
+                <span className="text-muted-foreground/50">Balance After</span>
+                <span className={`font-mono font-semibold ${total > balance ? 'text-loss' : 'text-foreground/70'}`}>{formatINR(balance - total)}</span>
+              </div>
+            )}
+          </div>
+
+          {errorMsg && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-loss/5 border border-loss/10">
+              <AlertCircle className="w-3.5 h-3.5 text-loss flex-shrink-0" />
+              <span className="text-[11px] text-loss font-medium">{errorMsg}</span>
+            </div>
+          )}
+
+          <button
+            onClick={handleConfirm}
+            disabled={!canExecute || processing}
+            className={`w-full py-4 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.97] disabled:opacity-30 disabled:cursor-not-allowed ${
+              isBuy ? 'bg-gain text-primary-foreground shadow-lg shadow-gain/20' : 'bg-loss text-destructive-foreground shadow-lg shadow-loss/20'
+            }`}
+          >
+            {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : <>{isBuy ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}Confirm {isBuy ? 'Buy' : 'Sell'}</>}
+          </button>
+
+          <p className="text-[9px] text-center text-muted-foreground/30">Virtual trading only · No real money involved</p>
+        </div>
+      </div>
+    </div>
+  );
+}
