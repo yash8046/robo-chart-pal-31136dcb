@@ -249,6 +249,7 @@ export default function StrategyBuilderPage() {
   };
 
   const runTest = async () => {
+    if (isMobile) setSidebarOpen(false);
     setRunning(true); setError(null); setResult(null);
     try {
       let allCandles: OHLCV[];
@@ -271,7 +272,6 @@ export default function StrategyBuilderPage() {
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
       showAdAfterAction(2000).catch(() => {});
-      if (isMobile) setSidebarOpen(false);
     } catch (e: any) { setError(e.message || 'Backtest failed'); }
     finally { setRunning(false); }
   };
