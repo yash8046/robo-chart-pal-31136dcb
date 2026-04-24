@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { getUserCounter, incrementUserCounter, type TrackingKey } from '@/lib/userLocalStorage';
+import { incrementUserCounter, type TrackingKey } from '@/lib/userLocalStorage';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   XP_REWARDS,
@@ -291,6 +291,7 @@ export function useGamification() {
     streak,
     missions,
     awardXP,
+    trackFeatureUse,
     unlockAchievement,
     dismissCelebration,
     dismissXPGain,
