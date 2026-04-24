@@ -1,41 +1,45 @@
 /**
  * Centralized Ad Manager — AdMob for Capacitor Android.
- * Supports cooldowns, preloading, and premium ad-free checks.
- *
- * NOTE: @capacitor-community/admob does NOT support App Open ads natively.
- * We use a single shared interstitial for both interstitial and app-open triggers
- * to avoid prepare/show conflicts (only one interstitial can be loaded at a time).
+ * Uses Rewarded Interstitial ads for all interstitial slots (buy/sell/SIP/app-open fallback).
+ * Native App Open Ad is handled separately via custom plugin.
  */
 
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { AdMob, AdOptions, RewardAdOptions } from '@capacitor-community/admob';
+import {
+  AdMob,
+  AdMobRewardItem,
+  RewardAdPluginEvents,
+  RewardAdOptions,
+} from '@capacitor-community/admob';
 import { isAdFreeCached } from '@/lib/billingService';
 
 // ============ State ============
 let isInitialized = false;
 let rewardedAdLoaded = false;
-let interstitialAdLoaded = false;
+let rewardedInterstitialLoaded = false;
 
-// Cooldown tracking (ms)
-// No cooldown on interstitials — they fire on every buy/sell/SIP action.
+// Global guard — true while ANY full-screen ad is on screen. Prevents
+// app-resume / lifecycle events from triggering a second ad mid-display.
+let isAnyAdShowing = false;
+
+// Cooldown tracking (ms) — only app-open resume needs cooldown to avoid loops.
 const cooldowns = {
-  rewarded:      { last: 0, min: 30_000 },   // 30s between rewarded
-  interstitial:  { last: 0, min: 0 },        // no cooldown
+  rewarded:    { last: 0, min: 30_000 }, // 30s between rewarded
+  appOpen:     { last: 0, min: 30_000 }, // 30s between resume-triggered app-open ads
 };
 
 // ============ Config ============
-// Set to true during development to use Google test ad units
 const USE_TEST_ADS = true;
 
 const PRODUCTION_AD_UNITS = {
-  interstitial: 'ca-app-pub-8367984144739081/7653194773',
-  rewarded:     'ca-app-pub-8367984144739081/5710658769',
+  rewardedInterstitial: 'ca-app-pub-8367984144739081/7653194773',
+  rewarded:             'ca-app-pub-8367984144739081/5710658769',
 };
 
 // Official Google AdMob test ad unit IDs
 const TEST_AD_UNITS = {
-  interstitial: 'ca-app-pub-3940256099942544/1033173712',
-  rewarded:     'ca-app-pub-3940256099942544/5224354917',
+  rewardedInterstitial: 'ca-app-pub-3940256099942544/5354046379', // rewarded interstitial
+  rewarded:             'ca-app-pub-3940256099942544/5224354917',
 };
 
 const AD_UNITS = USE_TEST_ADS ? TEST_AD_UNITS : PRODUCTION_AD_UNITS;
@@ -77,6 +81,25 @@ export async function initAdMob(): Promise<void> {
     });
     isInitialized = true;
     console.log('AdMob initialized successfully');
+
+    // Listen for rewarded events to clear loaded flag + global ad-showing guard
+    AdMob.addListener(RewardAdPluginEvents.Dismissed, () => {
+      rewardedAdLoaded = false;
+      rewardedInterstitialLoaded = false;
+      isAnyAdShowing = false;
+      // Preload next
+      setTimeout(() => {
+        loadRewardedAd().catch(() => {});
+        loadRewardedInterstitialAd().catch(() => {});
+      }, 1500);
+    });
+    AdMob.addListener(RewardAdPluginEvents.FailedToShow, () => {
+      isAnyAdShowing = false;
+    });
+    AdMob.addListener(RewardAdPluginEvents.Showed, () => {
+      isAnyAdShowing = true;
+    });
+
     preloadAds();
   } catch (err: any) {
     console.warn('AdMob init failed:', err?.message);
@@ -87,61 +110,63 @@ export async function initAdMob(): Promise<void> {
 export function preloadAds(): void {
   if (!isNative() || !isInitialized || shouldSuppressAds()) return;
   loadRewardedAd().catch(() => {});
-  loadInterstitialAd().catch(() => {});
+  loadRewardedInterstitialAd().catch(() => {});
 }
 
-// ============ INTERSTITIAL (shared for interstitial + app-open triggers) ============
-async function loadInterstitialAd(): Promise<void> {
-  if (!isNative() || !isInitialized || shouldSuppressAds() || interstitialAdLoaded) return;
+// ============ REWARDED INTERSTITIAL (used for ALL interstitial slots) ============
+async function loadRewardedInterstitialAd(): Promise<void> {
+  if (!isNative() || !isInitialized || shouldSuppressAds() || rewardedInterstitialLoaded) return;
 
   try {
-    const options: AdOptions = {
-      adId: AD_UNITS.interstitial,
+    const options: RewardAdOptions = {
+      adId: AD_UNITS.rewardedInterstitial,
       isTesting: USE_TEST_ADS,
     };
-    await AdMob.prepareInterstitial(options);
-    interstitialAdLoaded = true;
-    console.log('Interstitial ad loaded');
+    await AdMob.prepareRewardVideoAd(options);
+    rewardedInterstitialLoaded = true;
+    console.log('Rewarded interstitial loaded');
   } catch (err: any) {
-    interstitialAdLoaded = false;
-    console.warn('Interstitial load failed:', err?.message);
+    rewardedInterstitialLoaded = false;
+    console.warn('Rewarded interstitial load failed:', err?.message);
   }
 }
 
+/**
+ * Show a rewarded interstitial. Used for buy/sell/SIP and app-open fallback.
+ * No cooldown — fires on every action.
+ */
 export async function showInterstitialAd(): Promise<AdResult> {
   if (!isNative()) return { granted: true, adShown: false };
   if (shouldSuppressAds()) return { granted: true, adShown: false, message: 'ad-free' };
-  if (isCooldownActive('interstitial')) return { granted: true, adShown: false, message: 'cooldown' };
+  if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
 
   try {
-    // If not ready, try loading & wait briefly so user-triggered ads actually fire
-    if (!interstitialAdLoaded) {
-      await loadInterstitialAd().catch(() => {});
-      // brief poll: up to 3s for ad to load
+    if (!rewardedInterstitialLoaded) {
+      await loadRewardedInterstitialAd().catch(() => {});
       const start = Date.now();
-      while (!interstitialAdLoaded && Date.now() - start < 3000) {
+      while (!rewardedInterstitialLoaded && Date.now() - start < 3000) {
         await new Promise(r => setTimeout(r, 200));
       }
-      if (!interstitialAdLoaded) {
+      if (!rewardedInterstitialLoaded) {
         return { granted: true, adShown: false, message: 'not-ready' };
       }
     }
 
-    await AdMob.showInterstitial();
-    interstitialAdLoaded = false;
-    markCooldown('interstitial');
-    // Preload next one after a short delay
-    setTimeout(() => loadInterstitialAd().catch(() => {}), 2000);
+    isAnyAdShowing = true;
+    await AdMob.showRewardVideoAd();
+    rewardedInterstitialLoaded = false;
+    // Preload next via Dismissed listener
     return { granted: true, adShown: true };
   } catch (err: any) {
-    console.warn('Interstitial show failed:', err?.message);
-    interstitialAdLoaded = false;
-    loadInterstitialAd().catch(() => {});
+    console.warn('Rewarded interstitial show failed:', err?.message);
+    rewardedInterstitialLoaded = false;
+    isAnyAdShowing = false;
+    loadRewardedInterstitialAd().catch(() => {});
     return { granted: true, adShown: false };
   }
 }
 
-// ============ REWARDED ============
+// ============ REWARDED (gated unlocks) ============
 async function loadRewardedAd(): Promise<void> {
   if (!isNative() || !isInitialized || shouldSuppressAds() || rewardedAdLoaded) return;
 
@@ -163,6 +188,7 @@ export async function showRewardedAd(feature = 'Feature'): Promise<AdResult> {
   if (!isNative()) return { granted: true, adShown: false };
   if (shouldSuppressAds()) return { granted: true, adShown: false, message: 'ad-free' };
   if (isCooldownActive('rewarded')) return { granted: true, adShown: false, message: 'cooldown' };
+  if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
 
   try {
     if (!rewardedAdLoaded) {
@@ -170,14 +196,15 @@ export async function showRewardedAd(feature = 'Feature'): Promise<AdResult> {
       return { granted: true, adShown: false, message: 'not-ready' };
     }
 
+    isAnyAdShowing = true;
     await AdMob.showRewardVideoAd();
     rewardedAdLoaded = false;
     markCooldown('rewarded');
-    setTimeout(() => loadRewardedAd().catch(() => {}), 2000);
     return { granted: true, adShown: true };
   } catch (err: any) {
     console.warn('Rewarded show failed:', err?.message);
     rewardedAdLoaded = false;
+    isAnyAdShowing = false;
     loadRewardedAd().catch(() => {});
     return { granted: true, adShown: false };
   }
@@ -191,19 +218,30 @@ interface AppOpenAdPlugin {
 
 const AppOpenAdNative = registerPlugin<AppOpenAdPlugin>('AppOpenAd');
 
+/**
+ * Show app-open ad. Has its own 30s cooldown to prevent loops on app resume
+ * (e.g., when an interstitial closes and triggers `appStateChange` → isActive).
+ */
 export async function showAppOpenAd(): Promise<AdResult> {
   if (!isNative()) return { granted: true, adShown: false };
   if (shouldSuppressAds()) return { granted: true, adShown: false, message: 'ad-free' };
+  if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
+  if (isCooldownActive('appOpen')) return { granted: true, adShown: false, message: 'cooldown' };
+
+  markCooldown('appOpen');
 
   try {
     const result = await AppOpenAdNative.showAdIfAvailable();
     if (result?.shown) {
+      isAnyAdShowing = true;
+      // Native side handles dismissal — clear guard after a safe window
+      setTimeout(() => { isAnyAdShowing = false; }, 30_000);
       return { granted: true, adShown: true };
     }
   } catch (err: any) {
     console.warn('App Open Ad show failed:', err?.message);
   }
-  // Fallback to interstitial if native app open ad isn't ready / unavailable
+  // Fallback to rewarded interstitial if native app open ad isn't ready
   return showInterstitialAd();
 }
 
