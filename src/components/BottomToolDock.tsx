@@ -383,6 +383,7 @@ export default function BottomToolDock({
           })}
         </div>
       </div>
+      )}
 
       {/* DRAW BOTTOM SHEET */}
       <ToolBottomSheet
