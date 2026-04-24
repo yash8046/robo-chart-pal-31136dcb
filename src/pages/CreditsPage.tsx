@@ -1,11 +1,12 @@
 import { useState, useEffect, useMemo } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, Crown, ChevronRight, Sparkles, Zap, Star, Play, ShoppingCart, Gift, Clock, Loader2, Check, Lock, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Crown, Sparkles, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, Lock, AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
-import { useSubscription, PLAN_LIMITS, type PlanType } from '@/hooks/useSubscription';
+import { useSubscription, PLAN_LIMITS, PLAY_PRODUCT_IDS, type PlanType } from '@/hooks/useSubscription';
 import { showRewardedAd } from '@/lib/adService';
+import { consumePurchase, purchaseInApp, purchaseSubscription } from '@/lib/billingService';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -36,7 +37,7 @@ const PLAN_CARDS: {
     icon: Star,
     tag: 'Best Value',
     tone: 'trader',
-    features: ['100 Monthly Credits', 'Daily Credits Included', 'Detailed AI Reports', 'Priority Analysis', 'All Starter benefits'],
+    features: ['100 Monthly Credits', 'Daily Credits Included', 'Detailed AI Reports', 'Priority Analysis', 'Unlimited SIP', 'All Starter benefits'],
   },
   {
     id: 'pro',
@@ -44,8 +45,14 @@ const PLAN_CARDS: {
     price: '₹499',
     icon: Crown,
     tone: 'pro',
-    features: ['250 Monthly Credits', '5 Daily Credits', 'All Trader Features', 'Ad-Free Experience', 'Priority Access'],
+    features: ['250 Monthly Credits', '5 Daily Credits', 'All benefits of Trader plan', 'Ad-Free Experience', 'Priority Access'],
   },
+];
+
+const CREDIT_PACKS = [
+  { credits: 25, price: '₹49', productId: PLAY_PRODUCT_IDS.topups.credits_25 },
+  { credits: 60, price: '₹99', best: true, productId: PLAY_PRODUCT_IDS.topups.credits_60 },
+  { credits: 150, price: '₹199', productId: PLAY_PRODUCT_IDS.topups.credits_150 },
 ];
 
 const segmentStyles = {
