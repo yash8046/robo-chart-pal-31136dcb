@@ -62,6 +62,33 @@ export default function BottomToolDock({
   const [drawSheetOpen, setDrawSheetOpen] = useState(false);
   const pressTimerRef = useRef<number | null>(null);
 
+  // Fullscreen detection — observes body class set by ChartsPage
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(
+    typeof document !== 'undefined' && document.body.classList.contains('charts-fullscreen')
+  );
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const update = () => setIsFullscreen(document.body.classList.contains('charts-fullscreen'));
+    const mo = new MutationObserver(update);
+    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    update();
+    return () => mo.disconnect();
+  }, []);
+
+  // Landscape-on-phone detection (height-constrained)
+  const [isLandscapeSmall, setIsLandscapeSmall] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
+    const update = () => setIsLandscapeSmall(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  // Compact (FAB) mode used in fullscreen — keeps tools accessible without occupying space
+  const compact = isFullscreen;
+  const [fabOpen, setFabOpen] = useState(false);
+
   // Drag state
   const dragFromRef = useRef<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
