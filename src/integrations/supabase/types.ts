@@ -44,6 +44,42 @@ export type Database = {
         }
         Relationships: []
       }
+      credit_ledger: {
+        Row: {
+          amount: number
+          bucket: string
+          created_at: string
+          id: string
+          metadata: Json
+          reference_id: string
+          source: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          bucket: string
+          created_at?: string
+          id?: string
+          metadata?: Json
+          reference_id: string
+          source: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          bucket?: string
+          created_at?: string
+          id?: string
+          metadata?: Json
+          reference_id?: string
+          source?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       daily_missions: {
         Row: {
           completed: boolean
@@ -230,6 +266,57 @@ export type Database = {
           id?: string
           token?: string
           used_at?: string | null
+        }
+        Relationships: []
+      }
+      google_play_purchases: {
+        Row: {
+          acknowledged: boolean
+          consumed: boolean
+          created_at: string
+          expires_at: string | null
+          id: string
+          order_id: string | null
+          product_id: string
+          product_type: string
+          purchase_state: string
+          purchase_token: string
+          raw_response: Json
+          updated_at: string
+          user_id: string
+          verified_at: string | null
+        }
+        Insert: {
+          acknowledged?: boolean
+          consumed?: boolean
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          order_id?: string | null
+          product_id: string
+          product_type: string
+          purchase_state?: string
+          purchase_token: string
+          raw_response?: Json
+          updated_at?: string
+          user_id: string
+          verified_at?: string | null
+        }
+        Update: {
+          acknowledged?: boolean
+          consumed?: boolean
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          order_id?: string | null
+          product_id?: string
+          product_type?: string
+          purchase_state?: string
+          purchase_token?: string
+          raw_response?: Json
+          updated_at?: string
+          user_id?: string
+          verified_at?: string | null
         }
         Relationships: []
       }
@@ -634,6 +721,42 @@ export type Database = {
         }
         Relationships: []
       }
+      user_credit_balances: {
+        Row: {
+          bonus_credits: number
+          bonus_expires_at: string | null
+          daily_credit_date: string | null
+          daily_credits: number
+          monthly_credits: number
+          monthly_period_key: string | null
+          topup_credits: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          bonus_credits?: number
+          bonus_expires_at?: string | null
+          daily_credit_date?: string | null
+          daily_credits?: number
+          monthly_credits?: number
+          monthly_period_key?: string | null
+          topup_credits?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          bonus_credits?: number
+          bonus_expires_at?: string | null
+          daily_credit_date?: string | null
+          daily_credits?: number
+          monthly_credits?: number
+          monthly_period_key?: string | null
+          topup_credits?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_credits: {
         Row: {
           credits: number
@@ -650,6 +773,51 @@ export type Database = {
         Update: {
           credits?: number
           id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_entitlements: {
+        Row: {
+          created_at: string
+          current_period_end: string | null
+          current_period_start: string | null
+          id: string
+          last_credit_allocation_period: string | null
+          plan: string
+          product_id: string | null
+          purchase_token: string | null
+          source: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          id?: string
+          last_credit_allocation_period?: string | null
+          plan?: string
+          product_id?: string | null
+          purchase_token?: string | null
+          source?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          id?: string
+          last_credit_allocation_period?: string | null
+          plan?: string
+          product_id?: string | null
+          purchase_token?: string | null
+          source?: string
+          status?: string
           updated_at?: string
           user_id?: string
         }
@@ -843,6 +1011,16 @@ export type Database = {
         Returns: boolean
       }
       check_in_streak: { Args: { _user_id: string }; Returns: Json }
+      consume_credits: {
+        Args: {
+          _amount: number
+          _metadata?: Json
+          _reference_id: string
+          _source: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       delete_email: {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
@@ -852,6 +1030,7 @@ export type Database = {
         Args: { payload: Json; queue_name: string }
         Returns: number
       }
+      ensure_credit_balance: { Args: { _user_id: string }; Returns: undefined }
       execute_sip_allocation: {
         Args: {
           _amount: number
@@ -864,6 +1043,18 @@ export type Database = {
           _quantity: number
           _reason?: string
           _symbol: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      grant_credits: {
+        Args: {
+          _amount: number
+          _bucket: string
+          _metadata?: Json
+          _reference_id: string
+          _source: string
+          _type: string
           _user_id: string
         }
         Returns: Json
@@ -896,6 +1087,10 @@ export type Database = {
           _user_id: string
         }
         Returns: Json
+      }
+      sync_legacy_credit_balance: {
+        Args: { _user_id: string }
+        Returns: undefined
       }
       update_mission_progress: {
         Args: { _mission_id: string; _user_id: string }
