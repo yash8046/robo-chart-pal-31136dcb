@@ -93,6 +93,7 @@ export default function CreditsPage() {
   const [adLoading, setAdLoading] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
+  const [billingLoading, setBillingLoading] = useState<string | null>(null);
 
   const streakDay = useMemo(() => new Date().getDay(), []);
   const displayStreak = Math.min(7, Math.max(1, streakDay + (canClaimDaily ? 0 : 1)));
@@ -156,6 +157,43 @@ export default function CreditsPage() {
       toast.error('Something went wrong. Try again.');
     } finally {
       setAdLoading(false);
+    }
+  };
+
+  const handleUpgrade = async (planId: PlanType) => {
+    if (planId === 'starter' || planId === plan || billingLoading) return;
+    const productId = PLAY_PRODUCT_IDS.subscriptions[planId as keyof typeof PLAY_PRODUCT_IDS.subscriptions];
+    if (!productId) return;
+    setBillingLoading(productId);
+    try {
+      const result = await purchaseSubscription(productId);
+      if (result) toast.success('Purchase started. Your plan will update after Google Play confirms it.');
+    } catch {
+      toast.error('Could not start Google Play billing. Please try again.');
+    } finally {
+      setBillingLoading(null);
+    }
+  };
+
+  const handleTopUp = async (pack: (typeof CREDIT_PACKS)[number]) => {
+    if (billingLoading) return;
+    setBillingLoading(pack.productId);
+    try {
+      const result = await purchaseInApp(pack.productId);
+      if (!result) return;
+
+      const consumed = await consumePurchase(result.purchaseToken);
+      if (consumed) {
+        toast.success(`${pack.credits} credits purchased!`);
+        fetchCredits();
+        refetch();
+      } else {
+        toast.success('Purchase confirmed. Credits will refresh shortly.');
+      }
+    } catch {
+      toast.error('Could not complete top-up. Please try again.');
+    } finally {
+      setBillingLoading(null);
     }
   };
 
@@ -355,9 +393,6 @@ export default function CreditsPage() {
                   <h2 className="text-sm font-bold text-foreground">Subscription Plans</h2>
                   <p className="text-[10px] text-muted-foreground">Three plans, no sideways scrolling.</p>
                 </div>
-                <Link to="/pricing" className="flex items-center gap-0.5 text-[10px] font-bold text-primary">
-                  Compare <ChevronRight className="h-3 w-3" />
-                </Link>
               </div>
 
               <div className="grid min-w-0 grid-cols-3 gap-2 overflow-visible">
@@ -412,6 +447,7 @@ export default function CreditsPage() {
                       </div>
 
                       <button
+                        onClick={() => handleUpgrade(p.id)}
                         disabled={isCurrent}
                         className={cn(
                           'mt-3 min-h-9 w-full rounded-2xl text-[9px] font-extrabold transition-all active:scale-95 disabled:opacity-70',
@@ -419,7 +455,7 @@ export default function CreditsPage() {
                         )}
                         style={!isPopular ? { background: 'hsl(var(--background) / 0.45)', borderColor: 'hsl(var(--border) / 0.55)' } : undefined}
                       >
-                        {isCurrent ? 'Current' : 'Upgrade'}
+                        {billingLoading === PLAY_PRODUCT_IDS.subscriptions[p.id as keyof typeof PLAY_PRODUCT_IDS.subscriptions] ? 'Opening…' : isCurrent ? 'Current' : 'Upgrade'}
                       </button>
                     </article>
                   );
