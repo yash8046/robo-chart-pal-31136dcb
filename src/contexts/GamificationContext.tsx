@@ -4,6 +4,7 @@ import { useAchievementMigration } from '@/hooks/useAchievementMigration';
 import CelebrationModal from '@/components/CelebrationModal';
 import XPFloatingToast from '@/components/XPFloatingToast';
 import type { XPAction } from '@/lib/gamificationEngine';
+import type { TrackingKey } from '@/lib/userLocalStorage';
 import type { StreakState } from '@/hooks/useStreak';
 import type { DailyMission } from '@/hooks/useDailyMissions';
 
@@ -19,6 +20,7 @@ interface GamificationContextType extends GamificationState {
   dismissXPGain: () => void;
   allAchievements: typeof import('@/lib/gamificationEngine').ACHIEVEMENTS;
   refetchMissions: () => Promise<void>;
+  trackFeatureUse: (key: TrackingKey) => Promise<number>;
 }
 
 const GamificationContext = createContext<GamificationContextType | null>(null);

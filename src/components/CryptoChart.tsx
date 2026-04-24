@@ -16,6 +16,7 @@ import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
 import BottomToolDock from '@/components/BottomToolDock';
 import PinnedQuickToolbar from '@/components/PinnedQuickToolbar';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
@@ -40,11 +41,15 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
   const [showPatterns, setShowPatterns] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [landscapeFullscreen, setLandscapeFullscreen] = useState(false);
+  const { trackFeatureUse } = useGamificationContext();
 
   const toggleFullscreen = () => {
     setFullscreen(prev => {
       const next = !prev;
-      if (next) enterFullscreenStatusBar();
+      if (next) {
+        enterFullscreenStatusBar();
+        trackFeatureUse('fullscreen_uses').catch(() => {});
+      }
       else exitFullscreenStatusBar();
       return next;
     });
@@ -78,6 +83,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         await ScreenOrientation.lock({ orientation: 'landscape' });
         setLandscapeFullscreen(true);
         setFullscreen(true);
+        trackFeatureUse('fullscreen_uses').catch(() => {});
         enterFullscreenStatusBar();
       } else {
         await exitLandscape();

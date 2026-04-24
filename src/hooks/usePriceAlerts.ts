@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { haptics } from '@/lib/haptics';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 
 export interface PriceAlert {
   id: string;
@@ -25,6 +26,7 @@ function saveAlerts(alerts: PriceAlert[]) {
 }
 
 export function usePriceAlerts() {
+  const { trackFeatureUse } = useGamificationContext();
   const [alerts, setAlerts] = useState<PriceAlert[]>(() => loadAlerts());
   const lastChecked = useRef<Record<string, number>>({});
 
@@ -37,8 +39,9 @@ export function usePriceAlerts() {
       createdAt: Date.now(), message,
     };
     setAlerts(prev => [...prev, alert]);
+    trackFeatureUse('price_alert_count').catch(() => {});
     return alert;
-  }, []);
+  }, [trackFeatureUse]);
 
   const removeAlert = useCallback((id: string) => {
     setAlerts(prev => prev.filter(a => a.id !== id));

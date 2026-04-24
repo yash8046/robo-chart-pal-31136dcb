@@ -13,6 +13,7 @@ import { useChartDrawings } from '@/hooks/useChartDrawings';
 import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { usePriceAlerts } from '@/hooks/usePriceAlerts';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
 import BottomToolDock from '@/components/BottomToolDock';
 import PinnedQuickToolbar from '@/components/PinnedQuickToolbar';
@@ -37,7 +38,10 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   const toggleFullscreen = () => {
     setFullscreen(prev => {
       const next = !prev;
-      if (next) enterFullscreenStatusBar();
+      if (next) {
+        enterFullscreenStatusBar();
+        trackFeatureUse('fullscreen_uses').catch(() => {});
+      }
       else exitFullscreenStatusBar();
       return next;
     });
@@ -50,6 +54,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [magnetMode, setMagnetMode] = useState(false);
   const { pinnedTools, togglePin, isPinned } = usePinnedTools();
+  const { trackFeatureUse } = useGamificationContext();
 
   // Build a flat lookup of all tools for pinned rendering
   const allToolsMap = useCallback(() => {
@@ -79,6 +84,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         await ScreenOrientation.lock({ orientation: 'landscape' });
         setLandscapeFullscreen(true);
         setFullscreen(true);
+        trackFeatureUse('fullscreen_uses').catch(() => {});
         enterFullscreenStatusBar();
       } else {
         await exitLandscape();

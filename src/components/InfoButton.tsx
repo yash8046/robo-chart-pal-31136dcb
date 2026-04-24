@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Info, X, AlertTriangle, Target, BookOpen } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { getTermEducation, recordTermTap, shouldShowHint } from '@/lib/tradingEducation';
 import {
   Drawer,
@@ -18,6 +19,8 @@ interface InfoButtonProps {
 export default function InfoButton({ term, size = 12, className = '' }: InfoButtonProps) {
   const [open, setOpen] = useState(false);
   const [showHint, setShowHint] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [hintPos, setHintPos] = useState({ top: 0, left: 0 });
   const education = getTermEducation(term);
 
   useEffect(() => {
@@ -26,6 +29,21 @@ export default function InfoButton({ term, size = 12, className = '' }: InfoButt
       return () => clearTimeout(timer);
     }
   }, [term]);
+
+  useEffect(() => {
+    if (!showHint || !buttonRef.current) return;
+    const update = () => {
+      const rect = buttonRef.current!.getBoundingClientRect();
+      setHintPos({ top: Math.max(8, rect.top - 34), left: rect.left + rect.width / 2 });
+    };
+    update();
+    window.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+    };
+  }, [showHint]);
 
   if (!education) return null;
 
@@ -39,17 +57,19 @@ export default function InfoButton({ term, size = 12, className = '' }: InfoButt
     <>
       <div className={`relative inline-flex ${className}`}>
         <button
+          ref={buttonRef}
           onClick={handleOpen}
           className="p-0.5 rounded-full hover:bg-accent/50 transition-colors text-muted-foreground hover:text-primary"
           title={`Learn about ${education.term}`}
         >
           <Info style={{ width: size, height: size }} />
         </button>
-        {showHint && (
-          <div className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-1 rounded bg-primary text-primary-foreground text-[8px] font-medium shadow-lg z-50 animate-in fade-in-0 slide-in-from-bottom-2">
+        {showHint && createPortal(
+          <div className="fixed -translate-x-1/2 whitespace-nowrap px-2 py-1 rounded bg-primary text-primary-foreground text-[8px] font-medium shadow-lg animate-in fade-in-0 slide-in-from-bottom-2" style={{ top: hintPos.top, left: hintPos.left, zIndex: 2147483647 }}>
             Tap ⓘ to learn
             <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-primary" />
-          </div>
+          </div>,
+          document.body
         )}
       </div>
 

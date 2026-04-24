@@ -7,6 +7,7 @@ import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { showAdAfterAction } from '@/lib/adService';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 
 interface Props {
   symbol: string;
@@ -42,6 +43,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
   const [loading, setLoading] = useState(false);
   const [explanation, setExplanation] = useState<string | null>(null);
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('Explain Chart', 1);
+  const { trackFeatureUse } = useGamificationContext();
 
   // Auto-minimize when drawing
   const effectiveMinimized = minimized || (isDrawing && open && !!explanation);
@@ -63,6 +65,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       setExplanation(data.explanation);
+      trackFeatureUse('explain_chart_uses').catch(() => {});
       // Show ad after chart explanation
       showAdAfterAction(2000).catch(() => {});
     } catch (err: any) {
@@ -148,7 +151,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
             <div
               className="fixed inset-0"
               style={{
-                zIndex: 9998,
+                zIndex: 2147483646,
                 background: 'rgba(0,0,0,0.15)',
                 backdropFilter: 'blur(2px)',
                 animation: 'explain-fade-in 200ms ease-out',
@@ -162,7 +165,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
             <button
               className="fixed flex items-center gap-1.5 px-3 py-2 rounded-full active:scale-95 transition-all"
               style={{
-                zIndex: 9999,
+                zIndex: 2147483647,
                 bottom: 80,
                 left: '50%',
                 transform: 'translateX(-50%)',
@@ -186,7 +189,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
               ref={cardRef}
               className="fixed w-[92vw] flex flex-col"
               style={{
-                zIndex: 9999,
+                zIndex: 2147483647,
                 maxWidth: 380,
                 bottom: 80,
                 left: '50%',

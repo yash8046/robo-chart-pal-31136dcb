@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 
 export interface SipPlan {
   id: string;
@@ -91,6 +92,7 @@ export function useSipHoldings() {
 export function useCreateSip() {
   const { user } = useAuth();
   const qc = useQueryClient();
+  const { trackFeatureUse } = useGamificationContext();
 
   return useMutation({
     mutationFn: async (plan: {
@@ -155,6 +157,7 @@ export function useCreateSip() {
       return { plan: data, execution: execData };
     },
     onSuccess: ({ plan }) => {
+      trackFeatureUse('sip_count').catch(() => {});
       qc.setQueryData<SipPlan[]>(['sip-plans', user?.id], (old) => {
         if (!old) return [plan as SipPlan];
         if (old.some((p) => p.id === plan.id)) return old;
