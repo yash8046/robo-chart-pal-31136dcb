@@ -76,7 +76,18 @@ function Sparkline({ values = [], tone }: { values?: number[]; tone: 'gain' | 'l
 export default function NotificationCenter() {
   const { items, unread, markRead, markAllRead, remove } = useNotifications();
   const [open, setOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<TabId>('all');
+  const [expanded, setExpanded] = useState(false);
   const navigate = useNavigate();
+
+  const filteredItems = useMemo(() => items.filter((n) => activeTab === 'all' || getTab(n) === activeTab), [items, activeTab]);
+  const visibleItems = expanded ? filteredItems : filteredItems.slice(0, 8);
+  const grouped = useMemo(() => visibleItems.reduce<Record<string, NotificationRow[]>>((acc, item) => {
+    const label = groupLabel(item.created_at);
+    acc[label] = [...(acc[label] || []), item];
+    return acc;
+  }, {}), [visibleItems]);
+  const marketSnapshot = items.find((n) => n.data?.snapshot)?.data?.snapshot;
 
   const onClick = (n: NotificationRow) => {
     if (!n.read) markRead(n.id);
@@ -119,8 +130,28 @@ export default function NotificationCenter() {
           )}
         </div>
 
+        <div className="px-3 py-3 border-b border-border/10 space-y-3">
+          {marketSnapshot && (
+            <div className="grid grid-cols-3 gap-2">
+              {Object.entries(marketSnapshot).slice(0, 3).map(([name, value]) => (
+                <div key={name} className="rounded-lg border border-border/15 bg-card/45 px-2 py-2 text-center">
+                  <p className="text-[9px] font-bold text-muted-foreground uppercase">{name}</p>
+                  <p className={`text-[11px] font-black ${Number(value) >= 0 ? 'text-gain' : 'text-loss'}`}>{Number(value) >= 0 ? '▲' : '▼'} {Number(value).toFixed(2)}%</p>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex gap-1 rounded-xl bg-muted/30 p-1">
+            {TABS.map((tab) => (
+              <button key={tab.id} onClick={() => { setActiveTab(tab.id); setExpanded(false); }} className={`flex-1 rounded-lg px-2 py-2 text-[10px] font-bold transition-all ${activeTab === tab.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <ScrollArea className="flex-1">
-          {items.length === 0 ? (
+          {filteredItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
               <div className="w-14 h-14 rounded-full bg-muted/30 flex items-center justify-center mb-3">
                 <Bell className="w-6 h-6 text-muted-foreground/60" />
@@ -131,31 +162,47 @@ export default function NotificationCenter() {
               </p>
             </div>
           ) : (
-            <div className="px-3 py-2 space-y-1.5">
-              {items.map((n) => {
-                const meta = CATEGORY_META[n.category] || CATEGORY_META.announcement;
+            <div className="px-3 py-3 space-y-4">
+              {(['Today', 'Yesterday', 'Earlier'] as const).map((section) => grouped[section]?.length ? (
+                <div key={section} className="space-y-2">
+                  <div className="flex items-center justify-between px-1">
+                    <p className="text-[10px] font-black uppercase tracking-wide text-muted-foreground">{section}</p>
+                    <span className="text-[9px] text-muted-foreground/60">{grouped[section].length}</span>
+                  </div>
+                  {grouped[section].map((n) => {
+                const type = getNotificationType(n);
+                const meta = CATEGORY_META[type] || CATEGORY_META[n.category] || CATEGORY_META.announcement;
                 const Icon = meta.icon;
+                const change = typeof n.data?.change === 'number' ? n.data.change : null;
+                const tone = change === null ? 'info' : change >= 0 ? 'gain' : 'loss';
+                const badge = n.data?.badge || (n.data?.importance && n.data.importance >= 85 ? 'Hot' : meta.label);
                 return (
                   <div
                     key={n.id}
-                    className={`group relative rounded-xl p-3 transition-colors cursor-pointer ${
-                      n.read ? 'bg-card/40 hover:bg-card/60' : 'bg-primary/5 hover:bg-primary/10 border border-primary/15'
+                    className={`group relative overflow-hidden rounded-xl border p-3 transition-all duration-200 cursor-pointer animate-fade-in active:scale-[0.98] hover:scale-[1.01] ${
+                      n.read ? 'bg-card/35 border-border/15 hover:bg-card/55' : `${meta.glow} shadow-[0_10px_30px_-18px_hsl(var(--primary)/0.65)]`
                     }`}
                     onClick={() => onClick(n)}
                   >
+                    {!n.read && <div className="absolute inset-y-0 left-0 w-0.5 bg-primary" />}
                     <div className="flex items-start gap-2.5">
-                      <div className={`shrink-0 w-7 h-7 rounded-lg bg-background/60 flex items-center justify-center ${meta.color}`}>
-                        <Icon className="w-3.5 h-3.5" />
+                      <div className={`shrink-0 w-9 h-9 rounded-xl bg-background/70 flex items-center justify-center ${meta.color}`}>
+                        <Icon className="w-4 h-4" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 mb-0.5">
-                          <span className={`text-[9px] uppercase tracking-wide font-bold ${meta.color}`}>{meta.label}</span>
+                          <span className={`text-[9px] uppercase tracking-wide font-black ${meta.color}`}>{badge}</span>
                           <span className="text-[9px] text-muted-foreground/60">·</span>
                           <span className="text-[9px] text-muted-foreground/60">{timeAgo(n.created_at)}</span>
                           {!n.read && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-primary" />}
                         </div>
-                        <p className="text-[12px] font-semibold text-foreground leading-snug">{n.title}</p>
-                        <p className="text-[11px] text-muted-foreground/80 leading-snug mt-0.5">{n.body}</p>
+                        <p className="text-[13px] font-black text-foreground leading-snug line-clamp-1">{n.title}</p>
+                        <p className="text-[11px] text-muted-foreground/85 leading-snug mt-0.5 line-clamp-1">{n.body}</p>
+                        <p className="mt-1.5 text-[10px] font-bold text-primary">{n.data?.cta || 'Tap to view full analysis'}</p>
+                      </div>
+                      <div className="shrink-0 flex flex-col items-end gap-1">
+                        {change !== null ? <span className={`text-[11px] font-black ${change >= 0 ? 'text-gain' : 'text-loss'}`}>{change >= 0 ? '+' : ''}{change.toFixed(1)}%</span> : <Sparkles className="w-3.5 h-3.5 text-primary" />}
+                        <Sparkline values={n.data?.sparkline} tone={tone} />
                       </div>
                       <button
                         onClick={(e) => { e.stopPropagation(); remove(n.id); }}
@@ -168,6 +215,13 @@ export default function NotificationCenter() {
                   </div>
                 );
               })}
+                </div>
+              ) : null)}
+              {filteredItems.length > 8 && (
+                <button onClick={() => setExpanded((v) => !v)} className="w-full rounded-xl border border-border/15 bg-card/40 py-3 text-[11px] font-bold text-primary hover:bg-card/60 transition-colors">
+                  {expanded ? 'Show Less' : `View More (${filteredItems.length - 8})`}
+                </button>
+              )}
             </div>
           )}
         </ScrollArea>
