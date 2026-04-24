@@ -2,6 +2,14 @@ import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
+const NOTIFICATION_RETENTION_DAYS = 7;
+
+function getNotificationRetentionCutoff() {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - NOTIFICATION_RETENTION_DAYS);
+  return cutoff.toISOString();
+}
+
 export type NotificationRow = {
   id: string;
   category: 'market_insight' | 'education' | 'price_alert' | 'sip' | 'announcement';
@@ -27,6 +35,7 @@ export function useNotifications() {
       .from('notifications')
       .select('*')
       .eq('user_id', user.id)
+      .gte('created_at', getNotificationRetentionCutoff())
       .order('created_at', { ascending: false })
       .limit(50);
     setItems((data || []) as NotificationRow[]);
