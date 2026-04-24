@@ -537,11 +537,14 @@ export type Database = {
         Row: {
           action: string
           executed_at: string
+          execution_key: string | null
           id: string
+          metadata: Json
           price: number
           quantity: number
           reason: string | null
           sip_id: string
+          status: string
           symbol: string
           total: number
           user_id: string
@@ -549,11 +552,14 @@ export type Database = {
         Insert: {
           action?: string
           executed_at?: string
+          execution_key?: string | null
           id?: string
+          metadata?: Json
           price: number
           quantity?: number
           reason?: string | null
           sip_id: string
+          status?: string
           symbol: string
           total?: number
           user_id: string
@@ -561,11 +567,14 @@ export type Database = {
         Update: {
           action?: string
           executed_at?: string
+          execution_key?: string | null
           id?: string
+          metadata?: Json
           price?: number
           quantity?: number
           reason?: string | null
           sip_id?: string
+          status?: string
           symbol?: string
           total?: number
           user_id?: string
@@ -842,6 +851,22 @@ export type Database = {
       enqueue_email: {
         Args: { payload: Json; queue_name: string }
         Returns: number
+      }
+      execute_sip_allocation: {
+        Args: {
+          _amount: number
+          _asset_type: string
+          _execution_key: string
+          _market: string
+          _next_run_at: string
+          _plan_id: string
+          _price: number
+          _quantity: number
+          _reason?: string
+          _symbol: string
+          _user_id: string
+        }
+        Returns: Json
       }
       move_to_dlq: {
         Args: {
