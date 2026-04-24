@@ -1,11 +1,12 @@
 import { useState, useEffect, useMemo } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, Crown, ChevronRight, Sparkles, Zap, Star, Play, ShoppingCart, Gift, Clock, Loader2, Check, Lock, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Crown, Sparkles, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, Lock, AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
-import { useSubscription, PLAN_LIMITS, type PlanType } from '@/hooks/useSubscription';
+import { useSubscription, PLAN_LIMITS, PLAY_PRODUCT_IDS, type PlanType } from '@/hooks/useSubscription';
 import { showRewardedAd } from '@/lib/adService';
+import { consumePurchase, purchaseInApp, purchaseSubscription } from '@/lib/billingService';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -36,7 +37,7 @@ const PLAN_CARDS: {
     icon: Star,
     tag: 'Best Value',
     tone: 'trader',
-    features: ['100 Monthly Credits', 'Daily Credits Included', 'Detailed AI Reports', 'Priority Analysis', 'All Starter benefits'],
+    features: ['100 Monthly Credits', 'Daily Credits Included', 'Detailed AI Reports', 'Priority Analysis', 'Unlimited SIP', 'All Starter benefits'],
   },
   {
     id: 'pro',
@@ -44,8 +45,14 @@ const PLAN_CARDS: {
     price: '₹499',
     icon: Crown,
     tone: 'pro',
-    features: ['250 Monthly Credits', '5 Daily Credits', 'All Trader Features', 'Ad-Free Experience', 'Priority Access'],
+    features: ['250 Monthly Credits', '5 Daily Credits', 'All benefits of Trader plan', 'Ad-Free Experience', 'Priority Access'],
   },
+];
+
+const CREDIT_PACKS = [
+  { credits: 25, price: '₹49', productId: PLAY_PRODUCT_IDS.topups.credits_25 },
+  { credits: 60, price: '₹99', best: true, productId: PLAY_PRODUCT_IDS.topups.credits_60 },
+  { credits: 150, price: '₹199', productId: PLAY_PRODUCT_IDS.topups.credits_150 },
 ];
 
 const segmentStyles = {
@@ -86,6 +93,7 @@ export default function CreditsPage() {
   const [adLoading, setAdLoading] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
+  const [billingLoading, setBillingLoading] = useState<string | null>(null);
 
   const streakDay = useMemo(() => new Date().getDay(), []);
   const displayStreak = Math.min(7, Math.max(1, streakDay + (canClaimDaily ? 0 : 1)));
@@ -149,6 +157,43 @@ export default function CreditsPage() {
       toast.error('Something went wrong. Try again.');
     } finally {
       setAdLoading(false);
+    }
+  };
+
+  const handleUpgrade = async (planId: PlanType) => {
+    if (planId === 'starter' || planId === plan || billingLoading) return;
+    const productId = PLAY_PRODUCT_IDS.subscriptions[planId as keyof typeof PLAY_PRODUCT_IDS.subscriptions];
+    if (!productId) return;
+    setBillingLoading(productId);
+    try {
+      const result = await purchaseSubscription(productId);
+      if (result) toast.success('Purchase started. Your plan will update after Google Play confirms it.');
+    } catch {
+      toast.error('Could not start Google Play billing. Please try again.');
+    } finally {
+      setBillingLoading(null);
+    }
+  };
+
+  const handleTopUp = async (pack: (typeof CREDIT_PACKS)[number]) => {
+    if (billingLoading) return;
+    setBillingLoading(pack.productId);
+    try {
+      const result = await purchaseInApp(pack.productId);
+      if (!result) return;
+
+      const consumed = await consumePurchase(result.purchaseToken);
+      if (consumed) {
+        toast.success(`${pack.credits} credits purchased!`);
+        fetchCredits();
+        refetch();
+      } else {
+        toast.success('Purchase confirmed. Credits will refresh shortly.');
+      }
+    } catch {
+      toast.error('Could not complete top-up. Please try again.');
+    } finally {
+      setBillingLoading(null);
     }
   };
 
@@ -348,9 +393,6 @@ export default function CreditsPage() {
                   <h2 className="text-sm font-bold text-foreground">Subscription Plans</h2>
                   <p className="text-[10px] text-muted-foreground">Three plans, no sideways scrolling.</p>
                 </div>
-                <Link to="/pricing" className="flex items-center gap-0.5 text-[10px] font-bold text-primary">
-                  Compare <ChevronRight className="h-3 w-3" />
-                </Link>
               </div>
 
               <div className="grid min-w-0 grid-cols-3 gap-2 overflow-visible">
@@ -405,6 +447,7 @@ export default function CreditsPage() {
                       </div>
 
                       <button
+                        onClick={() => handleUpgrade(p.id)}
                         disabled={isCurrent}
                         className={cn(
                           'mt-3 min-h-9 w-full rounded-2xl text-[9px] font-extrabold transition-all active:scale-95 disabled:opacity-70',
@@ -412,7 +455,7 @@ export default function CreditsPage() {
                         )}
                         style={!isPopular ? { background: 'hsl(var(--background) / 0.45)', borderColor: 'hsl(var(--border) / 0.55)' } : undefined}
                       >
-                        {isCurrent ? 'Current' : 'Upgrade'}
+                        {billingLoading === PLAY_PRODUCT_IDS.subscriptions[p.id as keyof typeof PLAY_PRODUCT_IDS.subscriptions] ? 'Opening…' : isCurrent ? 'Current' : 'Upgrade'}
                       </button>
                     </article>
                   );
@@ -441,13 +484,11 @@ export default function CreditsPage() {
                 Credit Packs
               </div>
               <div className="grid grid-cols-3 gap-2">
-                {[
-                  { credits: 25, price: '₹49' },
-                  { credits: 60, price: '₹99', best: true },
-                  { credits: 150, price: '₹199' },
-                ].map((pack) => (
+                {CREDIT_PACKS.map((pack) => (
                   <button
                     key={pack.credits}
+                    onClick={() => handleTopUp(pack)}
+                    disabled={billingLoading === pack.productId}
                     className="relative min-h-24 min-w-0 rounded-3xl border p-2 text-center transition-all active:scale-95"
                     style={{
                       background: pack.best ? 'linear-gradient(160deg, hsl(var(--primary) / 0.13), hsl(var(--gain) / 0.08))' : 'hsl(var(--background) / 0.38)',
@@ -455,7 +496,9 @@ export default function CreditsPage() {
                     }}
                   >
                     {pack.best && <span className="mb-1 block text-[7px] font-black uppercase text-primary">Best</span>}
-                    <span className="block font-mono text-xl font-black text-foreground">{pack.credits}</span>
+                    <span className="block font-mono text-xl font-black text-foreground">
+                      {billingLoading === pack.productId ? <Loader2 className="mx-auto h-5 w-5 animate-spin" /> : pack.credits}
+                    </span>
                     <span className="block text-[8px] text-muted-foreground">credits</span>
                     <span className="mt-1 block text-xs font-extrabold text-primary">{pack.price}</span>
                   </button>
