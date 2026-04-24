@@ -1,5 +1,5 @@
 // On-demand premium logo seeder.
-// Pipeline: Firecrawl branding (best) -> Wikipedia REST -> Clearbit 512 -> fail
+// Pipeline: Firecrawl branding (best) -> Wikipedia REST -> fail
 // Raster results are AI-upscaled to crisp 512x512 PNGs via Lovable AI (Gemini image)
 // before being uploaded to the public 'stock-logos' bucket as {SYMBOL}.png|svg
 import { createClient } from 'jsr:@supabase/supabase-js@2';
@@ -86,7 +86,7 @@ async function aiUpscale(blob: Blob): Promise<Blob | null> {
 
 interface SeedResult {
   success: boolean;
-  source?: 'firecrawl' | 'wikipedia' | 'clearbit';
+  source?: 'firecrawl' | 'wikipedia';
   url?: string;
   ext?: string;
   upscaled?: boolean;
@@ -172,11 +172,6 @@ async function tryWikipedia(companyName: string): Promise<string | null> {
   }
 }
 
-// 3. Clearbit at high res
-function clearbitUrl(domain: string): string {
-  return `https://logo.clearbit.com/${domain}?size=512`;
-}
-
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -206,10 +201,6 @@ Deno.serve(async (req) => {
       const wiki = await tryWikipedia(name);
       if (wiki) candidates.push({ source: 'wikipedia', url: wiki });
     }
-    if (domain) {
-      candidates.push({ source: 'clearbit', url: clearbitUrl(domain) });
-    }
-
     // Try each candidate, upload first one that yields a valid blob
     for (const c of candidates) {
       const fetched = await fetchAsBlob(c.url);
