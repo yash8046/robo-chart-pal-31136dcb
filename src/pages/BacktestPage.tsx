@@ -566,6 +566,8 @@ export default function BacktestPage() {
   const saveStrategy = () => {
     const updated = [...savedStrategies.filter(s => s.name !== strategy.name), { ...strategy }];
     setSavedStrategies(updated); localStorage.setItem('saved_strategies', JSON.stringify(updated));
+    awardXP('SAVE_STRATEGY').catch(() => {});
+    unlockAchievement('used_strategy').catch(() => {});
   };
   const deleteStrategy = (name: string) => {
     const updated = savedStrategies.filter(s => s.name !== name);
@@ -617,6 +619,7 @@ export default function BacktestPage() {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
       }
+      unlockAchievement('used_export').catch(() => {});
     } catch (err: any) {
       const { toast } = await import('sonner');
       toast.error('CSV export failed', { description: err?.message || 'Unknown error' });
