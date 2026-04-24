@@ -106,7 +106,7 @@ const Index = () => {
   }, [searchFocused]);
 
   const handleRefresh = useCallback(async () => {
-    const refreshExplore = (ExploreStocks as any).__refresh;
+    const refreshExplore = (ExploreStocks as typeof ExploreStocks & { __refresh?: () => Promise<void> }).__refresh;
     await Promise.all([refreshExplore?.(), loadUserWatchlist()]);
   }, [loadUserWatchlist]);
 
