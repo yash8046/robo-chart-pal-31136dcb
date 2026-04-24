@@ -1,4 +1,4 @@
-// Generates market insights for multiple daily phases and broadcasts via send-push.
+// Generates diversified market notifications for multiple daily phases and broadcasts via send-push.
 // Phases: pre_market (8:45 AM IST), midday (12:30 PM IST), close (8:00 PM IST)
 //
 // Body: { phase?: 'pre_market'|'midday'|'close' } — auto-detects from IST hour if not provided.
@@ -27,23 +27,38 @@ const NSE_NAMES: Record<string, string> = {
 
 type Phase = 'pre_market' | 'midday' | 'close';
 
-const PHASE_CONFIG: Record<Phase, { label: string; emoji: string; prompt: string }> = {
+type NotificationKind = 'summary' | 'gainers' | 'losers' | 'trending' | 'insight';
+
+const PHASE_CONFIG: Record<Phase, { label: string; emoji: string; prompt: string; mix: NotificationKind[] }> = {
   pre_market: {
     label: 'Pre-Market',
     emoji: '🌅',
     prompt: 'Pre-market outlook: mention key levels, gap expectations, and what to watch at open.',
+    mix: ['summary', 'trending', 'insight'],
   },
   midday: {
     label: 'Midday Check',
     emoji: '☀️',
     prompt: 'Midday update: trend continuation or reversal? Key support/resistance levels hit.',
+    mix: ['gainers', 'losers', 'insight'],
   },
   close: {
     label: 'Closing Bell',
     emoji: '📊',
     prompt: 'End-of-day summary: key moves, trend of the day, and next-day bias.',
+    mix: ['summary', 'gainers', 'losers'],
   },
 };
+
+function sparkline(seed: number, up = true) {
+  return Array.from({ length: 7 }, (_, i) => Math.round((seed + i * (up ? 1.3 : -0.9) + Math.sin(i + seed) * 1.8) * 10) / 10);
+}
+
+function selectKind(phase: Phase): NotificationKind {
+  const mix = PHASE_CONFIG[phase].mix;
+  const day = Math.floor((Date.now() + 330 * 60_000) / 86_400_000);
+  return mix[day % mix.length];
+}
 
 async function fetchMovers() {
   const symbols = NSE_POOL.map((s) => `${s}.NS`).join(',');
@@ -86,7 +101,7 @@ async function fetchMovers() {
   return { gainers: results.slice(0, 3), losers: results.slice(-3).reverse(), niftyChange };
 }
 
-async function aiSummary(phase: Phase, movers: any): Promise<{ title: string; body: string }> {
+async function aiSummary(phase: Phase, movers: any, kind: NotificationKind): Promise<{ title: string; body: string; change: number | null; badge: string; importance: number; symbols: string[]; dedupe_key: string; sparkline: number[] }> {
   const apiKey = Deno.env.get('LOVABLE_API_KEY');
   const cfg = PHASE_CONFIG[phase];
   const niftyTxt = movers.niftyChange !== null
@@ -95,18 +110,42 @@ async function aiSummary(phase: Phase, movers: any): Promise<{ title: string; bo
   const topGain = movers.gainers[0];
   const topLose = movers.losers[0];
 
+  const primary = kind === 'losers' ? topLose : topGain;
+  const change = kind === 'summary' ? movers.niftyChange : primary?.change ?? movers.niftyChange;
+  const symbols = [topGain?.symbol, topLose?.symbol].filter(Boolean);
   const fallback = {
-    title: `${cfg.emoji} ${cfg.label}: ${niftyTxt}`,
+    title: kind === 'gainers' && movers.gainers.length
+      ? `🚀 Top Movers Today`
+      : kind === 'losers' && movers.losers.length
+        ? `⚠️ Pressure List`
+        : kind === 'trending'
+          ? `🔥 Trending Stocks`
+          : kind === 'insight'
+            ? `💡 Quick Insight`
+            : `${cfg.emoji} Market Summary`,
     body: topGain && topLose
-      ? `${topGain.name} ${topGain.change >= 0 ? '+' : ''}${topGain.change.toFixed(1)}%, ${topLose.name} ${topLose.change.toFixed(1)}%`
-      : 'Markets active — open the app to see top movers.',
+      ? kind === 'gainers'
+        ? movers.gainers.map((g: any) => `${g.name} +${g.change.toFixed(1)}%`).join(', ')
+        : kind === 'losers'
+          ? movers.losers.map((l: any) => `${l.name} ${l.change.toFixed(1)}%`).join(', ')
+          : kind === 'insight'
+            ? `${topGain.name} showing strength while ${topLose.name} stays weak`
+            : `${niftyTxt} · ${topGain.name} leads, ${topLose.name} lags`
+      : 'Markets active — tap for full analysis.',
+    change: typeof change === 'number' ? change : null,
+    badge: kind === 'gainers' || kind === 'trending' ? 'Hot' : kind === 'losers' ? 'Breaking' : kind === 'insight' ? 'Insight' : 'Summary',
+    importance: Math.min(99, Math.max(55, Math.round(Math.abs(change ?? 0) * 16 + (kind === 'insight' ? 12 : 0) + 60))),
+    symbols,
+    dedupe_key: `${phase}:${kind}:${primary?.symbol || 'index'}`,
+    sparkline: sparkline(Math.abs(change ?? 1) + 3, (change ?? 0) >= 0),
   };
 
   if (!apiKey) return fallback;
 
   try {
-    const prompt = `You are a non-advisory market commentator for Indian stocks. Write a single push notification.
+    const prompt = `You are a non-advisory market commentator for Indian stocks. Write a single high-retention push notification.
 Phase: ${cfg.label}
+Notification type: ${kind}
 Context: ${cfg.prompt}
 ${niftyTxt}
 Top gainers: ${movers.gainers.map((g: any) => `${g.name} ${g.change >= 0 ? '+' : ''}${g.change.toFixed(1)}%`).join(', ')}
@@ -114,7 +153,8 @@ Top losers: ${movers.losers.map((l: any) => `${l.name} ${l.change.toFixed(1)}%`)
 
 Return STRICT JSON: {"title":"...","body":"..."}
 - title: max 50 chars, start with one emoji (${cfg.emoji} 📈 🔔), include NIFTY %.
-- body: max 90 chars, mention 1-2 stocks with %. Observational tone, no advice, no buy/sell/target words.`;
+- body: max 95 chars, mention 1-3 stocks with %. Observational tone, no advice, no buy/sell/target words.
+- Avoid repetitive index-only text unless NIFTY move is high impact.`;
 
     const r = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
@@ -130,7 +170,7 @@ Return STRICT JSON: {"title":"...","body":"..."}
     const txt = j.choices?.[0]?.message?.content;
     if (!txt) return fallback;
     const parsed = JSON.parse(txt);
-    if (parsed.title && parsed.body) return { title: String(parsed.title).slice(0, 60), body: String(parsed.body).slice(0, 110) };
+    if (parsed.title && parsed.body) return { ...fallback, title: String(parsed.title).slice(0, 60), body: String(parsed.body).slice(0, 110) };
     return fallback;
   } catch (e) {
     console.warn('[notify-market-insight] AI failed', e);
@@ -162,7 +202,9 @@ Deno.serve(async (req) => {
     console.log(`[notify-market-insight] phase=${phase} ts=${new Date().toISOString()}`);
 
     const movers = await fetchMovers();
-    const { title, body } = await aiSummary(phase, movers);
+    const kind = selectKind(phase);
+    const insight = await aiSummary(phase, movers, kind);
+    const { title, body } = insight;
 
     const r = await fetch(`${SUPABASE_URL}/functions/v1/send-push`, {
       method: 'POST',
@@ -173,7 +215,20 @@ Deno.serve(async (req) => {
         category: 'market_insight',
         phase,
         ignore_daily_cap: true,
-        data: { phase, url: '/' },
+        dedupe_window_minutes: 360,
+        data: {
+          phase,
+          type: kind,
+          url: '/',
+          badge: insight.badge,
+          importance: insight.importance,
+          change: insight.change,
+          symbols: insight.symbols,
+          sparkline: insight.sparkline,
+          dedupe_key: insight.dedupe_key,
+          cta: 'Tap to view full analysis',
+          snapshot: { NIFTY: movers.niftyChange, SENSEX: null, BANKNIFTY: null },
+        },
       }),
     });
     const result = await r.json();
