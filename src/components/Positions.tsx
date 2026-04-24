@@ -35,8 +35,10 @@ export default function Positions() {
       ) : (
         <div className="space-y-2">
           {positions.map(pos => {
-            const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
+            const multiplier = pos.instrumentType === 'option' ? (pos.lotSize || pos.option?.lotSize || 1) : 1;
+            const pnl = (pos.currentPrice - pos.entryPrice) * multiplier * pos.quantity;
             const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
+            const isOption = pos.instrumentType === 'option';
             return (
               <div key={pos.id} className="glass-surface rounded-2xl p-4 card-interactive active:bg-card/50">
                 {/* Top: Symbol + P&L */}
@@ -44,8 +46,11 @@ export default function Positions() {
                   <div>
                     <p className="font-mono text-[14px] font-bold text-foreground/90">{pos.symbol}</p>
                     <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">
-                      {pos.quantity} shares
+                      {isOption ? `${pos.quantity} lots · Lot ${multiplier}` : `${pos.quantity} shares`}
                     </p>
+                    {isOption && pos.option && (
+                      <p className="text-[9px] text-primary/55 mt-0.5 font-mono">{pos.option.expiry} · {pos.option.type}</p>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="text-right">
