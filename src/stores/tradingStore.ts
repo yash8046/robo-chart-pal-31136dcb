@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { supabase } from '@/integrations/supabase/client';
+import { OptionContract, settleOptionValue } from '@/lib/fno';
 
 export interface Position {
   id: string;
@@ -10,6 +11,9 @@ export interface Position {
   quantity: number;
   currentPrice: number;
   timestamp: number;
+  instrumentType?: 'stock' | 'option';
+  lotSize?: number;
+  option?: OptionContract;
 }
 
 export interface Trade {
@@ -21,6 +25,8 @@ export interface Trade {
   total: number;
   timestamp: number;
   pnl?: number;
+  instrumentType?: 'stock' | 'option';
+  lotSize?: number;
 }
 
 export interface WatchlistItem {
@@ -47,10 +53,16 @@ interface TradingState {
   watchlistLoaded: boolean;
   currentChartPrice: number;
   marketRegion: 'IN' | 'US';
+  assetMode: 'stocks' | 'fno';
+  selectedOption: OptionContract | null;
   setSelectedSymbol: (symbol: string) => void;
   setSelectedTimeframe: (tf: string) => void;
   setMarketRegion: (region: 'IN' | 'US') => void;
+  setAssetMode: (mode: 'stocks' | 'fno') => void;
+  setSelectedOption: (contract: OptionContract | null) => void;
   executeTrade: (symbol: string, side: 'buy' | 'sell', price: number, quantity: number) => void;
+  executeOptionTrade: (contract: OptionContract, side: 'buy' | 'sell', premium: number, lots: number) => void;
+  updateOptionPremiums: (spot: number, contracts?: OptionContract[]) => void;
   closePosition: (positionId: string) => void;
   updatePrice: (symbol: string, price: number, prevClose: number) => void;
   loadWatchlistFromDB: () => Promise<void>;
