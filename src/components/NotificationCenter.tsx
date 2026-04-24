@@ -37,6 +37,42 @@ function timeAgo(iso: string) {
   return `${Math.floor(hr / 24)}d ago`;
 }
 
+function getNotificationType(n: NotificationRow) {
+  return n.data?.type || n.category;
+}
+
+function getTab(n: NotificationRow): TabId {
+  const type = getNotificationType(n);
+  if (n.category === 'education') return 'learn';
+  if (type === 'insight' || n.data?.badge === 'Insight') return 'insights';
+  if (['market_insight', 'gainers', 'losers', 'trending', 'summary', 'price_alert'].includes(type)) return 'market';
+  return 'all';
+}
+
+function groupLabel(iso: string) {
+  const d = new Date(iso);
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startYesterday = startToday - 86_400_000;
+  const t = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  if (t >= startToday) return 'Today';
+  if (t >= startYesterday) return 'Yesterday';
+  return 'Earlier';
+}
+
+function Sparkline({ values = [], tone }: { values?: number[]; tone: 'gain' | 'loss' | 'info' }) {
+  const points = values.length >= 2 ? values : [2, 4, 3, 6, 5, 8];
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const path = points.map((v, i) => {
+    const x = (i / Math.max(points.length - 1, 1)) * 54;
+    const y = 22 - ((v - min) / Math.max(max - min, 1)) * 18;
+    return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
+  }).join(' ');
+  const stroke = tone === 'gain' ? 'hsl(var(--gain))' : tone === 'loss' ? 'hsl(var(--loss))' : 'hsl(var(--primary))';
+  return <svg viewBox="0 0 54 24" className="h-6 w-14" aria-hidden="true"><path d={path} fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" /></svg>;
+}
+
 export default function NotificationCenter() {
   const { items, unread, markRead, markAllRead, remove } = useNotifications();
   const [open, setOpen] = useState(false);
