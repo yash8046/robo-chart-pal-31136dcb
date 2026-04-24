@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { MousePointer, X } from 'lucide-react';
 import { categories, type DrawingMode } from '@/components/ChartDrawingTools';
 
