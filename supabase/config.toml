@@ -11,6 +11,8 @@ project_id = "wfqgedgfwyfnqporblww"
     verify_jwt = false
   [functions.manage-credits]
     verify_jwt = false
+  [functions.verify-google-play-purchase]
+    verify_jwt = false
   [functions.send-push]
     verify_jwt = false
   [functions.notify-market-insight]
