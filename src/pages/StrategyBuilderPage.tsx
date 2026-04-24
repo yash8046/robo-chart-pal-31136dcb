@@ -269,6 +269,7 @@ export default function StrategyBuilderPage() {
       setResult(stratResult);
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
+      showAdAfterAction(2000).catch(() => {});
       if (isMobile) setSidebarOpen(false);
     } catch (e: any) { setError(e.message || 'Backtest failed'); }
     finally { setRunning(false); }
