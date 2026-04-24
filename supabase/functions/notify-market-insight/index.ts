@@ -1,4 +1,4 @@
-// Generates market insights for multiple daily phases and broadcasts via send-push.
+// Generates diversified market notifications for multiple daily phases and broadcasts via send-push.
 // Phases: pre_market (8:45 AM IST), midday (12:30 PM IST), close (8:00 PM IST)
 //
 // Body: { phase?: 'pre_market'|'midday'|'close' } — auto-detects from IST hour if not provided.
@@ -27,23 +27,38 @@ const NSE_NAMES: Record<string, string> = {
 
 type Phase = 'pre_market' | 'midday' | 'close';
 
-const PHASE_CONFIG: Record<Phase, { label: string; emoji: string; prompt: string }> = {
+type NotificationKind = 'summary' | 'gainers' | 'losers' | 'trending' | 'insight';
+
+const PHASE_CONFIG: Record<Phase, { label: string; emoji: string; prompt: string; mix: NotificationKind[] }> = {
   pre_market: {
     label: 'Pre-Market',
     emoji: '🌅',
     prompt: 'Pre-market outlook: mention key levels, gap expectations, and what to watch at open.',
+    mix: ['summary', 'trending', 'insight'],
   },
   midday: {
     label: 'Midday Check',
     emoji: '☀️',
     prompt: 'Midday update: trend continuation or reversal? Key support/resistance levels hit.',
+    mix: ['gainers', 'losers', 'insight'],
   },
   close: {
     label: 'Closing Bell',
     emoji: '📊',
     prompt: 'End-of-day summary: key moves, trend of the day, and next-day bias.',
+    mix: ['summary', 'gainers', 'losers'],
   },
 };
+
+function sparkline(seed: number, up = true) {
+  return Array.from({ length: 7 }, (_, i) => Math.round((seed + i * (up ? 1.3 : -0.9) + Math.sin(i + seed) * 1.8) * 10) / 10);
+}
+
+function selectKind(phase: Phase): NotificationKind {
+  const mix = PHASE_CONFIG[phase].mix;
+  const day = Math.floor((Date.now() + 330 * 60_000) / 86_400_000);
+  return mix[day % mix.length];
+}
 
 async function fetchMovers() {
   const symbols = NSE_POOL.map((s) => `${s}.NS`).join(',');
