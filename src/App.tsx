@@ -94,6 +94,11 @@ function StatusBarGuard() {
   const loadCryptoDB = useCryptoStore((state) => state.loadFromDB);
 
   useEffect(() => {
+    loadStockDB();
+    loadCryptoDB();
+  }, [loadCryptoDB, loadStockDB]);
+
+  useEffect(() => {
     const channel = supabase
       .channel('global-paper-trades-sync')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'paper_trades' }, (payload) => {
