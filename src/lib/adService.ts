@@ -20,7 +20,7 @@ let rewardedAdLoaded = false;
 let isAnyAdShowing = false;
 let lastFullscreenAdEndedAt = 0;
 
-const USE_TEST_ADS = true;
+const USE_TEST_ADS = false;
 const STARTUP_DELAY_MS = 5500;
 const RESUME_SUPPRESSION_MS = 3000;
 

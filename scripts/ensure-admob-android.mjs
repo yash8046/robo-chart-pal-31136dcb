@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const TEST_ADMOB_APP_ID = 'ca-app-pub-3940256099942544~3347511713';
+const PRODUCTION_ADMOB_APP_ID = 'ca-app-pub-8367984144739081~1142050331';
 
 const manifestPath = path.resolve('android/app/src/main/AndroidManifest.xml');
 const stringsPath = path.resolve('android/app/src/main/res/values/strings.xml');
@@ -40,12 +40,12 @@ function ensureStringsXml() {
   if (stringsXml.includes('name="admob_app_id"')) {
     stringsXml = stringsXml.replace(
       /<string name="admob_app_id">[\s\S]*?<\/string>/,
-      `<string name="admob_app_id">${TEST_ADMOB_APP_ID}</string>`
+      `<string name="admob_app_id">${PRODUCTION_ADMOB_APP_ID}</string>`
     );
   } else {
     stringsXml = stringsXml.replace(
       /<resources>/,
-      `<resources>\n    <string name="admob_app_id">${TEST_ADMOB_APP_ID}</string>`
+      `<resources>\n    <string name="admob_app_id">${PRODUCTION_ADMOB_APP_ID}</string>`
     );
   }
 
@@ -57,6 +57,5 @@ const manifestUpdated = ensureAndroidManifest();
 const stringsUpdated = ensureStringsXml();
 
 if (manifestUpdated && stringsUpdated) {
-  console.log('[AdMob Android Patch] Added required AdMob test app ID for Android startup.');
-  console.log('[AdMob Android Patch] Replace admob_app_id with your real AdMob app ID before Play Store release.');
+  console.log('[AdMob Android Patch] Verified required production AdMob app ID for Android startup.');
 }
