@@ -310,7 +310,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
         } else if (result.getResponseCode() == BillingClient.BillingResponseCode.USER_CANCELED) {
             pendingPurchaseCall.reject("User cancelled");
         } else {
-            pendingPurchaseCall.reject("Purchase failed: " + result.getResponseCode());
+            pendingPurchaseCall.reject("Purchase failed: " + result.getResponseCode() + " " + result.getDebugMessage());
         }
 
         pendingPurchaseCall = null;
