@@ -321,30 +321,37 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
 
     @Override
     public void onPurchasesUpdated(@NonNull BillingResult result, @Nullable List<Purchase> purchases) {
+        logBillingResult("Purchases updated", result);
         if (pendingPurchaseCall == null) return;
 
         if (result.getResponseCode() == BillingClient.BillingResponseCode.OK && purchases != null) {
             try {
                 Purchase p = purchases.get(0);
+                if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) {
+                    pendingPurchaseCall.reject("Purchase is pending. Credits will be added after Google Play confirms payment.");
+                    pendingPurchaseCall = null;
+                    return;
+                }
+
+                if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED) {
+                    pendingPurchaseCall.reject("Purchase not completed. State: " + p.getPurchaseState());
+                    pendingPurchaseCall = null;
+                    return;
+                }
 
                 // Auto-acknowledge subscriptions only. Consumable credit packs are consumed after backend verification.
                 String purchasedProductId = p.getProducts().isEmpty() ? "" : p.getProducts().get(0);
                 boolean isSubscription = purchasedProductId.startsWith("algo_");
-                if (isSubscription && !p.isAcknowledged() && p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+                if (isSubscription && !p.isAcknowledged()) {
                     AcknowledgePurchaseParams ackParams = AcknowledgePurchaseParams.newBuilder()
                             .setPurchaseToken(p.getPurchaseToken())
                             .build();
                     billingClient.acknowledgePurchase(ackParams, ack -> {
-                        Log.d(TAG, "Purchase acknowledged: " + ack.getResponseCode());
+                        logBillingResult("Purchase acknowledged", ack);
                     });
                 }
 
-                JSObject ret = new JSObject();
-                ret.put("productId", p.getProducts().get(0));
-                ret.put("purchaseToken", p.getPurchaseToken());
-                ret.put("orderId", p.getOrderId());
-                ret.put("state", p.getPurchaseState());
-                pendingPurchaseCall.resolve(ret);
+                pendingPurchaseCall.resolve(purchaseToJson(p));
             } catch (Exception e) {
                 pendingPurchaseCall.reject("Purchase parse error", e);
             }
