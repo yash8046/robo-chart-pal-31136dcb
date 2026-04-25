@@ -205,12 +205,12 @@ export default function CreditsPage() {
 
       await verifyGooglePlayPurchase(result, 'inapp');
       const consumed = await consumePurchase(result.purchaseToken);
+      await fetchCredits();
+      await refetch();
       if (consumed) {
         toast.success(`${pack.credits} credits purchased!`);
-        fetchCredits();
-        refetch();
       } else {
-        toast.success('Credits added. Purchase consumption will retry from Google Play.');
+        toast.warning('Credits added, but Google Play consumption failed. Tap this pack again to recover before repurchasing.');
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not complete top-up.');
