@@ -126,7 +126,13 @@ Deno.serve(async (req) => {
       }
     } else {
       verified = await verifyProduct(accessToken, productId, purchaseToken);
-      if (verified?.purchaseState !== 0) {
+      const rawPurchaseState = verified?.purchaseState;
+      const purchaseState = typeof rawPurchaseState === "number"
+        ? rawPurchaseState
+        : rawPurchaseState === "PURCHASED"
+          ? 0
+          : Number(rawPurchaseState ?? 1);
+      if (purchaseState !== 0) {
         return new Response(JSON.stringify({ error: "Top-up purchase is not completed", state: verified?.purchaseState }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
     }
@@ -139,7 +145,7 @@ Deno.serve(async (req) => {
       order_id: orderId ?? verified?.orderId ?? null,
       purchase_state: state,
       acknowledged: Boolean(verified?.acknowledgementState === 1 || verified?.acknowledgementState === "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED"),
-      consumed: false,
+      consumed: productType === "inapp" ? Boolean(verified?.consumptionState === 1) : false,
       verified_at: new Date().toISOString(),
       expires_at: expiresAt,
       raw_response: verified,
