@@ -21,17 +21,31 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
     private BillingClient billingClient;
     private PluginCall pendingPurchaseCall;
 
+    private void logBillingResult(String action, BillingResult result) {
+        Log.d(TAG, action + " response=" + result.getResponseCode() + " message=" + result.getDebugMessage());
+    }
+
+    private JSObject purchaseToJson(Purchase purchase) throws Exception {
+        JSObject ret = new JSObject();
+        ret.put("productId", purchase.getProducts().isEmpty() ? "" : purchase.getProducts().get(0));
+        ret.put("purchaseToken", purchase.getPurchaseToken());
+        ret.put("orderId", purchase.getOrderId());
+        ret.put("state", purchase.getPurchaseState());
+        ret.put("isAcknowledged", purchase.isAcknowledged());
+        return ret;
+    }
+
     @Override
     public void load() {
         billingClient = BillingClient.newBuilder(getContext())
                 .setListener(this)
-                .enablePendingPurchases()
+                .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
                 .build();
 
         billingClient.startConnection(new BillingClientStateListener() {
             @Override
             public void onBillingSetupFinished(@NonNull BillingResult result) {
-                Log.d(TAG, "Billing setup finished: " + result.getResponseCode());
+                logBillingResult("Billing setup finished", result);
             }
 
             @Override
@@ -49,6 +63,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
         billingClient.startConnection(new BillingClientStateListener() {
             @Override
             public void onBillingSetupFinished(@NonNull BillingResult result) {
+                logBillingResult("Billing reconnect", result);
                 if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) {
                     onReady.run();
                 } else {
@@ -74,6 +89,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                             .setProductType(BillingClient.ProductType.SUBS)
                             .build(),
                     (result, purchases) -> {
+                        logBillingResult("Query subscriptions", result);
                         try {
                             JSONArray arr = new JSONArray();
                             for (Purchase p : purchases) {
@@ -92,7 +108,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                                                         .setPurchaseToken(p.getPurchaseToken())
                                                         .build();
                                         billingClient.acknowledgePurchase(ackParams, ackResult -> {
-                                            Log.d(TAG, "Acknowledged: " + ackResult.getResponseCode());
+                                            logBillingResult("Acknowledge subscription", ackResult);
                                         });
                                     }
                                 }
@@ -118,6 +134,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                             .setProductType(BillingClient.ProductType.INAPP)
                             .build(),
                     (result, purchases) -> {
+                        logBillingResult("Query in-app purchases", result);
                         try {
                             JSONArray arr = new JSONArray();
                             for (Purchase p : purchases) {
