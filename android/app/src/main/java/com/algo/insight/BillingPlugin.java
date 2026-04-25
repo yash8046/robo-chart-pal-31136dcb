@@ -162,8 +162,8 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
             billingClient.queryProductDetailsAsync(
                     QueryProductDetailsParams.newBuilder().setProductList(products).build(),
                     (result, detailsList) -> {
-                        if (detailsList == null || detailsList.isEmpty()) {
-                            call.reject("Product not found: " + productId);
+                        if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || detailsList == null || detailsList.isEmpty()) {
+                            call.reject("Subscription unavailable in this Play Store track: " + productId + " (code " + result.getResponseCode() + ", " + result.getDebugMessage() + ")");
                             return;
                         }
 
@@ -227,8 +227,8 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
             billingClient.queryProductDetailsAsync(
                     QueryProductDetailsParams.newBuilder().setProductList(products).build(),
                     (result, detailsList) -> {
-                        if (detailsList == null || detailsList.isEmpty()) {
-                            call.reject("Product not found: " + productId);
+                        if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || detailsList == null || detailsList.isEmpty()) {
+                            call.reject("Credit pack unavailable in this Play Store track: " + productId + " (code " + result.getResponseCode() + ", " + result.getDebugMessage() + ")");
                             return;
                         }
 
@@ -286,8 +286,10 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
             try {
                 Purchase p = purchases.get(0);
 
-                // Auto-acknowledge subscriptions
-                if (!p.isAcknowledged() && p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+                // Auto-acknowledge subscriptions only. Consumable credit packs are consumed after backend verification.
+                String purchasedProductId = p.getProducts().isEmpty() ? "" : p.getProducts().get(0);
+                boolean isSubscription = purchasedProductId.startsWith("algo_");
+                if (isSubscription && !p.isAcknowledged() && p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
                     AcknowledgePurchaseParams ackParams = AcknowledgePurchaseParams.newBuilder()
                             .setPurchaseToken(p.getPurchaseToken())
                             .build();
