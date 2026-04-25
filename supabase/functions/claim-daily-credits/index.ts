@@ -36,6 +36,8 @@ Deno.serve(async (req) => {
       });
     }
 
+    await supabaseAdmin.rpc("ensure_credit_balance", { _user_id: userId });
+
     // Get current subscription
     const { data: sub } = await supabaseAdmin
       .from("user_subscriptions")
@@ -61,25 +63,37 @@ Deno.serve(async (req) => {
 
     const DAILY_REWARD = 5;
 
-    // Update last_daily_claim in subscription
+    const { data: grantResult, error: grantError } = await supabaseAdmin.rpc("grant_credits", {
+      _user_id: userId,
+      _type: "daily_claim",
+      _bucket: "daily",
+      _amount: DAILY_REWARD,
+      _source: "daily_login_reward",
+      _reference_id: `daily:${istDate}`,
+      _metadata: { claimed_date: istDate },
+    });
+
+    if (grantError || grantResult?.error) {
+      console.error("daily credit grant failed:", grantError ?? grantResult);
+      return new Response(JSON.stringify({ error: grantResult?.error || "Could not add daily credits" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     await supabaseAdmin
       .from("user_subscriptions")
-      .update({ last_daily_claim: istDate })
-      .eq("user_id", userId);
+      .upsert({ user_id: userId, last_daily_claim: istDate, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
 
-    // Add credits to user_credits table
+    await supabaseAdmin.rpc("sync_legacy_credit_balance", { _user_id: userId });
+
     const { data: creditRow } = await supabaseAdmin
       .from("user_credits")
       .select("credits")
       .eq("user_id", userId)
       .single();
 
-    const newCredits = (creditRow?.credits ?? 0) + DAILY_REWARD;
-
-    await supabaseAdmin
-      .from("user_credits")
-      .update({ credits: newCredits, updated_at: new Date().toISOString() })
-      .eq("user_id", userId);
+    const newCredits = creditRow?.credits ?? grantResult?.balance?.total ?? DAILY_REWARD;
 
     return new Response(JSON.stringify({ 
       success: true, 
