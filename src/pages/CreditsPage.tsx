@@ -15,7 +15,13 @@ async function verifyGooglePlayPurchase(result: { productId: string; purchaseTok
   const { data, error } = await supabase.functions.invoke('verify-google-play-purchase', {
     body: { productId: result.productId, purchaseToken: result.purchaseToken, orderId: result.orderId, productType },
   });
-  if (error || data?.error) throw new Error(data?.error || 'Purchase verification failed');
+  const message = data?.error || error?.message || 'Purchase verification failed';
+  if (error || data?.error) {
+    if (message.includes('Android Developer API') || message.includes('SERVICE_DISABLED') || message.includes('PERMISSION_DENIED')) {
+      throw new Error('Payment was taken, but verification is blocked because Google Play Android Developer API is disabled. Enable it in Google Cloud, then contact support to credit this purchase.');
+    }
+    throw new Error(message);
+  }
   return data;
 }
 
