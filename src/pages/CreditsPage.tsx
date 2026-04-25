@@ -6,7 +6,7 @@ import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
 import { useSubscription, PLAN_LIMITS, PLAY_PRODUCT_IDS, type PlanType } from '@/hooks/useSubscription';
 import { showRewardedAd } from '@/lib/adService';
-import { consumePurchase, purchaseInApp, purchaseSubscription } from '@/lib/billingService';
+import { consumePurchase, fetchInAppPurchases, purchaseInApp, purchaseSubscription } from '@/lib/billingService';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -198,7 +198,9 @@ export default function CreditsPage() {
     if (billingLoading) return;
     setBillingLoading(pack.productId);
     try {
-      const result = await purchaseInApp(pack.productId);
+      const ownedPurchases = await fetchInAppPurchases();
+      const pendingPurchase = ownedPurchases.find((purchase) => purchase.productId === pack.productId);
+      const result = pendingPurchase ?? await purchaseInApp(pack.productId);
       if (!result) return;
 
       await verifyGooglePlayPurchase(result, 'inapp');
