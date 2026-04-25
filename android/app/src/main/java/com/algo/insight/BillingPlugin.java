@@ -179,6 +179,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
             billingClient.queryProductDetailsAsync(
                     QueryProductDetailsParams.newBuilder().setProductList(products).build(),
                     (result, detailsList) -> {
+                        logBillingResult("Query subscription product " + productId, result);
                         if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || detailsList == null || detailsList.isEmpty()) {
                             call.reject("Subscription unavailable in this Play Store track: " + productId + " (code " + result.getResponseCode() + ", " + result.getDebugMessage() + ")");
                             return;
@@ -217,7 +218,8 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                                 .setProductDetailsParamsList(params)
                                 .build();
 
-                        billingClient.launchBillingFlow(getActivity(), flowParams);
+                        BillingResult flowResult = billingClient.launchBillingFlow(getActivity(), flowParams);
+                        logBillingResult("Launch subscription flow " + productId, flowResult);
                     });
         }, call);
     }
@@ -235,6 +237,24 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
         }
 
         ensureConnected(() -> {
+            billingClient.queryPurchasesAsync(
+                    QueryPurchasesParams.newBuilder()
+                            .setProductType(BillingClient.ProductType.INAPP)
+                            .build(),
+                    (ownedResult, ownedPurchases) -> {
+                        logBillingResult("Preflight query in-app purchases", ownedResult);
+                        for (Purchase owned : ownedPurchases) {
+                            if (owned.getPurchaseState() == Purchase.PurchaseState.PURCHASED && owned.getProducts().contains(productId)) {
+                                try {
+                                    Log.d(TAG, "Returning owned consumable for recovery: " + productId);
+                                    call.resolve(purchaseToJson(owned));
+                                } catch (Exception e) {
+                                    call.reject("Owned purchase parse error", e);
+                                }
+                                return;
+                            }
+                        }
+
             List<QueryProductDetailsParams.Product> products = new ArrayList<>();
             products.add(QueryProductDetailsParams.Product.newBuilder()
                     .setProductId(productId)
@@ -244,6 +264,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
             billingClient.queryProductDetailsAsync(
                     QueryProductDetailsParams.newBuilder().setProductList(products).build(),
                     (result, detailsList) -> {
+                        logBillingResult("Query in-app product " + productId, result);
                         if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || detailsList == null || detailsList.isEmpty()) {
                             call.reject("Credit pack unavailable in this Play Store track: " + productId + " (code " + result.getResponseCode() + ", " + result.getDebugMessage() + ")");
                             return;
@@ -261,7 +282,9 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                                 .setProductDetailsParamsList(params)
                                 .build();
 
-                        billingClient.launchBillingFlow(getActivity(), flowParams);
+                        BillingResult flowResult = billingClient.launchBillingFlow(getActivity(), flowParams);
+                        logBillingResult("Launch in-app flow " + productId, flowResult);
+                    });
                     });
         }, call);
     }
@@ -282,15 +305,16 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                 .setPurchaseToken(token)
                 .build();
 
-        billingClient.consumeAsync(params, (result, outToken) -> {
+        ensureConnected(() -> billingClient.consumeAsync(params, (result, outToken) -> {
+            logBillingResult("Consume purchase", result);
             if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) {
                 JSObject ret = new JSObject();
                 ret.put("consumed", true);
                 call.resolve(ret);
             } else {
-                call.reject("Consume failed: " + result.getResponseCode());
+                call.reject("Consume failed: " + result.getResponseCode() + " " + result.getDebugMessage());
             }
-        });
+        }), call);
     }
 
     // -------- PurchasesUpdatedListener --------
