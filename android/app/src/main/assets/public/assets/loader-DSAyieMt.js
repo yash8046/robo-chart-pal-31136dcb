@@ -1,6 +1,0 @@
-import{$ as t}from"./index-Dtw9mr9u.js";import"./vendor-query-H8xB51Ft.js";import"./vendor-react-BrzzkBV9.js";import"./vendor-ui-CYuPlwBL.js";import"./vendor-charts-16vmJWZh.js";import"./vendor-supabase-z0LhFDg8.js";/**
- * @license lucide-react v0.462.0 - ISC
- *
- * This source code is licensed under the ISC license.
- * See the LICENSE file in the root directory of this source tree.
- */const i=t("Loader",[["path",{d:"M12 2v4",key:"3427ic"}],["path",{d:"m16.2 7.8 2.9-2.9",key:"r700ao"}],["path",{d:"M18 12h4",key:"wj9ykh"}],["path",{d:"m16.2 16.2 2.9 2.9",key:"1bxg5t"}],["path",{d:"M12 18v4",key:"jadmvz"}],["path",{d:"m4.9 19.1 2.9-2.9",key:"bwix9q"}],["path",{d:"M2 12h4",key:"j09sii"}],["path",{d:"m4.9 4.9 2.9 2.9",key:"giyufr"}]]);export{i as default};

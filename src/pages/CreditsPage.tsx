@@ -160,9 +160,14 @@ export default function CreditsPage() {
     setAdLoading(true);
     try {
       try {
-        await showRewardedAd('Credits');
+        const adResult = await showRewardedAd('Credits');
+        if (!adResult.granted || !adResult.adShown) {
+          toast.error('Rewarded ad is not ready. Please try again in a moment.');
+          return;
+        }
       } catch {
-        /* web fallback */
+        toast.error('Rewarded ad failed to show. Please try again.');
+        return;
       }
       const success = await addCredits(1, 'ad_reward');
       if (success) toast.success('Earned 1 credit!');

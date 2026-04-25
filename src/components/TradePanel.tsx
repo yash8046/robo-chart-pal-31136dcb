@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { BookmarkPlus, BookmarkCheck, FlaskConical, TrendingUp, TrendingDown, Zap } from 'lucide-react';
 import { toast } from 'sonner';
-import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
+import { showTradeAdBeforeExecution } from '@/lib/adService';
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (yahooSymbol?: string) => {
@@ -44,11 +44,11 @@ export default function TradePanel() {
       return;
     }
     try {
+      await showTradeAdBeforeExecution();
       const executed = await executeTrade(selectedSymbol, side, price, Number(quantity));
       if (!executed) return;
       setQuantity('1');
       toast.success(`${side === 'buy' ? 'Long' : 'Short'} simulated`);
-      showRewardedInterstitialAfterExecution(5000).catch(() => {});
     } catch (err: any) {
       toast.error(err?.message || 'Trade failed. Please try again.');
     }
