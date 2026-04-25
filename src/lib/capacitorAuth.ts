@@ -44,6 +44,16 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
     return {};
   } catch (e) {
     console.error('[CapacitorAuth] Native Google sign-in error:', e);
+    const message = e instanceof Error ? e.message : String(e);
+    if (/credential|no credentials|developer console|10:|12500/i.test(message)) {
+      try {
+        const { Browser } = await import('@capacitor/browser');
+        await Browser.open({ url: 'https://www.algoinsight.in/native-auth' });
+        return {};
+      } catch (browserError) {
+        return { error: browserError instanceof Error ? browserError : new Error(String(browserError)) };
+      }
+    }
     return { error: e instanceof Error ? e : new Error(String(e)) };
   }
 }
