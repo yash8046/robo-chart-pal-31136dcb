@@ -17,8 +17,10 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import ProfileSidebar from '@/components/ProfileSidebar';
+import NotificationCenter from '@/components/NotificationCenter';
 import AchievementIcon from '@/components/AchievementIcon';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
+import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
 
 const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
@@ -95,6 +97,7 @@ function CryptoSummary() {
 }
 
 export default function CryptoPage() {
+  useAndroidStatusBar();
   const { loadExchangeRate, loadFromDB, setSelectedPair } = useCryptoStore();
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
@@ -176,6 +179,7 @@ export default function CryptoPage() {
                   <Zap className="w-3 h-3" />
                   <span className="text-[11px] font-mono font-bold">{credits === null ? '…' : credits}</span>
                 </Link>
+                <NotificationCenter />
                 <button
                   type="button"
                   onClick={() => setSidebarOpen(true)}
