@@ -110,6 +110,19 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "Purchase token already belongs to another account" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    await admin.from("google_play_purchases").upsert({
+      user_id: userId,
+      product_id: productId,
+      product_type: productType,
+      purchase_token: purchaseToken,
+      order_id: orderId ?? null,
+      purchase_state: "pending_verification",
+      acknowledged: false,
+      consumed: false,
+      raw_response: {},
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "purchase_token" });
+
     const accessToken = await getGoogleAccessToken();
     let verified: any;
     let expiresAt: string | null = null;
@@ -199,6 +212,15 @@ Deno.serve(async (req) => {
         _reference_id: purchaseToken,
         _metadata: { productId, orderId },
       });
+    }
+
+    if (result?.error || result?.data?.error) {
+      await admin.from("google_play_purchases").update({
+        purchase_state: "credit_grant_failed",
+        raw_response: { verified, grant_error: result?.error ?? result?.data },
+        updated_at: new Date().toISOString(),
+      }).eq("purchase_token", purchaseToken);
+      return new Response(JSON.stringify({ error: result?.data?.error || result?.error?.message || "Credit grant failed" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     await admin.rpc("sync_legacy_credit_balance", { _user_id: userId });
