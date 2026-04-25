@@ -21,10 +21,12 @@ import TopBar from '@/components/TopBar';
 import TradingChart from '@/components/TradingChart';
 import StockLogo from '@/components/StockLogo';
 import ProfileSidebar from '@/components/ProfileSidebar';
+import NotificationCenter from '@/components/NotificationCenter';
 import AchievementIcon from '@/components/AchievementIcon';
 import DesktopLayout from '@/components/DesktopLayout';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { supabase } from '@/integrations/supabase/client';
+import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
 
 interface MasterStock {
   symbol: string;
@@ -59,6 +61,7 @@ function useIsLandscape() {
 }
 
 const Index = () => {
+  useAndroidStatusBar();
   const navigate = useNavigate();
   const { loadFromDB, positions, trades, loadUserWatchlist, watchlist, marketRegion } = useTradingStore();
   const isMobile = useIsMobile();
@@ -304,6 +307,7 @@ const Index = () => {
                 <Zap className="w-3 h-3" />
                 <span className="text-[11px] font-mono font-bold">{credits === null ? '…' : credits}</span>
               </Link>
+              <NotificationCenter />
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
