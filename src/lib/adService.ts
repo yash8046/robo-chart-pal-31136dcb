@@ -1,9 +1,10 @@
 import { Capacitor } from '@capacitor/core';
 import {
   AdMob,
+  AdOptions,
+  InterstitialAdPluginEvents,
   RewardAdOptions,
   RewardAdPluginEvents,
-  RewardInterstitialAdPluginEvents,
 } from '@capacitor-community/admob';
 import { isAdFreeCached } from '@/lib/billingService';
 
@@ -15,7 +16,7 @@ export interface AdResult {
 
 let isInitialized = false;
 let listenersRegistered = false;
-let rewardedInterstitialLoaded = false;
+let interstitialLoaded = false;
 let rewardedAdLoaded = false;
 let isAnyAdShowing = false;
 let lastFullscreenAdEndedAt = 0;
@@ -25,12 +26,12 @@ const STARTUP_DELAY_MS = 5500;
 const RESUME_SUPPRESSION_MS = 3000;
 
 const PRODUCTION_AD_UNITS = {
-  rewardedInterstitial: 'ca-app-pub-8367984144739081/7653194773',
+  interstitial: 'ca-app-pub-8367984144739081/7653194773',
   rewarded: 'ca-app-pub-8367984144739081/5710658769',
 };
 
 const TEST_AD_UNITS = {
-  rewardedInterstitial: 'ca-app-pub-3940256099942544/5354046379',
+  interstitial: 'ca-app-pub-3940256099942544/1033173712',
   rewarded: 'ca-app-pub-3940256099942544/5224354917',
 };
 
@@ -66,24 +67,24 @@ function registerListeners() {
   if (listenersRegistered) return;
   listenersRegistered = true;
 
-  AdMob.addListener(RewardInterstitialAdPluginEvents.Loaded, () => {
-    rewardedInterstitialLoaded = true;
+  AdMob.addListener(InterstitialAdPluginEvents.Loaded, () => {
+    interstitialLoaded = true;
   });
-  AdMob.addListener(RewardInterstitialAdPluginEvents.Showed, () => {
+  AdMob.addListener(InterstitialAdPluginEvents.Showed, () => {
     isAnyAdShowing = true;
   });
-  AdMob.addListener(RewardInterstitialAdPluginEvents.Dismissed, () => {
-    rewardedInterstitialLoaded = false;
+  AdMob.addListener(InterstitialAdPluginEvents.Dismissed, () => {
+    interstitialLoaded = false;
     onFullscreenAdClosed();
-    setTimeout(() => loadRewardedInterstitialAd().catch(() => {}), 1200);
+    setTimeout(() => loadInterstitialAd().catch(() => {}), 1200);
   });
-  AdMob.addListener(RewardInterstitialAdPluginEvents.FailedToShow, () => {
-    rewardedInterstitialLoaded = false;
+  AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, () => {
+    interstitialLoaded = false;
     onFullscreenAdClosed();
-    setTimeout(() => loadRewardedInterstitialAd().catch(() => {}), 1200);
+    setTimeout(() => loadInterstitialAd().catch(() => {}), 1200);
   });
-  AdMob.addListener(RewardInterstitialAdPluginEvents.FailedToLoad, () => {
-    rewardedInterstitialLoaded = false;
+  AdMob.addListener(InterstitialAdPluginEvents.FailedToLoad, () => {
+    interstitialLoaded = false;
   });
 
   AdMob.addListener(RewardAdPluginEvents.Loaded, () => {
@@ -123,22 +124,23 @@ export async function initAdMob(): Promise<void> {
 
 export function preloadAds(): void {
   if (!canUseAds()) return;
-  loadRewardedInterstitialAd().catch(() => {});
+  loadInterstitialAd().catch(() => {});
   loadRewardedAd().catch(() => {});
 }
 
-async function loadRewardedInterstitialAd(): Promise<void> {
-  if (!canUseAds() || rewardedInterstitialLoaded) return;
+async function loadInterstitialAd(): Promise<void> {
+  if (!canUseAds() || interstitialLoaded) return;
 
   try {
-    await (AdMob as any).prepareRewardInterstitialAd({
-      adId: AD_UNITS.rewardedInterstitial,
+    const options: AdOptions = {
+      adId: AD_UNITS.interstitial,
       isTesting: USE_TEST_ADS,
-    });
-    rewardedInterstitialLoaded = true;
+    };
+    await AdMob.prepareInterstitial(options);
+    interstitialLoaded = true;
   } catch (err: any) {
-    rewardedInterstitialLoaded = false;
-    console.warn('Rewarded interstitial load failed:', err?.message);
+    interstitialLoaded = false;
+    console.warn('Interstitial load failed:', err?.message);
   }
 }
 
@@ -163,21 +165,21 @@ export async function showInterstitialAd(): Promise<AdResult> {
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
 
   try {
-    if (!rewardedInterstitialLoaded) {
-      await loadRewardedInterstitialAd().catch(() => {});
-      const ready = await waitFor(() => rewardedInterstitialLoaded, 3500);
+    if (!interstitialLoaded) {
+      await loadInterstitialAd().catch(() => {});
+      const ready = await waitFor(() => interstitialLoaded, 5000);
       if (!ready) return { granted: true, adShown: false, message: 'not-ready' };
     }
 
     isAnyAdShowing = true;
-    await (AdMob as any).showRewardInterstitialAd();
-    rewardedInterstitialLoaded = false;
+    await AdMob.showInterstitial();
+    interstitialLoaded = false;
     return { granted: true, adShown: true };
   } catch (err: any) {
-    rewardedInterstitialLoaded = false;
+    interstitialLoaded = false;
     onFullscreenAdClosed();
-    console.warn('Rewarded interstitial show failed:', err?.message);
-    loadRewardedInterstitialAd().catch(() => {});
+    console.warn('Interstitial show failed:', err?.message);
+    loadInterstitialAd().catch(() => {});
     return { granted: true, adShown: false };
   }
 }
@@ -220,6 +222,10 @@ export async function showRewardedInterstitialAfterExecution(delayMs = 5000): Pr
   return showAdAfterAction(delayMs);
 }
 
+export async function showTradeAdBeforeExecution(): Promise<AdResult> {
+  return showInterstitialAd();
+}
+
 export async function showStartupInterstitialAd(): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   await new Promise((resolve) => setTimeout(resolve, STARTUP_DELAY_MS));
@@ -237,7 +243,7 @@ export async function showResumeInterstitialAd(): Promise<AdResult> {
 }
 
 export function isAdReady(): boolean {
-  return rewardedInterstitialLoaded || rewardedAdLoaded;
+  return interstitialLoaded || rewardedAdLoaded;
 }
 
 export function isAdsEnabled(): boolean {
