@@ -29,6 +29,13 @@ interface ActiveSubscription {
   isAcknowledged: boolean;
 }
 
+interface InAppPurchase {
+  productId: string;
+  purchaseToken: string;
+  orderId: string;
+  isAcknowledged: boolean;
+}
+
 // ============ Plugin ============
 
 const PlayBilling = registerPlugin<PlayBillingPlugin>('PlayBilling');
@@ -151,7 +158,26 @@ export async function purchaseInApp(productId: string): Promise<PurchaseResult |
     return result;
   } catch (err: any) {
     if (err?.message?.includes('cancelled')) return null;
+    if (/Purchase failed:\s*7|ITEM_ALREADY_OWNED|already owned/i.test(err?.message || '')) {
+      throw new Error('This credit pack is already owned but not consumed yet. Recover pending purchase first, then try again.');
+    }
     throw err;
+  }
+}
+
+/**
+ * Fetch currently owned one-time purchases. Used to recover credit packs that were
+ * paid for but not consumed because backend verification failed.
+ */
+export async function fetchInAppPurchases(): Promise<InAppPurchase[]> {
+  if (!isNative()) return [];
+
+  try {
+    const result = await PlayBilling.getInAppPurchases();
+    return JSON.parse(result.purchases || '[]');
+  } catch (err) {
+    console.warn('Failed to fetch in-app purchases:', err);
+    return [];
   }
 }
 
