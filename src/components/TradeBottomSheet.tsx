@@ -6,6 +6,7 @@ import { useSipTransactions } from '@/hooks/useSipData';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { showTradeAdBeforeExecution } from '@/lib/adService';
 
 interface Props {
   open: boolean;
@@ -127,6 +128,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
     if (!canExecute || processing) return;
     setProcessing(true);
     try {
+      await showTradeAdBeforeExecution();
       const executed = await executeTrade(symbol, side, price, qty);
       if (!executed) {
         toast.error('Order was not executed. Please check balance or quantity.');
