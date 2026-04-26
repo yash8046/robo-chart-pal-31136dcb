@@ -1,13 +1,5 @@
-import { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import StockLogo from '@/components/StockLogo';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-} from '@/components/ui/drawer';
 
 export interface StockGridItem {
   symbol: string;
@@ -22,6 +14,7 @@ interface StockGridSectionProps {
   subtitle?: string;
   stocks: StockGridItem[];
   onStockClick: (symbol: string) => void;
+  onViewMore: () => void;
 }
 
 const formatPrice = (stock: StockGridItem) => {
@@ -29,7 +22,7 @@ const formatPrice = (stock: StockGridItem) => {
   return `${stock.currency || '₹'}${stock.price.toLocaleString(locale, { maximumFractionDigits: stock.currency === '$' ? 1 : 2 })}`;
 };
 
-function StockCard({ stock, onClick }: { stock: StockGridItem; onClick: () => void }) {
+export function StockCard({ stock, onClick }: { stock: StockGridItem; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -51,8 +44,8 @@ function StockCard({ stock, onClick }: { stock: StockGridItem; onClick: () => vo
   );
 }
 
-function ViewMoreCard({ stocks, onClick }: { stocks: StockGridItem[]; onClick: () => void }) {
-  const preview = stocks.slice(0, 5);
+function ViewMoreCard({ stocks, visibleCount, onClick }: { stocks: StockGridItem[]; visibleCount: number; onClick: () => void }) {
+  const preview = stocks.slice(visibleCount, visibleCount + 5);
 
   return (
     <button
@@ -76,8 +69,7 @@ function ViewMoreCard({ stocks, onClick }: { stocks: StockGridItem[]; onClick: (
   );
 }
 
-export default function StockGridSection({ title, subtitle, stocks, onStockClick }: StockGridSectionProps) {
-  const [open, setOpen] = useState(false);
+export default function StockGridSection({ title, subtitle, stocks, onStockClick, onViewMore }: StockGridSectionProps) {
   const previewStocks = stocks.slice(0, 3);
 
   if (stocks.length === 0) return null;
@@ -95,24 +87,8 @@ export default function StockGridSection({ title, subtitle, stocks, onStockClick
         {previewStocks.map((stock) => (
           <StockCard key={stock.symbol} stock={stock} onClick={() => onStockClick(stock.symbol)} />
         ))}
-        <ViewMoreCard stocks={stocks} onClick={() => setOpen(true)} />
+        <ViewMoreCard stocks={stocks} visibleCount={previewStocks.length} onClick={onViewMore} />
       </div>
-
-      <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerContent className="max-h-[82dvh] glass-card-strong border-border/30">
-          <DrawerHeader className="text-left">
-            <DrawerTitle className="text-foreground">{title}</DrawerTitle>
-            <DrawerDescription>{subtitle || 'All stocks in this section'}</DrawerDescription>
-          </DrawerHeader>
-          {open && (
-            <div className="space-y-2 overflow-y-auto px-4 pb-6">
-              {stocks.map((stock) => (
-                <StockCard key={stock.symbol} stock={stock} onClick={() => onStockClick(stock.symbol)} />
-              ))}
-            </div>
-          )}
-        </DrawerContent>
-      </Drawer>
     </section>
   );
 }
