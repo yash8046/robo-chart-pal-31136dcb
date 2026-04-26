@@ -152,7 +152,7 @@ const App = () => {
 
   return (
   <QueryClientProvider client={queryClient}>
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="algoinsight-theme">
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} storageKey="algoinsight-theme">
       <TooltipProvider>
         <Toaster />
         <Sonner />
