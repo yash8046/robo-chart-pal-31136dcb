@@ -71,8 +71,8 @@ function CryptoCard({ ticker, onSelect, onRemove }: { ticker: PairTicker; onSele
         dragElastic={{ left: 0.6, right: 0 }}
         style={{
           x,
-          background: 'linear-gradient(135deg, hsl(220 25% 11% / 0.98) 0%, hsl(220 25% 9% / 0.98) 100%)',
-          border: '1px solid hsl(0 0% 100% / 0.06)',
+          background: 'hsl(var(--card-bg))',
+          border: '1px solid hsl(var(--border-color))',
           backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)',
         }}
@@ -181,8 +181,8 @@ export default function CryptoWatchlist({ onSelect }: { onSelect?: (symbol: stri
       <div
         className="rounded-2xl px-4 py-3 flex items-center justify-between"
         style={{
-          background: 'linear-gradient(135deg, hsl(0 0% 100% / 0.04) 0%, hsl(0 0% 100% / 0.02) 100%)',
-          border: '1px solid hsl(0 0% 100% / 0.06)',
+          background: 'hsl(var(--card-bg))',
+          border: '1px solid hsl(var(--border-color))',
           backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)',
         }}
@@ -226,20 +226,20 @@ export default function CryptoWatchlist({ onSelect }: { onSelect?: (symbol: stri
             <div
               className="rounded-2xl p-3 space-y-2"
               style={{
-                background: 'hsl(0 0% 100% / 0.03)',
-                border: '1px solid hsl(0 0% 100% / 0.06)',
+                background: 'hsl(var(--card-bg))',
+                border: '1px solid hsl(var(--border-color))',
                 backdropFilter: 'blur(20px)',
               }}
             >
-              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-background/40">
-                <Search className="w-3.5 h-3.5 text-muted-foreground/50" />
+              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-muted border border-border/70">
+                <Search className="w-3.5 h-3.5 text-muted-foreground" />
                 <input
                   autoFocus
                   type="text"
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                   placeholder="Search pair (e.g. BTC, SOL)"
-                  className="bg-transparent text-[12px] text-foreground placeholder:text-muted-foreground/40 outline-none flex-1"
+                  className="bg-transparent text-[12px] text-foreground placeholder:text-muted-foreground outline-none flex-1"
                 />
               </div>
               <div className="max-h-[240px] overflow-y-auto scrollbar-thin space-y-1">
