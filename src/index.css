@@ -169,6 +169,18 @@
       radial-gradient(ellipse 60% 40% at 80% 100%, hsl(190 60% 55% / 0.10), transparent);
   }
 
+  :root:not(.dark) [class*="text-muted-foreground/"] {
+    color: hsl(var(--muted-foreground) / 0.82) !important;
+  }
+
+  :root:not(.dark) [class*="text-foreground/"] {
+    color: hsl(var(--foreground) / 0.9) !important;
+  }
+
+  :root:not(.dark) [class*="border-white/"] {
+    border-color: hsl(var(--border-color)) !important;
+  }
+
   /* Unified typography hierarchy */
   h1, h2, h3, h4, h5, h6 {
     @apply font-sans;
