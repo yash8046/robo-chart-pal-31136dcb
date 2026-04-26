@@ -5,8 +5,8 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 export interface MarketTickerItem {
   name: string;
   symbol: string;
-  price: number;
-  changePercent: number;
+  price: number | string;
+  changePercent: number | string;
   open?: number;
   high?: number;
   low?: number;
@@ -22,7 +22,26 @@ const INDEX_PLACEHOLDERS: MarketTickerItem[] = [
 
 const POLL_INTERVAL_MS = 15_000;
 
-const formatIndexPrice = (value: number) => value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const parseMarketNumber = (value: number | string | undefined) => {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (typeof value === 'string') {
+    const parsed = Number(value.replace(/[,%₹+]/g, ''));
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+};
+
+const formatIndexPrice = (value: number | string) => {
+  if (typeof value === 'string' && value.trim()) return value.replace(/^₹/, '');
+  const parsed = parseMarketNumber(value);
+  return parsed > 0 ? parsed.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—';
+};
+
+const formatChangePercent = (value: number | string) => {
+  if (typeof value === 'string' && value.includes('%')) return value;
+  const parsed = parseMarketNumber(value);
+  return `${parsed >= 0 ? '+' : ''}${parsed.toFixed(2)}%`;
+};
 
 function MarketTickerSkeleton() {
   return (
@@ -89,7 +108,8 @@ export function MarketTicker({
         ) : (
           <div className="flex w-max min-w-max items-center gap-x-6">
             {items.map((item) => {
-              const isPositive = item.changePercent >= 0;
+              const changeValue = parseMarketNumber(item.changePercent);
+              const isPositive = changeValue >= 0;
               return (
                 <button
                   key={item.symbol}
@@ -100,7 +120,7 @@ export function MarketTicker({
                   <span className="text-sm font-medium text-muted-foreground">{item.name}</span>
                   <span className="font-mono text-sm font-medium text-foreground">{formatIndexPrice(item.price)}</span>
                   <span className={`rounded-md px-2 py-[2px] font-mono text-sm font-medium ${isPositive ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
-                    {isPositive ? '+' : ''}{item.changePercent.toFixed(2)}%
+                    {formatChangePercent(item.changePercent)}
                   </span>
                 </button>
               );
@@ -130,14 +150,14 @@ export default function MarketIndices() {
           const highs = candles.map((c) => c.high);
           const lows = candles.map((c) => c.low);
           const volumes = candles.map((c) => c.volume);
-          const price = snapshot.regularMarketPrice || latest?.close || item.price;
-          const previousClose = snapshot.previousClose || item.previousClose || item.price;
+          const price = parseMarketNumber(snapshot.regularMarketPrice || latest?.close || item.price);
+          const previousClose = parseMarketNumber(snapshot.previousClose || item.previousClose || item.price);
 
           return {
             ...item,
             price,
             previousClose,
-            changePercent: previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : item.changePercent,
+            changePercent: previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : parseMarketNumber(item.changePercent),
             open: candles[0]?.open || item.open,
             high: highs.length ? Math.max(...highs) : item.high,
             low: lows.length ? Math.min(...lows) : item.low,
