@@ -25,18 +25,6 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
         Log.d(TAG, action + " response=" + result.getResponseCode() + " message=" + result.getDebugMessage());
     }
 
-    @SuppressWarnings({"unchecked", "deprecation"})
-    private List<ProductDetails> getProductDetailsList(QueryProductDetailsResult result) {
-        if (result == null) return new ArrayList<>();
-        try {
-            Object value = result.getClass().getMethod("getProductDetailsList").invoke(result);
-            return value instanceof List ? (List<ProductDetails>) value : new ArrayList<>();
-        } catch (Exception e) {
-            Log.w(TAG, "Unable to read product details list", e);
-            return new ArrayList<>();
-        }
-    }
-
     private JSObject purchaseToJson(Purchase purchase) throws Exception {
         JSObject ret = new JSObject();
         ret.put("productId", purchase.getProducts().isEmpty() ? "" : purchase.getProducts().get(0));
@@ -190,9 +178,9 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
 
             billingClient.queryProductDetailsAsync(
                     QueryProductDetailsParams.newBuilder().setProductList(products).build(),
-                    (result, productDetailsResult) -> {
+                    (result, productDetailsList) -> {
                         logBillingResult("Query subscription product " + productId, result);
-                        List<ProductDetails> detailsList = getProductDetailsList(productDetailsResult);
+                        List<ProductDetails> detailsList = productDetailsList == null ? new ArrayList<>() : productDetailsList;
                         if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || detailsList == null || detailsList.isEmpty()) {
                             call.reject("Subscription unavailable in this Play Store track: " + productId + " (code " + result.getResponseCode() + ", " + result.getDebugMessage() + ")");
                             return;
@@ -276,9 +264,9 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
 
             billingClient.queryProductDetailsAsync(
                     QueryProductDetailsParams.newBuilder().setProductList(products).build(),
-                    (result, productDetailsResult) -> {
+                    (result, productDetailsList) -> {
                         logBillingResult("Query in-app product " + productId, result);
-                        List<ProductDetails> detailsList = getProductDetailsList(productDetailsResult);
+                        List<ProductDetails> detailsList = productDetailsList == null ? new ArrayList<>() : productDetailsList;
                         if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || detailsList == null || detailsList.isEmpty()) {
                             call.reject("Credit pack unavailable in this Play Store track: " + productId + " (code " + result.getResponseCode() + ", " + result.getDebugMessage() + ")");
                             return;
