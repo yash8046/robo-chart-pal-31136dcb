@@ -11,6 +11,7 @@ import CryptoWatchlist from '@/components/CryptoWatchlist';
 import CryptoFavoritesStrip from '@/components/CryptoFavoritesStrip';
 import DesktopLayout from '@/components/DesktopLayout';
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
+import { useTradingStore } from '@/stores/tradingStore';
 import { formatINR } from '@/lib/exchangeRate';
 import { fetchAllTickers } from '@/lib/binanceApi';
 import { FlaskConical, ArrowUpRight, ArrowDownRight } from 'lucide-react';
