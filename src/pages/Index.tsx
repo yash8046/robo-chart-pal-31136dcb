@@ -43,6 +43,8 @@ const TABS = [
   { key: 'holdings', label: 'Holdings', icon: Briefcase },
 ] as const;
 
+const DESKTOP_TABS = TABS.filter(tab => tab.key !== 'watchlist');
+
 type TabKey = typeof TABS[number]['key'];
 
 function useIsLandscape() {
@@ -194,7 +196,7 @@ const Index = () => {
 
               {/* Tabs */}
               <div className="inline-flex p-1 rounded-full glass-surface border border-border/20">
-                {TABS.map(tab => {
+                {DESKTOP_TABS.map(tab => {
                   const isActive = activeTab === tab.key;
                   return (
                     <button
@@ -250,7 +252,6 @@ const Index = () => {
             {/* Left: active tab content */}
             <div className="flex-1 min-w-0 overflow-y-auto scrollbar-thin pr-2">
               {activeTab === 'explore' && <DesktopExploreTab />}
-              {activeTab === 'watchlist' && <Watchlist />}
               {activeTab === 'holdings' && (
                 <div className="space-y-6">
                   <PortfolioSummary />
@@ -259,10 +260,10 @@ const Index = () => {
               )}
             </div>
 
-            {/* Right: India Movers sticky panel */}
+            {/* Right: Watchlist sticky panel */}
             <div className="w-[320px] 2xl:w-[360px] flex-shrink-0 overflow-y-auto scrollbar-thin">
               <div className="sticky top-0 space-y-5">
-                <TopPerformers />
+                <Watchlist />
               </div>
             </div>
           </div>
