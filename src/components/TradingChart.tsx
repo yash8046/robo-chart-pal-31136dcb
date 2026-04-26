@@ -441,6 +441,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         showPatterns={showPatterns}
         onTogglePatterns={() => setShowPatterns(p => !p)}
         bottomOffset={78}
+        railInline
       />
 
       {/* Controlled modals/panels (no visible trigger — opened by dock) */}
@@ -651,8 +652,9 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         </div>
       )}
 
-      {/* Chart area — full width, floating toolbar overlays the chart in toolbarLeft mode */}
+      {/* Chart area — left rail reserves space so tools do not overlay candles */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
+        {dockedToolbars}
         <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
           <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
           {!minimal && (
@@ -673,7 +675,6 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
               />
             </div>
           )}
-          {dockedToolbars}
         </div>
       </div>
       {toolbarBottom && drawingToolbar}
