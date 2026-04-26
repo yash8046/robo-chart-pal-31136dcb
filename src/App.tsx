@@ -67,6 +67,7 @@ const ProfilePage = lazyWithRetry(() => import("./pages/ProfilePage.tsx"));
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
 const NativeAuthRelay = lazyWithRetry(() => import("./pages/NativeAuthRelay.tsx"));
+const StockListPage = lazyWithRetry(() => import("./pages/StockListPage.tsx"));
 const NotFound = lazyWithRetry(() => import("./pages/NotFound.tsx"));
 
 const queryClient = new QueryClient({
@@ -175,6 +176,10 @@ const App = () => {
               
               <Route path="/sip" element={<ProtectedRoute><SipPage /></ProtectedRoute>} />
               <Route path="/stock/:symbol" element={<ProtectedRoute><StockDetailPage /></ProtectedRoute>} />
+              <Route path="/recommendations" element={<ProtectedRoute><StockListPage mode="recommendations" /></ProtectedRoute>} />
+              <Route path="/gainers" element={<ProtectedRoute><StockListPage mode="gainers" /></ProtectedRoute>} />
+              <Route path="/losers" element={<ProtectedRoute><StockListPage mode="losers" /></ProtectedRoute>} />
+              <Route path="/us-market" element={<ProtectedRoute><StockListPage mode="us-market" /></ProtectedRoute>} />
               <Route path="/crypto/:pair" element={<ProtectedRoute><CryptoDetailPage /></ProtectedRoute>} />
               <Route path="/credits" element={<ProtectedRoute><CreditsPage /></ProtectedRoute>} />
               <Route path="/pricing" element={<ProtectedRoute><PricingPage /></ProtectedRoute>} />
