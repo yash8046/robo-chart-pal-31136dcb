@@ -332,7 +332,7 @@ export default function BottomToolDock({
 
   return (
     <>
-      {compact ? renderCompactFab() : (
+      {railInline ? renderShortcutRail() : compact ? renderCompactFab() : (
       <>
       {renderShortcutRail()}
       <div
