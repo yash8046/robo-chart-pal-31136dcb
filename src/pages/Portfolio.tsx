@@ -234,12 +234,17 @@ export default function Portfolio() {
                     const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
                     const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
                     return (
-                      <div key={pos.id} className="flex items-center justify-between px-4 py-3.5">
-                        <div className="min-w-0 flex-1">
-                          <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.symbol}</p>
-                          <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
-                            {pos.quantity} × {formatINR(pos.entryPrice)}
-                          </p>
+                      <div key={pos.id} className="flex items-center justify-between gap-3 px-4 py-3.5">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary/80">
+                            <BarChart3 className="h-4 w-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.symbol}</p>
+                            <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
+                              {pos.quantity} × {formatINR(pos.entryPrice)}
+                            </p>
+                          </div>
                         </div>
                         <div className="text-right">
                           <p className={`font-mono text-[13px] font-bold ${pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
@@ -273,12 +278,17 @@ export default function Portfolio() {
                     const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
                     const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
                     return (
-                      <div key={pos.id} className="flex items-center justify-between px-4 py-3.5">
-                        <div className="min-w-0 flex-1">
-                          <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.pair}</p>
-                          <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
-                            {pos.quantity} × {formatINR(pos.entryPrice)}
-                          </p>
+                      <div key={pos.id} className="flex items-center justify-between gap-3 px-4 py-3.5">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-warning/10 text-warning/80">
+                            <Bitcoin className="h-4 w-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.pair}</p>
+                            <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
+                              {pos.quantity} × {formatINR(pos.entryPrice)}
+                            </p>
+                          </div>
                         </div>
                         <div className="text-right">
                           <p className={`font-mono text-[13px] font-bold ${pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
