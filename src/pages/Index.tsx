@@ -263,6 +263,8 @@ const Index = () => {
             </div>
           </div>
 
+          <MarketIndices />
+
           {/* ── Body: 2-column ── */}
           <div className="flex-1 min-h-0 flex gap-6 px-8 py-6 max-w-[1600px] mx-auto w-full overflow-hidden">
             {/* Left: active tab content */}
@@ -341,6 +343,8 @@ const Index = () => {
               </button>
             </div>
           </div>
+
+          <MarketIndices />
 
           <div data-tour="search" className="relative">
             <div className={`flex items-center gap-2.5 glass-surface rounded-2xl px-4 py-3 transition-all ${
@@ -463,7 +467,6 @@ const Index = () => {
 function DesktopExploreTab() {
   return (
     <div className="space-y-6">
-      <MarketIndices />
       <RecentlyViewedStocks />
       <ExploreStocks />
     </div>
@@ -479,7 +482,6 @@ function ExploreTab() {
 
   return (
     <div className="space-y-6">
-      <MarketIndices />
       <RecentlyViewedStocks />
       <ExploreStocks />
       <TopPerformers />
