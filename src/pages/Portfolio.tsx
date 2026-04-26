@@ -31,7 +31,7 @@ function formatCompact(val: number) {
 export default function Portfolio() {
   const { user } = useAuth();
   const { balance, initialBalance, positions, trades, watchlist, updatePrice, loadFromDB: loadStockDB } = useTradingStore();
-  const { balance: cryptoBalance, initialBalance: cryptoInitBal, positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB } = useCryptoStore();
+  const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB } = useCryptoStore();
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [showAllTrades, setShowAllTrades] = useState(false);
@@ -91,8 +91,8 @@ export default function Portfolio() {
   // SIP holdings are tracked separately so they get included in total portfolio (Groww-style).
   const sipCurrentValue = sipTotals.currentValue;
   const sipPnl = sipTotals.pnl;
-  const totalPortfolio = balance + stockCurrent + cryptoBalance + cryptoCurrent + sipCurrentValue;
-  const totalInitial = initialBalance + cryptoInitBal;
+  const totalPortfolio = balance + stockCurrent + cryptoCurrent + sipCurrentValue;
+  const totalInitial = initialBalance;
   const totalPnl = stockPnl + cryptoPnl + realizedPnl + sipPnl;
   const totalReturn = ((totalPortfolio - totalInitial) / totalInitial) * 100;
 
@@ -167,7 +167,7 @@ export default function Portfolio() {
             <div className="rounded-2xl bg-card/50 p-3.5 space-y-1">
               <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider">Cash</p>
               <p className="font-mono text-base font-bold text-foreground">
-                {formatCompact(balance + cryptoBalance)}
+                {formatCompact(balance)}
               </p>
             </div>
           </div>
