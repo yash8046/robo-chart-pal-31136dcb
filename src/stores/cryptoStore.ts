@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
+import { useTradingStore } from '@/stores/tradingStore';
 
 export interface CryptoPosition {
   id: string;
@@ -193,7 +194,10 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
         .eq('user_id', userId)
         .single();
       if (balData) {
-        set({ balance: Number(balData.balance), initialBalance: Number(balData.initial_balance) });
+        const sharedBalance = Number(balData.balance);
+        const sharedInitialBalance = Number(balData.initial_balance);
+        set({ balance: sharedBalance, initialBalance: sharedInitialBalance });
+        useTradingStore.setState({ balance: sharedBalance, initialBalance: sharedInitialBalance });
       }
 
       const { data: posData } = await supabase
@@ -255,9 +259,10 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     if (!userId) return false;
 
     const state = get();
+    const sharedBalance = useTradingStore.getState().balance;
     const inrPrice = price * state.usdToInr;
     const total = inrPrice * quantity;
-    if (side === 'buy' && total > state.balance) return false;
+    if (side === 'buy' && total > sharedBalance) return false;
 
     const trade: CryptoTrade = {
       id: crypto.randomUUID(),
@@ -271,7 +276,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
         pair, side: 'long', entryPrice: inrPrice, quantity, currentPrice: inrPrice,
         timestamp: Date.now(),
       };
-      const newBalance = state.balance - total;
+      const newBalance = sharedBalance - total;
       set({
         balance: newBalance,
         positions: [...state.positions, pos],
@@ -298,7 +303,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       trade.pnl = pnl;
       trade.total = sellTotal;
       const remainingQty = pos.quantity - quantity;
-      const newBalance = state.balance + sellTotal;
+      const newBalance = sharedBalance + sellTotal;
 
       if (remainingQty <= 0) {
         set({
@@ -349,7 +354,8 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       total: pos.currentPrice * pos.quantity,
       timestamp: Date.now(), pnl,
     };
-    const newBalance = state.balance + trade.total;
+    const sharedBalance = useTradingStore.getState().balance;
+    const newBalance = sharedBalance + trade.total;
     set({
       balance: newBalance,
       positions: state.positions.filter((p) => p.id !== id),
