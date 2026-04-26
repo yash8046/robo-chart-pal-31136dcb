@@ -1,8 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { TrendingDown, TrendingUp } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
-import StockLogo from '@/components/StockLogo';
+import StockGridSection, { type StockGridItem } from '@/components/StockGridSection';
 
 interface MarketStock {
   symbol: string;
@@ -122,30 +121,13 @@ export default function ExploreStocks() {
     </div>
   );
 
-  const StockCard = ({ s, market }: { s: MarketStock; market: MarketKey }) => (
-    <button
-      onClick={() => navigate(`/stock/${s.symbol}`)}
-      className={`group rounded-3xl p-4 min-h-[110px] text-left active:scale-95 transition-all duration-150 glass-surface ${
-        s.change >= 0
-          ? 'hover:shadow-[0_0_12px_hsl(142_71%_45%/0.08)]'
-          : 'hover:shadow-[0_0_12px_hsl(0_72%_51%/0.08)]'
-      }`}
-    >
-      <div className="flex items-start gap-2.5 mb-1">
-        <StockLogo symbol={s.symbol} name={s.name} size="sm" />
-        <div className="min-w-0 flex-1">
-          <div className="font-mono text-[12px] font-bold text-foreground/90 truncate">{s.symbol}</div>
-          <div className="text-[10px] text-muted-foreground/50 truncate">{s.name}</div>
-        </div>
-      </div>
-      <div className="font-mono text-[16px] font-bold text-foreground mt-2">
-        {market === 'IN' ? '₹' : '$'}{s.price.toLocaleString(market === 'IN' ? 'en-IN' : 'en-US', { maximumFractionDigits: 1 })}
-      </div>
-      <div className={`font-mono text-[12px] font-semibold mt-1 ${s.change >= 0 ? 'text-gain' : 'text-loss'}`}>
-        {s.change >= 0 ? '+' : ''}{s.change.toFixed(2)}%
-      </div>
-    </button>
-  );
+  const toGridStocks = (items: MarketStock[], market: MarketKey): StockGridItem[] => items.map((stock) => ({
+    symbol: stock.symbol,
+    name: stock.name,
+    price: stock.price,
+    change: stock.change,
+    currency: market === 'IN' ? '₹' : '$',
+  }));
 
   const MarketSection = ({
     market,
@@ -168,34 +150,22 @@ export default function ExploreStocks() {
         </div>
       </div>
 
-      <div>
-        <div className="flex items-center gap-1.5 px-1 mb-2">
-          <TrendingUp className="w-3.5 h-3.5 text-gain/70" />
-          <span className="text-[12px] font-semibold text-foreground/80">Top Gainers</span>
-        </div>
-        {loading ? (
-          <SkeletonCards />
-        ) : (
-          <div className="grid grid-cols-2 gap-3">
-            {gainers.map((stock) => <StockCard key={`${market}-g-${stock.symbol}`} s={stock} market={market} />)}
-          </div>
-        )}
-      </div>
+      {loading ? <SkeletonCards /> : (
+        <StockGridSection
+          title="Top Gainers"
+          stocks={toGridStocks(gainers, market)}
+          onStockClick={(symbol) => navigate(`/stock/${symbol}`)}
+        />
+      )}
 
       {(loading || losers.length > 0) && (
-        <div>
-          <div className="flex items-center gap-1.5 px-1 mb-2">
-            <TrendingDown className="w-3.5 h-3.5 text-loss/70" />
-            <span className="text-[12px] font-semibold text-foreground/80">Top Losers</span>
-          </div>
-          {loading ? (
-            <SkeletonCards />
-          ) : (
-            <div className="grid grid-cols-2 gap-3">
-              {losers.map((stock) => <StockCard key={`${market}-l-${stock.symbol}`} s={stock} market={market} />)}
-            </div>
-          )}
-        </div>
+        loading ? <SkeletonCards /> : (
+          <StockGridSection
+            title="Top Losers"
+            stocks={toGridStocks(losers, market)}
+            onStockClick={(symbol) => navigate(`/stock/${symbol}`)}
+          />
+        )
       )}
     </div>
   );
