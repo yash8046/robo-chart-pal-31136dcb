@@ -343,7 +343,13 @@ export default function ChartsPage() {
       )}
 
       {/* CHART AREA — fills all remaining space, edge-to-edge */}
-      <div className="flex-1 min-h-0 overflow-hidden relative" style={{ overscrollBehavior: 'none' }}>
+      <div
+        className="flex-1 min-h-0 overflow-hidden relative"
+        style={{
+          overscrollBehavior: 'none',
+          paddingBottom: fullscreen ? 'calc(56px + env(safe-area-inset-bottom, 0px))' : undefined,
+        }}
+      >
         <div className="h-full w-full min-w-0 min-h-0 relative" style={{ touchAction: 'none' }}>
           {mode === 'stocks' ? <TradingChart toolbarLeft /> : <CryptoChart toolbarLeft />}
         </div>
