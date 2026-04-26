@@ -143,6 +143,8 @@ async function getUserId(): Promise<string | null> {
   return data.user?.id ?? null;
 }
 
+const SIMULATION_INITIAL_BALANCE = 1000000;
+
 interface CryptoState {
   balance: number;
   initialBalance: number;
@@ -161,8 +163,8 @@ interface CryptoState {
 }
 
 export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
-  balance: 1000000,
-  initialBalance: 1000000,
+  balance: SIMULATION_INITIAL_BALANCE,
+  initialBalance: SIMULATION_INITIAL_BALANCE,
   selectedPair: 'BTCUSDT',
   selectedInterval: '1m',
   positions: [],
@@ -367,6 +369,27 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   },
 }), {
   name: 'crypto-store',
+  version: 2,
+  migrate: (persistedState: any) => {
+    const state = persistedState as Partial<CryptoState>;
+    const previousInitial = Number(state.initialBalance);
+    const previousBalance = Number(state.balance);
+    const excessInitial = Number.isFinite(previousInitial) && previousInitial > SIMULATION_INITIAL_BALANCE
+      ? previousInitial - SIMULATION_INITIAL_BALANCE
+      : 0;
+
+    const adjustedBalance = Number.isFinite(previousBalance) && excessInitial > 0
+      ? Math.max(previousBalance - excessInitial, 0)
+      : previousBalance;
+
+    return {
+      ...state,
+      initialBalance: SIMULATION_INITIAL_BALANCE,
+      balance: Number.isFinite(adjustedBalance)
+        ? Math.min(adjustedBalance, SIMULATION_INITIAL_BALANCE)
+        : state.balance,
+    };
+  },
   partialize: (state) => ({
     balance: state.balance,
     initialBalance: state.initialBalance,

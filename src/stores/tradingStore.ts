@@ -51,6 +51,8 @@ let latestUsdToInr = 85.5;
 getUsdToInrRate().then((rate) => { latestUsdToInr = rate; }).catch(() => {});
 subscribeToRate((rate) => { latestUsdToInr = rate; });
 
+const SIMULATION_INITIAL_BALANCE = 1000000;
+
 
 
 interface TradingState {
@@ -83,8 +85,8 @@ async function getUserId(): Promise<string | null> {
 }
 
 export const useTradingStore = create<TradingState>()(persist((set, get) => ({
-  balance: 1000000,
-  initialBalance: 1000000,
+  balance: SIMULATION_INITIAL_BALANCE,
+  initialBalance: SIMULATION_INITIAL_BALANCE,
   positions: [],
   trades: [],
   selectedSymbol: 'NIFTY 50',
@@ -390,6 +392,27 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   },
 }), {
   name: 'trading-store',
+  version: 2,
+  migrate: (persistedState: any) => {
+    const state = persistedState as Partial<TradingState>;
+    const previousInitial = Number(state.initialBalance);
+    const previousBalance = Number(state.balance);
+    const excessInitial = Number.isFinite(previousInitial) && previousInitial > SIMULATION_INITIAL_BALANCE
+      ? previousInitial - SIMULATION_INITIAL_BALANCE
+      : 0;
+
+    const adjustedBalance = Number.isFinite(previousBalance) && excessInitial > 0
+      ? Math.max(previousBalance - excessInitial, 0)
+      : previousBalance;
+
+    return {
+      ...state,
+      initialBalance: SIMULATION_INITIAL_BALANCE,
+      balance: Number.isFinite(adjustedBalance)
+        ? Math.min(adjustedBalance, SIMULATION_INITIAL_BALANCE)
+        : state.balance,
+    };
+  },
   partialize: (state) => ({
     balance: state.balance,
     initialBalance: state.initialBalance,
