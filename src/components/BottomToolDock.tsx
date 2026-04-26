@@ -283,15 +283,15 @@ export default function BottomToolDock({
                   className="relative w-10 h-10 rounded-full flex items-center justify-center active:scale-90 transition-transform"
                   style={{
                     background: active
-                      ? 'linear-gradient(135deg, #22d3ee, #3b82f6)'
-                      : 'rgba(15, 21, 37, 0.92)',
-                    border: '1px solid rgba(255,255,255,0.10)',
+                      ? 'linear-gradient(135deg, hsl(var(--primary)), hsl(205 78% 47%))'
+                      : 'hsl(var(--card-bg) / 0.94)',
+                    border: '1px solid hsl(var(--border-color))',
                     backdropFilter: 'blur(12px)',
                     WebkitBackdropFilter: 'blur(12px)',
                     boxShadow: active
                       ? '0 4px 14px rgba(34, 211, 238, 0.35)'
-                      : '0 2px 10px rgba(0, 0, 0, 0.4)',
-                    color: active ? 'white' : 'rgba(220, 230, 245, 0.9)',
+                      : '0 2px 10px hsl(var(--foreground) / 0.12)',
+                    color: active ? 'hsl(var(--primary-foreground))' : 'hsl(var(--foreground) / 0.88)',
                   }}
                   title={meta.label}
                   aria-label={meta.label}
@@ -300,7 +300,7 @@ export default function BottomToolDock({
                   {badge != null && (
                     <span
                       className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center text-white"
-                      style={{ background: '#22d3ee' }}
+                      style={{ background: 'hsl(var(--primary))' }}
                     >
                       {badge > 99 ? '99+' : badge}
                     </span>
@@ -360,11 +360,11 @@ export default function BottomToolDock({
       >
         {/* Edit-mode header bar (left) */}
         {editMode && (
-          <div className="absolute left-0 bottom-0 z-10 flex items-center gap-1.5 px-2 h-14 border-r border-white/5" style={{ background: 'hsl(var(--background) / 0.98)' }}>
+          <div className="absolute left-0 bottom-0 z-10 flex items-center gap-1.5 px-2 h-14 border-r border-border" style={{ background: 'hsl(var(--background) / 0.98)' }}>
             <span className="text-[10px] font-bold uppercase tracking-wider text-primary">Edit</span>
             <button
               onClick={() => setEditMode(false)}
-              className="w-7 h-7 rounded-md flex items-center justify-center text-primary hover:bg-white/5 active:scale-90"
+              className="w-7 h-7 rounded-md flex items-center justify-center text-primary hover:bg-accent active:scale-90"
               title="Done"
               aria-label="Exit edit mode"
             >
@@ -372,7 +372,7 @@ export default function BottomToolDock({
             </button>
             <button
               onClick={reset}
-              className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-white/5 active:scale-90"
+              className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent active:scale-90"
               title="Reset to default"
               aria-label="Reset dock"
             >
@@ -430,10 +430,10 @@ export default function BottomToolDock({
                   background: isDragOver
                     ? 'rgba(34, 211, 238, 0.12)'
                     : editMode
-                      ? 'rgba(255,255,255,0.03)'
+                      ? 'hsl(var(--accent) / 0.5)'
                       : 'transparent',
                   border: editMode
-                    ? `1px ${isDragOver ? 'solid' : 'dashed'} rgba(255,255,255,0.08)`
+                    ? `1px ${isDragOver ? 'solid' : 'dashed'} hsl(var(--border-color))`
                     : '1px solid transparent',
                   opacity: hidden ? 0.4 : 1,
                   cursor: editMode ? 'grab' : 'pointer',
@@ -448,7 +448,7 @@ export default function BottomToolDock({
                   onPointerCancel={clearLongPress}
                   className="relative w-full h-full flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform"
                   style={{
-                    color: active ? '#22d3ee' : 'rgba(220, 230, 245, 0.78)',
+                    color: active ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.82)',
                   }}
                   aria-label={meta.label}
                 >
@@ -457,7 +457,7 @@ export default function BottomToolDock({
                     {badge != null && (
                       <span
                         className="absolute -top-1.5 -right-2 min-w-[14px] h-[14px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center text-white"
-                        style={{ background: '#22d3ee' }}
+                        style={{ background: 'hsl(var(--primary))' }}
                       >
                         {badge > 99 ? '99+' : badge}
                       </span>
@@ -465,7 +465,7 @@ export default function BottomToolDock({
                   </div>
                   <span
                     className="text-[9px] font-medium leading-none tracking-tight"
-                    style={{ color: active ? '#22d3ee' : 'rgba(180, 195, 220, 0.65)' }}
+                    style={{ color: active ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground) / 0.9)' }}
                   >
                     {meta.label}
                   </span>
@@ -476,10 +476,10 @@ export default function BottomToolDock({
                     onClick={(e) => { e.stopPropagation(); toggleHidden(id); }}
                     className="absolute mt-12 w-5 h-5 rounded-full flex items-center justify-center text-[10px] active:scale-90"
                     style={{
-                      background: 'rgba(15, 21, 37, 0.95)',
-                      border: '1px solid rgba(255,255,255,0.1)',
+                      background: 'hsl(var(--card-bg) / 0.96)',
+                      border: '1px solid hsl(var(--border-color))',
                       transform: 'translateY(8px)',
-                      color: hidden ? 'rgba(180,195,220,0.5)' : '#22d3ee',
+                      color: hidden ? 'hsl(var(--muted-foreground) / 0.65)' : 'hsl(var(--primary))',
                     }}
                     title={hidden ? 'Show' : 'Hide'}
                     aria-label={hidden ? 'Show item' : 'Hide item'}

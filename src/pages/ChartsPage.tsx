@@ -145,7 +145,7 @@ export default function ChartsPage() {
         paddingTop: fullscreen ? 0 : 'max(env(safe-area-inset-top), 0px)',
         // Landscape (phone): bottom nav is hidden via CSS, so only reserve space for the 56px tool dock.
         paddingBottom: fullscreen ? 0 : isLandscapeSmall ? '56px' : '134px',
-        background: '#0B0F1A',
+        background: 'hsl(var(--background))',
       }}
     >
       {/* TOP HEADER — 56px, solid dark, NOT floating */}
@@ -153,8 +153,8 @@ export default function ChartsPage() {
         <div
           className="h-14 flex-shrink-0 flex items-center justify-between px-3 z-20 relative border-b"
           style={{
-            background: '#0F1525',
-            borderColor: 'rgba(255,255,255,0.06)',
+            background: 'hsl(var(--panel-header))',
+            borderColor: 'hsl(var(--border-color))',
           }}
         >
           {/* LEFT: Symbol + dropdown */}
@@ -296,8 +296,8 @@ export default function ChartsPage() {
               onClick={toggleFullscreen}
               className="w-9 h-9 rounded-lg flex items-center justify-center text-muted-foreground/80 hover:text-foreground transition-colors active:scale-90"
               style={{
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: 'hsl(var(--card-bg))',
+                border: '1px solid hsl(var(--border-color))',
               }}
               title="Fullscreen"
               aria-label="Toggle fullscreen"
@@ -313,7 +313,7 @@ export default function ChartsPage() {
         <div
           className="h-11 flex-shrink-0 flex items-center px-2 gap-1 z-10 border-b overflow-x-auto scrollbar-thin"
           style={{
-            background: '#0B0F1A',
+            background: 'hsl(var(--background))',
             borderColor: 'rgba(255,255,255,0.05)',
           }}
         >
@@ -329,7 +329,7 @@ export default function ChartsPage() {
                 style={
                   active
                     ? {
-                        background: 'linear-gradient(135deg, #22d3ee 0%, #3b82f6 100%)',
+                        background: 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(205 78% 47%) 100%)',
                         fontFamily: '"Inter", -apple-system, system-ui, sans-serif',
                       }
                     : { fontFamily: '"Inter", -apple-system, system-ui, sans-serif' }
@@ -360,8 +360,8 @@ export default function ChartsPage() {
             onClick={toggleFullscreen}
             className="absolute top-3 right-3 z-50 w-9 h-9 rounded-lg flex items-center justify-center text-foreground transition-all active:scale-90"
             style={{
-              background: 'rgba(15, 21, 37, 0.85)',
-              border: '1px solid rgba(255,255,255,0.08)',
+              background: 'hsl(var(--card-bg) / 0.92)',
+              border: '1px solid hsl(var(--border-color))',
               backdropFilter: 'blur(12px)',
               WebkitBackdropFilter: 'blur(12px)',
             }}
@@ -376,7 +376,7 @@ export default function ChartsPage() {
       {/* Search overlay close */}
       {searchOpen && (
         <div
-          className="fixed inset-0 z-10 bg-black/20"
+          className="fixed inset-0 z-10 bg-foreground/10"
           onClick={() => {
             setSearchOpen(false);
             setSearchQuery('');

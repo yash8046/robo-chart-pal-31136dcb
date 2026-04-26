@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries, createSeriesMarkers } from 'lightweight-charts';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -52,6 +52,24 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [magnetMode, setMagnetMode] = useState(false);
+  const isDarkTheme = useMemo(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'), []);
+  const chartTheme = useMemo(() => isDarkTheme
+    ? {
+        background: 'hsl(222 47% 5%)',
+        text: 'hsl(215 15% 62% / 0.78)',
+        gridVert: 'hsl(215 30% 64% / 0.06)',
+        gridHorz: 'hsl(215 30% 64% / 0.08)',
+        border: 'hsl(215 30% 64% / 0.12)',
+        labelBg: 'hsl(222 35% 12%)',
+      }
+    : {
+        background: 'hsl(210 35% 97%)',
+        text: 'hsl(215 16% 38% / 0.92)',
+        gridVert: 'hsl(214 25% 60% / 0.18)',
+        gridHorz: 'hsl(214 25% 60% / 0.22)',
+        border: 'hsl(214 25% 60% / 0.34)',
+        labelBg: 'hsl(210 28% 92%)',
+      }, [isDarkTheme]);
   const { togglePin, isPinned } = usePinnedTools();
   const { trackFeatureUse } = useGamificationContext();
 
@@ -117,22 +135,22 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
 
       const chart = createChart(chartRef.current, {
         layout: {
-          background: { type: ColorType.Solid, color: '#0B0F1A' },
-          textColor: 'rgba(180, 195, 220, 0.55)',
+          background: { type: ColorType.Solid, color: chartTheme.background },
+          textColor: chartTheme.text,
           fontSize: 11,
           fontFamily: '"Inter", -apple-system, "SF Pro Display", system-ui, sans-serif',
         },
         grid: {
-          vertLines: { color: 'rgba(120, 145, 190, 0.04)' },
-          horzLines: { color: 'rgba(120, 145, 190, 0.06)' },
+          vertLines: { color: chartTheme.gridVert },
+          horzLines: { color: chartTheme.gridHorz },
         },
         crosshair: {
           mode: 0,
-          vertLine: { color: 'rgba(94, 234, 212, 0.35)', width: 1, style: 2, labelBackgroundColor: '#0F1525' },
-          horzLine: { color: 'rgba(94, 234, 212, 0.35)', width: 1, style: 2, labelBackgroundColor: '#0F1525' },
+          vertLine: { color: 'hsl(var(--primary) / 0.55)', width: 1, style: 2, labelBackgroundColor: chartTheme.labelBg },
+          horzLine: { color: 'hsl(var(--primary) / 0.55)', width: 1, style: 2, labelBackgroundColor: chartTheme.labelBg },
         },
-        rightPriceScale: { borderColor: 'rgba(120, 145, 190, 0.08)' },
-        timeScale: { borderColor: 'rgba(120, 145, 190, 0.08)', timeVisible: true, rightOffset: 10 },
+        rightPriceScale: { borderColor: chartTheme.border },
+        timeScale: { borderColor: chartTheme.border, timeVisible: true, rightOffset: 10 },
         localization: { priceFormatter: (p: number) => (marketRegion === 'US' ? '$' : '₹') + p.toFixed(2) },
       });
 
@@ -224,7 +242,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
       cleanupRef.current?.();
       cleanupRef.current = null;
     };
-  }, [selectedSymbol, selectedTimeframe, fullscreen, landscapeFullscreen, marketRegion]);
+  }, [selectedSymbol, selectedTimeframe, fullscreen, landscapeFullscreen, marketRegion, chartTheme]);
 
   // Apply candlestick pattern markers
   useEffect(() => {
