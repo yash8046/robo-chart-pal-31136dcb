@@ -1,6 +1,7 @@
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { ArrowUpRight, ArrowDownRight, FlaskConical } from 'lucide-react';
 import { formatINR } from '@/lib/exchangeRate';
+import CryptoLogo from '@/components/CryptoLogo';
 
 function formatCompact(val: number) {
   const abs = Math.abs(val);
@@ -39,9 +40,12 @@ export default function CryptoPositions() {
               return (
                 <div key={pos.id} className="rounded-2xl bg-card/40 p-4 active:bg-card/60 transition-colors duration-150">
                   <div className="flex items-start justify-between">
-                    <div>
-                      <p className="font-mono text-[14px] font-bold text-foreground/90">{pair?.label || pos.pair}</p>
-                      <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">{pos.quantity} units</p>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <CryptoLogo baseAsset={pos.pair.replace('USDT', '')} size={32} />
+                      <div className="min-w-0">
+                        <p className="font-mono text-[14px] font-bold text-foreground/90 truncate">{pair?.label || pos.pair}</p>
+                        <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">{pos.quantity} units</p>
+                      </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <div className="text-right">
