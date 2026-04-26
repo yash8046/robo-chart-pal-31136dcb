@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type WheelEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 
@@ -47,9 +47,43 @@ export function MarketTicker({
   loading?: boolean;
   onSelect?: (item: MarketTickerItem) => void;
 }) {
+  const dragState = useRef({ active: false, startX: 0, scrollLeft: 0 });
+
+  const handleWheel = (event: WheelEvent<HTMLDivElement>) => {
+    const target = event.currentTarget;
+    if (target.scrollWidth <= target.clientWidth) return;
+    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    if (!delta) return;
+    event.preventDefault();
+    target.scrollLeft += delta;
+  };
+
+  const handleMouseDown = (event: MouseEvent<HTMLDivElement>) => {
+    const target = event.currentTarget;
+    if (target.scrollWidth <= target.clientWidth) return;
+    dragState.current = { active: true, startX: event.clientX, scrollLeft: target.scrollLeft };
+  };
+
+  const handleMouseMove = (event: MouseEvent<HTMLDivElement>) => {
+    if (!dragState.current.active) return;
+    event.preventDefault();
+    event.currentTarget.scrollLeft = dragState.current.scrollLeft - (event.clientX - dragState.current.startX);
+  };
+
+  const stopDragging = () => {
+    dragState.current.active = false;
+  };
+
   return (
     <div className="-mx-4 max-w-[calc(100%+2rem)] border-b border-border bg-transparent px-4 py-2">
-      <div className="flex w-full touch-pan-x items-center gap-x-6 overflow-x-auto overscroll-x-contain whitespace-nowrap [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div
+        onWheel={handleWheel}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={stopDragging}
+        onMouseUp={stopDragging}
+        className="flex w-full cursor-grab touch-pan-x select-none items-center gap-x-6 overflow-x-auto overscroll-x-contain whitespace-nowrap active:cursor-grabbing [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
         {loading ? (
           <MarketTickerSkeleton />
         ) : (
