@@ -43,6 +43,7 @@ export default function MobileBottomNav() {
       style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 10px)' }}
     >
       <nav
+        data-tour="bottom-nav"
         className="pointer-events-auto relative w-full max-w-[430px] sm:max-w-[560px] lg:max-w-[620px] rounded-full overflow-hidden"
         style={{
           background: 'linear-gradient(180deg, hsl(var(--card) / 0.78) 0%, hsl(var(--background) / 0.9) 100%)',
