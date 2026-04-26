@@ -39,10 +39,12 @@ export interface WatchlistItem {
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianYahooSymbol = (yahooSymbol?: string) =>
   !!yahooSymbol && (yahooSymbol.endsWith('.NS') || yahooSymbol.endsWith('.BO') || INDIAN_INDICES.includes(yahooSymbol));
-const normalizeStoredStockPrice = (value: number, yahooSymbol?: string) => {
+const normalizeStoredStockPrice = (value: number, yahooSymbol?: string, referenceInrPrice?: number) => {
   if (!Number.isFinite(value) || value <= 0) return value;
   const isUSStock = !!yahooSymbol && !isIndianYahooSymbol(yahooSymbol);
-  return isUSStock && value < 1000 ? value * latestUsdToInr : value;
+  if (!isUSStock) return value;
+  if (referenceInrPrice && value < referenceInrPrice * 0.2) return value * latestUsdToInr;
+  return value < 5000 ? value * latestUsdToInr : value;
 };
 
 let latestUsdToInr = 85.5;
@@ -202,14 +204,15 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             const yahooSymbol = yahooBySymbol.get(p.symbol) as string | undefined;
             const rawEntryPrice = Number(p.entry_price);
             const rawCurrentPrice = Number(p.current_price) > 0 ? Number(p.current_price) : rawEntryPrice;
+            const entryPrice = normalizeStoredStockPrice(rawEntryPrice, yahooSymbol);
             return {
               id: p.id,
               symbol: p.symbol,
               yahooSymbol,
               side: p.side as 'long' | 'short',
-              entryPrice: normalizeStoredStockPrice(rawEntryPrice, yahooSymbol),
+              entryPrice,
               quantity: Number(p.quantity),
-              currentPrice: normalizeStoredStockPrice(rawCurrentPrice, yahooSymbol),
+              currentPrice: normalizeStoredStockPrice(rawCurrentPrice, yahooSymbol, entryPrice),
               timestamp: new Date(p.created_at).getTime(),
             };
           }),
