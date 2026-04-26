@@ -17,7 +17,7 @@ import AnimatedNumber from '@/components/AnimatedNumber';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import AISignals from '@/components/AISignals';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import { addRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
+import { addRecentlyViewedStock, updateRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 
 interface StockFundamentals {
   name: string;
@@ -522,15 +522,17 @@ export default function StockDetailPage() {
       setData(baseData);
       setLoading(false);
       hasLoadedRef.current = true;
-      addRecentlyViewedStock({ symbol: displaySymbol, name, changePercent: changePct });
+      addRecentlyViewedStock({ symbol: displaySymbol, name, price, changePercent: changePct, volume: latestVolume });
 
       // 3) Enrich with fundamentals in the background (non-blocking).
       if (tf === '1D') supabase.functions
         .invoke('yahoo-finance-fundamentals', { body: { symbol: yahooSym } })
         .then(({ data: fundData }) => {
           if (!fundData || fundData.error) return;
-          setData(prev => prev ? {
-            ...prev,
+          setData(prev => {
+            if (!prev) return prev;
+            const enriched = {
+              ...prev,
             marketCap: fundData.marketCap != null ? (isIndian ? fundData.marketCap : fundData.marketCap * rate) : prev.marketCap,
             peRatio: fundData.peRatio ?? prev.peRatio,
             eps: fundData.eps != null ? (isIndian ? fundData.eps : fundData.eps * rate) : prev.eps,
@@ -542,7 +544,17 @@ export default function StockDetailPage() {
             avgVolume: fundData.avgVolume ?? prev.avgVolume,
             dividendYield: fundData.dividendYield ?? prev.dividendYield,
             beta: fundData.beta ?? prev.beta,
-          } : prev);
+            };
+            updateRecentlyViewedStock({
+              symbol: enriched.symbol,
+              name: enriched.name,
+              price: enriched.price,
+              changePercent: enriched.changePercent,
+              sector: enriched.sector,
+              volume: enriched.volume,
+            });
+            return enriched;
+          });
         })
         .catch(e => console.warn('Fundamentals API failed', e));
     } catch (e) {

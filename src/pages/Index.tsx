@@ -21,6 +21,7 @@ import TradingChart from '@/components/TradingChart';
 import StockLogo from '@/components/StockLogo';
 import MarketIndices from '@/components/MarketIndices';
 import RecentlyViewedStocks from '@/components/RecentlyViewedStocks';
+import RecommendedForYou from '@/components/RecommendedForYou';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import NotificationCenter from '@/components/NotificationCenter';
 import AchievementIcon from '@/components/AchievementIcon';
@@ -468,6 +469,7 @@ function DesktopExploreTab() {
   return (
     <div className="space-y-6">
       <RecentlyViewedStocks />
+      <RecommendedForYou />
       <ExploreStocks />
     </div>
   );
@@ -483,6 +485,7 @@ function ExploreTab() {
   return (
     <div className="space-y-6">
       <RecentlyViewedStocks />
+      <RecommendedForYou />
       <ExploreStocks />
       <TopPerformers />
 
