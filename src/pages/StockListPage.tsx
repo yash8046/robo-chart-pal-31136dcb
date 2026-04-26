@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import StockGridSection, { StockCard, type StockGridItem } from '@/components/StockGridSection';
+import { StockCard, type StockGridItem } from '@/components/StockGridSection';
 import { supabase } from '@/integrations/supabase/client';
 import { usePersonalization } from '@/hooks/usePersonalization';
 
