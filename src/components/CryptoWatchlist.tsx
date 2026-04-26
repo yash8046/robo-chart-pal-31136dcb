@@ -272,8 +272,8 @@ export default function CryptoWatchlist({ onSelect }: { onSelect?: (symbol: stri
         <div
           className="rounded-2xl p-8 text-center space-y-3"
           style={{
-            background: 'hsl(0 0% 100% / 0.03)',
-            border: '1px dashed hsl(0 0% 100% / 0.1)',
+            background: 'hsl(var(--card-bg))',
+            border: '1px dashed hsl(var(--border-color))',
           }}
         >
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 mx-auto">
