@@ -22,7 +22,7 @@ interface ProfileSidebarProps {
 
 export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { user, signOut } = useAuth();
-  const { theme, setTheme } = useTheme();
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const { xp, level, tag, progress, xpInLevel, xpToNext, streak } = useGamificationContext();
   const { trades, positions } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
@@ -53,7 +53,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const userEmail = user?.email || '';
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
   const avatarPreset = getAvatarPreset(avatarPresetId);
-  const isLight = theme === 'light';
+  const isLight = resolvedTheme === 'light';
 
   const go = (to: string) => { onClose(); navigate(to); };
 
@@ -175,8 +175,8 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
               className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-xl hover:bg-accent/20 transition-all active:scale-[0.97]"
             >
               {isLight ? <Sun className="w-4 h-4 text-warning" /> : <Moon className="w-4 h-4 text-primary" />}
-              <span className="text-[11px] font-semibold text-foreground flex-1 text-left">Light Mode</span>
-              <span className="text-[9px] font-bold text-muted-foreground">{isLight ? 'ON' : 'OFF'}</span>
+              <span className="text-[11px] font-semibold text-foreground flex-1 text-left">Theme</span>
+              <span className="text-[9px] font-bold text-muted-foreground">{isLight ? 'LIGHT' : 'DARK'}</span>
             </button>
             <MenuItem icon={Trophy} label="Achievements" color="text-warning" onClick={() => go('/profile')} badge={totalTrades > 0 ? '🔥' : ''} />
             <MenuItem icon={Wallet} label="Credits" color={isLowCredits ? 'text-warning' : 'text-primary'} onClick={() => go('/credits')} />

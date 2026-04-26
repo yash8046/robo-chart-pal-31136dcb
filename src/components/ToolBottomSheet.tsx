@@ -62,7 +62,7 @@ export default function ToolBottomSheet({
   return createPortal(
     <>
       <div
-        className="fixed inset-0 z-[9000] bg-black/30 backdrop-blur-[6px]"
+        className="fixed inset-0 z-[9000] bg-foreground/20 backdrop-blur-[6px]"
         style={{ animation: 'glass-fade-in 150ms ease-out' }}
         onClick={onClose}
       />
@@ -74,12 +74,12 @@ export default function ToolBottomSheet({
           bottom: bottomOffset,
           height: `${heightPct}vh`,
           maxHeight: `calc(100dvh - ${bottomOffset + 60}px)`,
-          background: 'linear-gradient(180deg, rgba(12, 17, 30, 0.92), rgba(8, 11, 22, 0.96))',
+          background: 'linear-gradient(180deg, hsl(var(--card-bg) / 0.96), hsl(var(--background) / 0.98))',
           backdropFilter: 'blur(25px) saturate(150%)',
           WebkitBackdropFilter: 'blur(25px) saturate(150%)',
-          border: '1px solid hsl(var(--foreground) / 0.07)',
+          border: '1px solid hsl(var(--border-color))',
           borderBottom: 'none',
-          boxShadow: '0 -12px 50px -10px rgba(0, 0, 0, 0.6), 0 0 0 1px hsl(var(--foreground) / 0.03) inset, 0 -2px 20px -5px hsl(var(--primary) / 0.06)',
+          boxShadow: '0 -12px 50px -10px hsl(var(--foreground) / 0.18), 0 0 0 1px hsl(var(--foreground) / 0.03) inset, 0 -2px 20px -5px hsl(var(--primary) / 0.08)',
           animation: 'tool-sheet-up 220ms cubic-bezier(0.16, 1, 0.3, 1)',
         }}
         onTouchStart={onTouchStart}
