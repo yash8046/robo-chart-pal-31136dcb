@@ -15,6 +15,7 @@ import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 import SipCreateModal from '@/components/SipCreateModal';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { trackCryptoView, updateRecentlyViewedCrypto } from '@/lib/recentlyViewedCrypto';
 
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
@@ -239,9 +240,14 @@ export default function CryptoDetailPage() {
     if (pair && !viewTrackedRef.current) {
       viewTrackedRef.current = true;
       awardPageXP('VIEW_STOCK_DETAIL').catch(() => {});
+      trackCryptoView({
+        symbol: pair,
+        name: pairInfo?.label || pair,
+        baseAsset: pairInfo?.baseAsset || pair.replace(/USDT$/, ''),
+      });
     }
     return () => { viewTrackedRef.current = false; };
-  }, [pair, awardPageXP]);
+  }, [pair, pairInfo, awardPageXP]);
 
   useEffect(() => {
     let mounted = true;
@@ -258,6 +264,13 @@ export default function CryptoDetailPage() {
           volume: parseFloat(t.volume),
           quoteVolume: parseFloat(t.quoteVolume) * usdToInr,
         });
+        updateRecentlyViewedCrypto({
+          symbol: pair,
+          name: pairInfo?.label || pair,
+          baseAsset: pairInfo?.baseAsset || pair.replace(/USDT$/, ''),
+          price: parseFloat(t.lastPrice) * usdToInr,
+          changePercent: parseFloat(t.priceChangePercent),
+        });
       } catch (e) {
         console.warn('CryptoDetail fetch error:', e);
       }
@@ -265,7 +278,7 @@ export default function CryptoDetailPage() {
     load();
     const id = window.setInterval(load, 30_000);
     return () => { mounted = false; window.clearInterval(id); };
-  }, [pair, usdToInr]);
+  }, [pair, pairInfo, usdToInr]);
 
   const isUp = stats ? stats.changePct >= 0 : false;
 
