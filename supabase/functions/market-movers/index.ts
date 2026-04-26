@@ -149,12 +149,13 @@ serve(async (req) => {
 
 async function fetchIndividual(symbols: string[], suffix: string, names: Record<string, string>) {
   const results: any[] = [];
-  const fetches = symbols.map(async (sym) => {
+  const batches = Array.from({ length: Math.ceil(symbols.length / 5) }, (_, index) => symbols.slice(index * 5, index * 5 + 5));
+
+  for (const batch of batches) {
+    await Promise.all(batch.map(async (sym) => {
     try {
       const url = `https://query1.finance.yahoo.com/v8/finance/chart/${sym}${suffix}?interval=1d&range=1d`;
-      const resp = await fetch(url, {
-        headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
-      });
+      const resp = await fetchWithTimeout(url, 3000);
       if (!resp.ok) return;
       const data = await resp.json();
       const meta = data?.chart?.result?.[0]?.meta;
@@ -169,8 +170,10 @@ async function fetchIndividual(symbols: string[], suffix: string, names: Record<
           change: Math.round(((price - prevClose) / prevClose) * 10000) / 100,
         });
       }
-    } catch {}
-  });
-  await Promise.all(fetches);
+    } catch {
+      return;
+    }
+    }));
+  }
   return results;
 }
