@@ -48,12 +48,12 @@ export function MarketTicker({
   onSelect?: (item: MarketTickerItem) => void;
 }) {
   return (
-    <div className="-mx-4 border-b border-border bg-transparent px-4 py-2">
-      <div className="flex items-center gap-x-6 overflow-x-auto whitespace-nowrap scrollbar-none">
+    <div className="-mx-4 max-w-[calc(100%+2rem)] border-b border-border bg-transparent px-4 py-2">
+      <div className="flex w-full touch-pan-x items-center gap-x-6 overflow-x-auto overscroll-x-contain whitespace-nowrap [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {loading ? (
           <MarketTickerSkeleton />
         ) : (
-          <div className="flex min-w-max items-center gap-x-6">
+          <div className="flex w-max min-w-max items-center gap-x-6">
             {items.map((item) => {
               const isPositive = item.changePercent >= 0;
               return (
@@ -61,7 +61,7 @@ export function MarketTicker({
                   key={item.symbol}
                   type="button"
                   onClick={() => onSelect?.(item)}
-                  className="flex items-center gap-x-2 whitespace-nowrap text-left transition-transform duration-100 active:scale-95"
+                  className="flex shrink-0 items-center gap-x-2 whitespace-nowrap text-left transition-transform duration-100 active:scale-95"
                 >
                   <span className="text-sm font-medium text-muted-foreground">{item.name}</span>
                   <span className="font-mono text-sm font-medium text-foreground">{formatIndexPrice(item.price)}</span>
