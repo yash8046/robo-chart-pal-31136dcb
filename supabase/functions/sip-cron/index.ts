@@ -93,7 +93,7 @@ async function processSip(
 
     const { data: bal, error: balReadErr } = await supabase
       .from("portfolio_balance").select("*")
-      .eq("user_id", userId).eq("market", market).maybeSingle();
+      .eq("user_id", userId).eq("market", "stock").maybeSingle();
 
     if (balReadErr) {
       console.error(`[SIP ${planId}] balance read error`, balReadErr);

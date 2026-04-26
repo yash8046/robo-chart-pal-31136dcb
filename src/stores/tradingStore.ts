@@ -273,6 +273,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       ]);
       const failed = results.find(r => r.error);
       if (failed?.error) throw failed.error;
+      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
       await get().loadFromDB();
       return true;
     } else {
@@ -300,6 +301,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         ]);
         const failed = results.find(r => r.error);
         if (failed?.error) throw failed.error;
+        window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
       } else {
         set({
           balance: newBalance,
@@ -313,6 +315,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         ]);
         const failed = results.find(r => r.error);
         if (failed?.error) throw failed.error;
+        window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
       }
       await get().loadFromDB();
       return true;
@@ -348,6 +351,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     ]);
     const failed = results.find(r => r.error);
     if (failed?.error) throw failed.error;
+    window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
     await get().loadFromDB();
     return true;
   },
@@ -365,3 +369,12 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     marketRegion: state.marketRegion,
   }),
 }));
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('portfolio-balance-updated', ((event: CustomEvent<{ balance: number }>) => {
+    const balance = event.detail?.balance;
+    if (typeof balance === 'number') {
+      useTradingStore.setState({ balance });
+    }
+  }) as EventListener);
+}
