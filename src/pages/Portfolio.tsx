@@ -234,12 +234,17 @@ export default function Portfolio() {
                     const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
                     const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
                     return (
-                      <div key={pos.id} className="flex items-center justify-between px-4 py-3.5">
-                        <div className="min-w-0 flex-1">
-                          <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.symbol}</p>
-                          <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
-                            {pos.quantity} × {formatINR(pos.entryPrice)}
-                          </p>
+                      <div key={pos.id} className="flex items-center justify-between gap-3 px-4 py-3.5">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary/80">
+                            <BarChart3 className="h-4 w-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.symbol}</p>
+                            <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
+                              {pos.quantity} × {formatINR(pos.entryPrice)}
+                            </p>
+                          </div>
                         </div>
                         <div className="text-right">
                           <p className={`font-mono text-[13px] font-bold ${pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
@@ -273,12 +278,17 @@ export default function Portfolio() {
                     const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
                     const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
                     return (
-                      <div key={pos.id} className="flex items-center justify-between px-4 py-3.5">
-                        <div className="min-w-0 flex-1">
-                          <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.pair}</p>
-                          <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
-                            {pos.quantity} × {formatINR(pos.entryPrice)}
-                          </p>
+                      <div key={pos.id} className="flex items-center justify-between gap-3 px-4 py-3.5">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-warning/10 text-warning/80">
+                            <Bitcoin className="h-4 w-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.pair}</p>
+                            <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
+                              {pos.quantity} × {formatINR(pos.entryPrice)}
+                            </p>
+                          </div>
                         </div>
                         <div className="text-right">
                           <p className={`font-mono text-[13px] font-bold ${pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
@@ -417,19 +427,26 @@ export default function Portfolio() {
             </div>
             <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/20">
               {visibleTrades.map(t => (
-                <div key={t.id} className="flex items-center justify-between px-4 py-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[12px] font-semibold text-foreground/85">{t.symbol}</span>
-                      <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-                        t.side === 'buy' ? 'bg-gain/10 text-gain/80' : 'bg-loss/10 text-loss/80'
-                      }`}>
-                        {t.side === 'buy' ? 'Buy' : 'Sell'}
-                      </span>
+                <div key={t.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                      t.market === 'Crypto' ? 'bg-warning/10 text-warning/80' : 'bg-primary/10 text-primary/80'
+                    }`}>
+                      {t.market === 'Crypto' ? <Bitcoin className="h-4 w-4" /> : <BarChart3 className="h-4 w-4" />}
                     </div>
-                    <p className="text-[9px] text-muted-foreground/35 mt-0.5 font-mono">
-                      {new Date(t.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[12px] font-semibold text-foreground/85">{t.symbol}</span>
+                        <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                          t.side === 'buy' ? 'bg-gain/10 text-gain/80' : 'bg-loss/10 text-loss/80'
+                        }`}>
+                          {t.side === 'buy' ? 'Buy' : 'Sell'}
+                        </span>
+                      </div>
+                      <p className="text-[9px] text-muted-foreground/35 mt-0.5 font-mono">
+                        {new Date(t.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                      </p>
+                    </div>
                   </div>
                   <div className="text-right">
                     <p className="text-[12px] font-mono font-medium text-foreground/70">{formatCompact(t.total)}</p>
