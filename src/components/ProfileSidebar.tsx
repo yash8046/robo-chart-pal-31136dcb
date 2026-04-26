@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTheme } from 'next-themes';
 import {
   Trophy, Wallet, AlertTriangle, Shield, FileText, LogOut,
-  ChevronRight, TrendingUp, BarChart3, Zap, X, Flame
+  ChevronRight, TrendingUp, BarChart3, Flame, Moon, Sun
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -21,6 +22,7 @@ interface ProfileSidebarProps {
 
 export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { user, signOut } = useAuth();
+  const { theme, setTheme } = useTheme();
   const { xp, level, tag, progress, xpInLevel, xpToNext, streak } = useGamificationContext();
   const { trades, positions } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
@@ -51,6 +53,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const userEmail = user?.email || '';
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
   const avatarPreset = getAvatarPreset(avatarPresetId);
+  const isLight = theme === 'light';
 
   const go = (to: string) => { onClose(); navigate(to); };
 
@@ -167,6 +170,14 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
 
           {/* Menu items */}
           <div className="space-y-0.5">
+            <button
+              onClick={() => setTheme(isLight ? 'dark' : 'light')}
+              className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-xl hover:bg-accent/20 transition-all active:scale-[0.97]"
+            >
+              {isLight ? <Sun className="w-4 h-4 text-warning" /> : <Moon className="w-4 h-4 text-primary" />}
+              <span className="text-[11px] font-semibold text-foreground flex-1 text-left">Light Mode</span>
+              <span className="text-[9px] font-bold text-muted-foreground">{isLight ? 'ON' : 'OFF'}</span>
+            </button>
             <MenuItem icon={Trophy} label="Achievements" color="text-warning" onClick={() => go('/profile')} badge={totalTrades > 0 ? '🔥' : ''} />
             <MenuItem icon={Wallet} label="Credits" color={isLowCredits ? 'text-warning' : 'text-primary'} onClick={() => go('/credits')} />
             <MenuItem icon={AlertTriangle} label="Disclaimer" color="text-warning" onClick={() => go('/disclaimer')} />

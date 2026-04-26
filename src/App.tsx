@@ -1,6 +1,7 @@
 import { useEffect, lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HashRouter, Route, Routes } from "react-router-dom";
+import { ThemeProvider } from "next-themes";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -150,11 +151,12 @@ const App = () => {
 
   return (
   <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <AuthProvider>
-        <GamificationProvider>
+    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="algoinsight-theme">
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <AuthProvider>
+          <GamificationProvider>
         <FirstUseDisclaimer />
         {standaloneRoute ? (
           <Suspense fallback={<AppSkeleton />}>{standaloneRoute}</Suspense>
@@ -191,9 +193,10 @@ const App = () => {
           <MobileBottomNav />
         </HashRouter>
         )}
-        </GamificationProvider>
-      </AuthProvider>
-    </TooltipProvider>
+          </GamificationProvider>
+        </AuthProvider>
+      </TooltipProvider>
+    </ThemeProvider>
   </QueryClientProvider>
   );
 };
