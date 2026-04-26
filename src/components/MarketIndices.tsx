@@ -21,7 +21,6 @@ const INDEX_PLACEHOLDERS: MarketTickerItem[] = [
 ];
 
 const POLL_INTERVAL_MS = 15_000;
-const STALE_AFTER_MS = 45_000;
 
 const formatIndexPrice = (value: number) => value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
@@ -127,8 +126,6 @@ export default function MarketIndices() {
       window.clearInterval(interval);
     };
   }, []);
-
-  const live = lastUpdated > 0 && Date.now() - lastUpdated < STALE_AFTER_MS;
 
   return (
     <MarketTicker
