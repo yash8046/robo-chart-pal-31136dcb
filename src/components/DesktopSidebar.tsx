@@ -69,12 +69,11 @@ export default function DesktopSidebar() {
                           ? 'bg-primary/10 shadow-[0_0_18px_hsl(var(--primary)/0.16)]'
                           : 'group-hover/sidebar:bg-transparent hover:bg-sidebar-accent/70 hover:scale-105 hover:shadow-[0_0_16px_hsl(var(--primary)/0.10)]'
                       }`}>
-                        <item.icon className="w-4.5 h-4.5" />
+                        <item.icon className="w-[18px] h-[18px]" />
                       </span>
                       <span className="ml-3 opacity-0 translate-x-2 group-hover/sidebar:opacity-100 group-hover/sidebar:translate-x-0 group-focus-within/sidebar:opacity-100 group-focus-within/sidebar:translate-x-0 transition-all duration-200 whitespace-nowrap">
                         {item.label}
                       </span>
-                      {item.label}
                       {item.to === '/credits' && credits !== null && (
                         <span className={`ml-auto mr-3 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full opacity-0 translate-x-2 group-hover/sidebar:opacity-100 group-hover/sidebar:translate-x-0 group-focus-within/sidebar:opacity-100 group-focus-within/sidebar:translate-x-0 transition-all duration-200 ${
                           isLowCredits ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'
