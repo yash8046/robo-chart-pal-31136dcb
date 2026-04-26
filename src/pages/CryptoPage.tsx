@@ -28,6 +28,8 @@ const TABS = [
   { key: 'holdings', label: 'Holdings', icon: Briefcase },
 ] as const;
 
+const DESKTOP_TABS = TABS.filter(tab => tab.key !== 'watchlist');
+
 type TabKey = typeof TABS[number]['key'];
 
 function useIsLandscape() {
@@ -334,7 +336,7 @@ export default function CryptoPage() {
             )}
           </div>
           <div className="flex items-center gap-1.5">
-            {TABS.map(tab => {
+            {DESKTOP_TABS.map(tab => {
               const isActive = activeTab === tab.key;
               return (
                 <button key={tab.key} onClick={() => setActiveTab(tab.key)}
@@ -354,19 +356,9 @@ export default function CryptoPage() {
         {/* Main content */}
         <div className="flex-1 flex gap-4 min-h-0 overflow-hidden">
           {activeTab === 'explore' && (
-            <>
-              <div className="flex-1 overflow-y-auto scrollbar-thin space-y-5">
-                <CryptoFavoritesStrip onSelect={goToDetail} />
-                <CryptoTopMovers onSelect={goToDetail} />
-              </div>
-              <div className="w-[300px] flex-shrink-0 overflow-y-auto scrollbar-thin">
-                <CryptoWatchlist onSelect={goToDetail} />
-              </div>
-            </>
-          )}
-          {activeTab === 'watchlist' && (
-            <div className="flex-1 overflow-y-auto scrollbar-thin">
-              <CryptoWatchlist onSelect={goToDetail} />
+            <div className="flex-1 overflow-y-auto scrollbar-thin space-y-5">
+              <CryptoFavoritesStrip onSelect={goToDetail} />
+              <CryptoTopMovers onSelect={goToDetail} />
             </div>
           )}
           {activeTab === 'holdings' && (
@@ -377,6 +369,9 @@ export default function CryptoPage() {
               </div>
             </div>
           )}
+          <div className="w-[300px] flex-shrink-0 overflow-y-auto scrollbar-thin">
+            <CryptoWatchlist onSelect={goToDetail} />
+          </div>
         </div>
       </div>
     </DesktopLayout>
