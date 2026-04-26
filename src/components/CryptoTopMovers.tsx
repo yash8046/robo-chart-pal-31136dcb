@@ -11,6 +11,11 @@ interface TickerInfo {
   changePercent: number;
 }
 
+const getChangeAmount = (price: number, changePercent: number) => {
+  const previousPrice = changePercent <= -100 ? 0 : price / (1 + changePercent / 100);
+  return price - previousPrice;
+};
+
 export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: string) => void }) {
   const { setSelectedPair, usdToInr } = useCryptoStore();
   const [tickers, setTickers] = useState<TickerInfo[]>(() => {
@@ -73,30 +78,39 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
     onSelect?.(sym);
   };
 
-  const Card = ({ t }: { t: TickerInfo }) => (
-    <button
-      onClick={() => handleClick(t.symbol)}
-      className={`rounded-3xl p-4 min-h-[110px] text-left active:scale-95 transition-all duration-150 glass-surface ${
-        t.changePercent >= 0
-          ? 'hover:shadow-[0_0_12px_hsl(142_71%_45%/0.08)]'
-          : 'hover:shadow-[0_0_12px_hsl(0_72%_51%/0.08)]'
-      }`}
-    >
-      <div className="flex items-center gap-2">
-        <CryptoLogo baseAsset={t.label} size={26} />
-        <div className="min-w-0">
-          <div className="font-mono text-[12px] font-bold text-foreground/90 truncate">{t.label}</div>
-          <div className="text-[10px] text-muted-foreground/50 truncate">USDT</div>
+  const Card = ({ t }: { t: TickerInfo }) => {
+    const changeAmount = getChangeAmount(t.price, t.changePercent);
+
+    return (
+      <button
+        onClick={() => handleClick(t.symbol)}
+        className={`rounded-3xl p-4 min-h-[110px] text-left active:scale-95 transition-all duration-150 glass-surface ${
+          t.changePercent >= 0
+            ? 'hover:shadow-[0_0_12px_hsl(142_71%_45%/0.08)]'
+            : 'hover:shadow-[0_0_12px_hsl(0_72%_51%/0.08)]'
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          <CryptoLogo baseAsset={t.label} size={26} />
+          <div className="min-w-0">
+            <div className="font-mono text-[12px] font-bold text-foreground/90 truncate">{t.label}</div>
+            <div className="text-[10px] text-muted-foreground/50 truncate">USDT</div>
+          </div>
         </div>
-      </div>
-      <div className="font-mono text-[16px] font-bold text-foreground mt-2">
-        ₹{t.price.toLocaleString('en-IN', { maximumFractionDigits: 1 })}
-      </div>
-      <div className={`font-mono text-[12px] font-semibold mt-1 ${t.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
-        {t.changePercent >= 0 ? '+' : ''}{t.changePercent.toFixed(2)}%
-      </div>
-    </button>
-  );
+        <div className="font-mono text-[16px] font-bold text-foreground mt-2">
+          ₹{t.price.toLocaleString('en-IN', { maximumFractionDigits: 1 })}
+        </div>
+        <div className={`font-mono text-[12px] font-semibold mt-1 ${t.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
+          {t.changePercent >= 0 ? '+' : ''}{t.changePercent.toFixed(2)}%
+          {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
+            <span className="ml-1 text-[10px] font-bold opacity-80">
+              ({changeAmount >= 0 ? '+' : ''}₹{Math.abs(changeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })})
+            </span>
+          )}
+        </div>
+      </button>
+    );
+  };
 
   return (
     <div className="space-y-6">

@@ -23,7 +23,15 @@ const formatPrice = (stock: StockGridItem) => {
   return `${stock.currency || '₹'}${stock.price.toLocaleString(locale, { maximumFractionDigits: stock.currency === '$' ? 1 : 2 })}`;
 };
 
+const getChangeAmount = (stock: StockGridItem) => {
+  if (typeof stock.changeAmount === 'number') return stock.changeAmount;
+  const previousPrice = stock.change <= -100 ? 0 : stock.price / (1 + stock.change / 100);
+  return stock.price - previousPrice;
+};
+
 export function StockCard({ stock, onClick }: { stock: StockGridItem; onClick: () => void }) {
+  const changeAmount = getChangeAmount(stock);
+
   return (
     <button
       type="button"
@@ -40,9 +48,9 @@ export function StockCard({ stock, onClick }: { stock: StockGridItem; onClick: (
       <p className="truncate text-[16px] font-bold text-foreground">{formatPrice(stock)}</p>
       <p className={`mt-1 truncate text-[12px] font-semibold ${stock.change >= 0 ? 'text-gain' : 'text-loss'}`}>
         {stock.change >= 0 ? '+' : ''}{stock.change.toFixed(2)}%
-        {typeof stock.changeAmount === 'number' && (
+        {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
           <span className="ml-1 text-[10px] font-bold opacity-80">
-            ({stock.changeAmount >= 0 ? '+' : ''}{stock.currency || '₹'}{Math.abs(stock.changeAmount).toLocaleString(stock.currency === '$' ? 'en-US' : 'en-IN', { maximumFractionDigits: 2 })})
+            ({changeAmount >= 0 ? '+' : ''}{stock.currency || '₹'}{Math.abs(changeAmount).toLocaleString(stock.currency === '$' ? 'en-US' : 'en-IN', { maximumFractionDigits: 2 })})
           </span>
         )}
       </p>
