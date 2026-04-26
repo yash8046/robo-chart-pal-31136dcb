@@ -69,14 +69,31 @@ function useIsCompactDesktop() {
 }
 
 function CryptoSummary() {
-  const { positions, trades } = useCryptoStore();
+  const { positions, updatePositionPrice } = useCryptoStore();
 
-  const unrealizedPnl = positions.reduce((sum, p) => sum + (p.currentPrice - p.entryPrice) * p.quantity, 0);
-  const realizedPnl = trades.reduce((sum, t) => sum + (t.pnl || 0), 0);
-  const totalPnl = unrealizedPnl + realizedPnl;
   const investedAmount = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0);
   const holdingsValue = positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
+  const totalPnl = holdingsValue - investedAmount;
   const returnPercent = investedAmount > 0 ? (totalPnl / investedAmount) * 100 : 0;
+
+  useEffect(() => {
+    if (positions.length === 0) return;
+
+    let active = true;
+    const symbols = Array.from(new Set(positions.map((position) => position.pair)));
+    const refreshPositionPrices = async () => {
+      const tickers = await fetchAllTickers(symbols);
+      if (!active) return;
+      symbols.forEach((symbol) => {
+        const ticker = tickers.get(symbol.toUpperCase());
+        if (ticker) updatePositionPrice(symbol, parseFloat(ticker.lastPrice));
+      });
+    };
+
+    refreshPositionPrices().catch(() => {});
+    const interval = window.setInterval(() => refreshPositionPrices().catch(() => {}), 30_000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, [positions.map((position) => position.pair).join(','), updatePositionPrice]);
 
   function formatCompact(val: number) {
     const abs = Math.abs(val);
@@ -106,7 +123,7 @@ function CryptoSummary() {
         <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">P&L</p>
           <p className={`font-mono text-sm font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-            {totalPnl >= 0 ? '+' : ''}{formatCompact(Math.abs(totalPnl))}
+            {totalPnl >= 0 ? '+' : '-'}{formatCompact(Math.abs(totalPnl))}
           </p>
         </div>
         <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
