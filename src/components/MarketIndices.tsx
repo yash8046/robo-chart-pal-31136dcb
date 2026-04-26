@@ -150,14 +150,14 @@ export default function MarketIndices() {
           const highs = candles.map((c) => c.high);
           const lows = candles.map((c) => c.low);
           const volumes = candles.map((c) => c.volume);
-          const price = snapshot.regularMarketPrice || latest?.close || item.price;
-          const previousClose = snapshot.previousClose || item.previousClose || item.price;
+          const price = parseMarketNumber(snapshot.regularMarketPrice || latest?.close || item.price);
+          const previousClose = parseMarketNumber(snapshot.previousClose || item.previousClose || item.price);
 
           return {
             ...item,
             price,
             previousClose,
-            changePercent: previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : item.changePercent,
+            changePercent: previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : parseMarketNumber(item.changePercent),
             open: candles[0]?.open || item.open,
             high: highs.length ? Math.max(...highs) : item.high,
             low: lows.length ? Math.min(...lows) : item.low,
