@@ -271,15 +271,13 @@ const Index = () => {
                   <Positions />
                 </div>
               )}
+              {isCompactDesktop && activeTab === 'watchlist' && <Watchlist />}
             </div>
 
             {/* Right: Watchlist sticky panel */}
-            <div className="group/watchlist w-14 xl:w-[320px] 2xl:w-[360px] hover:w-[320px] 2xl:hover:w-[360px] flex-shrink-0 overflow-hidden transition-[width] duration-300 ease-out">
+            <div className="hidden xl:block w-[320px] 2xl:w-[360px] flex-shrink-0 overflow-hidden transition-[width] duration-300 ease-out">
               <div className="sticky top-0 h-full">
-                <div className="xl:hidden group-hover/watchlist:hidden h-full min-h-[420px] glass-surface rounded-2xl flex flex-col items-center justify-start py-4 text-primary">
-                  <Star className="w-5 h-5" />
-                </div>
-                <div className="hidden xl:block group-hover/watchlist:block w-[320px] 2xl:w-[360px] overflow-y-auto scrollbar-thin">
+                <div className="w-[320px] 2xl:w-[360px] overflow-y-auto scrollbar-thin">
                   <Watchlist />
                 </div>
               </div>
