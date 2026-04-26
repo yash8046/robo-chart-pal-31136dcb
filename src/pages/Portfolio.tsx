@@ -54,7 +54,9 @@ export default function Portfolio() {
           const livePrice = data.regularMarketPrice || (data.candles?.length ? data.candles[data.candles.length - 1].close : null);
           if (livePrice && livePrice > 0) {
             updatePrice(pos.symbol, livePrice, data.previousClose || pos.entryPrice);
-            supabase.from('paper_positions').update({ current_price: livePrice }).eq('id', pos.id).then(({ error }) => {
+            const normalizedPosition = useTradingStore.getState().positions.find((p) => p.id === pos.id);
+            const normalizedPrice = normalizedPosition?.currentPrice ?? livePrice;
+            supabase.from('paper_positions').update({ current_price: normalizedPrice }).eq('id', pos.id).then(({ error }) => {
               if (error) console.warn(`Failed to persist price for ${pos.symbol}`, error);
             });
           }
