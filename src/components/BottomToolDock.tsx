@@ -38,6 +38,8 @@ interface BottomToolDockProps {
 
   /** Position relative to viewport bottom (px). Default 0 — sits flush on bottom of chart container. */
   bottomOffset?: number;
+  /** Render pinned/recents rail in normal layout flow so it reserves chart space. */
+  railInline?: boolean;
 }
 
 const LONG_PRESS_MS = 500;
@@ -58,6 +60,7 @@ export default function BottomToolDock({
   magnetMode, onToggleMagnet,
   showPatterns, onTogglePatterns,
   bottomOffset = 0,
+  railInline = false,
 }: BottomToolDockProps) {
   const { order, isHidden, toggleHidden, reorder, reset } = useDockOrder();
   const { pinnedTools, togglePin, isPinned } = usePinnedTools();
@@ -204,15 +207,15 @@ export default function BottomToolDock({
     return (
       <div
         data-bottom-dock
-        className="fixed left-2 z-[141] flex max-h-[46vh] flex-col gap-1.5 overflow-y-auto rounded-2xl border p-1.5 scrollbar-thin"
+        className={`${railInline ? 'relative h-full w-14 rounded-none border-y-0 border-l-0' : 'fixed left-2 z-[141] max-h-[46vh] rounded-2xl'} flex flex-col gap-1.5 overflow-y-auto border p-1.5 scrollbar-thin`}
         style={{
-          bottom: `calc(${bottomOffset}px + env(safe-area-inset-bottom, 0px) + 66px)`,
+          bottom: railInline ? undefined : `calc(${bottomOffset}px + env(safe-area-inset-bottom, 0px) + 66px)`,
           paddingLeft: 'max(0.375rem, env(safe-area-inset-left, 0px))',
           background: 'hsl(var(--background) / 0.9)',
           borderColor: 'hsl(var(--border) / 0.28)',
           backdropFilter: 'blur(18px)',
           WebkitBackdropFilter: 'blur(18px)',
-          boxShadow: '0 10px 28px hsl(var(--background) / 0.42)',
+          boxShadow: railInline ? 'none' : '0 10px 28px hsl(var(--background) / 0.42)',
         }}
         aria-label="Pinned drawing tools"
       >
@@ -329,7 +332,7 @@ export default function BottomToolDock({
 
   return (
     <>
-      {compact ? renderCompactFab() : (
+      {railInline ? renderShortcutRail() : compact ? renderCompactFab() : (
       <>
       {renderShortcutRail()}
       <div
