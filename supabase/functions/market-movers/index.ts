@@ -6,6 +6,33 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+const jsonResponse = (body: Record<string, unknown>, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+
+const clampCount = (value: unknown) => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.min(50, Math.max(1, Math.floor(parsed))) : 10;
+};
+
+async function fetchWithTimeout(url: string, timeoutMs = 4500) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Accept": "application/json",
+      },
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 // Large pool of popular NSE stocks across sectors
 const NSE_POOL = [
   "RELIANCE","TCS","HDFCBANK","INFY","ICICIBANK","HINDUNILVR","SBIN","BHARTIARTL",
@@ -65,7 +92,9 @@ serve(async (req) => {
   }
 
   try {
-    const { count = 10, market = 'IN' } = await req.json().catch(() => ({}));
+    const body = await req.json().catch(() => ({}));
+    const count = clampCount(body?.count);
+    const market = body?.market === 'US' ? 'US' : 'IN';
 
     const isUS = market === 'US';
     const pool = isUS ? US_POOL : NSE_POOL;
@@ -75,21 +104,14 @@ serve(async (req) => {
     const symbols = pool.map(s => `${s}${suffix}`).join(",");
     const url = `https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symbols}&range=1d&interval=1d`;
 
-    const response = await fetch(url, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-      },
-    });
+    const response = await fetchWithTimeout(url);
 
     if (!response.ok) {
       console.log("Spark API failed, using individual chart fallback");
       const results = await fetchIndividual(pool.slice(0, 20), suffix, names);
       results.sort((a: any, b: any) => b.change - a.change);
       const losers = [...results].reverse().filter((r: any) => r.change < 0).slice(0, count);
-      return new Response(
-        JSON.stringify({ gainers: results.slice(0, count), losers }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return jsonResponse({ gainers: results.slice(0, count), losers, fallback: true });
     }
 
     const data = await response.json();
@@ -118,27 +140,22 @@ serve(async (req) => {
     results.sort((a, b) => b.change - a.change);
     const losers = [...results].reverse().filter(r => r.change < 0).slice(0, count);
 
-    return new Response(
-      JSON.stringify({ gainers: results.slice(0, count), losers }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return jsonResponse({ gainers: results.slice(0, count), losers, fallback: false });
   } catch (e) {
     console.error("market-movers error:", e);
-    return new Response(
-      JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error", gainers: [], losers: [] }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return jsonResponse({ error: "SERVICE_UNAVAILABLE", fallback: true, gainers: [], losers: [] });
   }
 });
 
 async function fetchIndividual(symbols: string[], suffix: string, names: Record<string, string>) {
   const results: any[] = [];
-  const fetches = symbols.map(async (sym) => {
+  const batches = Array.from({ length: Math.ceil(symbols.length / 5) }, (_, index) => symbols.slice(index * 5, index * 5 + 5));
+
+  for (const batch of batches) {
+    await Promise.all(batch.map(async (sym) => {
     try {
       const url = `https://query1.finance.yahoo.com/v8/finance/chart/${sym}${suffix}?interval=1d&range=1d`;
-      const resp = await fetch(url, {
-        headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
-      });
+      const resp = await fetchWithTimeout(url, 3000);
       if (!resp.ok) return;
       const data = await resp.json();
       const meta = data?.chart?.result?.[0]?.meta;
@@ -153,8 +170,10 @@ async function fetchIndividual(symbols: string[], suffix: string, names: Record<
           change: Math.round(((price - prevClose) / prevClose) * 10000) / 100,
         });
       }
-    } catch {}
-  });
-  await Promise.all(fetches);
+    } catch {
+      return;
+    }
+    }));
+  }
   return results;
 }
