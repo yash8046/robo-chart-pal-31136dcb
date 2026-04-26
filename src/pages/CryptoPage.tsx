@@ -11,6 +11,7 @@ import CryptoWatchlist from '@/components/CryptoWatchlist';
 import CryptoFavoritesStrip from '@/components/CryptoFavoritesStrip';
 import DesktopLayout from '@/components/DesktopLayout';
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
+import { useTradingStore } from '@/stores/tradingStore';
 import { formatINR } from '@/lib/exchangeRate';
 import { fetchAllTickers } from '@/lib/binanceApi';
 import { FlaskConical, ArrowUpRight, ArrowDownRight } from 'lucide-react';
@@ -70,6 +71,7 @@ function useIsCompactDesktop() {
 
 function CryptoSummary() {
   const { positions, updatePositionPrice } = useCryptoStore();
+  const { balance } = useTradingStore();
 
   const investedAmount = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0);
   const holdingsValue = positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
@@ -119,11 +121,17 @@ function CryptoSummary() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">P&L</p>
           <p className={`font-mono text-sm font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
             {totalPnl >= 0 ? '+' : '-'}{formatCompact(Math.abs(totalPnl))}
+          </p>
+        </div>
+        <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
+          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Cash</p>
+          <p className="font-mono text-sm font-bold text-foreground/80">
+            {formatCompact(balance)}
           </p>
         </div>
         <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">

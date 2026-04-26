@@ -30,7 +30,7 @@ function formatCompact(val: number) {
 
 export default function Portfolio() {
   const { user } = useAuth();
-  const { positions, trades, watchlist, updatePrice, loadFromDB: loadStockDB } = useTradingStore();
+  const { positions, trades, watchlist, updatePrice, loadFromDB: loadStockDB, balance } = useTradingStore();
   const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB } = useCryptoStore();
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
@@ -147,7 +147,7 @@ export default function Portfolio() {
 
         {/* ─── Key Metrics Row ─── */}
         <div className="px-4 pb-5">
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {/* P&L */}
             <div className="rounded-2xl bg-card/50 p-3.5 space-y-1">
               <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider">P&L</p>
@@ -164,6 +164,13 @@ export default function Portfolio() {
               {totalTrades > 0 && (
                 <p className="text-[9px] text-muted-foreground/40 font-mono">{winTrades}W · {loseTrades}L</p>
               )}
+            </div>
+            {/* Available Cash */}
+            <div className="rounded-2xl bg-card/50 p-3.5 space-y-1">
+              <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider">Cash</p>
+              <p className="font-mono text-base font-bold text-foreground">
+                {formatCompact(balance)}
+              </p>
             </div>
             {/* Invested */}
             <div className="rounded-2xl bg-card/50 p-3.5 space-y-1">
