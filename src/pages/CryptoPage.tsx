@@ -25,6 +25,7 @@ import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
 import RecentlyViewedCrypto from '@/components/RecentlyViewedCrypto';
 import CryptoRecommendedForYou from '@/components/CryptoRecommendedForYou';
+import { calculateAvailableCash } from '@/lib/portfolioMath';
 
 const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
@@ -70,13 +71,14 @@ function useIsCompactDesktop() {
 }
 
 function CryptoSummary() {
-  const { positions, updatePositionPrice } = useCryptoStore();
-  const { balance } = useTradingStore();
+  const { positions, trades, updatePositionPrice } = useCryptoStore();
+  const { balance, initialBalance, trades: stockTrades } = useTradingStore();
 
   const investedAmount = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0);
   const holdingsValue = positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
   const totalPnl = holdingsValue - investedAmount;
   const returnPercent = investedAmount > 0 ? (totalPnl / investedAmount) * 100 : 0;
+  const availableCash = calculateAvailableCash(initialBalance, balance, [...stockTrades, ...trades], investedAmount);
 
   useEffect(() => {
     if (positions.length === 0) return;
@@ -131,7 +133,7 @@ function CryptoSummary() {
         <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Cash</p>
           <p className="font-mono text-sm font-bold text-foreground/80">
-            {formatCompact(balance)}
+            {formatCompact(availableCash)}
           </p>
         </div>
         <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
