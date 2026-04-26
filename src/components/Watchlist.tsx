@@ -158,7 +158,7 @@ export default function Watchlist() {
   };
 
   return (
-    <div className="rounded-3xl glass-card-strong border border-white/[0.06] overflow-hidden">
+    <div className="rounded-3xl glass-card-strong border border-border overflow-hidden">
       {/* Title row */}
       <div className="px-4 pt-4 pb-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
@@ -178,7 +178,7 @@ export default function Watchlist() {
               className={`p-1.5 rounded-lg transition-colors ${
                 reorderMode
                   ? 'bg-primary/15 text-primary'
-                  : 'hover:bg-white/5 text-muted-foreground/55'
+                  : 'hover:bg-accent/50 text-muted-foreground'
               }`}
               title="Reorder"
             >
@@ -198,7 +198,7 @@ export default function Watchlist() {
       {/* Region segmented control */}
       {orderedItems.length > 0 && (
         <div className="px-4 pb-3">
-          <div className="relative inline-flex p-0.5 rounded-full bg-white/[0.04] border border-white/[0.06]">
+          <div className="relative inline-flex p-0.5 rounded-full bg-muted border border-border">
             {REGION_TABS.map(tab => {
               const active = region === tab.key;
               return (
@@ -206,7 +206,7 @@ export default function Watchlist() {
                   key={tab.key}
                   onClick={() => setRegion(tab.key)}
                   className="relative px-3.5 py-1.5 text-[11px] font-semibold transition-colors z-10"
-                  style={{ color: active ? 'hsl(var(--primary))' : 'rgba(180,195,220,0.5)' }}
+                  style={{ color: active ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))' }}
                 >
                   {active && (
                     <motion.div
@@ -306,14 +306,14 @@ export default function Watchlist() {
           <DialogHeader>
             <DialogTitle className="text-base">Search Stocks</DialogTitle>
           </DialogHeader>
-          <div className="flex items-center gap-2 bg-white/[0.04] border border-white/[0.06] rounded-2xl px-3 py-2.5">
-            <Search className="w-4 h-4 text-muted-foreground/50" />
+          <div className="flex items-center gap-2 bg-muted border border-border rounded-2xl px-3 py-2.5">
+            <Search className="w-4 h-4 text-muted-foreground" />
             <input
               type="text"
               placeholder="Reliance, Tesla, INFY…"
               value={modalSearch}
               onChange={(e) => setModalSearch(e.target.value)}
-              className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground/35 outline-none flex-1"
+              className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none flex-1"
               autoFocus
             />
           </div>
