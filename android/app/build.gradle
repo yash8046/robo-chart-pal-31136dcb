@@ -4,6 +4,23 @@ apply plugin: 'com.google.gms.google-services'
 android {
     namespace "com.algo.insight"
     compileSdk project.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 35
+
+    def releaseStoreFilePath = project.findProperty('ALGO_UPLOAD_STORE_FILE') ?: System.getenv('ALGO_UPLOAD_STORE_FILE') ?: project.findProperty('RELEASE_STORE_FILE') ?: System.getenv('RELEASE_STORE_FILE')
+    def releaseStorePassword = project.findProperty('ALGO_UPLOAD_STORE_PASSWORD') ?: System.getenv('ALGO_UPLOAD_STORE_PASSWORD') ?: project.findProperty('RELEASE_STORE_PASSWORD') ?: System.getenv('RELEASE_STORE_PASSWORD')
+    def releaseKeyAlias = project.findProperty('ALGO_UPLOAD_KEY_ALIAS') ?: System.getenv('ALGO_UPLOAD_KEY_ALIAS') ?: project.findProperty('RELEASE_KEY_ALIAS') ?: System.getenv('RELEASE_KEY_ALIAS')
+    def releaseKeyPassword = project.findProperty('ALGO_UPLOAD_KEY_PASSWORD') ?: System.getenv('ALGO_UPLOAD_KEY_PASSWORD') ?: project.findProperty('RELEASE_KEY_PASSWORD') ?: System.getenv('RELEASE_KEY_PASSWORD')
+
+    signingConfigs {
+        release {
+            if (releaseStoreFilePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword) {
+                storeFile file(releaseStoreFilePath)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
     defaultConfig {
         applicationId "com.algo.insight"
         minSdkVersion project.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 24
@@ -19,6 +36,9 @@ android {
     }
     buildTypes {
         release {
+            if (releaseStoreFilePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled true
             shrinkResources true
             ndk {
