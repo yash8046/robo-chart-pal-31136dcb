@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
-import { Search, Zap, Star, Briefcase, Compass, ChevronRight, ArrowUpRight, ArrowDownRight, X } from 'lucide-react';
+import { Search, Zap, Star, Briefcase, Compass, ChevronRight, ArrowUpRight, ArrowDownRight, X, Activity, BarChart3, Gauge, Radio } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -245,23 +245,27 @@ const Index = () => {
             </div>
           </div>
 
-          {/* ── Body: 2-column ── */}
-          <div className="flex-1 min-h-0 flex gap-6 px-8 py-6 max-w-[1600px] mx-auto w-full overflow-hidden">
-            {/* Left: active tab content */}
-            <div className="flex-1 min-w-0 overflow-y-auto scrollbar-thin pr-2">
+          {/* ── Market overview strip ── */}
+          <div className="flex-shrink-0 px-8 pt-5 max-w-[1600px] mx-auto w-full">
+            <MarketOverviewStrip />
+          </div>
+
+          {/* ── Body: 12-column trading workspace ── */}
+          <div className="flex-1 min-h-0 grid grid-cols-12 gap-5 px-8 py-5 max-w-[1600px] mx-auto w-full overflow-hidden">
+            <div className="col-span-9 min-w-0 overflow-y-auto scrollbar-thin pr-1">
               {activeTab === 'explore' && <DesktopExploreTab />}
               {activeTab === 'holdings' && (
-                <div className="space-y-6">
-                  <PortfolioSummary />
-                  <Positions />
+                <div className="grid grid-cols-12 gap-5">
+                  <div className="col-span-4"><PortfolioSummary /></div>
+                  <div className="col-span-8"><Positions /></div>
+                  <div className="col-span-12"><TradeHistory /></div>
                 </div>
               )}
             </div>
 
-            {/* Right: Watchlist sticky panel */}
-            <div className="w-[320px] 2xl:w-[360px] flex-shrink-0 overflow-y-auto scrollbar-thin">
-              <div className="sticky top-0 space-y-5">
-                <Watchlist />
+            <div className="col-span-3 min-w-0 overflow-y-auto scrollbar-thin">
+              <div className="sticky top-0 space-y-4">
+                <RightMarketPanel />
               </div>
             </div>
           </div>
@@ -446,9 +450,134 @@ const Index = () => {
 
 function DesktopExploreTab() {
   return (
-    <div className="space-y-6">
-      <ExploreStocks />
+    <div className="grid grid-cols-12 gap-5 animate-fade-in">
+      <div className="col-span-4"><PortfolioSummary /></div>
+      <div className="col-span-4"><MarketPulseCard /></div>
+      <div className="col-span-4"><SessionDepthCard /></div>
+      <div className="col-span-8"><ExploreStocks /></div>
+      <div className="col-span-4"><HeatmapPanel /></div>
     </div>
+  );
+}
+
+function MiniSparkline({ positive = true }: { positive?: boolean }) {
+  const points = positive ? '2,24 16,18 30,20 44,10 58,13 72,6 86,8' : '2,7 16,12 30,9 44,18 58,16 72,25 86,21';
+  return (
+    <svg viewBox="0 0 88 30" className="h-8 w-full overflow-visible" aria-hidden="true">
+      <polyline points={points} fill="none" stroke={positive ? 'hsl(var(--gain))' : 'hsl(var(--loss))'} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function MarketOverviewStrip() {
+  const items = [
+    { label: 'NIFTY 50', value: '24,812.30', change: '+0.42%', up: true },
+    { label: 'SENSEX', value: '81,904.70', change: '+0.31%', up: true },
+    { label: 'NASDAQ', value: '19,682.10', change: '-0.18%', up: false },
+    { label: 'USD/INR', value: '₹85.48', change: '+0.06%', up: true },
+  ];
+
+  return (
+    <div className="grid grid-cols-12 gap-3">
+      <div className="col-span-3 rounded-2xl glass-card-strong border border-border/30 px-4 py-3">
+        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/60">
+          <Radio className="h-3.5 w-3.5 text-gain animate-pulse" /> Market Open
+        </div>
+        <p className="mt-1 font-mono text-lg font-bold text-foreground">Live NSE · US pre-market</p>
+      </div>
+      {items.map(item => (
+        <div key={item.label} className="col-span-2 rounded-2xl glass-surface border border-border/20 px-4 py-3 hover:bg-card/50 transition-colors">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/50">{item.label}</p>
+              <p className="mt-1 font-mono text-base font-bold text-foreground">{item.value}</p>
+            </div>
+            <span className={`font-mono text-[11px] font-bold ${item.up ? 'text-gain' : 'text-loss'}`}>{item.change}</span>
+          </div>
+          <MiniSparkline positive={item.up} />
+        </div>
+      ))}
+      <div className="col-span-1 rounded-2xl glass-surface border border-primary/20 px-3 py-3 text-center shadow-[0_0_18px_hsl(var(--primary)/0.08)]">
+        <Gauge className="mx-auto h-5 w-5 text-primary" />
+        <p className="mt-1 font-mono text-[11px] font-bold text-primary">AI</p>
+      </div>
+    </div>
+  );
+}
+
+function MarketPulseCard() {
+  const { watchlist } = useTradingStore();
+  const priced = watchlist.filter(w => w.price > 0);
+  const gainers = priced.filter(w => w.changePercent >= 0).length;
+  const breadth = priced.length ? Math.round((gainers / priced.length) * 100) : 58;
+  return (
+    <div className="h-full rounded-3xl glass-card-strong border border-border/30 p-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/50">Market Pulse</p>
+          <p className="mt-1 font-mono text-2xl font-bold text-foreground">{breadth}%</p>
+        </div>
+        <Activity className="h-5 w-5 text-primary" />
+      </div>
+      <MiniSparkline positive={breadth >= 50} />
+      <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] font-mono">
+        <span className="rounded-xl bg-gain/10 px-2 py-1 text-gain">{gainers} advancing</span>
+        <span className="rounded-xl bg-loss/10 px-2 py-1 text-loss">{Math.max(0, priced.length - gainers)} declining</span>
+      </div>
+    </div>
+  );
+}
+
+function SessionDepthCard() {
+  return (
+    <div className="h-full rounded-3xl glass-card-strong border border-border/30 p-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/50">Session Depth</p>
+          <p className="mt-1 font-mono text-2xl font-bold text-foreground">₹1.8Cr</p>
+        </div>
+        <BarChart3 className="h-5 w-5 text-primary" />
+      </div>
+      <div className="mt-4 flex h-10 items-end gap-1.5">
+        {[32, 56, 44, 72, 61, 84, 48, 68, 76].map((h, i) => (
+          <span key={i} className="flex-1 rounded-t bg-primary/25" style={{ height: `${h}%` }} />
+        ))}
+      </div>
+      <p className="mt-3 text-[10px] text-muted-foreground/50">Virtual turnover across simulated positions</p>
+    </div>
+  );
+}
+
+function HeatmapPanel() {
+  const cells = ['IT', 'BANK', 'AUTO', 'FMCG', 'ENERGY', 'METAL', 'PHARMA', 'REALTY', 'MIDCAP'];
+  return (
+    <div className="rounded-3xl glass-card-strong border border-border/30 p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <div>
+          <p className="text-[13px] font-bold text-foreground">Sector Heatmap</p>
+          <p className="text-[10px] font-mono text-muted-foreground/45">Momentum snapshot</p>
+        </div>
+        <span className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-bold text-primary">LIVE</span>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {cells.map((cell, i) => {
+          const up = i % 4 !== 1;
+          return <div key={cell} className={`rounded-2xl p-3 ${up ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
+            <p className="text-[10px] font-bold">{cell}</p>
+            <p className="font-mono text-[12px] font-bold">{up ? '+' : '-'}{(0.2 + i * 0.17).toFixed(2)}%</p>
+          </div>;
+        })}
+      </div>
+    </div>
+  );
+}
+
+function RightMarketPanel() {
+  return (
+    <>
+      <Watchlist />
+      <TopPerformers />
+    </>
   );
 }
 
