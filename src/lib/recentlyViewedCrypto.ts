@@ -37,6 +37,7 @@ const RECOMMENDATIONS_CACHE_KEY = 'algoinsight-crypto-recommendations-cache';
 const ACTIVITY_EVENT = 'recently-viewed-crypto-updated';
 const MAX_RECENTLY_VIEWED = 6;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+const ALL_TIME_FAVORITE_SYMBOLS = new Set(['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'LINKUSDT']);
 
 const CRYPTO_SECTORS: Record<string, string> = {
   BTC: 'Store of Value', ETH: 'Smart Contracts', BNB: 'Exchange', SOL: 'Smart Contracts', XRP: 'Payments', DOGE: 'Meme',
@@ -183,7 +184,7 @@ export function getCryptoRecommendations(): RecommendationCrypto[] {
   const topSectors = getTopSectors(recent);
 
   const ranked = CRYPTO_CANDIDATES
-    .filter((candidate) => !viewedSymbols.has(candidate.symbol))
+    .filter((candidate) => !viewedSymbols.has(candidate.symbol) && !ALL_TIME_FAVORITE_SYMBOLS.has(candidate.symbol))
     .map((candidate, index) => {
       const sectorMatch = topSectors.includes(candidate.sector);
       const explorationBoost = index % 4 === 0 ? 3 : 0;
