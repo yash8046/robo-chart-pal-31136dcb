@@ -64,8 +64,8 @@ export default function ExploreStocks() {
 
     try {
       const [inRes, usRes] = await Promise.allSettled([
-        supabase.functions.invoke('market-movers', { body: { count: 4, market: 'IN' } }),
-        supabase.functions.invoke('market-movers', { body: { count: 4, market: 'US' } }),
+        supabase.functions.invoke('market-movers', { body: { count: 8, market: 'IN' } }),
+        supabase.functions.invoke('market-movers', { body: { count: 8, market: 'US' } }),
       ]);
 
       const inData = inRes.status === 'fulfilled' ? (inRes.value as any)?.data : null;
