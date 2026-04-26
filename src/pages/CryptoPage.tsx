@@ -355,11 +355,7 @@ export default function CryptoPage() {
               const isActive = activeTab === tab.key;
               return (
                 <button key={tab.key} onClick={() => setActiveTab(tab.key)}
-                  className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-semibold transition-all duration-200 ${
-                    isActive
-                      ? 'bg-primary/12 text-primary shadow-[0_0_8px_hsl(172_66%_50%/0.1)]'
-                      : 'text-muted-foreground/60 hover:bg-accent/20 hover:text-foreground/80'
-                  }`}>
+                  className={getCryptoTabClass(isActive, 'desktop')}>
                   <tab.icon className="w-3.5 h-3.5" />
                   {tab.label}
                 </button>
