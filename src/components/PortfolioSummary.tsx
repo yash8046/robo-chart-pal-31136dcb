@@ -3,6 +3,8 @@ import { TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, FlaskConical } 
 import { useIsMobile } from '@/hooks/use-mobile';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
+import { useEffect } from 'react';
+import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -18,18 +20,32 @@ function formatCompact(val: number) {
 }
 
 export default function PortfolioSummary() {
-  const { positions, trades } = useTradingStore();
+  const { positions, updatePrice } = useTradingStore();
   const isMobile = useIsMobile();
   const { totals: sipTotals } = useSipHoldingsLive();
 
+  useEffect(() => {
+    if (positions.length === 0) return;
+
+    let active = true;
+    const refreshPositionPrices = async () => {
+      await Promise.allSettled(positions.map(async (position) => {
+        const data = await fetchYahooFinanceData(position.symbol, '1D');
+        if (!active || !data.regularMarketPrice) return;
+        updatePrice(position.symbol, data.regularMarketPrice, data.previousClose || data.regularMarketPrice);
+      }));
+    };
+
+    refreshPositionPrices();
+    const interval = window.setInterval(refreshPositionPrices, 60_000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, [positions.map((position) => position.symbol).join(','), updatePrice]);
+
   const investedAmount = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0) + sipTotals.invested;
-  const unrealizedPnl = positions.reduce((sum, p) => sum + (p.currentPrice - p.entryPrice) * p.quantity, 0);
-  const realizedPnl = trades.reduce((sum, t) => sum + (t.pnl || 0), 0);
-  // SIP holdings are also investments → include their live value & P&L in the overall portfolio.
-  const totalPnl = unrealizedPnl + realizedPnl + sipTotals.pnl;
   const totalValue =
     positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0) +
     sipTotals.currentValue;
+  const totalPnl = totalValue - investedAmount;
   const returnPercent = investedAmount > 0 ? (totalPnl / investedAmount) * 100 : 0;
 
   return (
@@ -61,7 +77,7 @@ export default function PortfolioSummary() {
           <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">P&L</p>
           <AnimatedNumber
             value={totalPnl}
-            format={v => `${v >= 0 ? '+' : ''}${formatCompact(Math.abs(v))}`}
+            format={v => `${v >= 0 ? '+' : '-'}${formatCompact(Math.abs(v))}`}
             className={`font-mono text-sm font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}
           />
         </div>
