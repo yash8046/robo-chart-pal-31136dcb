@@ -92,7 +92,7 @@ export default function MobileBottomNav() {
                   style={{
                     width: isActive ? 22 : 20,
                     height: isActive ? 22 : 20,
-                    color: isActive ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground) / 0.55)',
+                    color: isActive ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
                     filter: isActive ? 'drop-shadow(0 0 8px hsl(var(--primary) / 0.55))' : 'none',
                     transform: `translateY(${isActive ? -1 : 0}px)`,
                   }}
@@ -103,8 +103,8 @@ export default function MobileBottomNav() {
                 <span
                   className="relative z-10 mt-0.5 text-[9.5px] sm:text-[10.5px] font-semibold transition-all duration-300 ease-out"
                   style={{
-                    color: isActive ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground) / 0.5)',
-                    opacity: isActive ? 1 : 0.85,
+                    color: isActive ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
+                    opacity: isActive ? 1 : 0.95,
                     fontFamily: '"Inter", -apple-system, "SF Pro Display", system-ui, sans-serif',
                     letterSpacing: 0,
                   }}

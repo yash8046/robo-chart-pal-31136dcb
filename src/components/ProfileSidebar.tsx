@@ -76,12 +76,12 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
         }`}
         style={{
           top: 'calc(env(safe-area-inset-top, 0px) + 52px)',
-          background: 'rgba(10, 15, 25, 0.92)',
+          background: 'hsl(var(--card-bg) / 0.94)',
           backdropFilter: 'blur(32px) saturate(1.5)',
           WebkitBackdropFilter: 'blur(32px) saturate(1.5)',
-          border: '1px solid rgba(255,255,255,0.08)',
+          border: '1px solid hsl(var(--border-color))',
           borderRadius: '18px',
-          boxShadow: '0 16px 48px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04) inset',
+          boxShadow: '0 16px 48px hsl(var(--background) / 0.35), 0 0 0 1px hsl(var(--foreground) / 0.04) inset',
           maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - 120px)',
         }}
       >
@@ -92,8 +92,8 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
             onClick={() => go('/profile')}
             className="w-full text-left rounded-2xl p-4 transition-all active:scale-[0.97] group"
             style={{
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.06)',
+              background: 'hsl(var(--bg-secondary) / 0.7)',
+              border: '1px solid hsl(var(--border-color))',
             }}
           >
             <div className="flex items-center gap-3">
@@ -166,7 +166,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
             />
           </div>
 
-          <div className="h-px bg-border/10" />
+          <div className="h-px bg-border/60" />
 
           {/* Menu items */}
           <div className="space-y-0.5">
@@ -185,7 +185,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
             <MenuItem icon={FileText} label="Terms of Service" color="text-gain" onClick={() => go('/terms')} />
           </div>
 
-          <div className="h-px bg-border/10" />
+          <div className="h-px bg-border/60" />
 
           {/* Sign out */}
           <button
@@ -210,8 +210,8 @@ function QuickStat({ icon, label, value, highlight, valueColor }: {
     <div
       className="rounded-xl p-2.5 text-center space-y-1"
       style={{
-        background: highlight ? 'rgba(234, 179, 8, 0.06)' : 'rgba(255,255,255,0.03)',
-        border: `1px solid ${highlight ? 'rgba(234, 179, 8, 0.12)' : 'rgba(255,255,255,0.05)'}`,
+        background: highlight ? 'hsl(var(--warning) / 0.08)' : 'hsl(var(--bg-secondary) / 0.7)',
+        border: `1px solid ${highlight ? 'hsl(var(--warning) / 0.22)' : 'hsl(var(--border-color))'}`,
       }}
     >
       <div className="flex justify-center">{icon}</div>

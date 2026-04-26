@@ -6,69 +6,22 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
-    --background: 222 47% 6%;
-    --foreground: 210 20% 90%;
-
-    --card: 222 41% 9%;
-    --card-foreground: 210 20% 90%;
-
-    --popover: 222 41% 9%;
-    --popover-foreground: 210 20% 90%;
-
-    --primary: 172 66% 50%;
-    --primary-foreground: 222 47% 6%;
-
-    --secondary: 222 30% 16%;
-    --secondary-foreground: 210 20% 80%;
-
-    --muted: 222 30% 14%;
-    --muted-foreground: 215 15% 50%;
-
-    --accent: 222 30% 18%;
-    --accent-foreground: 210 20% 90%;
-
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 222 30% 18%;
-    --input: 222 30% 18%;
-    --ring: 172 66% 50%;
-
-    --radius: 0.5rem;
-
-    /* Trading-specific tokens */
-    --gain: 142 71% 45%;
-    --gain-foreground: 142 71% 85%;
-    --loss: 0 72% 51%;
-    --loss-foreground: 0 72% 80%;
-    --warning: 38 92% 50%;
-    --chart-bg: 222 47% 5%;
-    --panel-header: 222 35% 12%;
-    --glow-primary: 172 66% 50%;
-    --glow-gain: 142 71% 45%;
-    --glow-loss: 0 72% 51%;
-
-    --sidebar-background: 222 41% 9%;
-    --sidebar-foreground: 210 20% 90%;
-    --sidebar-primary: 172 66% 50%;
-    --sidebar-primary-foreground: 222 47% 6%;
-    --sidebar-accent: 222 30% 18%;
-    --sidebar-accent-foreground: 210 20% 90%;
-    --sidebar-border: 222 30% 18%;
-    --sidebar-ring: 172 66% 50%;
-  }
-
-  .light {
     color-scheme: light;
     --background: 210 40% 98%;
     --foreground: 222 47% 8%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 8%;
+    --bg-primary: 210 40% 98%;
+    --bg-secondary: 210 28% 94%;
+    --text-primary: 222 47% 8%;
+    --text-secondary: 215 16% 38%;
+    --card-bg: 0 0% 100%;
+    --border-color: 214 25% 84%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 8%;
+    --card: var(--card-bg);
+    --card-foreground: var(--text-primary);
+
+    --popover: var(--card-bg);
+    --popover-foreground: var(--text-primary);
 
     --primary: 172 66% 34%;
     --primary-foreground: 0 0% 100%;
@@ -76,19 +29,22 @@
     --secondary: 210 32% 92%;
     --secondary-foreground: 222 35% 16%;
 
-    --muted: 210 28% 94%;
-    --muted-foreground: 215 16% 42%;
+    --muted: var(--bg-secondary);
+    --muted-foreground: var(--text-secondary);
 
     --accent: 190 42% 90%;
-    --accent-foreground: 222 47% 10%;
+    --accent-foreground: var(--text-primary);
 
     --destructive: 0 72% 46%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 214 25% 84%;
-    --input: 214 25% 88%;
-    --ring: 172 66% 34%;
+    --border: var(--border-color);
+    --input: var(--border-color);
+    --ring: var(--primary);
 
+    --radius: 0.5rem;
+
+    /* Trading-specific tokens */
     --gain: 142 65% 34%;
     --gain-foreground: 142 65% 18%;
     --loss: 0 72% 46%;
@@ -96,18 +52,76 @@
     --warning: 38 92% 42%;
     --chart-bg: 210 35% 97%;
     --panel-header: 210 28% 92%;
-    --glow-primary: 172 66% 34%;
-    --glow-gain: 142 65% 34%;
-    --glow-loss: 0 72% 46%;
+    --glow-primary: var(--primary);
+    --glow-gain: var(--gain);
+    --glow-loss: var(--loss);
 
-    --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 222 47% 8%;
-    --sidebar-primary: 172 66% 34%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 210 32% 92%;
-    --sidebar-accent-foreground: 222 47% 8%;
-    --sidebar-border: 214 25% 84%;
-    --sidebar-ring: 172 66% 34%;
+    --sidebar-background: var(--card-bg);
+    --sidebar-foreground: var(--text-primary);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: var(--bg-secondary);
+    --sidebar-accent-foreground: var(--text-primary);
+    --sidebar-border: var(--border-color);
+    --sidebar-ring: var(--primary);
+  }
+
+  .dark {
+    color-scheme: dark;
+    --background: 222 47% 6%;
+    --foreground: 210 20% 90%;
+
+    --bg-primary: 222 47% 6%;
+    --bg-secondary: 222 30% 14%;
+    --text-primary: 210 20% 90%;
+    --text-secondary: 215 15% 62%;
+    --card-bg: 222 41% 9%;
+    --border-color: 222 30% 18%;
+
+    --card: var(--card-bg);
+    --card-foreground: var(--text-primary);
+
+    --popover: var(--card-bg);
+    --popover-foreground: var(--text-primary);
+
+    --primary: 172 66% 50%;
+    --primary-foreground: 222 47% 6%;
+
+    --secondary: 222 30% 16%;
+    --secondary-foreground: 210 20% 80%;
+
+    --muted: var(--bg-secondary);
+    --muted-foreground: var(--text-secondary);
+
+    --accent: 222 30% 18%;
+    --accent-foreground: var(--text-primary);
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: var(--border-color);
+    --input: var(--border-color);
+    --ring: var(--primary);
+
+    --gain: 142 71% 45%;
+    --gain-foreground: 142 71% 85%;
+    --loss: 0 72% 51%;
+    --loss-foreground: 0 72% 80%;
+    --warning: 38 92% 50%;
+    --chart-bg: 222 47% 5%;
+    --panel-header: 222 35% 12%;
+    --glow-primary: var(--primary);
+    --glow-gain: var(--gain);
+    --glow-loss: var(--loss);
+
+    --sidebar-background: var(--card-bg);
+    --sidebar-foreground: var(--text-primary);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: var(--accent);
+    --sidebar-accent-foreground: var(--text-primary);
+    --sidebar-border: var(--border-color);
+    --sidebar-ring: var(--primary);
   }
 }
 
@@ -118,6 +132,13 @@
 
   html, body, #root {
     @apply h-full m-0 p-0;
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  * {
+    transition-property: background-color, border-color, color, fill, stroke;
+    transition-duration: 0.3s;
+    transition-timing-function: ease;
   }
 
   /* Android fallback: when env(safe-area-inset-top) is 0 on older WebViews,
@@ -139,6 +160,12 @@
   .light body {
     background-image:
       radial-gradient(ellipse 80% 50% at 50% -10%, hsl(172 66% 34% / 0.08), transparent),
+      radial-gradient(ellipse 60% 40% at 80% 100%, hsl(190 60% 55% / 0.10), transparent);
+  }
+
+  :root:not(.dark) body {
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -10%, hsl(var(--primary) / 0.08), transparent),
       radial-gradient(ellipse 60% 40% at 80% 100%, hsl(190 60% 55% / 0.10), transparent);
   }
 
