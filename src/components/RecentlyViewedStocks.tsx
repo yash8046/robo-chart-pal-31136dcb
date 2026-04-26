@@ -10,7 +10,7 @@ export function RecentlyViewedItem({ stock, onClick }: { stock: RecentlyViewedSt
     <button
       type="button"
       onClick={onClick}
-      className="aspect-square min-h-[88px] rounded-xl bg-card p-2 text-center transition-transform duration-100 active:scale-95"
+      className="h-[88px] w-[82px] flex-shrink-0 rounded-xl bg-card p-2 text-center transition-transform duration-100 active:scale-95"
     >
       <div className="mx-auto mb-1 flex justify-center">
         <StockLogo symbol={stock.symbol} name={stock.name} size="sm" />
@@ -38,7 +38,7 @@ export default function RecentlyViewedStocks() {
       <div className="px-1">
         <h2 className="text-[13px] font-medium text-foreground">Recently Viewed</h2>
       </div>
-      <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-6">
+      <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
         {visibleItems.map((stock) => <RecentlyViewedItem key={stock.symbol} stock={stock} onClick={() => openStock(stock.symbol)} />)}
       </div>
     </section>
