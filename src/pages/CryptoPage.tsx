@@ -30,6 +30,12 @@ const TABS = [
 
 const DESKTOP_TABS = TABS.filter(tab => tab.key !== 'watchlist');
 
+const getCryptoTabClass = (isActive: boolean, size: 'desktop' | 'mobile') => `relative flex items-center ${size === 'desktop' ? 'gap-2 px-5 py-2 text-[13px]' : 'gap-1.5 px-4 py-1.5 text-[12px]'} rounded-full font-semibold whitespace-nowrap transition-all duration-200 ease-out z-10 active:scale-[0.98] ${
+  isActive
+    ? 'bg-primary/15 text-primary shadow-[0_0_18px_hsl(var(--primary)/0.16),inset_0_0_0_1px_hsl(var(--primary)/0.24)]'
+    : 'text-muted-foreground hover:text-foreground hover:bg-accent/60 active:bg-accent/80'
+}`;
+
 type TabKey = typeof TABS[number]['key'];
 
 function useIsLandscape() {
@@ -263,25 +269,20 @@ export default function CryptoPage() {
 
             {/* Sliding pill tabs */}
             <div className="mt-3 pb-0.5">
-              <div className="relative inline-flex p-1 rounded-full bg-white/[0.04] border border-white/[0.06] backdrop-blur-xl">
+              <div className="relative inline-flex p-1 rounded-full glass-surface border border-border/40">
                 {TABS.map(tab => {
                   const isActive = activeTab === tab.key;
                   return (
                     <button
                       key={tab.key}
                       onClick={() => setActiveTab(tab.key)}
-                      className="relative flex items-center gap-1.5 px-4 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap transition-colors z-10"
-                      style={{ color: isActive ? 'hsl(var(--primary))' : 'rgba(180,195,220,0.55)' }}
+                      className={getCryptoTabClass(isActive, 'mobile')}
                     >
                       {isActive && (
                         <motion.div
                           layoutId="crypto-tab-pill"
                           transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                          className="absolute inset-0 rounded-full -z-10"
-                          style={{
-                            background: 'linear-gradient(135deg, hsl(var(--primary) / 0.22), hsl(var(--primary) / 0.08))',
-                            boxShadow: '0 0 18px hsl(var(--primary) / 0.22), inset 0 0 0 1px hsl(var(--primary) / 0.28)',
-                          }}
+                          className="absolute inset-0 rounded-full bg-primary/10 -z-10"
                         />
                       )}
                       <tab.icon className="w-3.5 h-3.5" />
@@ -354,11 +355,7 @@ export default function CryptoPage() {
               const isActive = activeTab === tab.key;
               return (
                 <button key={tab.key} onClick={() => setActiveTab(tab.key)}
-                  className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-semibold transition-all duration-200 ${
-                    isActive
-                      ? 'bg-primary/12 text-primary shadow-[0_0_8px_hsl(172_66%_50%/0.1)]'
-                      : 'text-muted-foreground/60 hover:bg-accent/20 hover:text-foreground/80'
-                  }`}>
+                  className={getCryptoTabClass(isActive, 'desktop')}>
                   <tab.icon className="w-3.5 h-3.5" />
                   {tab.label}
                 </button>
