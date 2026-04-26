@@ -92,6 +92,7 @@ export default function BottomToolDock({
     mq.addEventListener('change', update);
     return () => mq.removeEventListener('change', update);
   }, []);
+  const effectiveBottomOffset = isFullscreen ? 0 : bottomOffset;
 
   // Keep the full dock visible in fullscreen so chart tools stay immediately accessible.
   const compact = false;
@@ -209,7 +210,7 @@ export default function BottomToolDock({
         data-bottom-dock
         className={`${railInline ? 'relative h-full w-14 rounded-none border-y-0 border-l-0' : 'fixed left-2 z-[141] max-h-[46vh] rounded-2xl'} flex flex-col gap-1.5 overflow-y-auto border p-1.5 scrollbar-none`}
         style={{
-          bottom: railInline ? undefined : `calc(${bottomOffset}px + env(safe-area-inset-bottom, 0px) + 66px)`,
+          bottom: railInline ? undefined : `calc(${effectiveBottomOffset}px + env(safe-area-inset-bottom, 0px) + 66px)`,
           paddingLeft: 'max(0.375rem, env(safe-area-inset-left, 0px))',
           background: 'hsl(var(--background) / 0.9)',
           borderColor: 'hsl(var(--border) / 0.28)',
@@ -247,7 +248,7 @@ export default function BottomToolDock({
         className="fixed z-[150] flex flex-col items-end gap-2 pointer-events-none"
         style={{
           right: 12,
-          bottom: `calc(${bottomOffset}px + env(safe-area-inset-bottom, 0px) + 12px)`,
+          bottom: `calc(${effectiveBottomOffset}px + env(safe-area-inset-bottom, 0px) + 12px)`,
           paddingRight: 'env(safe-area-inset-right, 0px)',
         }}
       >
@@ -342,7 +343,7 @@ export default function BottomToolDock({
         style={{
           // In landscape on phones the bottom nav is hidden via CSS, so flush the dock to the
           // viewport bottom (no phantom gap from a no-longer-present nav reservation).
-          bottom: isLandscapeSmall ? 0 : bottomOffset,
+          bottom: isLandscapeSmall ? 0 : effectiveBottomOffset,
           minHeight: isLandscapeSmall ? 54 : 56,
           background: 'hsl(var(--background) / 0.98)',
           borderColor: 'hsl(var(--border) / 0.35)',
@@ -499,7 +500,7 @@ export default function BottomToolDock({
         open={drawSheetOpen || pinPickerOpen}
         onClose={() => { setDrawSheetOpen(false); setPinPickerOpen(false); }}
         title="Drawing Tools"
-        bottomOffset={56 + bottomOffset}
+        bottomOffset={56 + effectiveBottomOffset}
         heightPct={60}
       >
         <DrawingToolsSheet
