@@ -68,7 +68,7 @@ dependencies {
     implementation project(':capacitor-cordova-android-plugins')
 
     // Google Play Billing
-    implementation 'com.android.billingclient:billing:8.3.0'
+    implementation 'com.android.billingclient:billing:7.1.1'
 
     // Google Mobile Ads SDK (for App Open Ads + mediation)
     implementation 'com.google.android.gms:play-services-ads:23.6.0'
