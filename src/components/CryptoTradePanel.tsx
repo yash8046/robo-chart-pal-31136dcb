@@ -15,8 +15,8 @@ interface Props {
 }
 
 export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {}) {
-  const { selectedPair, balance, positions, executeTrade, usdToInr, trades: cryptoTrades } = useCryptoStore();
-  const { trades: stockTrades } = useTradingStore();
+  const { selectedPair, positions, executeTrade, usdToInr, trades: cryptoTrades } = useCryptoStore();
+  const { balance, trades: stockTrades } = useTradingStore();
   const { livePrice } = useCryptoData(selectedPair, '1m');
   const { awardXP, unlockAchievement } = useGamificationContext();
   const { data: sipTransactions = [] } = useSipTransactions();
