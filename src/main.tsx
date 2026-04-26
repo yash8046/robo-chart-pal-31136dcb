@@ -3,7 +3,6 @@ import App from "./App.tsx";
 import "./index.css";
 import { initAdMob, showResumeInterstitialAd, showStartupInterstitialAd } from "./lib/adService";
 import { initBilling } from "./lib/billingService";
-import { initAnalytics } from "./lib/analytics";
 import { Capacitor } from "@capacitor/core";
 
 // Disable console in production on native platforms
@@ -28,9 +27,6 @@ async function configureStatusBar() {
 }
 
 configureStatusBar();
-
-// Initialize Firebase Analytics — never blocks startup
-initAnalytics().catch((e) => console.warn('Analytics init error (ignored):', e));
 
 // Initialize billing FIRST (to detect ad-free status), then AdMob
 if (Capacitor.isNativePlatform()) {

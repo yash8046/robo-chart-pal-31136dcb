@@ -14,6 +14,9 @@ export default defineConfig(({ mode }) => ({
     },
   },
   build: {
+    modulePreload: {
+      resolveDependencies: (_url, deps) => deps.filter((dep) => !dep.includes('vendor-charts')),
+    },
     rollupOptions: {
       output: {
         manualChunks: {
