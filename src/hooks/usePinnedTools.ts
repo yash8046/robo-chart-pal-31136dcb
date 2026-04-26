@@ -4,7 +4,6 @@ import { haptics } from '@/lib/haptics';
 import { showAdBeforeAction } from '@/lib/adService';
 
 const PINNED_TOOLS_KEY = 'algoinsight_pinned_tools';
-const MAX_PINNED = 6;
 const DEFAULT: DrawingMode[] = ['trendline', 'hline', 'fib_retracement'];
 
 // ─── Module-level shared store (so every consumer updates instantly)
@@ -50,8 +49,6 @@ export function usePinnedTools() {
     let next: DrawingMode[];
     if (wasPinned) {
       next = prev.filter((m) => m !== mode);
-    } else if (prev.length >= MAX_PINNED) {
-      next = [...prev.slice(1), mode];
     } else {
       next = [...prev, mode];
     }
