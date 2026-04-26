@@ -271,23 +271,35 @@ export default function CryptoPage() {
               {searchFocused && searchQuery && (
                 <div className="absolute top-full left-0 right-0 mt-1 glass-card-strong rounded-2xl shadow-2xl shadow-black/40 z-50 max-h-[300px] overflow-y-auto">
                   {filteredPairs.length > 0 ? (
-                    filteredPairs.map(p => (
-                      <button
-                        key={p.symbol}
-                        onMouseDown={() => goToDetail(p.symbol)}
-                        className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/20 transition-colors"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-warning/30 to-card/40 border border-white/10">
-                            <span className="text-[9px] font-bold text-foreground/85">{p.baseAsset.slice(0, 3)}</span>
+                    filteredPairs.map(p => {
+                      const ticker = searchTickers.get(p.symbol);
+                      const positive = (ticker?.changePercent ?? 0) >= 0;
+                      return (
+                        <button
+                          key={p.symbol}
+                          onMouseDown={() => goToDetail(p.symbol)}
+                          className="w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/20 transition-colors"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-warning/10 border border-border/40">
+                              <span className="text-[9px] font-bold text-foreground/85">{p.baseAsset.slice(0, 3)}</span>
+                            </div>
+                            <div className="min-w-0 text-left">
+                              <p className="truncate text-sm font-semibold text-foreground">{p.label}</p>
+                              <p className="text-[10px] text-muted-foreground/50">{p.baseAsset}</p>
+                            </div>
                           </div>
-                          <div className="text-left">
-                            <p className="text-sm font-semibold text-foreground">{p.label}</p>
-                            <p className="text-[10px] text-muted-foreground/50">{p.baseAsset}</p>
-                          </div>
-                        </div>
-                      </button>
-                    ))
+                          {ticker && (
+                            <div className="flex-shrink-0 text-right">
+                              <p className="text-xs font-mono font-semibold text-foreground">{formatINR(ticker.price)}</p>
+                              <p className={`text-[10px] font-mono ${positive ? 'text-gain' : 'text-loss'}`}>
+                                {positive ? '+' : ''}{ticker.changePercent.toFixed(2)}%
+                              </p>
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })
                   ) : (
                     <div className="px-4 py-6 text-center text-sm text-muted-foreground/40">
                       No pairs found.
@@ -372,13 +384,27 @@ export default function CryptoPage() {
             </div>
             {searchFocused && searchQuery && filteredPairs.length > 0 && (
               <div className="absolute top-full left-0 right-0 mt-1 glass-card-strong rounded-xl shadow-2xl shadow-black/40 z-50 max-h-[300px] overflow-y-auto">
-                {filteredPairs.map(p => (
-                  <button key={p.symbol} onMouseDown={() => goToDetail(p.symbol)}
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 hover:bg-muted/20 transition-colors text-left">
-                    <span className="text-sm font-semibold text-foreground">{p.label}</span>
-                    <span className="text-[10px] text-muted-foreground/50">{p.baseAsset}</span>
-                  </button>
-                ))}
+                {filteredPairs.map(p => {
+                  const ticker = searchTickers.get(p.symbol);
+                  const positive = (ticker?.changePercent ?? 0) >= 0;
+                  return (
+                    <button key={p.symbol} onMouseDown={() => goToDetail(p.symbol)}
+                      className="w-full flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-muted/20 transition-colors text-left">
+                      <div className="min-w-0">
+                        <span className="text-sm font-semibold text-foreground">{p.label}</span>
+                        <span className="ml-2 text-[10px] text-muted-foreground/50">{p.baseAsset}</span>
+                      </div>
+                      {ticker && (
+                        <div className="flex-shrink-0 text-right">
+                          <p className="text-xs font-mono font-semibold text-foreground">{formatINR(ticker.price)}</p>
+                          <p className={`text-[10px] font-mono ${positive ? 'text-gain' : 'text-loss'}`}>
+                            {positive ? '+' : ''}{ticker.changePercent.toFixed(2)}%
+                          </p>
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
