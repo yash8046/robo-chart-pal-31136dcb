@@ -19,6 +19,8 @@ import GuidedTour from '@/components/GuidedTour';
 import TopBar from '@/components/TopBar';
 import TradingChart from '@/components/TradingChart';
 import StockLogo from '@/components/StockLogo';
+import MarketIndices from '@/components/MarketIndices';
+import RecentlyViewedStocks from '@/components/RecentlyViewedStocks';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import NotificationCenter from '@/components/NotificationCenter';
 import AchievementIcon from '@/components/AchievementIcon';
@@ -461,6 +463,8 @@ const Index = () => {
 function DesktopExploreTab() {
   return (
     <div className="space-y-6">
+      <MarketIndices />
+      <RecentlyViewedStocks />
       <ExploreStocks />
     </div>
   );
@@ -475,6 +479,8 @@ function ExploreTab() {
 
   return (
     <div className="space-y-6">
+      <MarketIndices />
+      <RecentlyViewedStocks />
       <ExploreStocks />
       <TopPerformers />
 
