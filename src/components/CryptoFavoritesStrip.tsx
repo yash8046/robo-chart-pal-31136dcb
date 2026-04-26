@@ -18,6 +18,11 @@ interface FavTicker {
   changePercent: number;
 }
 
+const getChangeAmount = (price: number, changePercent: number) => {
+  const previousPrice = changePercent <= -100 ? 0 : price / (1 + changePercent / 100);
+  return price - previousPrice;
+};
+
 export default function CryptoFavoritesStrip({ onSelect }: { onSelect: (symbol: string) => void }) {
   const { setSelectedPair, usdToInr } = useCryptoStore();
   const [tickers, setTickers] = useState<Map<string, FavTicker>>(new Map());
@@ -73,6 +78,7 @@ export default function CryptoFavoritesStrip({ onSelect }: { onSelect: (symbol: 
         {FAVORITES.map(f => {
           const t = tickers.get(f.symbol);
           const positive = (t?.changePercent ?? 0) >= 0;
+          const changeAmount = t ? getChangeAmount(t.price, t.changePercent) : 0;
           return (
             <button
               key={f.symbol}
@@ -97,6 +103,11 @@ export default function CryptoFavoritesStrip({ onSelect }: { onSelect: (symbol: 
                   </div>
                   <div className={`font-mono text-[12px] font-semibold mt-1 ${positive ? 'text-gain' : 'text-loss'}`}>
                     {positive ? '+' : ''}{t.changePercent.toFixed(2)}%
+                    {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
+                      <span className="ml-1 text-[10px] font-bold opacity-80">
+                        ({changeAmount >= 0 ? '+' : ''}₹{Math.abs(changeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })})
+                      </span>
+                    )}
                   </div>
                 </>
               ) : (
