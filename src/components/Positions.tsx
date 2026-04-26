@@ -3,6 +3,7 @@ import { useSipHoldings } from '@/hooks/useSipData';
 import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import StockLogo from '@/components/StockLogo';
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -74,11 +75,14 @@ export default function Positions() {
             {stockSipHoldings.map((holding) => (
               <div key={holding.id} className="glass-surface rounded-2xl p-4 card-interactive active:bg-card/50">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-mono text-[14px] font-bold text-foreground/90 truncate">{holding.symbol}</p>
-                    <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">
-                      {holding.total_qty.toLocaleString('en-IN', { maximumFractionDigits: 4 })} units
-                    </p>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <StockLogo symbol={holding.symbol} name={holding.symbol} size="sm" />
+                    <div className="min-w-0">
+                      <p className="font-mono text-[14px] font-bold text-foreground/90 truncate">{holding.symbol}</p>
+                      <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">
+                        {holding.total_qty.toLocaleString('en-IN', { maximumFractionDigits: 4 })} units
+                      </p>
+                    </div>
                   </div>
                   <div className="text-right shrink-0">
                     <p className="font-mono text-[16px] font-bold text-primary">{formatCompact(holding.total_invested)}</p>
@@ -112,11 +116,14 @@ export default function Positions() {
               <div key={pos.id} className="glass-surface rounded-2xl p-4 card-interactive active:bg-card/50">
                 {/* Top: Symbol + P&L */}
                 <div className="flex items-start justify-between">
-                  <div>
-                    <p className="font-mono text-[14px] font-bold text-foreground/90">{pos.symbol}</p>
-                    <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">
-                      {pos.quantity} shares
-                    </p>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <StockLogo symbol={pos.symbol} name={pos.symbol} size="sm" />
+                    <div className="min-w-0">
+                      <p className="font-mono text-[14px] font-bold text-foreground/90 truncate">{pos.symbol}</p>
+                      <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">
+                        {pos.quantity} shares
+                      </p>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="text-right">
