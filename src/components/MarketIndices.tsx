@@ -1,61 +1,92 @@
 import { useEffect, useState } from 'react';
-import { Activity, ArrowDownRight, ArrowUpRight, BarChart3 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-} from '@/components/ui/drawer';
 
-interface MarketIndexData {
+export interface MarketTickerItem {
   name: string;
   symbol: string;
-  value: number;
-  change: number;
-  open: number;
-  high: number;
-  low: number;
-  previousClose: number;
+  price: number;
+  changePercent: number;
+  open?: number;
+  high?: number;
+  low?: number;
+  previousClose?: number;
   volume?: number;
 }
 
-const INDEX_PLACEHOLDERS: MarketIndexData[] = [
-  { name: 'NIFTY 50', symbol: '^NSEI', value: 23897.95, change: -1.14, open: 24120.4, high: 24210.65, low: 23870.2, previousClose: 24172.55 },
-  { name: 'SENSEX', symbol: '^BSESN', value: 76664.21, change: -1.29, open: 77580.6, high: 77802.14, low: 76581.3, previousClose: 77664.38 },
-  { name: 'BANK NIFTY', symbol: '^NSEBANK', value: 51200.45, change: 0.45, open: 50982.1, high: 51360.75, low: 50844.25, previousClose: 50971.05 },
+const INDEX_PLACEHOLDERS: MarketTickerItem[] = [
+  { name: 'NIFTY 50', symbol: '^NSEI', price: 23897.95, changePercent: -1.14, open: 24120.4, high: 24210.65, low: 23870.2, previousClose: 24172.55 },
+  { name: 'SENSEX', symbol: '^BSESN', price: 76664.21, changePercent: -1.29, open: 77580.6, high: 77802.14, low: 76581.3, previousClose: 77664.38 },
+  { name: 'BANKNIFTY', symbol: '^NSEBANK', price: 51200.45, changePercent: 0.45, open: 50982.1, high: 51360.75, low: 50844.25, previousClose: 50971.05 },
 ];
 
-const formatIndexValue = (value: number) => value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
-const formatVolume = (value?: number) => value == null ? '—' : value.toLocaleString('en-IN');
+const POLL_INTERVAL_MS = 15_000;
+const STALE_AFTER_MS = 45_000;
 
-export function IndexCard({ index, onClick }: { index: MarketIndexData; onClick: () => void }) {
-  const isPositive = index.change >= 0;
+const formatIndexPrice = (value: number) => value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
+function MarketTickerSkeleton() {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="min-w-[156px] flex-1 rounded-2xl glass-surface px-3.5 py-3 text-left transition-all duration-200 active:scale-[0.98] hover:bg-accent/60"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[11px] font-bold text-foreground truncate">{index.name}</p>
-          <p className="mt-1 font-mono text-[13px] font-semibold text-foreground">{formatIndexValue(index.value)}</p>
+    <div className="flex min-w-max flex-1 justify-between gap-5">
+      {INDEX_PLACEHOLDERS.map((item) => (
+        <div key={item.symbol} className="flex min-w-[96px] flex-col gap-1">
+          <div className="h-3 w-14 animate-pulse rounded bg-muted" />
+          <div className="h-4 w-20 animate-pulse rounded bg-muted" />
+          <div className="h-5 w-14 animate-pulse rounded-md bg-muted" />
         </div>
-        {isPositive ? <ArrowUpRight className="h-3.5 w-3.5 text-gain" /> : <ArrowDownRight className="h-3.5 w-3.5 text-loss" />}
+      ))}
+    </div>
+  );
+}
+
+export function MarketTicker({
+  items,
+  loading = false,
+  live = true,
+  onSelect,
+}: {
+  items: MarketTickerItem[];
+  loading?: boolean;
+  live?: boolean;
+  onSelect?: (item: MarketTickerItem) => void;
+}) {
+  return (
+    <div className="-mx-4 border-b border-border bg-transparent px-4 py-2">
+      <div className="flex items-center gap-3 overflow-x-auto scrollbar-thin">
+        <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${live ? 'bg-gain' : 'bg-muted-foreground'}`} />
+        {loading ? (
+          <MarketTickerSkeleton />
+        ) : (
+          <div className="flex min-w-max flex-1 items-center justify-between gap-5">
+            {items.map((item) => {
+              const isPositive = item.changePercent >= 0;
+              return (
+                <button
+                  key={item.symbol}
+                  type="button"
+                  onClick={() => onSelect?.(item)}
+                  className="flex min-w-[96px] flex-col gap-0.5 text-left transition-transform duration-200 active:scale-95"
+                >
+                  <span className="text-xs font-medium text-muted-foreground">{item.name}</span>
+                  <span className="font-mono text-sm font-semibold text-foreground">{formatIndexPrice(item.price)}</span>
+                  <span className={`w-fit rounded-md px-2 py-0.5 font-mono text-xs font-medium ${isPositive ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
+                    {isPositive ? '+' : ''}{item.changePercent.toFixed(2)}%
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
-      <p className={`mt-1.5 font-mono text-[12px] font-bold ${isPositive ? 'text-gain' : 'text-loss'}`}>
-        {isPositive ? '+' : ''}{index.change.toFixed(2)}%
-      </p>
-    </button>
+    </div>
   );
 }
 
 export default function MarketIndices() {
-  const [indices, setIndices] = useState<MarketIndexData[]>(INDEX_PLACEHOLDERS);
-  const [selectedIndex, setSelectedIndex] = useState<MarketIndexData | null>(null);
+  const navigate = useNavigate();
+  const [indices, setIndices] = useState<MarketTickerItem[]>(INDEX_PLACEHOLDERS);
+  const [loading, setLoading] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -63,20 +94,20 @@ export default function MarketIndices() {
     async function loadIndices() {
       const results = await Promise.allSettled(
         INDEX_PLACEHOLDERS.map(async (item) => {
-          const snapshot = await fetchYahooFinanceData(item.symbol, 'SD_1D', false, 'IN', false, true);
+          const snapshot = await fetchYahooFinanceData(item.symbol, 'SD_1D', false, 'IN', true, true);
           const candles = snapshot.candles || [];
           const latest = candles[candles.length - 1];
           const highs = candles.map((c) => c.high);
           const lows = candles.map((c) => c.low);
           const volumes = candles.map((c) => c.volume);
-          const value = snapshot.regularMarketPrice || latest?.close || item.value;
-          const previousClose = snapshot.previousClose || item.previousClose;
+          const price = snapshot.regularMarketPrice || latest?.close || item.price;
+          const previousClose = snapshot.previousClose || item.previousClose || item.price;
 
           return {
             ...item,
-            value,
+            price,
             previousClose,
-            change: previousClose > 0 ? ((value - previousClose) / previousClose) * 100 : item.change,
+            changePercent: previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : item.changePercent,
             open: candles[0]?.open || item.open,
             high: highs.length ? Math.max(...highs) : item.high,
             low: lows.length ? Math.min(...lows) : item.low,
@@ -86,76 +117,28 @@ export default function MarketIndices() {
       );
 
       if (cancelled) return;
+      const hasSuccess = results.some((result) => result.status === 'fulfilled');
       setIndices((current) => results.map((result, index) => result.status === 'fulfilled' ? result.value : current[index]));
+      if (hasSuccess) setLastUpdated(Date.now());
+      setLoading(false);
     }
 
     loadIndices();
-    const interval = window.setInterval(loadIndices, 60_000);
+    const interval = window.setInterval(loadIndices, POLL_INTERVAL_MS);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
     };
   }, []);
 
-  const trend = selectedIndex?.change == null ? 'Neutral' : selectedIndex.change > 0.15 ? 'Positive' : selectedIndex.change < -0.15 ? 'Negative' : 'Neutral';
+  const live = lastUpdated > 0 && Date.now() - lastUpdated < STALE_AFTER_MS;
 
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between px-1">
-        <div className="flex items-center gap-1.5">
-          <BarChart3 className="h-3.5 w-3.5 text-primary" />
-          <h2 className="text-[13px] font-semibold text-foreground">Market Indices</h2>
-        </div>
-        <span className="text-[10px] font-mono text-muted-foreground">Live ready</span>
-      </div>
-      <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
-        {indices.map((index) => <IndexCard key={index.symbol} index={index} onClick={() => setSelectedIndex(index)} />)}
-      </div>
-
-      <Drawer open={!!selectedIndex} onOpenChange={(open) => !open && setSelectedIndex(null)}>
-        <DrawerContent className="max-h-[82dvh] glass-card-strong border-border/30">
-          {selectedIndex && (
-            <>
-              <DrawerHeader className="text-left">
-                <DrawerTitle className="flex items-center justify-between gap-3 text-foreground">
-                  <span>{selectedIndex.name}</span>
-                  <span className={`font-mono text-sm ${selectedIndex.change >= 0 ? 'text-gain' : 'text-loss'}`}>
-                    {selectedIndex.change >= 0 ? '+' : ''}{selectedIndex.change.toFixed(2)}%
-                  </span>
-                </DrawerTitle>
-                <DrawerDescription className="font-mono text-2xl font-bold text-foreground">
-                  {formatIndexValue(selectedIndex.value)}
-                </DrawerDescription>
-              </DrawerHeader>
-              <div className="px-4 pb-6 space-y-4 overflow-y-auto">
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    ['Open', selectedIndex.open],
-                    ['High', selectedIndex.high],
-                    ['Low', selectedIndex.low],
-                    ['Prev Close', selectedIndex.previousClose],
-                  ].map(([label, value]) => (
-                    <div key={label} className="rounded-2xl bg-card/40 p-3">
-                      <p className="text-[10px] font-semibold text-muted-foreground">{label}</p>
-                      <p className="mt-1 font-mono text-sm font-bold text-foreground">{formatIndexValue(value as number)}</p>
-                    </div>
-                  ))}
-                </div>
-                <div className="rounded-2xl bg-card/40 p-3 flex items-center justify-between">
-                  <div>
-                    <p className="text-[10px] font-semibold text-muted-foreground">Volume</p>
-                    <p className="mt-1 font-mono text-sm font-bold text-foreground">{formatVolume(selectedIndex.volume)}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Activity className={`h-4 w-4 ${trend === 'Positive' ? 'text-gain' : trend === 'Negative' ? 'text-loss' : 'text-primary'}`} />
-                    <span className="text-sm font-semibold text-foreground">{trend}</span>
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
-        </DrawerContent>
-      </Drawer>
-    </section>
+    <MarketTicker
+      items={indices}
+      loading={loading}
+      live={live}
+      onSelect={(item) => navigate(`/stock/${encodeURIComponent(item.symbol)}`)}
+    />
   );
 }
