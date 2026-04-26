@@ -17,6 +17,7 @@ import AnimatedNumber from '@/components/AnimatedNumber';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import AISignals from '@/components/AISignals';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { addRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 
 interface StockFundamentals {
   name: string;
@@ -521,6 +522,7 @@ export default function StockDetailPage() {
       setData(baseData);
       setLoading(false);
       hasLoadedRef.current = true;
+      addRecentlyViewedStock({ symbol: displaySymbol, name, changePercent: changePct });
 
       // 3) Enrich with fundamentals in the background (non-blocking).
       if (tf === '1D') supabase.functions
