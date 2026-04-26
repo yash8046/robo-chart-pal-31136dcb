@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { supabase } from '@/integrations/supabase/client';
+import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 
 export interface Position {
   id: string;
@@ -33,6 +34,14 @@ export interface WatchlistItem {
   type: 'stock' | 'crypto';
   yahooSymbol: string;
 }
+
+const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
+const isIndianYahooSymbol = (yahooSymbol?: string) =>
+  !!yahooSymbol && (yahooSymbol.endsWith('.NS') || yahooSymbol.endsWith('.BO') || INDIAN_INDICES.includes(yahooSymbol));
+
+let latestUsdToInr = 85.5;
+getUsdToInrRate().then((rate) => { latestUsdToInr = rate; }).catch(() => {});
+subscribeToRate((rate) => { latestUsdToInr = rate; });
 
 
 
@@ -217,6 +226,9 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
   updatePrice: (symbol, price, prevClose) => {
     const state = get();
+    const asset = state.watchlist.find((item) => item.symbol === symbol);
+    const isUS = state.marketRegion === 'US' || (asset ? !isIndianYahooSymbol(asset.yahooSymbol) : false);
+    const normalizedPrice = isUS ? price * latestUsdToInr : price;
     const updates: any = {
       watchlist: state.watchlist.map(item =>
         item.symbol === symbol
@@ -229,7 +241,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
           : item
       ),
       positions: state.positions.map(pos =>
-        pos.symbol === symbol ? { ...pos, currentPrice: price } : pos
+        pos.symbol === symbol ? { ...pos, currentPrice: normalizedPrice } : pos
       ),
     };
     if (symbol === state.selectedSymbol) {
