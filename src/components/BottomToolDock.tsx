@@ -184,7 +184,7 @@ export default function BottomToolDock({
       <button
         key={`${labelPrefix || 'pinned'}-${mode}`}
         onClick={() => setDrawingMode(active ? 'none' : mode)}
-        className="h-10 min-w-10 px-2.5 rounded-xl flex items-center gap-1.5 flex-shrink-0 active:scale-95 transition-transform"
+        className="h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
         style={{
           color: active ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.78)',
           background: active ? 'hsl(var(--primary) / 0.14)' : 'hsl(var(--foreground) / 0.04)',
@@ -194,8 +194,43 @@ export default function BottomToolDock({
         title={meta.label}
       >
         <Icon className="w-[17px] h-[17px]" strokeWidth={active ? 2.4 : 2} />
-        <span className="max-w-20 truncate text-[9px] font-medium leading-none">{meta.label}</span>
       </button>
+    );
+  };
+
+  const renderShortcutRail = () => {
+    const shortcutModes = pinnedTools.length > 0 ? pinnedTools : mostUsedTools;
+
+    return (
+      <div
+        data-bottom-dock
+        className="fixed left-2 z-[141] flex max-h-[46vh] flex-col gap-1.5 overflow-y-auto rounded-2xl border p-1.5 scrollbar-thin"
+        style={{
+          bottom: `calc(${bottomOffset}px + env(safe-area-inset-bottom, 0px) + 66px)`,
+          paddingLeft: 'max(0.375rem, env(safe-area-inset-left, 0px))',
+          background: 'hsl(var(--background) / 0.9)',
+          borderColor: 'hsl(var(--border) / 0.28)',
+          backdropFilter: 'blur(18px)',
+          WebkitBackdropFilter: 'blur(18px)',
+          boxShadow: '0 10px 28px hsl(var(--background) / 0.42)',
+        }}
+        aria-label="Pinned drawing tools"
+      >
+        <button
+          onClick={() => setPinPickerOpen(true)}
+          className="h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
+          style={{
+            color: pinnedTools.length > 0 ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.72)',
+            background: pinnedTools.length > 0 ? 'hsl(var(--primary) / 0.12)' : 'hsl(var(--foreground) / 0.04)',
+            border: '1px solid hsl(var(--border) / 0.25)',
+          }}
+          aria-label="Pin drawing tools"
+          title="Pin tools"
+        >
+          <Pin className="w-[17px] h-[17px]" fill={pinnedTools.length > 0 ? 'currentColor' : 'none'} />
+        </button>
+        {shortcutModes.map((mode) => renderToolShortcut(mode, pinnedTools.length > 0 ? 'pinned' : 'most-used'))}
+      </div>
     );
   };
 
