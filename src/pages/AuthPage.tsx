@@ -67,7 +67,7 @@ export default function AuthPage() {
     setLoading(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: `${window.location.origin}/#/reset-password`,
       });
       if (error) throw error;
       toast.success('Password reset link sent! Check your email.');
@@ -172,8 +172,14 @@ export default function AuthPage() {
                     className="w-full pl-10 pr-4 py-2.5 bg-secondary border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" required minLength={6} />
                 </div>
                 {isLogin && (
-                  <div className="text-right">
-                    <button type="button" onClick={() => setIsForgotPassword(true)} className="text-xs text-muted-foreground hover:text-primary transition-colors">Forgot password?</button>
+                  <div className="flex justify-end -mt-1">
+                    <button
+                      type="button"
+                      onClick={() => setIsForgotPassword(true)}
+                      className="min-h-11 px-1 text-sm font-semibold text-primary hover:text-primary/80 transition-colors"
+                    >
+                      Forgot password?
+                    </button>
                   </div>
                 )}
                 <button type="submit" disabled={loading}
