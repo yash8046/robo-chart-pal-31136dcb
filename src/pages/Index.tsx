@@ -8,7 +8,6 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import ExploreStocks from '@/components/ExploreStocks';
-import MarketRegionToggle from '@/components/MarketRegionToggle';
 import PullToRefresh from '@/components/PullToRefresh';
 import Watchlist from '@/components/Watchlist';
 import Positions from '@/components/Positions';
@@ -225,7 +224,6 @@ const Index = () => {
 
               {/* Right: region + credits + profile */}
               <div className="flex items-center gap-3 flex-shrink-0">
-                <MarketRegionToggle />
                 <Link to="/credits" className={`flex items-center gap-1.5 px-3 py-2 rounded-full transition-all ${
                   isLowCredits ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'
                 }`}>
