@@ -25,6 +25,13 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
         Log.d(TAG, action + " response=" + result.getResponseCode() + " message=" + result.getDebugMessage());
     }
 
+    @SuppressWarnings("deprecation")
+    private List<ProductDetails> getProductDetailsList(QueryProductDetailsResult result) {
+        return result == null || result.getProductDetailsList() == null
+                ? new ArrayList<>()
+                : result.getProductDetailsList();
+    }
+
     private JSObject purchaseToJson(Purchase purchase) throws Exception {
         JSObject ret = new JSObject();
         ret.put("productId", purchase.getProducts().isEmpty() ? "" : purchase.getProducts().get(0));
@@ -180,9 +187,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                     QueryProductDetailsParams.newBuilder().setProductList(products).build(),
                     (result, productDetailsResult) -> {
                         logBillingResult("Query subscription product " + productId, result);
-                        List<ProductDetails> detailsList = productDetailsResult == null
-                                ? new ArrayList<>()
-                                : productDetailsResult.getProductDetailsList();
+                        List<ProductDetails> detailsList = getProductDetailsList(productDetailsResult);
                         if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || detailsList == null || detailsList.isEmpty()) {
                             call.reject("Subscription unavailable in this Play Store track: " + productId + " (code " + result.getResponseCode() + ", " + result.getDebugMessage() + ")");
                             return;
@@ -268,9 +273,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                     QueryProductDetailsParams.newBuilder().setProductList(products).build(),
                     (result, productDetailsResult) -> {
                         logBillingResult("Query in-app product " + productId, result);
-                        List<ProductDetails> detailsList = productDetailsResult == null
-                                ? new ArrayList<>()
-                                : productDetailsResult.getProductDetailsList();
+                        List<ProductDetails> detailsList = getProductDetailsList(productDetailsResult);
                         if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || detailsList == null || detailsList.isEmpty()) {
                             call.reject("Credit pack unavailable in this Play Store track: " + productId + " (code " + result.getResponseCode() + ", " + result.getDebugMessage() + ")");
                             return;
