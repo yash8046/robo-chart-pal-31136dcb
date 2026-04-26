@@ -7,6 +7,7 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { supabase } from '@/integrations/supabase/client';
 import { useSipPlans, useDeleteSip } from '@/hooks/useSipData';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
+import { calculateAvailableCash } from '@/lib/portfolioMath';
 import {
   TrendingUp, TrendingDown, DollarSign, BarChart3, Bitcoin,
   FlaskConical, RefreshCw, ArrowUpRight, ArrowDownRight, ChevronRight,
@@ -30,7 +31,7 @@ function formatCompact(val: number) {
 
 export default function Portfolio() {
   const { user } = useAuth();
-  const { positions, trades, watchlist, updatePrice, loadFromDB: loadStockDB, balance } = useTradingStore();
+  const { positions, trades, watchlist, updatePrice, loadFromDB: loadStockDB, balance, initialBalance } = useTradingStore();
   const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB } = useCryptoStore();
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
@@ -95,8 +96,9 @@ export default function Portfolio() {
   const sipPnl = sipTotals.pnl;
   const totalInvested = stockInvested + cryptoInvested + sipTotals.invested;
   const totalPortfolio = stockCurrent + cryptoCurrent + sipCurrentValue;
-  const totalPnl = stockPnl + cryptoPnl + realizedPnl + sipPnl;
+  const totalPnl = totalPortfolio - totalInvested;
   const totalReturn = totalInvested > 0 ? (totalPnl / totalInvested) * 100 : 0;
+  const availableCash = calculateAvailableCash(initialBalance, balance, [...trades, ...cryptoTrades], totalInvested);
 
   const totalTrades = trades.length + cryptoTrades.length;
   const winTrades = [...trades, ...cryptoTrades].filter(t => (t.pnl ?? 0) > 0).length;
@@ -169,7 +171,7 @@ export default function Portfolio() {
             <div className="rounded-2xl bg-card/50 p-3.5 space-y-1">
               <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider">Cash</p>
               <p className="font-mono text-base font-bold text-foreground">
-                {formatCompact(balance)}
+                {formatCompact(availableCash)}
               </p>
             </div>
             {/* Invested */}
