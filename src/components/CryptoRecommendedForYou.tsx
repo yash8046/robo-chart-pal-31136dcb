@@ -15,7 +15,14 @@ type CryptoCardItem = {
 
 const formatPrice = (price: number) => price > 0 ? `₹${price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—';
 
+const getChangeAmount = (price: number, changePercent: number) => {
+  const previousPrice = changePercent <= -100 ? 0 : price / (1 + changePercent / 100);
+  return price - previousPrice;
+};
+
 function CryptoCard({ crypto, onClick }: { crypto: CryptoCardItem; onClick: () => void }) {
+  const changeAmount = getChangeAmount(crypto.price, crypto.changePercent);
+
   return (
     <button
       type="button"
@@ -32,6 +39,11 @@ function CryptoCard({ crypto, onClick }: { crypto: CryptoCardItem; onClick: () =
       <p className="truncate text-[16px] font-bold text-foreground">{formatPrice(crypto.price)}</p>
       <p className={`mt-1 truncate text-[12px] font-semibold ${crypto.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
         {crypto.changePercent >= 0 ? '+' : ''}{crypto.changePercent.toFixed(2)}%
+        {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
+          <span className="ml-1 text-[10px] font-bold opacity-80">
+            ({changeAmount >= 0 ? '+' : ''}₹{Math.abs(changeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })})
+          </span>
+        )}
       </p>
     </button>
   );
