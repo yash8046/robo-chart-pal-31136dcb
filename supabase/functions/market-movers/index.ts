@@ -92,7 +92,9 @@ serve(async (req) => {
   }
 
   try {
-    const { count = 10, market = 'IN' } = await req.json().catch(() => ({}));
+    const body = await req.json().catch(() => ({}));
+    const count = clampCount(body?.count);
+    const market = body?.market === 'US' ? 'US' : 'IN';
 
     const isUS = market === 'US';
     const pool = isUS ? US_POOL : NSE_POOL;
@@ -102,21 +104,14 @@ serve(async (req) => {
     const symbols = pool.map(s => `${s}${suffix}`).join(",");
     const url = `https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symbols}&range=1d&interval=1d`;
 
-    const response = await fetch(url, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-      },
-    });
+    const response = await fetchWithTimeout(url);
 
     if (!response.ok) {
       console.log("Spark API failed, using individual chart fallback");
       const results = await fetchIndividual(pool.slice(0, 20), suffix, names);
       results.sort((a: any, b: any) => b.change - a.change);
       const losers = [...results].reverse().filter((r: any) => r.change < 0).slice(0, count);
-      return new Response(
-        JSON.stringify({ gainers: results.slice(0, count), losers }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return jsonResponse({ gainers: results.slice(0, count), losers, fallback: true });
     }
 
     const data = await response.json();
@@ -145,16 +140,10 @@ serve(async (req) => {
     results.sort((a, b) => b.change - a.change);
     const losers = [...results].reverse().filter(r => r.change < 0).slice(0, count);
 
-    return new Response(
-      JSON.stringify({ gainers: results.slice(0, count), losers }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return jsonResponse({ gainers: results.slice(0, count), losers, fallback: false });
   } catch (e) {
     console.error("market-movers error:", e);
-    return new Response(
-      JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error", gainers: [], losers: [] }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return jsonResponse({ error: "SERVICE_UNAVAILABLE", fallback: true, gainers: [], losers: [] });
   }
 });
 
