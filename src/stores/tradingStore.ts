@@ -6,6 +6,7 @@ import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 export interface Position {
   id: string;
   symbol: string;
+  yahooSymbol?: string;
   side: 'long' | 'short';
   entryPrice: number;
   quantity: number;
@@ -38,6 +39,11 @@ export interface WatchlistItem {
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianYahooSymbol = (yahooSymbol?: string) =>
   !!yahooSymbol && (yahooSymbol.endsWith('.NS') || yahooSymbol.endsWith('.BO') || INDIAN_INDICES.includes(yahooSymbol));
+const normalizeStoredStockPrice = (value: number, yahooSymbol?: string) => {
+  if (!Number.isFinite(value) || value <= 0) return value;
+  const isUSStock = !!yahooSymbol && !isIndianYahooSymbol(yahooSymbol);
+  return isUSStock && value < 1000 ? value * latestUsdToInr : value;
+};
 
 let latestUsdToInr = 85.5;
 getUsdToInrRate().then((rate) => { latestUsdToInr = rate; }).catch(() => {});
@@ -186,16 +192,27 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         .eq('market', 'stock')
         .eq('user_id', userId);
       if (posData) {
+        const symbols = Array.from(new Set(posData.map((p: any) => p.symbol).filter(Boolean)));
+        const { data: stockRows } = symbols.length > 0
+          ? await supabase.from('watchlist_stocks').select('symbol, yahoo_symbol').in('symbol', symbols)
+          : { data: [] as any[] };
+        const yahooBySymbol = new Map((stockRows || []).map((row: any) => [row.symbol, row.yahoo_symbol]));
         set({
-          positions: posData.map((p: any) => ({
-            id: p.id,
-            symbol: p.symbol,
-            side: p.side as 'long' | 'short',
-            entryPrice: Number(p.entry_price),
-            quantity: Number(p.quantity),
-            currentPrice: Number(p.current_price) > 0 ? Number(p.current_price) : Number(p.entry_price),
-            timestamp: new Date(p.created_at).getTime(),
-          })),
+          positions: posData.map((p: any) => {
+            const yahooSymbol = yahooBySymbol.get(p.symbol) as string | undefined;
+            const rawEntryPrice = Number(p.entry_price);
+            const rawCurrentPrice = Number(p.current_price) > 0 ? Number(p.current_price) : rawEntryPrice;
+            return {
+              id: p.id,
+              symbol: p.symbol,
+              yahooSymbol,
+              side: p.side as 'long' | 'short',
+              entryPrice: normalizeStoredStockPrice(rawEntryPrice, yahooSymbol),
+              quantity: Number(p.quantity),
+              currentPrice: normalizeStoredStockPrice(rawCurrentPrice, yahooSymbol),
+              timestamp: new Date(p.created_at).getTime(),
+            };
+          }),
         });
       }
 
@@ -227,8 +244,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   updatePrice: (symbol, price, prevClose) => {
     const state = get();
     const asset = state.watchlist.find((item) => item.symbol === symbol);
-    const isUS = state.marketRegion === 'US' || (asset ? !isIndianYahooSymbol(asset.yahooSymbol) : false);
-    const normalizedPrice = isUS ? price * latestUsdToInr : price;
+    const fallbackIsUS = state.marketRegion === 'US' || (asset ? !isIndianYahooSymbol(asset.yahooSymbol) : false);
     const updates: any = {
       watchlist: state.watchlist.map(item =>
         item.symbol === symbol
@@ -240,9 +256,11 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             }
           : item
       ),
-      positions: state.positions.map(pos =>
-        pos.symbol === symbol ? { ...pos, currentPrice: normalizedPrice } : pos
-      ),
+      positions: state.positions.map(pos => {
+        if (pos.symbol !== symbol) return pos;
+        const isUS = pos.yahooSymbol ? !isIndianYahooSymbol(pos.yahooSymbol) : fallbackIsUS;
+        return { ...pos, currentPrice: isUS ? price * latestUsdToInr : price };
+      }),
     };
     if (symbol === state.selectedSymbol) {
       updates.currentChartPrice = price;
