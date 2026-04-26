@@ -25,11 +25,16 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
         Log.d(TAG, action + " response=" + result.getResponseCode() + " message=" + result.getDebugMessage());
     }
 
-    @SuppressWarnings("deprecation")
+    @SuppressWarnings({"unchecked", "deprecation"})
     private List<ProductDetails> getProductDetailsList(QueryProductDetailsResult result) {
-        return result == null || result.getProductDetailsList() == null
-                ? new ArrayList<>()
-                : result.getProductDetailsList();
+        if (result == null) return new ArrayList<>();
+        try {
+            Object value = result.getClass().getMethod("getProductDetailsList").invoke(result);
+            return value instanceof List ? (List<ProductDetails>) value : new ArrayList<>();
+        } catch (Exception e) {
+            Log.w(TAG, "Unable to read product details list", e);
+            return new ArrayList<>();
+        }
     }
 
     private JSObject purchaseToJson(Purchase purchase) throws Exception {
