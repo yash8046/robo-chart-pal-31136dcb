@@ -58,7 +58,17 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
   const formattedCandlesRef = useRef<any[]>([]);
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [magnetMode, setMagnetMode] = useState(false);
-  const isDarkTheme = useMemo(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'), []);
+  const [isDarkTheme, setIsDarkTheme] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const updateTheme = () => setIsDarkTheme(document.documentElement.classList.contains('dark'));
+    const observer = new MutationObserver(updateTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    updateTheme();
+    return () => observer.disconnect();
+  }, []);
+
   const chartTheme = useMemo(() => isDarkTheme
     ? {
         background: 'hsl(222 47% 5%)',
@@ -167,14 +177,17 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
       candleSeriesRef.current = candleSeries;
       volumeSeriesRef.current = volumeSeries;
 
+      let disposed = false;
       const observer = new ResizeObserver(() => {
-        if (chartRef.current) chart.applyOptions({ width: chartRef.current.clientWidth, height: chartRef.current.clientHeight });
+        if (disposed || !chartRef.current) return;
+        try { chart.applyOptions({ width: chartRef.current.clientWidth, height: chartRef.current.clientHeight }); } catch {}
       });
       observer.observe(chartRef.current!);
 
       cleanupRef.current = () => {
+        disposed = true;
         observer.disconnect();
-        chart.remove();
+        try { chart.remove(); } catch {}
         setChartApi(null);
         setSeriesApi(null);
       };

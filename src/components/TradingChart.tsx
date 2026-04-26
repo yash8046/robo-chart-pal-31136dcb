@@ -52,7 +52,17 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [magnetMode, setMagnetMode] = useState(false);
-  const isDarkTheme = useMemo(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'), []);
+  const [isDarkTheme, setIsDarkTheme] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const updateTheme = () => setIsDarkTheme(document.documentElement.classList.contains('dark'));
+    const observer = new MutationObserver(updateTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    updateTheme();
+    return () => observer.disconnect();
+  }, []);
+
   const chartTheme = useMemo(() => isDarkTheme
     ? {
         background: 'hsl(222 47% 5%)',
@@ -212,12 +222,12 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
           setLoading(false);
         });
 
+      let disposed = false;
       const resizeChart = () => {
-        if (chartRef.current) {
-          try {
-            chart.applyOptions({ width: chartRef.current.clientWidth, height: chartRef.current.clientHeight });
-          } catch {}
-        }
+        if (disposed || !chartRef.current) return;
+        try {
+          chart.applyOptions({ width: chartRef.current.clientWidth, height: chartRef.current.clientHeight });
+        } catch {}
       };
 
       const observer = new ResizeObserver(resizeChart);
@@ -228,9 +238,10 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
 
       // Store cleanup refs on the outer scope
       cleanupRef.current = () => {
+        disposed = true;
         observer.disconnect();
         window.removeEventListener('orientationchange', handleOrientationChange);
-        chart.remove();
+        try { chart.remove(); } catch {}
         setChartApi(null);
         setSeriesApi(null);
       };
