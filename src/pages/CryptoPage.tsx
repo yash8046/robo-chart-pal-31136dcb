@@ -348,7 +348,7 @@ export default function CryptoPage() {
               </div>
             )}
           </div>
-          <div className={`flex items-center gap-1.5 ${isCompactDesktop ? 'order-last basis-full' : ''}`}>
+          <div className={`flex items-center gap-1.5 w-fit max-w-full ${isCompactDesktop ? 'order-last' : ''}`}>
             {(isCompactDesktop ? TABS : DESKTOP_TABS).map(tab => {
               const isActive = activeTab === tab.key;
               return (

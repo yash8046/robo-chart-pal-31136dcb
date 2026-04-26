@@ -65,11 +65,13 @@ function useIsCompactDesktop() {
   const [compact, setCompact] = useState(
     typeof window !== 'undefined' ? window.innerWidth < 1280 : false
   );
+
   useEffect(() => {
     const check = () => setCompact(window.innerWidth < 1280);
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
   }, []);
+
   return compact;
 }
 
@@ -207,7 +209,7 @@ const Index = () => {
               </div>
 
               {/* Tabs */}
-              <div className={`inline-flex p-1 rounded-full glass-surface border border-border/20 ${isCompactDesktop ? 'order-last basis-full w-max' : ''}`}>
+              <div className={`inline-flex w-fit max-w-full p-1 rounded-full glass-surface border border-border/20 ${isCompactDesktop ? 'order-last' : ''}`}>
                 {(isCompactDesktop ? TABS : DESKTOP_TABS).map(tab => {
                   const isActive = activeTab === tab.key;
                   return (
