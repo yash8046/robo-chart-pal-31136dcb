@@ -6,6 +6,9 @@ import ToolBottomSheet from '@/components/ToolBottomSheet';
 import DrawingToolsSheet from '@/components/DrawingToolsSheet';
 import { categories, type DrawingMode, type DrawingLine } from '@/components/ChartDrawingTools';
 
+const RECENTS_KEY = 'algoinsight_recent_tools';
+const MOST_USED_FALLBACK: DrawingMode[] = ['trendline', 'hline', 'fib_retracement', 'rectangle', 'text', 'price_range'];
+
 interface BottomToolDockProps {
   /** Drawing tools */
   drawingMode: DrawingMode;
@@ -61,6 +64,7 @@ export default function BottomToolDock({
   const [editMode, setEditMode] = useState(false);
   const [drawSheetOpen, setDrawSheetOpen] = useState(false);
   const [pinPickerOpen, setPinPickerOpen] = useState(false);
+  const [recentTools, setRecentTools] = useState<DrawingMode[]>([]);
   const pressTimerRef = useRef<number | null>(null);
 
   // Fullscreen detection — observes body class set by ChartsPage
@@ -101,6 +105,17 @@ export default function BottomToolDock({
       for (const tool of cat.tools) map.set(tool.mode, { icon: tool.icon, label: tool.label });
     }
     return map;
+  }, []);
+  const mostUsedTools = (recentTools.length > 0 ? recentTools : MOST_USED_FALLBACK).filter((mode) => pinnedToolMeta.has(mode));
+
+  useEffect(() => {
+    const readRecents = () => {
+      try { setRecentTools(JSON.parse(localStorage.getItem(RECENTS_KEY) || '[]') as DrawingMode[]); } catch { setRecentTools([]); }
+    };
+    readRecents();
+    const onStorage = (e: StorageEvent) => { if (e.key === RECENTS_KEY) readRecents(); };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   const clearLongPress = () => {
@@ -158,6 +173,30 @@ export default function BottomToolDock({
     if (id === 'alerts' && alertsCount > 0) return alertsCount;
     if (id === 'clear' && drawings.length > 0) return drawings.length;
     return null;
+  };
+
+  const renderToolShortcut = (mode: DrawingMode, labelPrefix?: string) => {
+    const meta = pinnedToolMeta.get(mode);
+    if (!meta) return null;
+    const Icon = meta.icon;
+    const active = drawingMode === mode;
+    return (
+      <button
+        key={`${labelPrefix || 'pinned'}-${mode}`}
+        onClick={() => setDrawingMode(active ? 'none' : mode)}
+        className="h-10 min-w-10 px-2.5 rounded-xl flex items-center gap-1.5 flex-shrink-0 active:scale-95 transition-transform"
+        style={{
+          color: active ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.78)',
+          background: active ? 'hsl(var(--primary) / 0.14)' : 'hsl(var(--foreground) / 0.04)',
+          border: '1px solid hsl(var(--border) / 0.22)',
+        }}
+        aria-label={meta.label}
+        title={meta.label}
+      >
+        <Icon className="w-[17px] h-[17px]" strokeWidth={active ? 2.4 : 2} />
+        <span className="max-w-20 truncate text-[9px] font-medium leading-none">{meta.label}</span>
+      </button>
+    );
   };
 
   // Compact FAB renderer — used in fullscreen so tools (incl. Pin via Draw sheet) stay reachable.
@@ -259,14 +298,14 @@ export default function BottomToolDock({
       <div
         data-bottom-dock
         data-compact="false"
-        className="fixed left-0 right-0 z-[140] flex items-center border-t"
+        className="fixed left-0 right-0 z-[140] flex flex-col border-t"
         style={{
           // In landscape on phones the bottom nav is hidden via CSS, so flush the dock to the
           // viewport bottom (no phantom gap from a no-longer-present nav reservation).
           bottom: isLandscapeSmall ? 0 : bottomOffset,
-          height: 56,
-          background: '#0F1525',
-          borderColor: 'rgba(255,255,255,0.06)',
+          minHeight: isLandscapeSmall ? 104 : 106,
+          background: 'hsl(var(--background) / 0.98)',
+          borderColor: 'hsl(var(--border) / 0.35)',
           paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 0px)',
           paddingRight: 'env(safe-area-inset-right, 0px)',
           paddingLeft: 'env(safe-area-inset-left, 0px)',
@@ -278,9 +317,29 @@ export default function BottomToolDock({
           }
         }}
       >
+        <div className="flex items-center gap-2 w-full h-12 px-2 border-b overflow-x-auto scrollbar-thin" style={{ borderColor: 'hsl(var(--border) / 0.18)' }}>
+          <button
+            onClick={() => setPinPickerOpen(true)}
+            className="h-10 min-w-10 px-2.5 rounded-xl flex items-center gap-1.5 flex-shrink-0 active:scale-95 transition-transform"
+            style={{
+              color: pinnedTools.length > 0 ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.72)',
+              background: pinnedTools.length > 0 ? 'hsl(var(--primary) / 0.12)' : 'hsl(var(--foreground) / 0.04)',
+              border: '1px solid hsl(var(--border) / 0.25)',
+            }}
+            aria-label="Pin drawing tools"
+            title="Pin tools"
+          >
+            <Pin className="w-[17px] h-[17px]" fill={pinnedTools.length > 0 ? 'currentColor' : 'none'} />
+            <span className="text-[9px] font-semibold leading-none">Pinned</span>
+          </button>
+          {pinnedTools.length > 0
+            ? pinnedTools.map((mode) => renderToolShortcut(mode))
+            : mostUsedTools.map((mode) => renderToolShortcut(mode, 'most-used'))}
+        </div>
+
         {/* Edit-mode header bar (left) */}
         {editMode && (
-          <div className="flex items-center gap-1.5 px-2 h-full border-r border-white/5">
+          <div className="absolute left-0 bottom-0 z-10 flex items-center gap-1.5 px-2 h-14 border-r border-white/5" style={{ background: 'hsl(var(--background) / 0.98)' }}>
             <span className="text-[10px] font-bold uppercase tracking-wider text-primary">Edit</span>
             <button
               onClick={() => setEditMode(false)}
@@ -301,51 +360,8 @@ export default function BottomToolDock({
           </div>
         )}
 
-        {/* Items row — landscape spreads controls evenly and embeds pinned tools in the dock */}
-        <div className={`flex-1 flex items-center px-2 overflow-x-auto scrollbar-thin h-full ${isLandscapeSmall && !editMode ? 'justify-evenly gap-0.5' : 'gap-1'}`}>
-          {isLandscapeSmall && !editMode && (
-            <>
-              <button
-                onClick={() => setPinPickerOpen(true)}
-                className="relative h-11 min-w-11 px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform"
-                style={{
-                  color: pinnedTools.length > 0 ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.7)',
-                  background: pinnedTools.length > 0 ? 'hsl(var(--primary) / 0.12)' : 'hsl(var(--foreground) / 0.04)',
-                  border: '1px solid hsl(var(--border) / 0.25)',
-                }}
-                aria-label="Pin drawing tools"
-                title="Pin tools"
-              >
-                <Pin className="w-[17px] h-[17px]" fill={pinnedTools.length > 0 ? 'currentColor' : 'none'} />
-                <span className="text-[8px] font-medium leading-none">Pin</span>
-              </button>
-
-              {pinnedTools.map((mode) => {
-                const meta = pinnedToolMeta.get(mode);
-                if (!meta) return null;
-                const Icon = meta.icon;
-                const active = drawingMode === mode;
-                return (
-                  <button
-                    key={mode}
-                    onClick={() => setDrawingMode(active ? 'none' : mode)}
-                    className="relative h-11 min-w-11 px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform"
-                    style={{
-                      color: active ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.78)',
-                      background: active ? 'hsl(var(--primary) / 0.14)' : 'hsl(var(--foreground) / 0.03)',
-                      border: '1px solid hsl(var(--border) / 0.18)',
-                    }}
-                    aria-label={meta.label}
-                    title={meta.label}
-                  >
-                    <Icon className="w-[17px] h-[17px]" strokeWidth={active ? 2.4 : 2} />
-                    <span className="max-w-12 truncate text-[8px] font-medium leading-none">{meta.label}</span>
-                  </button>
-                );
-              })}
-            </>
-          )}
-
+        {/* Items row */}
+        <div className={`flex-1 flex items-center px-2 overflow-x-auto scrollbar-thin h-14 ${isLandscapeSmall && !editMode ? 'justify-evenly gap-0.5' : 'gap-1'}`}>
           {visibleOrder.map((id, idx) => {
             const meta = ITEM_META[id];
             const Icon = meta.icon;
