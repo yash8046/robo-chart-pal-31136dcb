@@ -155,6 +155,7 @@ export default function ExploreStocks() {
           title="Top Gainers"
           stocks={toGridStocks(gainers, market)}
           onStockClick={(symbol) => navigate(`/stock/${symbol}`)}
+          onViewMore={() => navigate(market === 'US' ? '/us-market?type=gainers' : '/gainers')}
         />
       )}
 
@@ -164,6 +165,7 @@ export default function ExploreStocks() {
             title="Top Losers"
             stocks={toGridStocks(losers, market)}
             onStockClick={(symbol) => navigate(`/stock/${symbol}`)}
+            onViewMore={() => navigate(market === 'US' ? '/us-market?type=losers' : '/losers')}
           />
         )
       )}
