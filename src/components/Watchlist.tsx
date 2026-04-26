@@ -324,7 +324,7 @@ export default function Watchlist() {
               return (
                 <div
                   key={stock.symbol}
-                  className="flex items-center gap-3 py-2 px-2 rounded-xl hover:bg-white/[0.03] transition-colors"
+                  className="flex items-center gap-3 py-2 px-2 rounded-xl hover:bg-accent/40 transition-colors"
                 >
                   <StockLogo symbol={stock.symbol} name={stock.name} size="sm" />
                   <div className="min-w-0 flex-1">
@@ -439,8 +439,8 @@ function WatchlistRow({ item, reorderMode, onOpen, onRemove, formatPrice }: RowP
           dragMomentum={false}
           style={{
             x,
-            background:
-              'linear-gradient(135deg, hsl(220 25% 11% / 0.98) 0%, hsl(225 30% 8% / 0.98) 100%)',
+            background: 'hsl(var(--card-bg))',
+            border: '1px solid hsl(var(--border-color))',
             backdropFilter: 'blur(20px)',
             WebkitBackdropFilter: 'blur(20px)',
           }}
@@ -456,7 +456,7 @@ function WatchlistRow({ item, reorderMode, onOpen, onRemove, formatPrice }: RowP
             if (!reorderMode) onOpen();
           }}
           whileTap={{ scale: reorderMode ? 1 : 0.985 }}
-          className="relative flex items-center gap-3 px-3 py-3 rounded-2xl cursor-pointer select-none border border-white/[0.06] hover:border-white/[0.12] transition-colors"
+          className="relative flex items-center gap-3 px-3 py-3 rounded-2xl cursor-pointer select-none hover:border-primary/30 transition-colors"
         >
           {reorderMode && (
             <div
