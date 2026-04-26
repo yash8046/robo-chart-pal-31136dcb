@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const DAILY_REWARD = 5;
+    const DAILY_REWARD = 1;
 
     const { data: grantResult, error: grantError } = await supabaseAdmin.rpc("grant_credits", {
       _user_id: userId,
