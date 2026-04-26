@@ -463,6 +463,8 @@ const Index = () => {
 function DesktopExploreTab() {
   return (
     <div className="space-y-6">
+      <MarketIndices />
+      <RecentlyViewedStocks />
       <ExploreStocks />
     </div>
   );
@@ -477,6 +479,8 @@ function ExploreTab() {
 
   return (
     <div className="space-y-6">
+      <MarketIndices />
+      <RecentlyViewedStocks />
       <ExploreStocks />
       <TopPerformers />
 
