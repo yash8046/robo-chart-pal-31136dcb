@@ -242,7 +242,7 @@ export default function CreditsPage() {
     <DesktopLayout>
       <div className="flex h-[calc(100dvh-1.75rem)] max-h-[calc(100dvh-1.75rem)] min-h-0 flex-col overflow-hidden overscroll-none">
         <div
-          className="sticky top-0 z-40 border-b backdrop-blur-xl"
+          className="sticky top-0 z-40 border-b backdrop-blur-xl md:hidden"
           style={{
             background: 'linear-gradient(180deg, hsl(var(--background) / 0.90), hsl(var(--background) / 0.68))',
             borderColor: 'hsl(var(--border) / 0.45)',
