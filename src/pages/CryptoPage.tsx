@@ -60,13 +60,14 @@ function useIsCompactDesktop() {
 }
 
 function CryptoSummary() {
-  const { balance, initialBalance, positions, trades } = useCryptoStore();
+  const { positions, trades } = useCryptoStore();
 
   const unrealizedPnl = positions.reduce((sum, p) => sum + (p.currentPrice - p.entryPrice) * p.quantity, 0);
   const realizedPnl = trades.reduce((sum, t) => sum + (t.pnl || 0), 0);
   const totalPnl = unrealizedPnl + realizedPnl;
-  const totalValue = balance + positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
-  const returnPercent = ((totalValue - initialBalance) / initialBalance) * 100;
+  const investedAmount = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0);
+  const holdingsValue = positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
+  const returnPercent = investedAmount > 0 ? (totalPnl / investedAmount) * 100 : 0;
 
   function formatCompact(val: number) {
     const abs = Math.abs(val);
@@ -80,10 +81,10 @@ function CryptoSummary() {
   return (
     <div className="space-y-2">
       <div className="px-1">
-        <p className="text-[10px] text-muted-foreground/50 font-medium uppercase tracking-wider mb-0.5">Portfolio</p>
+        <p className="text-[10px] text-muted-foreground/50 font-medium uppercase tracking-wider mb-0.5">Holdings Value</p>
         <div className="flex items-baseline gap-2">
-          <span className={`font-mono text-xl font-bold tracking-tight ${totalValue >= initialBalance ? 'text-foreground' : 'text-loss'}`}>
-            {formatCompact(totalValue)}
+          <span className={`font-mono text-xl font-bold tracking-tight ${totalPnl >= 0 ? 'text-foreground' : 'text-loss'}`}>
+            {formatCompact(holdingsValue)}
           </span>
           <span className={`flex items-center gap-0.5 text-[11px] font-mono font-semibold ${returnPercent >= 0 ? 'text-gain' : 'text-loss'}`}>
             {returnPercent >= 0 ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
@@ -100,9 +101,9 @@ function CryptoSummary() {
           </p>
         </div>
         <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Cash</p>
+          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Invested</p>
           <p className="font-mono text-sm font-bold text-foreground/80">
-            {formatCompact(balance)}
+            {formatCompact(investedAmount)}
           </p>
         </div>
       </div>
