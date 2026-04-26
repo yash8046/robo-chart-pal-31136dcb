@@ -30,7 +30,7 @@ function formatCompact(val: number) {
 
 export default function Portfolio() {
   const { user } = useAuth();
-  const { balance, initialBalance, positions, trades, watchlist, updatePrice, loadFromDB: loadStockDB } = useTradingStore();
+  const { positions, trades, watchlist, updatePrice, loadFromDB: loadStockDB } = useTradingStore();
   const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB } = useCryptoStore();
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
@@ -91,10 +91,10 @@ export default function Portfolio() {
   // SIP holdings are tracked separately so they get included in total portfolio (Groww-style).
   const sipCurrentValue = sipTotals.currentValue;
   const sipPnl = sipTotals.pnl;
-  const totalPortfolio = balance + stockCurrent + cryptoCurrent + sipCurrentValue;
-  const totalInitial = initialBalance;
+  const totalInvested = stockInvested + cryptoInvested + sipTotals.invested;
+  const totalPortfolio = stockCurrent + cryptoCurrent + sipCurrentValue;
   const totalPnl = stockPnl + cryptoPnl + realizedPnl + sipPnl;
-  const totalReturn = ((totalPortfolio - totalInitial) / totalInitial) * 100;
+  const totalReturn = totalInvested > 0 ? (totalPnl / totalInvested) * 100 : 0;
 
   const totalTrades = trades.length + cryptoTrades.length;
   const winTrades = [...trades, ...cryptoTrades].filter(t => (t.pnl ?? 0) > 0).length;
@@ -128,9 +128,9 @@ export default function Portfolio() {
 
         {/* ─── Hero: Total Portfolio ─── */}
         <div className="px-5 pt-6 pb-5">
-          <p className="text-[11px] text-muted-foreground/60 font-medium tracking-wider uppercase mb-1">Total Portfolio</p>
+          <p className="text-[11px] text-muted-foreground/60 font-medium tracking-wider uppercase mb-1">Holdings Value</p>
           <div className="flex items-baseline gap-3">
-            <span className={`font-mono text-[32px] font-bold tracking-tight ${totalPortfolio >= totalInitial ? 'text-foreground' : 'text-loss'}`}>
+            <span className={`font-mono text-[32px] font-bold tracking-tight ${totalPnl >= 0 ? 'text-foreground' : 'text-loss'}`}>
               {formatCompact(totalPortfolio)}
             </span>
             <span className={`flex items-center gap-0.5 text-sm font-mono font-semibold ${totalReturn >= 0 ? 'text-gain' : 'text-loss'}`}>
@@ -163,11 +163,11 @@ export default function Portfolio() {
                 <p className="text-[9px] text-muted-foreground/40 font-mono">{winTrades}W · {loseTrades}L</p>
               )}
             </div>
-            {/* Cash */}
+            {/* Invested */}
             <div className="rounded-2xl bg-card/50 p-3.5 space-y-1">
-              <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider">Cash</p>
+              <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider">Invested</p>
               <p className="font-mono text-base font-bold text-foreground">
-                {formatCompact(balance)}
+                {formatCompact(totalInvested)}
               </p>
             </div>
           </div>
