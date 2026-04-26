@@ -21,9 +21,9 @@ interface GlassPopupProps {
   creditsBadge?: ReactNode;
 }
 
-const POPUP_BG = 'linear-gradient(180deg, rgba(10, 14, 25, 0.94) 0%, rgba(8, 11, 20, 0.97) 100%)';
-const POPUP_BORDER = 'rgba(255, 255, 255, 0.07)';
-const POPUP_SHADOW = '0 10px 40px rgba(0,0,0,0.6), 0 0 0 0.5px rgba(255,255,255,0.04) inset';
+const POPUP_BG = 'linear-gradient(180deg, hsl(var(--card-bg) / 0.96) 0%, hsl(var(--background) / 0.98) 100%)';
+const POPUP_BORDER = 'hsl(var(--border-color))';
+const POPUP_SHADOW = '0 10px 40px hsl(var(--foreground) / 0.16), 0 0 0 0.5px hsl(var(--foreground) / 0.04) inset';
 
 export default function GlassPopup({
   open,
@@ -95,7 +95,7 @@ export default function GlassPopup({
         className="fixed inset-0"
         style={{
           zIndex,
-          background: 'rgba(0, 0, 0, 0.55)',
+          background: 'hsl(var(--foreground) / 0.28)',
           backdropFilter: 'blur(4px)',
           WebkitBackdropFilter: 'blur(4px)',
           animation: 'gp-fade-in 200ms ease-out',
@@ -129,7 +129,7 @@ export default function GlassPopup({
         {/* Drag handle */}
         {!centered && (
           <div className="flex justify-center pt-2.5 pb-1 flex-shrink-0">
-            <div className="w-8 h-[3px] rounded-full" style={{ background: 'rgba(255,255,255,0.12)' }} />
+            <div className="w-8 h-[3px] rounded-full" style={{ background: 'hsl(var(--muted-foreground) / 0.24)' }} />
           </div>
         )}
 
@@ -140,8 +140,8 @@ export default function GlassPopup({
               <div
                 className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5"
                 style={{
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  border: '1px solid rgba(255, 255, 255, 0.06)',
+                  background: 'hsl(var(--bg-secondary) / 0.85)',
+                  border: '1px solid hsl(var(--border-color))',
                 }}
               >
                 {icon}
@@ -154,7 +154,7 @@ export default function GlassPopup({
                 </h3>
               )}
               {subtitle && (
-                <p className="text-[11px] leading-snug mt-1" style={{ color: 'rgba(255,255,255,0.45)' }}>
+                <p className="text-[11px] leading-snug mt-1 text-muted-foreground">
                   {subtitle}
                 </p>
               )}
@@ -163,7 +163,7 @@ export default function GlassPopup({
               <button
                 onClick={onClose}
                 className="w-7 h-7 rounded-lg flex items-center justify-center active:scale-90 transition-all flex-shrink-0"
-                style={{ color: 'rgba(255,255,255,0.3)' }}
+                style={{ color: 'hsl(var(--muted-foreground) / 0.78)' }}
                 aria-label="Close"
               >
                 <X className="w-3.5 h-3.5" />
