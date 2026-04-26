@@ -20,6 +20,7 @@ export default function RecommendedForYou() {
         currency: '₹' as const,
       }))}
       onStockClick={(symbol) => navigate(`/stock/${symbol}`)}
+      onViewMore={() => navigate('/recommendations')}
     />
   );
 }
