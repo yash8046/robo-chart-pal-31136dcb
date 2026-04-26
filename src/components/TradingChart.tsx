@@ -12,11 +12,9 @@ import IndicatorManagerModal from '@/components/IndicatorManagerModal';
 import { useChartDrawings } from '@/hooks/useChartDrawings';
 import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { usePriceAlerts } from '@/hooks/usePriceAlerts';
-import { usePinnedTools } from '@/hooks/usePinnedTools';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
 import BottomToolDock from '@/components/BottomToolDock';
-import PinnedQuickToolbar from '@/components/PinnedQuickToolbar';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone, Pin } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
@@ -53,7 +51,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [magnetMode, setMagnetMode] = useState(false);
-  const { pinnedTools, togglePin, isPinned } = usePinnedTools();
+  const { togglePin, isPinned } = usePinnedTools();
   const { trackFeatureUse } = useGamificationContext();
 
   // Build a flat lookup of all tools for pinned rendering
@@ -415,13 +413,6 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
               candleData={candleDataRef.current}
             />
           </div>
-          <PinnedQuickToolbar
-            pinnedTools={pinnedTools}
-            activeMode={drawingMode}
-            onSelect={setDrawingMode}
-            onUnpin={togglePin}
-            bottomOffset={12}
-          />
         </div>
       </div>
     );
@@ -449,14 +440,6 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         showPatterns={showPatterns}
         onTogglePatterns={() => setShowPatterns(p => !p)}
         bottomOffset={78}
-      />
-
-      <PinnedQuickToolbar
-        pinnedTools={pinnedTools}
-        activeMode={drawingMode}
-        onSelect={setDrawingMode}
-        onUnpin={togglePin}
-        bottomOffset={12}
       />
 
       {/* Controlled modals/panels (no visible trigger — opened by dock) */}
