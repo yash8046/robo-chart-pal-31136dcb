@@ -64,8 +64,8 @@ export default function ExploreStocks() {
 
     try {
       const [inRes, usRes] = await Promise.allSettled([
-        supabase.functions.invoke('market-movers', { body: { count: 4, market: 'IN' } }),
-        supabase.functions.invoke('market-movers', { body: { count: 4, market: 'US' } }),
+        supabase.functions.invoke('market-movers', { body: { count: 8, market: 'IN' } }),
+        supabase.functions.invoke('market-movers', { body: { count: 8, market: 'US' } }),
       ]);
 
       const inData = inRes.status === 'fulfilled' ? (inRes.value as any)?.data : null;
@@ -155,6 +155,7 @@ export default function ExploreStocks() {
           title="Top Gainers"
           stocks={toGridStocks(gainers, market)}
           onStockClick={(symbol) => navigate(`/stock/${symbol}`)}
+          onViewMore={() => navigate(market === 'US' ? '/us-market?type=gainers' : '/gainers')}
         />
       )}
 
@@ -164,6 +165,7 @@ export default function ExploreStocks() {
             title="Top Losers"
             stocks={toGridStocks(losers, market)}
             onStockClick={(symbol) => navigate(`/stock/${symbol}`)}
+            onViewMore={() => navigate(market === 'US' ? '/us-market?type=losers' : '/losers')}
           />
         )
       )}
