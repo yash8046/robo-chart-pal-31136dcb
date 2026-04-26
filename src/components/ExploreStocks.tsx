@@ -153,39 +153,31 @@ export default function ExploreStocks() {
     gainers: MarketStock[];
     losers: MarketStock[];
   }) => (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between px-1">
-        <div>
-          <p className="text-[13px] font-semibold text-foreground/85">{label} Movers</p>
-          <p className="text-[10px] font-mono text-muted-foreground/40">Live · {exchange}</p>
-        </div>
+    <div className="space-y-2">
+      <div className="px-1">
+        <p className="text-[13px] font-medium text-foreground">Top Gainers</p>
       </div>
 
       <div>
-        <div className="flex items-center gap-1.5 px-1 mb-2">
-          <TrendingUp className="w-3.5 h-3.5 text-gain/70" />
-          <span className="text-[12px] font-semibold text-foreground/80">Top Gainers</span>
-        </div>
         {loading ? (
           <SkeletonCards />
         ) : (
-          <div className="grid grid-cols-2 gap-3">
-            {gainers.map((stock) => <StockCard key={`${market}-g-${stock.symbol}`} s={stock} market={market} />)}
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-6">
+            {gainers.slice(0, 16).map((stock) => <StockCard key={`${market}-g-${stock.symbol}`} s={stock} market={market} />)}
           </div>
         )}
       </div>
 
       {(loading || losers.length > 0) && (
-        <div>
-          <div className="flex items-center gap-1.5 px-1 mb-2">
-            <TrendingDown className="w-3.5 h-3.5 text-loss/70" />
-            <span className="text-[12px] font-semibold text-foreground/80">Top Losers</span>
+        <div className="pt-2">
+          <div className="px-1 mb-2">
+            <span className="text-[13px] font-medium text-foreground">Top Losers</span>
           </div>
           {loading ? (
             <SkeletonCards />
           ) : (
-            <div className="grid grid-cols-2 gap-3">
-              {losers.map((stock) => <StockCard key={`${market}-l-${stock.symbol}`} s={stock} market={market} />)}
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-6">
+              {losers.slice(0, 16).map((stock) => <StockCard key={`${market}-l-${stock.symbol}`} s={stock} market={market} />)}
             </div>
           )}
         </div>
@@ -194,9 +186,8 @@ export default function ExploreStocks() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <MarketSection market="IN" label="India" exchange="NSE" gainers={markets.IN.gainers} losers={markets.IN.losers} />
-      <MarketSection market="US" label="US" exchange="NYSE · NASDAQ" gainers={markets.US.gainers} losers={markets.US.losers} />
     </div>
   );
 }
