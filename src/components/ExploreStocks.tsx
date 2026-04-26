@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from 'react';
-import { TrendingUp, TrendingDown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import StockLogo from '@/components/StockLogo';
@@ -111,12 +110,13 @@ export default function ExploreStocks() {
   if (!loading && Object.values(markets).every((market) => market.gainers.length === 0 && market.losers.length === 0)) return null;
 
   const SkeletonCards = () => (
-    <div className="grid grid-cols-2 gap-3">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="glass-surface rounded-3xl p-4 min-h-[110px] animate-pulse">
-          <div className="h-3 w-14 bg-muted-foreground/10 rounded mb-2" />
-          <div className="h-4 w-20 bg-muted-foreground/10 rounded mb-2" />
-          <div className="h-3 w-12 bg-muted-foreground/10 rounded" />
+    <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-6">
+      {Array.from({ length: 8 }).map((_, i) => (
+        <div key={i} className="aspect-square min-h-[88px] rounded-xl bg-card p-2 animate-pulse">
+          <div className="mx-auto mb-2 h-7 w-7 rounded-full bg-muted" />
+          <div className="mx-auto mb-1 h-3 w-10 rounded bg-muted" />
+          <div className="mx-auto mb-1 h-3 w-12 rounded bg-muted" />
+          <div className="mx-auto h-3 w-9 rounded bg-muted" />
         </div>
       ))}
     </div>
@@ -125,23 +125,16 @@ export default function ExploreStocks() {
   const StockCard = ({ s, market }: { s: MarketStock; market: MarketKey }) => (
     <button
       onClick={() => navigate(`/stock/${s.symbol}`)}
-      className={`group rounded-3xl p-4 min-h-[110px] text-left active:scale-95 transition-all duration-150 glass-surface ${
-        s.change >= 0
-          ? 'hover:shadow-[0_0_12px_hsl(142_71%_45%/0.08)]'
-          : 'hover:shadow-[0_0_12px_hsl(0_72%_51%/0.08)]'
-      }`}
+      className="aspect-square min-h-[88px] rounded-xl bg-card p-2 text-center transition-transform duration-100 active:scale-95"
     >
-      <div className="flex items-start gap-2.5 mb-1">
+      <div className="mx-auto mb-1 flex justify-center">
         <StockLogo symbol={s.symbol} name={s.name} size="sm" />
-        <div className="min-w-0 flex-1">
-          <div className="font-mono text-[12px] font-bold text-foreground/90 truncate">{s.symbol}</div>
-          <div className="text-[10px] text-muted-foreground/50 truncate">{s.name}</div>
-        </div>
       </div>
-      <div className="font-mono text-[16px] font-bold text-foreground mt-2">
+      <div className="truncate text-[11px] font-semibold text-foreground">{s.symbol}</div>
+      <div className="truncate text-[10px] font-semibold text-foreground">
         {market === 'IN' ? '₹' : '$'}{s.price.toLocaleString(market === 'IN' ? 'en-IN' : 'en-US', { maximumFractionDigits: 1 })}
       </div>
-      <div className={`font-mono text-[12px] font-semibold mt-1 ${s.change >= 0 ? 'text-gain' : 'text-loss'}`}>
+      <div className={`truncate text-[10px] font-medium ${s.change >= 0 ? 'text-gain' : 'text-loss'}`}>
         {s.change >= 0 ? '+' : ''}{s.change.toFixed(2)}%
       </div>
     </button>
@@ -160,39 +153,31 @@ export default function ExploreStocks() {
     gainers: MarketStock[];
     losers: MarketStock[];
   }) => (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between px-1">
-        <div>
-          <p className="text-[13px] font-semibold text-foreground/85">{label} Movers</p>
-          <p className="text-[10px] font-mono text-muted-foreground/40">Live · {exchange}</p>
-        </div>
+    <div className="space-y-2">
+      <div className="px-1">
+        <p className="text-[13px] font-medium text-foreground">Top Gainers</p>
       </div>
 
       <div>
-        <div className="flex items-center gap-1.5 px-1 mb-2">
-          <TrendingUp className="w-3.5 h-3.5 text-gain/70" />
-          <span className="text-[12px] font-semibold text-foreground/80">Top Gainers</span>
-        </div>
         {loading ? (
           <SkeletonCards />
         ) : (
-          <div className="grid grid-cols-2 gap-3">
-            {gainers.map((stock) => <StockCard key={`${market}-g-${stock.symbol}`} s={stock} market={market} />)}
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-6">
+            {gainers.slice(0, 16).map((stock) => <StockCard key={`${market}-g-${stock.symbol}`} s={stock} market={market} />)}
           </div>
         )}
       </div>
 
       {(loading || losers.length > 0) && (
-        <div>
-          <div className="flex items-center gap-1.5 px-1 mb-2">
-            <TrendingDown className="w-3.5 h-3.5 text-loss/70" />
-            <span className="text-[12px] font-semibold text-foreground/80">Top Losers</span>
+        <div className="pt-2">
+          <div className="px-1 mb-2">
+            <span className="text-[13px] font-medium text-foreground">Top Losers</span>
           </div>
           {loading ? (
             <SkeletonCards />
           ) : (
-            <div className="grid grid-cols-2 gap-3">
-              {losers.map((stock) => <StockCard key={`${market}-l-${stock.symbol}`} s={stock} market={market} />)}
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-6">
+              {losers.slice(0, 16).map((stock) => <StockCard key={`${market}-l-${stock.symbol}`} s={stock} market={market} />)}
             </div>
           )}
         </div>
@@ -201,9 +186,8 @@ export default function ExploreStocks() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <MarketSection market="IN" label="India" exchange="NSE" gainers={markets.IN.gainers} losers={markets.IN.losers} />
-      <MarketSection market="US" label="US" exchange="NYSE · NASDAQ" gainers={markets.US.gainers} losers={markets.US.losers} />
     </div>
   );
 }
