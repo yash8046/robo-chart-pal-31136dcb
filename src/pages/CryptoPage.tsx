@@ -47,6 +47,18 @@ function useIsLandscape() {
   return landscape;
 }
 
+function useIsCompactDesktop() {
+  const [compact, setCompact] = useState(
+    typeof window !== 'undefined' ? window.innerWidth < 1280 : false
+  );
+  useEffect(() => {
+    const check = () => setCompact(window.innerWidth < 1280);
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, []);
+  return compact;
+}
+
 function CryptoSummary() {
   const { balance, initialBalance, positions, trades } = useCryptoStore();
 
@@ -103,6 +115,7 @@ export default function CryptoPage() {
   const { loadExchangeRate, loadFromDB, setSelectedPair } = useCryptoStore();
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
+  const isCompactDesktop = useIsCompactDesktop();
   const [activeTab, setActiveTab] = useState<TabKey>('explore');
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
