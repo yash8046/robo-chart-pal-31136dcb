@@ -170,11 +170,18 @@
   }
 
   :root:not(.dark) [class*="text-muted-foreground/"] {
-    color: hsl(var(--muted-foreground) / 0.82) !important;
+    color: hsl(var(--muted-foreground) / 0.96) !important;
   }
 
   :root:not(.dark) [class*="text-foreground/"] {
-    color: hsl(var(--foreground) / 0.9) !important;
+    color: hsl(var(--foreground) / 0.98) !important;
+  }
+
+  :root:not(.dark) .section-heading,
+  :root:not(.dark) h1,
+  :root:not(.dark) h2,
+  :root:not(.dark) h3 {
+    color: hsl(var(--text-primary)) !important;
   }
 
   :root:not(.dark) [class*="border-white/"] {
