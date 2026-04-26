@@ -39,13 +39,104 @@ export default function MobileBottomNav() {
   return (
     <div
       data-mobile-bottom-nav
-      className="fixed bottom-0 left-0 right-0 z-[150] flex justify-center px-4 pointer-events-none"
-      style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 10px)' }}
+      className="fixed bottom-0 left-0 right-0 z-[150] flex justify-center px-3 pointer-events-none"
+      style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 14px)' }}
     >
       <nav
-        className="pointer-events-auto relative w-full max-w-[420px] rounded-full overflow-hidden"
+        className="pointer-events-auto relative w-[min(calc(100vw-24px),760px)] rounded-[30px] p-px overflow-hidden"
         style={{
-          background: 'linear-gradient(180deg, rgba(15, 21, 37, 0.78) 0%, rgba(11, 15, 26, 0.88) 100%)',
+          background: 'linear-gradient(135deg, hsl(var(--primary) / 0.34), hsl(190 70% 50% / 0.16) 38%, hsl(var(--border) / 0.28) 68%, hsl(var(--primary) / 0.22))',
+          boxShadow: '0 18px 48px hsl(var(--background) / 0.62), 0 0 28px hsl(var(--primary) / 0.16)',
+        }}
+      >
+        <div
+          className="relative rounded-[29px] overflow-hidden"
+          style={{
+            background: 'linear-gradient(180deg, hsl(var(--card) / 0.72) 0%, hsl(var(--background) / 0.82) 100%)',
+            border: '1px solid hsl(var(--foreground) / 0.06)',
+            boxShadow:
+              'inset 0 1px 0 hsl(var(--foreground) / 0.08), inset 0 -1px 0 hsl(var(--background) / 0.7)',
+          }}
+        >
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              backdropFilter: 'blur(34px) saturate(1.75)',
+              WebkitBackdropFilter: 'blur(34px) saturate(1.75)',
+            }}
+          />
+          {/* Soft neon edge */}
+          <div
+            className="absolute inset-x-10 top-0 h-px"
+            style={{ background: 'linear-gradient(90deg, transparent, hsl(var(--primary) / 0.42), hsl(190 70% 50% / 0.24), transparent)' }}
+          />
+          <div
+            className="absolute inset-x-16 bottom-0 h-px"
+            style={{ background: 'linear-gradient(90deg, transparent, hsl(var(--primary) / 0.18), transparent)' }}
+          />
+
+          <div className="relative z-10 flex items-stretch justify-between gap-1 px-2.5 py-2">
+            {tabs.map((tab) => {
+              const isActive = tab.to === '/'
+                ? location.pathname === '/'
+                : location.pathname.startsWith(tab.to);
+              return (
+                <Link
+                  key={tab.to}
+                  to={tab.to}
+                  className="relative flex min-w-[58px] flex-1 flex-col items-center justify-center min-h-[52px] rounded-[24px] group"
+                  style={{ WebkitTapHighlightColor: 'transparent' }}
+                >
+                  <div
+                    className="absolute inset-x-1 inset-y-0.5 rounded-[22px] transition-all duration-300 ease-out"
+                    style={{
+                      background: isActive
+                        ? 'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(190 70% 50% / 0.11) 100%)'
+                        : 'transparent',
+                      boxShadow: isActive
+                        ? '0 0 24px hsl(var(--primary) / 0.22), inset 0 0 0 1px hsl(var(--primary) / 0.18)'
+                        : 'none',
+                      opacity: isActive ? 1 : 0,
+                      transform: isActive ? 'scale(1)' : 'scale(0.88)',
+                    }}
+                  />
+
+                  <tab.icon
+                    className="relative z-10 transition-all duration-300 ease-out"
+                    style={{
+                      width: isActive ? 22 : 20,
+                      height: isActive ? 22 : 20,
+                      color: isActive ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.46)',
+                      filter: isActive ? 'drop-shadow(0 0 8px hsl(var(--primary) / 0.55))' : 'none',
+                      transform: `translateY(${isActive ? -1 : 0}px)`,
+                    }}
+                    strokeWidth={isActive ? 2.3 : 1.8}
+                  />
+
+                  <span
+                    className="relative z-10 mt-0.5 text-[9.5px] font-semibold tracking-wide transition-all duration-300 ease-out"
+                    style={{
+                      color: isActive ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.42)',
+                      opacity: isActive ? 1 : 0.85,
+                      fontFamily: 'Inter, system-ui, sans-serif',
+                    }}
+                  >
+                    {tab.label}
+                  </span>
+
+                  <div
+                    className="absolute inset-1 rounded-[22px] opacity-0 group-active:opacity-100 transition-opacity duration-150"
+                    style={{ background: 'hsl(var(--primary) / 0.08)' }}
+                  />
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </nav>
+    </div>
+  );
+}
           backdropFilter: 'blur(36px) saturate(1.8)',
           WebkitBackdropFilter: 'blur(36px) saturate(1.8)',
           border: '1px solid rgba(255, 255, 255, 0.08)',
