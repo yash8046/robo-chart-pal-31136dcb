@@ -36,9 +36,10 @@ const lazyWithRetry = <T extends React.ComponentType<any>>(
         msg.includes("Importing a module script failed") ||
         msg.includes("error loading dynamically imported module");
       if (isChunkError && typeof window !== "undefined") {
-        const KEY = "__chunk_reloaded__";
-        if (!sessionStorage.getItem(KEY)) {
-          sessionStorage.setItem(KEY, "1");
+        const KEY = "__chunk_reload_at__";
+        const lastReloadAt = Number(sessionStorage.getItem(KEY) || 0);
+        if (Date.now() - lastReloadAt > 10_000) {
+          sessionStorage.setItem(KEY, String(Date.now()));
           window.location.reload();
           // Return a never-resolving promise while reload happens
           return new Promise(() => {}) as any;
