@@ -378,11 +378,15 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       ? previousInitial - SIMULATION_INITIAL_BALANCE
       : 0;
 
+    const adjustedBalance = Number.isFinite(previousBalance) && excessInitial > 0
+      ? Math.max(previousBalance - excessInitial, 0)
+      : previousBalance;
+
     return {
       ...state,
       initialBalance: SIMULATION_INITIAL_BALANCE,
-      balance: Number.isFinite(previousBalance) && excessInitial > 0
-        ? Math.max(previousBalance - excessInitial, 0)
+      balance: Number.isFinite(adjustedBalance)
+        ? Math.min(adjustedBalance, SIMULATION_INITIAL_BALANCE)
         : state.balance,
     };
   },
