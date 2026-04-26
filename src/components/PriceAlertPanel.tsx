@@ -71,7 +71,7 @@ export default function PriceAlertPanel({
         <>
           {/* Soft backdrop for focus + tap-out close */}
           <div
-            className="fixed inset-0 z-[9998] bg-black/40 backdrop-blur-[2px] animate-in fade-in duration-150"
+            className="fixed inset-0 z-[9998] bg-foreground/20 backdrop-blur-[2px] animate-in fade-in duration-150"
             onClick={() => setOpen(false)}
           />
           <div
@@ -79,21 +79,21 @@ export default function PriceAlertPanel({
             style={{
               top: 'max(env(safe-area-inset-top, 8px), 56px)',
               right: 12,
-              background: 'linear-gradient(160deg, hsl(222 41% 11% / 0.92), hsl(222 47% 7% / 0.92))',
+              background: 'linear-gradient(160deg, hsl(var(--card-bg) / 0.96), hsl(var(--background) / 0.98))',
               backdropFilter: 'blur(24px) saturate(140%)',
               WebkitBackdropFilter: 'blur(24px) saturate(140%)',
-              border: '1px solid hsl(172 66% 50% / 0.18)',
+              border: '1px solid hsl(var(--border-color))',
               boxShadow:
-                '0 20px 60px -10px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.04) inset, 0 1px 0 rgba(255,255,255,0.08) inset',
+                '0 20px 60px -10px hsl(var(--foreground) / 0.18), 0 0 0 1px hsl(var(--foreground) / 0.04) inset, 0 1px 0 hsl(var(--background) / 0.55) inset',
             }}
             onClick={e => e.stopPropagation()}
           >
             {/* Header */}
             <div className="sticky top-0 z-10 px-4 pt-3.5 pb-3 flex items-center justify-between"
               style={{
-                background: 'linear-gradient(180deg, hsl(222 41% 11% / 0.95), hsl(222 41% 11% / 0.6))',
+                background: 'linear-gradient(180deg, hsl(var(--card-bg) / 0.98), hsl(var(--card-bg) / 0.72))',
                 backdropFilter: 'blur(16px)',
-                borderBottom: '1px solid hsl(172 66% 50% / 0.1)',
+                borderBottom: '1px solid hsl(var(--border-color))',
               }}
             >
               <div className="flex items-center gap-2">
@@ -117,7 +117,7 @@ export default function PriceAlertPanel({
               </div>
               <button
                 onClick={() => setOpen(false)}
-                className="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-white/5 active:scale-90 transition-all"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent active:scale-90 transition-all"
                 aria-label="Close"
               >
                 <X className="w-3.5 h-3.5" />
@@ -130,8 +130,8 @@ export default function PriceAlertPanel({
                 <div
                   className="grid grid-cols-2 gap-1 p-1 rounded-xl"
                   style={{
-                    background: 'rgba(255,255,255,0.04)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'hsl(var(--bg-secondary) / 0.72)',
+                    border: '1px solid hsl(var(--border-color))',
                   }}
                 >
                   <button
@@ -171,8 +171,8 @@ export default function PriceAlertPanel({
                       placeholder={currentPrice.toFixed(2)}
                       className="w-full bg-transparent text-foreground text-[13px] font-mono px-3 py-2.5 rounded-xl min-h-[40px] focus:outline-none placeholder:text-muted-foreground/40"
                       style={{
-                        background: 'rgba(255,255,255,0.04)',
-                        border: '1px solid rgba(255,255,255,0.08)',
+                        background: 'hsl(var(--bg-secondary) / 0.72)',
+                        border: '1px solid hsl(var(--border-color))',
                       }}
                     />
                   </div>
@@ -255,7 +255,7 @@ export default function PriceAlertPanel({
                     </div>
                     <button
                       onClick={onClearTriggered}
-                      className="text-[10px] text-muted-foreground hover:text-foreground transition-colors px-2 py-0.5 rounded-md hover:bg-white/5"
+                      className="text-[10px] text-muted-foreground hover:text-foreground transition-colors px-2 py-0.5 rounded-md hover:bg-accent"
                     >
                       Clear
                     </button>
