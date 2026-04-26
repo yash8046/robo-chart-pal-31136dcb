@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
         claimed: true,
         next_claim: istDate,
       }), {
-        status: 429,
+        status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
 
     const { data: grantResult, error: grantError } = await supabaseAdmin.rpc("grant_credits", {
       _user_id: userId,
-      _type: "daily_claim",
+      _type: "daily",
       _bucket: "daily",
       _amount: DAILY_REWARD,
       _source: "daily_login_reward",
@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
     if (grantError || grantResult?.error) {
       console.error("daily credit grant failed:", grantError ?? grantResult);
       return new Response(JSON.stringify({ error: grantResult?.error || "Could not add daily credits" }), {
-        status: 400,
+        status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
   } catch (err) {
     console.error("claim-daily-credits error:", err);
     return new Response(JSON.stringify({ error: "Internal server error" }), {
-      status: 500,
+      status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
