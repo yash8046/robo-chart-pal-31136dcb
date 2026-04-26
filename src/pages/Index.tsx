@@ -276,26 +276,6 @@ const Index = () => {
       </DesktopLayout>
     );
   }
-                  <PortfolioSummary />
-                  <Positions />
-                </div>
-              )}
-            </div>
-
-            {/* Right: Watchlist sticky panel */}
-            <div className="w-[320px] 2xl:w-[360px] flex-shrink-0 overflow-y-auto scrollbar-thin">
-              <div className="sticky top-0 space-y-5">
-                <Watchlist />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <GuidedTour />
-        <ProfileSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      </DesktopLayout>
-    );
-  }
 
   if (isLandscape) {
     return (
