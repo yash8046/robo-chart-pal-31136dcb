@@ -143,6 +143,26 @@ export function trackStockView(stock: TrackableStockView) {
 
 export const addRecentlyViewedStock = trackStockView;
 
+export function updateRecentlyViewedStock(stock: TrackableStockView) {
+  try {
+    const current = getRecentlyViewedStocks();
+    const next = current.map((item) => item.symbol === stock.symbol
+      ? {
+          ...item,
+          name: stock.name || item.name,
+          price: Number(stock.price ?? item.price),
+          changePercent: Number(stock.changePercent ?? item.changePercent),
+          sector: stock.sector || item.sector,
+          volume: stock.volume ?? item.volume,
+        }
+      : item);
+    saveRecentlyViewedStocks(next);
+    sessionStorage.removeItem('algoinsight-recommendations-cache');
+    window.dispatchEvent(new Event(ACTIVITY_EVENT));
+  } catch {
+  }
+}
+
 function getTopSectors(recent: RecentlyViewedStock[]) {
   const counts = recent.reduce<Record<string, number>>((acc, stock) => {
     acc[stock.sector] = (acc[stock.sector] || 0) + stock.viewCount;
