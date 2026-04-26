@@ -1,29 +1,210 @@
 export interface RecentlyViewedStock {
   symbol: string;
   name: string;
+  price: number;
   changePercent: number;
-  viewedAt: number;
+  sector: string;
+  lastViewed: number;
+  viewCount: number;
+  volume?: number;
 }
 
+export interface RecommendationStock {
+  symbol: string;
+  name: string;
+  price: number;
+  changePercent: number;
+  sector: string;
+  volume?: number;
+  reason: string;
+  tag: 'Based on your activity' | 'Trending in your interest' | 'High movement today' | `Popular in ${string}` | 'Trending';
+  score: number;
+}
+
+export type TrackableStockView = {
+  symbol: string;
+  name: string;
+  price?: number;
+  changePercent?: number;
+  sector?: string;
+  volume?: number;
+};
+
 const RECENTLY_VIEWED_KEY = 'algoinsight-recently-viewed-stocks';
-const MAX_RECENTLY_VIEWED = 20;
+const ACTIVITY_EVENT = 'recently-viewed-stocks-updated';
+const MAX_RECENTLY_VIEWED = 6;
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+const STOCK_CANDIDATES: Omit<RecommendationStock, 'reason' | 'tag' | 'score'>[] = [
+  { symbol: 'SBIN', name: 'State Bank of India', sector: 'Banking', price: 1100, changePercent: 0.63, volume: 7200000 },
+  { symbol: 'HDFCBANK', name: 'HDFC Bank', sector: 'Banking', price: 965, changePercent: 1.84, volume: 9100000 },
+  { symbol: 'ICICIBANK', name: 'ICICI Bank', sector: 'Banking', price: 1420, changePercent: 2.48, volume: 6800000 },
+  { symbol: 'AXISBANK', name: 'Axis Bank', sector: 'Banking', price: 1188, changePercent: -2.21, volume: 4300000 },
+  { symbol: 'RELIANCE', name: 'Reliance Industries', sector: 'Energy', price: 2860, changePercent: 2.92, volume: 5200000 },
+  { symbol: 'ONGC', name: 'Oil and Natural Gas Corp', sector: 'Energy', price: 248, changePercent: -2.76, volume: 8500000 },
+  { symbol: 'TCS', name: 'Tata Consultancy Services', sector: 'Technology', price: 3985, changePercent: 1.42, volume: 1900000 },
+  { symbol: 'INFY', name: 'Infosys', sector: 'Technology', price: 1568, changePercent: -2.62, volume: 3900000 },
+  { symbol: 'WIPRO', name: 'Wipro', sector: 'Technology', price: 568, changePercent: 3.18, volume: 4700000 },
+  { symbol: 'TATAMOTORS', name: 'Tata Motors', sector: 'Auto', price: 742, changePercent: 2.34, volume: 6100000 },
+  { symbol: 'M&M', name: 'Mahindra & Mahindra', sector: 'Auto', price: 3210, changePercent: 1.96, volume: 2500000 },
+  { symbol: 'MARUTI', name: 'Maruti Suzuki', sector: 'Auto', price: 12480, changePercent: -1.58, volume: 780000 },
+  { symbol: 'SUNPHARMA', name: 'Sun Pharma', sector: 'Healthcare', price: 1785, changePercent: 2.12, volume: 2100000 },
+  { symbol: 'CIPLA', name: 'Cipla', sector: 'Healthcare', price: 1492, changePercent: 0.95, volume: 1800000 },
+  { symbol: 'HINDUNILVR', name: 'Hindustan Unilever', sector: 'Consumer', price: 2478, changePercent: -0.44, volume: 1300000 },
+  { symbol: 'ITC', name: 'ITC', sector: 'Consumer', price: 438, changePercent: 2.67, volume: 9800000 },
+  { symbol: 'AAPL', name: 'Apple', sector: 'Technology', price: 17850, changePercent: 1.75, volume: 58400000 },
+  { symbol: 'TSLA', name: 'Tesla', sector: 'Auto', price: 20840, changePercent: 3.45, volume: 102000000 },
+  { symbol: 'NVDA', name: 'NVIDIA', sector: 'Technology', price: 11980, changePercent: 4.16, volume: 212000000 },
+];
+
+function normalizeStock(stock: any): RecentlyViewedStock | null {
+  if (!stock?.symbol) return null;
+  return {
+    symbol: String(stock.symbol),
+    name: stock.name || stock.symbol,
+    price: Number(stock.price || 0),
+    changePercent: Number(stock.changePercent ?? stock.change ?? 0),
+    sector: stock.sector || inferSector(stock.symbol),
+    lastViewed: Number(stock.lastViewed || stock.viewedAt || Date.now()),
+    viewCount: Number(stock.viewCount || 1),
+    volume: stock.volume,
+  };
+}
+
+function inferSector(symbol: string) {
+  const match = STOCK_CANDIDATES.find((stock) => stock.symbol === symbol);
+  return match?.sector || 'Market';
+}
+
+function recencyWeight(lastViewed: number) {
+  const age = Date.now() - lastViewed;
+  if (age < 60 * 60 * 1000) return 6;
+  if (age < ONE_DAY_MS) return 4;
+  if (age < 7 * ONE_DAY_MS) return 2;
+  return 0;
+}
+
+function momentumWeight(changePercent: number) {
+  const absChange = Math.abs(changePercent);
+  if (absChange >= 4) return 5;
+  if (absChange >= 3) return 4;
+  if (absChange >= 2) return 3;
+  return 0;
+}
+
+function getRecentScore(stock: RecentlyViewedStock) {
+  return (stock.viewCount * 2) + recencyWeight(stock.lastViewed) + momentumWeight(stock.changePercent);
+}
+
+function saveRecentlyViewedStocks(items: RecentlyViewedStock[]) {
+  localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(items));
+}
 
 export function getRecentlyViewedStocks(): RecentlyViewedStock[] {
   try {
     const stored = localStorage.getItem(RECENTLY_VIEWED_KEY);
     const parsed = stored ? JSON.parse(stored) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map(normalizeStock)
+      .filter(Boolean)
+      .sort((a, b) => getRecentScore(b as RecentlyViewedStock) - getRecentScore(a as RecentlyViewedStock))
+      .slice(0, MAX_RECENTLY_VIEWED) as RecentlyViewedStock[];
   } catch {
     return [];
   }
 }
 
-export function addRecentlyViewedStock(stock: Omit<RecentlyViewedStock, 'viewedAt'>) {
+export function trackStockView(stock: TrackableStockView) {
   try {
-    const current = getRecentlyViewedStocks().filter((item) => item.symbol !== stock.symbol);
-    const next = [{ ...stock, viewedAt: Date.now() }, ...current].slice(0, MAX_RECENTLY_VIEWED);
-    localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(next));
-    window.dispatchEvent(new Event('recently-viewed-stocks-updated'));
+    const current = getRecentlyViewedStocks();
+    const existing = current.find((item) => item.symbol === stock.symbol);
+    const nextStock: RecentlyViewedStock = {
+      symbol: stock.symbol,
+      name: stock.name || existing?.name || stock.symbol,
+      price: Number(stock.price ?? existing?.price ?? 0),
+      changePercent: Number(stock.changePercent ?? existing?.changePercent ?? 0),
+      sector: stock.sector || existing?.sector || inferSector(stock.symbol),
+      lastViewed: Date.now(),
+      viewCount: (existing?.viewCount || 0) + 1,
+      volume: stock.volume ?? existing?.volume,
+    };
+
+    const next = [nextStock, ...current.filter((item) => item.symbol !== stock.symbol)]
+      .sort((a, b) => b.lastViewed - a.lastViewed)
+      .slice(0, MAX_RECENTLY_VIEWED);
+
+    saveRecentlyViewedStocks(next);
+    sessionStorage.removeItem('algoinsight-recommendations-cache');
+    window.dispatchEvent(new Event(ACTIVITY_EVENT));
   } catch {
   }
+}
+
+export const addRecentlyViewedStock = trackStockView;
+
+function getTopSectors(recent: RecentlyViewedStock[]) {
+  const counts = recent.reduce<Record<string, number>>((acc, stock) => {
+    acc[stock.sector] = (acc[stock.sector] || 0) + stock.viewCount;
+    return acc;
+  }, {});
+  return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([sector]) => sector);
+}
+
+function isSimilarPrice(candidatePrice: number, recent: RecentlyViewedStock[]) {
+  if (!candidatePrice || recent.length === 0) return false;
+  return recent.some((stock) => stock.price > 0 && candidatePrice >= stock.price * 0.8 && candidatePrice <= stock.price * 1.2);
+}
+
+export function getRecommendations(): RecommendationStock[] {
+  try {
+    const cached = sessionStorage.getItem('algoinsight-recommendations-cache');
+    if (cached) return JSON.parse(cached);
+  } catch {
+  }
+
+  const recent = getRecentlyViewedStocks();
+  const viewedSymbols = new Set(recent.map((stock) => stock.symbol));
+  const topSectors = getTopSectors(recent);
+
+  const ranked = STOCK_CANDIDATES
+    .filter((candidate) => !viewedSymbols.has(candidate.symbol))
+    .map((candidate, index) => {
+      const sectorMatch = topSectors.includes(candidate.sector);
+      const highMomentum = Math.abs(candidate.changePercent) >= 2;
+      const similarPrice = isSimilarPrice(candidate.price, recent);
+      const explorationBoost = index % 3 === 0 ? 3 : 0;
+      const score = (sectorMatch ? 8 : 0) + (similarPrice ? 4 : 0) + momentumWeight(candidate.changePercent) + explorationBoost + ((candidate.volume || 0) > 5_000_000 ? 2 : 0);
+      const tag: RecommendationStock['tag'] = sectorMatch
+        ? `Popular in ${candidate.sector}`
+        : highMomentum
+          ? 'High movement today'
+          : explorationBoost
+            ? 'Trending'
+            : 'Based on your activity';
+      const reason = sectorMatch
+        ? `Because you viewed ${candidate.sector}`
+        : highMomentum
+          ? 'High movement today'
+          : similarPrice
+            ? 'Similar price range'
+            : 'Trending in your interest';
+      return { ...candidate, score, reason, tag };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  const personalized = ranked.filter((stock) => topSectors.includes(stock.sector) || stock.reason === 'Similar price range').slice(0, 4);
+  const explore = ranked.filter((stock) => !personalized.some((item) => item.symbol === stock.symbol)).slice(0, 2);
+  const recommendations = [...personalized, ...explore].slice(0, 6);
+
+  try {
+    sessionStorage.setItem('algoinsight-recommendations-cache', JSON.stringify(recommendations));
+  } catch {
+  }
+
+  return recommendations;
+}
+
+export function getPersonalizationEventName() {
+  return ACTIVITY_EVENT;
 }
