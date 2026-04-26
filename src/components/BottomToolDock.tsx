@@ -330,6 +330,8 @@ export default function BottomToolDock({
   return (
     <>
       {compact ? renderCompactFab() : (
+      <>
+      {renderShortcutRail()}
       <div
         data-bottom-dock
         data-compact="false"
@@ -338,7 +340,7 @@ export default function BottomToolDock({
           // In landscape on phones the bottom nav is hidden via CSS, so flush the dock to the
           // viewport bottom (no phantom gap from a no-longer-present nav reservation).
           bottom: isLandscapeSmall ? 0 : bottomOffset,
-          minHeight: isLandscapeSmall ? 104 : 106,
+          minHeight: isLandscapeSmall ? 54 : 56,
           background: 'hsl(var(--background) / 0.98)',
           borderColor: 'hsl(var(--border) / 0.35)',
           paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 0px)',
@@ -352,26 +354,6 @@ export default function BottomToolDock({
           }
         }}
       >
-        <div className="flex items-center gap-2 w-full h-12 px-2 border-b overflow-x-auto scrollbar-thin" style={{ borderColor: 'hsl(var(--border) / 0.18)' }}>
-          <button
-            onClick={() => setPinPickerOpen(true)}
-            className="h-10 min-w-10 px-2.5 rounded-xl flex items-center gap-1.5 flex-shrink-0 active:scale-95 transition-transform"
-            style={{
-              color: pinnedTools.length > 0 ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.72)',
-              background: pinnedTools.length > 0 ? 'hsl(var(--primary) / 0.12)' : 'hsl(var(--foreground) / 0.04)',
-              border: '1px solid hsl(var(--border) / 0.25)',
-            }}
-            aria-label="Pin drawing tools"
-            title="Pin tools"
-          >
-            <Pin className="w-[17px] h-[17px]" fill={pinnedTools.length > 0 ? 'currentColor' : 'none'} />
-            <span className="text-[9px] font-semibold leading-none">Pinned</span>
-          </button>
-          {pinnedTools.length > 0
-            ? pinnedTools.map((mode) => renderToolShortcut(mode))
-            : mostUsedTools.map((mode) => renderToolShortcut(mode, 'most-used'))}
-        </div>
-
         {/* Edit-mode header bar (left) */}
         {editMode && (
           <div className="absolute left-0 bottom-0 z-10 flex items-center gap-1.5 px-2 h-14 border-r border-white/5" style={{ background: 'hsl(var(--background) / 0.98)' }}>
@@ -506,6 +488,7 @@ export default function BottomToolDock({
           })}
         </div>
       </div>
+      </>
       )}
 
       {/* DRAW BOTTOM SHEET */}
