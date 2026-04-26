@@ -17,7 +17,7 @@ import AnimatedNumber from '@/components/AnimatedNumber';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import AISignals from '@/components/AISignals';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import { addRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
+import { addRecentlyViewedStock, updateRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 
 interface StockFundamentals {
   name: string;
@@ -545,7 +545,7 @@ export default function StockDetailPage() {
             dividendYield: fundData.dividendYield ?? prev.dividendYield,
             beta: fundData.beta ?? prev.beta,
             };
-            addRecentlyViewedStock({
+            updateRecentlyViewedStock({
               symbol: enriched.symbol,
               name: enriched.name,
               price: enriched.price,
