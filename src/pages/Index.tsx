@@ -61,12 +61,27 @@ function useIsLandscape() {
   return landscape;
 }
 
+function useIsCompactDesktop() {
+  const [compact, setCompact] = useState(
+    typeof window !== 'undefined' ? window.innerWidth < 1280 : false
+  );
+
+  useEffect(() => {
+    const check = () => setCompact(window.innerWidth < 1280);
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, []);
+
+  return compact;
+}
+
 const Index = () => {
   useAndroidStatusBar();
   const navigate = useNavigate();
   const { loadFromDB, positions, trades, loadUserWatchlist, watchlist, marketRegion } = useTradingStore();
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
+  const isCompactDesktop = useIsCompactDesktop();
   const { user } = useAuth();
   const { credits } = useCredits();
   const [activeTab, setActiveTab] = useState<TabKey>('explore');
