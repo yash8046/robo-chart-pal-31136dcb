@@ -20,7 +20,7 @@ function formatCompact(val: number) {
 }
 
 export default function PortfolioSummary() {
-  const { positions, updatePrice } = useTradingStore();
+  const { positions, updatePrice, balance } = useTradingStore();
   const isMobile = useIsMobile();
   const { totals: sipTotals } = useSipHoldingsLive();
 
@@ -72,13 +72,21 @@ export default function PortfolioSummary() {
       </div>
 
       {/* Metrics */}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
           <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">P&L</p>
           <AnimatedNumber
             value={totalPnl}
             format={v => `${v >= 0 ? '+' : '-'}${formatCompact(Math.abs(v))}`}
             className={`font-mono text-sm font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}
+          />
+        </div>
+        <div className="glass-surface rounded-2xl p-3 space-y-0.5">
+          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Cash</p>
+          <AnimatedNumber
+            value={balance}
+            format={formatCompact}
+            className="font-mono text-sm font-bold text-foreground/80"
           />
         </div>
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
