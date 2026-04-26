@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
-import { Search, Zap, Star, Briefcase, Compass, ChevronRight, ArrowUpRight, ArrowDownRight, X } from 'lucide-react';
+import { Search, Zap, Star, Briefcase, Compass, ChevronRight, ArrowUpRight, ArrowDownRight, X, Activity, BarChart3, Gauge, Radio } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -245,13 +245,37 @@ const Index = () => {
             </div>
           </div>
 
-          {/* ── Body: 2-column ── */}
-          <div className="flex-1 min-h-0 flex gap-6 px-8 py-6 max-w-[1600px] mx-auto w-full overflow-hidden">
-            {/* Left: active tab content */}
-            <div className="flex-1 min-w-0 overflow-y-auto scrollbar-thin pr-2">
+          {/* ── Market overview strip ── */}
+          <div className="flex-shrink-0 px-8 pt-5 max-w-[1600px] mx-auto w-full">
+            <MarketOverviewStrip />
+          </div>
+
+          {/* ── Body: 12-column trading workspace ── */}
+          <div className="flex-1 min-h-0 grid grid-cols-12 gap-5 px-8 py-5 max-w-[1600px] mx-auto w-full overflow-hidden">
+            <div className="col-span-9 min-w-0 overflow-y-auto scrollbar-thin pr-1">
               {activeTab === 'explore' && <DesktopExploreTab />}
               {activeTab === 'holdings' && (
-                <div className="space-y-6">
+                <div className="grid grid-cols-12 gap-5">
+                  <div className="col-span-4"><PortfolioSummary /></div>
+                  <div className="col-span-8"><Positions /></div>
+                  <div className="col-span-12"><TradeHistory /></div>
+                </div>
+              )}
+            </div>
+
+            <div className="col-span-3 min-w-0 overflow-y-auto scrollbar-thin">
+              <div className="sticky top-0 space-y-4">
+                <RightMarketPanel />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <GuidedTour />
+        <ProfileSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      </DesktopLayout>
+    );
+  }
                   <PortfolioSummary />
                   <Positions />
                 </div>
