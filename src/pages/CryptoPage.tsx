@@ -21,6 +21,8 @@ import NotificationCenter from '@/components/NotificationCenter';
 import AchievementIcon from '@/components/AchievementIcon';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
+import RecentlyViewedCrypto from '@/components/RecentlyViewedCrypto';
+import CryptoRecommendedForYou from '@/components/CryptoRecommendedForYou';
 
 const TABS = [
   { key: 'explore', label: 'Explore', icon: Compass },
@@ -299,6 +301,8 @@ export default function CryptoPage() {
           <div className="px-4 pt-4 space-y-5">
             {activeTab === 'explore' && (
               <>
+                <RecentlyViewedCrypto onSelect={goToDetail} />
+                <CryptoRecommendedForYou onSelect={goToDetail} />
                 <CryptoFavoritesStrip onSelect={goToDetail} />
                 <CryptoTopMovers onSelect={goToDetail} />
               </>
@@ -368,6 +372,8 @@ export default function CryptoPage() {
         <div className="flex-1 flex gap-4 min-h-0 overflow-hidden">
           {activeTab === 'explore' && (
             <div className="flex-1 overflow-y-auto scrollbar-thin space-y-5">
+              <RecentlyViewedCrypto onSelect={goToDetail} />
+              <CryptoRecommendedForYou onSelect={goToDetail} />
               <CryptoFavoritesStrip onSelect={goToDetail} />
               <CryptoTopMovers onSelect={goToDetail} />
             </div>
