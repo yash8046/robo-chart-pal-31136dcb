@@ -5,8 +5,8 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 export interface MarketTickerItem {
   name: string;
   symbol: string;
-  price: number;
-  changePercent: number;
+  price: number | string;
+  changePercent: number | string;
   open?: number;
   high?: number;
   low?: number;
@@ -22,7 +22,26 @@ const INDEX_PLACEHOLDERS: MarketTickerItem[] = [
 
 const POLL_INTERVAL_MS = 15_000;
 
-const formatIndexPrice = (value: number) => value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const parseMarketNumber = (value: number | string | undefined) => {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (typeof value === 'string') {
+    const parsed = Number(value.replace(/[,%₹+]/g, ''));
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+};
+
+const formatIndexPrice = (value: number | string) => {
+  if (typeof value === 'string' && value.trim()) return value.replace(/^₹/, '');
+  const parsed = parseMarketNumber(value);
+  return parsed > 0 ? parsed.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—';
+};
+
+const formatChangePercent = (value: number | string) => {
+  if (typeof value === 'string' && value.includes('%')) return value;
+  const parsed = parseMarketNumber(value);
+  return `${parsed >= 0 ? '+' : ''}${parsed.toFixed(2)}%`;
+};
 
 function MarketTickerSkeleton() {
   return (
