@@ -187,7 +187,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       const { data: balData } = await supabase
         .from('portfolio_balance')
         .select('*')
-        .eq('market', 'crypto')
+        .eq('market', 'stock')
         .eq('user_id', userId)
         .single();
       if (balData) {
@@ -279,10 +279,11 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       const results = await Promise.all([
         supabase.from('paper_trades').insert({ id: trade.id, symbol: pair, side, price: inrPrice, quantity, total, market: 'crypto', currency: 'INR', user_id: userId }),
         supabase.from('paper_positions').insert({ id: pos.id, symbol: pair, side: 'long', entry_price: inrPrice, quantity, current_price: inrPrice, market: 'crypto', currency: 'INR', user_id: userId }),
-        supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'crypto').eq('user_id', userId),
+        supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
       ]);
       const failed = results.find(r => r.error);
       if (failed?.error) throw failed.error;
+      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
       await get().loadFromDB();
       return true;
     } else {
@@ -306,10 +307,11 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
         const results = await Promise.all([
           supabase.from('paper_trades').insert({ id: trade.id, symbol: pair, side, price: inrPrice, quantity, total: sellTotal, pnl, market: 'crypto', currency: 'INR', user_id: userId }),
           supabase.from('paper_positions').delete().eq('id', pos.id),
-          supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'crypto').eq('user_id', userId),
+          supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
         ]);
         const failed = results.find(r => r.error);
         if (failed?.error) throw failed.error;
+        window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
       } else {
         set({
           balance: newBalance,
@@ -319,10 +321,11 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
         const results = await Promise.all([
           supabase.from('paper_trades').insert({ id: trade.id, symbol: pair, side, price: inrPrice, quantity, total: sellTotal, pnl, market: 'crypto', currency: 'INR', user_id: userId }),
           supabase.from('paper_positions').update({ quantity: remainingQty }).eq('id', pos.id),
-          supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'crypto').eq('user_id', userId),
+          supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
         ]);
         const failed = results.find(r => r.error);
         if (failed?.error) throw failed.error;
+        window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
       }
       await get().loadFromDB();
       return true;
@@ -354,10 +357,11 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     const results = await Promise.all([
       supabase.from('paper_trades').insert({ id: trade.id, symbol: pos.pair, side: 'sell', price: pos.currentPrice, quantity: pos.quantity, total: trade.total, pnl, market: 'crypto', currency: 'INR', user_id: userId }),
       supabase.from('paper_positions').delete().eq('id', id),
-      supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'crypto').eq('user_id', userId),
+      supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
     ]);
     const failed = results.find(r => r.error);
     if (failed?.error) throw failed.error;
+    window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
     await get().loadFromDB();
     return true;
   },
@@ -373,3 +377,12 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     usdToInr: state.usdToInr,
   }),
 }));
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('portfolio-balance-updated', ((event: CustomEvent<{ balance: number }>) => {
+    const balance = event.detail?.balance;
+    if (typeof balance === 'number') {
+      useCryptoStore.setState({ balance });
+    }
+  }) as EventListener);
+}
