@@ -5,6 +5,7 @@ import AnimatedNumber from '@/components/AnimatedNumber';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { useEffect } from 'react';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { calculateAvailableCash } from '@/lib/portfolioMath';
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -20,7 +21,7 @@ function formatCompact(val: number) {
 }
 
 export default function PortfolioSummary() {
-  const { positions, updatePrice, balance } = useTradingStore();
+  const { positions, updatePrice, balance, initialBalance, trades } = useTradingStore();
   const isMobile = useIsMobile();
   const { totals: sipTotals } = useSipHoldingsLive();
 
@@ -47,6 +48,7 @@ export default function PortfolioSummary() {
     sipTotals.currentValue;
   const totalPnl = totalValue - investedAmount;
   const returnPercent = investedAmount > 0 ? (totalPnl / investedAmount) * 100 : 0;
+  const availableCash = calculateAvailableCash(initialBalance, balance, trades, investedAmount);
 
   return (
     <div className="space-y-2">
@@ -84,7 +86,7 @@ export default function PortfolioSummary() {
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
           <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Cash</p>
           <AnimatedNumber
-            value={balance}
+            value={availableCash}
             format={formatCompact}
             className="font-mono text-sm font-bold text-foreground/80"
           />
