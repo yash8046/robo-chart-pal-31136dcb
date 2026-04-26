@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { supabase } from '@/integrations/supabase/client';
+import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 
 export interface Position {
   id: string;
@@ -33,6 +34,14 @@ export interface WatchlistItem {
   type: 'stock' | 'crypto';
   yahooSymbol: string;
 }
+
+const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
+const isIndianYahooSymbol = (yahooSymbol?: string) =>
+  !!yahooSymbol && (yahooSymbol.endsWith('.NS') || yahooSymbol.endsWith('.BO') || INDIAN_INDICES.includes(yahooSymbol));
+
+let latestUsdToInr = 85.5;
+getUsdToInrRate().then((rate) => { latestUsdToInr = rate; }).catch(() => {});
+subscribeToRate((rate) => { latestUsdToInr = rate; });
 
 
 
