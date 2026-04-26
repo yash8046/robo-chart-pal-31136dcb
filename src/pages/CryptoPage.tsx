@@ -12,6 +12,7 @@ import CryptoFavoritesStrip from '@/components/CryptoFavoritesStrip';
 import DesktopLayout from '@/components/DesktopLayout';
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { formatINR } from '@/lib/exchangeRate';
+import { fetchAllTickers } from '@/lib/binanceApi';
 import { FlaskConical, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
@@ -121,13 +122,14 @@ function CryptoSummary() {
 
 export default function CryptoPage() {
   useAndroidStatusBar();
-  const { loadExchangeRate, loadFromDB, setSelectedPair } = useCryptoStore();
+  const { loadExchangeRate, loadFromDB, setSelectedPair, usdToInr } = useCryptoStore();
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
   const isCompactDesktop = useIsCompactDesktop();
   const [activeTab, setActiveTab] = useState<TabKey>('explore');
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchTickers, setSearchTickers] = useState<Map<string, { price: number; changePercent: number }>>(new Map());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -148,6 +150,32 @@ export default function CryptoPage() {
         p.baseAsset.toLowerCase().includes(searchQuery.toLowerCase())
       ).slice(0, 8)
     : [];
+  const filteredPairSymbols = filteredPairs.map(p => p.symbol).join(',');
+
+  useEffect(() => {
+    if (!searchQuery || filteredPairs.length === 0) {
+      setSearchTickers(new Map());
+      return;
+    }
+
+    let active = true;
+    fetchAllTickers(filteredPairs.map(p => p.symbol)).then((tickerMap) => {
+      if (!active) return;
+      const next = new Map<string, { price: number; changePercent: number }>();
+      filteredPairs.forEach((pair) => {
+        const ticker = tickerMap.get(pair.symbol.toUpperCase());
+        if (ticker) {
+          next.set(pair.symbol, {
+            price: parseFloat(ticker.lastPrice) * usdToInr,
+            changePercent: parseFloat(ticker.priceChangePercent),
+          });
+        }
+      });
+      setSearchTickers(next);
+    }).catch(() => {});
+
+    return () => { active = false; };
+  }, [filteredPairSymbols, searchQuery, usdToInr]);
 
   useEffect(() => {
     loadExchangeRate();
