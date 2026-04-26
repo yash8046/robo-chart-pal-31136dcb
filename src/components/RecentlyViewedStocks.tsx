@@ -5,19 +5,21 @@ import { type RecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 
 const formatPrice = (price: number) => price > 0 ? `₹${price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—';
 
-export function StockRowItem({ stock, onClick }: { stock: RecentlyViewedStock; onClick: () => void }) {
+export function RecentlyViewedItem({ stock, onClick }: { stock: RecentlyViewedStock; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex min-w-max snap-start items-center gap-2 rounded-full bg-card px-3 py-2 text-left shadow-sm transition-transform duration-200 active:scale-[0.98]"
+      className="aspect-square min-h-[88px] rounded-xl bg-card p-2 text-center transition-transform duration-100 active:scale-95"
     >
-      <StockLogo symbol={stock.symbol} name={stock.name} size="sm" />
-      <span className="text-[12px] font-semibold text-foreground">{stock.symbol}</span>
-      <span className="text-[12px] font-semibold text-foreground">{formatPrice(stock.price)}</span>
-      <span className={`text-[12px] font-medium ${stock.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
+      <div className="mx-auto mb-1 flex justify-center">
+        <StockLogo symbol={stock.symbol} name={stock.name} size="sm" />
+      </div>
+      <p className="truncate text-[11px] font-semibold text-foreground">{stock.symbol}</p>
+      <p className="truncate text-[10px] font-semibold text-foreground">{formatPrice(stock.price)}</p>
+      <p className={`truncate text-[10px] font-medium ${stock.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
         {stock.changePercent >= 0 ? '+' : ''}{stock.changePercent.toFixed(2)}%
-      </span>
+      </p>
     </button>
   );
 }
@@ -36,8 +38,8 @@ export default function RecentlyViewedStocks() {
       <div className="px-1">
         <h2 className="text-[13px] font-medium text-foreground">Recently Viewed</h2>
       </div>
-      <div className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {visibleItems.map((stock) => <StockRowItem key={stock.symbol} stock={stock} onClick={() => openStock(stock.symbol)} />)}
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-6">
+        {visibleItems.map((stock) => <RecentlyViewedItem key={stock.symbol} stock={stock} onClick={() => openStock(stock.symbol)} />)}
       </div>
     </section>
   );
