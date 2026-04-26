@@ -47,6 +47,18 @@ function useIsLandscape() {
   return landscape;
 }
 
+function useIsCompactDesktop() {
+  const [compact, setCompact] = useState(
+    typeof window !== 'undefined' ? window.innerWidth < 1280 : false
+  );
+  useEffect(() => {
+    const check = () => setCompact(window.innerWidth < 1280);
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, []);
+  return compact;
+}
+
 function CryptoSummary() {
   const { balance, initialBalance, positions, trades } = useCryptoStore();
 
@@ -103,6 +115,7 @@ export default function CryptoPage() {
   const { loadExchangeRate, loadFromDB, setSelectedPair } = useCryptoStore();
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
+  const isCompactDesktop = useIsCompactDesktop();
   const [activeTab, setActiveTab] = useState<TabKey>('explore');
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -336,7 +349,7 @@ export default function CryptoPage() {
             )}
           </div>
           <div className="flex items-center gap-1.5">
-            {DESKTOP_TABS.map(tab => {
+            {(isCompactDesktop ? TABS : DESKTOP_TABS).map(tab => {
               const isActive = activeTab === tab.key;
               return (
                 <button key={tab.key} onClick={() => setActiveTab(tab.key)}
@@ -369,11 +382,13 @@ export default function CryptoPage() {
               </div>
             </div>
           )}
-          <div className="group/watchlist w-14 xl:w-[300px] hover:w-[300px] flex-shrink-0 overflow-hidden transition-[width] duration-300 ease-out">
-            <div className="xl:hidden group-hover/watchlist:hidden h-full min-h-[420px] glass-surface rounded-2xl flex flex-col items-center justify-start py-4 text-primary">
-              <Star className="w-5 h-5" />
+          {isCompactDesktop && activeTab === 'watchlist' && (
+            <div className="flex-1 overflow-y-auto scrollbar-thin">
+              <CryptoWatchlist onSelect={goToDetail} />
             </div>
-            <div className="hidden xl:block group-hover/watchlist:block w-[300px] overflow-y-auto scrollbar-thin">
+          )}
+          <div className="hidden xl:block w-[300px] flex-shrink-0 overflow-hidden transition-[width] duration-300 ease-out">
+            <div className="w-[300px] overflow-y-auto scrollbar-thin">
               <CryptoWatchlist onSelect={goToDetail} />
             </div>
           </div>
