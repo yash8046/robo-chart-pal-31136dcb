@@ -27,12 +27,12 @@ const formatIndexPrice = (value: number) => value.toLocaleString('en-IN', { maxi
 
 function MarketTickerSkeleton() {
   return (
-    <div className="flex min-w-max flex-1 justify-between gap-5">
+    <div className="flex min-w-max items-center gap-x-6">
       {INDEX_PLACEHOLDERS.map((item) => (
-        <div key={item.symbol} className="flex min-w-[96px] flex-col gap-1">
-          <div className="h-3 w-14 animate-pulse rounded bg-muted" />
+        <div key={item.symbol} className="flex items-center gap-x-2">
+          <div className="h-4 w-16 animate-pulse rounded bg-muted" />
           <div className="h-4 w-20 animate-pulse rounded bg-muted" />
-          <div className="h-5 w-14 animate-pulse rounded-md bg-muted" />
+          <div className="h-6 w-14 animate-pulse rounded-md bg-muted" />
         </div>
       ))}
     </div>
@@ -42,22 +42,19 @@ function MarketTickerSkeleton() {
 export function MarketTicker({
   items,
   loading = false,
-  live = true,
   onSelect,
 }: {
   items: MarketTickerItem[];
   loading?: boolean;
-  live?: boolean;
   onSelect?: (item: MarketTickerItem) => void;
 }) {
   return (
     <div className="-mx-4 border-b border-border bg-transparent px-4 py-2">
-      <div className="flex items-center gap-3 overflow-x-auto scrollbar-thin">
-        <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${live ? 'bg-gain' : 'bg-muted-foreground'}`} />
+      <div className="flex items-center gap-x-6 overflow-x-auto whitespace-nowrap scrollbar-none">
         {loading ? (
           <MarketTickerSkeleton />
         ) : (
-          <div className="flex min-w-max flex-1 items-center justify-between gap-5">
+          <div className="flex min-w-max items-center gap-x-6">
             {items.map((item) => {
               const isPositive = item.changePercent >= 0;
               return (
@@ -65,11 +62,11 @@ export function MarketTicker({
                   key={item.symbol}
                   type="button"
                   onClick={() => onSelect?.(item)}
-                  className="flex min-w-[96px] flex-col gap-0.5 text-left transition-transform duration-200 active:scale-95"
+                  className="flex items-center gap-x-2 whitespace-nowrap text-left transition-transform duration-100 active:scale-95"
                 >
-                  <span className="text-xs font-medium text-muted-foreground">{item.name}</span>
-                  <span className="font-mono text-sm font-semibold text-foreground">{formatIndexPrice(item.price)}</span>
-                  <span className={`w-fit rounded-md px-2 py-0.5 font-mono text-xs font-medium ${isPositive ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
+                  <span className="text-sm font-medium text-muted-foreground">{item.name}</span>
+                  <span className="font-mono text-sm font-medium text-foreground">{formatIndexPrice(item.price)}</span>
+                  <span className={`rounded-md px-2 py-[2px] font-mono text-sm font-medium ${isPositive ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
                     {isPositive ? '+' : ''}{item.changePercent.toFixed(2)}%
                   </span>
                 </button>
@@ -137,7 +134,6 @@ export default function MarketIndices() {
     <MarketTicker
       items={indices}
       loading={loading}
-      live={live}
       onSelect={(item) => navigate(`/stock/${encodeURIComponent(item.symbol)}`)}
     />
   );
