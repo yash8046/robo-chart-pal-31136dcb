@@ -149,9 +149,9 @@ const Index = () => {
         <div className="flex-1 flex flex-col h-full overflow-hidden">
           {/* ── Header ── */}
           <div className="flex-shrink-0 px-8 pt-6 pb-4 border-b border-border/10">
-            <div className="flex items-center gap-6 w-full">
+            <div className={`flex items-center w-full ${isCompactDesktop ? 'gap-3 flex-wrap' : 'gap-6'}`}>
               {/* Search */}
-              <div className="relative flex-1 max-w-xl">
+              <div className={`relative flex-1 ${isCompactDesktop ? 'min-w-[420px] max-w-none' : 'max-w-xl'}`}>
                 <div className={`flex items-center gap-3 glass-surface rounded-2xl px-5 py-3 transition-all ${
                   searchFocused ? 'border-primary/30 bg-card/60 shadow-[0_0_16px_hsl(172_66%_50%/0.1)]' : ''
                 }`}>
@@ -209,8 +209,8 @@ const Index = () => {
               </div>
 
               {/* Tabs */}
-              <div className="inline-flex p-1 rounded-full glass-surface border border-border/20">
-                {DESKTOP_TABS.map(tab => {
+              <div className={`inline-flex w-fit max-w-full p-1 rounded-full glass-surface border border-border/20 ${isCompactDesktop ? 'order-last' : ''}`}>
+                {(isCompactDesktop ? TABS : DESKTOP_TABS).map(tab => {
                   const isActive = activeTab === tab.key;
                   return (
                     <button
@@ -238,7 +238,7 @@ const Index = () => {
               </div>
 
               {/* Right: region + credits + profile */}
-              <div className="flex items-center gap-3 flex-shrink-0">
+              <div className="flex items-center gap-3 flex-shrink-0 ml-auto">
                 <Link to="/credits" className={`flex items-center gap-1.5 px-3 py-2 rounded-full transition-all ${
                   isLowCredits ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'
                 }`}>
