@@ -1,6 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Activity, Bitcoin, CandlestickChart, Briefcase, FlaskConical, Blocks, Zap, BarChart3, CreditCard } from 'lucide-react';
-import { useCredits } from '@/hooks/useCredits';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { useAuth } from '@/contexts/AuthContext';
 import AchievementIcon from '@/components/AchievementIcon';
@@ -20,8 +19,6 @@ const NAV_ITEMS = [
 
 export default function DesktopSidebar() {
   const location = useLocation();
-  const { credits } = useCredits();
-  const isLowCredits = credits !== null && credits <= 4;
   const { user } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
@@ -74,20 +71,6 @@ export default function DesktopSidebar() {
                       <span className="ml-3 opacity-0 translate-x-2 group-hover/sidebar:opacity-100 group-hover/sidebar:translate-x-0 group-focus-within/sidebar:opacity-100 group-focus-within/sidebar:translate-x-0 transition-all duration-200 whitespace-nowrap">
                         {item.label}
                       </span>
-                      {item.to === '/credits' && credits !== null && (
-                        <span className={`ml-auto mr-3 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full opacity-0 translate-x-2 group-hover/sidebar:opacity-100 group-hover/sidebar:translate-x-0 group-focus-within/sidebar:opacity-100 group-focus-within/sidebar:translate-x-0 transition-all duration-200 ${
-                          isLowCredits ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'
-                        }`}>
-                          {credits}
-                        </span>
-                      )}
-                      {item.to === '/credits' && credits !== null && (
-                        <span className={`absolute right-1.5 top-1.5 min-w-4 h-4 px-1 rounded-full text-[9px] font-mono font-bold flex items-center justify-center group-hover/sidebar:opacity-0 group-focus-within/sidebar:opacity-0 transition-opacity ${
-                          isLowCredits ? 'bg-warning text-background' : 'bg-primary text-primary-foreground'
-                        }`}>
-                          {credits > 99 ? '99+' : credits}
-                        </span>
-                      )}
                     </Link>
                   );
                 })}
