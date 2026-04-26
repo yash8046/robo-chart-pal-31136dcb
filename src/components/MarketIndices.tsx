@@ -108,7 +108,8 @@ export function MarketTicker({
         ) : (
           <div className="flex w-max min-w-max items-center gap-x-6">
             {items.map((item) => {
-              const isPositive = item.changePercent >= 0;
+              const changeValue = parseMarketNumber(item.changePercent);
+              const isPositive = changeValue >= 0;
               return (
                 <button
                   key={item.symbol}
@@ -119,7 +120,7 @@ export function MarketTicker({
                   <span className="text-sm font-medium text-muted-foreground">{item.name}</span>
                   <span className="font-mono text-sm font-medium text-foreground">{formatIndexPrice(item.price)}</span>
                   <span className={`rounded-md px-2 py-[2px] font-mono text-sm font-medium ${isPositive ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
-                    {isPositive ? '+' : ''}{item.changePercent.toFixed(2)}%
+                    {formatChangePercent(item.changePercent)}
                   </span>
                 </button>
               );
