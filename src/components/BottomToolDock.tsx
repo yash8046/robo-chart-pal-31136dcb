@@ -339,17 +339,12 @@ export default function BottomToolDock({
       <div
         data-bottom-dock
         data-compact="false"
-        className="fixed z-[140] flex flex-col border"
+        className="fixed left-0 right-0 z-[140] flex flex-col border-t"
         style={{
           // In landscape on phones the bottom nav is hidden via CSS, so flush the dock to the
           // viewport bottom (no phantom gap from a no-longer-present nav reservation).
           bottom: isLandscapeSmall ? 0 : effectiveBottomOffset,
-          left: '50%',
-          width: 'min(calc(100vw - max(0.75rem, env(safe-area-inset-left, 0px)) - max(0.75rem, env(safe-area-inset-right, 0px))), 680px)',
-          transform: 'translateX(-50%)',
           minHeight: isLandscapeSmall ? 54 : 56,
-          borderTopLeftRadius: 18,
-          borderTopRightRadius: 18,
           background: 'hsl(var(--background) / 0.98)',
           borderColor: 'hsl(var(--border) / 0.35)',
           paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 0px)',
