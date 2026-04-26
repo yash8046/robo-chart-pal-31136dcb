@@ -6,6 +6,9 @@ import ToolBottomSheet from '@/components/ToolBottomSheet';
 import DrawingToolsSheet from '@/components/DrawingToolsSheet';
 import { categories, type DrawingMode, type DrawingLine } from '@/components/ChartDrawingTools';
 
+const RECENTS_KEY = 'algoinsight_recent_tools';
+const MOST_USED_FALLBACK: DrawingMode[] = ['trendline', 'hline', 'fib_retracement', 'rectangle', 'text', 'price_range'];
+
 interface BottomToolDockProps {
   /** Drawing tools */
   drawingMode: DrawingMode;
@@ -61,6 +64,7 @@ export default function BottomToolDock({
   const [editMode, setEditMode] = useState(false);
   const [drawSheetOpen, setDrawSheetOpen] = useState(false);
   const [pinPickerOpen, setPinPickerOpen] = useState(false);
+  const [recentTools, setRecentTools] = useState<DrawingMode[]>([]);
   const pressTimerRef = useRef<number | null>(null);
 
   // Fullscreen detection — observes body class set by ChartsPage
@@ -101,6 +105,17 @@ export default function BottomToolDock({
       for (const tool of cat.tools) map.set(tool.mode, { icon: tool.icon, label: tool.label });
     }
     return map;
+  }, []);
+  const mostUsedTools = (recentTools.length > 0 ? recentTools : MOST_USED_FALLBACK).filter((mode) => pinnedToolMeta.has(mode));
+
+  useEffect(() => {
+    const readRecents = () => {
+      try { setRecentTools(JSON.parse(localStorage.getItem(RECENTS_KEY) || '[]') as DrawingMode[]); } catch { setRecentTools([]); }
+    };
+    readRecents();
+    const onStorage = (e: StorageEvent) => { if (e.key === RECENTS_KEY) readRecents(); };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   const clearLongPress = () => {
@@ -158,6 +173,30 @@ export default function BottomToolDock({
     if (id === 'alerts' && alertsCount > 0) return alertsCount;
     if (id === 'clear' && drawings.length > 0) return drawings.length;
     return null;
+  };
+
+  const renderToolShortcut = (mode: DrawingMode, labelPrefix?: string) => {
+    const meta = pinnedToolMeta.get(mode);
+    if (!meta) return null;
+    const Icon = meta.icon;
+    const active = drawingMode === mode;
+    return (
+      <button
+        key={`${labelPrefix || 'pinned'}-${mode}`}
+        onClick={() => setDrawingMode(active ? 'none' : mode)}
+        className="h-10 min-w-10 px-2.5 rounded-xl flex items-center gap-1.5 flex-shrink-0 active:scale-95 transition-transform"
+        style={{
+          color: active ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.78)',
+          background: active ? 'hsl(var(--primary) / 0.14)' : 'hsl(var(--foreground) / 0.04)',
+          border: '1px solid hsl(var(--border) / 0.22)',
+        }}
+        aria-label={meta.label}
+        title={meta.label}
+      >
+        <Icon className="w-[17px] h-[17px]" strokeWidth={active ? 2.4 : 2} />
+        <span className="max-w-20 truncate text-[9px] font-medium leading-none">{meta.label}</span>
+      </button>
+    );
   };
 
   // Compact FAB renderer — used in fullscreen so tools (incl. Pin via Draw sheet) stay reachable.
