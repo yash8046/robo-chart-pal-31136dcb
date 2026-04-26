@@ -6,6 +6,7 @@
 
 @layer base {
   :root {
+    color-scheme: dark;
     --background: 222 47% 6%;
     --foreground: 210 20% 90%;
 
@@ -57,6 +58,57 @@
     --sidebar-border: 222 30% 18%;
     --sidebar-ring: 172 66% 50%;
   }
+
+  .light {
+    color-scheme: light;
+    --background: 210 40% 98%;
+    --foreground: 222 47% 8%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 8%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 8%;
+
+    --primary: 172 66% 34%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 210 32% 92%;
+    --secondary-foreground: 222 35% 16%;
+
+    --muted: 210 28% 94%;
+    --muted-foreground: 215 16% 42%;
+
+    --accent: 190 42% 90%;
+    --accent-foreground: 222 47% 10%;
+
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 214 25% 84%;
+    --input: 214 25% 88%;
+    --ring: 172 66% 34%;
+
+    --gain: 142 65% 34%;
+    --gain-foreground: 142 65% 18%;
+    --loss: 0 72% 46%;
+    --loss-foreground: 0 72% 24%;
+    --warning: 38 92% 42%;
+    --chart-bg: 210 35% 97%;
+    --panel-header: 210 28% 92%;
+    --glow-primary: 172 66% 34%;
+    --glow-gain: 142 65% 34%;
+    --glow-loss: 0 72% 46%;
+
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 222 47% 8%;
+    --sidebar-primary: 172 66% 34%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 210 32% 92%;
+    --sidebar-accent-foreground: 222 47% 8%;
+    --sidebar-border: 214 25% 84%;
+    --sidebar-ring: 172 66% 34%;
+  }
 }
 
 @layer base {
@@ -82,6 +134,12 @@
       radial-gradient(ellipse 80% 50% at 50% -10%, hsl(172 66% 50% / 0.04), transparent),
       radial-gradient(ellipse 60% 40% at 80% 100%, hsl(222 70% 30% / 0.06), transparent);
     background-attachment: fixed;
+  }
+
+  .light body {
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -10%, hsl(172 66% 34% / 0.08), transparent),
+      radial-gradient(ellipse 60% 40% at 80% 100%, hsl(190 60% 55% / 0.10), transparent);
   }
 
   /* Unified typography hierarchy */
