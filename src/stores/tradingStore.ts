@@ -246,7 +246,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       ),
     };
     if (symbol === state.selectedSymbol) {
-      updates.currentChartPrice = normalizedPrice;
+      updates.currentChartPrice = price;
     }
     set(updates);
   },
