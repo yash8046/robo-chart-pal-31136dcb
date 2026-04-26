@@ -10,7 +10,7 @@ export default function RecommendedForYou() {
 
   return (
     <StockGridSection
-      title="Recommended for You"
+      title="Stocks You May Like"
       subtitle="Based on your activity"
       stocks={recommendations.map((stock) => ({
         symbol: stock.symbol,
