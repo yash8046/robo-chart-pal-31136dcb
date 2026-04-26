@@ -12,7 +12,7 @@ export default function CryptoRecommendedForYou({ onSelect }: { onSelect: (symbo
     <section className="space-y-3">
       <div className="flex items-center justify-between px-1">
         <div>
-          <h2 className="text-[13px] font-semibold text-foreground">Stocks You May Like</h2>
+          <h2 className="text-[13px] font-semibold text-foreground">Crypto You May Like</h2>
           <p className="text-[10px] font-medium text-muted-foreground">Based on your activity</p>
         </div>
       </div>
