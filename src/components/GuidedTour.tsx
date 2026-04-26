@@ -10,33 +10,33 @@ interface TourStep {
 
 const TOUR_STEPS: TourStep[] = [
   {
-    target: '[data-tour="portfolio"]',
-    title: '💼 Your Portfolio',
-    description: 'Track your simulated balance, total P&L, and portfolio performance at a glance.',
+    target: '[data-tour="search"]',
+    title: '🔎 Search Markets',
+    description: 'Search Indian and US stocks, then open any result to inspect prices, charts, holdings, and simulation actions.',
     fallbackPosition: 'bottom',
   },
   {
-    target: '[data-tour="chart"]',
-    title: '📊 Live Market Chart',
-    description: 'Real-time candlestick charts with SMA indicators, drawing tools, and multiple timeframes.',
-    fallbackPosition: 'bottom',
-  },
-  {
-    target: '[data-tour="trade-panel"]',
-    title: '🎯 Simulate a Trade',
-    description: 'Place simulated long/short orders with custom quantities. All trades use virtual money — no real funds involved.',
-    fallbackPosition: 'bottom',
-  },
-  {
-    target: '[data-tour="ai-signals"]',
-    title: '🤖 AI Insights',
-    description: 'Get AI-powered analysis with confidence scores, support/resistance levels, and actionable signals.',
+    target: '[data-tour="home-tabs"]',
+    title: '🧭 Explore Sections',
+    description: 'Switch between Explore, Watchlist, and Holdings to review movers, saved assets, open positions, and recent activity.',
     fallbackPosition: 'bottom',
   },
   {
     target: '[data-tour="watchlist"]',
-    title: '👀 Watchlist',
-    description: 'Monitor your favorite stocks with real-time prices. Tap any stock to view its chart.',
+    title: '⭐ Watchlist',
+    description: 'Track saved stocks with live prices and open any symbol for a full detail view and simulation controls.',
+    fallbackPosition: 'bottom',
+  },
+  {
+    target: '[data-tour="credits"]',
+    title: '⚡ Credits',
+    description: 'Check your AI Insight credits, claim rewards, review plans, and keep track of available analysis usage.',
+    fallbackPosition: 'bottom',
+  },
+  {
+    target: '[data-tour="bottom-nav"]',
+    title: '📱 Main Navigation',
+    description: 'Use Stocks, Crypto, Charts, Backtest, and Portfolio to explore every major tool in AlgoInsight.',
     fallbackPosition: 'bottom',
   },
 ];
@@ -96,7 +96,10 @@ export default function GuidedTour() {
 
   const updatePosition = useCallback(() => {
     if (!active || !currentStep) return;
-    const el = document.querySelector(currentStep.target) as HTMLElement;
+    let el = document.querySelector(currentStep.target) as HTMLElement;
+    if (!el && currentStep.target === '[data-tour="bottom-nav"]') {
+      el = document.querySelector('[data-tour="credits"]') as HTMLElement;
+    }
     if (el) {
       setTargetFound(true);
       setTooltipStyle(getTooltipStyle(el));
