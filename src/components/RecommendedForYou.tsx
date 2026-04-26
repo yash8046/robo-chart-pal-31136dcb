@@ -46,7 +46,7 @@ export default function RecommendedForYou() {
         </div>
         <span className="text-[10px] font-medium text-muted-foreground">Based on your activity</span>
       </div>
-      <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
+      <div className="grid grid-cols-2 gap-3">
         {recommendations.map((stock) => (
           <RecommendationCard key={stock.symbol} stock={stock} onClick={() => navigate(`/stock/${stock.symbol}`)} />
         ))}
