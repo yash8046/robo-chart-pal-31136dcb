@@ -229,7 +229,6 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const asset = state.watchlist.find((item) => item.symbol === symbol);
     const isUS = state.marketRegion === 'US' || (asset ? !isIndianYahooSymbol(asset.yahooSymbol) : false);
     const normalizedPrice = isUS ? price * latestUsdToInr : price;
-    const normalizedPrevClose = isUS ? prevClose * latestUsdToInr : prevClose;
     const updates: any = {
       watchlist: state.watchlist.map(item =>
         item.symbol === symbol
