@@ -14,7 +14,6 @@ import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { usePriceAlerts } from '@/hooks/usePriceAlerts';
 import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
 import BottomToolDock from '@/components/BottomToolDock';
-import PinnedQuickToolbar from '@/components/PinnedQuickToolbar';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone } from 'lucide-react';
@@ -64,7 +63,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
   const { alerts, activeAlerts, triggeredAlerts, addAlert, removeAlert, clearTriggered, checkAlerts, requestNotificationPermission } = usePriceAlerts();
   const [indicatorModalOpen, setIndicatorModalOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
-  const { pinnedTools, togglePin, isPinned } = usePinnedTools();
+  const { togglePin, isPinned } = usePinnedTools();
 
   const exitLandscape = async () => {
     try {
@@ -394,13 +393,6 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
               candleData={formattedCandlesRef.current}
             />
           </div>
-          <PinnedQuickToolbar
-            pinnedTools={pinnedTools}
-            activeMode={drawingMode}
-            onSelect={setDrawingMode}
-            onUnpin={togglePin}
-            bottomOffset={12}
-          />
         </div>
       </div>
     );
@@ -427,14 +419,6 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         showPatterns={showPatterns}
         onTogglePatterns={() => setShowPatterns(p => !p)}
         bottomOffset={78}
-      />
-
-      <PinnedQuickToolbar
-        pinnedTools={pinnedTools}
-        activeMode={drawingMode}
-        onSelect={setDrawingMode}
-        onUnpin={togglePin}
-        bottomOffset={12}
       />
 
       <IndicatorManagerModal
