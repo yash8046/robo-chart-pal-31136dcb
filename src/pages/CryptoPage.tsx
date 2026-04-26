@@ -324,9 +324,9 @@ export default function CryptoPage() {
     <DesktopLayout>
       <div className="flex-1 flex flex-col gap-4 p-4 overflow-hidden">
         {/* Top: Summary + search + tabs */}
-        <div className="flex items-center gap-4 flex-shrink-0">
-          <div className="flex-1"><CryptoSummary /></div>
-          <div className="relative w-64">
+        <div className={`flex items-center gap-4 flex-shrink-0 ${isCompactDesktop ? 'flex-wrap' : ''}`}>
+          <div className={isCompactDesktop ? 'basis-full' : 'flex-1'}><CryptoSummary /></div>
+          <div className={`relative ${isCompactDesktop ? 'flex-1 min-w-[420px]' : 'w-64'}`}>
             <div className="flex items-center gap-2.5 glass-surface rounded-xl px-3 py-2.5">
               <Search className="w-4 h-4 text-muted-foreground/40 flex-shrink-0" />
               <input type="text" placeholder="Search pairs…" value={searchQuery}
@@ -348,7 +348,7 @@ export default function CryptoPage() {
               </div>
             )}
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className={`flex items-center gap-1.5 ${isCompactDesktop ? 'order-last basis-full' : ''}`}>
             {(isCompactDesktop ? TABS : DESKTOP_TABS).map(tab => {
               const isActive = activeTab === tab.key;
               return (
