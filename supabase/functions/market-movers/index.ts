@@ -132,6 +132,7 @@ serve(async (req) => {
           symbol: sym,
           name: names[sym] || sym,
           price,
+          changeAmount: Math.round((price - prevClose) * 100) / 100,
           change: Math.round(change * 100) / 100,
         });
       }
@@ -167,6 +168,7 @@ async function fetchIndividual(symbols: string[], suffix: string, names: Record<
           symbol: sym,
           name: names[sym] || sym,
           price,
+          changeAmount: Math.round((price - prevClose) * 100) / 100,
           change: Math.round(((price - prevClose) / prevClose) * 10000) / 100,
         });
       }
