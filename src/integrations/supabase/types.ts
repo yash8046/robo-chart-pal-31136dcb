@@ -727,6 +727,7 @@ export type Database = {
           bonus_expires_at: string | null
           daily_credit_date: string | null
           daily_credits: number
+          id: string
           monthly_credits: number
           monthly_period_key: string | null
           topup_credits: number
@@ -738,6 +739,7 @@ export type Database = {
           bonus_expires_at?: string | null
           daily_credit_date?: string | null
           daily_credits?: number
+          id?: string
           monthly_credits?: number
           monthly_period_key?: string | null
           topup_credits?: number
@@ -749,6 +751,7 @@ export type Database = {
           bonus_expires_at?: string | null
           daily_credit_date?: string | null
           daily_credits?: number
+          id?: string
           monthly_credits?: number
           monthly_period_key?: string | null
           topup_credits?: number
