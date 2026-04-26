@@ -8,7 +8,7 @@ import { usePersonalization } from '@/hooks/usePersonalization';
 type ListMode = 'recommendations' | 'gainers' | 'losers' | 'us-market';
 
 const pageConfig: Record<ListMode, { title: string; market: 'IN' | 'US'; type: 'gainers' | 'losers' }> = {
-  recommendations: { title: 'Recommended for You', market: 'IN', type: 'gainers' },
+  recommendations: { title: 'Stocks You May Like', market: 'IN', type: 'gainers' },
   gainers: { title: 'Top Gainers', market: 'IN', type: 'gainers' },
   losers: { title: 'Top Losers', market: 'IN', type: 'losers' },
   'us-market': { title: 'US Market', market: 'US', type: 'gainers' },
@@ -19,6 +19,7 @@ const toGridStock = (stock: any, currency: '₹' | '$'): StockGridItem => ({
   name: stock.name || stock.symbol,
   price: Number(stock.price || 0),
   change: Number(stock.change ?? stock.changePercent ?? 0),
+  changeAmount: typeof stock.changeAmount === 'number' ? stock.changeAmount : undefined,
   currency,
 });
 
