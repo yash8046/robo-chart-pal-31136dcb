@@ -225,22 +225,21 @@ export default function CreditsPage() {
     }
   };
 
-  const dailyMax = Math.max(planLimits.dailyCredits, balance?.daily ?? 0, 0);
-  const monthlyMax = Math.max(planLimits.monthlyCredits, balance?.monthly ?? 0, 0);
+  const dailyMax = Math.max(planLimits.dailyCredits, 0);
+  const monthlyMax = Math.max(planLimits.monthlyCredits, 0);
   const totalCredits = Math.max(0, balance?.total ?? credits ?? 0);
   const dailyCreditsRemaining = balance?.daily ?? 0;
   const monthlyCreditsRemaining = balance?.monthly ?? 0;
   const purchasedCredits = balance?.purchased ?? 0;
   const bonusCreditsRemaining = balance?.bonus ?? 0;
-  const segmentTotal = Math.max(1, totalCredits);
   const isLowCredits = totalCredits <= 2;
   const currentPlanLabel = planLimits.label === 'Free' ? 'Free Plan' : `${planLimits.label} Plan`;
 
   const segments = [
-    { key: 'daily', label: 'Daily', value: dailyCreditsRemaining, text: `${dailyCreditsRemaining}/${dailyMax}` },
-    { key: 'monthly', label: 'Monthly', value: monthlyCreditsRemaining, text: `${monthlyCreditsRemaining}/${monthlyMax}` },
-    { key: 'purchased', label: 'Purchased', value: purchasedCredits, text: `${purchasedCredits}` },
-    { key: 'bonus', label: 'Bonus', value: bonusCreditsRemaining, text: `${bonusCreditsRemaining}` },
+    { key: 'daily', label: 'Daily', value: dailyCreditsRemaining, max: dailyMax, text: `${dailyCreditsRemaining}/${dailyMax}` },
+    { key: 'monthly', label: 'Monthly', value: monthlyCreditsRemaining, max: monthlyMax, text: monthlyMax > 0 ? `${monthlyCreditsRemaining}/${monthlyMax}` : `${monthlyCreditsRemaining}` },
+    { key: 'bonus', label: 'Extra', value: bonusCreditsRemaining, max: Math.max(planLimits.bonusCredits, bonusCreditsRemaining), text: `${bonusCreditsRemaining}` },
+    { key: 'purchased', label: 'Top up', value: purchasedCredits, max: Math.max(purchasedCredits, 1), text: `${purchasedCredits}` },
   ] as const;
 
   return (
