@@ -17,7 +17,7 @@ async function resolveYahooSymbol(symbol: string): Promise<string> {
     .select('yahoo_symbol')
     .eq('symbol', symbol)
     .maybeSingle();
-  return data?.yahoo_symbol || symbol;
+  return data?.yahoo_symbol || `${symbol}.NS`;
 }
 
 async function fetchPrice(symbol: string, assetType: string): Promise<number> {
@@ -58,7 +58,7 @@ export function useSipHoldingsLive() {
       const entries = await Promise.all(
         holdings.map(async (h) => {
           const p = await fetchPrice(h.symbol, h.asset_type);
-          return [h.symbol, p] as const;
+          return [`${h.asset_type}:${h.symbol}`, p] as const;
         })
       );
       if (cancelled) return;
@@ -78,7 +78,7 @@ export function useSipHoldingsLive() {
   }, [holdings?.map((h) => h.symbol).join(',')]);
 
   const enriched: SipHoldingEnriched[] = (holdings || []).map((h) => {
-    const currentPrice = prices[h.symbol] || h.avg_price;
+    const currentPrice = prices[`${h.asset_type}:${h.symbol}`] || h.avg_price;
     const currentValue = currentPrice * h.total_qty;
     const pnl = currentValue - h.total_invested;
     const pnlPct = h.total_invested > 0 ? (pnl / h.total_invested) * 100 : 0;
