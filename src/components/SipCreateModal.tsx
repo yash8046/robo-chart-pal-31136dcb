@@ -95,6 +95,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       monthly_budget: numericAmount,
       risk_level: 'medium',
       start_date: buildStartDate(),
+      strategy: assetType === 'stock' ? `market:${sipMarket}` : undefined,
     }, {
       onSuccess: () => {
         toast.success('SIP created successfully');
