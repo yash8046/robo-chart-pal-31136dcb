@@ -307,14 +307,14 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
               <div className="flex items-start gap-2 p-3 rounded-xl bg-warning/10 border border-warning/30">
                 <Lock className="w-4 h-4 text-warning flex-shrink-0 mt-0.5" />
                 <div className="flex-1">
-                  <p className="text-xs font-semibold text-foreground">Free plan limit reached</p>
+                  <p className="text-xs font-semibold text-foreground">SIP limit reached</p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
-                    You've used all {limits.maxSips} active SIPs on the Free plan. Upgrade for unlimited SIPs.
+                    You've used all {limits.maxSips} active SIPs on your current plan. Upgrade for a higher SIP limit.
                   </p>
                 </div>
               </div>
               <Link
-                to="/pricing"
+                to="/credits"
                 onClick={onClose}
                 className="w-full h-12 flex items-center justify-center rounded-xl font-semibold text-sm
                            bg-gradient-to-r from-primary to-primary/85
