@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
     // Get current subscription
     const { data: sub } = await supabaseAdmin
       .from("user_subscriptions")
-      .select("last_daily_claim, purchased_credits")
+      .select("last_daily_claim, purchased_credits, daily_reward_streak")
       .eq("user_id", userId)
       .single();
 
@@ -61,7 +61,13 @@ Deno.serve(async (req) => {
       });
     }
 
-    const DAILY_REWARD = 1;
+    const yesterdayIstDate = new Date(now.getTime() + istOffset - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const previousStreak = Number(sub?.daily_reward_streak ?? 0);
+    const nextStreak = sub?.last_daily_claim === yesterdayIstDate && previousStreak > 0
+      ? (previousStreak % 7) + 1
+      : 1;
+    const DAILY_REWARD_AMOUNTS = [1, 1, 2, 2, 2, 3, 5] as const;
+    const DAILY_REWARD = DAILY_REWARD_AMOUNTS[nextStreak - 1];
 
     const { data: grantResult, error: grantError } = await supabaseAdmin.rpc("grant_credits", {
       _user_id: userId,
@@ -70,7 +76,7 @@ Deno.serve(async (req) => {
       _amount: DAILY_REWARD,
       _source: "daily_login_reward",
       _reference_id: `daily:${istDate}`,
-      _metadata: { claimed_date: istDate },
+      _metadata: { claimed_date: istDate, streak_day: nextStreak },
     });
 
     if (grantError || grantResult?.error) {
@@ -83,7 +89,7 @@ Deno.serve(async (req) => {
 
     await supabaseAdmin
       .from("user_subscriptions")
-      .upsert({ user_id: userId, last_daily_claim: istDate, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      .upsert({ user_id: userId, last_daily_claim: istDate, daily_reward_streak: nextStreak, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
 
     await supabaseAdmin.rpc("sync_legacy_credit_balance", { _user_id: userId });
 
@@ -100,6 +106,7 @@ Deno.serve(async (req) => {
       credits: newCredits, 
       added: DAILY_REWARD,
       claimed_date: istDate,
+      streak_day: nextStreak,
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
