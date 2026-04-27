@@ -324,7 +324,7 @@ export default function CreditsPage() {
             </GlassSection>
 
             <GlassSection className="p-0">
-              <div className="relative overflow-hidden p-4" style={{ background: 'linear-gradient(135deg, hsl(var(--primary) / 0.16), hsl(var(--gain) / 0.10), transparent 74%)' }}>
+              <div className="relative overflow-hidden p-4" style={{ background: 'linear-gradient(135deg, hsl(var(--primary) / 0.18), hsl(var(--gain) / 0.12), hsl(190 90% 72% / 0.10) 76%)' }}>
                 <div className="mb-4 flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="flex items-center gap-2 text-sm font-extrabold text-foreground">
@@ -333,73 +333,34 @@ export default function CreditsPage() {
                       </span>
                       Daily Login Rewards
                     </h2>
-                    <p className="mt-1 text-[11px] font-semibold text-muted-foreground">Day {displayStreak} streak · next reward +{DAILY_REWARDS[streakDay]}</p>
+                    <p className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground"><Flame className="h-3 w-3 text-warning" /> {displayStreak} Day Streak · next reward +{DAILY_REWARD_AMOUNTS[streakDay]}</p>
                   </div>
-                  <div className="shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--border) / 0.46)' }}>
-                    {canClaimDaily ? 'Ready' : countdown}
-                  </div>
+                  <RewardCountdownPill countdown={countdown} canClaimDaily={canClaimDaily} />
                 </div>
 
-              <div className="grid grid-cols-7 gap-1.5">
-                {DAILY_REWARDS.map((reward, i) => {
-                  const isCurrent = i === streakDay && canClaimDaily;
-                  const isClaimed = (!canClaimDaily && i === streakDay) || claimedDay === i || i < streakDay;
-                  const isLocked = i > streakDay;
-                  const isFinal = i === 6;
+                <RewardStreakCards currentDayIndex={streakDay} canClaimDaily={canClaimDaily} claimedDay={claimedDay} compact onClaim={handleClaimDaily} claiming={claiming} />
 
-                  return (
-                    <button
-                      key={i}
-                      disabled={!isCurrent || claiming}
-                      onClick={isCurrent ? handleClaimDaily : undefined}
-                      className={cn(
-                        'relative flex min-w-0 flex-col items-center justify-center rounded-full border py-2 transition-all duration-300 active:scale-95',
-                        isCurrent && 'animate-pulse-slow',
-                        isLocked && 'blur-[0.2px]'
-                      )}
-                      style={{
-                        minHeight: isFinal ? '68px' : '58px',
-                        background: isCurrent
-                          ? 'linear-gradient(180deg, hsl(var(--gain) / 0.20), hsl(var(--primary) / 0.08))'
-                          : isClaimed
-                            ? 'hsl(var(--gain) / 0.08)'
-                            : 'hsl(var(--background) / 0.42)',
-                        borderColor: isCurrent
-                          ? 'hsl(var(--gain) / 0.45)'
-                          : isFinal
-                            ? 'hsl(var(--warning) / 0.35)'
-                            : 'hsl(var(--border) / 0.55)',
-                        boxShadow: isCurrent
-                          ? '0 0 24px hsl(var(--gain) / 0.25)'
-                          : isFinal
-                            ? '0 0 18px hsl(var(--warning) / 0.14)'
-                            : undefined,
-                        opacity: isLocked ? 0.52 : 1,
-                      }}
-                    >
-                      <span className="text-[8px] font-bold text-muted-foreground">D{i + 1}</span>
-                      {isClaimed && !isCurrent ? (
-                        <Check className="mt-1 h-4 w-4 text-gain" />
-                      ) : isLocked ? (
-                        <Lock className="mt-1 h-3.5 w-3.5 text-muted-foreground" />
-                      ) : (
-                        <span className={cn('mt-1 font-mono text-xs font-extrabold text-foreground', isFinal && 'text-sm text-warning')}>+{reward}</span>
-                      )}
-                      {isCurrent && claiming && <Loader2 className="absolute -right-1 -top-1 h-3.5 w-3.5 animate-spin text-gain" />}
-                    </button>
-                  );
-                })}
-              </div>
+                <div className="mt-4 h-2 overflow-hidden rounded-full" style={{ background: 'hsl(var(--background) / 0.42)', boxShadow: 'inset 0 2px 5px hsl(var(--foreground) / 0.08)' }}>
+                  <div className="h-full rounded-full transition-all duration-700" style={{ width: `${(displayStreak / 7) * 100}%`, background: 'linear-gradient(90deg, hsl(var(--primary)), hsl(var(--gain)), hsl(var(--warning)))', boxShadow: '0 0 18px hsl(var(--gain) / 0.32)' }} />
+                </div>
 
               <button
                 onClick={handleClaimDaily}
                 disabled={!canClaimDaily || claiming}
-                className="btn-gradient-primary mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-primary-foreground shadow-lg transition-all active:scale-[0.98] disabled:opacity-60"
+                className="reward-claim-button mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-primary-foreground shadow-lg transition-all active:scale-[0.98] disabled:opacity-75"
               >
                 {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />}
-                {canClaimDaily ? "Claim Today’s Reward" : 'Reward Claimed'}
+                {canClaimDaily ? 'Claim Reward' : 'Come back tomorrow'}
               </button>
               </div>
+            </GlassSection>
+
+            <GlassSection>
+              <div className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground">
+                <History className="h-4 w-4 text-primary" />
+                Reward History
+              </div>
+              <CreditsRewardHistory />
             </GlassSection>
 
             <section className="overflow-x-hidden">
