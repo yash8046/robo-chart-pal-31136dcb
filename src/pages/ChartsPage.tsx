@@ -131,10 +131,21 @@ export default function ChartsPage() {
   const [isLandscapeSmall, setIsLandscapeSmall] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
-    const update = () => setIsLandscapeSmall(mq.matches);
+    const update = () => {
+      const viewport = window.visualViewport;
+      const width = viewport?.width ?? window.innerWidth;
+      const height = viewport?.height ?? window.innerHeight;
+      setIsLandscapeSmall(width > height && height <= 560);
+    };
     update();
     mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
+    window.visualViewport?.addEventListener('resize', update);
+    window.addEventListener('resize', update);
+    return () => {
+      mq.removeEventListener('change', update);
+      window.visualViewport?.removeEventListener('resize', update);
+      window.removeEventListener('resize', update);
+    };
   }, []);
 
   return (
