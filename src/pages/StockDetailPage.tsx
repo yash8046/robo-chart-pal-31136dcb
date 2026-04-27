@@ -433,6 +433,11 @@ export default function StockDetailPage() {
       const normalizedSymbol = decodedRouteSymbol
         .replace(/^M_MFIN(?=\.|$)/i, 'M&MFIN')
         .replace(/^M_M(?=\.|$)/i, 'M&M');
+      const legacyYahooAliases: Record<string, string> = {
+        TATAMOTORS: 'TMPV.NS',
+        'TATAMOTORS.NS': 'TMPV.NS',
+        'TATAMOTORS.BO': 'TMPV.BO',
+      };
       const candidateSymbols = Array.from(new Set([
         normalizedSymbol,
         decodedRouteSymbol,
@@ -451,7 +456,8 @@ export default function StockDetailPage() {
       ]);
 
       const stockRow = stockRowRes.data;
-      const yahooSym = stockRow?.yahoo_symbol || (normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' ? normalizedSymbol : `${normalizedSymbol}.NS`));
+      const rawYahooSym = stockRow?.yahoo_symbol || (normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' ? normalizedSymbol : `${normalizedSymbol}.NS`));
+      const yahooSym = legacyYahooAliases[rawYahooSym.toUpperCase()] || rawYahooSym;
       const displaySymbol = stockRow?.symbol || normalizedSymbol;
       const name = displayStockSymbol(yahooSym, stockRow?.name || displaySymbol);
       const resolvedRegion: 'IN' | 'US' = isIndianSymbol(yahooSym) ? 'IN' : 'US';
