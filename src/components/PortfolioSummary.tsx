@@ -5,7 +5,6 @@ import AnimatedNumber from '@/components/AnimatedNumber';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { useEffect } from 'react';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { calculateAvailableCash } from '@/lib/portfolioMath';
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
