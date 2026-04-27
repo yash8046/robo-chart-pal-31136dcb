@@ -5,6 +5,7 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useTechnicalSummary } from '@/hooks/useTechnicalSummary';
 import type { TechnicalSummaryResult, SignalType } from '@/lib/technicalSummaryEngine';
 import { useState } from 'react';
+import { displayStockSymbol } from '@/lib/displaySymbols';
 
 const DISCLAIMER = "This is a technical analysis tool for informational purposes only. It does not constitute investment advice.";
 
@@ -57,7 +58,7 @@ export default function TechnicalSummaryPanel() {
         <div className="flex items-center gap-2">
           <BarChart3 className="w-3.5 h-3.5 text-primary" />
           <span className="text-xs font-semibold text-foreground">Technical Summary</span>
-          <span className="text-[10px] text-muted-foreground font-mono">{selectedSymbol}</span>
+          <span className="text-[10px] text-muted-foreground font-mono">{displayStockSymbol(selectedSymbol)}</span>
         </div>
         <button
           onClick={analyze}
