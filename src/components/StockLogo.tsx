@@ -34,6 +34,8 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   BAJAJ_AUTO: 'bajajauto.com', BRITANNIA: 'britannia.co.in', CIPLA: 'cipla.com',
   EICHERMOT: 'eichermotors.com', GRASIM: 'grasim.com', HEROMOTOCO: 'heromotocorp.com',
   INDUSINDBK: 'indusind.com', JSWSTEEL: 'jsw.in', M_M: 'mahindra.com',
+  TVSMOTOR: 'tvsmotor.com', TVSHLTD: 'tvsholdings.com',
+  NIFTY_50: 'nseindia.com', NSEI: 'nseindia.com', BANKNIFTY: 'nseindia.com', NSEBANK: 'nseindia.com',
   SBILIFE: 'sbilife.co.in', SHRIRAMFIN: 'shriramfinance.in', TATACONSUM: 'tataconsumer.com',
   UPL: 'upl-ltd.com', HDFCLIFE: 'hdfclife.com', ADANIPORTS: 'adaniports.com',
   APOLLOHOSP: 'apollohospitals.com', BPCL: 'bharatpetroleum.com',
