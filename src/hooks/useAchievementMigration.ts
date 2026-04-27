@@ -90,7 +90,7 @@ export function useAchievementMigration({
       learningTermsMastered: mastery.filter(item => item.mastered).length,
       learningTermsTotal: mastery.length,
       rsiTaps: learningProgress.rsi?.taps || 0,
-      emaTaps: learningProgress.ema?.taps || 0,
+      adxTaps: learningProgress.adx?.taps || 0,
       longTrades: trades.filter(t => (t as any).side === 'long' || (t as any).side === 'buy').length,
       shortTrades: trades.filter(t => (t as any).side === 'short' || (t as any).side === 'sell').length,
       drawingUses: gc('drawing_uses'),

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Info, X, AlertTriangle, Target, BookOpen } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { getTermEducation, recordTermTap, shouldShowHint } from '@/lib/tradingEducation';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 import {
   Drawer,
   DrawerContent,
@@ -14,21 +15,24 @@ interface InfoButtonProps {
   term: string;
   size?: number;
   className?: string;
+  showLearningHint?: boolean;
 }
 
-export default function InfoButton({ term, size = 12, className = '' }: InfoButtonProps) {
+export default function InfoButton({ term, size = 12, className = '', showLearningHint = true }: InfoButtonProps) {
   const [open, setOpen] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [hintPos, setHintPos] = useState({ top: 0, left: 0 });
   const education = getTermEducation(term);
+  const { unlockAchievement } = useGamificationContext();
 
   useEffect(() => {
+    if (!showLearningHint) return;
     if (shouldShowHint(term)) {
       const timer = setTimeout(() => setShowHint(true), 2000);
       return () => clearTimeout(timer);
     }
-  }, [term]);
+  }, [term, showLearningHint]);
 
   useEffect(() => {
     if (!showHint || !buttonRef.current) return;
@@ -49,6 +53,9 @@ export default function InfoButton({ term, size = 12, className = '' }: InfoButt
 
   const handleOpen = () => {
     recordTermTap(term);
+    const normalized = term.toLowerCase().replace(/[^a-z]/g, '');
+    if (normalized.includes('rsi')) unlockAchievement('learn_rsi').catch(() => {});
+    if (normalized.includes('adx')) unlockAchievement('learn_ema').catch(() => {});
     setShowHint(false);
     setOpen(true);
   };
@@ -64,7 +71,7 @@ export default function InfoButton({ term, size = 12, className = '' }: InfoButt
         >
           <Info style={{ width: size, height: size }} />
         </button>
-        {showHint && createPortal(
+        {showLearningHint && showHint && createPortal(
           <div className="fixed -translate-x-1/2 whitespace-nowrap px-2 py-1 rounded bg-primary text-primary-foreground text-[8px] font-medium shadow-lg animate-in fade-in-0 slide-in-from-bottom-2" style={{ top: hintPos.top, left: hintPos.left, zIndex: 2147483647 }}>
             Tap ⓘ to learn
             <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-primary" />

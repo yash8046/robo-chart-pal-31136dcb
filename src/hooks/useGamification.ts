@@ -218,6 +218,7 @@ export function useGamification() {
     if (!user) return 0;
     const next = incrementUserCounter(user.id, key);
     const unlocks: Partial<Record<TrackingKey, [string, number][]>> = {
+      watchlist_count: [['watchlist_5', 5], ['watchlist_15', 15]],
       drawing_uses: [['used_drawing', 1], ['drawings_10', 10]],
       indicator_uses: [['used_indicator', 1], ['indicators_5', 5]],
       sip_count: [['created_sip', 1], ['sip_3', 3]],
@@ -238,6 +239,7 @@ export function useGamification() {
   const ACTION_TO_TRACKING: Partial<Record<XPAction, TrackingKey>> = {
     AI_INSIGHT_USED: 'ai_insight_uses',
     BACKTEST_USED: 'backtest_uses',
+    WATCHLIST_ADD: 'watchlist_count',
     USE_INDICATOR: 'indicator_uses',
     SAVE_STRATEGY: 'strategy_uses',
     VIEW_STOCK_DETAIL: 'stocks_viewed_count',

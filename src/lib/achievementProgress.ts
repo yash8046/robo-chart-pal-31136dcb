@@ -18,7 +18,7 @@ export interface AchievementStats {
   learningTermsMastered: number;
   learningTermsTotal: number;
   rsiTaps: number;
-  emaTaps: number;
+  adxTaps: number;
   longTrades: number;
   shortTrades: number;
   drawingUses: number;
@@ -66,7 +66,7 @@ const RULES: Record<string, (s: AchievementStats) => ProgressInfo> = {
 
   // ─── Learning
   learn_rsi:        s => mk(s.rsiTaps, 1),
-  learn_ema:        s => mk(s.emaTaps, 1),
+  learn_ema:        s => mk(s.adxTaps, 1),
   learn_5:          s => mk(s.learningTermsMastered, 5),
   learn_10:         s => mk(s.learningTermsMastered, 10),
   learn_all:        s => mk(s.learningTermsMastered, Math.max(s.learningTermsTotal, 1)),

@@ -348,7 +348,7 @@ function TechnicalSummarySection({ candles }: { candles: OHLCV[] }) {
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1">
                     <span className="text-[10px] font-bold text-foreground">{ind.name}</span>
-                    <InfoButton term={ind.name} size={10} />
+                    <InfoButton term={ind.name} size={10} showLearningHint={false} />
                   </div>
                   <div className="flex items-center gap-1.5 flex-shrink-0">
                     {ind.value !== undefined && <span className="text-[10px] font-mono text-muted-foreground/80">{ind.value}</span>}
@@ -549,7 +549,7 @@ export default function CryptoAISignals() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1">
                     <span className="text-[10px] text-muted-foreground/70 font-semibold uppercase tracking-wider">{ind.label}</span>
-                    <InfoButton term={ind.label} size={10} />
+                    <InfoButton term={ind.label} size={10} showLearningHint={false} />
                   </div>
                   <span className={`text-[11px] font-mono font-bold ${ind.warn ? 'text-warning' : 'text-foreground'}`}>{ind.value}</span>
                 </div>

@@ -87,7 +87,7 @@ export default function ProfilePage() {
       learningTermsMastered,
       learningTermsTotal: mastery.length,
       rsiTaps: learnRaw.rsi?.taps || 0,
-      emaTaps: learnRaw.ema?.taps || 0,
+      adxTaps: learnRaw.adx?.taps || 0,
       longTrades: trades.filter(t => t.side === 'buy').length,
       shortTrades: trades.filter(t => t.side === 'sell').length,
       drawingUses: user ? getUserCounter(user.id, 'drawing_uses') : 0,
