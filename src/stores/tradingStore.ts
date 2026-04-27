@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
+import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 
 export interface Position {
   id: string;
@@ -36,6 +37,19 @@ export interface WatchlistItem {
   yahooSymbol: string;
 }
 
+export interface LimitOrder {
+  id: string;
+  symbol: string;
+  yahooSymbol?: string;
+  stockName: string;
+  limitPrice: number;
+  quantity: number;
+  lockedAmount: number;
+  executedPrice?: number;
+  status: 'pending' | 'executed' | 'cancelled';
+  createdAt: number;
+}
+
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianYahooSymbol = (yahooSymbol?: string) =>
   !!yahooSymbol && (yahooSymbol.endsWith('.NS') || yahooSymbol.endsWith('.BO') || INDIAN_INDICES.includes(yahooSymbol));
@@ -57,9 +71,11 @@ const SIMULATION_INITIAL_BALANCE = 1000000;
 
 interface TradingState {
   balance: number;
+  lockedBalance: number;
   initialBalance: number;
   positions: Position[];
   trades: Trade[];
+  limitOrders: LimitOrder[];
   selectedSymbol: string;
   selectedTimeframe: string;
   watchlist: WatchlistItem[];
@@ -70,6 +86,9 @@ interface TradingState {
   setSelectedTimeframe: (tf: string) => void;
   setMarketRegion: (region: 'IN' | 'US') => void;
   executeTrade: (symbol: string, side: 'buy' | 'sell', price: number, quantity: number) => Promise<boolean>;
+  placeLimitBuyOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number) => Promise<boolean>;
+  cancelLimitOrder: (orderId: string) => Promise<boolean>;
+  checkLimitOrders: () => Promise<void>;
   closePosition: (positionId: string) => Promise<boolean>;
   updatePrice: (symbol: string, price: number, prevClose: number) => void;
   loadWatchlistFromDB: () => Promise<void>;
@@ -86,9 +105,11 @@ async function getUserId(): Promise<string | null> {
 
 export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   balance: SIMULATION_INITIAL_BALANCE,
+  lockedBalance: 0,
   initialBalance: SIMULATION_INITIAL_BALANCE,
   positions: [],
   trades: [],
+  limitOrders: [],
   selectedSymbol: 'NIFTY 50',
   selectedTimeframe: '1D',
   watchlist: [],
