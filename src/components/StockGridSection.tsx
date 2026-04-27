@@ -86,6 +86,7 @@ function ViewMoreCard({ stocks, visibleCount, onClick }: { stocks: StockGridItem
 
 export default function StockGridSection({ title, subtitle, stocks, onStockClick, onViewMore }: StockGridSectionProps) {
   const previewStocks = stocks.slice(0, 3);
+  const showViewMore = stocks.length > 3;
 
   if (stocks.length === 0) return null;
 
@@ -102,7 +103,7 @@ export default function StockGridSection({ title, subtitle, stocks, onStockClick
         {previewStocks.map((stock) => (
           <StockCard key={stock.symbol} stock={stock} onClick={() => onStockClick(stock.symbol)} />
         ))}
-        <ViewMoreCard stocks={stocks} visibleCount={previewStocks.length} onClick={onViewMore} />
+        {showViewMore && <ViewMoreCard stocks={stocks} visibleCount={previewStocks.length} onClick={onViewMore} />}
       </div>
     </section>
   );
