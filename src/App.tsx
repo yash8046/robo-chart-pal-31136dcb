@@ -11,6 +11,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import AppSkeleton from "@/components/AppSkeleton";
 import { DisclaimerBanner, FirstUseDisclaimer } from "@/components/DisclaimerBanner";
 import MobileBottomNav from "./components/MobileBottomNav";
+import { DailyRewardPopup } from "@/components/DailyRewardSystem";
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
 import { setupDeepLinkListener, initNativeGoogleAuth } from "@/lib/capacitorAuth";
 import { useAnalyticsPageViews } from "@/hooks/useAnalyticsPageViews";
@@ -160,6 +161,7 @@ const App = () => {
         <AuthProvider>
           <GamificationProvider>
         <FirstUseDisclaimer />
+        {!standaloneRoute && <DailyRewardPopup />}
         {standaloneRoute ? (
           <Suspense fallback={<AppSkeleton />}>{standaloneRoute}</Suspense>
         ) : (
