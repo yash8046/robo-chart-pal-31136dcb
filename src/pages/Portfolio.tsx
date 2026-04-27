@@ -118,7 +118,7 @@ export default function Portfolio() {
     .sort((a, b) => b.timestamp - a.timestamp);
 
   const visibleTrades = showAllTrades ? recentTrades : recentTrades.slice(0, 5);
-  const hasHoldings = positions.length > 0 || cryptoPositions.length > 0;
+  const hasHoldings = positions.length > 0 || cryptoPositions.length > 0 || sipHoldings.length > 0;
 
   return (
     <DesktopLayout>
@@ -277,6 +277,53 @@ export default function Portfolio() {
                       </div>
                     );
                   })}
+                </div>
+              </div>
+            )}
+
+            {/* SIP Stock Holdings */}
+            {sipHoldings.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <div className="flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-primary/60" />
+                    <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">SIP Holdings</span>
+                  </div>
+                  <span className={`text-[11px] font-mono font-semibold ${sipPnl >= 0 ? 'text-gain/80' : 'text-loss/80'}`}>
+                    {sipPnl >= 0 ? '+' : ''}{formatCompact(sipPnl)}
+                  </span>
+                </div>
+                <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/30">
+                  {sipHoldings.map(holding => (
+                    <div
+                      key={holding.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => navigate(`/stock/${encodeURIComponent(holding.symbol)}`)}
+                      onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(holding.symbol)}`)}
+                      className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/60"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <StockLogo symbol={holding.symbol} name={holding.symbol} size="sm" />
+                          <div className="min-w-0">
+                            <p className="font-mono text-[13px] font-semibold text-foreground/90">{displayStockSymbol(holding.symbol)}</p>
+                            <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
+                              {holding.total_qty.toFixed(4)} units · Avg {formatINR(holding.avg_price)}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className={`font-mono text-[13px] font-bold ${holding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                            {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)}
+                          </p>
+                          <p className={`text-[10px] font-mono ${holding.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
+                            {holding.pnlPct >= 0 ? '+' : ''}{holding.pnlPct.toFixed(2)}%
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
