@@ -69,8 +69,12 @@ Keep it educational and easy to understand.`;
         });
       }
       if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "AI credits exhausted. Please add funds." }), {
-          status: 402,
+        return new Response(JSON.stringify({
+          error: "AI_CREDITS_EXHAUSTED",
+          message: "AI credits are exhausted. Please add funds to continue using AI chart explanations.",
+          fallback: false,
+        }), {
+          status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
