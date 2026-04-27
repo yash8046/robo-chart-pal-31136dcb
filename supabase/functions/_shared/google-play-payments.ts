@@ -224,8 +224,8 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     const subscriptionState = verified?.subscriptionState ?? "";
     const validStates = ["SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD", "SUBSCRIPTION_STATE_CANCELED"];
     if (!validStates.includes(subscriptionState) || (expiresAt && new Date(expiresAt) <= new Date())) {
-      console.warn("payment verification rejected", { productId: input.productId, subscriptionState, expiresAt });
-      return { success: false, credits_added: 0, error: "Subscription is not active", state: subscriptionState || "expired" };
+      console.warn("payment verification rejected", { purchaseToken: input.purchaseToken, productId: input.productId, subscriptionState, expiresAt });
+      return structuredPaymentResult({ success: false, error: "Subscription is not active", state: subscriptionState || "expired", retryable: true });
     }
     purchaseState = subscriptionState === "SUBSCRIPTION_STATE_IN_GRACE_PERIOD" ? "grace" : "purchased";
   } else {
@@ -303,15 +303,19 @@ export async function handleVerifyPaymentRequest(req: Request) {
     const orderId = body?.orderId ?? body?.order_id ?? null;
     const productType = body?.productType;
 
-    if (typeof productId !== "string" || typeof purchaseToken !== "string" || !["subs", "inapp"].includes(productType)) {
-      return jsonResponse({ success: false, credits_added: 0, error: "Invalid purchase payload" }, 400);
+    if (typeof productId !== "string" || typeof purchaseToken !== "string" || typeof userId !== "string" || !["subs", "inapp"].includes(productType)) {
+      return jsonResponse(structuredPaymentResult({ success: false, error: "Invalid purchase payload" }), 400);
+    }
+
+    if (!productId.trim() || !purchaseToken.trim() || !userId.trim() || productId.length > 160 || purchaseToken.length > 4096) {
+      return jsonResponse(structuredPaymentResult({ success: false, error: "Invalid purchase payload" }), 400);
     }
 
     const result = await verifyAndProcessGooglePlayPurchase({ userId, productId, purchaseToken, orderId, productType, source: "client_verify" });
-    return jsonResponse(result, result.success ? 200 : 402);
+    return jsonResponse(result, result.success ? 200 : 400);
   } catch (err) {
     if (err instanceof Response) return err;
     console.error("verify-payment error", err);
-    return jsonResponse({ success: false, credits_added: 0, error: err instanceof Error ? err.message : "Verification failed", retryable: true }, 500);
+    return jsonResponse(structuredPaymentResult({ success: false, error: getPublicVerificationError(err), retryable: true }), 500);
   }
 }
