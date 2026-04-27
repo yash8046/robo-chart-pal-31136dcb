@@ -29,7 +29,15 @@ export function getRewardDayIndexFromStreak(canClaimDaily: boolean, lastDailyCla
   const yesterday = new Date(Date.now() + 5.5 * 60 * 60 * 1000 - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const validStreak = lastClaim === today || lastClaim === yesterday ? Math.max(0, streak) : 0;
   if (canClaimDaily) return validStreak > 0 ? validStreak % 7 : 0;
-  return Math.max(0, Math.min(6, validStreak - 1));
+  return validStreak > 0 ? (validStreak - 1) % 7 : 0;
+}
+
+function getDisplayStreak(canClaimDaily: boolean, lastDailyClaim?: string | null, streak = 0) {
+  const today = istToday();
+  const lastClaim = lastDailyClaim ?? '';
+  const yesterday = new Date(Date.now() + 5.5 * 60 * 60 * 1000 - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const validStreak = lastClaim === today || lastClaim === yesterday ? Math.max(0, streak) : 0;
+  return canClaimDaily ? validStreak + 1 : Math.max(1, validStreak);
 }
 
 export function RewardStreakCards({
@@ -125,6 +133,7 @@ export function DailyRewardPopup() {
 
   const today = useMemo(() => istToday(), []);
   const currentDayIndex = getRewardDayIndexFromStreak(canClaimDaily, subscription?.last_daily_claim, subscription?.daily_reward_streak ?? 0);
+  const displayStreak = getDisplayStreak(canClaimDaily, subscription?.last_daily_claim, subscription?.daily_reward_streak ?? 0);
   const seenKey = user ? `daily_reward_popup_seen:${user.id}:${today}` : '';
 
   useEffect(() => {
@@ -212,7 +221,7 @@ export function DailyRewardPopup() {
 
             <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-black text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--primary) / 0.24)' }}>
               <Flame className="h-4 w-4 text-warning" />
-              {currentDayIndex + 1} Day Streak
+              {displayStreak} Day Streak
               <CalendarCheck className="h-4 w-4 text-gain" />
             </div>
           </div>

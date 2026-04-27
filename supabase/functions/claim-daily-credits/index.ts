@@ -64,10 +64,10 @@ Deno.serve(async (req) => {
     const yesterdayIstDate = new Date(now.getTime() + istOffset - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const previousStreak = Number(sub?.daily_reward_streak ?? 0);
     const nextStreak = sub?.last_daily_claim === yesterdayIstDate && previousStreak > 0
-      ? (previousStreak % 7) + 1
+      ? previousStreak + 1
       : 1;
     const DAILY_REWARD_AMOUNTS = [1, 1, 2, 2, 2, 3, 5] as const;
-    const DAILY_REWARD = DAILY_REWARD_AMOUNTS[nextStreak - 1];
+    const DAILY_REWARD = DAILY_REWARD_AMOUNTS[(nextStreak - 1) % DAILY_REWARD_AMOUNTS.length];
 
     const { data: grantResult, error: grantError } = await supabaseAdmin.rpc("grant_credits", {
       _user_id: userId,
