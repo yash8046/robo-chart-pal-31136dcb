@@ -30,7 +30,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     private static final String TEST_AD_UNIT_ID = "ca-app-pub-3940256099942544/9257395921";
     private static final String PROD_AD_UNIT_ID = "ca-app-pub-8367984144739081/6340113106";
 
-    // Use test ads in debug builds
+    // Production ads enabled for Play Store
     private static final boolean USE_TEST_ADS = false;
 
     private static final long BACKGROUND_THRESHOLD_MS = 30_000; // 30 seconds
