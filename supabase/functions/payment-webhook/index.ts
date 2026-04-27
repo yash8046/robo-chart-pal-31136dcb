@@ -49,16 +49,6 @@ Deno.serve(async (req) => {
     let userId = existing?.user_id as string | undefined;
     if (!userId) {
       console.warn("payment webhook pending: no user mapping for purchase token", { productId, purchaseToken });
-      await admin.from("google_play_purchases").upsert({
-        user_id: "00000000-0000-0000-0000-000000000000",
-        product_id: productId,
-        product_type: productType,
-        purchase_token: purchaseToken,
-        order_id: null,
-        purchase_state: "webhook_pending_user_mapping",
-        raw_response: payload,
-        updated_at: new Date().toISOString(),
-      }, { onConflict: "purchase_token" });
       return jsonResponse({ success: false, credits_added: 0, error: "Payment received; waiting for app verification to map user", retryable: true }, 202);
     }
 
