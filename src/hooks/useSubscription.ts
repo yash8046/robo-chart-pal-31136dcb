@@ -146,12 +146,32 @@ export function useSubscription() {
         .maybeSingle();
 
       if (!error && data) {
-        // Check if daily credits need reset (24h)
-        const resetAt = new Date(data.daily_credits_reset_at);
         const now = new Date();
+        const isPaidPlan = data.plan !== 'starter';
+        const billingEndsAt = data.billing_cycle_end ? new Date(data.billing_cycle_end) : null;
+        let activeData = data;
+
+        if (isPaidPlan && (!billingEndsAt || billingEndsAt <= now)) {
+          const { data: downgraded } = await supabase
+            .from('user_subscriptions')
+            .update({
+              plan: 'starter',
+              monthly_credits: 0,
+              monthly_credits_used: 0,
+              daily_credits: 0,
+              daily_credits_used: 0,
+            })
+            .eq('user_id', user.id)
+            .select()
+            .single();
+          activeData = downgraded || { ...data, plan: 'starter', monthly_credits: 0, monthly_credits_used: 0, daily_credits: 0, daily_credits_used: 0 };
+        }
+
+        // Check if daily credits need reset (24h)
+        const resetAt = new Date(activeData.daily_credits_reset_at);
         const hoursSinceReset = (now.getTime() - resetAt.getTime()) / (1000 * 60 * 60);
 
-        if (hoursSinceReset >= 24 && data.daily_credits > 0) {
+        if (hoursSinceReset >= 24 && activeData.daily_credits > 0) {
           const { data: updated } = await supabase
             .from('user_subscriptions')
             .update({
@@ -165,11 +185,11 @@ export function useSubscription() {
             .select()
             .single();
           if (updated) setSubscription(updated as unknown as Subscription);
-          else setSubscription(data as unknown as Subscription);
+          else setSubscription(activeData as unknown as Subscription);
         } else {
-          setSubscription(data as unknown as Subscription);
+          setSubscription(activeData as unknown as Subscription);
         }
-        setBackendAdFreeCached(data.plan === 'pro', user.id);
+        setBackendAdFreeCached(activeData.plan === 'pro', user.id);
       } else if (!data) {
         const { data: created } = await supabase
           .from('user_subscriptions')

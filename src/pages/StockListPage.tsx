@@ -115,8 +115,10 @@ export default function StockListPage({ mode }: { mode: ListMode }) {
   }, [config.market, mode, recommendationStocks, requestedType]);
 
   return (
-    <main className="min-h-[100dvh] bg-background pb-28 pt-safe">
-      <div className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/30 bg-background/95 px-4 py-3 backdrop-blur-xl">
+    <main className="min-h-[100dvh] bg-background pb-28">
+      <div
+        className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/30 bg-background/95 px-4 pb-3 pt-[max(0.75rem,calc(env(safe-area-inset-top,0px)+0.75rem))] backdrop-blur-xl"
+      >
         <button type="button" onClick={() => navigate(-1)} className="rounded-full p-2 active:scale-95">
           <ArrowLeft className="h-5 w-5 text-foreground" />
         </button>
