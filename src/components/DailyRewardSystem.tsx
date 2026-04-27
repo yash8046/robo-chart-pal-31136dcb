@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Coins, Flame, Gift, Loader2, Lock, Sparkles, Timer, X, Zap } from 'lucide-react';
+import { CalendarCheck, Check, Coins, Flame, Gift, Gem, Loader2, Lock, Sparkles, Timer, Trophy, X, Zap } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
@@ -89,9 +89,9 @@ export function RewardStreakCards({
               ) : isLocked ? (
                 <Lock className={cn('text-muted-foreground', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
               ) : isBonus ? (
-                <Coins className={cn('text-warning', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
+                <Trophy className={cn('text-warning', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
               ) : (
-                <Zap className={cn('text-primary', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
+                <Gem className={cn('text-primary', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
               )}
             </span>
 
@@ -123,11 +123,15 @@ export function DailyRewardPopup() {
 
   useEffect(() => {
     if (!user || loading || !seenKey) return;
+    if (!canClaimDaily) {
+      localStorage.setItem(seenKey, '1');
+      return;
+    }
     if (sessionStorage.getItem('daily_reward_popup_dismissed_this_session') === today) return;
     if (localStorage.getItem(seenKey) === '1') return;
     const timer = window.setTimeout(() => setOpen(true), 500);
     return () => window.clearTimeout(timer);
-  }, [loading, seenKey, today, user]);
+  }, [canClaimDaily, loading, seenKey, today, user]);
 
   const close = useCallback(() => {
     if (seenKey) localStorage.setItem(seenKey, '1');
@@ -143,6 +147,7 @@ export function DailyRewardPopup() {
       if (data?.claimed || error?.context?.status === 429) {
         toast.info('Already claimed today. Come back tomorrow.');
         setClaimedDay(currentDayIndex);
+        close();
       } else if (error || data?.error) {
         toast.error(data?.error || 'Could not claim credits. Try again later.');
         return;
@@ -151,6 +156,7 @@ export function DailyRewardPopup() {
         setClaimedDay(currentDayIndex);
         toast.success(`Claimed ${data.added ?? DAILY_REWARD_AMOUNTS[currentDayIndex]} credits!`);
         await fetchCredits();
+        window.setTimeout(close, 900);
       }
       await refetch();
       if (seenKey) localStorage.setItem(seenKey, '1');
@@ -160,7 +166,7 @@ export function DailyRewardPopup() {
       setClaiming(false);
       window.setTimeout(() => setSpark(false), 1800);
     }
-  }, [canClaimDaily, claiming, currentDayIndex, fetchCredits, refetch, seenKey]);
+  }, [canClaimDaily, claiming, close, currentDayIndex, fetchCredits, refetch, seenKey]);
 
   if (!open) return null;
 
@@ -201,6 +207,7 @@ export function DailyRewardPopup() {
             <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-black text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--primary) / 0.24)' }}>
               <Flame className="h-4 w-4 text-warning" />
               {currentDayIndex + 1} Day Streak
+              <CalendarCheck className="h-4 w-4 text-gain" />
             </div>
           </div>
 
