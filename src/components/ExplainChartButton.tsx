@@ -161,7 +161,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
               className="fixed inset-0"
               style={{
                 zIndex: 2147483646,
-                background: 'rgba(0,0,0,0.15)',
+                background: 'hsl(var(--background) / 0.18)',
                 backdropFilter: 'blur(2px)',
                 animation: 'explain-fade-in 200ms ease-out',
               }}
@@ -178,10 +178,10 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
                 bottom: 80,
                 left: '50%',
                 transform: 'translateX(-50%)',
-                background: 'rgba(15, 21, 37, 0.85)',
+                background: 'hsl(var(--popover) / 0.9)',
                 backdropFilter: 'blur(16px)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                boxShadow: '0 4px 20px -4px rgba(56, 189, 248, 0.25)',
+                border: '1px solid hsl(var(--border) / 0.7)',
+                boxShadow: '0 4px 20px -4px hsl(var(--primary) / 0.25)',
                 animation: 'explain-fade-in 200ms ease-out',
               }}
               onClick={() => setMinimized(false)}
@@ -204,12 +204,12 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
                 left: '50%',
                 transform: 'translateX(-50%)',
                 maxHeight: '55dvh',
-                background: 'rgba(15, 21, 37, 0.72)',
+                background: 'hsl(var(--popover) / 0.92)',
                 backdropFilter: 'blur(22px) saturate(140%)',
                 WebkitBackdropFilter: 'blur(22px) saturate(140%)',
-                border: '1px solid rgba(255,255,255,0.08)',
+                border: '1px solid hsl(var(--border) / 0.7)',
                 borderRadius: 18,
-                boxShadow: '0 8px 40px -8px rgba(56, 189, 248, 0.2), 0 0 0 1px rgba(255,255,255,0.04) inset',
+                boxShadow: '0 8px 40px -8px hsl(var(--primary) / 0.22), 0 0 0 1px hsl(var(--background) / 0.12) inset',
                 animation: 'explain-slide-up 250ms cubic-bezier(0.16, 1, 0.3, 1)',
               }}
               onClick={e => e.stopPropagation()}
