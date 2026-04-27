@@ -62,15 +62,23 @@ const CACHE_TTL: Record<string, number> = {
 
 const INDIAN_INDEX_SYMBOLS = new Set(['^NSEI', '^BSESN', '^NSEBANK']);
 
+const YAHOO_SYMBOL_ALIASES: Record<string, string> = {
+  TATAMOTORS: 'TMPV.NS',
+  'TATAMOTORS.NS': 'TMPV.NS',
+  'TATAMOTORS.BO': 'TMPV.BO',
+};
+
 function normalizeStockSymbolInput(symbol: string) {
   let decoded = symbol.trim();
   try {
     decoded = decodeURIComponent(decoded);
   } catch {}
 
-  return decoded
+  const normalized = decoded
     .replace(/^M_MFIN(?=\.|$)/i, 'M&MFIN')
     .replace(/^M_M(?=\.|$)/i, 'M&M');
+
+  return YAHOO_SYMBOL_ALIASES[normalized.toUpperCase()] || normalized;
 }
 
 function inferRegionFromSymbol(symbol: string, fallback?: 'IN' | 'US', symbolIsYahoo?: boolean): 'IN' | 'US' | undefined {
