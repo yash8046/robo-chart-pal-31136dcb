@@ -391,13 +391,14 @@
 .reward-card {
   background: hsl(var(--card) / 0.64);
   border-color: hsl(var(--border) / 0.52);
-  box-shadow: 0 10px 22px hsl(var(--foreground) / 0.10), inset 0 2px 5px hsl(var(--background) / 0.44), inset 0 -8px 16px hsl(var(--foreground) / 0.04);
 }
 .reward-card-today {
   background: linear-gradient(155deg, hsl(var(--gain) / 0.24), hsl(var(--primary) / 0.16), hsl(190 84% 62% / 0.16));
   border-color: hsl(var(--gain) / 0.48);
   animation: reward-glow-pulse 2.4s ease-in-out infinite;
 }
+.credits-page .reward-card-today { animation: none; }
+.credits-page .reward-claim-button { animation: none; box-shadow: none; }
 .reward-card-claimed { filter: saturate(0.78); background: hsl(var(--gain) / 0.08); }
 .reward-card-bonus { border-color: hsl(var(--warning) / 0.40); }
 .animate-reward-shimmer { animation: reward-shimmer 2.2s ease-in-out infinite; }

@@ -82,7 +82,6 @@ export function RewardStreakCards({
                   : isBonus
                     ? 'linear-gradient(135deg, hsl(var(--warning) / 0.32), hsl(var(--gain) / 0.18))'
                     : 'linear-gradient(135deg, hsl(var(--gain) / 0.24), hsl(var(--primary) / 0.18))',
-                boxShadow: isCurrent || isBonus ? '0 0 22px hsl(var(--gain) / 0.24)' : 'inset 0 2px 5px hsl(var(--foreground) / 0.08)',
               }}
             >
               {isClaimed && !isCurrent ? (
@@ -281,7 +280,6 @@ export function CreditsHeaderTotal({ totalCredits, loading, planLabel }: { total
       style={{
         background: 'linear-gradient(145deg, hsl(var(--primary) / 0.18), hsl(var(--gain) / 0.13), hsl(190 90% 72% / 0.18), hsl(var(--card) / 0.78))',
         borderColor: 'hsl(var(--primary) / 0.24)',
-        boxShadow: '0 20px 54px hsl(var(--foreground) / 0.16), inset 0 1px 0 hsl(var(--background) / 0.55)',
       }}
     >
       <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full blur-3xl" style={{ background: 'hsl(190 90% 70% / 0.36)' }} />
@@ -299,7 +297,7 @@ export function CreditsHeaderTotal({ totalCredits, loading, planLabel }: { total
           </div>
           <p className="mt-2 text-sm font-black text-muted-foreground">Total Credits</p>
         </div>
-        <span className="grid h-16 w-16 shrink-0 place-items-center rounded-[22px]" style={{ background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 84% 62%))', boxShadow: '0 0 30px hsl(var(--primary) / 0.32)' }}>
+        <span className="grid h-16 w-16 shrink-0 place-items-center rounded-[22px]" style={{ background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 84% 62%))' }}>
           <Coins className="h-8 w-8 text-primary-foreground" />
         </span>
       </div>

@@ -87,7 +87,6 @@ function GlassSection({ children, className = '' }: { children: React.ReactNode;
       style={{
         background: 'linear-gradient(145deg, hsl(var(--card) / 0.70), hsl(var(--background) / 0.42))',
         borderColor: 'hsl(var(--border) / 0.55)',
-        boxShadow: '0 18px 48px hsl(0 0% 0% / 0.28), inset 0 1px 0 hsl(0 0% 100% / 0.06)',
       }}
     >
       {children}
@@ -270,7 +269,7 @@ export default function CreditsPage() {
             </div>
           </div>
 
-          <div className="space-y-5 overflow-x-hidden">
+          <div className="credits-page space-y-5 overflow-x-hidden">
             <div className="relative">
               <CreditsHeaderTotal totalCredits={totalCredits} loading={credits === null || subLoading} planLabel={currentPlanLabel} />
               <Link
@@ -314,7 +313,6 @@ export default function CreditsPage() {
                         style={{
                           width: `${clampPercent(segment.value, segment.max)}%`,
                           background: segmentStyles[segment.key],
-                          boxShadow: segment.value > 0 ? `0 0 16px ${segmentStyles[segment.key]}` : undefined,
                         }}
                       />
                     </div>
@@ -328,7 +326,7 @@ export default function CreditsPage() {
                 <div className="mb-4 flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="flex items-center gap-2 text-sm font-extrabold text-foreground">
-                      <span className="grid h-8 w-8 place-items-center rounded-2xl" style={{ background: 'hsl(var(--gain) / 0.14)', boxShadow: '0 12px 26px hsl(var(--gain) / 0.18)' }}>
+                      <span className="grid h-8 w-8 place-items-center rounded-2xl" style={{ background: 'hsl(var(--gain) / 0.14)' }}>
                         <Gift className="h-4 w-4 text-gain" />
                       </span>
                       Daily Login Rewards
@@ -340,8 +338,8 @@ export default function CreditsPage() {
 
                 <RewardStreakCards currentDayIndex={streakDay} canClaimDaily={canClaimDaily} claimedDay={claimedDay} compact onClaim={handleClaimDaily} claiming={claiming} />
 
-                <div className="mt-4 h-2 overflow-hidden rounded-full" style={{ background: 'hsl(var(--background) / 0.42)', boxShadow: 'inset 0 2px 5px hsl(var(--foreground) / 0.08)' }}>
-                  <div className="h-full rounded-full transition-all duration-700" style={{ width: `${(displayStreak / 7) * 100}%`, background: 'linear-gradient(90deg, hsl(var(--primary)), hsl(var(--gain)), hsl(var(--warning)))', boxShadow: '0 0 18px hsl(var(--gain) / 0.32)' }} />
+                <div className="mt-4 h-2 overflow-hidden rounded-full" style={{ background: 'hsl(var(--background) / 0.42)' }}>
+                  <div className="h-full rounded-full transition-all duration-700" style={{ width: `${(displayStreak / 7) * 100}%`, background: 'linear-gradient(90deg, hsl(var(--primary)), hsl(var(--gain)), hsl(var(--warning)))' }} />
                 </div>
 
               <button
