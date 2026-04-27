@@ -109,7 +109,7 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   CMCSA: 'comcast.com', AMAT: 'appliedmaterials.com', SOFI: 'sofi.com', RIVN: 'rivian.com', LCID: 'lucidmotors.com', HOOD: 'robinhood.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v4';
+const STORAGE_KEY = 'stock-logo-resolved-v5';
 const BUCKET = 'stock-logos';
 
 // In-memory + persisted resolution map: symbol → final working URL (or "fallback")
@@ -194,6 +194,45 @@ function pickGradient(seed: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
+function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'tata' | null {
+  const sym = cleanSymbol(symbol);
+  if (sym === 'AXISBANK') return 'axis';
+  if (sym === 'RELIANCE' || sym === 'RIL') return 'reliance';
+  if (/^(TCS|TATA|TITAN)/.test(sym)) return 'tata';
+  return null;
+}
+
+function BuiltInLogoMark({ kind }: { kind: 'axis' | 'reliance' | 'tata' }) {
+  if (kind === 'axis') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#8A1538" />
+        <path d="M13 49 32 13l19 36h-9l-3.6-7.4H25.6L22 49h-9Zm15.7-14.3h6.6L32 27.6l-3.3 7.1Z" fill="#fff" />
+        <path d="M39 18h12l-6 11.3L39 18Z" fill="#EC9BB3" opacity=".95" />
+      </svg>
+    );
+  }
+
+  if (kind === 'reliance') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#F7F9FC" />
+        <circle cx="32" cy="32" r="20" fill="#0A4EA3" />
+        <path d="M18 34c7.5-11.5 20.2-15 31-10.4-6.2-1.1-12.7 1.4-17 6.2-4.4 4.8-8.8 6.5-14 4.2Z" fill="#F59E0B" />
+        <path d="M20 39c9.2 3.1 18.9-.1 25.2-8.3-1.7 10.9-13.6 17.3-25.2 8.3Z" fill="#D71920" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+      <rect width="64" height="64" rx="14" fill="#0B63CE" />
+      <path d="M15 18h34v8H36v24h-8V26H15v-8Z" fill="#fff" />
+      <path d="M17 14h30c-4.5 4-9.5 6-15 6s-10.5-2-15-6Z" fill="#A7D8FF" opacity=".95" />
+    </svg>
+  );
+}
+
 interface Props {
   symbol: string;
   name?: string;
@@ -204,6 +243,7 @@ interface Props {
 export default function StockLogo({ symbol, name, size = 'md', className = '' }: Props) {
   const sym = cleanSymbol(symbol);
   const domain = getDomain(symbol);
+  const builtInLogo = getBuiltInLogo(symbol);
   const fallbackGradient = pickGradient(sym + (name || ''));
   const fallbackInitials = getInitials(symbol, name);
 
@@ -258,6 +298,17 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   const containerBase =
     `${sizeMap.box} rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden ` +
     `transition-transform duration-200 ease-out group-hover:scale-[1.04] ${className}`;
+
+  if (builtInLogo) {
+    return (
+      <div
+        className={`${containerBase} bg-background ring-1 ring-white/10 shadow-[0_2px_10px_rgba(0,0,0,0.25)]`}
+        aria-label={name || symbol}
+      >
+        <BuiltInLogoMark kind={builtInLogo} />
+      </div>
+    );
+  }
 
   // ---- Image attempt ---------------------------------------------------
   if (stage < sources.length) {
