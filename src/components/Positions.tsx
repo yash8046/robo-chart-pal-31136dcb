@@ -1,9 +1,10 @@
 import { useTradingStore } from '@/stores/tradingStore';
-import { useSipHoldings } from '@/hooks/useSipData';
+import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import StockLogo from '@/components/StockLogo';
+import TradeBottomSheet from '@/components/TradeBottomSheet';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
 function formatINR(val: number) {
@@ -20,9 +21,10 @@ function formatCompact(val: number) {
 }
 
 export default function Positions() {
-  const { positions, closePosition } = useTradingStore();
-  const { data: sipHoldings = [] } = useSipHoldings();
+  const { positions } = useTradingStore();
+  const { holdings: sipHoldings = [] } = useSipHoldingsLive();
   const [view, setView] = useState<'simulated' | 'sip'>('simulated');
+  const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell'; symbol: string; price: number }>({ open: false, side: 'buy', symbol: '', price: 0 });
   const navigate = useNavigate();
   const stockSipHoldings = sipHoldings.filter((h) => h.asset_type === 'stock');
   const showingSip = view === 'sip';
