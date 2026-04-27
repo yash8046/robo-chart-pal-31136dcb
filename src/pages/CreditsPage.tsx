@@ -71,9 +71,14 @@ const CREDIT_PACKS = [
 
 const segmentStyles = {
   daily: 'hsl(var(--warning))',
-  monthly: 'hsl(204 90% 58%)',
-  purchased: 'hsl(268 88% 66%)',
+  monthly: 'hsl(var(--primary))',
   bonus: 'hsl(var(--gain))',
+  purchased: 'hsl(var(--accent-foreground))',
+};
+
+const clampPercent = (value: number, max: number) => {
+  if (max <= 0) return value > 0 ? 100 : 0;
+  return Math.min(100, Math.max(0, (value / max) * 100));
 };
 
 function GlassSection({ children, className = '' }: { children: React.ReactNode; className?: string }) {
