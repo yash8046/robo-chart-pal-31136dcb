@@ -13,6 +13,7 @@ import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useCredits } from '@/hooks/useCredits';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
+import { calculateTradingProfit } from '@/lib/tradingProfit';
 import AchievementIcon from '@/components/AchievementIcon';
 
 interface ProfileSidebarProps {
@@ -39,15 +40,16 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
     cryptoTrades.filter(t => (t.pnl || 0) > 0).length;
 
   // Stock realized + unrealized
-  const stockRealized = trades.reduce((sum, t) => sum + (t.pnl || 0), 0);
-  const stockUnrealized = positions.reduce((sum, p) => sum + (p.currentPrice - p.entryPrice) * p.quantity, 0);
-  // Crypto realized + unrealized (prices already INR-converted in store)
-  const cryptoRealized = cryptoTrades.reduce((sum, t) => sum + (t.pnl || 0), 0);
-  const cryptoUnrealized = cryptoPositions.reduce((sum, p) => sum + (p.currentPrice - p.entryPrice) * p.quantity, 0);
+  const stockProfit = calculateTradingProfit(trades, positions);
+  const cryptoProfit = calculateTradingProfit(cryptoTrades, cryptoPositions.map(p => ({
+    entryPrice: p.entryPrice,
+    currentPrice: p.currentPrice,
+    quantity: p.quantity,
+  })));
   // SIP unrealized P&L
   const sipPnl = sipTotals?.pnl || 0;
 
-  const totalPnl = stockRealized + stockUnrealized + cryptoRealized + cryptoUnrealized + sipPnl;
+  const totalPnl = stockProfit.totalProfit + cryptoProfit.totalProfit + sipPnl;
 
   const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
   const userEmail = user?.email || '';
