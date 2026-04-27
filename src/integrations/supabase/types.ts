@@ -1156,6 +1156,30 @@ export type Database = {
         }
         Returns: Json
       }
+      process_google_play_payment: {
+        Args: {
+          _acknowledged: boolean
+          _consumed: boolean
+          _credit_bucket?: string
+          _credit_reference_id?: string
+          _credit_source?: string
+          _credit_type?: string
+          _credits: number
+          _daily_credits?: number
+          _expires_at: string
+          _monthly_credits?: number
+          _order_id: string
+          _plan?: string
+          _product_id: string
+          _product_type: string
+          _purchase_state: string
+          _purchase_token: string
+          _raw_response?: Json
+          _user_id: string
+          _verified_product_id: string
+        }
+        Returns: Json
+      }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
