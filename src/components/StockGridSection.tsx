@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import StockLogo from '@/components/StockLogo';
+import { displayStockSymbol } from '@/lib/displaySymbols';
 
 export interface StockGridItem {
   symbol: string;
@@ -41,7 +42,7 @@ export function StockCard({ stock, onClick }: { stock: StockGridItem; onClick: (
       <div className="mb-2 flex items-start gap-2.5">
         <StockLogo symbol={stock.symbol} name={stock.name} size="sm" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[12px] font-bold text-foreground">{stock.symbol}</p>
+          <p className="truncate text-[12px] font-bold text-foreground">{displayStockSymbol(stock.symbol)}</p>
           <p className="truncate text-[10px] font-medium text-muted-foreground">{stock.name}</p>
         </div>
       </div>
