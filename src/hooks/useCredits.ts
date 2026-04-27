@@ -123,7 +123,7 @@ export function useCredits() {
       setLoading(false);
       return false;
     }
-  }, [user, credits, updateCredits]);
+  }, [user, credits, updateCredits, applyCreditResponse]);
 
   const addCredits = useCallback(async (amount: number = 2, description?: string): Promise<boolean> => {
     if (!user) return false;
@@ -148,7 +148,7 @@ export function useCredits() {
       setLoading(false);
       return false;
     }
-  }, [user, credits, updateCredits]);
+  }, [user, credits, updateCredits, applyCreditResponse]);
 
   const hasEnoughCredits = (required: number = 2) => (credits ?? 0) >= required;
 
