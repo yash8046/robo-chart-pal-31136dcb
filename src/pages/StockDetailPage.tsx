@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown, Repeat, Bookmark, BookmarkCheck } from 'lucide-react';
+import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown, Repeat, Bookmark, BookmarkCheck, Maximize2 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import DesktopLayout from '@/components/DesktopLayout';
 import { toast } from 'sonner';
@@ -70,10 +70,11 @@ function formatLargeNumber(n: number) {
 }
 
 /* ─── Candlestick Chart Component ─── */
-function StockChart({ candles, timeframe, onTimeframeChange }: {
+function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart }: {
   candles: YahooCandle[];
   timeframe: string;
   onTimeframeChange: (tf: string) => void;
+  onOpenFullChart: () => void;
 }) {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartApiRef = useRef<IChartApi | null>(null);
@@ -254,20 +255,30 @@ function StockChart({ candles, timeframe, onTimeframeChange }: {
             </button>
           ))}
         </div>
-        <button
-          onClick={() => setShowIndicatorMenu(!showIndicatorMenu)}
-          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${
-            activeIndicators.size > 0 ? 'bg-primary/10 text-primary' : 'text-muted-foreground/50 hover:bg-muted/20'
-          }`}
-        >
-          <BarChart3 className="w-3 h-3" />
-          Indicators
-          {activeIndicators.size > 0 && (
-            <span className="ml-0.5 text-[9px] bg-primary text-primary-foreground rounded-full w-4 h-4 flex items-center justify-center">
-              {activeIndicators.size}
-            </span>
-          )}
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setShowIndicatorMenu(!showIndicatorMenu)}
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${
+              activeIndicators.size > 0 ? 'bg-primary/10 text-primary' : 'text-muted-foreground/50 hover:bg-muted/20'
+            }`}
+          >
+            <BarChart3 className="w-3 h-3" />
+            Indicators
+            {activeIndicators.size > 0 && (
+              <span className="ml-0.5 text-[9px] bg-primary text-primary-foreground rounded-full w-4 h-4 flex items-center justify-center">
+                {activeIndicators.size}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenFullChart}
+            className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground/70 hover:bg-muted/20 hover:text-foreground active:scale-95 transition-all"
+            aria-label="Open full chart"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
 
       {/* Indicator toggle pills */}
@@ -395,6 +406,11 @@ export default function StockDetailPage() {
       setWatchlistBusy(false);
     }
   }, [symbol, isInWatchlist, watchlist.length, loadUserWatchlist, watchlistBusy]);
+
+  const openFullChart = useCallback(() => {
+    if (!data) return;
+    navigate('/charts', { state: { mode: 'stocks', symbol: data.symbol } });
+  }, [data, navigate]);
 
   // Sync symbol to trading store so AISignals picks it up
   useEffect(() => {
@@ -718,6 +734,7 @@ export default function StockDetailPage() {
           candles={chartCandles}
           timeframe={chartTf}
           onTimeframeChange={handleTimeframeChange}
+          onOpenFullChart={openFullChart}
         />
 
         {/* Today's Range Bar */}
