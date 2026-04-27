@@ -12,9 +12,20 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { CreditsHeaderTotal, CreditsRewardHistory, DAILY_REWARD_AMOUNTS, getRewardDayIndexFromStreak, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
 
+const verifyingPurchaseTokens = new Set<string>();
+
 async function verifyGooglePlayPurchase(result: { productId: string; purchaseToken: string; orderId?: string }, productType: 'subs' | 'inapp') {
+  if (verifyingPurchaseTokens.has(result.purchaseToken)) {
+    throw new Error('This purchase is already being verified. Please wait.');
+  }
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user.id;
+  if (!userId) throw new Error('Please sign in again before completing purchase verification.');
+
+  verifyingPurchaseTokens.add(result.purchaseToken);
   const { data, error } = await supabase.functions.invoke('verify-payment', {
-    body: { productId: result.productId, purchaseToken: result.purchaseToken, orderId: result.orderId, productType },
+    body: { productId: result.productId, purchaseToken: result.purchaseToken, orderId: result.orderId, productType, userId },
   });
   let functionError = '';
   const response = (error as any)?.context;
@@ -32,12 +43,13 @@ async function verifyGooglePlayPurchase(result: { productId: string; purchaseTok
   }
   const message = data?.error || functionError || error?.message || 'Purchase verification failed';
   if (error || data?.error || data?.success === false) {
+    verifyingPurchaseTokens.delete(result.purchaseToken);
     if (message.includes('Android Developer API') || message.includes('SERVICE_DISABLED') || message.includes('PERMISSION_DENIED')) {
       throw new Error('Payment was taken, but verification is blocked because Google Play Android Developer API is disabled. Enable it in Google Cloud, then contact support to credit this purchase.');
     }
     throw new Error(message);
   }
-  return data as { success: boolean; credits_added?: number; duplicate?: boolean; balance?: unknown };
+  return data as { success: boolean; creditsAdded?: number; credits_added?: number; alreadyProcessed?: boolean; duplicate?: boolean; balance?: unknown };
 }
 
 const PLAN_CARDS: {
@@ -225,10 +237,10 @@ export default function CreditsPage() {
       const consumed = await consumePurchase(result.purchaseToken);
       await fetchCredits();
       await refetch();
-      if (verified.duplicate) {
+      if (verified.alreadyProcessed || verified.duplicate) {
         toast.success('Purchase already verified. Balance refreshed.');
       } else if (consumed) {
-        toast.success(`${verified.credits_added ?? pack.credits} credits purchased!`);
+        toast.success(`${verified.creditsAdded ?? verified.credits_added ?? pack.credits} credits purchased!`);
       } else {
         toast.warning('Credits added, but Google Play consumption failed. Tap this pack again to recover before repurchasing.');
       }
