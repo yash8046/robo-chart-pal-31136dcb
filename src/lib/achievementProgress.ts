@@ -7,7 +7,7 @@ import type { Achievement } from './gamificationEngine';
 export interface AchievementStats {
   totalTrades: number;
   winningStreak: number;
-  totalProfit: number; // INR realized P&L
+  totalProfit: number; // INR realized + unrealized trading P&L, excluding balance/deposits
   usMarketTrades: number;
   cryptoTrades: number;
   marketsTraded: number; // distinct markets traded (IN / US / Crypto), 0–3

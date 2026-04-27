@@ -6,6 +6,7 @@ import { ACHIEVEMENTS } from '@/lib/gamificationEngine';
 import { getAchievementProgress, type AchievementStats } from '@/lib/achievementProgress';
 import { getUserCounter } from '@/lib/userLocalStorage';
 import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
+import { calculateTradingProfit } from '@/lib/tradingProfit';
 import type { TrackingKey } from '@/lib/userLocalStorage';
 
 interface AchievementMigrationArgs {
@@ -30,8 +31,8 @@ export function useAchievementMigration({
   streak,
 }: AchievementMigrationArgs) {
   const { user } = useAuth();
-  const { trades, watchlist } = useTradingStore();
-  const { trades: cryptoTrades } = useCryptoStore();
+  const { trades, positions, watchlist } = useTradingStore();
+  const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
   const syncingRef = useRef(false);
   const lastAttemptRef = useRef('');
 
@@ -75,11 +76,17 @@ export function useAchievementMigration({
 
     const mastery = getOverallMastery();
     const learningProgress = getLearningProgress();
+    const stockProfit = calculateTradingProfit(trades, positions);
+    const cryptoProfit = calculateTradingProfit(cryptoTrades, cryptoPositions.map(p => ({
+      entryPrice: p.entryPrice,
+      currentPrice: p.currentPrice,
+      quantity: p.quantity,
+    })));
 
     return {
       totalTrades: combinedTrades.length,
       winningStreak: computeMaxWinStreak(combinedTrades),
-      totalProfit: combinedTrades.reduce((sum, trade) => sum + (trade.pnl || 0), 0),
+      totalProfit: stockProfit.totalProfit + cryptoProfit.totalProfit,
       usMarketTrades: usMarketTradesCount,
       cryptoTrades: cryptoTradesCount,
       marketsTraded,
@@ -104,7 +111,7 @@ export function useAchievementMigration({
       stocksViewed: gc('stocks_viewed_count'),
       missionsCompleted: gc('missions_completed'),
     };
-  }, [trades, cryptoTrades, watchlist, streak.longestStreak, user]);
+  }, [trades, positions, cryptoTrades, cryptoPositions, watchlist, streak.longestStreak, user]);
 
   useEffect(() => {
     if (!user || loading || syncingRef.current) return;
