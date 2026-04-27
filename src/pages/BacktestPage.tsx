@@ -775,14 +775,17 @@ export default function BacktestPage() {
           <label className="text-[10px] text-muted-foreground/70 block mb-2 tracking-wide uppercase font-medium">Templates</label>
           <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto overscroll-contain scrollbar-thin">
             {STRATEGY_TEMPLATES.map(t => (
-              <button key={t.name} onClick={() => loadTemplate(t)}
-                className={`pill-chip px-3 py-1.5 text-[10px] rounded-full min-h-[30px] active:scale-95 font-medium ${
-                  strategy.name === t.name
-                    ? 'pill-chip-active text-primary-foreground font-bold'
-                    : 'glass-card text-muted-foreground hover:text-foreground'
-                }`}>
-                {t.name}
-              </button>
+                <div key={t.name} className="flex items-center gap-1">
+                  <button onClick={() => loadTemplate(t)}
+                    className={`pill-chip px-3 py-1.5 text-[10px] rounded-full min-h-[30px] active:scale-95 font-medium ${
+                      strategy.name === t.name
+                        ? 'pill-chip-active text-primary-foreground font-bold'
+                        : 'glass-card text-muted-foreground hover:text-foreground'
+                    }`}>
+                    {t.name}
+                  </button>
+                  <StrategyInfoButton title={t.name} description={t.description} />
+                </div>
             ))}
           </div>
           {savedStrategies.length > 0 && (
@@ -793,6 +796,7 @@ export default function BacktestPage() {
                     className="pill-chip px-3 py-1.5 text-[10px] rounded-full glass-card text-foreground hover:bg-accent/50 font-medium">
                     {s.name}
                   </button>
+                  <StrategyInfoButton title={s.name} description={s.description} />
                   <button onClick={() => deleteStrategy(s.name)} className="p-1 text-loss/40 hover:text-loss transition-colors"><Trash2 className="w-3 h-3" /></button>
                 </div>
               ))}
