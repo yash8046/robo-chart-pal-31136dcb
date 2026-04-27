@@ -250,6 +250,8 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       : Number(verified?.consumptionState ?? 0);
     if (normalizedConsumptionState !== 0) {
       console.warn("payment verification rejected consumed token", { purchaseToken: input.purchaseToken, productId: input.productId, consumptionState: verified?.consumptionState });
+      const processedAfterVerification = await getProcessedPurchase(admin, input.purchaseToken, input.userId);
+      if (processedAfterVerification) return processedAfterVerification;
       return structuredPaymentResult({ success: false, error: "Purchase was already consumed before backend verification", alreadyProcessed: false, retryable: false });
     }
   }
