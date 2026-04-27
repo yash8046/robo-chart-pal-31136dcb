@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, Crown, Sparkles, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, Lock, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, AlertTriangle, Flame, History } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
@@ -10,6 +10,7 @@ import { consumePurchase, fetchInAppPurchases, purchaseInApp, purchaseSubscripti
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { CreditsHeaderTotal, CreditsRewardHistory, DAILY_REWARD_AMOUNTS, getRewardDayIndex, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
 
 async function verifyGooglePlayPurchase(result: { productId: string; purchaseToken: string; orderId?: string }, productType: 'subs' | 'inapp') {
   const { data, error } = await supabase.functions.invoke('verify-google-play-purchase', {
@@ -24,8 +25,6 @@ async function verifyGooglePlayPurchase(result: { productId: string; purchaseTok
   }
   return data;
 }
-
-const DAILY_REWARDS = [1, 1, 2, 2, 2, 3, 5];
 
 const PLAN_CARDS: {
   id: PlanType;
