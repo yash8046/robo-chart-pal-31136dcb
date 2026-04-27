@@ -34,6 +34,7 @@ const RECENTLY_VIEWED_KEY = 'algoinsight-recently-viewed-stocks';
 const ACTIVITY_EVENT = 'recently-viewed-stocks-updated';
 const MAX_RECENTLY_VIEWED = 6;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+const RECOMMENDATIONS_CACHE_KEY = 'algoinsight-recommendations-cache';
 
 const STOCK_CANDIDATES: Omit<RecommendationStock, 'reason' | 'tag' | 'score'>[] = [
   { symbol: 'SBIN', name: 'State Bank of India', sector: 'Banking', price: 1100, changePercent: 0.63, volume: 7200000 },
@@ -178,7 +179,7 @@ function isSimilarPrice(candidatePrice: number, recent: RecentlyViewedStock[]) {
 
 export function getRecommendations(): RecommendationStock[] {
   try {
-    const cached = sessionStorage.getItem('algoinsight-recommendations-cache');
+    const cached = sessionStorage.getItem(RECOMMENDATIONS_CACHE_KEY);
     if (cached) return JSON.parse(cached);
   } catch {
   }
@@ -218,11 +219,19 @@ export function getRecommendations(): RecommendationStock[] {
   const recommendations = [...personalized, ...explore].slice(0, 6);
 
   try {
-    sessionStorage.setItem('algoinsight-recommendations-cache', JSON.stringify(recommendations));
+    sessionStorage.setItem(RECOMMENDATIONS_CACHE_KEY, JSON.stringify(recommendations));
   } catch {
   }
 
   return recommendations;
+}
+
+export function clearStockPersonalizationCache() {
+  try {
+    sessionStorage.removeItem(RECOMMENDATIONS_CACHE_KEY);
+    localStorage.removeItem('explore-movers-cache');
+  } catch {
+  }
 }
 
 export function getPersonalizationEventName() {
