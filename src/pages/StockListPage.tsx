@@ -73,13 +73,13 @@ export default function StockListPage({ mode }: { mode: ListMode }) {
 
       <div className="px-4 py-4">
         {loading ? (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3">
             {Array.from({ length: 8 }).map((_, index) => (
               <div key={index} className="min-h-[110px] animate-pulse rounded-3xl glass-surface p-4" />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3">
             {stocks.map((stock) => (
               <StockCard key={stock.symbol} stock={stock} onClick={() => navigate(`/stock/${stock.symbol}`)} />
             ))}
