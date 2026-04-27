@@ -1899,8 +1899,9 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
   const isActive = drawingMode !== 'none';
   const selectedDrawing = selectedDrawingId ? drawings.find(d => d.id === selectedDrawingId) : null;
 
-  // Keep canvas interactive when drawings exist so selected lines can open styling controls.
-  const canvasInteractive = isActive || drawings.length > 0 || selectedDrawingId !== null;
+  // Keep the canvas passive after drawing so chart pan/zoom gestures continue to reach the chart.
+  // Selection/drag is handled by document listeners; only drawing mode needs canvas hit-testing.
+  const canvasInteractive = isActive;
 
   return (
     <>
