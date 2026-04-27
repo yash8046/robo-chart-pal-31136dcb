@@ -73,7 +73,14 @@ export default function Positions() {
         ) : (
           <div className="space-y-2">
             {stockSipHoldings.map((holding) => (
-              <div key={holding.id} className="glass-surface rounded-2xl p-4 card-interactive active:bg-card/50">
+              <div
+                key={holding.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => navigate(`/stock/${encodeURIComponent(holding.symbol)}`)}
+                onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(holding.symbol)}`)}
+                className="glass-surface rounded-2xl p-4 card-interactive active:bg-card/50 cursor-pointer"
+              >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <StockLogo symbol={holding.symbol} name={holding.symbol} size="sm" />
@@ -113,7 +120,14 @@ export default function Positions() {
             const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
             const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
             return (
-              <div key={pos.id} className="glass-surface rounded-2xl p-4 card-interactive active:bg-card/50">
+              <div
+                key={pos.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => navigate(`/stock/${encodeURIComponent(pos.symbol)}`)}
+                onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(pos.symbol)}`)}
+                className="glass-surface rounded-2xl p-4 card-interactive active:bg-card/50 cursor-pointer"
+              >
                 {/* Top: Symbol + P&L */}
                 <div className="flex items-start justify-between">
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -135,7 +149,7 @@ export default function Positions() {
                         {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%
                       </p>
                     </div>
-                    <button onClick={() => closePosition(pos.id)}
+                    <button onClick={(event) => { event.stopPropagation(); closePosition(pos.id); }}
                       className="px-2.5 py-1.5 rounded-lg bg-loss/10 hover:bg-loss/20 active:scale-90 transition-all duration-150 text-[10px] font-bold text-loss/80">
                       Sell
                     </button>
