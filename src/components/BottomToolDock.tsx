@@ -85,24 +85,30 @@ export default function BottomToolDock({
 
   // Landscape-on-phone detection (height-constrained)
   const [isLandscapeSmall, setIsLandscapeSmall] = useState(false);
+  const [isLargeViewport, setIsLargeViewport] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
+    const largeMq = window.matchMedia('(min-width: 700px)');
     const update = () => {
       const viewport = window.visualViewport;
       const width = viewport?.width ?? window.innerWidth;
       const height = viewport?.height ?? window.innerHeight;
       setIsLandscapeSmall(width > height && height <= 560);
+      setIsLargeViewport(width >= 700 || largeMq.matches);
     };
     update();
     mq.addEventListener('change', update);
+    largeMq.addEventListener('change', update);
     window.visualViewport?.addEventListener('resize', update);
     window.addEventListener('resize', update);
     return () => {
       mq.removeEventListener('change', update);
+      largeMq.removeEventListener('change', update);
       window.visualViewport?.removeEventListener('resize', update);
       window.removeEventListener('resize', update);
     };
   }, []);
+  const bottomPinnedLayout = railInline && (isLargeViewport || isLandscapeSmall);
   const effectiveBottomOffset = isFullscreen ? 0 : bottomOffset;
 
   // Keep the full dock visible in fullscreen so chart tools stay immediately accessible.
@@ -250,6 +256,32 @@ export default function BottomToolDock({
     );
   };
 
+  const renderBottomPinnedTools = () => {
+    const shortcutModes = pinnedTools.length > 0 ? pinnedTools : mostUsedTools;
+
+    return (
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 border-l pl-2 ml-1 overflow-x-auto scrollbar-thin"
+        style={{ borderColor: 'hsl(var(--border) / 0.28)' }}
+        aria-label="Pinned drawing tools"
+      >
+        <button
+          onClick={() => setPinPickerOpen(true)}
+          className="h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
+          style={{
+            color: pinnedTools.length > 0 ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.72)',
+            background: pinnedTools.length > 0 ? 'hsl(var(--primary) / 0.12)' : 'hsl(var(--foreground) / 0.04)',
+            border: '1px solid hsl(var(--border) / 0.25)',
+          }}
+          aria-label="Pin drawing tools"
+          title="Pin tools"
+        >
+          <Pin className="w-[17px] h-[17px]" fill={pinnedTools.length > 0 ? 'currentColor' : 'none'} />
+        </button>
+        {shortcutModes.map((mode) => renderToolShortcut(mode, pinnedTools.length > 0 ? 'pinned-bottom' : 'most-used-bottom'))}
+      </div>
+    );
+  };
+
   // Compact FAB renderer — used in fullscreen so tools (incl. Pin via Draw sheet) stay reachable.
   const renderCompactFab = () => {
     const fabItems = order.filter((id) => !isHidden(id));
@@ -347,7 +379,7 @@ export default function BottomToolDock({
     <>
       {compact ? renderCompactFab() : (
       <>
-      {renderShortcutRail()}
+      {!bottomPinnedLayout && renderShortcutRail()}
       <div
         data-bottom-dock
         data-compact="false"
