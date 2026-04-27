@@ -369,7 +369,7 @@ export default function StockDetailPage() {
   const [chartTf, setChartTf] = useState('1D');
   const [chartCandles, setChartCandles] = useState<YahooCandle[]>([]);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const { marketRegion, setSelectedSymbol, setSelectedTimeframe, watchlist, loadUserWatchlist } = useTradingStore();
+  const { marketRegion, setSelectedSymbol, setSelectedTimeframe, watchlist, loadUserWatchlist, positions } = useTradingStore();
   const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
   const { awardXP: awardPageXP, unlockAchievement } = useGamificationContext();
@@ -377,6 +377,7 @@ export default function StockDetailPage() {
   const { data: sipHoldings } = useSipHoldings();
   const { data: sipPlans } = useSipPlans();
   const currentHolding = sipHoldings?.find(h => h.symbol === symbol);
+  const currentPosition = positions.find(p => p.symbol === symbol || p.symbol === data?.symbol || p.symbol === data?.yahooSymbol);
   const activeSipCount = sipPlans?.filter(p => p.symbol === symbol && p.status === 'active').length ?? 0;
 
   const toggleWatchlist = useCallback(async () => {
