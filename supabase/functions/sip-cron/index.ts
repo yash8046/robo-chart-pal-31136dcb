@@ -45,6 +45,17 @@ async function fetchLivePrice(symbol: string, assetType: string): Promise<{ pric
   return { price: 0, marketOpen: false, source: "unavailable" };
 }
 
+function getSipMarket(plan: Record<string, unknown>): "IN" | "US" {
+  const strategy = typeof plan.strategy === "string" ? plan.strategy : "";
+  return strategy.includes("market:US") ? "US" : "IN";
+}
+
+function toYahooStockSymbol(symbol: string, market: "IN" | "US"): string {
+  const s = symbol.trim().toUpperCase();
+  if (s.includes(".") || s.startsWith("^")) return s;
+  return market === "US" ? s : `${s}.NS`;
+}
+
 function getIstParts(date: Date) {
   const ist = new Date(date.getTime() + 5.5 * 3600 * 1000);
   return { year: ist.getUTCFullYear(), month: ist.getUTCMonth(), day: ist.getUTCDate(), weekday: ist.getUTCDay() };
@@ -113,7 +124,7 @@ async function processSip(
       return { result: "failed", reason: "Market closed: weekend" };
     }
 
-    const priceData = await fetchLivePrice(symbol, assetType);
+    const priceData = await fetchLivePrice(market === "stock" ? toYahooStockSymbol(symbol, getSipMarket(plan)) : symbol, assetType);
     const price = priceData.price;
     if (!price || price <= 0 || (market === "stock" && !priceData.marketOpen)) {
       try {
