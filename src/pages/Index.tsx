@@ -286,6 +286,7 @@ const Index = () => {
               {activeTab === 'holdings' && (
                 <div className="space-y-6">
                   <PortfolioSummary />
+                  <OpenOrders />
                   <Positions />
                 </div>
               )}
@@ -316,6 +317,7 @@ const Index = () => {
           <div className="flex-1 flex flex-col gap-3">
             <PortfolioSummary />
             <TradePanel />
+            <OpenOrders />
             <Positions />
           </div>
         </div>
@@ -464,6 +466,7 @@ const Index = () => {
           {activeTab === 'holdings' && (
             <div className="space-y-5">
               <PortfolioSummary />
+              <OpenOrders />
               <Positions />
               <TradeHistory />
             </div>
