@@ -146,9 +146,10 @@ export async function refreshAdFreeEntitlementFromBackend(): Promise<boolean> {
         .maybeSingle(),
     ]);
 
+    const now = new Date();
     const entitlementActive = entitlement?.status === 'active' || entitlement?.status === 'grace';
-    const entitlementValid = !entitlement?.current_period_end || new Date(entitlement.current_period_end) > new Date();
-    const subscriptionValid = !subscription?.billing_cycle_end || new Date(subscription.billing_cycle_end) > new Date();
+    const entitlementValid = Boolean(entitlement?.current_period_end) && new Date(entitlement.current_period_end) > now;
+    const subscriptionValid = Boolean(subscription?.billing_cycle_end) && new Date(subscription.billing_cycle_end) > now;
     const adFree = (entitlementActive && entitlementValid && AD_FREE_PLANS.includes(entitlement?.plan ?? ''))
       || (subscriptionValid && AD_FREE_PLANS.includes(subscription?.plan ?? ''));
 
