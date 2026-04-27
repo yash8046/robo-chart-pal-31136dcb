@@ -4,6 +4,7 @@
  */
 
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { supabase } from '@/integrations/supabase/client';
 
 // ============ Types ============
 
@@ -45,9 +46,11 @@ const PlayBilling = registerPlugin<PlayBillingPlugin>('PlayBilling');
 let cachedSubscriptions: ActiveSubscription[] = [];
 let lastFetchedAt = 0;
 const CACHE_TTL = 5 * 60 * 1000; // 5 min
+const BACKEND_AD_FREE_KEY = '__backend_ad_free_entitlement';
 
 // Product IDs that grant ad-free experience
 const AD_FREE_PRODUCT_IDS = ['algo_499'];
+const AD_FREE_PLANS = ['pro'];
 
 // ============ API ============
 
@@ -104,13 +107,64 @@ export async function fetchActiveSubscriptions(force = false): Promise<ActiveSub
  */
 export async function isAdFreeUser(): Promise<boolean> {
   const subs = await fetchActiveSubscriptions();
-  return subs.some(s => AD_FREE_PRODUCT_IDS.includes(s.productId));
+  return subs.some(s => AD_FREE_PRODUCT_IDS.includes(s.productId)) || await refreshAdFreeEntitlementFromBackend();
+}
+
+export function setBackendAdFreeCached(adFree: boolean, userId?: string): void {
+  try {
+    localStorage.setItem(BACKEND_AD_FREE_KEY, JSON.stringify({ adFree, userId, ts: Date.now() }));
+  } catch {}
+}
+
+function isBackendAdFreeCached(): boolean {
+  try {
+    const raw = localStorage.getItem(BACKEND_AD_FREE_KEY);
+    if (!raw) return false;
+    const { adFree, ts } = JSON.parse(raw);
+    return Boolean(adFree) && Date.now() - ts < 24 * 60 * 60 * 1000;
+  } catch {
+    return false;
+  }
+}
+
+export async function refreshAdFreeEntitlementFromBackend(): Promise<boolean> {
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    const userId = session?.user?.id;
+    if (!userId) return isBackendAdFreeCached();
+
+    const [{ data: entitlement }, { data: subscription }] = await Promise.all([
+      supabase
+        .from('user_entitlements')
+        .select('plan,status,current_period_end')
+        .eq('user_id', userId)
+        .maybeSingle(),
+      supabase
+        .from('user_subscriptions')
+        .select('plan,billing_cycle_end')
+        .eq('user_id', userId)
+        .maybeSingle(),
+    ]);
+
+    const entitlementActive = entitlement?.status === 'active' || entitlement?.status === 'grace';
+    const entitlementValid = !entitlement?.current_period_end || new Date(entitlement.current_period_end) > new Date();
+    const subscriptionValid = !subscription?.billing_cycle_end || new Date(subscription.billing_cycle_end) > new Date();
+    const adFree = (entitlementActive && entitlementValid && AD_FREE_PLANS.includes(entitlement?.plan ?? ''))
+      || (subscriptionValid && AD_FREE_PLANS.includes(subscription?.plan ?? ''));
+
+    setBackendAdFreeCached(adFree, userId);
+    return adFree;
+  } catch {
+    return isBackendAdFreeCached();
+  }
 }
 
 /**
  * Quick synchronous check using cached state. Use after initial fetch.
  */
 export function isAdFreeCached(): boolean {
+  if (isBackendAdFreeCached()) return true;
+
   // Check memory cache first
   if (cachedSubscriptions.some(s => AD_FREE_PRODUCT_IDS.includes(s.productId))) {
     return true;
@@ -201,5 +255,8 @@ export async function consumePurchase(purchaseToken: string): Promise<boolean> {
  */
 export async function initBilling(): Promise<void> {
   if (!isNative()) return;
-  await fetchActiveSubscriptions(true);
+  const subs = await fetchActiveSubscriptions(true);
+  if (subs.some(s => AD_FREE_PRODUCT_IDS.includes(s.productId))) {
+    setBackendAdFreeCached(true);
+  }
 }
