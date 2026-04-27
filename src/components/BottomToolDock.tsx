@@ -212,6 +212,7 @@ export default function BottomToolDock({
         style={{
           bottom: railInline ? undefined : `calc(${effectiveBottomOffset}px + env(safe-area-inset-bottom, 0px) + 66px)`,
           paddingLeft: 'max(0.375rem, env(safe-area-inset-left, 0px))',
+          width: railInline ? (isLandscapeSmall ? 48 : 56) : undefined,
           background: 'hsl(var(--background) / 0.9)',
           borderColor: 'hsl(var(--border) / 0.28)',
           backdropFilter: 'blur(18px)',
@@ -222,7 +223,7 @@ export default function BottomToolDock({
       >
         <button
           onClick={() => setPinPickerOpen(true)}
-          className="h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
+          className="h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
           style={{
             color: pinnedTools.length > 0 ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.72)',
             background: pinnedTools.length > 0 ? 'hsl(var(--primary) / 0.12)' : 'hsl(var(--foreground) / 0.04)',
