@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { CreditsHeaderTotal, CreditsRewardHistory, DAILY_REWARD_AMOUNTS, getRewardDayIndexFromStreak, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
 
 async function verifyGooglePlayPurchase(result: { productId: string; purchaseToken: string; orderId?: string }, productType: 'subs' | 'inapp') {
-  const { data, error } = await supabase.functions.invoke('verify-google-play-purchase', {
+  const { data, error } = await supabase.functions.invoke('verify-payment', {
     body: { productId: result.productId, purchaseToken: result.purchaseToken, orderId: result.orderId, productType },
   });
   let functionError = '';
@@ -31,13 +31,13 @@ async function verifyGooglePlayPurchase(result: { productId: string; purchaseTok
     }
   }
   const message = data?.error || functionError || error?.message || 'Purchase verification failed';
-  if (error || data?.error) {
+  if (error || data?.error || data?.success === false) {
     if (message.includes('Android Developer API') || message.includes('SERVICE_DISABLED') || message.includes('PERMISSION_DENIED')) {
       throw new Error('Payment was taken, but verification is blocked because Google Play Android Developer API is disabled. Enable it in Google Cloud, then contact support to credit this purchase.');
     }
     throw new Error(message);
   }
-  return data;
+  return data as { success: boolean; credits_added?: number; duplicate?: boolean; balance?: unknown };
 }
 
 const PLAN_CARDS: {
@@ -200,10 +200,10 @@ export default function CreditsPage() {
     try {
       const result = await purchaseSubscription(productId);
       if (result) {
-        await verifyGooglePlayPurchase(result, 'subs');
-        toast.success('Plan verified and credits added.');
-        fetchCredits();
-        refetch();
+        const verified = await verifyGooglePlayPurchase(result, 'subs');
+        toast.success(verified.duplicate ? 'Plan already verified.' : 'Plan verified and credits added.');
+        await fetchCredits();
+        await refetch();
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not verify Google Play billing.');
@@ -221,12 +221,14 @@ export default function CreditsPage() {
       const result = pendingPurchase ?? await purchaseInApp(pack.productId);
       if (!result) return;
 
-      await verifyGooglePlayPurchase(result, 'inapp');
+      const verified = await verifyGooglePlayPurchase(result, 'inapp');
       const consumed = await consumePurchase(result.purchaseToken);
       await fetchCredits();
       await refetch();
-      if (consumed) {
-        toast.success(`${pack.credits} credits purchased!`);
+      if (verified.duplicate) {
+        toast.success('Purchase already verified. Balance refreshed.');
+      } else if (consumed) {
+        toast.success(`${verified.credits_added ?? pack.credits} credits purchased!`);
       } else {
         toast.warning('Credits added, but Google Play consumption failed. Tap this pack again to recover before repurchasing.');
       }
