@@ -87,10 +87,21 @@ export default function BottomToolDock({
   const [isLandscapeSmall, setIsLandscapeSmall] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
-    const update = () => setIsLandscapeSmall(mq.matches);
+    const update = () => {
+      const viewport = window.visualViewport;
+      const width = viewport?.width ?? window.innerWidth;
+      const height = viewport?.height ?? window.innerHeight;
+      setIsLandscapeSmall(width > height && height <= 560);
+    };
     update();
     mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
+    window.visualViewport?.addEventListener('resize', update);
+    window.addEventListener('resize', update);
+    return () => {
+      mq.removeEventListener('change', update);
+      window.visualViewport?.removeEventListener('resize', update);
+      window.removeEventListener('resize', update);
+    };
   }, []);
   const effectiveBottomOffset = isFullscreen ? 0 : bottomOffset;
 
@@ -345,7 +356,7 @@ export default function BottomToolDock({
           // In landscape on phones the bottom nav is hidden via CSS, so flush the dock to the
           // viewport bottom (no phantom gap from a no-longer-present nav reservation).
           bottom: 0,
-          minHeight: isLandscapeSmall ? 54 : 56,
+          minHeight: isLandscapeSmall ? 'clamp(42px, 13dvh, 54px)' : 56,
           background: 'hsl(var(--background) / 0.98)',
           borderColor: 'hsl(var(--border) / 0.35)',
           paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 0px)',
@@ -383,7 +394,7 @@ export default function BottomToolDock({
         )}
 
         {/* Items row */}
-        <div className={`flex-1 flex items-center px-2 overflow-x-auto scrollbar-thin h-14 ${isLandscapeSmall && !editMode ? 'justify-evenly gap-0.5' : 'gap-1'}`}>
+        <div className={`flex-1 flex items-center px-2 overflow-x-auto scrollbar-thin ${isLandscapeSmall ? 'h-11' : 'h-14'} ${isLandscapeSmall && !editMode ? 'justify-evenly gap-0.5' : 'gap-1'}`}>
           {visibleOrder.map((id, idx) => {
             const meta = ITEM_META[id];
             const Icon = meta.icon;
@@ -425,8 +436,8 @@ export default function BottomToolDock({
                 }}
                 className="flex flex-col items-center justify-center flex-shrink-0"
                 style={{
-                  width: editMode ? 64 : 56,
-                  height: 48,
+                  width: isLandscapeSmall ? (editMode ? 56 : 50) : (editMode ? 64 : 56),
+                  height: isLandscapeSmall ? 40 : 48,
                   borderRadius: 10,
                   background: isDragOver
                     ? 'rgba(34, 211, 238, 0.12)'
@@ -454,7 +465,7 @@ export default function BottomToolDock({
                   aria-label={meta.label}
                 >
                   <div className="relative">
-                    <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.4 : 2} />
+                    <Icon className={isLandscapeSmall ? 'w-4 h-4' : 'w-[18px] h-[18px]'} strokeWidth={active ? 2.4 : 2} />
                     {badge != null && (
                       <span
                         className="absolute -top-1.5 -right-2 min-w-[14px] h-[14px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center text-white"
@@ -465,7 +476,7 @@ export default function BottomToolDock({
                     )}
                   </div>
                   <span
-                    className="text-[9px] font-medium leading-none tracking-tight"
+                    className={`${isLandscapeSmall ? 'text-[8px]' : 'text-[9px]'} font-medium leading-none tracking-tight`}
                     style={{ color: active ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground) / 0.9)' }}
                   >
                     {meta.label}
