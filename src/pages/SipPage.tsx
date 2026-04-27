@@ -7,6 +7,7 @@ import SipCreateModal from '@/components/SipCreateModal';
 import SipReturnCalculator from '@/components/SipReturnCalculator';
 import { useSipPlans, useSipTransactions, useToggleSipStatus, useDeleteSip, type SipPlan } from '@/hooks/useSipData';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
+import { displayStockSymbol } from '@/lib/displaySymbols';
 
 function formatCompact(n: number) {
   if (Math.abs(n) >= 1e7) return `₹${(n / 1e7).toFixed(2)}Cr`;
@@ -33,7 +34,7 @@ function SipCard({ plan, onToggle, onDelete }: { plan: SipPlan; onToggle: () => 
             <Icon className={`w-4 h-4 ${meta.color}`} />
           </div>
           <div>
-            <p className="text-sm font-bold text-foreground">{plan.symbol}</p>
+            <p className="text-sm font-bold text-foreground">{displayStockSymbol(plan.symbol)}</p>
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-muted/40 ${meta.color}`}>
                 {meta.label}
@@ -140,7 +141,7 @@ function HoldingsSummary() {
         {holdings.map(h => (
           <div key={h.id} className="flex items-center justify-between py-1.5 border-b border-border/10 last:border-0">
             <div>
-              <p className="text-xs font-semibold text-foreground">{h.symbol}</p>
+              <p className="text-xs font-semibold text-foreground">{displayStockSymbol(h.symbol)}</p>
               <p className="text-[9px] text-muted-foreground/50 font-mono">
                 {h.total_qty.toFixed(4)} units · Avg ₹{h.avg_price.toFixed(2)}
               </p>
@@ -198,7 +199,7 @@ function RecentTransactions() {
                 {tx.action.toUpperCase()}
               </span>
               <div>
-                <p className="text-xs font-semibold text-foreground">{tx.symbol}</p>
+                <p className="text-xs font-semibold text-foreground">{displayStockSymbol(tx.symbol)}</p>
                 <p className="text-[9px] text-muted-foreground/40">{tx.reason?.substring(0, 40)}</p>
               </div>
             </div>

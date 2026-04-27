@@ -18,6 +18,7 @@ import TradeBottomSheet from '@/components/TradeBottomSheet';
 import AISignals from '@/components/AISignals';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { addRecentlyViewedStock, updateRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
+import { displayStockSymbol } from '@/lib/displaySymbols';
 
 interface StockFundamentals {
   name: string;
@@ -60,14 +61,6 @@ const TF_MAP: Record<string, string> = {
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (y?: string) => !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.includes(y));
-
-const INDEX_DISPLAY_NAMES: Record<string, string> = {
-  '^NSEI': 'NIFTY 50',
-  '^BSESN': 'SENSEX',
-  '^NSEBANK': 'BANK NIFTY',
-};
-
-const getIndexDisplayName = (symbol?: string, fallback?: string) => symbol ? (INDEX_DISPLAY_NAMES[symbol] || fallback || symbol) : (fallback || '');
 
 function formatLargeNumber(n: number) {
   if (n >= 1e12) return `₹${(n / 1e12).toFixed(2)}T`;
@@ -439,7 +432,7 @@ export default function StockDetailPage() {
       const stockRow = stockRowRes.data;
       const yahooSym = stockRow?.yahoo_symbol || (normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' ? normalizedSymbol : `${normalizedSymbol}.NS`));
       const displaySymbol = stockRow?.symbol || normalizedSymbol;
-      const name = getIndexDisplayName(yahooSym, stockRow?.name || displaySymbol);
+      const name = displayStockSymbol(yahooSym, stockRow?.name || displaySymbol);
       const resolvedRegion: 'IN' | 'US' = isIndianSymbol(yahooSym) ? 'IN' : 'US';
 
       // Now fetch chart data with the *correct* yahoo symbol + region.
@@ -663,7 +656,7 @@ export default function StockDetailPage() {
         <StockLogo symbol={data.symbol} name={data.name} size="md" />
         <div className="flex-1 min-w-0">
           <h1 className="text-base font-bold text-foreground truncate">{data.name}</h1>
-          <p className="text-[10px] text-muted-foreground/50 font-mono">{getIndexDisplayName(data.yahooSymbol, data.symbol)} · {data.exchange}</p>
+          <p className="text-[10px] text-muted-foreground/50 font-mono">{displayStockSymbol(data.yahooSymbol, data.symbol)} · {data.exchange}</p>
         </div>
         <button
           onClick={toggleWatchlist}

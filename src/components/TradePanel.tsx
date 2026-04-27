@@ -5,6 +5,7 @@ import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { BookmarkPlus, BookmarkCheck, FlaskConical, TrendingUp, TrendingDown, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import { showTradeAdBeforeExecution } from '@/lib/adService';
+import { displayStockSymbol } from '@/lib/displaySymbols';
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (yahooSymbol?: string) => {
@@ -40,7 +41,7 @@ export default function TradePanel() {
   const handleTrade = async (side: 'buy' | 'sell') => {
     if (Number(quantity) <= 0 || price <= 0) return;
     if (side === 'sell' && !canSell) {
-      toast.error(heldQty === 0 ? `No ${selectedSymbol} shares to close` : `Max close quantity: ${heldQty}`);
+      toast.error(heldQty === 0 ? `No ${displayStockSymbol(selectedSymbol)} shares to close` : `Max close quantity: ${heldQty}`);
       return;
     }
     try {
@@ -112,7 +113,7 @@ export default function TradePanel() {
         <div>
           <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Symbol</label>
           <div className="bg-card/30 rounded-xl px-3 py-2 font-mono text-sm font-bold text-foreground/90 mt-0.5">
-            {selectedSymbol}
+            {displayStockSymbol(selectedSymbol)}
           </div>
         </div>
 

@@ -17,6 +17,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import StockLogo from '@/components/StockLogo';
 import CryptoLogo from '@/components/CryptoLogo';
+import { displayStockSymbol } from '@/lib/displaySymbols';
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -249,7 +250,7 @@ export default function Portfolio() {
                         <div className="flex min-w-0 flex-1 items-center gap-2.5">
                           <StockLogo symbol={pos.symbol} name={pos.symbol} size="sm" />
                           <div className="min-w-0">
-                            <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.symbol}</p>
+                            <p className="font-mono text-[13px] font-semibold text-foreground/90">{displayStockSymbol(pos.symbol)}</p>
                             <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
                               {pos.quantity} × {formatINR(pos.entryPrice)}
                             </p>
@@ -377,7 +378,7 @@ export default function Portfolio() {
                       <div key={plan.id} className="px-4 py-3.5">
                         <div className="flex items-center justify-between">
                           <div className="min-w-0 flex-1">
-                            <p className="font-mono text-[13px] font-semibold text-foreground/90">{plan.symbol}</p>
+                            <p className="font-mono text-[13px] font-semibold text-foreground/90">{displayStockSymbol(plan.symbol)}</p>
                             <p className="text-[10px] text-muted-foreground/40 mt-0.5">
                               ₹{plan.monthly_budget.toLocaleString('en-IN')}/mo
                               {hasUnits && ` · ${holding!.total_qty.toFixed(4)} units`}
@@ -450,7 +451,7 @@ export default function Portfolio() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-[12px] font-semibold text-foreground/85">{t.symbol}</span>
+                        <span className="font-mono text-[12px] font-semibold text-foreground/85">{displayStockSymbol(t.symbol)}</span>
                         <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
                           t.side === 'buy' ? 'bg-gain/10 text-gain/80' : 'bg-loss/10 text-loss/80'
                         }`}>

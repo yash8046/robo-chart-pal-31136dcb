@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { motion, AnimatePresence, Reorder, useDragControls, useMotionValue, useTransform } from 'framer-motion';
 import StockLogo from '@/components/StockLogo';
+import { displayStockSymbol } from '@/lib/displaySymbols';
 
 interface MasterStock {
   symbol: string;
@@ -328,7 +329,7 @@ export default function Watchlist() {
                 >
                   <StockLogo symbol={stock.symbol} name={stock.name} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <div className="font-mono text-sm font-semibold text-foreground">{stock.symbol}</div>
+                    <div className="font-mono text-sm font-semibold text-foreground">{displayStockSymbol(stock.symbol)}</div>
                     <div className="text-xs text-muted-foreground/55 truncate">{stock.name}</div>
                   </div>
                   {isAdded ? (
@@ -475,7 +476,7 @@ function WatchlistRow({ item, reorderMode, onOpen, onRemove, formatPrice }: RowP
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <span className="font-mono text-[13px] font-bold text-foreground/95 truncate">
-                {item.symbol.replace('.NS', '').replace('.BO', '')}
+                {displayStockSymbol(item.symbol.replace('.NS', '').replace('.BO', ''))}
               </span>
               <span className="text-[10px] leading-none">{flag}</span>
             </div>

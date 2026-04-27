@@ -14,6 +14,7 @@ import type { SentimentData } from '@/hooks/useAIAnalysis';
 import ConfidenceGauge from '@/components/ConfidenceGauge';
 import { type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import { useTechnicalSummary } from '@/hooks/useTechnicalSummary';
+import { displayStockSymbol } from '@/lib/displaySymbols';
 
 const COMPLIANCE_DISCLAIMER = "This analysis is generated for informational and educational purposes only. It does not constitute financial, investment, or trading advice. No price predictions or recommendations are being made. Users should conduct their own research or consult a registered financial advisor.";
 
@@ -400,6 +401,7 @@ function UpdatedAgo({ timestamp }: { timestamp: number }) {
 
 export default function AISignals() {
   const { selectedSymbol, selectedTimeframe, marketRegion } = useTradingStore();
+  const displaySymbol = displayStockSymbol(selectedSymbol);
   const currencySymbol = marketRegion === 'US' ? '$' : '₹';
   const { result, loading, error, refresh } = useStockAIAnalysis(selectedSymbol, selectedTimeframe, marketRegion);
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
@@ -437,7 +439,7 @@ export default function AISignals() {
           </div>
           <div>
             <div className="text-[13px] font-bold text-foreground tracking-tight">AI Market Insight</div>
-            <div className="text-[9px] text-muted-foreground/60 font-mono uppercase tracking-wider">Observational · Non-Advisory</div>
+            <div className="text-[9px] text-muted-foreground/60 font-mono uppercase tracking-wider">{displaySymbol} · Observational · Non-Advisory</div>
           </div>
         </div>
         {result && (
@@ -492,7 +494,7 @@ export default function AISignals() {
                 </div>
                 <div>
                   <div className={`text-[12px] font-extrabold tracking-tight ${cfg.color}`}>{cfg.label}</div>
-                  <div className="text-[9px] text-muted-foreground/70 font-mono">{selectedSymbol}</div>
+                  <div className="text-[9px] text-muted-foreground/70 font-mono">{displaySymbol}</div>
                 </div>
               </div>
               <span
@@ -614,7 +616,7 @@ export default function AISignals() {
 
           <div className="text-center space-y-1">
             <div className="text-[14px] font-bold text-foreground tracking-tight">Ready to analyze</div>
-            <div className="text-[10px] text-muted-foreground/70">{selectedSymbol} · {selectedTimeframe}</div>
+            <div className="text-[10px] text-muted-foreground/70">{displaySymbol} · {selectedTimeframe}</div>
           </div>
 
           {/* PREMIUM Generate Insight button */}
