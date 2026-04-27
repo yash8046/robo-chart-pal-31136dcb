@@ -194,15 +194,20 @@ function pickGradient(seed: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
-function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'tata' | null {
+function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'tata' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | null {
   const sym = cleanSymbol(symbol);
   if (sym === 'AXISBANK') return 'axis';
   if (sym === 'RELIANCE' || sym === 'RIL') return 'reliance';
   if (/^(TCS|TATA|TITAN)/.test(sym)) return 'tata';
+  if (sym === 'SBIN' || sym === 'SBI') return 'sbi';
+  if (sym === 'BHARTIARTL' || sym === 'AIRTEL') return 'airtel';
+  if (sym === 'BOSCHLTD' || sym === 'BOSCH') return 'bosch';
+  if (sym === 'DRREDDY' || sym === 'DRREDDYS') return 'drreddy';
+  if (sym === 'ONGC') return 'ongc';
   return null;
 }
 
-function BuiltInLogoMark({ kind }: { kind: 'axis' | 'reliance' | 'tata' }) {
+function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuiltInLogo>> }) {
   if (kind === 'axis') {
     return (
       <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
@@ -220,6 +225,59 @@ function BuiltInLogoMark({ kind }: { kind: 'axis' | 'reliance' | 'tata' }) {
         <circle cx="32" cy="32" r="20" fill="#0A4EA3" />
         <path d="M18 34c7.5-11.5 20.2-15 31-10.4-6.2-1.1-12.7 1.4-17 6.2-4.4 4.8-8.8 6.5-14 4.2Z" fill="#F59E0B" />
         <path d="M20 39c9.2 3.1 18.9-.1 25.2-8.3-1.7 10.9-13.6 17.3-25.2 8.3Z" fill="#D71920" />
+      </svg>
+    );
+  }
+
+  if (kind === 'sbi') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#F8FBFF" />
+        <circle cx="32" cy="30" r="18" fill="#1B75BB" />
+        <circle cx="32" cy="30" r="6" fill="#F8FBFF" />
+        <path d="M28 35h8v15h-8z" fill="#F8FBFF" />
+      </svg>
+    );
+  }
+
+  if (kind === 'airtel') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#E40000" />
+        <path d="M40.8 15.2c6 3.8 4.7 12.5-2.5 17.1-4.2 2.7-9.8 3-12.7.8-2.3-1.8-1.6-5 1.6-7.2 2.8-1.9 6.6-1.8 8.4.2 1.2 1.3 1 3.2-.7 4.5 3.5-1.4 5.8-4.2 5.2-7-.7-3.6-5.8-5-11.6-3.1C20.8 23 15.5 29.2 17 35c1.9 7.4 13.6 9.8 25 5-8.9 8.3-23.3 7.6-28.8-1.4-4.8-7.8.3-18.5 11-23.1 6-2.6 12.3-2.7 16.6-.3Z" fill="#fff" />
+      </svg>
+    );
+  }
+
+  if (kind === 'bosch') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#F8FAFC" />
+        <circle cx="32" cy="32" r="19" fill="none" stroke="#E20015" strokeWidth="5" />
+        <path d="M22 22h8v20h-8V22Zm12 0h8v20h-8V22Z" fill="#1F2937" />
+        <path d="M17 49h30" stroke="#E20015" strokeWidth="5" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  if (kind === 'drreddy') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FDF7F7" />
+        <circle cx="24" cy="28" r="10" fill="#E31E24" />
+        <circle cx="40" cy="28" r="10" fill="#0057A8" />
+        <path d="M22 43c4.5-5 15.5-5 20 0" stroke="#10A651" strokeWidth="6" strokeLinecap="round" fill="none" />
+      </svg>
+    );
+  }
+
+  if (kind === 'ongc') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#F8FBFF" />
+        <path d="M32 10c8 8 13 15.5 13 24a13 13 0 0 1-26 0c0-8.5 5-16 13-24Z" fill="#E31B23" />
+        <path d="M32 22c4 4.6 6.2 8.6 6.2 13a6.2 6.2 0 0 1-12.4 0c0-4.4 2.2-8.4 6.2-13Z" fill="#F59E0B" />
+        <path d="M18 49h28" stroke="#0B4EA2" strokeWidth="6" strokeLinecap="round" />
       </svg>
     );
   }
