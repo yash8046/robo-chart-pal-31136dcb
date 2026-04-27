@@ -16,6 +16,11 @@ const TOPUP_CREDITS: Record<string, number> = {
   credits_60: 60,
   credits_150: 150,
 };
+const TOPUP_PRODUCT_ALIASES: Record<string, string[]> = {
+  credits_25: ["credits_25", "algo_credits_25", "algo_49", "credits_49"],
+  credits_60: ["credits_60", "algo_credits_60", "algo_99", "credits_99"],
+  credits_150: ["credits_150", "algo_credits_150", "algo_199", "credits_199"],
+};
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -76,8 +81,21 @@ async function verifyProduct(accessToken: string, productId: string, purchaseTok
   const resp = await fetch(`https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
-  if (!resp.ok) throw new Error(`Google top-up verification failed: ${resp.status} ${await resp.text()}`);
+  if (!resp.ok) throw new Error(`Google top-up verification failed for ${productId}: ${resp.status} ${await resp.text()}`);
   return await resp.json();
+}
+
+async function verifyTopUpProduct(accessToken: string, productId: string, purchaseToken: string) {
+  const candidates = TOPUP_PRODUCT_ALIASES[productId] ?? [productId];
+  let lastError: unknown;
+  for (const candidate of candidates) {
+    try {
+      return { verified: await verifyProduct(accessToken, candidate, purchaseToken), verifiedProductId: candidate };
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Google top-up verification failed");
 }
 
 function getSubscriptionLineItem(sub: any, productId: string) {
@@ -125,6 +143,7 @@ Deno.serve(async (req) => {
 
     const accessToken = await getGoogleAccessToken();
     let verified: any;
+    let verifiedProductId = productId;
     let expiresAt: string | null = null;
     let state = "purchased";
 
@@ -138,7 +157,9 @@ Deno.serve(async (req) => {
         return new Response(JSON.stringify({ error: "Subscription is not active", state: subscriptionState || "expired" }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
     } else {
-      verified = await verifyProduct(accessToken, productId, purchaseToken);
+      const productVerification = await verifyTopUpProduct(accessToken, productId, purchaseToken);
+      verified = productVerification.verified;
+      verifiedProductId = productVerification.verifiedProductId;
       const rawPurchaseState = verified?.purchaseState;
       const purchaseState = typeof rawPurchaseState === "number"
         ? rawPurchaseState
@@ -210,7 +231,7 @@ Deno.serve(async (req) => {
         _amount: TOPUP_CREDITS[productId],
         _source: "google_play_topup",
         _reference_id: purchaseToken,
-        _metadata: { productId, orderId },
+        _metadata: { productId, verifiedProductId, orderId },
       });
     }
 
