@@ -847,7 +847,7 @@ export default function StockDetailPage() {
         {/* SIP Holdings for this stock */}
         {(currentHolding || activeSipCount > 0) && (
           <div className="px-4 pb-5">
-            <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">SIP Holdings</p>
+            <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Active Holdings</p>
             <div className="rounded-2xl bg-card/40 p-4 space-y-3">
               {currentHolding && (
                 <>
@@ -877,6 +877,21 @@ export default function StockDetailPage() {
                       })()}
                     </div>
                   )}
+                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/10">
+                    <button
+                      onClick={() => setTradeSheet({ open: true, side: 'sell' })}
+                      className="min-h-11 rounded-xl bg-loss/10 text-xs font-bold text-loss active:scale-[0.97] transition-transform disabled:opacity-30 disabled:cursor-not-allowed"
+                      disabled={!currentPosition || currentPosition.quantity <= 0}
+                    >
+                      Sell
+                    </button>
+                    <button
+                      onClick={() => setTradeSheet({ open: true, side: 'buy' })}
+                      className="min-h-11 rounded-xl bg-gain/10 text-xs font-bold text-gain active:scale-[0.97] transition-transform"
+                    >
+                      Buy
+                    </button>
+                  </div>
                 </>
               )}
               {activeSipCount > 0 && (
