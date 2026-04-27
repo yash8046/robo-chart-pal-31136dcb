@@ -10,7 +10,7 @@ import { consumePurchase, fetchInAppPurchases, purchaseInApp, purchaseSubscripti
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { CreditsHeaderTotal, CreditsRewardHistory, DAILY_REWARD_AMOUNTS, getRewardDayIndex, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
+import { CreditsHeaderTotal, CreditsRewardHistory, DAILY_REWARD_AMOUNTS, getRewardDayIndexFromStreak, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
 
 async function verifyGooglePlayPurchase(result: { productId: string; purchaseToken: string; orderId?: string }, productType: 'subs' | 'inapp') {
   const { data, error } = await supabase.functions.invoke('verify-google-play-purchase', {
@@ -123,7 +123,7 @@ export default function CreditsPage() {
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
 
-  const streakDay = getRewardDayIndex(canClaimDaily, subscription?.last_daily_claim);
+  const streakDay = getRewardDayIndexFromStreak(canClaimDaily, subscription?.last_daily_claim, subscription?.daily_reward_streak ?? 0);
   const displayStreak = Math.min(7, Math.max(1, streakDay + 1));
 
   const [countdown, setCountdown] = useState('');
