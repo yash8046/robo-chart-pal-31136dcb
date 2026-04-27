@@ -10,6 +10,7 @@ import ExplainChartButton from '@/components/ExplainChartButton';
 import { Capacitor } from '@capacitor/core';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { supabase } from '@/integrations/supabase/client';
+import { displayStockSymbol } from '@/lib/displaySymbols';
 
 interface MasterStock { symbol: string; name: string; yahoo_symbol: string; }
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
@@ -100,7 +101,7 @@ export default function ChartsPage() {
   // Suffix display: NIFTY 50 stays bare, US stocks bare, Indian get .NS
   const currentSymbolDisplay = (() => {
     if (mode !== 'stocks') return CRYPTO_PAIRS.find((p) => p.symbol === selectedPair)?.label || selectedPair;
-    if (selectedSymbol === 'NIFTY 50') return 'NIFTY 50';
+    if (displayStockSymbol(selectedSymbol) !== selectedSymbol) return displayStockSymbol(selectedSymbol);
     return marketRegion === 'US' ? selectedSymbol : `${selectedSymbol}.NS`;
   })();
   const currentSymbol = currentSymbolDisplay;
@@ -227,7 +228,7 @@ export default function ChartsPage() {
                             }`}
                           >
                             <div className="min-w-0 flex-1">
-                              <div className="font-sans font-semibold truncate">{item.symbol}</div>
+                              <div className="font-sans font-semibold truncate">{displayStockSymbol(item.symbol)}</div>
                               <div className="text-[10px] text-muted-foreground/60 truncate">{item.name}</div>
                             </div>
                             <span className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold flex-shrink-0 ${
