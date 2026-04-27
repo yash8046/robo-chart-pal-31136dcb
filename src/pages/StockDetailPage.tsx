@@ -407,6 +407,11 @@ export default function StockDetailPage() {
     }
   }, [symbol, isInWatchlist, watchlist.length, loadUserWatchlist, watchlistBusy]);
 
+  const openFullChart = useCallback(() => {
+    if (!data) return;
+    navigate('/charts', { state: { mode: 'stocks', symbol: data.symbol } });
+  }, [data, navigate]);
+
   // Sync symbol to trading store so AISignals picks it up
   useEffect(() => {
     if (symbol) {
@@ -729,6 +734,7 @@ export default function StockDetailPage() {
           candles={chartCandles}
           timeframe={chartTf}
           onTimeframeChange={handleTimeframeChange}
+          onOpenFullChart={openFullChart}
         />
 
         {/* Today's Range Bar */}
