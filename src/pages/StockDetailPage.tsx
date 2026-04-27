@@ -864,20 +864,12 @@ export default function StockDetailPage() {
                     <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">Avg Price</span>
                     <span className="text-sm font-mono font-bold text-foreground">₹{currentHolding.avg_price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
                   </div>
-                  {data && currentHolding.avg_price > 0 && (
-                    <div className="flex justify-between items-center">
-                      <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">P&L</span>
-                      {(() => {
-                        const pnl = (data.price - currentHolding.avg_price) * currentHolding.total_qty;
-                        const pnlPct = ((data.price - currentHolding.avg_price) / currentHolding.avg_price) * 100;
-                        return (
-                          <span className={`text-sm font-mono font-bold ${pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                            {pnl >= 0 ? '+' : ''}₹{pnl.toLocaleString('en-IN', { maximumFractionDigits: 2 })} ({pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%)
-                          </span>
-                        );
-                      })()}
-                    </div>
-                  )}
+                  <div className="flex justify-between items-center">
+                    <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">P&L</span>
+                    <span className={`text-sm font-mono font-bold ${currentHolding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                      {currentHolding.pnl >= 0 ? '+' : ''}₹{currentHolding.pnl.toLocaleString('en-IN', { maximumFractionDigits: 2 })} ({currentHolding.pnlPct >= 0 ? '+' : ''}{currentHolding.pnlPct.toFixed(2)}%)
+                    </span>
+                  </div>
                   <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/10">
                     <button
                       onClick={() => setTradeSheet({ open: true, side: 'sell' })}
