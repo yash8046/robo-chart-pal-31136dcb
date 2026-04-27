@@ -72,8 +72,8 @@ export default function ToolBottomSheet({
         className="fixed left-0 right-0 z-[9001] flex flex-col rounded-t-[24px]"
         style={{
           bottom: bottomOffset,
-          height: `${heightPct}vh`,
-          maxHeight: `calc(100dvh - ${bottomOffset + 60}px)`,
+          height: `min(${heightPct}dvh, calc(100dvh - ${bottomOffset + 8}px))`,
+          maxHeight: `calc(100dvh - ${bottomOffset + 8}px)`,
           background: 'linear-gradient(180deg, hsl(var(--card-bg) / 0.96), hsl(var(--background) / 0.98))',
           backdropFilter: 'blur(25px) saturate(150%)',
           WebkitBackdropFilter: 'blur(25px) saturate(150%)',
