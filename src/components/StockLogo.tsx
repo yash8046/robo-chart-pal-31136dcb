@@ -194,7 +194,7 @@ function pickGradient(seed: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
-function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'tata' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | null {
+function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'tata' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'hdfc' | 'apple' | null {
   const sym = cleanSymbol(symbol);
   if (sym === 'AXISBANK') return 'axis';
   if (sym === 'RELIANCE' || sym === 'RIL') return 'reliance';
@@ -204,6 +204,11 @@ function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'tata' | 'sbi' | 
   if (sym === 'BOSCHLTD' || sym === 'BOSCH') return 'bosch';
   if (sym === 'DRREDDY' || sym === 'DRREDDYS') return 'drreddy';
   if (sym === 'ONGC') return 'ongc';
+  if (sym === 'INFY' || sym === 'INFOSYS') return 'infy';
+  if (sym === 'ICICIBANK' || sym === 'ICICI') return 'icici';
+  if (sym === 'SENSEX' || sym === 'BSESN') return 'sensex';
+  if (sym === 'HDFCBANK' || sym === 'HDFC') return 'hdfc';
+  if (sym === 'AAPL' || sym === 'APPLE') return 'apple';
   return null;
 }
 
