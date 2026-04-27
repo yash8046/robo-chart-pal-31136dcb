@@ -10,7 +10,7 @@ const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-async function fetchLivePrice(symbol: string, assetType: string): Promise<{ price: number; marketOpen: boolean; source: string }> {
+async function fetchLivePrice(symbol: string, assetType: string, stockMarket: "IN" | "US" = "IN"): Promise<{ price: number; marketOpen: boolean; source: string }> {
   try {
     if (assetType === "crypto") {
       const pair = symbol.endsWith("USDT") ? symbol : `${symbol}USDT`;
@@ -20,7 +20,7 @@ async function fetchLivePrice(symbol: string, assetType: string): Promise<{ pric
         return { price: Number(d.price) || 0, marketOpen: true, source: "binance" };
       }
     } else {
-      const ySymbol = symbol.includes(".") || symbol.startsWith("^") ? symbol : `${symbol}.NS`;
+      const ySymbol = symbol.includes(".") || symbol.startsWith("^") ? symbol : (stockMarket === "US" ? symbol : `${symbol}.NS`);
       const fnUrl = `${supabaseUrl}/functions/v1/yahoo-finance`;
       const r = await fetch(fnUrl, {
         method: "POST",
@@ -124,7 +124,8 @@ async function processSip(
       return { result: "failed", reason: "Market closed: weekend" };
     }
 
-    const priceData = await fetchLivePrice(market === "stock" ? toYahooStockSymbol(symbol, getSipMarket(plan)) : symbol, assetType);
+    const sipMarket = getSipMarket(plan);
+    const priceData = await fetchLivePrice(market === "stock" ? toYahooStockSymbol(symbol, sipMarket) : symbol, assetType, sipMarket);
     const price = priceData.price;
     if (!price || price <= 0 || (market === "stock" && !priceData.marketOpen)) {
       try {
