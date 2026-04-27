@@ -318,28 +318,26 @@ export default function CreditsPage() {
                 <Zap className="h-4 w-4 text-primary" />
               </div>
 
-              <div className="flex h-5 w-full overflow-hidden rounded-full border p-0.5" style={{ background: 'hsl(var(--background) / 0.55)', borderColor: 'hsl(var(--border) / 0.55)' }}>
+              <div className="grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
                 {segments.map((segment) => (
-                  <div
-                    key={segment.key}
-                    className="h-full first:rounded-l-full last:rounded-r-full transition-all duration-700"
-                    style={{
-                      width: `${Math.max(segment.value > 0 ? 6 : 0, (segment.value / segmentTotal) * 100)}%`,
-                      background: segmentStyles[segment.key],
-                      boxShadow: `0 0 18px ${segmentStyles[segment.key]}`,
-                    }}
-                  />
-                ))}
-              </div>
-
-              <div className="mt-3 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
-                {segments.map((segment) => (
-                  <div key={segment.key} className="min-w-0 rounded-2xl px-2.5 py-2" style={{ background: 'hsl(var(--background) / 0.36)' }}>
-                    <div className="flex items-center gap-1.5 text-muted-foreground">
-                      <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: segmentStyles[segment.key] }} />
-                      <span className="truncate">{segment.label}</span>
+                  <div key={segment.key} className="min-w-0 rounded-2xl border px-2.5 py-2.5" style={{ background: 'hsl(var(--background) / 0.36)', borderColor: 'hsl(var(--border) / 0.45)' }}>
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                        <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: segmentStyles[segment.key] }} />
+                        <span className="truncate">{segment.label}</span>
+                      </div>
+                      <div className="shrink-0 font-mono text-[11px] font-bold text-foreground">{segment.text}</div>
                     </div>
-                    <div className="mt-0.5 truncate font-mono text-[11px] font-bold text-foreground">{segment.text}</div>
+                    <div className="h-1.5 overflow-hidden rounded-full" style={{ background: 'hsl(var(--muted) / 0.38)' }}>
+                      <div
+                        className="h-full rounded-full transition-all duration-700"
+                        style={{
+                          width: `${clampPercent(segment.value, segment.max)}%`,
+                          background: segmentStyles[segment.key],
+                          boxShadow: segment.value > 0 ? `0 0 16px ${segmentStyles[segment.key]}` : undefined,
+                        }}
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
