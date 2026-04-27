@@ -6,6 +6,7 @@ import { exportTradesToCSV } from '@/lib/csvExport';
 import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
 import { Link } from 'react-router-dom';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import StockLogo from '@/components/StockLogo';
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -87,7 +88,8 @@ export default function TradeHistory() {
       ) : (
         <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/15">
           {visible.map(trade => (
-            <div key={trade.id} className="flex items-center justify-between px-4 py-3 active:bg-card/60 transition-colors duration-150">
+            <div key={trade.id} className="flex items-center justify-between gap-3 px-4 py-3 active:bg-card/60 transition-colors duration-150">
+              <StockLogo symbol={trade.symbol} size="sm" className="rounded-lg" />
               {/* Left: Symbol + Time */}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">

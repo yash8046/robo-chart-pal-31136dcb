@@ -7,6 +7,7 @@ import { exportTradesToCSV } from '@/lib/csvExport';
 import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
 import { Link } from 'react-router-dom';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import CryptoLogo from '@/components/CryptoLogo';
 
 export default function CryptoTradeHistory() {
   const { trades, loadFromDB } = useCryptoStore();
@@ -87,7 +88,8 @@ export default function CryptoTradeHistory() {
           {visible.map(trade => {
             const pair = CRYPTO_PAIRS.find(p => p.symbol === trade.pair);
             return (
-              <div key={trade.id} className="flex items-center justify-between px-4 py-3 active:bg-card/60 transition-colors duration-150">
+              <div key={trade.id} className="flex items-center justify-between gap-3 px-4 py-3 active:bg-card/60 transition-colors duration-150">
+                <CryptoLogo baseAsset={trade.pair.replace(/USDT$/i, '')} size={32} className="rounded-lg" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-[12px] font-semibold text-foreground/85">{pair?.label || trade.pair}</span>
