@@ -10,6 +10,7 @@ interface Props {
   baseAsset: string;            // e.g. "BTC", "ETH"
   size?: number;                 // px, default 36
   className?: string;
+  neutralBackground?: boolean;
 }
 
 const BUCKET = 'stock-logos';
@@ -88,7 +89,7 @@ function gradientFor(asset: string) {
   return PALETTE[Math.abs(h) % PALETTE.length];
 }
 
-export default function CryptoLogo({ baseAsset, size = 36, className = '' }: Props) {
+export default function CryptoLogo({ baseAsset, size = 36, className = '', neutralBackground = false }: Props) {
   const asset = cleanAsset(baseAsset);
   const sources = useMemo(() => SOURCES(asset), [asset]);
   const cached = resolved[asset];
@@ -128,7 +129,7 @@ export default function CryptoLogo({ baseAsset, size = 36, className = '' }: Pro
       className={`relative rounded-full overflow-hidden flex items-center justify-center flex-shrink-0 ring-1 ring-white/10 ${className}`}
       style={{
         ...dim,
-        background: `linear-gradient(135deg, ${from} 0%, ${to} 100%)`,
+        background: neutralBackground ? 'hsl(var(--card) / 0.55)' : `linear-gradient(135deg, ${from} 0%, ${to} 100%)`,
       }}
     >
       <span
