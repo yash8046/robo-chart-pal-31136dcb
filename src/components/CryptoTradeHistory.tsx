@@ -89,7 +89,7 @@ export default function CryptoTradeHistory() {
             const pair = CRYPTO_PAIRS.find(p => p.symbol === trade.pair);
             return (
               <div key={trade.id} className="flex items-center justify-between gap-3 px-4 py-3 active:bg-card/60 transition-colors duration-150">
-                <CryptoLogo baseAsset={trade.pair.replace(/USDT$/i, '')} size={32} className="rounded-lg" />
+                <CryptoLogo baseAsset={trade.pair.replace(/USDT$/i, '')} size={32} className="rounded-lg" neutralBackground />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-[12px] font-semibold text-foreground/85">{pair?.label || trade.pair}</span>
