@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
 import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, AlertTriangle, Flame, History, CalendarCheck, Gem } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
 import { useSubscription, PLAN_LIMITS, PLAY_PRODUCT_IDS, type PlanType } from '@/hooks/useSubscription';
