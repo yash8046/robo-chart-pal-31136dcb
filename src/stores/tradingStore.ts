@@ -404,6 +404,70 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     }
   },
 
+  placeLimitBuyOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity) => {
+    const userId = await getUserId();
+    if (!userId) return false;
+
+    const { data, error } = await (supabase as any).rpc('place_limit_buy_order', {
+      _user_id: userId,
+      _symbol: symbol,
+      _yahoo_symbol: yahooSymbol || '',
+      _stock_name: stockName || symbol,
+      _limit_price: limitPrice,
+      _quantity: quantity,
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
+
+    await get().loadFromDB();
+    window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
+    await get().checkLimitOrders();
+    return true;
+  },
+
+  cancelLimitOrder: async (orderId) => {
+    const userId = await getUserId();
+    if (!userId) return false;
+
+    const { data, error } = await (supabase as any).rpc('cancel_limit_order', {
+      _user_id: userId,
+      _order_id: orderId,
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
+
+    await get().loadFromDB();
+    window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
+    return true;
+  },
+
+  checkLimitOrders: async () => {
+    const userId = await getUserId();
+    if (!userId) return;
+    const pending = get().limitOrders.filter((order) => order.status === 'pending');
+    if (pending.length === 0) return;
+
+    const results = await Promise.allSettled(pending.map(async (order) => {
+      const fetchSymbol = order.yahooSymbol || order.symbol;
+      const data = await fetchYahooFinanceData(fetchSymbol, 'SD_1D', false, undefined, true, !!order.yahooSymbol);
+      const currentPrice = Number(data.regularMarketPrice || 0);
+      if (currentPrice <= 0 || currentPrice > order.limitPrice) return false;
+
+      const { data: result, error } = await (supabase as any).rpc('execute_limit_buy_order', {
+        _user_id: userId,
+        _order_id: order.id,
+        _current_price: currentPrice,
+      });
+      if (error) throw error;
+      return result?.result === 'success';
+    }));
+
+    if (results.some((result) => result.status === 'fulfilled' && result.value)) {
+      await get().loadFromDB();
+      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
+    }
+  },
+
   closePosition: async (positionId) => {
     const userId = await getUserId();
     if (!userId) return false;
