@@ -1,12 +1,23 @@
 import { useEffect, useState } from 'react';
 import { useSipHoldings, type SipHolding } from '@/hooks/useSipData';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { supabase } from '@/integrations/supabase/client';
 
 export interface SipHoldingEnriched extends SipHolding {
   currentPrice: number;
   currentValue: number;
   pnl: number;
   pnlPct: number;
+}
+
+async function resolveYahooSymbol(symbol: string): Promise<string> {
+  if (symbol.includes('.') || symbol.startsWith('^')) return symbol;
+  const { data } = await supabase
+    .from('watchlist_stocks')
+    .select('yahoo_symbol')
+    .eq('symbol', symbol)
+    .maybeSingle();
+  return data?.yahoo_symbol || symbol;
 }
 
 async function fetchPrice(symbol: string, assetType: string): Promise<number> {
@@ -19,7 +30,8 @@ async function fetchPrice(symbol: string, assetType: string): Promise<number> {
         return Number(d.price) || 0;
       }
     } else {
-      const data = await fetchYahooFinanceData(symbol, '1D');
+      const yahooSymbol = await resolveYahooSymbol(symbol);
+      const data = await fetchYahooFinanceData(yahooSymbol, '1D', false, undefined, true, yahooSymbol !== symbol);
       const live = data.regularMarketPrice
         || (data.candles?.length ? data.candles[data.candles.length - 1].close : 0);
       return Number(live) || 0;
