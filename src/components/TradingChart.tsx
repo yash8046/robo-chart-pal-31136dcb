@@ -687,7 +687,6 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
 
       {/* Chart area — left rail reserves space so tools do not overlay candles */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        {dockedToolbars}
         <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
           <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
           {!minimal && (
@@ -709,6 +708,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
             </div>
           )}
         </div>
+        {dockedToolbars}
       </div>
       {toolbarBottom && drawingToolbar}
     </>
