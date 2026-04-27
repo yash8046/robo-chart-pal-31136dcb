@@ -99,6 +99,7 @@ export default function CreditsPage() {
   const { credits, balance, loading, addCredits, fetchCredits } = useCredits();
   const {
     plan,
+    subscription,
     canClaimDaily,
     loading: subLoading,
     refetch,
@@ -109,8 +110,8 @@ export default function CreditsPage() {
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
 
-  const streakDay = useMemo(() => new Date().getDay(), []);
-  const displayStreak = Math.min(7, Math.max(1, streakDay + (canClaimDaily ? 0 : 1)));
+  const streakDay = getRewardDayIndex(canClaimDaily, subscription?.last_daily_claim);
+  const displayStreak = Math.min(7, Math.max(1, streakDay + 1));
 
   const [countdown, setCountdown] = useState('');
   useEffect(() => {
