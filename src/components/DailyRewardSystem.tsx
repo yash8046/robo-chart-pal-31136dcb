@@ -1,0 +1,317 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Check, Coins, Flame, Gift, Loader2, Lock, Sparkles, Timer, X, Zap } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { useCredits } from '@/hooks/useCredits';
+import { useSubscription } from '@/hooks/useSubscription';
+import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
+import AnimatedNumber from '@/components/AnimatedNumber';
+
+export const DAILY_REWARD_AMOUNTS = [1, 1, 2, 2, 2, 3, 5] as const;
+
+function istToday() {
+  return new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function formatLedgerDate(value: string) {
+  return new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short' }).format(new Date(value));
+}
+
+export function getRewardDayIndex(canClaimDaily: boolean, lastDailyClaim?: string | null) {
+  const calendarIndex = new Date().getDay();
+  if (canClaimDaily) return calendarIndex;
+  if (lastDailyClaim === istToday()) return calendarIndex;
+  return Math.max(0, Math.min(6, calendarIndex - 1));
+}
+
+export function RewardStreakCards({
+  currentDayIndex,
+  canClaimDaily,
+  claimedDay,
+  compact = false,
+  onClaim,
+  claiming = false,
+}: {
+  currentDayIndex: number;
+  canClaimDaily: boolean;
+  claimedDay?: number | null;
+  compact?: boolean;
+  onClaim?: () => void;
+  claiming?: boolean;
+}) {
+  return (
+    <div className={cn('grid grid-cols-7 gap-2', compact && 'gap-1.5')}>
+      {DAILY_REWARD_AMOUNTS.map((reward, i) => {
+        const isToday = i === currentDayIndex;
+        const isCurrent = isToday && canClaimDaily;
+        const isClaimed = i < currentDayIndex || claimedDay === i || (isToday && !canClaimDaily);
+        const isLocked = i > currentDayIndex;
+        const isBonus = i === 6;
+
+        return (
+          <button
+            key={i}
+            type="button"
+            disabled={!isCurrent || claiming}
+            onClick={isCurrent ? onClaim : undefined}
+            className={cn(
+              'reward-card relative isolate flex min-w-0 flex-col items-center justify-between overflow-hidden rounded-[18px] border transition-all duration-300 active:scale-95',
+              compact ? 'min-h-[74px] px-1.5 py-2' : 'min-h-[112px] px-2 py-3',
+              isCurrent && 'reward-card-today',
+              isClaimed && !isCurrent && 'reward-card-claimed',
+              isLocked && 'opacity-55',
+              isBonus && 'reward-card-bonus'
+            )}
+          >
+            {isCurrent && <span className="absolute inset-0 -z-10 animate-reward-shimmer" />}
+            {isBonus && (
+              <span className="absolute right-1 top-1 rounded-full border px-1.5 py-0.5 text-[7px] font-black uppercase text-warning" style={{ background: 'hsl(var(--warning) / 0.12)', borderColor: 'hsl(var(--warning) / 0.28)' }}>
+                Bonus
+              </span>
+            )}
+
+            <span className={cn('font-black text-muted-foreground', compact ? 'text-[8px]' : 'text-[10px]')}>Day {i + 1}</span>
+
+            <span
+              className={cn('grid rounded-full place-items-center', compact ? 'h-7 w-7' : 'h-11 w-11')}
+              style={{
+                background: isLocked
+                  ? 'hsl(var(--muted) / 0.58)'
+                  : isBonus
+                    ? 'linear-gradient(135deg, hsl(var(--warning) / 0.32), hsl(var(--gain) / 0.18))'
+                    : 'linear-gradient(135deg, hsl(var(--gain) / 0.24), hsl(var(--primary) / 0.18))',
+                boxShadow: isCurrent || isBonus ? '0 0 22px hsl(var(--gain) / 0.24)' : 'inset 0 2px 5px hsl(var(--foreground) / 0.08)',
+              }}
+            >
+              {isClaimed && !isCurrent ? (
+                <Check className={cn('text-gain', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
+              ) : isLocked ? (
+                <Lock className={cn('text-muted-foreground', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
+              ) : isBonus ? (
+                <Coins className={cn('text-warning', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
+              ) : (
+                <Zap className={cn('text-primary', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
+              )}
+            </span>
+
+            <span className={cn('flex items-center gap-0.5 font-black text-foreground', compact ? 'text-[11px]' : 'text-sm')}>
+              <Zap className={cn('text-primary', compact ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5')} />
+              {reward}
+            </span>
+
+            {isCurrent && claiming && <Loader2 className="absolute -right-1 -top-1 h-4 w-4 animate-spin text-primary" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function DailyRewardPopup() {
+  const { user } = useAuth();
+  const { fetchCredits } = useCredits();
+  const { canClaimDaily, subscription, loading, refetch } = useSubscription();
+  const [open, setOpen] = useState(false);
+  const [claiming, setClaiming] = useState(false);
+  const [claimedDay, setClaimedDay] = useState<number | null>(null);
+  const [spark, setSpark] = useState(false);
+
+  const today = useMemo(() => istToday(), []);
+  const currentDayIndex = getRewardDayIndex(canClaimDaily, subscription?.last_daily_claim);
+  const seenKey = user ? `daily_reward_popup_seen:${user.id}:${today}` : '';
+
+  useEffect(() => {
+    if (!user || loading || !seenKey) return;
+    if (sessionStorage.getItem('daily_reward_popup_dismissed_this_session') === today) return;
+    if (localStorage.getItem(seenKey) === '1') return;
+    const timer = window.setTimeout(() => setOpen(true), 500);
+    return () => window.clearTimeout(timer);
+  }, [loading, seenKey, today, user]);
+
+  const close = useCallback(() => {
+    if (seenKey) localStorage.setItem(seenKey, '1');
+    sessionStorage.setItem('daily_reward_popup_dismissed_this_session', today);
+    setOpen(false);
+  }, [seenKey, today]);
+
+  const handleClaim = useCallback(async () => {
+    if (claiming || !canClaimDaily) return;
+    setClaiming(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('claim-daily-credits');
+      if (data?.claimed || error?.context?.status === 429) {
+        toast.info('Already claimed today. Come back tomorrow.');
+        setClaimedDay(currentDayIndex);
+      } else if (error || data?.error) {
+        toast.error(data?.error || 'Could not claim credits. Try again later.');
+        return;
+      } else {
+        setSpark(true);
+        setClaimedDay(currentDayIndex);
+        toast.success(`Claimed ${data.added ?? DAILY_REWARD_AMOUNTS[currentDayIndex]} credits!`);
+        await fetchCredits();
+      }
+      await refetch();
+      if (seenKey) localStorage.setItem(seenKey, '1');
+    } catch {
+      toast.error('Something went wrong.');
+    } finally {
+      setClaiming(false);
+      window.setTimeout(() => setSpark(false), 1800);
+    }
+  }, [canClaimDaily, claiming, currentDayIndex, fetchCredits, refetch, seenKey]);
+
+  if (!open) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[9000] overflow-hidden safe-area-top safe-area-bottom">
+      <div className="absolute inset-0 bg-background/70 backdrop-blur-xl" onClick={close} />
+      <div className="relative flex min-h-full items-center justify-center px-4 py-6">
+        {spark && <div className="pointer-events-none absolute inset-0 reward-confetti" />}
+        <section
+          className="reward-popup relative w-full max-w-[430px] overflow-hidden rounded-[28px] border p-5 text-foreground shadow-2xl"
+          style={{
+            background: 'linear-gradient(160deg, hsl(var(--gain) / 0.22), hsl(var(--primary) / 0.18) 38%, hsl(190 90% 72% / 0.24) 72%, hsl(var(--card) / 0.92))',
+            borderColor: 'hsl(var(--primary) / 0.28)',
+            boxShadow: '0 28px 70px hsl(var(--foreground) / 0.22), inset 0 1px 0 hsl(var(--background) / 0.58)',
+          }}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={close}
+            className="absolute right-4 top-4 z-20 grid h-9 w-9 place-items-center rounded-full border text-muted-foreground active:scale-95"
+            style={{ background: 'hsl(var(--card) / 0.68)', borderColor: 'hsl(var(--border) / 0.48)' }}
+            aria-label="Close daily rewards"
+          >
+            <X className="h-4 w-4" />
+          </button>
+
+          <div className="pointer-events-none absolute -right-16 -top-12 h-40 w-40 rounded-full blur-3xl" style={{ background: 'hsl(190 90% 70% / 0.42)' }} />
+          <div className="pointer-events-none absolute -bottom-16 left-2 h-40 w-40 rounded-full blur-3xl" style={{ background: 'hsl(var(--gain) / 0.30)' }} />
+
+          <div className="relative z-10 text-center">
+            <div className="mx-auto mb-3 grid h-16 w-16 place-items-center rounded-[22px]" style={{ background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 84% 62%))', boxShadow: '0 0 34px hsl(var(--primary) / 0.35)' }}>
+              <Gift className="h-8 w-8 text-primary-foreground" />
+            </div>
+            <h2 className="text-3xl font-black tracking-normal text-foreground">Daily Rewards</h2>
+            <p className="mt-1 text-sm font-semibold text-muted-foreground">Come back daily to earn more credits</p>
+
+            <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-black text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--primary) / 0.24)' }}>
+              <Flame className="h-4 w-4 text-warning" />
+              {currentDayIndex + 1} Day Streak
+            </div>
+          </div>
+
+          <div className="relative z-10 mt-5 overflow-x-auto pb-1 scrollbar-none">
+            <div className="min-w-[390px]">
+              <RewardStreakCards currentDayIndex={currentDayIndex} canClaimDaily={canClaimDaily} claimedDay={claimedDay} onClaim={handleClaim} claiming={claiming} />
+            </div>
+          </div>
+
+          <div className="relative z-10 mt-5 h-2 overflow-hidden rounded-full" style={{ background: 'hsl(var(--background) / 0.42)', boxShadow: 'inset 0 2px 5px hsl(var(--foreground) / 0.08)' }}>
+            <div
+              className="h-full rounded-full transition-all duration-700"
+              style={{ width: `${((currentDayIndex + 1) / 7) * 100}%`, background: 'linear-gradient(90deg, hsl(var(--primary)), hsl(var(--gain)), hsl(var(--warning)))', boxShadow: '0 0 18px hsl(var(--gain) / 0.32)' }}
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleClaim}
+            disabled={!canClaimDaily || claiming || claimedDay === currentDayIndex}
+            className="reward-claim-button relative z-10 mt-5 flex min-h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-[18px] px-5 text-base font-black text-primary-foreground transition-all active:scale-[0.98] disabled:opacity-75"
+          >
+            {claiming ? <Loader2 className="h-5 w-5 animate-spin" /> : canClaimDaily && claimedDay !== currentDayIndex ? <Zap className="h-5 w-5" /> : <Check className="h-5 w-5" />}
+            {claiming ? 'Claiming…' : canClaimDaily && claimedDay !== currentDayIndex ? 'Claim Reward' : 'Come back tomorrow'}
+          </button>
+        </section>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+export function CreditsRewardHistory() {
+  const { user } = useAuth();
+  const [items, setItems] = useState<Array<{ id: string; amount: number; source: string; created_at: string }>>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase
+      .from('credit_ledger')
+      .select('id, amount, source, created_at')
+      .eq('user_id', user.id)
+      .eq('type', 'grant')
+      .order('created_at', { ascending: false })
+      .limit(8)
+      .then(({ data }) => setItems((data ?? []) as Array<{ id: string; amount: number; source: string; created_at: string }>));
+  }, [user]);
+
+  const rows = items.filter((item) => item.amount > 0);
+
+  return (
+    <div className="space-y-2">
+      {rows.length === 0 ? (
+        <div className="rounded-2xl border px-3 py-4 text-center text-[11px] font-semibold text-muted-foreground" style={{ background: 'hsl(var(--background) / 0.38)', borderColor: 'hsl(var(--border) / 0.48)' }}>
+          Claim rewards to build your credit history.
+        </div>
+      ) : rows.map((item) => (
+        <div key={item.id} className="flex items-center gap-3 rounded-2xl border px-3 py-2.5" style={{ background: 'hsl(var(--background) / 0.38)', borderColor: 'hsl(var(--border) / 0.48)' }}>
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl" style={{ background: 'hsl(var(--gain) / 0.13)' }}>
+            <Coins className="h-4 w-4 text-gain" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-xs font-black text-foreground">{item.source === 'daily_login_reward' ? 'Daily reward claimed' : item.source.replace(/_/g, ' ')}</span>
+            <span className="block text-[10px] font-semibold text-muted-foreground">{formatLedgerDate(item.created_at)}</span>
+          </span>
+          <span className="flex items-center gap-1 font-black text-gain"><Zap className="h-3.5 w-3.5" />+{item.amount}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function CreditsHeaderTotal({ totalCredits, loading, planLabel }: { totalCredits: number; loading: boolean; planLabel: string }) {
+  return (
+    <div
+      className="relative overflow-hidden rounded-[28px] border p-5"
+      style={{
+        background: 'linear-gradient(145deg, hsl(var(--primary) / 0.18), hsl(var(--gain) / 0.13), hsl(190 90% 72% / 0.18), hsl(var(--card) / 0.78))',
+        borderColor: 'hsl(var(--primary) / 0.24)',
+        boxShadow: '0 20px 54px hsl(var(--foreground) / 0.16), inset 0 1px 0 hsl(var(--background) / 0.55)',
+      }}
+    >
+      <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full blur-3xl" style={{ background: 'hsl(190 90% 70% / 0.36)' }} />
+      <div className="relative z-10 flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-primary" style={{ background: 'hsl(var(--card) / 0.58)', borderColor: 'hsl(var(--primary) / 0.22)' }}>
+            <Sparkles className="h-3 w-3" />
+            {planLabel}
+          </div>
+          <div className="flex items-end gap-2">
+            <span className="text-6xl font-black leading-none tracking-normal text-foreground">
+              {loading ? '—' : <AnimatedNumber value={totalCredits} duration={650} format={(v) => String(Math.round(v))} />}
+            </span>
+            <Zap className="mb-2 h-8 w-8 text-primary" />
+          </div>
+          <p className="mt-2 text-sm font-black text-muted-foreground">Total Credits</p>
+        </div>
+        <span className="grid h-16 w-16 shrink-0 place-items-center rounded-[22px]" style={{ background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 84% 62%))', boxShadow: '0 0 30px hsl(var(--primary) / 0.32)' }}>
+          <Coins className="h-8 w-8 text-primary-foreground" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function RewardCountdownPill({ countdown, canClaimDaily }: { countdown: string; canClaimDaily: boolean }) {
+  return (
+    <div className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--primary) / 0.22)' }}>
+      {canClaimDaily ? <Zap className="h-3 w-3 text-primary" /> : <Timer className="h-3 w-3 text-primary" />}
+      {canClaimDaily ? 'Ready now' : `Next reward in: ${countdown}`}
+    </div>
+  );
+}
