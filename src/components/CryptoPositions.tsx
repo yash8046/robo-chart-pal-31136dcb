@@ -3,6 +3,8 @@ import { ArrowUpRight, ArrowDownRight, FlaskConical } from 'lucide-react';
 import { formatINR } from '@/lib/exchangeRate';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 
 function formatCompact(val: number) {
   const abs = Math.abs(val);
@@ -14,7 +16,8 @@ function formatCompact(val: number) {
 }
 
 export default function CryptoPositions() {
-  const { positions, closePosition } = useCryptoStore();
+  const { positions } = useCryptoStore();
+  const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell'; pair: string; priceUsd: number; cryptoName: string; baseAsset: string }>({ open: false, side: 'buy', pair: '', priceUsd: 0, cryptoName: '', baseAsset: '' });
   const navigate = useNavigate();
 
   return (
