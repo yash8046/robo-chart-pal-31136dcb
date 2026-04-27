@@ -194,7 +194,7 @@ function pickGradient(seed: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
-function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'tata' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'hdfc' | 'apple' | null {
+function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'tata' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | null {
   const sym = cleanSymbol(symbol);
   if (sym === 'AXISBANK') return 'axis';
   if (sym === 'RELIANCE' || sym === 'RIL') return 'reliance';
@@ -207,7 +207,6 @@ function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'tata' | 'sbi' | 
   if (sym === 'INFY' || sym === 'INFOSYS') return 'infy';
   if (sym === 'ICICIBANK' || sym === 'ICICI') return 'icici';
   if (sym === 'SENSEX' || sym === 'BSESN') return 'sensex';
-  if (sym === 'HDFCBANK' || sym === 'HDFC') return 'hdfc';
   if (sym === 'AAPL' || sym === 'APPLE') return 'apple';
   return null;
 }
@@ -313,17 +312,6 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
         <rect width="64" height="64" rx="14" fill="#0F172A" />
         <path d="M14 44 25 33l8 6 17-20" fill="none" stroke="#22C55E" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
         <path d="M14 50h36" stroke="#38BDF8" strokeWidth="4" strokeLinecap="round" opacity=".9" />
-      </svg>
-    );
-  }
-
-  if (kind === 'hdfc') {
-    return (
-      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-        <rect width="64" height="64" rx="14" fill="#F8FAFC" />
-        <rect x="15" y="15" width="34" height="34" fill="#004C97" />
-        <rect x="23" y="23" width="18" height="18" fill="#ED1C24" />
-        <path d="M15 29h34v6H15zM29 15h6v34h-6z" fill="#fff" />
       </svg>
     );
   }
