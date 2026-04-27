@@ -4,6 +4,7 @@ import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2 } from
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import StockLogo from '@/components/StockLogo';
+import { displayStockSymbol } from '@/lib/displaySymbols';
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -85,7 +86,7 @@ export default function Positions() {
                   <div className="flex min-w-0 items-center gap-2.5">
                     <StockLogo symbol={holding.symbol} name={holding.symbol} size="sm" />
                     <div className="min-w-0">
-                      <p className="font-mono text-[14px] font-bold text-foreground/90 truncate">{holding.symbol}</p>
+                      <p className="font-mono text-[14px] font-bold text-foreground/90 truncate">{displayStockSymbol(holding.symbol)}</p>
                       <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">
                         {holding.total_qty.toLocaleString('en-IN', { maximumFractionDigits: 4 })} units
                       </p>
@@ -133,7 +134,7 @@ export default function Positions() {
                   <div className="flex min-w-0 items-center gap-2.5">
                     <StockLogo symbol={pos.symbol} name={pos.symbol} size="sm" />
                     <div className="min-w-0">
-                      <p className="font-mono text-[14px] font-bold text-foreground/90 truncate">{pos.symbol}</p>
+                      <p className="font-mono text-[14px] font-bold text-foreground/90 truncate">{displayStockSymbol(pos.symbol)}</p>
                       <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">
                         {pos.quantity} shares
                       </p>
