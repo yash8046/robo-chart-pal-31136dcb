@@ -180,6 +180,14 @@ export default function Positions() {
           })}
         </div>
       )}
+      <TradeBottomSheet
+        open={tradeSheet.open}
+        onClose={() => setTradeSheet((prev) => ({ ...prev, open: false }))}
+        side={tradeSheet.side}
+        symbol={tradeSheet.symbol}
+        price={tradeSheet.price}
+        stockName={displayStockSymbol(tradeSheet.symbol)}
+      />
     </div>
   );
 }
