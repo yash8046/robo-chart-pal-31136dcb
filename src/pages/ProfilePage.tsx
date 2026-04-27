@@ -127,8 +127,8 @@ export default function ProfilePage() {
 
         {/* ─── Profile Card ─── */}
         <div className="mx-4 mb-3 rounded-2xl p-4" style={{
-          background: 'linear-gradient(135deg, rgba(20,30,48,0.9) 0%, rgba(10,15,25,0.95) 100%)',
-          border: '1px solid rgba(255,255,255,0.06)',
+          background: 'linear-gradient(135deg, hsl(var(--card) / 0.96) 0%, hsl(var(--secondary) / 0.72) 100%)',
+          border: '1px solid hsl(var(--border) / 0.5)',
         }}>
           <div className="flex items-center gap-3 mb-3">
             <button onClick={() => setShowAvatarPicker(true)} className="relative shrink-0 group">
@@ -191,8 +191,8 @@ export default function ProfilePage() {
 
         {/* ─── Overall Achievement Progress ─── */}
         <div className="mx-4 mt-4 mb-3 rounded-2xl p-4" style={{
-          background: 'linear-gradient(135deg, rgba(20,30,48,0.9) 0%, rgba(10,15,25,0.95) 100%)',
-          border: '1px solid rgba(255,255,255,0.06)',
+          background: 'linear-gradient(135deg, hsl(var(--card) / 0.96) 0%, hsl(var(--secondary) / 0.72) 100%)',
+          border: '1px solid hsl(var(--border) / 0.5)',
         }}>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
@@ -220,8 +220,8 @@ export default function ProfilePage() {
             const catPercent = total > 0 ? Math.round((unlocked / total) * 100) : 0;
             return (
               <div key={cat} className="rounded-xl overflow-hidden" style={{
-                background: 'rgba(255,255,255,0.02)',
-                border: '1px solid rgba(255,255,255,0.05)',
+                background: 'hsl(var(--card) / 0.72)',
+                border: '1px solid hsl(var(--border) / 0.45)',
               }}>
                 {/* Category Header */}
                 <button
