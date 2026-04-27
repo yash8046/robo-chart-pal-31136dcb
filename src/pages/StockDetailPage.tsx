@@ -429,11 +429,16 @@ export default function StockDetailPage() {
     setFetchError(null);
 
     try {
-      const normalizedSymbol = decodeURIComponent(symbol).trim();
+      const decodedRouteSymbol = decodeURIComponent(symbol).trim();
+      const normalizedSymbol = decodedRouteSymbol
+        .replace(/^M_MFIN(?=\.|$)/i, 'M&MFIN')
+        .replace(/^M_M(?=\.|$)/i, 'M&M');
       const candidateSymbols = Array.from(new Set([
         normalizedSymbol,
+        decodedRouteSymbol,
         normalizedSymbol.replace(/-/g, '.'),
         normalizedSymbol.replace(/\./g, '-'),
+        normalizedSymbol.replace(/&/g, '_'),
       ].filter(Boolean)));
 
       const [stockRowRes, rate] = await Promise.all([
