@@ -20,7 +20,11 @@ const INDEX_PLACEHOLDERS: MarketTickerItem[] = [
   { name: 'BANK NIFTY', symbol: '^NSEBANK', price: 51200.45, changePercent: 0.45, open: 50982.1, high: 51360.75, low: 50844.25, previousClose: 50971.05 },
 ];
 
-const POLL_INTERVAL_MS = 15_000;
+const INDEX_CACHE_TTL_MS = 60_000;
+const POLL_INTERVAL_MS = 60_000;
+
+let cachedIndices: { items: MarketTickerItem[]; updatedAt: number } | null = null;
+let indicesRequest: Promise<MarketTickerItem[]> | null = null;
 
 const parseMarketNumber = (value: number | string | undefined) => {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
@@ -134,17 +138,22 @@ export function MarketTicker({
 
 export default function MarketIndices() {
   const navigate = useNavigate();
-  const [indices, setIndices] = useState<MarketTickerItem[]>(INDEX_PLACEHOLDERS);
-  const [loading, setLoading] = useState(true);
-  const [lastUpdated, setLastUpdated] = useState(0);
+  const [indices, setIndices] = useState<MarketTickerItem[]>(cachedIndices?.items || INDEX_PLACEHOLDERS);
+  const [loading, setLoading] = useState(!cachedIndices);
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadIndices() {
-      const results = await Promise.allSettled(
+      if (cachedIndices && Date.now() - cachedIndices.updatedAt < INDEX_CACHE_TTL_MS) {
+        setIndices(cachedIndices.items);
+        setLoading(false);
+        return;
+      }
+
+      indicesRequest ||= Promise.allSettled(
         INDEX_PLACEHOLDERS.map(async (item) => {
-          const snapshot = await fetchYahooFinanceData(item.symbol, 'SD_1D', false, 'IN', true, true);
+          const snapshot = await fetchYahooFinanceData(item.symbol, 'SD_1D', false, 'IN', false, true);
           const candles = snapshot.candles || [];
           const latest = candles[candles.length - 1];
           const highs = candles.map((c) => c.high);
@@ -164,12 +173,18 @@ export default function MarketIndices() {
             volume: volumes.length ? volumes[volumes.length - 1] : item.volume,
           };
         }),
-      );
+      ).then((results) => {
+        const baseItems = cachedIndices?.items || INDEX_PLACEHOLDERS;
+        return results.map((result, index) => result.status === 'fulfilled' ? result.value : baseItems[index]);
+      }).finally(() => {
+        indicesRequest = null;
+      });
+
+      const nextItems = await indicesRequest;
 
       if (cancelled) return;
-      const hasSuccess = results.some((result) => result.status === 'fulfilled');
-      setIndices((current) => results.map((result, index) => result.status === 'fulfilled' ? result.value : current[index]));
-      if (hasSuccess) setLastUpdated(Date.now());
+      cachedIndices = { items: nextItems, updatedAt: Date.now() };
+      setIndices(nextItems);
       setLoading(false);
     }
 
