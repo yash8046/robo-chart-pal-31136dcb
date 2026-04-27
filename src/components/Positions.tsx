@@ -105,9 +105,15 @@ export default function Positions() {
                     <p className="font-mono text-[11px] text-foreground/70 font-medium">{formatINR(holding.avg_price)}</p>
                   </div>
                   <div>
-                    <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Updated</p>
-                    <p className="font-mono text-[11px] text-muted-foreground/60 font-medium">{new Date(holding.updated_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}</p>
+                    <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">P&L</p>
+                    <p className={`font-mono text-[11px] font-medium ${holding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                      {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)} · {holding.pnlPct >= 0 ? '+' : ''}{holding.pnlPct.toFixed(2)}%
+                    </p>
                   </div>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setTradeSheet({ open: true, side: 'buy', symbol: holding.symbol, price: holding.currentPrice }); }} className="min-h-11 rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">Buy more</button>
+                  <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setTradeSheet({ open: true, side: 'sell', symbol: holding.symbol, price: holding.currentPrice }); }} className="min-h-11 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>
                 </div>
               </div>
             ))}
@@ -152,10 +158,6 @@ export default function Positions() {
                         {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%
                       </p>
                     </div>
-                    <button onClick={(event) => { event.stopPropagation(); closePosition(pos.id); }}
-                      className="px-2.5 py-1.5 rounded-lg bg-loss/10 hover:bg-loss/20 active:scale-90 transition-all duration-150 text-[10px] font-bold text-loss/80">
-                      Sell
-                    </button>
                   </div>
                 </div>
                 {/* Bottom: Entry / Current */}
@@ -168,6 +170,10 @@ export default function Positions() {
                     <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Current</p>
                     <p className="font-mono text-[11px] text-foreground/70 font-medium">{formatINR(pos.currentPrice)}</p>
                   </div>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setTradeSheet({ open: true, side: 'buy', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">Buy more</button>
+                  <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setTradeSheet({ open: true, side: 'sell', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>
                 </div>
               </div>
             );
