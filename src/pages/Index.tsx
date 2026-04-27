@@ -28,14 +28,7 @@ import AchievementIcon from '@/components/AchievementIcon';
 import DesktopLayout from '@/components/DesktopLayout';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { supabase } from '@/integrations/supabase/client';
-
-const INDEX_DISPLAY_NAMES: Record<string, string> = {
-  '^NSEI': 'NIFTY 50',
-  '^BSESN': 'SENSEX',
-  '^NSEBANK': 'BANK NIFTY',
-};
-
-const displayStockSymbol = (symbol: string) => INDEX_DISPLAY_NAMES[symbol] || symbol;
+import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
 
 interface MasterStock {
@@ -517,7 +510,7 @@ function ExploreTab() {
               >
                 <StockLogo symbol={item.symbol} name={item.name} size="md" />
                 <div className="flex-1 min-w-0 text-left">
-                  <p className="text-sm font-semibold text-foreground truncate">{item.symbol}</p>
+                  <p className="text-sm font-semibold text-foreground truncate">{displayStockSymbol(item.symbol)}</p>
                   <p className="text-[10px] text-muted-foreground/40 truncate">{item.name}</p>
                 </div>
                 <div className="text-right flex-shrink-0">
