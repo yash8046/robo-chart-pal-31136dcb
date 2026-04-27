@@ -129,7 +129,7 @@ function StatusBarGuard() {
 
 const App = () => {
   useEffect(() => {
-    document.title = "AlgoInsight v2.0 — AI Market Analysis";
+    document.title = "AlgoInsight v3.0 — AI Market Analysis";
     setupDeepLinkListener();
     initNativeGoogleAuth();
 
