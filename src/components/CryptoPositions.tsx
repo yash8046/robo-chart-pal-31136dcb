@@ -3,6 +3,8 @@ import { ArrowUpRight, ArrowDownRight, FlaskConical } from 'lucide-react';
 import { formatINR } from '@/lib/exchangeRate';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 
 function formatCompact(val: number) {
   const abs = Math.abs(val);
@@ -14,7 +16,8 @@ function formatCompact(val: number) {
 }
 
 export default function CryptoPositions() {
-  const { positions, closePosition } = useCryptoStore();
+  const { positions } = useCryptoStore();
+  const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell'; pair: string; priceUsd: number; cryptoName: string; baseAsset: string }>({ open: false, side: 'buy', pair: '', priceUsd: 0, cryptoName: '', baseAsset: '' });
   const navigate = useNavigate();
 
   return (
@@ -66,10 +69,6 @@ export default function CryptoPositions() {
                           {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%
                         </p>
                       </div>
-                      <button onClick={(event) => { event.stopPropagation(); closePosition(pos.id); }}
-                        className="px-2.5 py-1.5 rounded-lg bg-loss/10 hover:bg-loss/20 active:scale-90 transition-all duration-150 text-[10px] font-bold text-loss/80">
-                        Sell
-                      </button>
                     </div>
                   </div>
                   <div className="flex items-center gap-4 mt-2.5 pt-2.5 border-t border-border/15">
@@ -82,12 +81,25 @@ export default function CryptoPositions() {
                       <p className="font-mono text-[11px] text-foreground/70 font-medium">{formatINR(pos.currentPrice)}</p>
                     </div>
                   </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setTradeSheet({ open: true, side: 'buy', pair: pos.pair, priceUsd: pos.currentPrice, cryptoName: pair?.label || pos.pair, baseAsset: pos.pair.replace('USDT', '') }); }} className="min-h-11 rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">Buy more</button>
+                    <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setTradeSheet({ open: true, side: 'sell', pair: pos.pair, priceUsd: pos.currentPrice, cryptoName: pair?.label || pos.pair, baseAsset: pos.pair.replace('USDT', '') }); }} className="min-h-11 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>
+                  </div>
                 </div>
               );
             })}
           </div>
         )}
       </div>
+      <CryptoTradeBottomSheet
+        open={tradeSheet.open}
+        onClose={() => setTradeSheet((prev) => ({ ...prev, open: false }))}
+        side={tradeSheet.side}
+        pair={tradeSheet.pair}
+        priceUsd={tradeSheet.priceUsd}
+        cryptoName={tradeSheet.cryptoName}
+        baseAsset={tradeSheet.baseAsset}
+      />
 
     </div>
   );
