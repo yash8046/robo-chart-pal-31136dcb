@@ -1899,9 +1899,8 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
   const isActive = drawingMode !== 'none';
   const selectedDrawing = selectedDrawingId ? drawings.find(d => d.id === selectedDrawingId) : null;
 
-  // Canvas is ONLY interactive when a drawing tool is active
-  // In selection mode (none), canvas is transparent — events go to chart for zoom/pan
-  const canvasInteractive = isActive;
+  // Keep canvas interactive when drawings exist so selected lines can open styling controls.
+  const canvasInteractive = isActive || drawings.length > 0 || selectedDrawingId !== null;
 
   return (
     <>
@@ -1915,14 +1914,14 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
         onPointerCancel={handlePointerUp}
         style={{
           pointerEvents: canvasInteractive ? 'auto' : 'none',
-          touchAction: canvasInteractive ? 'none' : 'auto',
+          touchAction: isActive ? 'none' : 'auto',
         }}
       />
       {selectedDrawingId && selectedDrawing && (
         <div
           ref={toolbarWrapperRef}
-          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50"
-          style={{ pointerEvents: 'auto' }}
+          className="absolute left-1/2 -translate-x-1/2 z-[160]"
+          style={{ pointerEvents: 'auto', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 4.25rem)' }}
           onPointerDown={(e) => e.stopPropagation()}
         >
           <DrawingToolbar

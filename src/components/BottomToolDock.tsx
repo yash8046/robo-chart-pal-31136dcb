@@ -188,7 +188,7 @@ export default function BottomToolDock({
       <button
         key={`${labelPrefix || 'pinned'}-${mode}`}
         onClick={() => setDrawingMode(active ? 'none' : mode)}
-        className="h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
+        className="h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
         style={{
           color: active ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.78)',
           background: active ? 'hsl(var(--primary) / 0.14)' : 'hsl(var(--foreground) / 0.04)',
@@ -197,7 +197,7 @@ export default function BottomToolDock({
         aria-label={meta.label}
         title={meta.label}
       >
-        <Icon className="w-[17px] h-[17px]" strokeWidth={active ? 2.4 : 2} />
+        <Icon className="w-4 h-4" strokeWidth={active ? 2.4 : 2} />
       </button>
     );
   };
@@ -212,6 +212,7 @@ export default function BottomToolDock({
         style={{
           bottom: railInline ? undefined : `calc(${effectiveBottomOffset}px + env(safe-area-inset-bottom, 0px) + 66px)`,
           paddingLeft: 'max(0.375rem, env(safe-area-inset-left, 0px))',
+          width: railInline ? (isLandscapeSmall ? 48 : 56) : undefined,
           background: 'hsl(var(--background) / 0.9)',
           borderColor: 'hsl(var(--border) / 0.28)',
           backdropFilter: 'blur(18px)',
@@ -222,7 +223,7 @@ export default function BottomToolDock({
       >
         <button
           onClick={() => setPinPickerOpen(true)}
-          className="h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
+          className="h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
           style={{
             color: pinnedTools.length > 0 ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.72)',
             background: pinnedTools.length > 0 ? 'hsl(var(--primary) / 0.12)' : 'hsl(var(--foreground) / 0.04)',
@@ -339,11 +340,11 @@ export default function BottomToolDock({
       <div
         data-bottom-dock
         data-compact="false"
-        className="fixed left-0 right-0 z-[140] flex flex-col border-t"
+        className="absolute left-0 right-0 z-[140] flex flex-col border-t"
         style={{
           // In landscape on phones the bottom nav is hidden via CSS, so flush the dock to the
           // viewport bottom (no phantom gap from a no-longer-present nav reservation).
-          bottom: isLandscapeSmall ? 0 : effectiveBottomOffset,
+          bottom: 0,
           minHeight: isLandscapeSmall ? 54 : 56,
           background: 'hsl(var(--background) / 0.98)',
           borderColor: 'hsl(var(--border) / 0.35)',
@@ -496,12 +497,12 @@ export default function BottomToolDock({
       )}
 
       {/* DRAW BOTTOM SHEET */}
-      <ToolBottomSheet
+        <ToolBottomSheet
         open={drawSheetOpen || pinPickerOpen}
         onClose={() => { setDrawSheetOpen(false); setPinPickerOpen(false); }}
         title="Drawing Tools"
-        bottomOffset={56 + effectiveBottomOffset}
-        heightPct={60}
+        bottomOffset={isLandscapeSmall ? 54 : 56}
+        heightPct={isLandscapeSmall ? 82 : 60}
       >
         <DrawingToolsSheet
           drawingMode={drawingMode}

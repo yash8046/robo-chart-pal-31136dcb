@@ -14,6 +14,7 @@ interface Props {
   indicators?: { rsi?: number; macd?: number };
   /** When true (drawing tool active), panel auto-minimizes */
   isDrawing?: boolean;
+  compact?: boolean;
 }
 
 /** Parse markdown-style bold and color-code sentiment words */
@@ -36,7 +37,7 @@ function RichText({ text }: { text: string }) {
   );
 }
 
-export default function ExplainChartButton({ symbol, mode, indicators, isDrawing = false }: Props) {
+export default function ExplainChartButton({ symbol, mode, indicators, isDrawing = false, compact = false }: Props) {
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -121,7 +122,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
       {/* Trigger Button */}
       <button
         onClick={() => gateWithAd(handleExplain)}
-        className="group relative flex items-center gap-1.5 px-3 h-9 rounded-xl overflow-hidden transition-all duration-300 active:scale-95 hover:scale-[1.03]"
+        className={`group relative flex items-center justify-center gap-1.5 h-9 rounded-xl overflow-hidden transition-all duration-300 active:scale-95 hover:scale-[1.03] ${compact ? 'w-9 px-0' : 'px-3'}`}
         style={{
           background: 'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(var(--primary) / 0.08) 50%, hsl(199 89% 60% / 0.14) 100%)',
           border: '1px solid hsl(var(--primary) / 0.35)',
@@ -135,7 +136,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
           style={{ background: 'linear-gradient(110deg, transparent 30%, hsl(0 0% 100% / 0.18) 50%, transparent 70%)' }}
         />
         <Sparkles className="relative w-3.5 h-3.5 text-primary drop-shadow-[0_0_6px_hsl(var(--primary)/0.8)]" />
-        <span className="relative text-[11px] font-bold tracking-tight bg-gradient-to-r from-primary via-foreground to-primary bg-clip-text text-transparent">
+        <span className={`relative text-[11px] font-bold tracking-tight bg-gradient-to-r from-primary via-foreground to-primary bg-clip-text text-transparent ${compact ? 'sr-only' : ''}`}>
           Explain
         </span>
       </button>
