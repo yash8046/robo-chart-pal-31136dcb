@@ -497,12 +497,12 @@ export default function BottomToolDock({
       )}
 
       {/* DRAW BOTTOM SHEET */}
-      <ToolBottomSheet
+        <ToolBottomSheet
         open={drawSheetOpen || pinPickerOpen}
         onClose={() => { setDrawSheetOpen(false); setPinPickerOpen(false); }}
         title="Drawing Tools"
-        bottomOffset={56 + effectiveBottomOffset}
-        heightPct={60}
+        bottomOffset={isLandscapeSmall ? 54 : 56}
+        heightPct={isLandscapeSmall ? 82 : 60}
       >
         <DrawingToolsSheet
           drawingMode={drawingMode}
