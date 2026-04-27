@@ -127,6 +127,64 @@ function getTopUpCredits(productId: string) {
   return TOPUP_CREDITS[canonical];
 }
 
+function structuredPaymentResult(overrides: Record<string, unknown>) {
+  const creditsAdded = Number(overrides.creditsAdded ?? overrides.credits_added ?? 0);
+  return {
+    success: false,
+    alreadyProcessed: false,
+    creditsAdded,
+    credits_added: creditsAdded,
+    ...overrides,
+  };
+}
+
+function getPublicVerificationError(err: unknown) {
+  const message = err instanceof Error ? err.message : String(err || "");
+  if (/SERVICE_DISABLED|PERMISSION_DENIED|Android Developer API|Google auth failed/i.test(message)) {
+    return "Payment verification is temporarily unavailable. Please retry shortly or contact support.";
+  }
+  if (/Unknown subscription product|Unknown top-up product|Invalid purchase payload/i.test(message)) {
+    return message;
+  }
+  return "Payment verification failed. Please retry.";
+}
+
+async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purchaseToken: string, userId: string) {
+  const { data, error } = await admin
+    .from("google_play_purchases")
+    .select("user_id,purchase_token,order_id,purchase_state")
+    .eq("purchase_token", purchaseToken)
+    .maybeSingle();
+
+  if (error) {
+    console.error("payment duplicate lookup failed", { purchaseToken, error: error.message });
+    return null;
+  }
+
+  if (!data) {
+    console.log("payment duplicate detection", { purchaseToken, duplicate: false });
+    return null;
+  }
+
+  console.log("payment duplicate detection", { purchaseToken, duplicate: true, state: data.purchase_state });
+  if (data.user_id !== userId) {
+    return structuredPaymentResult({ success: false, error: "Payment belongs to another user", retryable: false });
+  }
+
+  if (["credits_granted", "duplicate_verified"].includes(data.purchase_state)) {
+    return structuredPaymentResult({
+      success: true,
+      status: "already_processed",
+      alreadyProcessed: true,
+      duplicate: true,
+      payment_id: purchaseToken,
+      order_id: data.order_id ?? null,
+    });
+  }
+
+  return null;
+}
+
 async function resolveUserIdFromAuth(authHeader: string) {
   if (!authHeader.startsWith("Bearer ")) throw new Response(JSON.stringify({ error: "Unauthorized", success: false, credits_added: 0 }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
@@ -144,9 +202,12 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   source: "client_verify" | "webhook";
 }) {
   const startedAt = Date.now();
-  console.log("payment received", { source: input.source, userId: input.userId, productId: input.productId, productType: input.productType, orderId: input.orderId });
+  console.log("payment received", { source: input.source, userId: input.userId, productId: input.productId, productType: input.productType, purchaseToken: input.purchaseToken, orderId: input.orderId });
 
   const admin = createClient(supabaseUrl, serviceRoleKey);
+  const processed = await getProcessedPurchase(admin, input.purchaseToken, input.userId);
+  if (processed) return processed;
+
   const accessToken = await getGoogleAccessToken();
   let verified: any;
   let verifiedProductId = input.productId;
@@ -173,6 +234,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     verified = productVerification.verified;
     verifiedProductId = productVerification.verifiedProductId;
     canonicalProductId = productVerification.canonicalProductId;
+    console.log("payment verification result", { purchaseToken: input.purchaseToken, productId: input.productId, verifiedProductId, purchaseState: verified?.purchaseState, consumptionState: verified?.consumptionState, orderId: verified?.orderId });
     const rawPurchaseState = verified?.purchaseState;
     const normalizedState = typeof rawPurchaseState === "number"
       ? rawPurchaseState
@@ -181,11 +243,18 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
         : Number(rawPurchaseState ?? 1);
     if (normalizedState !== 0) {
       console.warn("payment verification rejected", { productId: input.productId, purchaseState: verified?.purchaseState });
-      return { success: false, credits_added: 0, error: "Top-up purchase is not completed", state: verified?.purchaseState };
+      return structuredPaymentResult({ success: false, error: "Top-up purchase is not completed", state: verified?.purchaseState, retryable: true });
+    }
+    const normalizedConsumptionState = typeof verified?.consumptionState === "number"
+      ? verified.consumptionState
+      : Number(verified?.consumptionState ?? 0);
+    if (normalizedConsumptionState !== 0) {
+      console.warn("payment verification rejected consumed token", { purchaseToken: input.purchaseToken, productId: input.productId, consumptionState: verified?.consumptionState });
+      return structuredPaymentResult({ success: false, error: "Purchase was already consumed before backend verification", alreadyProcessed: false, retryable: false });
     }
   }
 
-  console.log("payment verification success", { productId: input.productId, verifiedProductId, orderId: input.orderId ?? verified?.orderId });
+  console.log("payment verification success", { purchaseToken: input.purchaseToken, productId: input.productId, verifiedProductId, orderId: input.orderId ?? verified?.orderId });
 
   const plan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
   const credits = input.productType === "subs" ? plan!.monthly : getTopUpCredits(canonicalProductId);
@@ -214,11 +283,11 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   });
 
   if (error || data?.error) {
-    console.error("payment DB update failed", { error: error?.message ?? data?.error, productId: input.productId, orderId: input.orderId });
-    return { success: false, credits_added: 0, error: data?.error ?? error?.message ?? "Credit update failed", retryable: true };
+    console.error("payment DB insert/update failed", { purchaseToken: input.purchaseToken, error: error?.message ?? data?.error, productId: input.productId, orderId: input.orderId });
+    return structuredPaymentResult({ success: false, error: "Credit update failed. Please retry.", retryable: true });
   }
 
-  console.log("payment DB update success", { productId: input.productId, creditsAdded: data?.credits_added, duplicate: data?.duplicate, ms: Date.now() - startedAt });
+  console.log("payment DB insert/update success", { purchaseToken: input.purchaseToken, productId: input.productId, creditsAdded: data?.creditsAdded ?? data?.credits_added, alreadyProcessed: data?.alreadyProcessed ?? data?.duplicate, ms: Date.now() - startedAt });
   return data;
 }
 
