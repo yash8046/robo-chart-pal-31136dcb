@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import StockGridSection from '@/components/StockGridSection';
 import { usePersonalization } from '@/hooks/usePersonalization';
+import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 
 type RecommendationGridStock = {
@@ -11,6 +12,8 @@ type RecommendationGridStock = {
   change: number;
   currency: '₹';
 };
+
+const US_RECOMMENDATION_SYMBOLS = new Set(['AAPL', 'TSLA', 'NVDA']);
 
 export default function RecommendedForYou() {
   const navigate = useNavigate();
@@ -30,9 +33,11 @@ export default function RecommendedForYou() {
     setLiveStocks([]);
 
     Promise.allSettled(recommendations.map(async (stock) => {
-      const data = await fetchYahooFinanceData(stock.symbol, 'SD_1D', false, 'IN');
-      const price = Number(data.regularMarketPrice || stock.price || 0);
-      const previousClose = Number(data.previousClose || 0);
+      const isUsStock = US_RECOMMENDATION_SYMBOLS.has(stock.symbol.toUpperCase());
+      const data = await fetchYahooFinanceData(stock.symbol, 'SD_1D', false, isUsStock ? 'US' : 'IN');
+      const usdToInr = isUsStock || data.currency === 'USD' ? await getUsdToInrRate() : 1;
+      const price = Number(data.regularMarketPrice || stock.price || 0) * usdToInr;
+      const previousClose = Number(data.previousClose || 0) * usdToInr;
       const change = previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : stock.changePercent;
 
       return {
