@@ -207,15 +207,11 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   const fallbackGradient = pickGradient(sym + (name || ''));
   const fallbackInitials = getInitials(symbol, name);
 
-  // Prioritized sources: Storage-hosted image → Google → DuckDuckGo
+  // Prioritized sources: Storage-hosted image only. External favicon hosts are
+  // intentionally excluded because Android WebViews frequently block them.
   const sources = useMemo(() => {
-    const list: string[] = [...storageUrlsFor(sym)];
-    if (domain) {
-      list.push(`https://www.google.com/s2/favicons?domain=${domain}&sz=256`);
-      list.push(`https://icons.duckduckgo.com/ip3/${domain}.ico`);
-    }
-    return list;
-  }, [domain, sym]);
+    return [...storageUrlsFor(sym)];
+  }, [sym]);
 
   const cached = resolved[sym];
   const cachedIsFallback = cached === '__fallback__';
@@ -267,7 +263,6 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   if (stage < sources.length) {
     const src = sources[stage];
     const renderPx = sizeMap.px * 3; // 3x for retina sharpness
-    const isStorageStage = stage < STORAGE_STAGE_COUNT;
     const isLastStage = stage === sources.length - 1;
     // Anti-flicker: when we have a confirmed cached resolution, render the image
     // immediately without the skeleton fade — it has already been served at least once.
@@ -306,11 +301,6 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
             setLoaded(true);
             resolved[sym] = src;
             persist();
-            // If we succeeded with an external (non-Storage) source,
-            // seed it to Storage so future renders skip third parties.
-            if (!isStorageStage) {
-              setTimeout(() => seedToStorage(sym, src), 1500);
-            }
           }}
           onError={() => {
             if (!mounted.current) return;
