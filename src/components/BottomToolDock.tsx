@@ -108,7 +108,7 @@ export default function BottomToolDock({
       window.removeEventListener('resize', update);
     };
   }, []);
-  const bottomPinnedLayout = false;
+  const bottomPinnedLayout = railInline && (isLargeViewport || isLandscapeSmall);
   const effectiveBottomOffset = isFullscreen ? 0 : bottomOffset;
 
   // Keep the full dock visible in fullscreen so chart tools stay immediately accessible.
