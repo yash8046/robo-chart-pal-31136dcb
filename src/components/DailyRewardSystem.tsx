@@ -20,10 +20,16 @@ function formatLedgerDate(value: string) {
 }
 
 export function getRewardDayIndex(canClaimDaily: boolean, lastDailyClaim?: string | null) {
-  const calendarIndex = new Date().getDay();
-  if (canClaimDaily) return calendarIndex;
-  if (lastDailyClaim === istToday()) return calendarIndex;
-  return Math.max(0, Math.min(6, calendarIndex - 1));
+  return getRewardDayIndexFromStreak(canClaimDaily, lastDailyClaim, 0);
+}
+
+export function getRewardDayIndexFromStreak(canClaimDaily: boolean, lastDailyClaim?: string | null, streak = 0) {
+  const today = istToday();
+  const lastClaim = lastDailyClaim ?? '';
+  const yesterday = new Date(Date.now() + 5.5 * 60 * 60 * 1000 - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const validStreak = lastClaim === today || lastClaim === yesterday ? Math.max(0, streak) : 0;
+  if (canClaimDaily) return validStreak > 0 ? validStreak % 7 : 0;
+  return Math.max(0, Math.min(6, validStreak - 1));
 }
 
 export function RewardStreakCards({
@@ -118,7 +124,7 @@ export function DailyRewardPopup() {
   const [spark, setSpark] = useState(false);
 
   const today = useMemo(() => istToday(), []);
-  const currentDayIndex = getRewardDayIndex(canClaimDaily, subscription?.last_daily_claim);
+  const currentDayIndex = getRewardDayIndexFromStreak(canClaimDaily, subscription?.last_daily_claim, subscription?.daily_reward_streak ?? 0);
   const seenKey = user ? `daily_reward_popup_seen:${user.id}:${today}` : '';
 
   useEffect(() => {

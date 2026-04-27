@@ -958,6 +958,7 @@ export type Database = {
           daily_credits_reset_at: string
           daily_credits_used: number
           daily_insight_count: number
+          daily_reward_streak: number
           daily_us_insight_count: number
           id: string
           last_daily_claim: string | null
@@ -979,6 +980,7 @@ export type Database = {
           daily_credits_reset_at?: string
           daily_credits_used?: number
           daily_insight_count?: number
+          daily_reward_streak?: number
           daily_us_insight_count?: number
           id?: string
           last_daily_claim?: string | null
@@ -1000,6 +1002,7 @@ export type Database = {
           daily_credits_reset_at?: string
           daily_credits_used?: number
           daily_insight_count?: number
+          daily_reward_streak?: number
           daily_us_insight_count?: number
           id?: string
           last_daily_claim?: string | null
