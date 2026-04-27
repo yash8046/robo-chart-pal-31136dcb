@@ -1,9 +1,10 @@
-import { Bell, Check, Trash2, TrendingUp, GraduationCap, AlertTriangle, Wallet, Megaphone, Flame, Brain, Newspaper, ArrowUpRight, ArrowDownRight, Sparkles } from 'lucide-react';
+import { Bell, Check, Trash2, TrendingUp, GraduationCap, AlertTriangle, Wallet, Megaphone, Flame, Brain, Newspaper, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useNotifications, type NotificationRow } from '@/hooks/useNotifications';
 import { useNavigate } from 'react-router-dom';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 
 const CATEGORY_META: Record<string, { icon: any; color: string; label: string; glow: string }> = {
   market_insight: { icon: TrendingUp, color: 'text-primary', label: 'Market', glow: 'bg-primary/10 border-primary/20' },
@@ -17,15 +18,6 @@ const CATEGORY_META: Record<string, { icon: any; color: string; label: string; g
   insight: { icon: Brain, color: 'text-primary', label: 'Insight', glow: 'bg-primary/10 border-primary/25' },
   summary: { icon: Newspaper, color: 'text-info', label: 'Summary', glow: 'bg-info/10 border-info/25' },
 };
-
-const TABS = [
-  { id: 'all', label: 'All' },
-  { id: 'market', label: 'Market' },
-  { id: 'insights', label: 'Insights' },
-  { id: 'learn', label: 'Learn' },
-] as const;
-
-type TabId = typeof TABS[number]['id'];
 
 function timeAgo(iso: string) {
   const ms = Date.now() - new Date(iso).getTime();
@@ -41,14 +33,6 @@ function getNotificationType(n: NotificationRow) {
   return n.data?.type || n.category;
 }
 
-function getTab(n: NotificationRow): TabId {
-  const type = getNotificationType(n);
-  if (n.category === 'education') return 'learn';
-  if (type === 'insight' || n.data?.badge === 'Insight') return 'insights';
-  if (['market_insight', 'gainers', 'losers', 'trending', 'summary', 'price_alert'].includes(type)) return 'market';
-  return 'all';
-}
-
 function groupLabel(iso: string) {
   const d = new Date(iso);
   const now = new Date();
@@ -60,34 +44,22 @@ function groupLabel(iso: string) {
   return 'Earlier';
 }
 
-function Sparkline({ values = [], tone }: { values?: number[]; tone: 'gain' | 'loss' | 'info' }) {
-  const points = values.length >= 2 ? values : [2, 4, 3, 6, 5, 8];
-  const min = Math.min(...points);
-  const max = Math.max(...points);
-  const path = points.map((v, i) => {
-    const x = (i / Math.max(points.length - 1, 1)) * 54;
-    const y = 22 - ((v - min) / Math.max(max - min, 1)) * 18;
-    return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
-  }).join(' ');
-  const stroke = tone === 'gain' ? 'hsl(var(--gain))' : tone === 'loss' ? 'hsl(var(--loss))' : 'hsl(var(--primary))';
-  return <svg viewBox="0 0 54 24" className="h-6 w-14" aria-hidden="true"><path d={path} fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" /></svg>;
-}
-
 export default function NotificationCenter() {
   const { items, unread, markRead, markAllRead, remove } = useNotifications();
   const [open, setOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<TabId>('all');
   const [expanded, setExpanded] = useState(false);
   const navigate = useNavigate();
 
-  const filteredItems = useMemo(() => items.filter((n) => activeTab === 'all' || getTab(n) === activeTab), [items, activeTab]);
-  const visibleItems = expanded ? filteredItems : filteredItems.slice(0, 8);
+  useEffect(() => {
+    if (open) exitFullscreenStatusBar();
+  }, [open]);
+
+  const visibleItems = expanded ? items : items.slice(0, 8);
   const grouped = useMemo(() => visibleItems.reduce<Record<string, NotificationRow[]>>((acc, item) => {
     const label = groupLabel(item.created_at);
     acc[label] = [...(acc[label] || []), item];
     return acc;
   }, {}), [visibleItems]);
-  const marketSnapshot = items.find((n) => n.data?.snapshot)?.data?.snapshot;
 
   const onClick = (n: NotificationRow) => {
     if (!n.read) markRead(n.id);
