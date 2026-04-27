@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
+import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 
 export interface Position {
   id: string;
@@ -36,6 +37,19 @@ export interface WatchlistItem {
   yahooSymbol: string;
 }
 
+export interface LimitOrder {
+  id: string;
+  symbol: string;
+  yahooSymbol?: string;
+  stockName: string;
+  limitPrice: number;
+  quantity: number;
+  lockedAmount: number;
+  executedPrice?: number;
+  status: 'pending' | 'executed' | 'cancelled';
+  createdAt: number;
+}
+
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianYahooSymbol = (yahooSymbol?: string) =>
   !!yahooSymbol && (yahooSymbol.endsWith('.NS') || yahooSymbol.endsWith('.BO') || INDIAN_INDICES.includes(yahooSymbol));
@@ -57,9 +71,11 @@ const SIMULATION_INITIAL_BALANCE = 1000000;
 
 interface TradingState {
   balance: number;
+  lockedBalance: number;
   initialBalance: number;
   positions: Position[];
   trades: Trade[];
+  limitOrders: LimitOrder[];
   selectedSymbol: string;
   selectedTimeframe: string;
   watchlist: WatchlistItem[];
@@ -70,6 +86,9 @@ interface TradingState {
   setSelectedTimeframe: (tf: string) => void;
   setMarketRegion: (region: 'IN' | 'US') => void;
   executeTrade: (symbol: string, side: 'buy' | 'sell', price: number, quantity: number) => Promise<boolean>;
+  placeLimitBuyOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number) => Promise<boolean>;
+  cancelLimitOrder: (orderId: string) => Promise<boolean>;
+  checkLimitOrders: () => Promise<void>;
   closePosition: (positionId: string) => Promise<boolean>;
   updatePrice: (symbol: string, price: number, prevClose: number) => void;
   loadWatchlistFromDB: () => Promise<void>;
@@ -86,9 +105,11 @@ async function getUserId(): Promise<string | null> {
 
 export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   balance: SIMULATION_INITIAL_BALANCE,
+  lockedBalance: 0,
   initialBalance: SIMULATION_INITIAL_BALANCE,
   positions: [],
   trades: [],
+  limitOrders: [],
   selectedSymbol: 'NIFTY 50',
   selectedTimeframe: '1D',
   watchlist: [],
@@ -187,7 +208,11 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         .eq('user_id', userId)
         .single();
       if (balData) {
-        set({ balance: Number(balData.balance), initialBalance: Number(balData.initial_balance) });
+        set({
+          balance: Number(balData.balance),
+          lockedBalance: Number((balData as any).locked_balance || 0),
+          initialBalance: Number(balData.initial_balance),
+        });
       }
 
       const { data: posData } = await supabase
@@ -238,6 +263,28 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             total: Number(t.total),
             timestamp: new Date(t.created_at).getTime(),
             pnl: t.pnl === null ? undefined : Number(t.pnl),
+          })),
+        });
+      }
+
+      const { data: orderData } = await supabase
+        .from('limit_orders' as any)
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+      if (orderData) {
+        set({
+          limitOrders: (orderData as any[]).map((o: any) => ({
+            id: o.id,
+            symbol: o.symbol,
+            yahooSymbol: o.yahoo_symbol || undefined,
+            stockName: o.stock_name,
+            limitPrice: Number(o.limit_price),
+            quantity: Number(o.quantity),
+            lockedAmount: Number(o.locked_amount),
+            executedPrice: o.executed_price == null ? undefined : Number(o.executed_price),
+            status: o.status,
+            createdAt: new Date(o.created_at).getTime(),
           })),
         });
       }
@@ -357,6 +404,70 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     }
   },
 
+  placeLimitBuyOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity) => {
+    const userId = await getUserId();
+    if (!userId) return false;
+
+    const { data, error } = await (supabase as any).rpc('place_limit_buy_order', {
+      _user_id: userId,
+      _symbol: symbol,
+      _yahoo_symbol: yahooSymbol || '',
+      _stock_name: stockName || symbol,
+      _limit_price: limitPrice,
+      _quantity: quantity,
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
+
+    await get().loadFromDB();
+    window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
+    await get().checkLimitOrders();
+    return true;
+  },
+
+  cancelLimitOrder: async (orderId) => {
+    const userId = await getUserId();
+    if (!userId) return false;
+
+    const { data, error } = await (supabase as any).rpc('cancel_limit_order', {
+      _user_id: userId,
+      _order_id: orderId,
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
+
+    await get().loadFromDB();
+    window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
+    return true;
+  },
+
+  checkLimitOrders: async () => {
+    const userId = await getUserId();
+    if (!userId) return;
+    const pending = get().limitOrders.filter((order) => order.status === 'pending');
+    if (pending.length === 0) return;
+
+    const results = await Promise.allSettled(pending.map(async (order) => {
+      const fetchSymbol = order.yahooSymbol || order.symbol;
+      const data = await fetchYahooFinanceData(fetchSymbol, 'SD_1D', false, undefined, true, !!order.yahooSymbol);
+      const currentPrice = Number(data.regularMarketPrice || 0);
+      if (currentPrice <= 0 || currentPrice > order.limitPrice) return false;
+
+      const { data: result, error } = await (supabase as any).rpc('execute_limit_buy_order', {
+        _user_id: userId,
+        _order_id: order.id,
+        _current_price: currentPrice,
+      });
+      if (error) throw error;
+      return result?.result === 'success';
+    }));
+
+    if (results.some((result) => result.status === 'fulfilled' && result.value)) {
+      await get().loadFromDB();
+      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
+    }
+  },
+
   closePosition: async (positionId) => {
     const userId = await getUserId();
     if (!userId) return false;
@@ -408,6 +519,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     return {
       ...state,
       initialBalance: SIMULATION_INITIAL_BALANCE,
+      lockedBalance: Number(state.lockedBalance || 0),
+      limitOrders: Array.isArray(state.limitOrders) ? state.limitOrders : [],
       balance: Number.isFinite(adjustedBalance)
         ? Math.min(adjustedBalance, SIMULATION_INITIAL_BALANCE)
         : state.balance,
@@ -415,9 +528,11 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   },
   partialize: (state) => ({
     balance: state.balance,
+    lockedBalance: state.lockedBalance,
     initialBalance: state.initialBalance,
     positions: state.positions,
     trades: state.trades,
+    limitOrders: state.limitOrders,
     selectedSymbol: state.selectedSymbol,
     selectedTimeframe: state.selectedTimeframe,
     watchlist: state.watchlist,
@@ -429,8 +544,12 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 if (typeof window !== 'undefined') {
   window.addEventListener('portfolio-balance-updated', ((event: CustomEvent<{ balance: number }>) => {
     const balance = event.detail?.balance;
-    if (typeof balance === 'number') {
-      useTradingStore.setState({ balance });
+    const lockedBalance = (event.detail as any)?.lockedBalance;
+    if (typeof balance === 'number' || typeof lockedBalance === 'number') {
+      useTradingStore.setState({
+        ...(typeof balance === 'number' ? { balance } : {}),
+        ...(typeof lockedBalance === 'number' ? { lockedBalance } : {}),
+      });
     }
   }) as EventListener);
 }

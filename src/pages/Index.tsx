@@ -11,6 +11,7 @@ import ExploreStocks from '@/components/ExploreStocks';
 import PullToRefresh from '@/components/PullToRefresh';
 import Watchlist from '@/components/Watchlist';
 import Positions from '@/components/Positions';
+import OpenOrders from '@/components/OpenOrders';
 import TradeHistory from '@/components/TradeHistory';
 import TradePanel from '@/components/TradePanel';
 import PortfolioSummary from '@/components/PortfolioSummary';
@@ -88,7 +89,7 @@ function useIsCompactDesktop() {
 const Index = () => {
   useAndroidStatusBar();
   const navigate = useNavigate();
-  const { loadFromDB, positions, trades, loadUserWatchlist, watchlist, marketRegion } = useTradingStore();
+  const { loadFromDB, checkLimitOrders, positions, trades, loadUserWatchlist, watchlist, marketRegion } = useTradingStore();
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
   const isCompactDesktop = useIsCompactDesktop();
@@ -114,6 +115,16 @@ const Index = () => {
       };
     }
   }, []);
+
+  useEffect(() => {
+    const run = async () => {
+      await loadFromDB();
+      await checkLimitOrders();
+    };
+    run();
+    const interval = window.setInterval(run, 60_000);
+    return () => window.clearInterval(interval);
+  }, [loadFromDB, checkLimitOrders]);
 
   // Lazy-load full master stock list (NSE + US, 751 rows) on first focus so US
   // tickers like AAPL/TSLA are searchable even when not in the user's watchlist.
@@ -275,6 +286,7 @@ const Index = () => {
               {activeTab === 'holdings' && (
                 <div className="space-y-6">
                   <PortfolioSummary />
+                  <OpenOrders />
                   <Positions />
                 </div>
               )}
@@ -305,6 +317,7 @@ const Index = () => {
           <div className="flex-1 flex flex-col gap-3">
             <PortfolioSummary />
             <TradePanel />
+            <OpenOrders />
             <Positions />
           </div>
         </div>
@@ -453,6 +466,7 @@ const Index = () => {
           {activeTab === 'holdings' && (
             <div className="space-y-5">
               <PortfolioSummary />
+              <OpenOrders />
               <Positions />
               <TradeHistory />
             </div>

@@ -14,9 +14,10 @@ const isIndianSymbol = (yahooSymbol?: string) => {
 };
 
 export default function TradePanel() {
-  const { selectedSymbol, watchlist, executeTrade, balance, positions, loadUserWatchlist, currentChartPrice, marketRegion } = useTradingStore();
+  const { selectedSymbol, watchlist, executeTrade, placeLimitBuyOrder, balance, lockedBalance, positions, loadUserWatchlist, currentChartPrice, marketRegion } = useTradingStore();
   const [quantity, setQuantity] = useState('1');
   const [orderType, setOrderType] = useState<'market' | 'limit'>('market');
+  const [limitPrice, setLimitPrice] = useState('');
   const [addingToWatchlist, setAddingToWatchlist] = useState(false);
   const [usdToInr, setUsdToInr] = useState(85.5);
 
@@ -31,8 +32,10 @@ export default function TradePanel() {
   const rawPrice = currentAsset?.price || currentChartPrice || 0;
   const isUS = marketRegion === 'US' || (currentAsset && !isIndianSymbol(currentAsset.yahooSymbol));
   const price = isUS ? rawPrice * usdToInr : rawPrice;
-  const total = price * Number(quantity);
-  const canBuy = total <= balance && Number(quantity) > 0 && price > 0;
+  const limitPriceValue = Number(limitPrice);
+  const orderPrice = orderType === 'limit' ? limitPriceValue : price;
+  const total = orderPrice * Number(quantity);
+  const canBuy = total <= balance && Number(quantity) > 0 && orderPrice > 0;
 
   const currentPosition = positions.find(p => p.symbol === selectedSymbol);
   const heldQty = currentPosition?.quantity || 0;
@@ -40,6 +43,26 @@ export default function TradePanel() {
 
   const handleTrade = async (side: 'buy' | 'sell') => {
     if (Number(quantity) <= 0 || price <= 0) return;
+    if (orderType === 'limit' && side === 'sell') {
+      toast.error('Limit orders currently support LONG only');
+      return;
+    }
+    if (orderType === 'limit') {
+      if (!canBuy) {
+        toast.error(total > balance ? 'Insufficient available balance' : 'Enter a valid limit price');
+        return;
+      }
+      try {
+        const placed = await placeLimitBuyOrder(selectedSymbol, currentAsset?.yahooSymbol, currentAsset?.name || selectedSymbol, limitPriceValue, Number(quantity));
+        if (!placed) return;
+        setQuantity('1');
+        setLimitPrice('');
+        toast.success('Limit order placed. Funds locked until execution or cancellation.');
+      } catch (err: any) {
+        toast.error(err?.message || 'Limit order failed');
+      }
+      return;
+    }
     if (side === 'sell' && !canSell) {
       toast.error(heldQty === 0 ? `No ${displayStockSymbol(selectedSymbol)} shares to close` : `Max close quantity: ${heldQty}`);
       return;
@@ -130,6 +153,21 @@ export default function TradePanel() {
           )}
         </div>
 
+        {orderType === 'limit' && (
+          <div>
+            <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Limit Price</label>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={limitPrice}
+              onChange={e => setLimitPrice(e.target.value)}
+              placeholder="Buy only at or below"
+              className="w-full bg-card/30 rounded-xl px-3 py-2 font-mono text-sm text-foreground border-0 focus:outline-none focus:ring-1 focus:ring-primary/20 mt-0.5 transition-all"
+            />
+          </div>
+        )}
+
         {/* Quantity */}
         <div>
           <div className="flex items-center justify-between">
@@ -148,13 +186,19 @@ export default function TradePanel() {
         {/* Totals */}
         <div className="space-y-1 py-2">
           <div className="flex justify-between text-[10px]">
-            <span className="text-muted-foreground/40">Order Value</span>
+            <span className="text-muted-foreground/40">{orderType === 'limit' ? 'Locked Amount' : 'Order Value'}</span>
             <span className="font-mono font-bold text-foreground/80">₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
           </div>
           <div className="flex justify-between text-[10px]">
             <span className="text-muted-foreground/40">Cash Available</span>
             <span className="font-mono text-muted-foreground/50">₹{balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
           </div>
+          {lockedBalance > 0 && (
+            <div className="flex justify-between text-[10px]">
+              <span className="text-muted-foreground/40">Locked</span>
+              <span className="font-mono text-warning/70">₹{lockedBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+            </div>
+          )}
         </div>
 
         {/* Buy / Sell */}
@@ -162,9 +206,9 @@ export default function TradePanel() {
           <button onClick={() => handleTrade('buy')} disabled={!canBuy}
             className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gain text-primary-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
             <TrendingUp className="w-3.5 h-3.5" />
-            LONG
+            {orderType === 'limit' ? 'PLACE LIMIT' : 'LONG'}
           </button>
-          <button onClick={() => handleTrade('sell')} disabled={!canSell}
+          <button onClick={() => handleTrade('sell')} disabled={orderType === 'limit' || !canSell}
             className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-loss text-destructive-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
             <TrendingDown className="w-3.5 h-3.5" />
             SHORT
