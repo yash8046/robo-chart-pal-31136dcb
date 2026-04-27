@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { setBackendAdFreeCached } from '@/lib/billingService';
 
 export type PlanType = 'starter' | 'starter_plus' | 'trader' | 'pro';
 
@@ -167,13 +168,17 @@ export function useSubscription() {
         } else {
           setSubscription(data as unknown as Subscription);
         }
+        setBackendAdFreeCached(data.plan === 'pro', user.id);
       } else if (!data) {
         const { data: created } = await supabase
           .from('user_subscriptions')
           .insert({ user_id: user.id, plan: 'starter', daily_credits: 0, bonus_credits: 10 })
           .select()
           .single();
-        if (created) setSubscription(created as unknown as Subscription);
+        if (created) {
+          setSubscription(created as unknown as Subscription);
+          setBackendAdFreeCached(created.plan === 'pro', user.id);
+        }
       }
     } catch {
       // silent
