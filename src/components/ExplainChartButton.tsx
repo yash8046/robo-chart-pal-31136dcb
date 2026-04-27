@@ -245,14 +245,14 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
                 </div>
                 <button
                   onClick={() => setMinimized(true)}
-                  className="w-7 h-7 rounded-lg flex items-center justify-center text-foreground/30 hover:text-foreground hover:bg-white/5 active:scale-90 transition-all"
+                  className="w-7 h-7 rounded-lg flex items-center justify-center text-foreground/30 hover:text-foreground hover:bg-accent/60 active:scale-90 transition-all"
                   aria-label="Minimize"
                 >
                   <ChevronDown className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={() => setOpen(false)}
-                  className="w-7 h-7 rounded-lg flex items-center justify-center text-foreground/30 hover:text-foreground hover:bg-white/5 active:scale-90 transition-all"
+                  className="w-7 h-7 rounded-lg flex items-center justify-center text-foreground/30 hover:text-foreground hover:bg-accent/60 active:scale-90 transition-all"
                   aria-label="Close"
                 >
                   <X className="w-3.5 h-3.5" />
