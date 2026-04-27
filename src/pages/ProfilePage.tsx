@@ -127,8 +127,8 @@ export default function ProfilePage() {
 
         {/* ─── Profile Card ─── */}
         <div className="mx-4 mb-3 rounded-2xl p-4" style={{
-          background: 'linear-gradient(135deg, rgba(20,30,48,0.9) 0%, rgba(10,15,25,0.95) 100%)',
-          border: '1px solid rgba(255,255,255,0.06)',
+          background: 'linear-gradient(135deg, hsl(var(--card) / 0.96) 0%, hsl(var(--secondary) / 0.72) 100%)',
+          border: '1px solid hsl(var(--border) / 0.5)',
         }}>
           <div className="flex items-center gap-3 mb-3">
             <button onClick={() => setShowAvatarPicker(true)} className="relative shrink-0 group">
@@ -191,8 +191,8 @@ export default function ProfilePage() {
 
         {/* ─── Overall Achievement Progress ─── */}
         <div className="mx-4 mt-4 mb-3 rounded-2xl p-4" style={{
-          background: 'linear-gradient(135deg, rgba(20,30,48,0.9) 0%, rgba(10,15,25,0.95) 100%)',
-          border: '1px solid rgba(255,255,255,0.06)',
+          background: 'linear-gradient(135deg, hsl(var(--card) / 0.96) 0%, hsl(var(--secondary) / 0.72) 100%)',
+          border: '1px solid hsl(var(--border) / 0.5)',
         }}>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
@@ -220,8 +220,8 @@ export default function ProfilePage() {
             const catPercent = total > 0 ? Math.round((unlocked / total) * 100) : 0;
             return (
               <div key={cat} className="rounded-xl overflow-hidden" style={{
-                background: 'rgba(255,255,255,0.02)',
-                border: '1px solid rgba(255,255,255,0.05)',
+                background: 'hsl(var(--card) / 0.72)',
+                border: '1px solid hsl(var(--border) / 0.45)',
               }}>
                 {/* Category Header */}
                 <button
@@ -277,8 +277,8 @@ export default function ProfilePage() {
 function SummaryPill({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="flex-1 rounded-xl py-2 px-2.5 text-center" style={{
-      background: 'rgba(255,255,255,0.03)',
-      border: '1px solid rgba(255,255,255,0.05)',
+      background: 'hsl(var(--card) / 0.72)',
+      border: '1px solid hsl(var(--border) / 0.45)',
     }}>
       <div className="flex items-center justify-center gap-1 mb-0.5">{icon}</div>
       <p className="text-[11px] font-extrabold text-foreground font-mono">{value}</p>
@@ -312,18 +312,18 @@ function AchievementCard({ achievement, unlocked, progress }: {
       }`}
       style={{
         background: unlocked
-          ? 'linear-gradient(135deg, rgba(20,35,50,0.8) 0%, rgba(15,25,40,0.9) 100%)'
-          : 'rgba(255,255,255,0.02)',
+          ? 'linear-gradient(135deg, hsl(var(--primary) / 0.09) 0%, hsl(var(--card) / 0.92) 100%)'
+          : 'hsl(var(--card) / 0.7)',
         border: unlocked
           ? '1px solid hsl(172 66% 50% / 0.15)'
-          : '1px solid rgba(255,255,255,0.05)',
+          : '1px solid hsl(var(--border) / 0.42)',
         boxShadow: unlocked
           ? '0 0 20px hsl(172 66% 50% / 0.06)'
           : 'none',
       }}
     >
       <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{
-        background: unlocked ? 'hsl(172 66% 50% / 0.1)' : 'rgba(255,255,255,0.04)',
+        background: unlocked ? 'hsl(172 66% 50% / 0.1)' : 'hsl(var(--muted) / 0.45)',
       }}>
         <AchievementIcon
           name={achievement.icon}
