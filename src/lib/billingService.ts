@@ -255,6 +255,7 @@ export async function consumePurchase(purchaseToken: string): Promise<boolean> {
  */
 export async function initBilling(): Promise<void> {
   if (!isNative()) return;
+  await refreshAdFreeEntitlementFromBackend();
   const subs = await fetchActiveSubscriptions(true);
   if (subs.some(s => AD_FREE_PRODUCT_IDS.includes(s.productId))) {
     setBackendAdFreeCached(true);
