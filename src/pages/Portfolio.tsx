@@ -17,6 +17,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import StockLogo from '@/components/StockLogo';
 import CryptoLogo from '@/components/CryptoLogo';
+import TradeBottomSheet from '@/components/TradeBottomSheet';
+import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
 function formatINR(val: number) {
@@ -36,12 +38,14 @@ export default function Portfolio() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { positions, trades, watchlist, updatePrice, loadFromDB: loadStockDB, balance, initialBalance } = useTradingStore();
-  const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB } = useCryptoStore();
+  const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr } = useCryptoStore();
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [showAllTrades, setShowAllTrades] = useState(false);
   const [activeTab, setActiveTab] = useState<'positions' | 'sips'>('positions');
   const [sipView, setSipView] = useState<'value' | 'profit'>('value');
+  const [stockTrade, setStockTrade] = useState<{ side: 'buy' | 'sell'; symbol: string; price: number } | null>(null);
+  const [cryptoTrade, setCryptoTrade] = useState<{ side: 'buy' | 'sell'; pair: string; priceUsd: number; baseAsset: string } | null>(null);
   const { data: sipPlans } = useSipPlans();
   const { holdings: sipHoldings, totals: sipTotals } = useSipHoldingsLive();
 
