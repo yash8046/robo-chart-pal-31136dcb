@@ -71,9 +71,14 @@ const CREDIT_PACKS = [
 
 const segmentStyles = {
   daily: 'hsl(var(--warning))',
-  monthly: 'hsl(204 90% 58%)',
-  purchased: 'hsl(268 88% 66%)',
+  monthly: 'hsl(var(--primary))',
   bonus: 'hsl(var(--gain))',
+  purchased: 'hsl(var(--accent-foreground))',
+};
+
+const clampPercent = (value: number, max: number) => {
+  if (max <= 0) return value > 0 ? 100 : 0;
+  return Math.min(100, Math.max(0, (value / max) * 100));
 };
 
 function GlassSection({ children, className = '' }: { children: React.ReactNode; className?: string }) {
@@ -220,22 +225,21 @@ export default function CreditsPage() {
     }
   };
 
-  const dailyMax = Math.max(planLimits.dailyCredits, balance?.daily ?? 0, 0);
-  const monthlyMax = Math.max(planLimits.monthlyCredits, balance?.monthly ?? 0, 0);
+  const dailyMax = Math.max(planLimits.dailyCredits, 0);
+  const monthlyMax = Math.max(planLimits.monthlyCredits, 0);
   const totalCredits = Math.max(0, balance?.total ?? credits ?? 0);
   const dailyCreditsRemaining = balance?.daily ?? 0;
   const monthlyCreditsRemaining = balance?.monthly ?? 0;
   const purchasedCredits = balance?.purchased ?? 0;
   const bonusCreditsRemaining = balance?.bonus ?? 0;
-  const segmentTotal = Math.max(1, totalCredits);
   const isLowCredits = totalCredits <= 2;
   const currentPlanLabel = planLimits.label === 'Free' ? 'Free Plan' : `${planLimits.label} Plan`;
 
   const segments = [
-    { key: 'daily', label: 'Daily', value: dailyCreditsRemaining, text: `${dailyCreditsRemaining}/${dailyMax}` },
-    { key: 'monthly', label: 'Monthly', value: monthlyCreditsRemaining, text: `${monthlyCreditsRemaining}/${monthlyMax}` },
-    { key: 'purchased', label: 'Purchased', value: purchasedCredits, text: `${purchasedCredits}` },
-    { key: 'bonus', label: 'Bonus', value: bonusCreditsRemaining, text: `${bonusCreditsRemaining}` },
+    { key: 'daily', label: 'Daily', value: dailyCreditsRemaining, max: dailyMax, text: `${dailyCreditsRemaining}/${dailyMax}` },
+    { key: 'monthly', label: 'Monthly', value: monthlyCreditsRemaining, max: monthlyMax, text: monthlyMax > 0 ? `${monthlyCreditsRemaining}/${monthlyMax}` : `${monthlyCreditsRemaining}` },
+    { key: 'bonus', label: 'Extra', value: bonusCreditsRemaining, max: Math.max(planLimits.bonusCredits, bonusCreditsRemaining), text: `${bonusCreditsRemaining}` },
+    { key: 'purchased', label: 'Top up', value: purchasedCredits, max: Math.max(purchasedCredits, 1), text: `${purchasedCredits}` },
   ] as const;
 
   return (
@@ -314,44 +318,47 @@ export default function CreditsPage() {
                 <Zap className="h-4 w-4 text-primary" />
               </div>
 
-              <div className="flex h-5 w-full overflow-hidden rounded-full border p-0.5" style={{ background: 'hsl(var(--background) / 0.55)', borderColor: 'hsl(var(--border) / 0.55)' }}>
+              <div className="grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
                 {segments.map((segment) => (
-                  <div
-                    key={segment.key}
-                    className="h-full first:rounded-l-full last:rounded-r-full transition-all duration-700"
-                    style={{
-                      width: `${Math.max(segment.value > 0 ? 6 : 0, (segment.value / segmentTotal) * 100)}%`,
-                      background: segmentStyles[segment.key],
-                      boxShadow: `0 0 18px ${segmentStyles[segment.key]}`,
-                    }}
-                  />
-                ))}
-              </div>
-
-              <div className="mt-3 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
-                {segments.map((segment) => (
-                  <div key={segment.key} className="min-w-0 rounded-2xl px-2.5 py-2" style={{ background: 'hsl(var(--background) / 0.36)' }}>
-                    <div className="flex items-center gap-1.5 text-muted-foreground">
-                      <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: segmentStyles[segment.key] }} />
-                      <span className="truncate">{segment.label}</span>
+                  <div key={segment.key} className="min-w-0 rounded-2xl border px-2.5 py-2.5" style={{ background: 'hsl(var(--background) / 0.36)', borderColor: 'hsl(var(--border) / 0.45)' }}>
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                        <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: segmentStyles[segment.key] }} />
+                        <span className="truncate">{segment.label}</span>
+                      </div>
+                      <div className="shrink-0 font-mono text-[11px] font-bold text-foreground">{segment.text}</div>
                     </div>
-                    <div className="mt-0.5 truncate font-mono text-[11px] font-bold text-foreground">{segment.text}</div>
+                    <div className="h-1.5 overflow-hidden rounded-full" style={{ background: 'hsl(var(--muted) / 0.38)' }}>
+                      <div
+                        className="h-full rounded-full transition-all duration-700"
+                        style={{
+                          width: `${clampPercent(segment.value, segment.max)}%`,
+                          background: segmentStyles[segment.key],
+                          boxShadow: segment.value > 0 ? `0 0 16px ${segmentStyles[segment.key]}` : undefined,
+                        }}
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
             </GlassSection>
 
-            <GlassSection>
-              <div className="mb-4 flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-                    <Gift className="h-4 w-4 text-gain" />
-                    Daily Login Rewards
-                  </h2>
-                  <p className="mt-1 text-[11px] font-semibold text-warning">🔥 {displayStreak} Day Streak</p>
+            <GlassSection className="p-0">
+              <div className="relative overflow-hidden p-4" style={{ background: 'linear-gradient(135deg, hsl(var(--primary) / 0.16), hsl(var(--gain) / 0.10), transparent 74%)' }}>
+                <div className="mb-4 flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="flex items-center gap-2 text-sm font-extrabold text-foreground">
+                      <span className="grid h-8 w-8 place-items-center rounded-2xl" style={{ background: 'hsl(var(--gain) / 0.14)', boxShadow: '0 12px 26px hsl(var(--gain) / 0.18)' }}>
+                        <Gift className="h-4 w-4 text-gain" />
+                      </span>
+                      Daily Login Rewards
+                    </h2>
+                    <p className="mt-1 text-[11px] font-semibold text-muted-foreground">Day {displayStreak} streak · next reward +{DAILY_REWARDS[streakDay]}</p>
+                  </div>
+                  <div className="shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--border) / 0.46)' }}>
+                    {canClaimDaily ? 'Ready' : countdown}
+                  </div>
                 </div>
-                {!canClaimDaily && <div className="shrink-0 rounded-full px-2.5 py-1 text-[10px] text-muted-foreground" style={{ background: 'hsl(var(--background) / 0.46)' }}>{countdown}</div>}
-              </div>
 
               <div className="grid grid-cols-7 gap-1.5">
                 {DAILY_REWARDS.map((reward, i) => {
@@ -407,11 +414,12 @@ export default function CreditsPage() {
               <button
                 onClick={handleClaimDaily}
                 disabled={!canClaimDaily || claiming}
-                className="btn-gradient-primary mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-primary-foreground disabled:opacity-50"
+                className="btn-gradient-primary mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-primary-foreground shadow-lg transition-all active:scale-[0.98] disabled:opacity-60"
               >
                 {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />}
                 {canClaimDaily ? "Claim Today’s Reward" : 'Reward Claimed'}
               </button>
+              </div>
             </GlassSection>
 
             <section className="overflow-x-hidden">
