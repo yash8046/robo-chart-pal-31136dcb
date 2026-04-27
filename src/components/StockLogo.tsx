@@ -4,16 +4,13 @@ import { supabase } from '@/integrations/supabase/client';
 /**
  * Premium stock logo system.
  *
- * Resolution pipeline (per symbol, cached in localStorage):
+ * Resolution pipeline:
  *   1. Supabase Storage (self-hosted, stable, never expires)
- *   2. On-demand Firecrawl-seeded Storage image
- *   3. Google S2 favicons (sz=256)
- *   4. DuckDuckGo icons
- *   5. Beautifully generated gradient + initials fallback
+ *   2. On-demand backend-seeded Storage image
+ *   3. Instant generated gradient + initials fallback
  *
- * When a remote image succeeds, we **background-seed** the image into
- * Supabase Storage so the next visitor (and this user on next reload)
- * gets the self-hosted copy — eliminating third-party flicker forever.
+ * Android WebViews often block/flake external favicon hosts, so the client
+ * never depends on Google/DuckDuckGo favicon URLs for visible icons.
  */
 
 // ---------------------------------------------------------------------------
@@ -112,7 +109,7 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   CMCSA: 'comcast.com', AMAT: 'appliedmaterials.com', SOFI: 'sofi.com', RIVN: 'rivian.com', LCID: 'lucidmotors.com', HOOD: 'robinhood.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v3';
+const STORAGE_KEY = 'stock-logo-resolved-v4';
 const BUCKET = 'stock-logos';
 
 // In-memory + persisted resolution map: symbol → final working URL (or "fallback")
@@ -122,9 +119,6 @@ const resolved: Record<string, string> = (() => {
     return raw ? JSON.parse(raw) : {};
   } catch { return {}; }
 })();
-
-// Track in-flight seed uploads so we don't re-upload the same symbol
-const seedingInFlight = new Set<string>();
 
 // Debounced persistence
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
@@ -179,29 +173,6 @@ async function requestServerSeed(sym: string, domain: string | null, name?: stri
     }
   } catch {
     // best-effort
-  }
-}
-
-/**
- * Background-seed: download a working external logo and upload it to Storage.
- */
-async function seedToStorage(sym: string, sourceUrl: string) {
-  if (seedingInFlight.has(sym)) return;
-  seedingInFlight.add(sym);
-  try {
-    const res = await fetch(sourceUrl, { mode: 'cors' });
-    if (!res.ok) return;
-    const blob = await res.blob();
-    if (blob.size < 500) return;
-    await supabase.storage.from(BUCKET).upload(`${sym}.png`, blob, {
-      cacheControl: '31536000',
-      upsert: false,
-      contentType: blob.type || 'image/png',
-    });
-  } catch {
-    // silent
-  } finally {
-    seedingInFlight.delete(sym);
   }
 }
 
