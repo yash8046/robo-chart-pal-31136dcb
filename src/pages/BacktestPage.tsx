@@ -361,6 +361,45 @@ function BacktestExplainer({ onClose }: { onClose: () => void }) {
   );
 }
 
+function StrategyInfoButton({ title, description, about, works, bestFor }: { title: string; description: string; about?: string; works?: string; bestFor?: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          onClick={(event) => event.stopPropagation()}
+          className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary hover:bg-primary/15 transition-colors"
+          aria-label={`Learn about ${title}`}
+        >
+          <Info className="w-3 h-3" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 rounded-2xl border-border/30 glass-card-strong p-3" align="start" onClick={(event) => event.stopPropagation()}>
+        <div className="space-y-2.5">
+          <div>
+            <h4 className="text-xs font-bold text-foreground">{title}</h4>
+            <p className="text-[10px] text-muted-foreground leading-relaxed mt-1">{description}</p>
+          </div>
+          <div className="space-y-2 text-[10px] leading-relaxed">
+            <div className="rounded-xl bg-primary/5 border border-primary/10 p-2.5">
+              <span className="block font-semibold text-foreground mb-0.5">What it is</span>
+              <span className="text-muted-foreground">{about || 'A saved custom strategy using your selected indicators, entry rules, exit rules, and risk settings.'}</span>
+            </div>
+            <div className="rounded-xl bg-gain/5 border border-gain/10 p-2.5">
+              <span className="block font-semibold text-foreground mb-0.5">How it works</span>
+              <span className="text-muted-foreground">{works || 'The backtester replays historical candles, checks your entry rules, opens simulated trades, then exits using your exit rules, stop loss, or take profit.'}</span>
+            </div>
+            <div className="rounded-xl bg-warning/5 border border-warning/10 p-2.5">
+              <span className="block font-semibold text-foreground mb-0.5">Best for</span>
+              <span className="text-muted-foreground">{bestFor || 'Testing your own idea before using it in live or paper trading.'}</span>
+            </div>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 // ============ Strategy Builder Sub-Components ============
 
 const SOURCES: { value: ConditionSource; label: string }[] = [
