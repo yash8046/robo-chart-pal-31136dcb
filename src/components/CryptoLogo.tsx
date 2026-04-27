@@ -1,12 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
 
 /**
- * Crypto asset logo with multi-CDN fallback chain → text initials.
- *
- * Chain:
- *   1. CryptoCompare CDN (covers 99% of listed assets, fast)
- *   2. CoinIcons GitHub mirror
- *   3. Gradient + ticker initials fallback
+ * Crypto asset logo with Cloud storage first, then CDN fallback.
+ * Missing/remote logos are background-seeded to Cloud through seed-logo.
  */
 
 interface Props {
@@ -15,18 +12,68 @@ interface Props {
   className?: string;
 }
 
-const SOURCES = (asset: string) => {
+const BUCKET = 'stock-logos';
+const STORAGE_KEY = 'crypto-logo-resolved-v1';
+const STORAGE_STAGE_COUNT = 4;
+
+const resolved: Record<string, string> = (() => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch { return {}; }
+})();
+
+const serverSeedRequested = new Set<string>();
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+
+function persist() {
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(resolved)); } catch {}
+  }, 500);
+}
+
+function cleanAsset(asset: string) {
+  return asset.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+}
+
+function storageUrlsFor(asset: string) {
+  return ['png', 'svg', 'jpg', 'webp'].map(
+    ext => supabase.storage.from(BUCKET).getPublicUrl(`crypto/${asset}.${ext}`).data.publicUrl
+  );
+}
+
+const cdnSources = (asset: string) => {
   const lower = asset.toLowerCase();
   return [
-    `https://www.cryptocompare.com/media/37746251/${lower}.png`,
     `https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/128/color/${lower}.png`,
     `https://cdn.jsdelivr.net/gh/atomiclabs/cryptocurrency-icons@1a63530be6e374711a8554f31b17e4cb92c25fa5/128/color/${lower}.png`,
+    `https://www.cryptocompare.com/media/37746251/${lower}.png`,
   ];
 };
 
+const SOURCES = (asset: string) => [...storageUrlsFor(asset), ...cdnSources(asset)];
+
+async function requestServerSeed(asset: string, sourceUrls: string[]) {
+  if (serverSeedRequested.has(asset)) return;
+  serverSeedRequested.add(asset);
+  try {
+    const { data } = await supabase.functions.invoke('seed-logo', {
+      body: { symbol: asset, assetType: 'crypto', sourceUrls },
+    });
+    if (data?.success) {
+      delete resolved[asset];
+      persist();
+      window.dispatchEvent(new CustomEvent('crypto-logo-seeded', { detail: { asset } }));
+    }
+  } catch {
+    // best-effort
+  }
+}
+
 const PALETTE = [
-  ['#f7931a', '#ffb547'], // bitcoin orange
-  ['#627eea', '#8aa1f5'], // ethereum blue
+  ['#f7931a', '#ffb547'],
+  ['#627eea', '#8aa1f5'],
   ['#2775ca', '#4f96e0'],
   ['#14b8a6', '#34d4c2'],
   ['#8b5cf6', '#a78bfa'],
@@ -42,12 +89,38 @@ function gradientFor(asset: string) {
 }
 
 export default function CryptoLogo({ baseAsset, size = 36, className = '' }: Props) {
-  const sources = SOURCES(baseAsset);
-  const [stage, setStage] = useState(0);
+  const asset = cleanAsset(baseAsset);
+  const sources = useMemo(() => SOURCES(asset), [asset]);
+  const cached = resolved[asset];
+  const cachedIsFallback = cached === '__fallback__';
+  const cachedIndex = cached && !cachedIsFallback ? sources.indexOf(cached) : -1;
+  const [stage, setStage] = useState(cachedIsFallback ? sources.length : (cachedIndex >= 0 ? cachedIndex : 0));
   const [loaded, setLoaded] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const mounted = useRef(true);
+
+  useEffect(() => () => { mounted.current = false; }, []);
+
+  useEffect(() => {
+    const onSeeded = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.asset === asset) {
+        setStage(0);
+        setLoaded(false);
+        setReloadKey(k => k + 1);
+      }
+    };
+    window.addEventListener('crypto-logo-seeded', onSeeded);
+    return () => window.removeEventListener('crypto-logo-seeded', onSeeded);
+  }, [asset]);
+
+  useEffect(() => {
+    if (cachedIsFallback) requestServerSeed(asset, sources.slice(STORAGE_STAGE_COUNT));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const showImage = stage < sources.length;
-  const [from, to] = gradientFor(baseAsset);
+  const [from, to] = gradientFor(asset);
   const dim = { width: size, height: size };
 
   return (
@@ -58,29 +131,41 @@ export default function CryptoLogo({ baseAsset, size = 36, className = '' }: Pro
         background: `linear-gradient(135deg, ${from} 0%, ${to} 100%)`,
       }}
     >
-      {/* Always-rendered initials fallback (visible while loading + on error) */}
       <span
         className="absolute inset-0 flex items-center justify-center font-bold text-white tracking-tight select-none"
         style={{ fontSize: Math.max(9, Math.round(size * 0.32)) }}
       >
-        {baseAsset.slice(0, 4)}
+        {asset.slice(0, 4)}
       </span>
 
       {showImage && (
         <img
-          key={sources[stage]}
-          src={sources[stage]}
-          alt={baseAsset}
+          key={`${sources[stage]}-${reloadKey}`}
+          src={stage < STORAGE_STAGE_COUNT ? `${sources[stage]}?v=${reloadKey}` : sources[stage]}
+          alt={asset}
           width={size}
           height={size}
           loading="lazy"
           decoding="async"
           draggable={false}
           className={`relative w-full h-full object-contain transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
-          onLoad={() => setLoaded(true)}
+          onLoad={() => {
+            if (!mounted.current) return;
+            setLoaded(true);
+            resolved[asset] = sources[stage];
+            persist();
+            if (stage >= STORAGE_STAGE_COUNT) requestServerSeed(asset, sources.slice(STORAGE_STAGE_COUNT));
+          }}
           onError={() => {
+            if (!mounted.current) return;
             setLoaded(false);
-            setStage((s) => s + 1);
+            const next = stage + 1;
+            setStage(next);
+            if (next >= sources.length) {
+              resolved[asset] = '__fallback__';
+              persist();
+              requestServerSeed(asset, sources.slice(STORAGE_STAGE_COUNT));
+            }
           }}
         />
       )}
