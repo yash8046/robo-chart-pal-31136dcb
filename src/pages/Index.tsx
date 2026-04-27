@@ -28,6 +28,14 @@ import AchievementIcon from '@/components/AchievementIcon';
 import DesktopLayout from '@/components/DesktopLayout';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { supabase } from '@/integrations/supabase/client';
+
+const INDEX_DISPLAY_NAMES: Record<string, string> = {
+  '^NSEI': 'NIFTY 50',
+  '^BSESN': 'SENSEX',
+  '^NSEBANK': 'BANK NIFTY',
+};
+
+const displayStockSymbol = (symbol: string) => INDEX_DISPLAY_NAMES[symbol] || symbol;
 import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
 
 interface MasterStock {
@@ -192,12 +200,12 @@ const Index = () => {
                             <StockLogo symbol={stock.symbol} name={stock.name} size="md" />
                             <div className="text-left min-w-0">
                               <div className="flex items-center gap-1.5">
-                                <p className="text-sm font-semibold text-foreground">{stock.symbol}</p>
+                                <p className="text-[13px] font-semibold text-foreground">{displayStockSymbol(stock.symbol)}</p>
                                 <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] text-muted-foreground/60">
                                   {isUS ? '🇺🇸 US' : '🇮🇳 NSE'}
                                 </span>
                               </div>
-                              <p className="text-[10px] text-muted-foreground/50 truncate">{stock.name}</p>
+                              <p className="text-[10px] text-muted-foreground/50 truncate">{displayStockSymbol(stock.yahoo_symbol) || stock.name}</p>
                             </div>
                           </div>
                           {live && live.price > 0 && (
@@ -386,12 +394,12 @@ const Index = () => {
                           <StockLogo symbol={stock.symbol} name={stock.name} size="md" />
                           <div className="text-left min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <p className="text-sm font-semibold text-foreground">{stock.symbol}</p>
+                              <p className="text-[13px] font-semibold text-foreground">{displayStockSymbol(stock.symbol)}</p>
                               <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] text-muted-foreground/60">
                                 {isUS ? '🇺🇸 US' : '🇮🇳 NSE'}
                               </span>
                             </div>
-                            <p className="text-[10px] text-muted-foreground/50 truncate max-w-[180px]">{stock.name}</p>
+                            <p className="text-[10px] text-muted-foreground/50 truncate max-w-[180px]">{displayStockSymbol(stock.yahoo_symbol) || stock.name}</p>
                           </div>
                         </div>
                         {live && live.price > 0 && (
