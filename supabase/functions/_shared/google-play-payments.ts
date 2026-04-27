@@ -130,10 +130,9 @@ function getTopUpCredits(productId: string) {
 async function resolveUserIdFromAuth(authHeader: string) {
   if (!authHeader.startsWith("Bearer ")) throw new Response(JSON.stringify({ error: "Unauthorized", success: false, credits_added: 0 }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
-  const token = authHeader.replace("Bearer ", "");
-  const { data, error } = await userClient.auth.getClaims(token);
-  if (error || !data?.claims?.sub) throw new Response(JSON.stringify({ error: "Invalid session", success: false, credits_added: 0 }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-  return data.claims.sub as string;
+  const { data, error } = await userClient.auth.getUser();
+  if (error || !data?.user?.id) throw new Response(JSON.stringify({ error: "Invalid session", success: false, credits_added: 0 }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  return data.user.id;
 }
 
 export async function verifyAndProcessGooglePlayPurchase(input: {
