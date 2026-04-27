@@ -88,25 +88,30 @@ async function triggerHaptic() {
 }
 
 export default function TradeBottomSheet({ open, onClose, side, symbol, price, stockName }: Props) {
-  const { balance, positions, executeTrade, loadFromDB, trades } = useTradingStore();
+  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, loadFromDB, trades } = useTradingStore();
   const { trades: cryptoTrades } = useCryptoStore();
   const { awardXP, unlockAchievement } = useGamificationContext();
   const { data: sipTransactions = [] } = useSipTransactions();
   const [quantity, setQuantity] = useState('1');
+  const [orderType, setOrderType] = useState<'market' | 'limit'>('market');
+  const [limitPrice, setLimitPrice] = useState('');
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
 
   const position = positions.find(p => p.symbol === symbol);
   const heldQty = position?.quantity || 0;
   const qty = Number(quantity) || 0;
-  const total = price * qty;
+  const limitPriceValue = Number(limitPrice) || 0;
+  const orderPrice = isBuy && orderType === 'limit' ? limitPriceValue : price;
+  const total = orderPrice * qty;
   const isBuy = side === 'buy';
 
   const canExecute = qty > 0 && price > 0 && (
-    isBuy ? total <= balance : (heldQty > 0 && qty <= heldQty)
+    isBuy ? orderPrice > 0 && total <= balance : (heldQty > 0 && qty <= heldQty)
   );
 
   const errorMsg = qty > 0 ? (
+    isBuy && orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price' :
     isBuy && total > balance ? 'Insufficient balance' :
     !isBuy && heldQty === 0 ? 'No shares to sell' :
     !isBuy && qty > heldQty ? `Max ${heldQty} shares available` :
