@@ -145,7 +145,7 @@ export default function ChartsPage() {
         overscrollBehavior: 'contain',
         paddingTop: fullscreen ? 0 : 'max(env(safe-area-inset-top), 0px)',
         // Landscape (phone): bottom nav is hidden via CSS, so only reserve space for the 56px tool dock.
-        paddingBottom: fullscreen ? 0 : isLandscapeSmall ? '56px' : '134px',
+        paddingBottom: fullscreen ? 0 : isLandscapeSmall ? '56px' : '78px',
         background: 'hsl(var(--background))',
       }}
     >
@@ -268,7 +268,7 @@ export default function ChartsPage() {
 
           {/* RIGHT: Explain + Landscape + Fullscreen */}
           <div className="flex items-center gap-1.5">
-            <ExplainChartButton symbol={mode === 'stocks' ? selectedSymbol : selectedPair} mode={mode} />
+            <ExplainChartButton symbol={mode === 'stocks' ? selectedSymbol : selectedPair} mode={mode} compact />
             {isAndroid && (
               <button
                 onClick={toggleLandscape}
@@ -348,7 +348,7 @@ export default function ChartsPage() {
         className="flex-1 min-h-0 overflow-hidden relative"
         style={{
           overscrollBehavior: 'none',
-          paddingBottom: fullscreen ? 'calc(56px + env(safe-area-inset-bottom, 0px))' : undefined,
+          paddingBottom: fullscreen ? 'calc(56px + env(safe-area-inset-bottom, 0px))' : 0,
         }}
       >
         <div className="h-full w-full min-w-0 min-h-0 relative" style={{ touchAction: 'none' }}>
