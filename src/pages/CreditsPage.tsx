@@ -343,17 +343,22 @@ export default function CreditsPage() {
               </div>
             </GlassSection>
 
-            <GlassSection>
-              <div className="mb-4 flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-                    <Gift className="h-4 w-4 text-gain" />
-                    Daily Login Rewards
-                  </h2>
-                  <p className="mt-1 text-[11px] font-semibold text-warning">🔥 {displayStreak} Day Streak</p>
+            <GlassSection className="p-0">
+              <div className="relative overflow-hidden p-4" style={{ background: 'linear-gradient(135deg, hsl(var(--primary) / 0.16), hsl(var(--gain) / 0.10), transparent 74%)' }}>
+                <div className="mb-4 flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="flex items-center gap-2 text-sm font-extrabold text-foreground">
+                      <span className="grid h-8 w-8 place-items-center rounded-2xl" style={{ background: 'hsl(var(--gain) / 0.14)', boxShadow: '0 12px 26px hsl(var(--gain) / 0.18)' }}>
+                        <Gift className="h-4 w-4 text-gain" />
+                      </span>
+                      Daily Login Rewards
+                    </h2>
+                    <p className="mt-1 text-[11px] font-semibold text-muted-foreground">Day {displayStreak} streak · next reward +{DAILY_REWARDS[streakDay]}</p>
+                  </div>
+                  <div className="shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--border) / 0.46)' }}>
+                    {canClaimDaily ? 'Ready' : countdown}
+                  </div>
                 </div>
-                {!canClaimDaily && <div className="shrink-0 rounded-full px-2.5 py-1 text-[10px] text-muted-foreground" style={{ background: 'hsl(var(--background) / 0.46)' }}>{countdown}</div>}
-              </div>
 
               <div className="grid grid-cols-7 gap-1.5">
                 {DAILY_REWARDS.map((reward, i) => {
