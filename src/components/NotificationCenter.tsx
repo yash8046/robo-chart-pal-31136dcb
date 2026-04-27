@@ -84,20 +84,20 @@ export default function NotificationCenter() {
       </SheetTrigger>
 
       <SheetContent side="right" className="w-full sm:max-w-md p-0 flex flex-col bg-background border-border/30">
-        <div className="flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3 border-b border-border/15">
-          <div className="flex items-center gap-2">
+        <div className="flex items-start justify-between gap-3 pl-4 pr-14 pt-[max(1rem,calc(env(safe-area-inset-top)+0.75rem))] pb-3 border-b border-border/15">
+          <div className="flex min-w-0 items-center gap-2 pt-1">
             <Bell className="w-4 h-4 text-primary" />
-            <h2 className="text-sm font-bold text-foreground">Notifications</h2>
+            <h2 className="text-sm font-bold text-foreground truncate">Notifications</h2>
             {unread > 0 && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/15 text-primary font-bold">{unread} new</span>
+              <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded-full bg-primary/15 text-primary font-bold">{unread} new</span>
             )}
           </div>
           {unread > 0 && (
             <button
               onClick={markAllRead}
-              className="text-[10px] font-semibold text-primary hover:text-primary/80 px-2 py-1 rounded-md hover:bg-primary/10 transition-colors flex items-center gap-1"
+              className="shrink-0 text-[10px] font-semibold text-primary hover:text-primary/80 px-2 py-2 rounded-md hover:bg-primary/10 transition-colors flex items-center gap-1 min-h-9"
             >
-              <Check className="w-3 h-3" /> Mark all read
+              <Check className="w-3 h-3 shrink-0" /> <span className="leading-none">Mark all read</span>
             </button>
           )}
         </div>
