@@ -6,6 +6,8 @@ import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { showAdBeforeAction } from '@/lib/adService';
 
+type SipMarket = 'IN' | 'US';
+
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -41,6 +43,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   const [showDayPicker, setShowDayPicker] = useState(false);
   const [symbolInput, setSymbolInput] = useState(defaultSymbol);
   const [assetType, setAssetType] = useState<'stock' | 'crypto'>(defaultAssetType);
+  const [sipMarket, setSipMarket] = useState<SipMarket>('IN');
 
   useEffect(() => {
     if (open) {
@@ -49,6 +52,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       setShowDayPicker(false);
       setSymbolInput(defaultSymbol);
       setAssetType(defaultAssetType);
+      setSipMarket('IN');
       setTimeout(() => amountRef.current?.focus(), 350);
     }
   }, [open, defaultSymbol, defaultAssetType]);
@@ -80,7 +84,10 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   const handleSubmit = async () => {
     if (!isValid || sipLimitReached) return;
     await showAdBeforeAction();
-    const symbol = activeSymbol.toUpperCase().trim();
+    const rawSymbol = activeSymbol.toUpperCase().trim();
+    const symbol = assetType === 'stock'
+      ? rawSymbol.replace(/\.(NS|BO)$/i, '')
+      : rawSymbol;
     createSip.mutate({
       asset_type: assetType,
       symbol,
@@ -147,8 +154,8 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
               <input
                 type="text"
                 value={symbolInput}
-                onChange={e => setSymbolInput(e.target.value.toUpperCase().replace(/[^A-Z0-9._^-]/g, ''))}
-                placeholder="e.g. RELIANCE, BTCUSDT"
+                onChange={e => setSymbolInput(e.target.value.toUpperCase().replace(/[^A-Z0-9.&_^-]/g, ''))}
+                placeholder={assetType === 'stock' ? (sipMarket === 'IN' ? 'e.g. RELIANCE, M&M' : 'e.g. AAPL, TSLA') : 'e.g. BTCUSDT'}
                 className="w-full px-4 h-12 rounded-xl bg-muted/30 border border-border/60 text-base font-bold text-foreground placeholder:text-muted-foreground/30 outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/15 transition-all"
               />
               <div className="flex gap-1.5">
@@ -163,6 +170,24 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
                   </button>
                 ))}
               </div>
+              {assetType === 'stock' && (
+                <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-muted/20 p-1 border border-border/30">
+                  {([{ value: 'IN', label: '🇮🇳 India' }, { value: 'US', label: '🇺🇸 US' }] as const).map(market => (
+                    <button
+                      key={market.value}
+                      type="button"
+                      onClick={() => setSipMarket(market.value)}
+                      className={`h-9 rounded-lg text-[11px] font-semibold transition-all active:scale-95 ${
+                        sipMarket === market.value
+                          ? 'bg-primary/15 text-primary border border-primary/40'
+                          : 'text-muted-foreground hover:text-foreground hover:bg-muted/30 border border-transparent'
+                      }`}
+                    >
+                      {market.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <div className="flex items-center justify-between px-4 h-12 rounded-xl bg-primary/8 border border-primary/20">
