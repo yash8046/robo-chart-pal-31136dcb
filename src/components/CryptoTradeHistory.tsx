@@ -40,11 +40,11 @@ export default function CryptoTradeHistory() {
 
   const handleExport = async () => {
     try {
-      const mapped = trades.map(t => ({
+        const mapped = filteredTrades.map(t => ({
         id: t.id, symbol: t.pair, side: t.side, price: t.price,
         quantity: t.quantity, total: t.total, timestamp: t.timestamp, pnl: t.pnl,
       }));
-      const uri = await exportTradesToCSV(mapped);
+        const uri = await exportTradesToCSV(mapped, hasFullHistory ? 'crypto_trade_history.csv' : 'crypto_trade_history_visible.csv');
       trackFeatureUse('export_uses').catch(() => {});
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
@@ -69,7 +69,7 @@ export default function CryptoTradeHistory() {
           <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Trade History</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-[10px] text-muted-foreground/40 font-mono">{trades.length} trades</span>
+          <span className="text-[10px] text-muted-foreground/40 font-mono">{filteredTrades.length} trades</span>
           {trades.length > 0 && (
             <button onClick={handleExport}
               className="flex items-center gap-1 px-2 py-1 text-[10px] rounded-lg bg-card/40 text-muted-foreground/50 hover:text-foreground/70 active:scale-95 transition-all duration-150">

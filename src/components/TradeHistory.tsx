@@ -44,7 +44,7 @@ export default function TradeHistory() {
 
   const handleExport = async () => {
     try {
-      const uri = await exportTradesToCSV(trades);
+      const uri = await exportTradesToCSV(filteredTrades, hasFullHistory ? 'trade_history.csv' : 'trade_history_visible.csv');
       trackFeatureUse('export_uses').catch(() => {});
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);

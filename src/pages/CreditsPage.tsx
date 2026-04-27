@@ -92,13 +92,9 @@ function GlassSection({ children, className = '' }: { children: React.ReactNode;
 }
 
 export default function CreditsPage() {
-  const { credits, loading, addCredits, fetchCredits } = useCredits();
+  const { credits, balance, loading, addCredits, fetchCredits } = useCredits();
   const {
     plan,
-    dailyCreditsRemaining,
-    monthlyCreditsRemaining,
-    bonusCreditsRemaining,
-    purchasedCredits,
     canClaimDaily,
     loading: subLoading,
     refetch,
@@ -224,10 +220,14 @@ export default function CreditsPage() {
     }
   };
 
-  const dailyMax = Math.max(0, planLimits.dailyCredits);
-  const monthlyMax = Math.max(0, planLimits.monthlyCredits);
-  const totalCredits = Math.max(0, (credits ?? 0));
-  const segmentTotal = Math.max(1, dailyCreditsRemaining + monthlyCreditsRemaining + purchasedCredits + bonusCreditsRemaining);
+  const dailyMax = Math.max(planLimits.dailyCredits, balance?.daily ?? 0, 0);
+  const monthlyMax = Math.max(planLimits.monthlyCredits, balance?.monthly ?? 0, 0);
+  const totalCredits = Math.max(0, balance?.total ?? credits ?? 0);
+  const dailyCreditsRemaining = balance?.daily ?? 0;
+  const monthlyCreditsRemaining = balance?.monthly ?? 0;
+  const purchasedCredits = balance?.purchased ?? 0;
+  const bonusCreditsRemaining = balance?.bonus ?? 0;
+  const segmentTotal = Math.max(1, totalCredits);
   const isLowCredits = totalCredits <= 2;
   const currentPlanLabel = planLimits.label === 'Free' ? 'Free Plan' : `${planLimits.label} Plan`;
 
