@@ -2,6 +2,7 @@ import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { ArrowUpRight, ArrowDownRight, FlaskConical } from 'lucide-react';
 import { formatINR } from '@/lib/exchangeRate';
 import CryptoLogo from '@/components/CryptoLogo';
+import { useNavigate } from 'react-router-dom';
 
 function formatCompact(val: number) {
   const abs = Math.abs(val);
@@ -14,6 +15,7 @@ function formatCompact(val: number) {
 
 export default function CryptoPositions() {
   const { positions, closePosition } = useCryptoStore();
+  const navigate = useNavigate();
 
   return (
     <div className="space-y-3">
@@ -38,7 +40,14 @@ export default function CryptoPositions() {
               const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
               const pair = CRYPTO_PAIRS.find((p) => p.symbol === pos.pair);
               return (
-                <div key={pos.id} className="rounded-2xl bg-card/40 p-4 active:bg-card/60 transition-colors duration-150">
+                <div
+                  key={pos.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => navigate(`/crypto/${encodeURIComponent(pos.pair)}`)}
+                  onKeyDown={(event) => event.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(pos.pair)}`)}
+                  className="rounded-2xl bg-card/40 p-4 active:bg-card/60 transition-colors duration-150 cursor-pointer"
+                >
                   <div className="flex items-start justify-between">
                     <div className="flex min-w-0 items-center gap-2.5">
                       <CryptoLogo baseAsset={pos.pair.replace('USDT', '')} size={32} />
@@ -57,7 +66,7 @@ export default function CryptoPositions() {
                           {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%
                         </p>
                       </div>
-                      <button onClick={() => closePosition(pos.id)}
+                      <button onClick={(event) => { event.stopPropagation(); closePosition(pos.id); }}
                         className="px-2.5 py-1.5 rounded-lg bg-loss/10 hover:bg-loss/20 active:scale-90 transition-all duration-150 text-[10px] font-bold text-loss/80">
                         Sell
                       </button>

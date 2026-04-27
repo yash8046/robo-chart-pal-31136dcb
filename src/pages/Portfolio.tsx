@@ -13,8 +13,10 @@ import {
   FlaskConical, RefreshCw, ArrowUpRight, ArrowDownRight, ChevronRight,
   Wallet, Target, Trophy, Activity, Calendar,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
+import StockLogo from '@/components/StockLogo';
+import CryptoLogo from '@/components/CryptoLogo';
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -31,6 +33,7 @@ function formatCompact(val: number) {
 
 export default function Portfolio() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const { positions, trades, watchlist, updatePrice, loadFromDB: loadStockDB, balance, initialBalance } = useTradingStore();
   const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB } = useCryptoStore();
   const [refreshing, setRefreshing] = useState(false);
@@ -234,11 +237,16 @@ export default function Portfolio() {
                     const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
                     const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
                     return (
-                      <div key={pos.id} className="flex items-center justify-between gap-3 px-4 py-3.5">
+                      <div
+                        key={pos.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => navigate(`/stock/${encodeURIComponent(pos.symbol)}`)}
+                        onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(pos.symbol)}`)}
+                        className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors active:bg-card/60"
+                      >
                         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary/80">
-                            <BarChart3 className="h-4 w-4" />
-                          </div>
+                          <StockLogo symbol={pos.symbol} name={pos.symbol} size="sm" />
                           <div className="min-w-0">
                             <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.symbol}</p>
                             <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
@@ -278,11 +286,16 @@ export default function Portfolio() {
                     const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
                     const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
                     return (
-                      <div key={pos.id} className="flex items-center justify-between gap-3 px-4 py-3.5">
+                      <div
+                        key={pos.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => navigate(`/crypto/${encodeURIComponent(pos.pair)}`)}
+                        onKeyDown={(event) => event.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(pos.pair)}`)}
+                        className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors active:bg-card/60"
+                      >
                         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-warning/10 text-warning/80">
-                            <Bitcoin className="h-4 w-4" />
-                          </div>
+                          <CryptoLogo baseAsset={pos.pair.replace('USDT', '')} size={32} />
                           <div className="min-w-0">
                             <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.pair}</p>
                             <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
