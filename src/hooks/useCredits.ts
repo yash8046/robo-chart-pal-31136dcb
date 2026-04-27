@@ -4,6 +4,16 @@ import { useAuth } from '@/contexts/AuthContext';
 
 const CREDITS_CACHE_KEY = 'algoinsight_credits_cache';
 
+export interface CreditBalance {
+  total: number;
+  daily: number;
+  monthly: number;
+  purchased: number;
+  bonus: number;
+}
+
+const emptyBalance: CreditBalance = { total: 0, daily: 0, monthly: 0, purchased: 0, bonus: 0 };
+
 function getCachedCredits(): number | null {
   try {
     const raw = localStorage.getItem(CREDITS_CACHE_KEY);
@@ -25,13 +35,42 @@ function setCachedCredits(credits: number) {
 export function useCredits() {
   const { user } = useAuth();
   const [credits, setCredits] = useState<number | null>(() => getCachedCredits());
+  const [balance, setBalance] = useState<CreditBalance | null>(null);
   const [loading, setLoading] = useState(false);
   const fetchingRef = useRef(false);
 
-  const updateCredits = useCallback((value: number) => {
+  const updateCredits = useCallback((value: number, nextBalance?: Partial<CreditBalance>) => {
     setCredits(value);
     setCachedCredits(value);
+    if (nextBalance) {
+      setBalance({
+        total: value,
+        daily: nextBalance.daily ?? 0,
+        monthly: nextBalance.monthly ?? 0,
+        purchased: nextBalance.purchased ?? 0,
+        bonus: nextBalance.bonus ?? 0,
+      });
+    }
   }, []);
+
+  const applyCreditResponse = useCallback((data: any) => {
+    const responseBalance = data?.balance;
+    const nextBalance: CreditBalance = responseBalance ? {
+      total: responseBalance.total ?? data?.credits ?? 0,
+      daily: responseBalance.daily ?? 0,
+      monthly: responseBalance.monthly ?? 0,
+      purchased: responseBalance.topup ?? responseBalance.purchased ?? 0,
+      bonus: responseBalance.bonus ?? 0,
+    } : {
+      total: data?.credits ?? 0,
+      daily: data?.daily_credits ?? 0,
+      monthly: data?.monthly_credits ?? 0,
+      purchased: data?.purchased_credits ?? 0,
+      bonus: data?.bonus_credits ?? 0,
+    };
+
+    updateCredits(nextBalance.total, nextBalance);
+  }, [updateCredits]);
 
   const fetchCredits = useCallback(async () => {
     if (!user || fetchingRef.current) return;
@@ -44,7 +83,7 @@ export function useCredits() {
         body: { action: 'get' },
       });
       if (!error && data) {
-        updateCredits(data.credits ?? 0);
+        applyCreditResponse(data);
       }
     } catch {
       // silent
@@ -76,7 +115,7 @@ export function useCredits() {
         setLoading(false);
         return false;
       }
-      updateCredits(data.credits);
+      applyCreditResponse(data);
       setLoading(false);
       return true;
     } catch {
@@ -101,7 +140,7 @@ export function useCredits() {
         setLoading(false);
         return false;
       }
-      updateCredits(data.credits);
+      applyCreditResponse(data);
       setLoading(false);
       return true;
     } catch {
@@ -115,6 +154,7 @@ export function useCredits() {
 
   return {
     credits,
+    balance: balance ?? (credits !== null ? { ...emptyBalance, total: credits } : null),
     loading,
     fetchCredits,
     deductCredits,
