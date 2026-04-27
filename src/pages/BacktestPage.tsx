@@ -26,6 +26,7 @@ import {
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { AppSelect, type AppSelectOption } from '@/components/ui/app-select';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Capacitor } from '@capacitor/core';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -50,6 +51,44 @@ const BUILTIN_PRESETS: StrategyPreset[] = [
   { id: 'aggressive', name: 'Aggressive', description: 'Lower confidence threshold, wider targets, 3% risk', config: { minConfidence: 0.35, stopLossATRMultiplier: 1.5, takeProfitATRMultiplier: 6, maxRiskPerTrade: 0.03 } },
   { id: 'scalper', name: 'Scalper', description: 'Tight stops & targets for quick trades, low commission', config: { minConfidence: 0.4, stopLossATRMultiplier: 1, takeProfitATRMultiplier: 2, maxRiskPerTrade: 0.01, commissionPct: 0.0005 } },
 ];
+
+const BUILTIN_PRESET_EXPLAINERS: Record<string, { about: string; works: string; bestFor: string }> = {
+  default: {
+    about: 'AI Ensemble blends multiple technical signals instead of relying on one indicator.',
+    works: 'It combines RSI momentum, MACD trend shifts, Bollinger Band extremes, and ADX trend strength, then only trades when combined confidence clears the threshold.',
+    bestFor: 'Balanced testing across trending and choppy markets.',
+  },
+  trend_follow: {
+    about: 'Trend Following tries to ride strong directional moves after a trend is confirmed.',
+    works: 'It leans on moving-average direction and ADX strength, uses wider ATR stops, and targets larger moves while avoiding weak-trend noise.',
+    bestFor: 'Markets with clean uptrends or downtrends.',
+  },
+  mean_revert: {
+    about: 'Mean Reversion looks for stretched prices that may snap back toward their average.',
+    works: 'It watches RSI overbought/oversold zones and Bollinger Band extremes, then uses tighter stops because reversal trades can fail quickly.',
+    bestFor: 'Range-bound markets with repeated bounces.',
+  },
+  momentum: {
+    about: 'Momentum targets breakout-style moves where price strength is accelerating.',
+    works: 'It uses MACD histogram expansion and volume confirmation, with higher risk per trade and wider targets to capture fast follow-through.',
+    bestFor: 'High-volume breakouts and strong continuation phases.',
+  },
+  conservative: {
+    about: 'Conservative filters out weaker setups and keeps risk smaller.',
+    works: 'It requires higher signal confidence, risks only 1% per trade, and uses tighter targets/stops to prioritize drawdown control.',
+    bestFor: 'Lower-risk simulations and unstable market conditions.',
+  },
+  aggressive: {
+    about: 'Aggressive accepts more trades and more volatility for higher upside attempts.',
+    works: 'It lowers the confidence threshold, risks 3% per trade, and sets wider profit targets, which can improve gains but increases drawdowns.',
+    bestFor: 'Strong market phases where you can tolerate larger swings.',
+  },
+  scalper: {
+    about: 'Scalper is designed for quick entries and exits rather than long holds.',
+    works: 'It uses tight ATR stops, smaller targets, and lower commission assumptions to model frequent short-duration trades.',
+    bestFor: 'Short intervals and liquid markets with low trading costs.',
+  },
+};
 
 function loadCustomPresets(): StrategyPreset[] {
   try {
