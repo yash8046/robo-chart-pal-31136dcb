@@ -320,6 +320,66 @@ export type Database = {
         }
         Relationships: []
       }
+      limit_orders: {
+        Row: {
+          cancelled_at: string | null
+          created_at: string
+          executed_at: string | null
+          executed_price: number | null
+          id: string
+          limit_price: number
+          locked_amount: number
+          metadata: Json
+          order_type: string
+          quantity: number
+          side: string
+          status: string
+          stock_name: string
+          symbol: string
+          updated_at: string
+          user_id: string
+          yahoo_symbol: string | null
+        }
+        Insert: {
+          cancelled_at?: string | null
+          created_at?: string
+          executed_at?: string | null
+          executed_price?: number | null
+          id?: string
+          limit_price: number
+          locked_amount: number
+          metadata?: Json
+          order_type?: string
+          quantity: number
+          side?: string
+          status?: string
+          stock_name: string
+          symbol: string
+          updated_at?: string
+          user_id: string
+          yahoo_symbol?: string | null
+        }
+        Update: {
+          cancelled_at?: string | null
+          created_at?: string
+          executed_at?: string | null
+          executed_price?: number | null
+          id?: string
+          limit_price?: number
+          locked_amount?: number
+          metadata?: Json
+          order_type?: string
+          quantity?: number
+          side?: string
+          status?: string
+          stock_name?: string
+          symbol?: string
+          updated_at?: string
+          user_id?: string
+          yahoo_symbol?: string | null
+        }
+        Relationships: []
+      }
       notification_preferences: {
         Row: {
           ai_insights: boolean
@@ -488,6 +548,7 @@ export type Database = {
           currency: string
           id: string
           initial_balance: number
+          locked_balance: number
           market: string
           updated_at: string
           user_id: string
@@ -497,6 +558,7 @@ export type Database = {
           currency?: string
           id?: string
           initial_balance?: number
+          locked_balance?: number
           market: string
           updated_at?: string
           user_id: string
@@ -506,6 +568,7 @@ export type Database = {
           currency?: string
           id?: string
           initial_balance?: number
+          locked_balance?: number
           market?: string
           updated_at?: string
           user_id?: string
@@ -1009,6 +1072,10 @@ export type Database = {
     }
     Functions: {
       award_xp: { Args: { _amount: number; _user_id: string }; Returns: Json }
+      cancel_limit_order: {
+        Args: { _order_id: string; _user_id: string }
+        Returns: Json
+      }
       check_and_increment_xp_cap: {
         Args: { _action_type: string; _cap: number; _user_id: string }
         Returns: boolean
@@ -1034,6 +1101,10 @@ export type Database = {
         Returns: number
       }
       ensure_credit_balance: { Args: { _user_id: string }; Returns: undefined }
+      execute_limit_buy_order: {
+        Args: { _current_price: number; _order_id: string; _user_id: string }
+        Returns: Json
+      }
       execute_sip_allocation: {
         Args: {
           _amount: number
@@ -1070,6 +1141,17 @@ export type Database = {
           source_queue: string
         }
         Returns: number
+      }
+      place_limit_buy_order: {
+        Args: {
+          _limit_price: number
+          _quantity: number
+          _stock_name: string
+          _symbol: string
+          _user_id: string
+          _yahoo_symbol: string
+        }
+        Returns: Json
       }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
