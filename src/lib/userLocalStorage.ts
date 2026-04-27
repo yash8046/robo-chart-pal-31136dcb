@@ -6,6 +6,7 @@
 const TRACKING_KEYS = [
   'ai_insight_uses',
   'backtest_uses',
+  'watchlist_count',
   'drawing_uses',
   'indicator_uses',
   'sip_count',
