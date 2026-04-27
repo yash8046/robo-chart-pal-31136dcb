@@ -21,7 +21,7 @@ function formatCompact(val: number) {
 }
 
 export default function PortfolioSummary() {
-  const { positions, updatePrice, balance, initialBalance, trades } = useTradingStore();
+  const { positions, updatePrice, balance, lockedBalance, initialBalance, trades } = useTradingStore();
   const isMobile = useIsMobile();
   const { totals: sipTotals } = useSipHoldingsLive();
 
@@ -49,7 +49,7 @@ export default function PortfolioSummary() {
     sipTotals.currentValue;
   const totalPnl = totalValue - investedAmount;
   const returnPercent = investedAmount > 0 ? (totalPnl / investedAmount) * 100 : 0;
-  const availableCash = calculateAvailableCash(initialBalance, balance, trades, investedAmount);
+  const availableCash = balance;
 
   return (
     <div className="space-y-2">
@@ -85,7 +85,7 @@ export default function PortfolioSummary() {
           />
         </div>
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Cash</p>
+          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Available</p>
           <AnimatedNumber
             value={availableCash}
             format={formatCompact}
@@ -93,11 +93,11 @@ export default function PortfolioSummary() {
           />
         </div>
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Invested</p>
+          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Locked</p>
           <AnimatedNumber
-            value={investedAmount}
+            value={lockedBalance}
             format={formatCompact}
-            className="font-mono text-sm font-bold text-foreground/80"
+            className="font-mono text-sm font-bold text-warning/80"
           />
         </div>
       </div>
