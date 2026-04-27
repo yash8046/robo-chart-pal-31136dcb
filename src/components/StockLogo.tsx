@@ -420,7 +420,7 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
     // Anti-flicker: when we have a confirmed cached resolution, render the image
     // immediately without the skeleton fade — it has already been served at least once.
     const skipSkeleton = !!cached && !cachedIsFallback && src === cached;
-    const showFallbackUnderlay = !loaded && !skipSkeleton;
+    const showImage = loaded || skipSkeleton;
 
     return (
       <div
@@ -430,9 +430,11 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
           color: fallbackGradient.text,
         }}
       >
-        <span className={`absolute inset-0 flex items-center justify-center drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)] transition-opacity duration-150 ${showFallbackUnderlay ? 'opacity-100' : 'opacity-0'}`}>
-          {fallbackInitials}
-        </span>
+        {!showImage && (
+          <span className="absolute inset-0 flex items-center justify-center drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)]">
+            {fallbackInitials}
+          </span>
+        )}
         <img
           key={`${src}-${reloadKey}`}
           src={src}
@@ -442,7 +444,7 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
           loading="lazy"
           decoding="async"
           draggable={false}
-          className={`relative w-full h-full object-contain bg-background/95 p-1.5 ${skipSkeleton ? 'opacity-100' : `transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}`}
+          className={`relative w-full h-full object-contain bg-background p-1.5 transition-opacity duration-150 ${showImage ? 'opacity-100' : 'opacity-0'}`}
           onLoad={(e) => {
             const img = e.currentTarget;
             // Reject tiny favicons (<24px) — Google sometimes returns 16x16
