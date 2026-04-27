@@ -494,7 +494,7 @@ export default function AISignals() {
                 </div>
                 <div>
                   <div className={`text-[12px] font-extrabold tracking-tight ${cfg.color}`}>{cfg.label}</div>
-                  <div className="text-[9px] text-muted-foreground/70 font-mono">{selectedSymbol}</div>
+                  <div className="text-[9px] text-muted-foreground/70 font-mono">{displaySymbol}</div>
                 </div>
               </div>
               <span
@@ -616,7 +616,7 @@ export default function AISignals() {
 
           <div className="text-center space-y-1">
             <div className="text-[14px] font-bold text-foreground tracking-tight">Ready to analyze</div>
-            <div className="text-[10px] text-muted-foreground/70">{selectedSymbol} · {selectedTimeframe}</div>
+            <div className="text-[10px] text-muted-foreground/70">{displaySymbol} · {selectedTimeframe}</div>
           </div>
 
           {/* PREMIUM Generate Insight button */}
