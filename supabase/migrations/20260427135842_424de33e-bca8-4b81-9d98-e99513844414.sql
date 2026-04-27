@@ -1,0 +1,4 @@
+REVOKE ALL ON FUNCTION public.process_google_play_payment(uuid, text, text, text, text, text, text, boolean, boolean, timestamp with time zone, integer, text, integer, integer, text, text, text, text, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.process_google_play_payment(uuid, text, text, text, text, text, text, boolean, boolean, timestamp with time zone, integer, text, integer, integer, text, text, text, text, jsonb) FROM anon;
+REVOKE ALL ON FUNCTION public.process_google_play_payment(uuid, text, text, text, text, text, text, boolean, boolean, timestamp with time zone, integer, text, integer, integer, text, text, text, text, jsonb) FROM authenticated;
+GRANT EXECUTE ON FUNCTION public.process_google_play_payment(uuid, text, text, text, text, text, text, boolean, boolean, timestamp with time zone, integer, text, integer, integer, text, text, text, text, jsonb) TO service_role;
