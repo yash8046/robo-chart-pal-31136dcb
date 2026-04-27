@@ -62,6 +62,17 @@ const CACHE_TTL: Record<string, number> = {
 
 const INDIAN_INDEX_SYMBOLS = new Set(['^NSEI', '^BSESN', '^NSEBANK']);
 
+function normalizeStockSymbolInput(symbol: string) {
+  let decoded = symbol.trim();
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch {}
+
+  return decoded
+    .replace(/^M_MFIN(?=\.|$)/i, 'M&MFIN')
+    .replace(/^M_M(?=\.|$)/i, 'M&M');
+}
+
 function inferRegionFromSymbol(symbol: string, fallback?: 'IN' | 'US', symbolIsYahoo?: boolean): 'IN' | 'US' | undefined {
   if (fallback) return fallback;
   if (symbol.endsWith('.NS') || symbol.endsWith('.BO') || INDIAN_INDEX_SYMBOLS.has(symbol) || symbol.startsWith('^')) {
@@ -108,7 +119,8 @@ export async function fetchYahooFinanceData(
   skipCache: boolean = false,
   symbolIsYahoo: boolean = false
 ): Promise<YahooResponse> {
-  const cacheKey = `${symbol}-${timeframe}-${backtest}-${region || ''}-${symbolIsYahoo}`;
+  const normalizedSymbol = normalizeStockSymbolInput(symbol);
+  const cacheKey = `${normalizedSymbol}-${timeframe}-${backtest}-${region || ''}-${symbolIsYahoo}`;
 
   if (!skipCache) {
     const cached = dataCache.get(cacheKey);
@@ -121,14 +133,14 @@ export async function fetchYahooFinanceData(
   const map = backtest ? BACKTEST_INTERVAL_MAP : INTERVAL_MAP;
   const params = map[timeframe] || map['1D'];
 
-  const inferredRegion = inferRegionFromSymbol(symbol, region, symbolIsYahoo);
+  const inferredRegion = inferRegionFromSymbol(normalizedSymbol, region, symbolIsYahoo);
 
   let result: YahooResponse;
 
   try {
-    result = await invokeYahoo(symbol, params.interval, params.range, inferredRegion, symbolIsYahoo);
+    result = await invokeYahoo(normalizedSymbol, params.interval, params.range, inferredRegion, symbolIsYahoo);
   } catch (primaryError) {
-    const resolved = await resolveYahooSymbol(symbol);
+    const resolved = await resolveYahooSymbol(normalizedSymbol);
     if (!resolved) throw primaryError;
 
     result = await invokeYahoo(
