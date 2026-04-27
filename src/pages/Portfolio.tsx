@@ -523,6 +523,23 @@ export default function Portfolio() {
           </div>
         )}
       </div>
+      <TradeBottomSheet
+        open={!!stockTrade}
+        onClose={() => setStockTrade(null)}
+        side={stockTrade?.side || 'buy'}
+        symbol={stockTrade?.symbol || ''}
+        price={stockTrade?.price || 0}
+        stockName={stockTrade?.symbol || ''}
+      />
+      <CryptoTradeBottomSheet
+        open={!!cryptoTrade}
+        onClose={() => setCryptoTrade(null)}
+        side={cryptoTrade?.side || 'buy'}
+        pair={cryptoTrade?.pair || ''}
+        priceUsd={cryptoTrade?.priceUsd || 0}
+        cryptoName={cryptoTrade?.baseAsset || ''}
+        baseAsset={cryptoTrade?.baseAsset || ''}
+      />
     </div>
     </DesktopLayout>
   );
