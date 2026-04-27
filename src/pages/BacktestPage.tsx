@@ -1078,6 +1078,13 @@ export default function BacktestPage() {
                   >
                     {preset.name}
                   </button>
+                  <StrategyInfoButton
+                    title={preset.name}
+                    description={preset.description}
+                    about={BUILTIN_PRESET_EXPLAINERS[preset.id]?.about}
+                    works={BUILTIN_PRESET_EXPLAINERS[preset.id]?.works}
+                    bestFor={BUILTIN_PRESET_EXPLAINERS[preset.id]?.bestFor}
+                  />
                   {preset.isCustom && (
                     <button onClick={() => deleteCustomPreset(preset.id)} className="p-1 text-loss/40 hover:text-loss transition-colors">
                       <X className="w-3 h-3" />
