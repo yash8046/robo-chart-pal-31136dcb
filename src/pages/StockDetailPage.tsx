@@ -372,7 +372,7 @@ export default function StockDetailPage() {
   const { marketRegion, setSelectedSymbol, setSelectedTimeframe, watchlist, loadUserWatchlist } = useTradingStore();
   const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
-  const { awardXP: awardPageXP } = useGamificationContext();
+  const { awardXP: awardPageXP, unlockAchievement } = useGamificationContext();
   const viewTrackedRef = useRef(false);
   const { data: sipHoldings } = useSipHoldings();
   const { data: sipPlans } = useSipPlans();
@@ -397,6 +397,10 @@ export default function StockDetailPage() {
           symbol,
           sort_order: watchlist.length,
         });
+        const nextWatchlistCount = watchlist.length + 1;
+        awardPageXP('WATCHLIST_ADD').catch(() => {});
+        if (nextWatchlistCount >= 5) unlockAchievement('watchlist_5').catch(() => {});
+        if (nextWatchlistCount >= 15) unlockAchievement('watchlist_15').catch(() => {});
         toast.success(`${symbol} added to watchlist`);
       }
       await loadUserWatchlist();
@@ -405,7 +409,7 @@ export default function StockDetailPage() {
     } finally {
       setWatchlistBusy(false);
     }
-  }, [symbol, isInWatchlist, watchlist.length, loadUserWatchlist, watchlistBusy]);
+  }, [symbol, isInWatchlist, watchlist.length, loadUserWatchlist, watchlistBusy, awardPageXP, unlockAchievement]);
 
   const openFullChart = useCallback(() => {
     if (!data) return;
