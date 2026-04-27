@@ -121,7 +121,7 @@ export default function TradeHistory() {
       )}
 
       {hiddenCount > 0 && (
-        <Link to="/pricing" className="flex items-center justify-center gap-1.5 py-2 text-[10px] text-warning/70 font-medium">
+        <Link to="/credits" className="flex items-center justify-center gap-1.5 py-2 text-[10px] text-warning/70 font-medium">
           <Lock className="w-3 h-3" />
           {hiddenCount} older trades hidden • Upgrade for full history
         </Link>
