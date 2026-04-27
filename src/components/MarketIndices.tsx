@@ -17,7 +17,7 @@ export interface MarketTickerItem {
 const INDEX_PLACEHOLDERS: MarketTickerItem[] = [
   { name: 'NIFTY 50', symbol: '^NSEI', price: 23897.95, changePercent: -1.14, open: 24120.4, high: 24210.65, low: 23870.2, previousClose: 24172.55 },
   { name: 'SENSEX', symbol: '^BSESN', price: 76664.21, changePercent: -1.29, open: 77580.6, high: 77802.14, low: 76581.3, previousClose: 77664.38 },
-  { name: 'BANKNIFTY', symbol: '^NSEBANK', price: 51200.45, changePercent: 0.45, open: 50982.1, high: 51360.75, low: 50844.25, previousClose: 50971.05 },
+  { name: 'BANK NIFTY', symbol: '^NSEBANK', price: 51200.45, changePercent: 0.45, open: 50982.1, high: 51360.75, low: 50844.25, previousClose: 50971.05 },
 ];
 
 const POLL_INTERVAL_MS = 15_000;
@@ -106,7 +106,7 @@ export function MarketTicker({
         {loading ? (
           <MarketTickerSkeleton />
         ) : (
-          <div className="flex w-max min-w-max items-center gap-x-6">
+          <div className="flex w-max min-w-max items-center gap-x-5">
             {items.map((item) => {
               const changeValue = parseMarketNumber(item.changePercent);
               const isPositive = changeValue >= 0;
@@ -117,9 +117,9 @@ export function MarketTicker({
                   onClick={() => onSelect?.(item)}
                   className="flex shrink-0 items-center gap-x-2 whitespace-nowrap text-left transition-transform duration-100 active:scale-95"
                 >
-                  <span className="text-sm font-medium text-muted-foreground">{item.name}</span>
-                  <span className="font-mono text-sm font-medium text-foreground">{formatIndexPrice(item.price)}</span>
-                  <span className={`rounded-md px-2 py-[2px] font-mono text-sm font-medium ${isPositive ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
+                  <span className="text-[12px] font-medium text-muted-foreground">{item.name}</span>
+                  <span className="font-mono text-[12px] font-medium text-foreground">{formatIndexPrice(item.price)}</span>
+                  <span className={`rounded-md px-1.5 py-[2px] font-mono text-[12px] font-medium ${isPositive ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
                     {formatChangePercent(item.changePercent)}
                   </span>
                 </button>
