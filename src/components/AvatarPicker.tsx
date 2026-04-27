@@ -54,7 +54,7 @@ export default function AvatarPicker({ onClose }: Props) {
                   isActive ? 'ring-2 ring-primary' : ''
                 }`}
                 style={{
-                  background: isActive ? 'hsl(172 66% 50% / 0.08)' : 'rgba(255,255,255,0.03)',
+                  background: isActive ? 'hsl(172 66% 50% / 0.08)' : 'hsl(var(--card) / 0.72)',
                   border: `1px solid ${isActive ? 'hsl(172 66% 50% / 0.3)' : 'hsl(var(--border) / 0.42)'}`,
                 }}
               >
