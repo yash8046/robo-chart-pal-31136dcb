@@ -10,8 +10,14 @@ const supabaseUrl = Deno.env.get("SUPABASE_URL");
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
 
+function activeBonusCredits(balance: any) {
+  if (!balance?.bonus_credits) return 0;
+  if (!balance?.bonus_expires_at) return balance.bonus_credits ?? 0;
+  return new Date(balance.bonus_expires_at) > new Date() ? balance.bonus_credits ?? 0 : 0;
+}
+
 function balanceTotal(balance: any) {
-  return (balance?.daily_credits ?? 0) + (balance?.monthly_credits ?? 0) + (balance?.topup_credits ?? 0) + (balance?.bonus_credits ?? 0);
+  return (balance?.daily_credits ?? 0) + (balance?.monthly_credits ?? 0) + (balance?.topup_credits ?? 0) + activeBonusCredits(balance);
 }
 
 serve(async (req) => {
@@ -57,7 +63,7 @@ serve(async (req) => {
         daily_credits: balance?.daily_credits ?? 0,
         monthly_credits: balance?.monthly_credits ?? 0,
         purchased_credits: balance?.topup_credits ?? 0,
-        bonus_credits: balance?.bonus_credits ?? 0,
+        bonus_credits: activeBonusCredits(balance),
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
