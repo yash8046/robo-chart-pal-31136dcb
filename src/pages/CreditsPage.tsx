@@ -1,6 +1,6 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, Crown, Sparkles, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, Lock, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, AlertTriangle, Flame, History } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
@@ -10,6 +10,7 @@ import { consumePurchase, fetchInAppPurchases, purchaseInApp, purchaseSubscripti
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { CreditsHeaderTotal, CreditsRewardHistory, DAILY_REWARD_AMOUNTS, getRewardDayIndex, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
 
 async function verifyGooglePlayPurchase(result: { productId: string; purchaseToken: string; orderId?: string }, productType: 'subs' | 'inapp') {
   const { data, error } = await supabase.functions.invoke('verify-google-play-purchase', {
@@ -24,8 +25,6 @@ async function verifyGooglePlayPurchase(result: { productId: string; purchaseTok
   }
   return data;
 }
-
-const DAILY_REWARDS = [1, 1, 2, 2, 2, 3, 5];
 
 const PLAN_CARDS: {
   id: PlanType;
@@ -100,6 +99,7 @@ export default function CreditsPage() {
   const { credits, balance, loading, addCredits, fetchCredits } = useCredits();
   const {
     plan,
+    subscription,
     canClaimDaily,
     loading: subLoading,
     refetch,
@@ -110,8 +110,8 @@ export default function CreditsPage() {
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
 
-  const streakDay = useMemo(() => new Date().getDay(), []);
-  const displayStreak = Math.min(7, Math.max(1, streakDay + (canClaimDaily ? 0 : 1)));
+  const streakDay = getRewardDayIndex(canClaimDaily, subscription?.last_daily_claim);
+  const displayStreak = Math.min(7, Math.max(1, streakDay + 1));
 
   const [countdown, setCountdown] = useState('');
   useEffect(() => {
@@ -271,43 +271,23 @@ export default function CreditsPage() {
           </div>
 
           <div className="space-y-5 overflow-x-hidden">
-            <GlassSection className="p-5">
-              <div
-                className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full blur-3xl"
-                style={{ background: 'radial-gradient(circle, hsl(var(--primary) / 0.34), transparent 68%)' }}
-              />
-              <div
-                className="pointer-events-none absolute -bottom-20 left-8 h-40 w-40 rounded-full blur-3xl"
-                style={{ background: 'radial-gradient(circle, hsl(204 90% 58% / 0.22), transparent 68%)' }}
-              />
-
-              <div className="relative z-10 flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary" style={{ background: 'hsl(var(--primary) / 0.10)', borderColor: 'hsl(var(--primary) / 0.22)' }}>
-                    <Sparkles className="h-3 w-3" />
-                    {currentPlanLabel}
-                  </div>
-                  <div className="font-mono text-6xl font-extrabold leading-none tracking-tight text-foreground">
-                    {credits === null || subLoading ? '—' : totalCredits}
-                  </div>
-                  <p className="mt-2 text-sm font-semibold text-muted-foreground">Total Credits</p>
-                </div>
-                <Link
-                  to="/pricing"
-                  className="shrink-0 rounded-2xl border px-3 py-2 text-[10px] font-bold text-primary transition-all active:scale-95"
-                  style={{ background: 'hsl(var(--card) / 0.58)', borderColor: 'hsl(var(--primary) / 0.20)' }}
-                >
-                  Plans
-                </Link>
-              </div>
+            <div className="relative">
+              <CreditsHeaderTotal totalCredits={totalCredits} loading={credits === null || subLoading} planLabel={currentPlanLabel} />
+              <Link
+                to="/pricing"
+                className="absolute right-4 top-4 z-10 shrink-0 rounded-2xl border px-3 py-2 text-[10px] font-bold text-primary transition-all active:scale-95"
+                style={{ background: 'hsl(var(--card) / 0.70)', borderColor: 'hsl(var(--primary) / 0.20)' }}
+              >
+                Plans
+              </Link>
 
               {isLowCredits && credits !== null && (
-                <div className="relative z-10 mt-4 flex items-center gap-2 rounded-2xl border px-3 py-2 text-[11px] text-warning" style={{ background: 'hsl(var(--warning) / 0.08)', borderColor: 'hsl(var(--warning) / 0.20)' }}>
+                <div className="mt-3 flex items-center gap-2 rounded-2xl border px-3 py-2 text-[11px] text-warning" style={{ background: 'hsl(var(--warning) / 0.08)', borderColor: 'hsl(var(--warning) / 0.20)' }}>
                   <AlertTriangle className="h-3.5 w-3.5" />
                   Low balance — claim or earn more credits.
                 </div>
               )}
-            </GlassSection>
+            </div>
 
             <GlassSection>
               <div className="mb-4 flex items-center justify-between gap-3">
@@ -344,7 +324,7 @@ export default function CreditsPage() {
             </GlassSection>
 
             <GlassSection className="p-0">
-              <div className="relative overflow-hidden p-4" style={{ background: 'linear-gradient(135deg, hsl(var(--primary) / 0.16), hsl(var(--gain) / 0.10), transparent 74%)' }}>
+              <div className="relative overflow-hidden p-4" style={{ background: 'linear-gradient(135deg, hsl(var(--primary) / 0.18), hsl(var(--gain) / 0.12), hsl(190 90% 72% / 0.10) 76%)' }}>
                 <div className="mb-4 flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="flex items-center gap-2 text-sm font-extrabold text-foreground">
@@ -353,73 +333,34 @@ export default function CreditsPage() {
                       </span>
                       Daily Login Rewards
                     </h2>
-                    <p className="mt-1 text-[11px] font-semibold text-muted-foreground">Day {displayStreak} streak · next reward +{DAILY_REWARDS[streakDay]}</p>
+                    <p className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground"><Flame className="h-3 w-3 text-warning" /> {displayStreak} Day Streak · next reward +{DAILY_REWARD_AMOUNTS[streakDay]}</p>
                   </div>
-                  <div className="shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--border) / 0.46)' }}>
-                    {canClaimDaily ? 'Ready' : countdown}
-                  </div>
+                  <RewardCountdownPill countdown={countdown} canClaimDaily={canClaimDaily} />
                 </div>
 
-              <div className="grid grid-cols-7 gap-1.5">
-                {DAILY_REWARDS.map((reward, i) => {
-                  const isCurrent = i === streakDay && canClaimDaily;
-                  const isClaimed = (!canClaimDaily && i === streakDay) || claimedDay === i || i < streakDay;
-                  const isLocked = i > streakDay;
-                  const isFinal = i === 6;
+                <RewardStreakCards currentDayIndex={streakDay} canClaimDaily={canClaimDaily} claimedDay={claimedDay} compact onClaim={handleClaimDaily} claiming={claiming} />
 
-                  return (
-                    <button
-                      key={i}
-                      disabled={!isCurrent || claiming}
-                      onClick={isCurrent ? handleClaimDaily : undefined}
-                      className={cn(
-                        'relative flex min-w-0 flex-col items-center justify-center rounded-full border py-2 transition-all duration-300 active:scale-95',
-                        isCurrent && 'animate-pulse-slow',
-                        isLocked && 'blur-[0.2px]'
-                      )}
-                      style={{
-                        minHeight: isFinal ? '68px' : '58px',
-                        background: isCurrent
-                          ? 'linear-gradient(180deg, hsl(var(--gain) / 0.20), hsl(var(--primary) / 0.08))'
-                          : isClaimed
-                            ? 'hsl(var(--gain) / 0.08)'
-                            : 'hsl(var(--background) / 0.42)',
-                        borderColor: isCurrent
-                          ? 'hsl(var(--gain) / 0.45)'
-                          : isFinal
-                            ? 'hsl(var(--warning) / 0.35)'
-                            : 'hsl(var(--border) / 0.55)',
-                        boxShadow: isCurrent
-                          ? '0 0 24px hsl(var(--gain) / 0.25)'
-                          : isFinal
-                            ? '0 0 18px hsl(var(--warning) / 0.14)'
-                            : undefined,
-                        opacity: isLocked ? 0.52 : 1,
-                      }}
-                    >
-                      <span className="text-[8px] font-bold text-muted-foreground">D{i + 1}</span>
-                      {isClaimed && !isCurrent ? (
-                        <Check className="mt-1 h-4 w-4 text-gain" />
-                      ) : isLocked ? (
-                        <Lock className="mt-1 h-3.5 w-3.5 text-muted-foreground" />
-                      ) : (
-                        <span className={cn('mt-1 font-mono text-xs font-extrabold text-foreground', isFinal && 'text-sm text-warning')}>+{reward}</span>
-                      )}
-                      {isCurrent && claiming && <Loader2 className="absolute -right-1 -top-1 h-3.5 w-3.5 animate-spin text-gain" />}
-                    </button>
-                  );
-                })}
-              </div>
+                <div className="mt-4 h-2 overflow-hidden rounded-full" style={{ background: 'hsl(var(--background) / 0.42)', boxShadow: 'inset 0 2px 5px hsl(var(--foreground) / 0.08)' }}>
+                  <div className="h-full rounded-full transition-all duration-700" style={{ width: `${(displayStreak / 7) * 100}%`, background: 'linear-gradient(90deg, hsl(var(--primary)), hsl(var(--gain)), hsl(var(--warning)))', boxShadow: '0 0 18px hsl(var(--gain) / 0.32)' }} />
+                </div>
 
               <button
                 onClick={handleClaimDaily}
                 disabled={!canClaimDaily || claiming}
-                className="btn-gradient-primary mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-primary-foreground shadow-lg transition-all active:scale-[0.98] disabled:opacity-60"
+                className="reward-claim-button mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-primary-foreground shadow-lg transition-all active:scale-[0.98] disabled:opacity-75"
               >
                 {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />}
-                {canClaimDaily ? "Claim Today’s Reward" : 'Reward Claimed'}
+                {canClaimDaily ? 'Claim Reward' : 'Come back tomorrow'}
               </button>
               </div>
+            </GlassSection>
+
+            <GlassSection>
+              <div className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground">
+                <History className="h-4 w-4 text-primary" />
+                Reward History
+              </div>
+              <CreditsRewardHistory />
             </GlassSection>
 
             <section className="overflow-x-hidden">
