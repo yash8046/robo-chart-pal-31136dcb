@@ -188,7 +188,7 @@ export default function BottomToolDock({
       <button
         key={`${labelPrefix || 'pinned'}-${mode}`}
         onClick={() => setDrawingMode(active ? 'none' : mode)}
-        className="h-10 w-10 rounded-xl flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
+        className="h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
         style={{
           color: active ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.78)',
           background: active ? 'hsl(var(--primary) / 0.14)' : 'hsl(var(--foreground) / 0.04)',
@@ -197,7 +197,7 @@ export default function BottomToolDock({
         aria-label={meta.label}
         title={meta.label}
       >
-        <Icon className="w-[17px] h-[17px]" strokeWidth={active ? 2.4 : 2} />
+        <Icon className="w-4 h-4" strokeWidth={active ? 2.4 : 2} />
       </button>
     );
   };
