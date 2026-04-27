@@ -26,7 +26,7 @@ export default function DrawingToolbar({
 
   return (
     <div
-      className="flex items-center gap-1 bg-card border border-border rounded-lg shadow-lg px-1.5 py-1"
+      className="flex max-w-[calc(100vw-1rem)] items-center gap-1 overflow-x-auto bg-card border border-border rounded-lg shadow-lg px-1.5 py-1 scrollbar-none"
       style={style}
       onPointerDown={(e) => e.stopPropagation()}
     >
