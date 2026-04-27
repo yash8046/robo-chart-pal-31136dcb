@@ -122,21 +122,21 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
       {/* Trigger Button */}
       <button
         onClick={() => gateWithAd(handleExplain)}
-        className={`group relative flex items-center justify-center gap-1.5 h-9 rounded-xl overflow-hidden transition-all duration-300 active:scale-95 hover:scale-[1.03] ${compact ? 'w-9 px-0' : 'px-3'}`}
+        className={`group relative flex items-center justify-center gap-1.5 h-9 rounded-xl overflow-hidden transition-all duration-300 active:scale-95 hover:scale-[1.03] ${compact ? 'px-2.5 min-w-[76px]' : 'px-3'}`}
         style={{
-          background: 'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(var(--primary) / 0.08) 50%, hsl(199 89% 60% / 0.14) 100%)',
+          background: 'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(var(--primary) / 0.08) 100%)',
           border: '1px solid hsl(var(--primary) / 0.35)',
           backdropFilter: 'blur(14px) saturate(160%)',
           WebkitBackdropFilter: 'blur(14px) saturate(160%)',
-          boxShadow: '0 4px 16px -2px hsl(var(--primary) / 0.35), inset 0 1px 0 0 hsl(0 0% 100% / 0.12)',
+          boxShadow: '0 4px 16px -2px hsl(var(--primary) / 0.35), inset 0 1px 0 0 hsl(var(--background) / 0.18)',
         }}
         title="AI explains this chart"
       >
         <span className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-[1100ms] ease-out"
-          style={{ background: 'linear-gradient(110deg, transparent 30%, hsl(0 0% 100% / 0.18) 50%, transparent 70%)' }}
+          style={{ background: 'linear-gradient(110deg, transparent 30%, hsl(var(--background) / 0.18) 50%, transparent 70%)' }}
         />
         <Sparkles className="relative w-3.5 h-3.5 text-primary drop-shadow-[0_0_6px_hsl(var(--primary)/0.8)]" />
-        <span className={`relative text-[11px] font-bold tracking-tight bg-gradient-to-r from-primary via-foreground to-primary bg-clip-text text-transparent ${compact ? 'sr-only' : ''}`}>
+        <span className="relative text-[11px] font-bold tracking-tight text-foreground">
           Explain
         </span>
       </button>

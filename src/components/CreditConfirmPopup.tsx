@@ -19,7 +19,7 @@ export default function CreditConfirmPopup({ open, onClose, onConfirm, credits, 
       onClose={onClose}
       title={featureName}
       subtitle={`Uses ${cost} credit${cost !== 1 ? 's' : ''} · ${credits ?? 0} remaining`}
-      icon={<Brain className="w-4 h-4" style={{ color: 'rgba(255,255,255,0.5)' }} />}
+      icon={<Brain className="w-4 h-4 text-primary" />}
       maxWidth={340}
       closeOnBackdrop={false}
       swipeToClose={false}
@@ -29,14 +29,14 @@ export default function CreditConfirmPopup({ open, onClose, onConfirm, credits, 
           Continue — {cost} Credit{cost !== 1 ? 's' : ''}
         </GlassButton>
 
-        <p className="text-center text-[10px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
+        <p className="text-center text-[10px] text-muted-foreground">
           {remaining} credit{remaining !== 1 ? 's' : ''} remaining after this
         </p>
 
         <button
           onClick={onClose}
           className="w-full py-1 text-[11px] transition-colors"
-          style={{ color: 'rgba(255,255,255,0.3)' }}
+          style={{ color: 'hsl(var(--muted-foreground))' }}
         >
           Cancel
         </button>

@@ -21,9 +21,9 @@ interface GlassPopupProps {
   creditsBadge?: ReactNode;
 }
 
-const POPUP_BG = 'linear-gradient(180deg, hsl(var(--card-bg) / 0.96) 0%, hsl(var(--background) / 0.98) 100%)';
+const POPUP_BG = 'linear-gradient(180deg, hsl(var(--card-bg) / 0.98) 0%, hsl(var(--background) / 0.99) 100%)';
 const POPUP_BORDER = 'hsl(var(--border-color))';
-const POPUP_SHADOW = '0 10px 40px hsl(var(--foreground) / 0.16), 0 0 0 0.5px hsl(var(--foreground) / 0.04) inset';
+const POPUP_SHADOW = '0 10px 40px hsl(var(--foreground) / 0.18), 0 0 0 0.5px hsl(var(--background) / 0.22) inset';
 
 export default function GlassPopup({
   open,
@@ -95,7 +95,7 @@ export default function GlassPopup({
         className="fixed inset-0"
         style={{
           zIndex,
-          background: 'hsl(var(--foreground) / 0.28)',
+          background: 'hsl(var(--background) / 0.64)',
           backdropFilter: 'blur(4px)',
           WebkitBackdropFilter: 'blur(4px)',
           animation: 'gp-fade-in 200ms ease-out',
@@ -115,7 +115,7 @@ export default function GlassPopup({
           backdropFilter: 'blur(25px) saturate(140%)',
           WebkitBackdropFilter: 'blur(25px) saturate(140%)',
           border: `1px solid ${POPUP_BORDER}`,
-          borderRadius: 22,
+          borderRadius: 18,
           boxShadow: POPUP_SHADOW,
           animation: centered
             ? 'gp-scale-in 250ms cubic-bezier(0.16, 1, 0.3, 1)'
@@ -135,7 +135,7 @@ export default function GlassPopup({
 
         {/* Header: Icon + Title (left) | Close (right) */}
         {(title || showClose) && (
-          <div className="flex items-start gap-3 px-5 pt-3 pb-1">
+          <div className="flex items-start gap-3 px-5 pt-3 pb-1 text-foreground">
             {icon && (
               <div
                 className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5"
@@ -173,7 +173,7 @@ export default function GlassPopup({
         )}
 
         {/* Body */}
-        <div className="px-5 pb-5 pt-2">
+        <div className="px-5 pb-5 pt-2 text-foreground">
           {children}
         </div>
       </div>
@@ -213,7 +213,7 @@ export function GlassButton({
 }) {
   const base = 'w-full flex items-center justify-center gap-2 py-3 rounded-xl text-[13px] font-semibold transition-all active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed';
   const variants: Record<string, string> = {
-    primary: 'text-white',
+    primary: 'text-primary-foreground',
     ghost: 'text-foreground/50 hover:text-foreground/70',
     danger: 'text-loss bg-loss/8 border border-loss/15',
   };

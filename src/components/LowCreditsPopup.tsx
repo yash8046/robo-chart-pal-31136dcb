@@ -21,10 +21,10 @@ function OptionRow({ icon, iconBg, label, desc, right, onClick }: {
   return (
     <button
       onClick={onClick}
-      className="w-full flex items-center gap-3 p-3 rounded-xl transition-all active:scale-[0.97]"
+      className="w-full flex items-center gap-3 p-3 rounded-xl transition-all active:scale-[0.97] text-foreground"
       style={{
-        background: 'rgba(255, 255, 255, 0.03)',
-        border: '1px solid rgba(255, 255, 255, 0.06)',
+        background: 'hsl(var(--bg-secondary) / 0.72)',
+        border: '1px solid hsl(var(--border-color))',
       }}
     >
       <div
@@ -34,8 +34,8 @@ function OptionRow({ icon, iconBg, label, desc, right, onClick }: {
         {icon}
       </div>
       <div className="flex-1 text-left">
-        <div className="text-[12px] font-medium text-foreground/80">{label}</div>
-        <div className="text-[10px]" style={{ color: 'rgba(255,255,255,0.35)' }}>{desc}</div>
+        <div className="text-[12px] font-semibold text-foreground">{label}</div>
+        <div className="text-[10px] text-muted-foreground">{desc}</div>
       </div>
       {right}
     </button>
@@ -51,13 +51,13 @@ export default function LowCreditsPopup({ open, onClose, onWatchAd, credits, nee
       onClose={onClose}
       title="Not Enough Credits"
       subtitle={`Need ${needed} · Have ${credits ?? 0}`}
-      icon={<AlertTriangle className="w-4 h-4" style={{ color: 'rgba(255,255,255,0.5)' }} />}
+      icon={<AlertTriangle className="w-4 h-4 text-warning" />}
       maxWidth={340}
     >
       <div className="space-y-2 pt-1">
         <OptionRow
           icon={<Play className="w-3.5 h-3.5 text-gain" />}
-          iconBg="rgba(34, 197, 94, 0.1)"
+          iconBg="hsl(var(--gain) / 0.1)"
           label="Watch Ad"
           desc="Earn 1 free credit"
           right={<span className="text-[11px] font-semibold text-gain font-mono">+1</span>}
@@ -73,8 +73,8 @@ export default function LowCreditsPopup({ open, onClose, onWatchAd, credits, nee
         />
 
         <OptionRow
-          icon={<Sparkles className="w-3.5 h-3.5 text-purple-400" />}
-          iconBg="rgba(139, 92, 246, 0.08)"
+          icon={<Sparkles className="w-3.5 h-3.5 text-primary" />}
+          iconBg="hsl(var(--primary) / 0.08)"
           label="Upgrade Plan"
           desc="Daily credits & premium"
           onClick={() => { onClose(); navigate('/pricing'); }}
@@ -83,7 +83,7 @@ export default function LowCreditsPopup({ open, onClose, onWatchAd, credits, nee
         <button
           onClick={onClose}
           className="w-full py-1.5 text-[11px] transition-colors mt-1"
-          style={{ color: 'rgba(255,255,255,0.3)' }}
+          style={{ color: 'hsl(var(--muted-foreground))' }}
         >
           Cancel
         </button>
