@@ -13,8 +13,12 @@ import { cn } from '@/lib/utils';
 import { CreditsHeaderTotal, CreditsRewardHistory, DAILY_REWARD_AMOUNTS, getRewardDayIndexFromStreak, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
 
 const verifyingPurchaseTokens = new Set<string>();
+const verifiedPurchaseResults = new Map<string, { success: boolean; creditsAdded?: number; credits_added?: number; alreadyProcessed?: boolean; duplicate?: boolean; balance?: unknown }>();
 
 async function verifyGooglePlayPurchase(result: { productId: string; purchaseToken: string; orderId?: string }, productType: 'subs' | 'inapp') {
+  const cached = verifiedPurchaseResults.get(result.purchaseToken);
+  if (cached) return cached;
+
   if (verifyingPurchaseTokens.has(result.purchaseToken)) {
     throw new Error('This purchase is already being verified. Please wait.');
   }
@@ -24,9 +28,18 @@ async function verifyGooglePlayPurchase(result: { productId: string; purchaseTok
   if (!userId) throw new Error('Please sign in again before completing purchase verification.');
 
   verifyingPurchaseTokens.add(result.purchaseToken);
-  const { data, error } = await supabase.functions.invoke('verify-payment', {
-    body: { productId: result.productId, purchaseToken: result.purchaseToken, orderId: result.orderId, productType, userId },
-  });
+  let data: any;
+  let error: any;
+  try {
+    const response = await supabase.functions.invoke('verify-payment', {
+      body: { productId: result.productId, purchaseToken: result.purchaseToken, orderId: result.orderId, productType, userId },
+    });
+    data = response.data;
+    error = response.error;
+  } catch (invokeError) {
+    verifyingPurchaseTokens.delete(result.purchaseToken);
+    throw invokeError;
+  }
   let functionError = '';
   const response = (error as any)?.context;
   if (response && typeof response.clone === 'function') {
@@ -49,7 +62,10 @@ async function verifyGooglePlayPurchase(result: { productId: string; purchaseTok
     }
     throw new Error(message);
   }
-  return data as { success: boolean; creditsAdded?: number; credits_added?: number; alreadyProcessed?: boolean; duplicate?: boolean; balance?: unknown };
+  verifyingPurchaseTokens.delete(result.purchaseToken);
+  const verified = data as { success: boolean; creditsAdded?: number; credits_added?: number; alreadyProcessed?: boolean; duplicate?: boolean; balance?: unknown };
+  verifiedPurchaseResults.set(result.purchaseToken, verified);
+  return verified;
 }
 
 const PLAN_CARDS: {
