@@ -31,7 +31,8 @@ export default function PortfolioSummary() {
     let active = true;
     const refreshPositionPrices = async () => {
       await Promise.allSettled(positions.map(async (position) => {
-        const data = await fetchYahooFinanceData(position.symbol, '1D');
+        const fetchSymbol = position.yahooSymbol || position.symbol;
+        const data = await fetchYahooFinanceData(fetchSymbol, '1D', false, undefined, true, !!position.yahooSymbol);
         if (!active || !data.regularMarketPrice) return;
         updatePrice(position.symbol, data.regularMarketPrice, data.previousClose || data.regularMarketPrice);
       }));
@@ -40,7 +41,7 @@ export default function PortfolioSummary() {
     refreshPositionPrices();
     const interval = window.setInterval(refreshPositionPrices, 60_000);
     return () => { active = false; window.clearInterval(interval); };
-  }, [positions.map((position) => position.symbol).join(','), updatePrice]);
+  }, [positions.map((position) => `${position.symbol}:${position.yahooSymbol || ''}`).join(','), updatePrice]);
 
   const investedAmount = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0) + sipTotals.invested;
   const totalValue =
