@@ -34,6 +34,14 @@ serve(async (req) => {
       'AEGISCHEM': 'AEGISLOG.NS',
       'MOTHERSUMI.NS': 'MOTHERSON.NS',
       'MOTHERSUMI': 'MOTHERSON.NS',
+      'M_M.NS': 'M&M.NS',
+      'M_M': 'M&M.NS',
+      'M_MFIN.NS': 'M&MFIN.NS',
+      'M_MFIN': 'M&MFIN.NS',
+      'M%26M.NS': 'M&M.NS',
+      'M%26M': 'M&M.NS',
+      'M%26MFIN.NS': 'M&MFIN.NS',
+      'M%26MFIN': 'M&MFIN.NS',
       // US ticker changes / delistings
       'SQ': 'XYZ',          // Block, Inc. renamed SQ → XYZ in 2025
       'FB': 'META',         // Meta rename (legacy)
@@ -46,11 +54,24 @@ serve(async (req) => {
       'BF.A': 'BF-A',
     };
 
-    const rawYahooSymbol = symbolIsYahoo
-      ? symbol
-      : INDEX_MAP[symbol] || (symbol.includes(".") || symbol.startsWith("^") ? symbol : (region === 'US' ? symbol : `${symbol}.NS`));
+    const normalizeSymbolInput = (value: string) => {
+      let decoded = value.trim();
+      try {
+        decoded = decodeURIComponent(decoded);
+      } catch {}
 
-    const yahooSymbol = SYMBOL_ALIAS[rawYahooSymbol] || SYMBOL_ALIAS[symbol] || rawYahooSymbol;
+      return decoded
+        .replace(/^M_M(?=\.|$)/i, 'M&M')
+        .replace(/^M_MFIN(?=\.|$)/i, 'M&MFIN');
+    };
+
+    const normalizedInputSymbol = normalizeSymbolInput(symbol);
+
+    const rawYahooSymbol = symbolIsYahoo
+      ? normalizedInputSymbol
+      : INDEX_MAP[normalizedInputSymbol] || (normalizedInputSymbol.includes(".") || normalizedInputSymbol.startsWith("^") ? normalizedInputSymbol : (region === 'US' ? normalizedInputSymbol : `${normalizedInputSymbol}.NS`));
+
+    const yahooSymbol = SYMBOL_ALIAS[rawYahooSymbol] || SYMBOL_ALIAS[normalizedInputSymbol] || SYMBOL_ALIAS[symbol] || rawYahooSymbol;
 
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=${interval || "1d"}&range=${range || "6mo"}&includePrePost=false`;
 
