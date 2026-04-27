@@ -271,43 +271,23 @@ export default function CreditsPage() {
           </div>
 
           <div className="space-y-5 overflow-x-hidden">
-            <GlassSection className="p-5">
-              <div
-                className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full blur-3xl"
-                style={{ background: 'radial-gradient(circle, hsl(var(--primary) / 0.34), transparent 68%)' }}
-              />
-              <div
-                className="pointer-events-none absolute -bottom-20 left-8 h-40 w-40 rounded-full blur-3xl"
-                style={{ background: 'radial-gradient(circle, hsl(204 90% 58% / 0.22), transparent 68%)' }}
-              />
-
-              <div className="relative z-10 flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary" style={{ background: 'hsl(var(--primary) / 0.10)', borderColor: 'hsl(var(--primary) / 0.22)' }}>
-                    <Sparkles className="h-3 w-3" />
-                    {currentPlanLabel}
-                  </div>
-                  <div className="font-mono text-6xl font-extrabold leading-none tracking-tight text-foreground">
-                    {credits === null || subLoading ? '—' : totalCredits}
-                  </div>
-                  <p className="mt-2 text-sm font-semibold text-muted-foreground">Total Credits</p>
-                </div>
-                <Link
-                  to="/pricing"
-                  className="shrink-0 rounded-2xl border px-3 py-2 text-[10px] font-bold text-primary transition-all active:scale-95"
-                  style={{ background: 'hsl(var(--card) / 0.58)', borderColor: 'hsl(var(--primary) / 0.20)' }}
-                >
-                  Plans
-                </Link>
-              </div>
+            <div className="relative">
+              <CreditsHeaderTotal totalCredits={totalCredits} loading={credits === null || subLoading} planLabel={currentPlanLabel} />
+              <Link
+                to="/pricing"
+                className="absolute right-4 top-4 z-10 shrink-0 rounded-2xl border px-3 py-2 text-[10px] font-bold text-primary transition-all active:scale-95"
+                style={{ background: 'hsl(var(--card) / 0.70)', borderColor: 'hsl(var(--primary) / 0.20)' }}
+              >
+                Plans
+              </Link>
 
               {isLowCredits && credits !== null && (
-                <div className="relative z-10 mt-4 flex items-center gap-2 rounded-2xl border px-3 py-2 text-[11px] text-warning" style={{ background: 'hsl(var(--warning) / 0.08)', borderColor: 'hsl(var(--warning) / 0.20)' }}>
+                <div className="mt-3 flex items-center gap-2 rounded-2xl border px-3 py-2 text-[11px] text-warning" style={{ background: 'hsl(var(--warning) / 0.08)', borderColor: 'hsl(var(--warning) / 0.20)' }}>
                   <AlertTriangle className="h-3.5 w-3.5" />
                   Low balance — claim or earn more credits.
                 </div>
               )}
-            </GlassSection>
+            </div>
 
             <GlassSection>
               <div className="mb-4 flex items-center justify-between gap-3">
