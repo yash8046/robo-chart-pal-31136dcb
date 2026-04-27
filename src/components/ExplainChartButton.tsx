@@ -222,7 +222,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
 
               {/* Drag handle */}
               <div className="flex justify-center pt-2 pb-0.5 flex-shrink-0">
-                <div className="w-8 h-1 rounded-full bg-white/15" />
+                <div className="w-8 h-1 rounded-full bg-muted-foreground/20" />
               </div>
 
               {/* Header */}
@@ -274,7 +274,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
                       <RefreshCw className="w-5 h-5 text-primary animate-spin" />
                     </div>
                     <span className="text-[11px] text-foreground/50">Analyzing patterns...</span>
-                    <div className="w-32 h-0.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
+                    <div className="w-32 h-0.5 rounded-full overflow-hidden bg-muted/60">
                       <div className="h-full rounded-full animate-[loading-bar_2s_ease-in-out_infinite]"
                         style={{ background: 'linear-gradient(90deg, transparent, hsl(var(--primary)), transparent)', width: '40%' }}
                       />
@@ -300,7 +300,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
                     ))}
 
                     {/* Disclaimer */}
-                    <div className="flex items-start gap-1.5 pt-2.5 mt-1" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                    <div className="flex items-start gap-1.5 pt-2.5 mt-1 border-t border-border/60">
                       <Info className="w-3 h-3 text-foreground/20 mt-0.5 flex-shrink-0" />
                       <p className="text-[8px] text-foreground/25 leading-relaxed">
                         AI-generated for educational purposes only. Not investment advice.
