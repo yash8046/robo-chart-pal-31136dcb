@@ -54,7 +54,8 @@ export default function Portfolio() {
     const refresh = async () => {
       for (const pos of positionsRef) {
         try {
-          const data = await fetchYahooFinanceData(pos.symbol, '1D');
+          const fetchSymbol = pos.yahooSymbol || pos.symbol;
+          const data = await fetchYahooFinanceData(fetchSymbol, '1D', false, undefined, true, !!pos.yahooSymbol);
           const livePrice = data.regularMarketPrice || (data.candles?.length ? data.candles[data.candles.length - 1].close : null);
           if (livePrice && livePrice > 0) {
             updatePrice(pos.symbol, livePrice, data.previousClose || pos.entryPrice);
@@ -75,7 +76,7 @@ export default function Portfolio() {
       const interval = setInterval(refresh, 30000);
       return () => clearInterval(interval);
     }
-  }, [positions.length, positions.map(p => p.id).join(',')]);
+  }, [positions.length, positions.map(p => `${p.id}:${p.yahooSymbol || ''}`).join(',')]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
