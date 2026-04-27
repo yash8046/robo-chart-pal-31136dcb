@@ -95,7 +95,7 @@ function persist() {
 }
 
 function cleanSymbol(symbol: string): string {
-  return symbol.replace(/\.NS$|\.BO$/, '').replace(/[.-]/g, '_').toUpperCase();
+  return symbol.replace(/\.NS$|\.BO$/, '').replace(/[^A-Z0-9]/gi, '_').replace(/_+/g, '_').toUpperCase();
 }
 
 function getDomain(symbol: string): string | null {
@@ -127,7 +127,7 @@ async function requestServerSeed(sym: string, domain: string | null, name?: stri
   serverSeedRequested.add(sym);
   try {
     const { data } = await supabase.functions.invoke('seed-logo', {
-      body: { symbol: sym, domain, name },
+      body: { symbol: sym, domain, name, assetType: 'stock' },
     });
     if (data?.success) {
       // Bust cached fallback so the component re-renders and picks up Storage URL

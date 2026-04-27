@@ -86,7 +86,7 @@ async function aiUpscale(blob: Blob): Promise<Blob | null> {
 
 interface SeedResult {
   success: boolean;
-  source?: 'firecrawl' | 'wikipedia';
+  source?: 'firecrawl' | 'wikipedia' | 'direct' | 'crypto-cdn';
   url?: string;
   ext?: string;
   upscaled?: boolean;
@@ -176,7 +176,7 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   try {
-    const { symbol, domain, name } = await req.json();
+    const { symbol, domain, name, assetType = 'stock', sourceUrls = [] } = await req.json();
     if (!symbol || typeof symbol !== 'string') {
       return new Response(JSON.stringify({ success: false, error: 'symbol required' }), {
         status: 400,
@@ -184,7 +184,8 @@ Deno.serve(async (req) => {
       });
     }
 
-    const sym = symbol.replace(/[^A-Z0-9_]/gi, '_').toUpperCase();
+    const sym = symbol.replace(/[^A-Z0-9_]/gi, '_').replace(/_+/g, '_').toUpperCase();
+    const isCrypto = assetType === 'crypto';
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -193,11 +194,18 @@ Deno.serve(async (req) => {
     // Build candidate URL list in priority order
     const candidates: Array<{ source: SeedResult['source']; url: string }> = [];
 
-    if (domain) {
+    if (isCrypto && Array.isArray(sourceUrls)) {
+      for (const url of sourceUrls) {
+        if (typeof url === 'string' && /^https:\/\//i.test(url)) candidates.push({ source: 'crypto-cdn', url });
+      }
+    }
+    if (!isCrypto && domain) {
       const fc = await tryFirecrawl(domain);
       if (fc) candidates.push({ source: 'firecrawl', url: fc });
+      candidates.push({ source: 'direct', url: `https://www.google.com/s2/favicons?domain=${domain}&sz=256` });
+      candidates.push({ source: 'direct', url: `https://icons.duckduckgo.com/ip3/${domain}.ico` });
     }
-    if (name) {
+    if (!isCrypto && name) {
       const wiki = await tryWikipedia(name);
       if (wiki) candidates.push({ source: 'wikipedia', url: wiki });
     }
@@ -221,7 +229,7 @@ Deno.serve(async (req) => {
         }
       }
 
-      const path = `${sym}.${finalExt}`;
+      const path = isCrypto ? `crypto/${sym}.${finalExt}` : `${sym}.${finalExt}`;
       const { error: upErr } = await supabase.storage
         .from(BUCKET)
         .upload(path, finalBlob, {
