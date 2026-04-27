@@ -19,18 +19,12 @@ import BottomToolDock from '@/components/BottomToolDock';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone, Pin } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
+import { displayStockSymbol } from '@/lib/displaySymbols';
 
 const TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W'];
 
-const INDEX_DISPLAY_NAMES: Record<string, string> = {
-  '^NSEI': 'NIFTY 50',
-  'NIFTY 50': 'NIFTY 50',
-  '^BSESN': 'SENSEX',
-  '^NSEBANK': 'BANK NIFTY',
-};
-
 const displayChartSymbol = (symbol: string, marketRegion: string) =>
-  INDEX_DISPLAY_NAMES[symbol] || (marketRegion === 'US' ? symbol : `${symbol}.NS`);
+  displayStockSymbol(symbol) !== symbol ? displayStockSymbol(symbol) : (marketRegion === 'US' ? symbol : `${symbol}.NS`);
 
 export default function TradingChart({ minimal = false, toolbarBottom = false, toolbarLeft = false }: { minimal?: boolean; toolbarBottom?: boolean; toolbarLeft?: boolean }) {
   const navigate = useNavigate();
