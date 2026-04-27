@@ -337,7 +337,12 @@ export default function CryptoDetailPage() {
         </div>
 
         {/* Chart with indicators */}
-        <CryptoChartPanel pair={pair} interval={interval} onIntervalChange={setInterval} />
+        <CryptoChartPanel
+          pair={pair}
+          interval={interval}
+          onIntervalChange={setInterval}
+          onOpenFullChart={() => navigate('/charts', { state: { mode: 'crypto', symbol: pair } })}
+        />
 
         {/* Fundamentals */}
         <div className="px-4 pb-5">
