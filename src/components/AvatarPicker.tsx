@@ -33,8 +33,8 @@ export default function AvatarPicker({ onClose }: Props) {
   return (
     <div className="fixed inset-0 z-[250] flex items-end justify-center bg-black/60 backdrop-blur-sm animate-fade-in" onClick={onClose}>
       <div className="w-full max-w-md rounded-t-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]" onClick={e => e.stopPropagation()} style={{
-        background: 'linear-gradient(180deg, hsl(222 41% 12%) 0%, hsl(222 41% 8%) 100%)',
-        border: '1px solid rgba(255,255,255,0.08)',
+        background: 'linear-gradient(180deg, hsl(var(--card)) 0%, hsl(var(--background)) 100%)',
+        border: '1px solid hsl(var(--border) / 0.5)',
       }}>
         <div className="flex items-center justify-between mb-4">
           <p className="text-sm font-bold text-foreground">Choose Avatar</p>
@@ -55,7 +55,7 @@ export default function AvatarPicker({ onClose }: Props) {
                 }`}
                 style={{
                   background: isActive ? 'hsl(172 66% 50% / 0.08)' : 'rgba(255,255,255,0.03)',
-                  border: `1px solid ${isActive ? 'hsl(172 66% 50% / 0.3)' : 'rgba(255,255,255,0.05)'}`,
+                  border: `1px solid ${isActive ? 'hsl(172 66% 50% / 0.3)' : 'hsl(var(--border) / 0.42)'}`,
                 }}
               >
                 <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary/30 to-primary/10 flex items-center justify-center">
