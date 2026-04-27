@@ -1,0 +1,249 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+
+export const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version, x-google-play-webhook-token",
+};
+
+const PACKAGE_NAME = "com.algo.insight";
+
+const PRODUCT_TO_PLAN: Record<string, { plan: string; monthly: number; daily: number }> = {
+  algo_99: { plan: "starter_plus", monthly: 20, daily: 5 },
+  algo_299: { plan: "trader", monthly: 100, daily: 5 },
+  algo_499: { plan: "pro", monthly: 250, daily: 5 },
+};
+
+const TOPUP_CREDITS: Record<string, number> = {
+  credits_25: 25,
+  credits_60: 60,
+  credits_150: 150,
+};
+
+const TOPUP_PRODUCT_ALIASES: Record<string, string[]> = {
+  credits_25: ["credits_25", "algo_credits_25", "algo_49", "credits_49"],
+  credits_60: ["credits_60", "algo_credits_60", "algo_99", "credits_99"],
+  credits_150: ["credits_150", "algo_credits_150", "algo_199", "credits_199"],
+};
+
+const TOPUP_ALIAS_TO_CANONICAL = Object.fromEntries(
+  Object.entries(TOPUP_PRODUCT_ALIASES).flatMap(([canonical, aliases]) => aliases.map((alias) => [alias, canonical])),
+) as Record<string, string>;
+
+const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+
+export function jsonResponse(body: Record<string, unknown>, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+function base64Url(input: ArrayBuffer | string) {
+  const bytes = typeof input === "string" ? new TextEncoder().encode(input) : new Uint8Array(input);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function pemToArrayBuffer(pem: string) {
+  const b64 = pem.replace(/-----BEGIN PRIVATE KEY-----/g, "").replace(/-----END PRIVATE KEY-----/g, "").replace(/\s/g, "");
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes.buffer;
+}
+
+async function getGoogleAccessToken() {
+  const raw = Deno.env.get("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON");
+  if (!raw) throw new Error("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not configured");
+  const serviceAccount = JSON.parse(raw);
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64Url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claim = base64Url(JSON.stringify({
+    iss: serviceAccount.client_email,
+    scope: "https://www.googleapis.com/auth/androidpublisher",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600,
+  }));
+  const signingInput = `${header}.${claim}`;
+  const key = await crypto.subtle.importKey("pkcs8", pemToArrayBuffer(serviceAccount.private_key), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(signingInput));
+  const assertion = `${signingInput}.${base64Url(signature)}`;
+
+  const resp = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
+  });
+  if (!resp.ok) throw new Error(`Google auth failed: ${resp.status} ${await resp.text()}`);
+  const data = await resp.json();
+  return data.access_token as string;
+}
+
+async function verifySubscription(accessToken: string, purchaseToken: string) {
+  const resp = await fetch(`https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!resp.ok) throw new Error(`Google subscription verification failed: ${resp.status} ${await resp.text()}`);
+  return await resp.json();
+}
+
+async function verifyProduct(accessToken: string, productId: string, purchaseToken: string) {
+  const resp = await fetch(`https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!resp.ok) throw new Error(`Google top-up verification failed for ${productId}: ${resp.status} ${await resp.text()}`);
+  return await resp.json();
+}
+
+async function verifyTopUpProduct(accessToken: string, productId: string, purchaseToken: string) {
+  const canonicalProductId = TOPUP_ALIAS_TO_CANONICAL[productId] ?? productId;
+  const candidates = TOPUP_PRODUCT_ALIASES[canonicalProductId] ?? [productId];
+  let lastError: unknown;
+  for (const candidate of candidates) {
+    try {
+      return { verified: await verifyProduct(accessToken, candidate, purchaseToken), verifiedProductId: candidate, canonicalProductId };
+    } catch (err) {
+      lastError = err;
+      console.warn("payment verification candidate failed", { candidate, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Google top-up verification failed");
+}
+
+function getSubscriptionLineItem(sub: any, productId: string) {
+  return sub?.lineItems?.find((item: any) => item?.productId === productId) ?? sub?.lineItems?.[0];
+}
+
+function isTopUpProduct(productId: string) {
+  return Boolean(TOPUP_CREDITS[productId] || TOPUP_ALIAS_TO_CANONICAL[productId]);
+}
+
+function getTopUpCredits(productId: string) {
+  const canonical = TOPUP_ALIAS_TO_CANONICAL[productId] ?? productId;
+  return TOPUP_CREDITS[canonical];
+}
+
+async function resolveUserIdFromAuth(authHeader: string) {
+  if (!authHeader.startsWith("Bearer ")) throw new Response(JSON.stringify({ error: "Unauthorized", success: false, credits_added: 0 }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
+  const token = authHeader.replace("Bearer ", "");
+  const { data, error } = await userClient.auth.getClaims(token);
+  if (error || !data?.claims?.sub) throw new Response(JSON.stringify({ error: "Invalid session", success: false, credits_added: 0 }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  return data.claims.sub as string;
+}
+
+export async function verifyAndProcessGooglePlayPurchase(input: {
+  userId: string;
+  productId: string;
+  purchaseToken: string;
+  orderId?: string | null;
+  productType: "subs" | "inapp";
+  source: "client_verify" | "webhook";
+}) {
+  const startedAt = Date.now();
+  console.log("payment received", { source: input.source, userId: input.userId, productId: input.productId, productType: input.productType, orderId: input.orderId });
+
+  const admin = createClient(supabaseUrl, serviceRoleKey);
+  const accessToken = await getGoogleAccessToken();
+  let verified: any;
+  let verifiedProductId = input.productId;
+  let canonicalProductId = input.productId;
+  let expiresAt: string | null = null;
+  let purchaseState = "purchased";
+
+  if (input.productType === "subs") {
+    const plan = PRODUCT_TO_PLAN[input.productId];
+    if (!plan) throw new Error("Unknown subscription product");
+    verified = await verifySubscription(accessToken, input.purchaseToken);
+    const lineItem = getSubscriptionLineItem(verified, input.productId);
+    expiresAt = lineItem?.expiryTime ?? null;
+    const subscriptionState = verified?.subscriptionState ?? "";
+    const validStates = ["SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD", "SUBSCRIPTION_STATE_CANCELED"];
+    if (!validStates.includes(subscriptionState) || (expiresAt && new Date(expiresAt) <= new Date())) {
+      console.warn("payment verification rejected", { productId: input.productId, subscriptionState, expiresAt });
+      return { success: false, credits_added: 0, error: "Subscription is not active", state: subscriptionState || "expired" };
+    }
+    purchaseState = subscriptionState === "SUBSCRIPTION_STATE_IN_GRACE_PERIOD" ? "grace" : "purchased";
+  } else {
+    if (!isTopUpProduct(input.productId)) throw new Error("Unknown top-up product");
+    const productVerification = await verifyTopUpProduct(accessToken, input.productId, input.purchaseToken);
+    verified = productVerification.verified;
+    verifiedProductId = productVerification.verifiedProductId;
+    canonicalProductId = productVerification.canonicalProductId;
+    const rawPurchaseState = verified?.purchaseState;
+    const normalizedState = typeof rawPurchaseState === "number"
+      ? rawPurchaseState
+      : rawPurchaseState === "PURCHASED"
+        ? 0
+        : Number(rawPurchaseState ?? 1);
+    if (normalizedState !== 0) {
+      console.warn("payment verification rejected", { productId: input.productId, purchaseState: verified?.purchaseState });
+      return { success: false, credits_added: 0, error: "Top-up purchase is not completed", state: verified?.purchaseState };
+    }
+  }
+
+  console.log("payment verification success", { productId: input.productId, verifiedProductId, orderId: input.orderId ?? verified?.orderId });
+
+  const plan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
+  const credits = input.productType === "subs" ? plan!.monthly : getTopUpCredits(canonicalProductId);
+  const referenceId = input.productType === "subs" ? `${input.productId}:${expiresAt ?? input.purchaseToken}` : input.purchaseToken;
+
+  const { data, error } = await admin.rpc("process_google_play_payment", {
+    _user_id: input.userId,
+    _product_id: input.productId,
+    _verified_product_id: verifiedProductId,
+    _product_type: input.productType,
+    _purchase_token: input.purchaseToken,
+    _order_id: input.orderId ?? verified?.orderId ?? null,
+    _purchase_state: purchaseState,
+    _acknowledged: Boolean(verified?.acknowledgementState === 1 || verified?.acknowledgementState === "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED"),
+    _consumed: input.productType === "inapp" ? Boolean(verified?.consumptionState === 1) : false,
+    _expires_at: expiresAt,
+    _credits: credits,
+    _plan: plan?.plan ?? null,
+    _monthly_credits: plan?.monthly ?? null,
+    _daily_credits: plan?.daily ?? null,
+    _credit_type: input.productType === "subs" ? "subscription" : "topup",
+    _credit_bucket: input.productType === "subs" ? "monthly" : "topup",
+    _credit_source: input.productType === "subs" ? "google_play_purchase_or_renewal" : "google_play_topup",
+    _credit_reference_id: referenceId,
+    _raw_response: { ...verified, source: input.source },
+  });
+
+  if (error || data?.error) {
+    console.error("payment DB update failed", { error: error?.message ?? data?.error, productId: input.productId, orderId: input.orderId });
+    return { success: false, credits_added: 0, error: data?.error ?? error?.message ?? "Credit update failed", retryable: true };
+  }
+
+  console.log("payment DB update success", { productId: input.productId, creditsAdded: data?.credits_added, duplicate: data?.duplicate, ms: Date.now() - startedAt });
+  return data;
+}
+
+export async function handleVerifyPaymentRequest(req: Request) {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return jsonResponse({ success: false, credits_added: 0, error: "Method not allowed" }, 405);
+
+  try {
+    const userId = await resolveUserIdFromAuth(req.headers.get("Authorization") ?? "");
+    const body = await req.json().catch(() => null);
+    const productId = body?.productId ?? body?.payment_id;
+    const purchaseToken = body?.purchaseToken ?? body?.payment_id;
+    const orderId = body?.orderId ?? body?.order_id ?? null;
+    const productType = body?.productType;
+
+    if (typeof productId !== "string" || typeof purchaseToken !== "string" || !["subs", "inapp"].includes(productType)) {
+      return jsonResponse({ success: false, credits_added: 0, error: "Invalid purchase payload" }, 400);
+    }
+
+    const result = await verifyAndProcessGooglePlayPurchase({ userId, productId, purchaseToken, orderId, productType, source: "client_verify" });
+    return jsonResponse(result, result.success ? 200 : 402);
+  } catch (err) {
+    if (err instanceof Response) return err;
+    console.error("verify-payment error", err);
+    return jsonResponse({ success: false, credits_added: 0, error: err instanceof Error ? err.message : "Verification failed", retryable: true }, 500);
+  }
+}
