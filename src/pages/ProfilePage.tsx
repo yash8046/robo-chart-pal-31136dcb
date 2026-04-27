@@ -9,6 +9,7 @@ import { ACHIEVEMENTS, type AchievementCategory, getAvatarPreset } from '@/lib/g
 import { getAchievementProgress, formatProgressLabel, type AchievementStats } from '@/lib/achievementProgress';
 import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
 import { getUserCounter } from '@/lib/userLocalStorage';
+import { calculateTradingProfit } from '@/lib/tradingProfit';
 import AchievementIcon from '@/components/AchievementIcon';
 import DailyMissionsCard from '@/components/DailyMissionsCard';
 import AvatarPicker from '@/components/AvatarPicker';
@@ -28,8 +29,8 @@ export default function ProfilePage() {
     xp, level, tag, progress, xpToNext, xpInLevel,
     unlockedAchievements, streak, missions,
   } = useGamificationContext();
-  const { trades, watchlist } = useTradingStore();
-  const { trades: cryptoTrades } = useCryptoStore();
+  const { trades, positions, watchlist } = useTradingStore();
+  const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
   const { data: sipTransactions = [] } = useSipTransactions();
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>({});
@@ -52,7 +53,13 @@ export default function ProfilePage() {
       ...sipTransactions.map(t => ({ pnl: 0, timestamp: new Date(t.executed_at).getTime() })),
     ].sort((a, b) => a.timestamp - b.timestamp);
 
-    const totalProfit = combinedTrades.reduce((sum, t) => sum + (t.pnl || 0), 0);
+    const stockProfit = calculateTradingProfit(trades, positions);
+    const cryptoProfit = calculateTradingProfit(cryptoTrades, cryptoPositions.map(p => ({
+      entryPrice: p.entryPrice,
+      currentPrice: p.currentPrice,
+      quantity: p.quantity,
+    })));
+    const totalProfit = stockProfit.totalProfit + cryptoProfit.totalProfit;
     const usSymbols = new Set(
       watchlist.filter(w => !w.yahooSymbol?.endsWith('.NS') && !w.yahooSymbol?.endsWith('.BO') && !w.yahooSymbol?.startsWith('^')).map(w => w.symbol)
     );
@@ -101,7 +108,7 @@ export default function ProfilePage() {
       stocksViewed: user ? getUserCounter(user.id, 'stocks_viewed_count') : 0,
       missionsCompleted: user ? getUserCounter(user.id, 'missions_completed') : 0,
     };
-  }, [trades, cryptoTrades, sipTransactions, watchlist, streak.currentStreak]);
+  }, [trades, positions, cryptoTrades, cryptoPositions, sipTransactions, watchlist, streak.currentStreak]);
 
   const categories = useMemo(() => {
     return (['trading', 'market', 'learning', 'features'] as AchievementCategory[]).map(cat => {
