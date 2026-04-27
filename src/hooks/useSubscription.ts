@@ -19,6 +19,7 @@ export interface Subscription {
   daily_us_insight_count: number;
   billing_cycle_end: string | null;
   last_daily_claim: string | null;
+  daily_reward_streak: number;
   purchased_credits: number;
 }
 
