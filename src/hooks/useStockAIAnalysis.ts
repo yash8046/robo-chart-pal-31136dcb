@@ -121,6 +121,10 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
 
       if (fnError) throw fnError;
 
+      if (aiData?.fallbackMessage) {
+        setError(aiData.fallbackMessage);
+      }
+
       const ensemble = aiData.ensembleSignal;
       const ai = aiData.aiSignal;
       const ttl = getSmartTTL('stock');

@@ -164,14 +164,16 @@ Provide your observational analysis as JSON.`;
     });
 
     if (!response.ok) {
-      if (response.status === 429) {
-        return new Response(JSON.stringify({ error: "Rate limited, please try again later." }), {
-          status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "AI credits exhausted. Add funds in Settings." }), {
-          status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      if (response.status === 429 || response.status === 402) {
+        const message = response.status === 402
+          ? "AI credits exhausted. Showing technical analysis instead."
+          : "AI is rate limited. Showing technical analysis instead.";
+        const fallbackAnalysis = buildFallbackAnalysis(ruleSignal, indicators, assetType);
+        const fallbackPayload = buildResultPayload(ruleSignal, fallbackAnalysis, true, message);
+
+        return new Response(JSON.stringify(fallbackPayload), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
       const text = await response.text();
@@ -204,35 +206,7 @@ Provide your observational analysis as JSON.`;
       aiAnalysis.volatilityCategory = 'medium';
     }
 
-    // Normalize signal to compliant format
-    const normalizedSignal = normalizeSignal(aiAnalysis.signal);
-    const ensembleSignal = computeEnsemble(ruleSignal, { ...aiAnalysis, signal: normalizedSignal });
-
-    // Map new fields to legacy field names for backward compat
-    const resultPayload = {
-      ruleBasedSignal: ruleSignal,
-      aiSignal: {
-        signal: aiAnalysis.signal,
-        confidence: aiAnalysis.confidence,
-        reasoning: aiAnalysis.reasoning,
-        predictedMove: aiAnalysis.observedTrend === 'upward_momentum' ? 'up' : aiAnalysis.observedTrend === 'downward_momentum' ? 'down' : 'sideways',
-        riskLevel: aiAnalysis.riskLevel,
-        keyFactors: aiAnalysis.keyFactors || [],
-        targetPrice: aiAnalysis.keyLevels?.resistanceZone || null,
-        stopLoss: aiAnalysis.keyLevels?.supportZone || null,
-      },
-      ensembleSignal: {
-        ...ensembleSignal,
-        detailedSignal: aiAnalysis.signal,
-      },
-      sentiment: aiAnalysis.sentiment,
-      positiveFactors: aiAnalysis.positiveFactors || [],
-      negativeFactors: aiAnalysis.negativeFactors || [],
-      priceRange: aiAnalysis.priceRange,
-      timeHorizon: aiAnalysis.indicatorTimeframe || aiAnalysis.timeHorizon || buildFallbackTimeframe(ruleSignal.signal, assetType),
-      volatilityCategory: aiAnalysis.volatilityCategory,
-      timestamp: Date.now(),
-    };
+    const resultPayload = buildResultPayload(ruleSignal, aiAnalysis);
 
     // Store in cache
     await supabase
@@ -316,7 +290,7 @@ function buildFallbackSentiment(ruleSignal: { signal: string; confidence: number
   };
 }
 
-function buildFallbackAnalysis(ruleSignal: { signal: string; confidence: number; reasons: string[] }, indicators: any) {
+function buildFallbackAnalysis(ruleSignal: { signal: string; confidence: number; reasons: string[] }, indicators: any, assetType = 'stock') {
   const signalMap: Record<string, string> = {
     buy: 'bullish_indicators', sell: 'bearish_indicators', hold: 'mixed_indicators',
   };
@@ -329,11 +303,48 @@ function buildFallbackAnalysis(ruleSignal: { signal: string; confidence: number;
     keyFactors: ruleSignal.reasons.slice(0, 3),
     keyLevels: { supportZone: null, resistanceZone: null },
     priceRange: buildFallbackPriceRange(indicators?.price || 0, ruleSignal.signal),
-    indicatorTimeframe: buildFallbackTimeframe(ruleSignal.signal, 'stock'),
+    indicatorTimeframe: buildFallbackTimeframe(ruleSignal.signal, assetType),
     volatilityCategory: 'medium',
     sentiment: buildFallbackSentiment(ruleSignal),
     positiveFactors: ruleSignal.signal === 'buy' ? ruleSignal.reasons.slice(0, 3) : [],
     negativeFactors: ruleSignal.signal === 'sell' ? ruleSignal.reasons.slice(0, 3) : [],
+  };
+}
+
+function buildResultPayload(
+  ruleSignal: { signal: string; confidence: number; reasons: string[] },
+  aiAnalysis: any,
+  fallback = false,
+  fallbackMessage: string | null = null,
+) {
+  const normalizedSignal = normalizeSignal(aiAnalysis.signal);
+  const ensembleSignal = computeEnsemble(ruleSignal, { ...aiAnalysis, signal: normalizedSignal });
+
+  return {
+    ruleBasedSignal: ruleSignal,
+    fallback,
+    fallbackMessage,
+    aiSignal: {
+      signal: aiAnalysis.signal,
+      confidence: aiAnalysis.confidence,
+      reasoning: aiAnalysis.reasoning,
+      predictedMove: aiAnalysis.observedTrend === 'upward_momentum' ? 'up' : aiAnalysis.observedTrend === 'downward_momentum' ? 'down' : 'sideways',
+      riskLevel: aiAnalysis.riskLevel,
+      keyFactors: aiAnalysis.keyFactors || [],
+      targetPrice: aiAnalysis.keyLevels?.resistanceZone || null,
+      stopLoss: aiAnalysis.keyLevels?.supportZone || null,
+    },
+    ensembleSignal: {
+      ...ensembleSignal,
+      detailedSignal: aiAnalysis.signal,
+    },
+    sentiment: aiAnalysis.sentiment,
+    positiveFactors: aiAnalysis.positiveFactors || [],
+    negativeFactors: aiAnalysis.negativeFactors || [],
+    priceRange: aiAnalysis.priceRange,
+    timeHorizon: aiAnalysis.indicatorTimeframe || aiAnalysis.timeHorizon || buildFallbackTimeframe(ruleSignal.signal, 'stock'),
+    volatilityCategory: aiAnalysis.volatilityCategory,
+    timestamp: Date.now(),
   };
 }
 
