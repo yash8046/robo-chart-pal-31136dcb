@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, AlertTriangle, Flame, History } from 'lucide-react';
+import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, AlertTriangle, Flame, History, CalendarCheck, Gem } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
@@ -139,14 +139,13 @@ export default function CreditsPage() {
       if (data?.claimed || error?.context?.status === 429) {
         toast.info('Already claimed today. Come back tomorrow.');
         setClaimedDay(streakDay);
-        refetch();
+        await Promise.all([fetchCredits(), refetch()]);
       } else if (error || data?.error) {
         toast.error(data?.error || 'Could not claim credits. Try again later.');
       } else {
         toast.success(`Claimed ${data.added} credits!`);
         setClaimedDay(streakDay);
-        fetchCredits();
-        refetch();
+        await Promise.all([fetchCredits(), refetch()]);
       }
     } catch {
       toast.error('Something went wrong.');
@@ -331,7 +330,11 @@ export default function CreditsPage() {
                       </span>
                       Daily Login Rewards
                     </h2>
-                    <p className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground"><Flame className="h-3 w-3 text-warning" /> {displayStreak} Day Streak · next reward +{DAILY_REWARD_AMOUNTS[streakDay]}</p>
+                    <p className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                      <Flame className="h-3 w-3 text-warning" /> {displayStreak} Day Streak
+                      <CalendarCheck className="h-3 w-3 text-gain" /> next reward
+                      <Gem className="h-3 w-3 text-primary" /> +{DAILY_REWARD_AMOUNTS[streakDay]}
+                    </p>
                   </div>
                   <RewardCountdownPill countdown={countdown} canClaimDaily={canClaimDaily} />
                 </div>
