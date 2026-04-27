@@ -287,6 +287,56 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
     );
   }
 
+  if (kind === 'infy') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#F8FAFC" />
+        <path d="M16 42h32v7H16zM20 16h24v7H20zM26 27h18v7H26z" fill="#007CC3" />
+      </svg>
+    );
+  }
+
+  if (kind === 'icici') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FDF4EF" />
+        <circle cx="32" cy="32" r="19" fill="#F58220" />
+        <circle cx="32" cy="32" r="11" fill="#A41E22" />
+        <path d="M23 42c7-2 14-9 18-20 3 11-2 22-11 24-3 .7-5.4-.2-7-4Z" fill="#fff" opacity=".9" />
+      </svg>
+    );
+  }
+
+  if (kind === 'sensex') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#0F172A" />
+        <path d="M14 44 25 33l8 6 17-20" fill="none" stroke="#22C55E" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M14 50h36" stroke="#38BDF8" strokeWidth="4" strokeLinecap="round" opacity=".9" />
+      </svg>
+    );
+  }
+
+  if (kind === 'hdfc') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#F8FAFC" />
+        <rect x="15" y="15" width="34" height="34" fill="#004C97" />
+        <rect x="23" y="23" width="18" height="18" fill="#ED1C24" />
+        <path d="M15 29h34v6H15zM29 15h6v34h-6z" fill="#fff" />
+      </svg>
+    );
+  }
+
+  if (kind === 'apple') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#F8FAFC" />
+        <path d="M39.5 13c.2 4-2.7 7.6-6.5 8 .1-4 3-7.5 6.5-8ZM47 41.5c-1.2 3-1.8 4.4-3.4 7-2.2 3.5-5.2 7.9-9 8-3.4.1-4.3-2.3-8.9-2.2-4.6 0-5.6 2.4-8.9 2.2-3.8-.2-6.7-4-8.9-7.5-6.1-9.7-6.7-21.1-3-27.1 2.7-4.2 6.8-6.7 10.7-6.8 4.2-.1 6.8 2.4 10.2 2.4 3.4 0 5.5-2.4 10.4-2 3.7.3 7.5 2 10.1 5.4-8.9 4.9-7.5 17.5.7 20.6Z" fill="#111827" />
+      </svg>
+    );
+  }
+
   return (
     <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
       <rect width="64" height="64" rx="14" fill="#0B63CE" />
