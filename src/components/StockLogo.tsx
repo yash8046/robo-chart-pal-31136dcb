@@ -194,7 +194,7 @@ function pickGradient(seed: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
-function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'tata' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'hdfc' | 'apple' | null {
+function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'tata' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | null {
   const sym = cleanSymbol(symbol);
   if (sym === 'AXISBANK') return 'axis';
   if (sym === 'RELIANCE' || sym === 'RIL') return 'reliance';
@@ -207,7 +207,6 @@ function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'tata' | 'sbi' | 
   if (sym === 'INFY' || sym === 'INFOSYS') return 'infy';
   if (sym === 'ICICIBANK' || sym === 'ICICI') return 'icici';
   if (sym === 'SENSEX' || sym === 'BSESN') return 'sensex';
-  if (sym === 'HDFCBANK' || sym === 'HDFC') return 'hdfc';
   if (sym === 'AAPL' || sym === 'APPLE') return 'apple';
   return null;
 }
@@ -317,17 +316,6 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
     );
   }
 
-  if (kind === 'hdfc') {
-    return (
-      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-        <rect width="64" height="64" rx="14" fill="#F8FAFC" />
-        <rect x="15" y="15" width="34" height="34" fill="#004C97" />
-        <rect x="23" y="23" width="18" height="18" fill="#ED1C24" />
-        <path d="M15 29h34v6H15zM29 15h6v34h-6z" fill="#fff" />
-      </svg>
-    );
-  }
-
   if (kind === 'apple') {
     return (
       <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
@@ -432,7 +420,7 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
     // Anti-flicker: when we have a confirmed cached resolution, render the image
     // immediately without the skeleton fade — it has already been served at least once.
     const skipSkeleton = !!cached && !cachedIsFallback && src === cached;
-    const showFallbackUnderlay = !loaded && !skipSkeleton;
+    const showImage = loaded || skipSkeleton;
 
     return (
       <div
@@ -442,9 +430,11 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
           color: fallbackGradient.text,
         }}
       >
-        <span className={`absolute inset-0 flex items-center justify-center drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)] transition-opacity duration-150 ${showFallbackUnderlay ? 'opacity-100' : 'opacity-0'}`}>
-          {fallbackInitials}
-        </span>
+        {!showImage && (
+          <span className="absolute inset-0 flex items-center justify-center drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)]">
+            {fallbackInitials}
+          </span>
+        )}
         <img
           key={`${src}-${reloadKey}`}
           src={src}
@@ -454,7 +444,7 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
           loading="lazy"
           decoding="async"
           draggable={false}
-          className={`relative w-full h-full object-contain bg-background/95 p-1.5 ${skipSkeleton ? 'opacity-100' : `transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}`}
+          className={`relative w-full h-full object-contain bg-background p-1.5 transition-opacity duration-150 ${showImage ? 'opacity-100' : 'opacity-0'}`}
           onLoad={(e) => {
             const img = e.currentTarget;
             // Reject tiny favicons (<24px) — Google sometimes returns 16x16
