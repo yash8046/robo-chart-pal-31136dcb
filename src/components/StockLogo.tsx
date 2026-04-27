@@ -267,6 +267,7 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
     // Anti-flicker: when we have a confirmed cached resolution, render the image
     // immediately without the skeleton fade — it has already been served at least once.
     const skipSkeleton = !!cached && !cachedIsFallback && src === cached;
+    const showFallbackUnderlay = !loaded && !skipSkeleton;
 
     return (
       <div
@@ -276,7 +277,7 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
           color: fallbackGradient.text,
         }}
       >
-        <span className="absolute inset-0 flex items-center justify-center drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)]">
+        <span className={`absolute inset-0 flex items-center justify-center drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)] transition-opacity duration-150 ${showFallbackUnderlay ? 'opacity-100' : 'opacity-0'}`}>
           {fallbackInitials}
         </span>
         <img
