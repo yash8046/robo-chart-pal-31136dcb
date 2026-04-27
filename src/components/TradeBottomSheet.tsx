@@ -88,25 +88,30 @@ async function triggerHaptic() {
 }
 
 export default function TradeBottomSheet({ open, onClose, side, symbol, price, stockName }: Props) {
-  const { balance, positions, executeTrade, loadFromDB, trades } = useTradingStore();
+  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, loadFromDB, trades } = useTradingStore();
   const { trades: cryptoTrades } = useCryptoStore();
   const { awardXP, unlockAchievement } = useGamificationContext();
   const { data: sipTransactions = [] } = useSipTransactions();
   const [quantity, setQuantity] = useState('1');
+  const [orderType, setOrderType] = useState<'market' | 'limit'>('market');
+  const [limitPrice, setLimitPrice] = useState('');
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
 
   const position = positions.find(p => p.symbol === symbol);
   const heldQty = position?.quantity || 0;
   const qty = Number(quantity) || 0;
-  const total = price * qty;
   const isBuy = side === 'buy';
+  const limitPriceValue = Number(limitPrice) || 0;
+  const orderPrice = isBuy && orderType === 'limit' ? limitPriceValue : price;
+  const total = orderPrice * qty;
 
   const canExecute = qty > 0 && price > 0 && (
-    isBuy ? total <= balance : (heldQty > 0 && qty <= heldQty)
+    isBuy ? orderPrice > 0 && total <= balance : (heldQty > 0 && qty <= heldQty)
   );
 
   const errorMsg = qty > 0 ? (
+    isBuy && orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price' :
     isBuy && total > balance ? 'Insufficient balance' :
     !isBuy && heldQty === 0 ? 'No shares to sell' :
     !isBuy && qty > heldQty ? `Max ${heldQty} shares available` :
@@ -128,6 +133,17 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
     if (!canExecute || processing) return;
     setProcessing(true);
     try {
+      if (isBuy && orderType === 'limit') {
+        const placed = await placeLimitBuyOrder(symbol, undefined, stockName || symbol, limitPriceValue, qty);
+        if (!placed) {
+          toast.error('Limit order was not placed. Please check balance or price.');
+          setProcessing(false);
+          return;
+        }
+        toast.success('Limit order placed. Funds locked until execution or cancellation.');
+        setTimeout(() => { onClose(); }, 500);
+        return;
+      }
       await showTradeAdBeforeExecution();
       const executed = await executeTrade(symbol, side, price, qty);
       if (!executed) {
@@ -206,6 +222,38 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
               ₹{price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           </div>
+
+          {isBuy && (
+            <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/10 p-1">
+              {(['market', 'limit'] as const).map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setOrderType(type)}
+                  className={`rounded-lg py-2 text-[11px] font-bold capitalize transition-all ${
+                    orderType === type ? 'bg-primary/15 text-primary' : 'text-muted-foreground/60 hover:bg-muted/20'
+                  }`}
+                >
+                  {type}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {isBuy && orderType === 'limit' && (
+            <div className="space-y-2">
+              <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Limit Price</label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={limitPrice}
+                onChange={e => setLimitPrice(e.target.value)}
+                placeholder="Buy only at or below"
+                className="w-full bg-muted/20 rounded-xl px-4 py-3 font-mono text-lg font-bold text-foreground border border-border/20 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+              />
+            </div>
+          )}
 
           {/* Quantity */}
           <div className="space-y-2">
@@ -290,7 +338,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
             ) : (
               <>
                 {isBuy ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}
-                Confirm {isBuy ? 'Buy' : 'Sell'}
+                {isBuy && orderType === 'limit' ? 'Place Limit Order' : `Confirm ${isBuy ? 'Buy' : 'Sell'}`}
               </>
             )}
           </button>
