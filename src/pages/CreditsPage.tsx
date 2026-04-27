@@ -271,14 +271,6 @@ export default function CreditsPage() {
           <div className="credits-page space-y-5 overflow-x-hidden">
             <div className="relative">
               <CreditsHeaderTotal totalCredits={totalCredits} loading={credits === null || subLoading} planLabel={currentPlanLabel} />
-              <Link
-                to="/pricing"
-                className="absolute right-4 top-4 z-10 shrink-0 rounded-2xl border px-3 py-2 text-[10px] font-bold text-primary transition-all active:scale-95"
-                style={{ background: 'hsl(var(--card) / 0.70)', borderColor: 'hsl(var(--primary) / 0.20)' }}
-              >
-                Plans
-              </Link>
-
               {isLowCredits && credits !== null && (
                 <div className="mt-3 flex items-center gap-2 rounded-2xl border px-3 py-2 text-[11px] text-warning" style={{ background: 'hsl(var(--warning) / 0.08)', borderColor: 'hsl(var(--warning) / 0.20)' }}>
                   <AlertTriangle className="h-3.5 w-3.5" />

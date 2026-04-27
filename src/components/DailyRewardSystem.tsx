@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarCheck, Check, Coins, Flame, Gift, Gem, Loader2, Lock, Sparkles, Timer, Trophy, X, Zap } from 'lucide-react';
+import { CalendarCheck, Check, Coins, Flame, Gift, Gem, Loader2, Sparkles, Timer, Trophy, X, Zap } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
@@ -86,10 +86,10 @@ export function RewardStreakCards({
             >
               {isClaimed && !isCurrent ? (
                 <Check className={cn('text-gain', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
-              ) : isLocked ? (
-                <Lock className={cn('text-muted-foreground', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
               ) : isBonus ? (
                 <Trophy className={cn('text-warning', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
+              ) : isLocked ? (
+                <Gift className={cn('text-primary/70', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
               ) : (
                 <Gem className={cn('text-primary', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
               )}

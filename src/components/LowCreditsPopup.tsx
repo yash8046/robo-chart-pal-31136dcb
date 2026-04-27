@@ -77,7 +77,7 @@ export default function LowCreditsPopup({ open, onClose, onWatchAd, credits, nee
           iconBg="hsl(var(--primary) / 0.08)"
           label="Upgrade Plan"
           desc="Daily credits & premium"
-          onClick={() => { onClose(); navigate('/pricing'); }}
+          onClick={() => { onClose(); navigate('/credits'); }}
         />
 
         <button

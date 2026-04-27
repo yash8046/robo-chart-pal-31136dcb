@@ -64,7 +64,6 @@ const SipPage = lazyWithRetry(() => import("./pages/SipPage.tsx"));
 const StockDetailPage = lazyWithRetry(() => import("./pages/StockDetailPage.tsx"));
 const CryptoDetailPage = lazyWithRetry(() => import("./pages/CryptoDetailPage.tsx"));
 const CreditsPage = lazyWithRetry(() => import("./pages/CreditsPage.tsx"));
-const PricingPage = lazyWithRetry(() => import("./pages/PricingPage.tsx"));
 const ProfilePage = lazyWithRetry(() => import("./pages/ProfilePage.tsx"));
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
@@ -185,7 +184,6 @@ const App = () => {
               <Route path="/us-market" element={<ProtectedRoute><StockListPage mode="us-market" /></ProtectedRoute>} />
               <Route path="/crypto/:pair" element={<ProtectedRoute><CryptoDetailPage /></ProtectedRoute>} />
               <Route path="/credits" element={<ProtectedRoute><CreditsPage /></ProtectedRoute>} />
-              <Route path="/pricing" element={<ProtectedRoute><PricingPage /></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
               <Route path="/disclaimer" element={<ProtectedRoute><DisclaimerPage /></ProtectedRoute>} />
               <Route path="/privacy" element={<ProtectedRoute><PrivacyPolicy /></ProtectedRoute>} />
