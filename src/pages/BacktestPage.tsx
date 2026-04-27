@@ -26,6 +26,7 @@ import {
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { AppSelect, type AppSelectOption } from '@/components/ui/app-select';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Capacitor } from '@capacitor/core';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -50,6 +51,44 @@ const BUILTIN_PRESETS: StrategyPreset[] = [
   { id: 'aggressive', name: 'Aggressive', description: 'Lower confidence threshold, wider targets, 3% risk', config: { minConfidence: 0.35, stopLossATRMultiplier: 1.5, takeProfitATRMultiplier: 6, maxRiskPerTrade: 0.03 } },
   { id: 'scalper', name: 'Scalper', description: 'Tight stops & targets for quick trades, low commission', config: { minConfidence: 0.4, stopLossATRMultiplier: 1, takeProfitATRMultiplier: 2, maxRiskPerTrade: 0.01, commissionPct: 0.0005 } },
 ];
+
+const BUILTIN_PRESET_EXPLAINERS: Record<string, { about: string; works: string; bestFor: string }> = {
+  default: {
+    about: 'AI Ensemble blends multiple technical signals instead of relying on one indicator.',
+    works: 'It combines RSI momentum, MACD trend shifts, Bollinger Band extremes, and ADX trend strength, then only trades when combined confidence clears the threshold.',
+    bestFor: 'Balanced testing across trending and choppy markets.',
+  },
+  trend_follow: {
+    about: 'Trend Following tries to ride strong directional moves after a trend is confirmed.',
+    works: 'It leans on moving-average direction and ADX strength, uses wider ATR stops, and targets larger moves while avoiding weak-trend noise.',
+    bestFor: 'Markets with clean uptrends or downtrends.',
+  },
+  mean_revert: {
+    about: 'Mean Reversion looks for stretched prices that may snap back toward their average.',
+    works: 'It watches RSI overbought/oversold zones and Bollinger Band extremes, then uses tighter stops because reversal trades can fail quickly.',
+    bestFor: 'Range-bound markets with repeated bounces.',
+  },
+  momentum: {
+    about: 'Momentum targets breakout-style moves where price strength is accelerating.',
+    works: 'It uses MACD histogram expansion and volume confirmation, with higher risk per trade and wider targets to capture fast follow-through.',
+    bestFor: 'High-volume breakouts and strong continuation phases.',
+  },
+  conservative: {
+    about: 'Conservative filters out weaker setups and keeps risk smaller.',
+    works: 'It requires higher signal confidence, risks only 1% per trade, and uses tighter targets/stops to prioritize drawdown control.',
+    bestFor: 'Lower-risk simulations and unstable market conditions.',
+  },
+  aggressive: {
+    about: 'Aggressive accepts more trades and more volatility for higher upside attempts.',
+    works: 'It lowers the confidence threshold, risks 3% per trade, and sets wider profit targets, which can improve gains but increases drawdowns.',
+    bestFor: 'Strong market phases where you can tolerate larger swings.',
+  },
+  scalper: {
+    about: 'Scalper is designed for quick entries and exits rather than long holds.',
+    works: 'It uses tight ATR stops, smaller targets, and lower commission assumptions to model frequent short-duration trades.',
+    bestFor: 'Short intervals and liquid markets with low trading costs.',
+  },
+};
 
 function loadCustomPresets(): StrategyPreset[] {
   try {
@@ -319,6 +358,45 @@ function BacktestExplainer({ onClose }: { onClose: () => void }) {
         <p className="text-[10px] text-warning border-l-2 border-warning/40 pl-3 py-1">⚠️ Past performance ≠ future results. Always paper trade first.</p>
       </div>
     </div>
+  );
+}
+
+function StrategyInfoButton({ title, description, about, works, bestFor }: { title: string; description: string; about?: string; works?: string; bestFor?: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          onClick={(event) => event.stopPropagation()}
+          className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary hover:bg-primary/15 transition-colors"
+          aria-label={`Learn about ${title}`}
+        >
+          <Info className="w-3 h-3" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 rounded-2xl border-border/30 glass-card-strong p-3" align="start" onClick={(event) => event.stopPropagation()}>
+        <div className="space-y-2.5">
+          <div>
+            <h4 className="text-xs font-bold text-foreground">{title}</h4>
+            <p className="text-[10px] text-muted-foreground leading-relaxed mt-1">{description}</p>
+          </div>
+          <div className="space-y-2 text-[10px] leading-relaxed">
+            <div className="rounded-xl bg-primary/5 border border-primary/10 p-2.5">
+              <span className="block font-semibold text-foreground mb-0.5">What it is</span>
+              <span className="text-muted-foreground">{about || 'A saved custom strategy using your selected indicators, entry rules, exit rules, and risk settings.'}</span>
+            </div>
+            <div className="rounded-xl bg-gain/5 border border-gain/10 p-2.5">
+              <span className="block font-semibold text-foreground mb-0.5">How it works</span>
+              <span className="text-muted-foreground">{works || 'The backtester replays historical candles, checks your entry rules, opens simulated trades, then exits using your exit rules, stop loss, or take profit.'}</span>
+            </div>
+            <div className="rounded-xl bg-warning/5 border border-warning/10 p-2.5">
+              <span className="block font-semibold text-foreground mb-0.5">Best for</span>
+              <span className="text-muted-foreground">{bestFor || 'Testing your own idea before using it in live or paper trading.'}</span>
+            </div>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -697,14 +775,17 @@ export default function BacktestPage() {
           <label className="text-[10px] text-muted-foreground/70 block mb-2 tracking-wide uppercase font-medium">Templates</label>
           <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto overscroll-contain scrollbar-thin">
             {STRATEGY_TEMPLATES.map(t => (
-              <button key={t.name} onClick={() => loadTemplate(t)}
-                className={`pill-chip px-3 py-1.5 text-[10px] rounded-full min-h-[30px] active:scale-95 font-medium ${
-                  strategy.name === t.name
-                    ? 'pill-chip-active text-primary-foreground font-bold'
-                    : 'glass-card text-muted-foreground hover:text-foreground'
-                }`}>
-                {t.name}
-              </button>
+                <div key={t.name} className="flex items-center gap-1">
+                  <button onClick={() => loadTemplate(t)}
+                    className={`pill-chip px-3 py-1.5 text-[10px] rounded-full min-h-[30px] active:scale-95 font-medium ${
+                      strategy.name === t.name
+                        ? 'pill-chip-active text-primary-foreground font-bold'
+                        : 'glass-card text-muted-foreground hover:text-foreground'
+                    }`}>
+                    {t.name}
+                  </button>
+                  <StrategyInfoButton title={t.name} description={t.description} />
+                </div>
             ))}
           </div>
           {savedStrategies.length > 0 && (
@@ -715,6 +796,7 @@ export default function BacktestPage() {
                     className="pill-chip px-3 py-1.5 text-[10px] rounded-full glass-card text-foreground hover:bg-accent/50 font-medium">
                     {s.name}
                   </button>
+                  <StrategyInfoButton title={s.name} description={s.description} />
                   <button onClick={() => deleteStrategy(s.name)} className="p-1 text-loss/40 hover:text-loss transition-colors"><Trash2 className="w-3 h-3" /></button>
                 </div>
               ))}
@@ -996,6 +1078,13 @@ export default function BacktestPage() {
                   >
                     {preset.name}
                   </button>
+                  <StrategyInfoButton
+                    title={preset.name}
+                    description={preset.description}
+                    about={BUILTIN_PRESET_EXPLAINERS[preset.id]?.about}
+                    works={BUILTIN_PRESET_EXPLAINERS[preset.id]?.works}
+                    bestFor={BUILTIN_PRESET_EXPLAINERS[preset.id]?.bestFor}
+                  />
                   {preset.isCustom && (
                     <button onClick={() => deleteCustomPreset(preset.id)} className="p-1 text-loss/40 hover:text-loss transition-colors">
                       <X className="w-3 h-3" />
