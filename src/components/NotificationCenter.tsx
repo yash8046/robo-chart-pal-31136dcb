@@ -1,9 +1,10 @@
-import { Bell, Check, Trash2, TrendingUp, GraduationCap, AlertTriangle, Wallet, Megaphone, Flame, Brain, Newspaper, ArrowUpRight, ArrowDownRight, Sparkles } from 'lucide-react';
+import { Bell, Check, Trash2, TrendingUp, GraduationCap, AlertTriangle, Wallet, Megaphone, Flame, Brain, Newspaper, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useNotifications, type NotificationRow } from '@/hooks/useNotifications';
 import { useNavigate } from 'react-router-dom';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 
 const CATEGORY_META: Record<string, { icon: any; color: string; label: string; glow: string }> = {
   market_insight: { icon: TrendingUp, color: 'text-primary', label: 'Market', glow: 'bg-primary/10 border-primary/20' },
@@ -17,15 +18,6 @@ const CATEGORY_META: Record<string, { icon: any; color: string; label: string; g
   insight: { icon: Brain, color: 'text-primary', label: 'Insight', glow: 'bg-primary/10 border-primary/25' },
   summary: { icon: Newspaper, color: 'text-info', label: 'Summary', glow: 'bg-info/10 border-info/25' },
 };
-
-const TABS = [
-  { id: 'all', label: 'All' },
-  { id: 'market', label: 'Market' },
-  { id: 'insights', label: 'Insights' },
-  { id: 'learn', label: 'Learn' },
-] as const;
-
-type TabId = typeof TABS[number]['id'];
 
 function timeAgo(iso: string) {
   const ms = Date.now() - new Date(iso).getTime();
@@ -41,14 +33,6 @@ function getNotificationType(n: NotificationRow) {
   return n.data?.type || n.category;
 }
 
-function getTab(n: NotificationRow): TabId {
-  const type = getNotificationType(n);
-  if (n.category === 'education') return 'learn';
-  if (type === 'insight' || n.data?.badge === 'Insight') return 'insights';
-  if (['market_insight', 'gainers', 'losers', 'trending', 'summary', 'price_alert'].includes(type)) return 'market';
-  return 'all';
-}
-
 function groupLabel(iso: string) {
   const d = new Date(iso);
   const now = new Date();
@@ -60,34 +44,22 @@ function groupLabel(iso: string) {
   return 'Earlier';
 }
 
-function Sparkline({ values = [], tone }: { values?: number[]; tone: 'gain' | 'loss' | 'info' }) {
-  const points = values.length >= 2 ? values : [2, 4, 3, 6, 5, 8];
-  const min = Math.min(...points);
-  const max = Math.max(...points);
-  const path = points.map((v, i) => {
-    const x = (i / Math.max(points.length - 1, 1)) * 54;
-    const y = 22 - ((v - min) / Math.max(max - min, 1)) * 18;
-    return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
-  }).join(' ');
-  const stroke = tone === 'gain' ? 'hsl(var(--gain))' : tone === 'loss' ? 'hsl(var(--loss))' : 'hsl(var(--primary))';
-  return <svg viewBox="0 0 54 24" className="h-6 w-14" aria-hidden="true"><path d={path} fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" /></svg>;
-}
-
 export default function NotificationCenter() {
   const { items, unread, markRead, markAllRead, remove } = useNotifications();
   const [open, setOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<TabId>('all');
   const [expanded, setExpanded] = useState(false);
   const navigate = useNavigate();
 
-  const filteredItems = useMemo(() => items.filter((n) => activeTab === 'all' || getTab(n) === activeTab), [items, activeTab]);
-  const visibleItems = expanded ? filteredItems : filteredItems.slice(0, 8);
+  useEffect(() => {
+    if (open) exitFullscreenStatusBar();
+  }, [open]);
+
+  const visibleItems = expanded ? items : items.slice(0, 8);
   const grouped = useMemo(() => visibleItems.reduce<Record<string, NotificationRow[]>>((acc, item) => {
     const label = groupLabel(item.created_at);
     acc[label] = [...(acc[label] || []), item];
     return acc;
   }, {}), [visibleItems]);
-  const marketSnapshot = items.find((n) => n.data?.snapshot)?.data?.snapshot;
 
   const onClick = (n: NotificationRow) => {
     if (!n.read) markRead(n.id);
@@ -130,28 +102,8 @@ export default function NotificationCenter() {
           )}
         </div>
 
-        <div className="px-3 py-3 border-b border-border/10 space-y-3">
-          {marketSnapshot && (
-            <div className="grid grid-cols-3 gap-2">
-              {Object.entries(marketSnapshot).slice(0, 3).map(([name, value]) => (
-                <div key={name} className="rounded-lg border border-border/15 bg-card/45 px-2 py-2 text-center">
-                  <p className="text-[9px] font-bold text-muted-foreground uppercase">{name}</p>
-                  <p className={`text-[11px] font-black ${Number(value) >= 0 ? 'text-gain' : 'text-loss'}`}>{Number(value) >= 0 ? '▲' : '▼'} {Number(value).toFixed(2)}%</p>
-                </div>
-              ))}
-            </div>
-          )}
-          <div className="flex gap-1 rounded-xl bg-muted/30 p-1">
-            {TABS.map((tab) => (
-              <button key={tab.id} onClick={() => { setActiveTab(tab.id); setExpanded(false); }} className={`flex-1 rounded-lg px-2 py-2 text-[10px] font-bold transition-all ${activeTab === tab.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
         <ScrollArea className="flex-1">
-          {filteredItems.length === 0 ? (
+          {items.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
               <div className="w-14 h-14 rounded-full bg-muted/30 flex items-center justify-center mb-3">
                 <Bell className="w-6 h-6 text-muted-foreground/60" />
@@ -174,7 +126,6 @@ export default function NotificationCenter() {
                 const meta = CATEGORY_META[type] || CATEGORY_META[n.category] || CATEGORY_META.announcement;
                 const Icon = meta.icon;
                 const change = typeof n.data?.change === 'number' ? n.data.change : null;
-                const tone = change === null ? 'info' : change >= 0 ? 'gain' : 'loss';
                 const badge = n.data?.badge || (n.data?.importance && n.data.importance >= 85 ? 'Hot' : meta.label);
                 return (
                   <div
@@ -200,10 +151,7 @@ export default function NotificationCenter() {
                         <p className="text-[11px] text-muted-foreground/85 leading-snug mt-0.5 line-clamp-1">{n.body}</p>
                         <p className="mt-1.5 text-[10px] font-bold text-primary">{n.data?.cta || 'Tap to view full analysis'}</p>
                       </div>
-                      <div className="shrink-0 flex flex-col items-end gap-1">
-                        {change !== null ? <span className={`text-[11px] font-black ${change >= 0 ? 'text-gain' : 'text-loss'}`}>{change >= 0 ? '+' : ''}{change.toFixed(1)}%</span> : <Sparkles className="w-3.5 h-3.5 text-primary" />}
-                        <Sparkline values={n.data?.sparkline} tone={tone} />
-                      </div>
+                      {change !== null && <span className={`shrink-0 text-[11px] font-black ${change >= 0 ? 'text-gain' : 'text-loss'}`}>{change >= 0 ? '+' : ''}{change.toFixed(1)}%</span>}
                       <button
                         onClick={(e) => { e.stopPropagation(); remove(n.id); }}
                         className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
@@ -217,9 +165,9 @@ export default function NotificationCenter() {
               })}
                 </div>
               ) : null)}
-              {filteredItems.length > 8 && (
+              {items.length > 8 && (
                 <button onClick={() => setExpanded((v) => !v)} className="w-full rounded-xl border border-border/15 bg-card/40 py-3 text-[11px] font-bold text-primary hover:bg-card/60 transition-colors">
-                  {expanded ? 'Show Less' : `View More (${filteredItems.length - 8})`}
+                  {expanded ? 'Show Less' : `View More (${items.length - 8})`}
                 </button>
               )}
             </div>
