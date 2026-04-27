@@ -161,7 +161,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
               className="fixed inset-0"
               style={{
                 zIndex: 2147483646,
-                background: 'rgba(0,0,0,0.15)',
+                background: 'hsl(var(--background) / 0.18)',
                 backdropFilter: 'blur(2px)',
                 animation: 'explain-fade-in 200ms ease-out',
               }}
@@ -178,10 +178,10 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
                 bottom: 80,
                 left: '50%',
                 transform: 'translateX(-50%)',
-                background: 'rgba(15, 21, 37, 0.85)',
+                background: 'hsl(var(--popover) / 0.9)',
                 backdropFilter: 'blur(16px)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                boxShadow: '0 4px 20px -4px rgba(56, 189, 248, 0.25)',
+                border: '1px solid hsl(var(--border) / 0.7)',
+                boxShadow: '0 4px 20px -4px hsl(var(--primary) / 0.25)',
                 animation: 'explain-fade-in 200ms ease-out',
               }}
               onClick={() => setMinimized(false)}
@@ -204,12 +204,12 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
                 left: '50%',
                 transform: 'translateX(-50%)',
                 maxHeight: '55dvh',
-                background: 'rgba(15, 21, 37, 0.72)',
+                background: 'hsl(var(--popover) / 0.92)',
                 backdropFilter: 'blur(22px) saturate(140%)',
                 WebkitBackdropFilter: 'blur(22px) saturate(140%)',
-                border: '1px solid rgba(255,255,255,0.08)',
+                border: '1px solid hsl(var(--border) / 0.7)',
                 borderRadius: 18,
-                boxShadow: '0 8px 40px -8px rgba(56, 189, 248, 0.2), 0 0 0 1px rgba(255,255,255,0.04) inset',
+                boxShadow: '0 8px 40px -8px hsl(var(--primary) / 0.22), 0 0 0 1px hsl(var(--background) / 0.12) inset',
                 animation: 'explain-slide-up 250ms cubic-bezier(0.16, 1, 0.3, 1)',
               }}
               onClick={e => e.stopPropagation()}
@@ -222,7 +222,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
 
               {/* Drag handle */}
               <div className="flex justify-center pt-2 pb-0.5 flex-shrink-0">
-                <div className="w-8 h-1 rounded-full bg-white/15" />
+                <div className="w-8 h-1 rounded-full bg-muted-foreground/20" />
               </div>
 
               {/* Header */}
@@ -245,14 +245,14 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
                 </div>
                 <button
                   onClick={() => setMinimized(true)}
-                  className="w-7 h-7 rounded-lg flex items-center justify-center text-foreground/30 hover:text-foreground hover:bg-white/5 active:scale-90 transition-all"
+                  className="w-7 h-7 rounded-lg flex items-center justify-center text-foreground/30 hover:text-foreground hover:bg-accent/60 active:scale-90 transition-all"
                   aria-label="Minimize"
                 >
                   <ChevronDown className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={() => setOpen(false)}
-                  className="w-7 h-7 rounded-lg flex items-center justify-center text-foreground/30 hover:text-foreground hover:bg-white/5 active:scale-90 transition-all"
+                  className="w-7 h-7 rounded-lg flex items-center justify-center text-foreground/30 hover:text-foreground hover:bg-accent/60 active:scale-90 transition-all"
                   aria-label="Close"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -274,7 +274,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
                       <RefreshCw className="w-5 h-5 text-primary animate-spin" />
                     </div>
                     <span className="text-[11px] text-foreground/50">Analyzing patterns...</span>
-                    <div className="w-32 h-0.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
+                    <div className="w-32 h-0.5 rounded-full overflow-hidden bg-muted/60">
                       <div className="h-full rounded-full animate-[loading-bar_2s_ease-in-out_infinite]"
                         style={{ background: 'linear-gradient(90deg, transparent, hsl(var(--primary)), transparent)', width: '40%' }}
                       />
@@ -300,7 +300,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
                     ))}
 
                     {/* Disclaimer */}
-                    <div className="flex items-start gap-1.5 pt-2.5 mt-1" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                    <div className="flex items-start gap-1.5 pt-2.5 mt-1 border-t border-border/60">
                       <Info className="w-3 h-3 text-foreground/20 mt-0.5 flex-shrink-0" />
                       <p className="text-[8px] text-foreground/25 leading-relaxed">
                         AI-generated for educational purposes only. Not investment advice.
