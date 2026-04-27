@@ -384,7 +384,7 @@ export default function CreditsPage() {
               <button
                 onClick={handleClaimDaily}
                 disabled={!canClaimDaily || claiming}
-                className="reward-claim-button mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-primary-foreground shadow-lg transition-all active:scale-[0.98] disabled:opacity-75"
+                className="reward-claim-button mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-primary-foreground transition-all active:scale-[0.98] disabled:opacity-75"
               >
                 {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />}
                 {canClaimDaily ? 'Claim Reward' : 'Come back tomorrow'}
@@ -425,7 +425,6 @@ export default function CreditsPage() {
                             ? 'linear-gradient(160deg, hsl(268 88% 66% / 0.11), hsl(var(--card) / 0.70))'
                             : 'linear-gradient(160deg, hsl(var(--card) / 0.72), hsl(var(--background) / 0.42))',
                         borderColor: isPopular ? 'hsl(var(--primary) / 0.35)' : 'hsl(var(--border) / 0.55)',
-                        boxShadow: isPopular ? '0 18px 38px hsl(var(--primary) / 0.14)' : '0 12px 28px hsl(0 0% 0% / 0.18)',
                       }}
                     >
                       {p.tag && (
