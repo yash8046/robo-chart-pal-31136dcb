@@ -380,7 +380,7 @@ body.charts-fullscreen [data-bottom-dock][data-compact="true"] {
 /* Landscape on small screens (phones): hide the mobile bottom nav so the
    chart drawing tool dock + timeframe bar stay visible without being pushed
    off the bottom of the viewport. */
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (max-height: 560px) {
   [data-mobile-bottom-nav] {
     display: none !important;
   }

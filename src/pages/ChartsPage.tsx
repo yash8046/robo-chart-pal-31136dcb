@@ -131,10 +131,21 @@ export default function ChartsPage() {
   const [isLandscapeSmall, setIsLandscapeSmall] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
-    const update = () => setIsLandscapeSmall(mq.matches);
+    const update = () => {
+      const viewport = window.visualViewport;
+      const width = viewport?.width ?? window.innerWidth;
+      const height = viewport?.height ?? window.innerHeight;
+      setIsLandscapeSmall(width > height && height <= 560);
+    };
     update();
     mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
+    window.visualViewport?.addEventListener('resize', update);
+    window.addEventListener('resize', update);
+    return () => {
+      mq.removeEventListener('change', update);
+      window.visualViewport?.removeEventListener('resize', update);
+      window.removeEventListener('resize', update);
+    };
   }, []);
 
   return (
@@ -144,15 +155,15 @@ export default function ChartsPage() {
       style={{
         overscrollBehavior: 'contain',
         paddingTop: fullscreen ? 0 : 'max(env(safe-area-inset-top), 0px)',
-        // Landscape (phone): bottom nav is hidden via CSS, so only reserve space for the 56px tool dock.
-        paddingBottom: fullscreen ? 0 : isLandscapeSmall ? '56px' : '78px',
+        // Landscape phones need all vertical space; the in-chart dock already reserves its own area.
+        paddingBottom: fullscreen ? 0 : isLandscapeSmall ? 0 : '78px',
         background: 'hsl(var(--background))',
       }}
     >
       {/* TOP HEADER — 56px, solid dark, NOT floating */}
       {!fullscreen && (
         <div
-          className="h-14 flex-shrink-0 flex items-center justify-between px-3 z-20 relative border-b"
+          className={`${isLandscapeSmall ? 'h-11' : 'h-14'} flex-shrink-0 flex items-center justify-between px-3 z-20 relative border-b`}
           style={{
             background: 'hsl(var(--panel-header))',
             borderColor: 'hsl(var(--border-color))',
@@ -312,7 +323,7 @@ export default function ChartsPage() {
       {/* TIMEFRAME BAR — 44px, docked directly below header, NOT floating */}
       {!fullscreen && (
         <div
-          className="h-11 flex-shrink-0 flex items-center px-2 gap-1 z-10 border-b overflow-x-auto scrollbar-thin"
+          className={`${isLandscapeSmall ? 'h-9' : 'h-11'} flex-shrink-0 flex items-center px-2 gap-1 z-10 border-b overflow-x-auto scrollbar-thin`}
           style={{
             background: 'hsl(var(--background))',
             borderColor: 'rgba(255,255,255,0.05)',
