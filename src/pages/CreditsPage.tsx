@@ -414,11 +414,12 @@ export default function CreditsPage() {
               <button
                 onClick={handleClaimDaily}
                 disabled={!canClaimDaily || claiming}
-                className="btn-gradient-primary mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-primary-foreground disabled:opacity-50"
+                className="btn-gradient-primary mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-primary-foreground shadow-lg transition-all active:scale-[0.98] disabled:opacity-60"
               >
                 {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />}
                 {canClaimDaily ? "Claim Today’s Reward" : 'Reward Claimed'}
               </button>
+              </div>
             </GlassSection>
 
             <section className="overflow-x-hidden">
