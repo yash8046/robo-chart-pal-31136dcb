@@ -12,8 +12,8 @@ export default function DailyMissionsCard({ missions }: Props) {
 
   return (
     <div className="mx-4 rounded-2xl p-3.5" style={{
-      background: 'linear-gradient(135deg, rgba(20,30,48,0.8) 0%, rgba(10,15,25,0.9) 100%)',
-      border: '1px solid rgba(255,255,255,0.06)',
+      background: 'linear-gradient(135deg, hsl(var(--card) / 0.96) 0%, hsl(var(--secondary) / 0.72) 100%)',
+      border: '1px solid hsl(var(--border) / 0.5)',
     }}>
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-1.5">
@@ -28,10 +28,10 @@ export default function DailyMissionsCard({ missions }: Props) {
           <div key={m.id} className={`flex items-center gap-2.5 rounded-lg p-2.5 transition-all ${m.completed ? 'opacity-60' : ''}`} style={{
             background: m.completed
               ? 'hsl(172 66% 50% / 0.05)'
-              : 'rgba(255,255,255,0.02)',
+              : 'hsl(var(--card) / 0.7)',
             border: m.completed
               ? '1px solid hsl(172 66% 50% / 0.1)'
-              : '1px solid rgba(255,255,255,0.03)',
+              : '1px solid hsl(var(--border) / 0.42)',
           }}>
             {/* Status */}
             <div className="shrink-0">
