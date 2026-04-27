@@ -13,6 +13,7 @@ import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/t
 import SipCreateModal from '@/components/SipCreateModal';
 import StockLogo from '@/components/StockLogo';
 import { useSipHoldings, useSipPlans } from '@/hooks/useSipData';
+import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import AISignals from '@/components/AISignals';
@@ -374,9 +375,9 @@ export default function StockDetailPage() {
   const [watchlistBusy, setWatchlistBusy] = useState(false);
   const { awardXP: awardPageXP, unlockAchievement } = useGamificationContext();
   const viewTrackedRef = useRef(false);
-  const { data: sipHoldings } = useSipHoldings();
+  const { holdings: sipHoldings = [] } = useSipHoldingsLive();
   const { data: sipPlans } = useSipPlans();
-  const currentHolding = sipHoldings?.find(h => h.symbol === symbol);
+  const currentHolding = sipHoldings.find(h => h.symbol === symbol || h.symbol === data?.symbol || h.symbol === data?.yahooSymbol);
   const currentPosition = positions.find(p => p.symbol === symbol || p.symbol === data?.symbol || p.symbol === data?.yahooSymbol);
   const activeSipCount = sipPlans?.filter(p => p.symbol === symbol && p.status === 'active').length ?? 0;
 
