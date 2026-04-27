@@ -70,7 +70,9 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   'TATATECH': 'tatatechnologies.com', 'TORNTPHARM': 'torrentpharma.com', 'TRENT': 'trentlimited.com',
   'VBL': 'varunbeverages.com', 'VEDL': 'vedantalimited.com', 'VOLTAS': 'voltas.com',
   'YESBANK': 'yesbank.in', 'ZEEL': 'zee.com', 'ZYDUSLIFE': 'zyduslife.com',
-  'PAYTM': 'paytm.com', 'NYKAA': 'nykaa.com', 'POLICYBZR': 'pbfintech.in',
+  'PAYTM': 'paytm.com', 'ZOMATO': 'zomato.com', 'JIOFIN': 'jfs.in', 'IRFC': 'irfc.co.in', 'NHPC': 'nhpcindia.com',
+  'SUZLON': 'suzlon.com', 'DIXON': 'dixoninfo.com', 'ADANIGREEN': 'adanigreenenergy.com',
+  'NYKAA': 'nykaa.com', 'POLICYBZR': 'pbfintech.in',
   'SONACOMS': 'sonacomstar.com', 'SUPREMEIND': 'supreme.co.in', 'ESCORTS': 'escortskubota.com',
   'EXIDEIND': 'exideindustries.com', 'IDEA': 'myvi.in', 'JSWENERGY': 'jsw.in',
   'LAURUSLABS': 'lauruslabs.com', 'MAXHEALTH': 'maxhealthcare.in', 'PATANJALI': 'patanjalifoods.com',
@@ -107,6 +109,7 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   ABNB: 'airbnb.com', DASH: 'doordash.com', RBLX: 'roblox.com', U: 'unity.com',
   DDOG: 'datadoghq.com', ZS: 'zscaler.com', NET: 'cloudflare.com', CRWD: 'crowdstrike.com',
   MDB: 'mongodb.com', OKTA: 'okta.com', TEAM: 'atlassian.com', WDAY: 'workday.com',
+  CMCSA: 'comcast.com', AMAT: 'appliedmaterials.com', SOFI: 'sofi.com', RIVN: 'rivian.com', LCID: 'lucidmotors.com', HOOD: 'robinhood.com',
 };
 
 const STORAGE_KEY = 'stock-logo-resolved-v3';
@@ -230,6 +233,8 @@ interface Props {
 export default function StockLogo({ symbol, name, size = 'md', className = '' }: Props) {
   const sym = cleanSymbol(symbol);
   const domain = getDomain(symbol);
+  const fallbackGradient = pickGradient(sym + (name || ''));
+  const fallbackInitials = getInitials(symbol, name);
 
   // Prioritized sources: Storage-hosted image → Google → DuckDuckGo
   const sources = useMemo(() => {
@@ -299,11 +304,15 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
 
     return (
       <div
-        className={`${containerBase} relative bg-white/95 ring-1 ring-black/5 shadow-[0_2px_8px_rgba(0,0,0,0.12)]`}
+        className={`${containerBase} relative font-sans font-bold ${sizeMap.text} ring-1 ring-white/10 shadow-[0_2px_10px_rgba(0,0,0,0.25)]`}
+        style={{
+          background: `linear-gradient(135deg, ${fallbackGradient.from} 0%, ${fallbackGradient.to} 100%)`,
+          color: fallbackGradient.text,
+        }}
       >
-        {!loaded && !skipSkeleton && (
-          <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-muted/60 to-muted/30" />
-        )}
+        <span className="absolute inset-0 flex items-center justify-center drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)]">
+          {fallbackInitials}
+        </span>
         <img
           key={`${src}-${reloadKey}`}
           src={src}
@@ -313,7 +322,7 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
           loading="lazy"
           decoding="async"
           draggable={false}
-          className={`w-full h-full object-contain p-1.5 ${skipSkeleton ? 'opacity-100' : `transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}`}
+          className={`relative w-full h-full object-contain bg-background/95 p-1.5 ${skipSkeleton ? 'opacity-100' : `transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}`}
           onLoad={(e) => {
             const img = e.currentTarget;
             // Reject tiny favicons (<24px) — Google sometimes returns 16x16
