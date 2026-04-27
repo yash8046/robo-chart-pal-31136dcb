@@ -42,6 +42,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
   const [minimized, setMinimized] = useState(false);
   const [loading, setLoading] = useState(false);
   const [explanation, setExplanation] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('Explain Chart', 1);
   const { trackFeatureUse } = useGamificationContext();
 
@@ -55,6 +56,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
   const handleExplain = async () => {
     setLoading(true);
     setExplanation(null);
+    setErrorMessage(null);
     setOpen(true);
     setMinimized(false);
 
@@ -63,12 +65,21 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
         body: { symbol, mode, indicators },
       });
       if (error) throw error;
-      if (data?.error) throw new Error(data.error);
+      if (data?.error) {
+        const message = data.message || data.error || 'Unable to explain chart right now.';
+        setErrorMessage(message);
+        toast.error(message);
+        return;
+      }
       setExplanation(data.explanation);
       trackFeatureUse('explain_chart_uses').catch(() => {});
     } catch (err: any) {
       console.error('Explain chart error:', err);
-      toast.error('Failed to explain chart. Please try again.');
+      const message = err?.message?.includes('402')
+        ? 'AI credits are exhausted. Please add funds to continue using AI chart explanations.'
+        : 'Failed to explain chart. Please try again.';
+      setErrorMessage(message);
+      toast.error(message);
       setExplanation(null);
     } finally {
       setLoading(false);
@@ -300,7 +311,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
 
                 {!explanation && !loading && (
                   <div className="flex flex-col items-center justify-center py-8 gap-2">
-                    <span className="text-[11px] text-foreground/40">Something went wrong</span>
+                    <span className="text-[11px] text-foreground/40 text-center max-w-[260px]">{errorMessage || 'Something went wrong'}</span>
                     <button onClick={handleExplain} className="text-[10px] text-primary hover:underline">
                       Try again
                     </button>
