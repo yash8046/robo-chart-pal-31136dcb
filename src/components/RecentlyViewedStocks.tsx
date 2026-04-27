@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import StockLogo from '@/components/StockLogo';
 import { usePersonalization } from '@/hooks/usePersonalization';
 import { type RecentlyViewedStock } from '@/lib/recentlyViewedStocks';
+import { displayStockSymbol } from '@/lib/displaySymbols';
 
 const formatPrice = (price: number) => price > 0 ? `₹${price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—';
 
@@ -15,7 +16,7 @@ export function RecentlyViewedItem({ stock, onClick }: { stock: RecentlyViewedSt
       <div className="mx-auto mb-1 flex justify-center">
         <StockLogo symbol={stock.symbol} name={stock.name} size="sm" />
       </div>
-      <p className="truncate text-[11px] font-semibold text-foreground">{stock.symbol}</p>
+      <p className="truncate text-[11px] font-semibold text-foreground">{displayStockSymbol(stock.symbol)}</p>
       <p className="truncate text-[10px] font-semibold text-foreground">{formatPrice(stock.price)}</p>
       <p className={`truncate text-[10px] font-medium ${stock.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
         {stock.changePercent >= 0 ? '+' : ''}{stock.changePercent.toFixed(2)}%
