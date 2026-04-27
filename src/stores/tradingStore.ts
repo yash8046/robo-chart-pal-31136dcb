@@ -519,6 +519,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     return {
       ...state,
       initialBalance: SIMULATION_INITIAL_BALANCE,
+      lockedBalance: Number(state.lockedBalance || 0),
+      limitOrders: Array.isArray(state.limitOrders) ? state.limitOrders : [],
       balance: Number.isFinite(adjustedBalance)
         ? Math.min(adjustedBalance, SIMULATION_INITIAL_BALANCE)
         : state.balance,
@@ -526,9 +528,11 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   },
   partialize: (state) => ({
     balance: state.balance,
+    lockedBalance: state.lockedBalance,
     initialBalance: state.initialBalance,
     positions: state.positions,
     trades: state.trades,
+    limitOrders: state.limitOrders,
     selectedSymbol: state.selectedSymbol,
     selectedTimeframe: state.selectedTimeframe,
     watchlist: state.watchlist,
@@ -540,8 +544,12 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 if (typeof window !== 'undefined') {
   window.addEventListener('portfolio-balance-updated', ((event: CustomEvent<{ balance: number }>) => {
     const balance = event.detail?.balance;
-    if (typeof balance === 'number') {
-      useTradingStore.setState({ balance });
+    const lockedBalance = (event.detail as any)?.lockedBalance;
+    if (typeof balance === 'number' || typeof lockedBalance === 'number') {
+      useTradingStore.setState({
+        ...(typeof balance === 'number' ? { balance } : {}),
+        ...(typeof lockedBalance === 'number' ? { lockedBalance } : {}),
+      });
     }
   }) as EventListener);
 }
