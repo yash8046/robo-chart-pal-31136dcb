@@ -304,24 +304,30 @@ export default function Portfolio() {
                         tabIndex={0}
                         onClick={() => navigate(`/crypto/${encodeURIComponent(pos.pair)}`)}
                         onKeyDown={(event) => event.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(pos.pair)}`)}
-                        className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors active:bg-card/60"
+                        className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/60"
                       >
-                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                          <CryptoLogo baseAsset={pos.pair.replace('USDT', '')} size={32} />
-                          <div className="min-w-0">
-                            <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.pair}</p>
-                            <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
-                              {pos.quantity} × {formatINR(pos.entryPrice)}
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                            <CryptoLogo baseAsset={pos.pair.replace('USDT', '')} size={32} />
+                            <div className="min-w-0">
+                              <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.pair}</p>
+                              <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
+                                {pos.quantity} × {formatINR(pos.entryPrice)}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className={`font-mono text-[13px] font-bold ${pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                              {pnl >= 0 ? '+' : ''}{formatCompact(pnl)}
+                            </p>
+                            <p className={`text-[10px] font-mono ${pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
+                              {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%
                             </p>
                           </div>
                         </div>
-                        <div className="text-right">
-                          <p className={`font-mono text-[13px] font-bold ${pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                            {pnl >= 0 ? '+' : ''}{formatCompact(pnl)}
-                          </p>
-                          <p className={`text-[10px] font-mono ${pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
-                            {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%
-                          </p>
+                        <div className="mt-3 grid grid-cols-2 gap-2">
+                          <button onClick={(event) => { event.stopPropagation(); setCryptoTrade({ side: 'buy', pair: pos.pair, priceUsd: usdToInr > 0 ? pos.currentPrice / usdToInr : 0, baseAsset: pos.pair.replace('USDT', '') }); }} className="rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">Buy more</button>
+                          <button onClick={(event) => { event.stopPropagation(); setCryptoTrade({ side: 'sell', pair: pos.pair, priceUsd: usdToInr > 0 ? pos.currentPrice / usdToInr : 0, baseAsset: pos.pair.replace('USDT', '') }); }} className="rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>
                         </div>
                       </div>
                     );
