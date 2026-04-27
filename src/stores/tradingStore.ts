@@ -208,7 +208,11 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         .eq('user_id', userId)
         .single();
       if (balData) {
-        set({ balance: Number(balData.balance), initialBalance: Number(balData.initial_balance) });
+        set({
+          balance: Number(balData.balance),
+          lockedBalance: Number((balData as any).locked_balance || 0),
+          initialBalance: Number(balData.initial_balance),
+        });
       }
 
       const { data: posData } = await supabase
@@ -259,6 +263,28 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             total: Number(t.total),
             timestamp: new Date(t.created_at).getTime(),
             pnl: t.pnl === null ? undefined : Number(t.pnl),
+          })),
+        });
+      }
+
+      const { data: orderData } = await supabase
+        .from('limit_orders' as any)
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+      if (orderData) {
+        set({
+          limitOrders: (orderData as any[]).map((o: any) => ({
+            id: o.id,
+            symbol: o.symbol,
+            yahooSymbol: o.yahoo_symbol || undefined,
+            stockName: o.stock_name,
+            limitPrice: Number(o.limit_price),
+            quantity: Number(o.quantity),
+            lockedAmount: Number(o.locked_amount),
+            executedPrice: o.executed_price == null ? undefined : Number(o.executed_price),
+            status: o.status,
+            createdAt: new Date(o.created_at).getTime(),
           })),
         });
       }
