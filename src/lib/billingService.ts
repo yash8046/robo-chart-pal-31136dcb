@@ -21,6 +21,7 @@ interface PurchaseResult {
   purchaseToken: string;
   orderId: string;
   state: number;
+  purchaseTime?: string | number;
 }
 
 interface ActiveSubscription {
@@ -28,6 +29,7 @@ interface ActiveSubscription {
   purchaseToken: string;
   orderId: string;
   isAcknowledged: boolean;
+  purchaseTime?: string | number;
 }
 
 interface InAppPurchase {
@@ -35,6 +37,7 @@ interface InAppPurchase {
   purchaseToken: string;
   orderId: string;
   isAcknowledged: boolean;
+  purchaseTime?: string | number;
 }
 
 // ============ Plugin ============
@@ -245,7 +248,10 @@ export async function consumePurchase(purchaseToken: string): Promise<boolean> {
   try {
     const result = await PlayBilling.consumePurchase({ purchaseToken });
     return result.consumed;
-  } catch {
+  } catch (err: any) {
+    if (/already consumed|not owned|ITEM_NOT_OWNED|Purchase token was not found/i.test(err?.message || '')) {
+      return true;
+    }
     return false;
   }
 }
