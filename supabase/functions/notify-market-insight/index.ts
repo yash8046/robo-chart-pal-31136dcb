@@ -143,13 +143,13 @@ Phase: ${cfg.label}
 Notification type: ${kind}
 Context: ${cfg.prompt}
 ${niftyTxt}
+${sensexTxt}
 Top gainers: ${movers.gainers.map((g: any) => `${g.name} ${g.change >= 0 ? '+' : ''}${g.change.toFixed(1)}%`).join(', ')}
 Top losers: ${movers.losers.map((l: any) => `${l.name} ${l.change.toFixed(1)}%`).join(', ')}
 
 Return STRICT JSON: {"title":"...","body":"..."}
-- title: max 50 chars, start with one emoji (${cfg.emoji} 📈 🔔), include NIFTY %.
-- body: max 95 chars, mention 1-3 stocks with %. Observational tone, no advice, no buy/sell/target words.
-- Avoid repetitive index-only text unless NIFTY move is high impact.`;
+- title: max 50 chars, start with ${cfg.emoji}, say ${titlePrefix}.
+- body: max 110 chars, include both NIFTY and SENSEX price values. Observational tone, no advice, no buy/sell/target words.`;
 
     const r = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
@@ -175,10 +175,7 @@ Return STRICT JSON: {"title":"...","body":"..."}
 
 function detectPhase(): Phase {
   const istMin = (new Date().getUTCHours() * 60 + new Date().getUTCMinutes() + 330) % 1440;
-  const istHour = Math.floor(istMin / 60);
-  if (istHour < 10) return 'pre_market';
-  if (istHour < 15) return 'midday';
-  return 'close';
+  return istMin < 12 * 60 ? 'open' : 'close';
 }
 
 Deno.serve(async (req) => {
@@ -191,7 +188,7 @@ Deno.serve(async (req) => {
     let phase: Phase = detectPhase();
     try {
       const b = await req.json();
-      if (b?.phase && ['pre_market', 'midday', 'close'].includes(b.phase)) phase = b.phase;
+      if (b?.phase && ['open', 'close'].includes(b.phase)) phase = b.phase;
     } catch {}
 
     console.log(`[notify-market-insight] phase=${phase} ts=${new Date().toISOString()}`);
