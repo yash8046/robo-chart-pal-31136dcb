@@ -261,7 +261,7 @@ export default function CreditsPage() {
       await fetchCredits();
       await refetch();
       if (verified.alreadyProcessed || verified.duplicate) {
-        toast.success('Purchase already verified. Balance refreshed.');
+        toast.success(consumed ? 'Purchase already verified. Ready to buy again.' : 'Purchase already verified. Balance refreshed.');
       } else if (consumed) {
         toast.success(`${verified.creditsAdded ?? verified.credits_added ?? pack.credits} credits purchased!`);
       } else {
