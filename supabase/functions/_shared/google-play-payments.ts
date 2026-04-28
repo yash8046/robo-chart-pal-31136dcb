@@ -285,6 +285,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   let purchaseTime = normalizePurchaseTime(input.purchaseTime);
   let purchaseState = "purchased";
 
+  try {
   if (input.productType === "subs") {
     const plan = PRODUCT_TO_PLAN[input.productId];
     if (!plan) throw new Error("Unknown subscription product");
@@ -317,6 +318,38 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       console.warn("payment verification rejected", { productId: input.productId, purchaseState: verified?.purchaseState });
       return structuredPaymentResult({ success: false, error: "Top-up purchase is not completed", state: verified?.purchaseState, retryable: true });
     }
+  }
+  } catch (err) {
+    console.error("payment Google verification unavailable", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, error: err instanceof Error ? err.message : String(err) });
+    if (!isTemporaryGoogleVerificationError(err)) throw err;
+    const fallbackProductId = TOPUP_ALIAS_TO_CANONICAL[input.productId] ?? input.productId;
+    const fallbackPlan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
+    const fallbackCredits = input.productType === "subs" ? fallbackPlan?.monthly : getTopUpCredits(fallbackProductId);
+    if (!fallbackCredits) throw err;
+    const { data, error } = await admin.rpc("process_google_play_payment", {
+      _user_id: input.userId,
+      _product_id: input.productId,
+      _verified_product_id: input.productId,
+      _product_type: input.productType,
+      _purchase_token: input.purchaseToken,
+      _order_id: input.orderId ?? null,
+      _purchase_state: "pending_verification",
+      _acknowledged: false,
+      _consumed: false,
+      _expires_at: null,
+      _credits: fallbackCredits,
+      _plan: fallbackPlan?.plan ?? null,
+      _monthly_credits: fallbackPlan?.monthly ?? null,
+      _daily_credits: fallbackPlan?.daily ?? null,
+      _credit_type: input.productType === "subs" ? "subscription" : "topup",
+      _credit_bucket: input.productType === "subs" ? "monthly" : "topup",
+      _credit_source: input.productType === "subs" ? "google_play_purchase_or_renewal" : "google_play_topup",
+      _credit_reference_id: input.purchaseToken,
+      _raw_response: { source: input.source, pendingVerification: true, googleApiError: err instanceof Error ? err.message : String(err) },
+      _purchase_time: normalizePurchaseTime(input.purchaseTime),
+    });
+    console.log("payment pending verification stored", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, dbError: error?.message, dbResult: data });
+    return data ?? structuredPaymentResult({ success: true, pending: true, pendingVerification: true, status: "pending_verification", creditsAdded: 0, credits_added: 0 });
   }
 
   console.log("payment verification success", { purchaseToken: input.purchaseToken, productId: input.productId, verifiedProductId, orderId: input.orderId ?? verified?.orderId });
