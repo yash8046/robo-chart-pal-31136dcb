@@ -20,6 +20,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
     private static final String TAG = "PlayBilling";
     private BillingClient billingClient;
     private PluginCall pendingPurchaseCall;
+    private String pendingProductType;
 
     private void logBillingResult(String action, BillingResult result) {
         Log.d(TAG, action + " response=" + result.getResponseCode() + " message=" + result.getDebugMessage());
@@ -217,6 +218,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                                 .build());
 
                         pendingPurchaseCall = call;
+                        pendingProductType = BillingClient.ProductType.SUBS;
 
                         BillingFlowParams flowParams = BillingFlowParams.newBuilder()
                                 .setProductDetailsParamsList(params)
@@ -282,6 +284,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                                 .build());
 
                         pendingPurchaseCall = call;
+                        pendingProductType = BillingClient.ProductType.INAPP;
 
                         BillingFlowParams flowParams = BillingFlowParams.newBuilder()
                                 .setProductDetailsParamsList(params)
@@ -345,8 +348,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                 }
 
                 // Auto-acknowledge subscriptions only. Consumable credit packs are consumed after backend verification.
-                String purchasedProductId = p.getProducts().isEmpty() ? "" : p.getProducts().get(0);
-                boolean isSubscription = purchasedProductId.startsWith("algo_");
+                boolean isSubscription = BillingClient.ProductType.SUBS.equals(pendingProductType);
                 if (isSubscription && !p.isAcknowledged()) {
                     AcknowledgePurchaseParams ackParams = AcknowledgePurchaseParams.newBuilder()
                             .setPurchaseToken(p.getPurchaseToken())
@@ -367,5 +369,6 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
         }
 
         pendingPurchaseCall = null;
+        pendingProductType = null;
     }
 }

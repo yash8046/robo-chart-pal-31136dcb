@@ -41,6 +41,21 @@ interface InAppPurchase {
   purchaseTime?: string | number;
 }
 
+type ProductType = 'subs' | 'inapp';
+type PendingPurchase = PurchaseResult & { productType: ProductType; queuedAt: number; lastAttemptAt?: number };
+type VerificationResult = {
+  success: boolean;
+  pending?: boolean;
+  pendingVerification?: boolean;
+  alreadyProcessed?: boolean;
+  duplicate?: boolean;
+  creditsAdded?: number;
+  credits_added?: number;
+  balance?: unknown;
+  subscriptionActive?: boolean;
+  expiryDate?: string | null;
+};
+
 // ============ Plugin ============
 
 const PlayBilling = registerPlugin<PlayBillingPlugin>('PlayBilling');
@@ -51,6 +66,10 @@ let cachedSubscriptions: ActiveSubscription[] = [];
 let lastFetchedAt = 0;
 const CACHE_TTL = 5 * 60 * 1000; // 5 min
 const BACKEND_AD_FREE_KEY = '__backend_ad_free_entitlement';
+const PENDING_PURCHASES_KEY = '__google_play_pending_purchases';
+const verificationPromises = new Map<string, Promise<VerificationResult>>();
+let recoveryTimer: ReturnType<typeof setInterval> | null = null;
+let recoveryRunning = false;
 
 // Product IDs that grant ad-free experience
 const AD_FREE_PRODUCT_IDS = ['algo_499'];
@@ -250,14 +269,147 @@ export async function consumePurchase(purchaseToken: string): Promise<boolean> {
   if (!isNative()) return false;
 
   try {
+    purchaseLog('consume_attempt', { purchaseToken });
     const result = await PlayBilling.consumePurchase({ purchaseToken });
+    purchaseLog('consume_result', { purchaseToken, consumed: result.consumed });
     return result.consumed;
   } catch (err: any) {
+    purchaseLog('consume_error', { purchaseToken, error: err?.message || String(err) });
     if (/already consumed|not owned|ITEM_NOT_OWNED|Purchase token was not found/i.test(err?.message || '')) {
       return true;
     }
     return false;
   }
+}
+
+function purchaseLog(event: string, details: Record<string, unknown>) {
+  console.warn(`[PurchaseLog] ${event}`, details);
+}
+
+function readPendingPurchases(): PendingPurchase[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PENDING_PURCHASES_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((p) => p?.purchaseToken && p?.productId && p?.productType) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePendingPurchases(purchases: PendingPurchase[]) {
+  try {
+    localStorage.setItem(PENDING_PURCHASES_KEY, JSON.stringify(purchases));
+  } catch {}
+}
+
+export function queuePendingPurchase(purchase: PurchaseResult, productType: ProductType) {
+  const pending = readPendingPurchases();
+  const existingIndex = pending.findIndex((item) => item.purchaseToken === purchase.purchaseToken);
+  const queued: PendingPurchase = {
+    productId: purchase.productId,
+    purchaseToken: purchase.purchaseToken,
+    orderId: purchase.orderId,
+    purchaseTime: purchase.purchaseTime,
+    state: purchase.state,
+    productType,
+    queuedAt: existingIndex >= 0 ? pending[existingIndex].queuedAt : Date.now(),
+    lastAttemptAt: Date.now(),
+  };
+  if (existingIndex >= 0) pending[existingIndex] = { ...pending[existingIndex], ...queued };
+  else pending.push(queued);
+  writePendingPurchases(pending);
+  purchaseLog('pending_queued', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, productType });
+}
+
+function removePendingPurchase(purchaseToken: string) {
+  const next = readPendingPurchases().filter((purchase) => purchase.purchaseToken !== purchaseToken);
+  writePendingPurchases(next);
+  purchaseLog('pending_removed', { purchaseToken });
+}
+
+export async function verifyGooglePlayPurchase(result: PurchaseResult, productType: ProductType): Promise<VerificationResult> {
+  const existing = verificationPromises.get(result.purchaseToken);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userId = sessionData.session?.user.id;
+    if (!userId) throw new Error('Please sign in again before completing purchase verification.');
+
+    purchaseLog('verification_attempt', { purchaseToken: result.purchaseToken, productId: result.productId, orderId: result.orderId, userId, productType });
+    const { data, error } = await supabase.functions.invoke('verify-payment', {
+      body: {
+        productId: result.productId,
+        purchaseToken: result.purchaseToken,
+        orderId: result.orderId,
+        purchaseTime: result.purchaseTime,
+        productType,
+        userId,
+      },
+    });
+
+    if (error || data?.success === false) {
+      const message = data?.error || error?.message || 'Purchase verification failed';
+      purchaseLog('verification_error', { purchaseToken: result.purchaseToken, productId: result.productId, userId, error: message, data });
+      return { success: true, pending: true, pendingVerification: true };
+    }
+
+    purchaseLog('verification_result', { purchaseToken: result.purchaseToken, productId: result.productId, userId, data });
+    return data as VerificationResult;
+  })().finally(() => {
+    verificationPromises.delete(result.purchaseToken);
+  });
+
+  verificationPromises.set(result.purchaseToken, promise);
+  return promise;
+}
+
+export async function processPurchaseFailSafe(purchase: PurchaseResult, productType: ProductType): Promise<{ verified: VerificationResult; consumed: boolean }> {
+  queuePendingPurchase(purchase, productType);
+  const verificationPromise = verifyGooglePlayPurchase(purchase, productType).catch((error) => {
+    purchaseLog('verification_exception', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, error: error instanceof Error ? error.message : String(error) });
+    return { success: true, pending: true, pendingVerification: true } as VerificationResult;
+  });
+
+  const consumptionPromise = productType === 'inapp'
+    ? consumePurchase(purchase.purchaseToken)
+    : Promise.resolve(true);
+
+  const [verified, consumed] = await Promise.all([verificationPromise, consumptionPromise]);
+  purchaseLog('purchase_processed', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, verified, consumed });
+
+  if (verified.success && !verified.pending && !verified.pendingVerification) {
+    removePendingPurchase(purchase.purchaseToken);
+  }
+
+  return { verified, consumed };
+}
+
+export async function recoverPendingPurchases(): Promise<boolean> {
+  if (!isNative() || recoveryRunning) return false;
+  recoveryRunning = true;
+  let changed = false;
+  try {
+    const [ownedPurchases, pendingPurchases] = await Promise.all([fetchInAppPurchases(), Promise.resolve(readPendingPurchases())]);
+    const byToken = new Map<string, PendingPurchase | (InAppPurchase & { productType: ProductType; queuedAt: number })>();
+    for (const pending of pendingPurchases) byToken.set(pending.purchaseToken, pending);
+    for (const owned of ownedPurchases) byToken.set(owned.purchaseToken, { ...owned, productType: 'inapp', queuedAt: Date.now() });
+
+    for (const purchase of byToken.values()) {
+      const { verified, consumed } = await processPurchaseFailSafe(purchase, purchase.productType);
+      changed = changed || consumed || Boolean(verified.success && !verified.pending && !verified.pendingVerification);
+    }
+  } finally {
+    recoveryRunning = false;
+  }
+  return changed;
+}
+
+export function startPurchaseRecovery() {
+  if (!isNative() || recoveryTimer) return;
+  recoverPendingPurchases().catch((error) => purchaseLog('recovery_error', { error: error instanceof Error ? error.message : String(error) }));
+  recoveryTimer = setInterval(() => {
+    recoverPendingPurchases().catch((error) => purchaseLog('recovery_error', { error: error instanceof Error ? error.message : String(error) }));
+  }, 30_000);
 }
 
 /**
@@ -268,6 +420,8 @@ export async function initBilling(): Promise<void> {
   if (!isNative()) return;
   await refreshAdFreeEntitlementFromBackend();
   const subs = await fetchActiveSubscriptions(true);
+  for (const sub of subs) queuePendingPurchase(sub, 'subs');
+  startPurchaseRecovery();
   if (subs.some(s => AD_FREE_PRODUCT_IDS.includes(s.productId))) {
     setBackendAdFreeCached(true);
   }
