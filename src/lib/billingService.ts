@@ -469,6 +469,7 @@ export async function recoverPendingPurchases(): Promise<boolean> {
     for (const owned of ownedPurchases) byToken.set(owned.purchaseToken, { ...owned, productType: 'inapp', queuedAt: Date.now() });
 
     for (const purchase of byToken.values()) {
+      console.log('PENDING PURCHASE:', purchase.purchaseToken);
       const { verified, consumed } = await processPurchaseFailSafe(purchase, purchase.productType);
       changed = changed || consumed || Boolean(verified.success && !verified.pending && !verified.pendingVerification);
     }
