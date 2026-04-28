@@ -343,6 +343,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       pendingVerification: true,
       creditsAdded: data?.creditsAdded ?? data?.credits_added ?? 0,
     });
+    console.log("PENDING PURCHASE:", input.purchaseToken);
     console.log("payment pending verification stored", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, dbError: error?.message, dbResult: data });
     const finalResult = data ?? structuredPaymentResult({ success: true, pending: true, pendingVerification: true, status: "pending_verification", creditsAdded: 0, credits_added: 0 });
     console.log("FINAL RESPONSE", finalResult);
@@ -426,6 +427,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       pendingVerification: true,
       creditsAdded: data?.creditsAdded ?? data?.credits_added ?? 0,
     });
+    console.log("PENDING PURCHASE:", input.purchaseToken);
     console.log("payment pending verification stored", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, dbError: error?.message, dbResult: data });
     const finalResult = data ?? structuredPaymentResult({ success: true, pending: true, pendingVerification: true, status: "pending_verification", creditsAdded: 0, credits_added: 0 });
     console.log("FINAL RESPONSE", finalResult);
