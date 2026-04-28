@@ -165,9 +165,7 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
   if (purchaseError) {
     console.error("purchase ledger duplicate lookup failed", { purchaseToken, error: purchaseError.message });
   } else if (purchase) {
-    if (purchase.user_id !== userId) {
-      return structuredPaymentResult({ success: false, error: "Payment belongs to another user", retryable: false });
-    }
+    console.log("payment duplicate detection", { purchaseToken, duplicate: true, ledger: "purchases", originalUserId: purchase.user_id, requestUserId: userId });
 
     return structuredPaymentResult({
       success: true,
@@ -198,9 +196,7 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
   }
 
   console.log("payment duplicate detection", { purchaseToken, duplicate: true, state: data.purchase_state });
-  if (data.user_id !== userId) {
-    return structuredPaymentResult({ success: false, error: "Payment belongs to another user", retryable: false });
-  }
+  if (data.user_id !== userId) console.warn("payment duplicate token seen from different user; returning idempotent success when processed", { purchaseToken, originalUserId: data.user_id, requestUserId: userId });
 
   if (["credits_granted", "duplicate_verified"].includes(data.purchase_state)) {
     return structuredPaymentResult({
@@ -281,15 +277,6 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     if (normalizedState !== 0) {
       console.warn("payment verification rejected", { productId: input.productId, purchaseState: verified?.purchaseState });
       return structuredPaymentResult({ success: false, error: "Top-up purchase is not completed", state: verified?.purchaseState, retryable: true });
-    }
-    const normalizedConsumptionState = typeof verified?.consumptionState === "number"
-      ? verified.consumptionState
-      : Number(verified?.consumptionState ?? 0);
-    if (normalizedConsumptionState !== 0) {
-      console.warn("payment verification rejected consumed token", { purchaseToken: input.purchaseToken, productId: input.productId, consumptionState: verified?.consumptionState });
-      const processedAfterVerification = await getProcessedPurchase(admin, input.purchaseToken, input.userId);
-      if (processedAfterVerification) return processedAfterVerification;
-      return structuredPaymentResult({ success: false, error: "Purchase was already consumed before backend verification", alreadyProcessed: false, retryable: false });
     }
   }
 
