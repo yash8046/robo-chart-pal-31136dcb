@@ -70,6 +70,8 @@ const PENDING_PURCHASES_KEY = '__google_play_pending_purchases';
 const verificationPromises = new Map<string, Promise<VerificationResult>>();
 let recoveryTimer: ReturnType<typeof setInterval> | null = null;
 let recoveryRunning = false;
+const VERIFICATION_RETRY_ATTEMPTS = 10;
+const VERIFICATION_RETRY_DELAY_MS = 3000;
 
 // Product IDs that grant ad-free experience
 const AD_FREE_PRODUCT_IDS = ['algo_499'];
@@ -286,6 +288,10 @@ function purchaseLog(event: string, details: Record<string, unknown>) {
   console.warn(`[PurchaseLog] ${event}`, details);
 }
 
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function readPendingPurchases(): PendingPurchase[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(PENDING_PURCHASES_KEY) || '[]');
@@ -363,9 +369,37 @@ export async function verifyGooglePlayPurchase(result: PurchaseResult, productTy
   return promise;
 }
 
+export async function retryVerification(purchase: PurchaseResult, productType: ProductType): Promise<VerificationResult | null> {
+  for (let attempt = 1; attempt <= VERIFICATION_RETRY_ATTEMPTS; attempt += 1) {
+    await delay(VERIFICATION_RETRY_DELAY_MS);
+    const result = await verifyGooglePlayPurchase(purchase, productType).catch((error) => {
+      purchaseLog('verification_retry_exception', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, attempt, error: error instanceof Error ? error.message : String(error) });
+      return null;
+    });
+
+    purchaseLog('verification_retry_result', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, attempt, result });
+    if (result?.success && !result.pending && !result.pendingVerification) {
+      return result;
+    }
+  }
+
+  return null;
+}
+
 export async function processPurchaseFailSafe(purchase: PurchaseResult, productType: ProductType): Promise<{ verified: VerificationResult; consumed: boolean }> {
   queuePendingPurchase(purchase, productType);
-  const verificationPromise = verifyGooglePlayPurchase(purchase, productType).catch((error) => {
+  const verificationPromise = (async () => {
+    let verified = await verifyGooglePlayPurchase(purchase, productType).catch((error) => {
+      purchaseLog('verification_exception', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, error: error instanceof Error ? error.message : String(error) });
+      return null;
+    });
+
+    if (!verified || verified.success === false || verified.pending || verified.pendingVerification) {
+      verified = await retryVerification(purchase, productType);
+    }
+
+    return verified ?? { success: true, pending: true, pendingVerification: true } as VerificationResult;
+  })().catch((error) => {
     purchaseLog('verification_exception', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, error: error instanceof Error ? error.message : String(error) });
     return { success: true, pending: true, pendingVerification: true } as VerificationResult;
   });
