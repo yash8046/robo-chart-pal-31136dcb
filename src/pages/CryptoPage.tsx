@@ -153,6 +153,7 @@ export default function CryptoPage() {
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
   const isCompactDesktop = useIsCompactDesktop();
+  const isPhoneLandscape = isMobile && isLandscape && typeof window !== 'undefined' && window.innerHeight < 520;
   const [activeTab, setActiveTab] = useState<TabKey>('explore');
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -219,8 +220,8 @@ export default function CryptoPage() {
     }
   }, []);
 
-  // Landscape mobile: holdings only
-  if (isMobile && isLandscape) {
+  // Phone landscape: compact holdings-only trading view
+  if (isPhoneLandscape) {
     return (
       <div className="flex flex-col h-[100dvh] overflow-hidden safe-area-top bg-background">
         <div className="flex-1 flex gap-3 p-3 min-h-0 overflow-y-auto scrollbar-thin">
