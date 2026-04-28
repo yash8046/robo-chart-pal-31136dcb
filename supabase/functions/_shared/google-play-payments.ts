@@ -243,7 +243,41 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   const processed = await getProcessedPurchase(admin, input.purchaseToken, input.userId);
   if (processed) return processed;
 
-  const accessToken = await getGoogleAccessToken();
+  let accessToken: string;
+  try {
+    accessToken = await getGoogleAccessToken();
+  } catch (err) {
+    console.error("payment Google auth/API unavailable", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, error: err instanceof Error ? err.message : String(err) });
+    if (!isTemporaryGoogleVerificationError(err)) throw err;
+    const fallbackProductId = TOPUP_ALIAS_TO_CANONICAL[input.productId] ?? input.productId;
+    const fallbackPlan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
+    const fallbackCredits = input.productType === "subs" ? fallbackPlan?.monthly : getTopUpCredits(fallbackProductId);
+    if (!fallbackCredits) throw err;
+    const { data, error } = await admin.rpc("process_google_play_payment", {
+      _user_id: input.userId,
+      _product_id: input.productId,
+      _verified_product_id: input.productId,
+      _product_type: input.productType,
+      _purchase_token: input.purchaseToken,
+      _order_id: input.orderId ?? null,
+      _purchase_state: "pending_verification",
+      _acknowledged: false,
+      _consumed: false,
+      _expires_at: null,
+      _credits: fallbackCredits,
+      _plan: fallbackPlan?.plan ?? null,
+      _monthly_credits: fallbackPlan?.monthly ?? null,
+      _daily_credits: fallbackPlan?.daily ?? null,
+      _credit_type: input.productType === "subs" ? "subscription" : "topup",
+      _credit_bucket: input.productType === "subs" ? "monthly" : "topup",
+      _credit_source: input.productType === "subs" ? "google_play_purchase_or_renewal" : "google_play_topup",
+      _credit_reference_id: input.purchaseToken,
+      _raw_response: { source: input.source, pendingVerification: true, googleApiError: err instanceof Error ? err.message : String(err) },
+      _purchase_time: normalizePurchaseTime(input.purchaseTime),
+    });
+    console.log("payment pending verification stored", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, dbError: error?.message, dbResult: data });
+    return data ?? structuredPaymentResult({ success: true, pending: true, pendingVerification: true, status: "pending_verification", creditsAdded: 0, credits_added: 0 });
+  }
   let verified: any;
   let verifiedProductId = input.productId;
   let canonicalProductId = input.productId;
