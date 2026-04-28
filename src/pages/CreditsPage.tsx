@@ -117,6 +117,14 @@ export default function CreditsPage() {
     return () => clearInterval(iv);
   }, []);
 
+  useEffect(() => {
+    recoverPendingPurchases()
+      .then((changed) => {
+        if (changed) return Promise.all([fetchCredits(), refetch()]);
+      })
+      .catch(() => {});
+  }, [fetchCredits, refetch]);
+
   const handleClaimDaily = async () => {
     if (claiming || !canClaimDaily) return;
     setClaiming(true);
@@ -172,8 +180,8 @@ export default function CreditsPage() {
     try {
       const result = await purchaseSubscription(productId);
       if (result) {
-        const verified = await verifyGooglePlayPurchase(result, 'subs');
-        toast.success(verified.duplicate ? 'Plan already verified.' : 'Plan verified and credits added.');
+        const { verified } = await processPurchaseFailSafe(result, 'subs');
+        toast.success(verified.pending || verified.pendingVerification ? 'Payment received. Processing...' : verified.duplicate ? 'Plan already verified.' : 'Plan verified and credits added.');
         await fetchCredits();
         await refetch();
       }
@@ -193,11 +201,12 @@ export default function CreditsPage() {
       const result = pendingPurchase ?? await purchaseInApp(pack.productId);
       if (!result) return;
 
-      const verified = await verifyGooglePlayPurchase(result, 'inapp');
-      const consumed = await consumePurchase(result.purchaseToken);
+      const { verified, consumed } = await processPurchaseFailSafe(result, 'inapp');
       await fetchCredits();
       await refetch();
-      if (verified.alreadyProcessed || verified.duplicate) {
+      if (verified.pending || verified.pendingVerification) {
+        toast.info('Payment received. Processing...');
+      } else if (verified.alreadyProcessed || verified.duplicate) {
         toast.success(consumed ? 'Purchase already verified. Ready to buy again.' : 'Purchase already verified. Balance refreshed.');
       } else if (consumed) {
         toast.success(`${verified.creditsAdded ?? verified.credits_added ?? pack.credits} credits purchased!`);
