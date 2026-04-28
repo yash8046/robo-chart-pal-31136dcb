@@ -17,6 +17,8 @@ project_id = "wfqgedgfwyfnqporblww"
     verify_jwt = false
   [functions.payment-webhook]
     verify_jwt = false
+  [functions.retry-pending-purchases]
+    verify_jwt = false
   [functions.send-push]
     verify_jwt = false
   [functions.notify-market-insight]

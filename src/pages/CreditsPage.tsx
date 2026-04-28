@@ -184,7 +184,7 @@ export default function CreditsPage() {
         await fetchCredits();
         await refetch();
         if (verified.pending || verified.pendingVerification) {
-          toast.info('Payment received. Processing may take a few minutes.');
+          toast.info('Payment received. We are verifying your purchase. Credits will be added shortly.');
         } else {
           toast.success(verified.duplicate ? 'Plan already verified.' : 'Plan verified and credits added.');
         }
@@ -239,7 +239,7 @@ export default function CreditsPage() {
       await fetchCredits();
       await refetch();
       if (verified.pending || verified.pendingVerification) {
-        toast.info('Payment received. Processing may take a few minutes.');
+        toast.info('Payment received. We are verifying your purchase. Credits will be added shortly.');
       } else if (verified.alreadyProcessed || verified.duplicate) {
         toast.success(consumed ? 'Purchase already verified. Ready to buy again.' : 'Purchase already verified. Balance refreshed.');
       } else if (consumed) {
