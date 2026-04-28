@@ -144,6 +144,7 @@ function structuredPaymentResult(overrides: Record<string, unknown>) {
   return {
     success: false,
     alreadyProcessed: false,
+      fallbackCredited: false,
     creditsAdded,
     credits_added: creditsAdded,
     ...overrides,
@@ -188,7 +189,7 @@ async function withGoogleVerificationRetry<T>(label: string, purchaseToken: stri
 async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purchaseToken: string, userId: string) {
   const { data: purchase, error: purchaseError } = await admin
     .from("purchases")
-    .select("user_id,purchase_token,order_id,type,expiry_time")
+    .select("user_id,purchase_token,order_id,type,expiry_time,status")
     .eq("purchase_token", purchaseToken)
     .maybeSingle();
 
@@ -204,6 +205,8 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
       status: "already_processed",
       alreadyProcessed: true,
       duplicate: true,
+        pendingVerification: purchase.status === "credited_pending_verification",
+        fallbackCredited: purchase.status === "credited_pending_verification",
       subscriptionActive: purchase.type === "subscription" && (!purchase.expiry_time || new Date(purchase.expiry_time) > new Date()),
       expiryDate: purchase.expiry_time ?? null,
       payment_id: purchaseToken,
@@ -247,12 +250,14 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
     });
   }
 
-  if (["credits_granted", "duplicate_verified"].includes(data.purchase_state)) {
+  if (["credits_granted", "duplicate_verified", "credited_pending_verification"].includes(data.purchase_state)) {
     return structuredPaymentResult({
       success: true,
-      status: "already_processed",
+      status: data.purchase_state === "credited_pending_verification" ? "credited_pending_verification" : "already_processed",
       alreadyProcessed: true,
       duplicate: true,
+      pendingVerification: data.purchase_state === "credited_pending_verification",
+      fallbackCredited: data.purchase_state === "credited_pending_verification",
       subscriptionActive: false,
       expiryDate: null,
       payment_id: purchaseToken,
