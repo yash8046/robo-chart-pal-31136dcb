@@ -181,9 +181,13 @@ export default function CreditsPage() {
       const result = await purchaseSubscription(productId);
       if (result) {
         const { verified } = await processPurchaseFailSafe(result, 'subs');
-        toast.success(verified.pending || verified.pendingVerification ? 'Payment received. Processing...' : verified.duplicate ? 'Plan already verified.' : 'Plan verified and credits added.');
         await fetchCredits();
         await refetch();
+        if (verified.pending || verified.pendingVerification) {
+          toast.info('Payment received. Processing may take a few minutes.');
+        } else {
+          toast.success(verified.duplicate ? 'Plan already verified.' : 'Plan verified and credits added.');
+        }
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not verify Google Play billing.');
@@ -205,7 +209,7 @@ export default function CreditsPage() {
       await fetchCredits();
       await refetch();
       if (verified.pending || verified.pendingVerification) {
-        toast.info('Payment received. Processing...');
+        toast.info('Payment received. Processing may take a few minutes.');
       } else if (verified.alreadyProcessed || verified.duplicate) {
         toast.success(consumed ? 'Purchase already verified. Ready to buy again.' : 'Purchase already verified. Balance refreshed.');
       } else if (consumed) {
