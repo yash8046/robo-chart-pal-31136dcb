@@ -20,6 +20,7 @@ import CryptoLogo from '@/components/CryptoLogo';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { fetchAllTickers } from '@/lib/binanceApi';
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -38,7 +39,7 @@ export default function Portfolio() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { positions, trades, watchlist, updatePrice, loadFromDB: loadStockDB, balance, initialBalance } = useTradingStore();
-  const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr } = useCryptoStore();
+  const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr, updatePositionPrice } = useCryptoStore();
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [showAllTrades, setShowAllTrades] = useState(false);
@@ -83,9 +84,53 @@ export default function Portfolio() {
     }
   }, [positions.length, positions.map(p => `${p.id}:${p.yahooSymbol || ''}`).join(',')]);
 
+  useEffect(() => {
+    const refreshCryptoPrices = async () => {
+      const symbols = Array.from(new Set(cryptoPositions.map((pos) => pos.pair)));
+      if (symbols.length === 0) return;
+
+      try {
+        const tickers = await fetchAllTickers(symbols);
+        await Promise.all(symbols.map(async (symbol) => {
+          const ticker = tickers.get(symbol);
+          const lastUsd = Number(ticker?.lastPrice);
+          if (!Number.isFinite(lastUsd) || lastUsd <= 0) return;
+
+          updatePositionPrice(symbol, lastUsd);
+          const currentPriceInr = lastUsd * usdToInr;
+          const matchingPositions = useCryptoStore.getState().positions.filter((pos) => pos.pair === symbol);
+          await Promise.all(matchingPositions.map((pos) =>
+            supabase.from('paper_positions').update({ current_price: currentPriceInr }).eq('id', pos.id)
+          ));
+        }));
+        setLastUpdated(new Date());
+      } catch (e) {
+        console.warn('Failed to refresh crypto portfolio prices', e);
+      }
+    };
+
+    if (cryptoPositions.length > 0) {
+      refreshCryptoPrices();
+      const interval = window.setInterval(refreshCryptoPrices, 30_000);
+      return () => window.clearInterval(interval);
+    }
+  }, [cryptoPositions.map((pos) => `${pos.id}:${pos.pair}`).join(','), usdToInr, updatePositionPrice]);
+
   const handleRefresh = async () => {
     setRefreshing(true);
     await Promise.all([loadStockDB(), loadCryptoDB()]);
+    const symbols = Array.from(new Set(useCryptoStore.getState().positions.map((pos) => pos.pair)));
+    if (symbols.length > 0) {
+      try {
+        const tickers = await fetchAllTickers(symbols);
+        symbols.forEach((symbol) => {
+          const lastUsd = Number(tickers.get(symbol)?.lastPrice);
+          if (Number.isFinite(lastUsd) && lastUsd > 0) updatePositionPrice(symbol, lastUsd);
+        });
+      } catch (e) {
+        console.warn('Failed to refresh crypto prices manually', e);
+      }
+    }
     setLastUpdated(new Date());
     setRefreshing(false);
   };
