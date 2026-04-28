@@ -146,7 +146,7 @@ function structuredPaymentResult(overrides: Record<string, unknown>) {
 
 function getPublicVerificationError(err: unknown) {
   const message = err instanceof Error ? err.message : String(err || "");
-  if (/SERVICE_DISABLED|PERMISSION_DENIED|Android Developer API|Google auth failed/i.test(message)) {
+  if (/SERVICE_DISABLED|PERMISSION_DENIED|permissionDenied|insufficient permissions|Android Developer API|Google auth failed/i.test(message)) {
     return "Payment verification is temporarily unavailable. Please retry shortly or contact support.";
   }
   if (/Unknown subscription product|Unknown top-up product|Invalid purchase payload/i.test(message)) {
@@ -157,7 +157,7 @@ function getPublicVerificationError(err: unknown) {
 
 function isTemporaryGoogleVerificationError(err: unknown) {
   const message = err instanceof Error ? err.message : String(err || "");
-  return /SERVICE_DISABLED|PERMISSION_DENIED|Android Developer API|Google auth failed|NetworkError|fetch failed|temporarily unavailable|503|500|502|504/i.test(message);
+  return /SERVICE_DISABLED|PERMISSION_DENIED|permissionDenied|insufficient permissions|Android Developer API|Google auth failed|NetworkError|fetch failed|temporarily unavailable|401|500|502|503|504/i.test(message);
 }
 
 async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purchaseToken: string, userId: string) {
