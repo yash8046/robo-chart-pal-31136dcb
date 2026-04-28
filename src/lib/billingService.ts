@@ -217,7 +217,10 @@ export async function purchaseInApp(productId: string): Promise<PurchaseResult |
   } catch (err: any) {
     if (err?.message?.includes('cancelled')) return null;
     if (/Purchase failed:\s*7|ITEM_ALREADY_OWNED|already owned/i.test(err?.message || '')) {
-      throw new Error('This credit pack is already owned but not consumed yet. Recover pending purchase first, then try again.');
+      const owned = await fetchInAppPurchases();
+      const pending = owned.find((purchase) => purchase.productId === productId);
+      if (pending) return pending;
+      throw new Error('This credit pack is already owned but not consumed yet. Open Credits again to recover the pending purchase.');
     }
     throw err;
   }
