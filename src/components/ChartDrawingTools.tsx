@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import {
   MousePointer, Minus, GripVertical, TrendingUp, Activity, Square, Pencil, Zap, Trash2,
@@ -6,7 +6,7 @@ import {
   Ruler, Target, Lock, Unlock, Eye, EyeOff, Undo2, Redo2, Magnet, Flag, MessageSquare,
   MoveHorizontal, MoveVertical, ArrowRight, Hash, Columns, Waves, PenTool, Highlighter,
   Eraser, Tag, Crosshair, CornerRightDown, Spline, RotateCcw, StickyNote, Compass,
-  ScatterChart, Shield, MapPin, Slash, ChevronsUp, Pin, Info
+  ScatterChart, Shield, MapPin, Slash, ChevronsUp, Pin, Info, type LucideIcon
 } from 'lucide-react';
 
 export type DrawingMode =
@@ -51,13 +51,13 @@ export interface DrawingLine {
 
 interface ToolDef {
   mode: DrawingMode;
-  icon: any;
+  icon: LucideIcon;
   label: string;
 }
 
 interface ToolCategory {
   name: string;
-  icon: any;
+  icon: LucideIcon;
   tools: ToolDef[];
 }
 
@@ -329,8 +329,8 @@ export default function ChartDrawingTools({
         left: position.left,
         maxHeight: Math.min(position.maxH, 500),
         width: position.width,
-        WebkitOverflowScrolling: 'touch' as any,
-      }}
+        WebkitOverflowScrolling: 'touch',
+      } as CSSProperties}
       onTouchMove={(e) => e.stopPropagation()}
     >
       <div className="flex flex-col p-1">
