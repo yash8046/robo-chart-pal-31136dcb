@@ -482,7 +482,7 @@ export default function CreditsPage() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-bold text-foreground">Earn Credits</span>
-                    <span className="block text-[10px] text-muted-foreground">Watch ad · max {planLimits.maxAdsPerDay} per day</span>
+                    <span className="block text-[10px] text-muted-foreground">Watch ad · no daily cap</span>
                   </span>
                   <span className="font-mono text-xl font-black text-gain">+1</span>
                 </button>
