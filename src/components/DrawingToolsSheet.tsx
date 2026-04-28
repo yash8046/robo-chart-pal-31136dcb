@@ -1,7 +1,8 @@
-import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
-import { X, Search, Star, Pin } from 'lucide-react';
-import { categories, type DrawingMode } from '@/components/ChartDrawingTools';
+import { useState, useRef, useCallback, useEffect, useMemo, type CSSProperties } from 'react';
+import { X, Search, Star, Pin, Info } from 'lucide-react';
+import { categories, getDrawingToolEducation, type DrawingMode } from '@/components/ChartDrawingTools';
 import { haptics } from '@/lib/haptics';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 /* ── Persistence helpers ── */
 const RECENTS_KEY = 'algoinsight_recent_tools';
@@ -14,13 +15,13 @@ function getRecents(): DrawingMode[] {
 function pushRecent(mode: DrawingMode) {
   const prev = getRecents().filter(m => m !== mode);
   const next = [mode, ...prev].slice(0, MAX_RECENTS);
-  try { localStorage.setItem(RECENTS_KEY, JSON.stringify(next)); } catch {}
+  try { localStorage.setItem(RECENTS_KEY, JSON.stringify(next)); } catch { return; }
 }
 function getLastTab(): string {
   try { return localStorage.getItem(LAST_TAB_KEY) || 'Favorites'; } catch { return 'Favorites'; }
 }
 function setLastTab(tab: string) {
-  try { localStorage.setItem(LAST_TAB_KEY, tab); } catch {}
+  try { localStorage.setItem(LAST_TAB_KEY, tab); } catch { return; }
 }
 
 /* ── Tab definitions ── */
@@ -48,6 +49,7 @@ export default function DrawingToolsSheet({
   const [activeTab, setActiveTab] = useState(() => getLastTab());
   const [search, setSearch] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
+  const [infoTool, setInfoTool] = useState<typeof allTools[number] | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
 
   const switchTab = useCallback((tab: string) => {
@@ -167,7 +169,7 @@ export default function DrawingToolsSheet({
       <div
         ref={tabsRef}
         className="flex gap-1.5 px-4 pb-2.5 overflow-x-auto scrollbar-thin flex-shrink-0"
-        style={{ WebkitOverflowScrolling: 'touch' as any }}
+        style={{ WebkitOverflowScrolling: 'touch' } as CSSProperties}
       >
         {TAB_NAMES.map(tab => {
           const isActive = activeTab === tab;
@@ -203,7 +205,7 @@ export default function DrawingToolsSheet({
       {/* Tool grid */}
       <div
         className="flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-4 scrollbar-thin"
-        style={{ WebkitOverflowScrolling: 'touch' as any }}
+        style={{ WebkitOverflowScrolling: 'touch' } as CSSProperties}
       >
         {/* Recently used strip */}
         {recents.length > 0 && !search && (
@@ -244,9 +246,8 @@ export default function DrawingToolsSheet({
             const active = drawingMode === tool.mode;
             const pinned = isPinned(tool.mode);
             return (
-              <button
+              <div
                 key={tool.mode}
-                onClick={() => selectTool(tool.mode)}
                 className="relative flex flex-col items-center justify-center gap-2 py-4 px-1 rounded-[18px] transition-all duration-150 active:scale-[0.96] group"
                 style={{
                   background: active
@@ -281,7 +282,23 @@ export default function DrawingToolsSheet({
                 >
                   <Pin className="w-3 h-3" fill={pinned ? 'currentColor' : 'none'} />
                 </button>
+                <button
+                  onClick={(e) => { e.stopPropagation(); setInfoTool(tool); haptics.light(); }}
+                  className="absolute top-2 left-2 w-6 h-6 rounded-full flex items-center justify-center transition-all duration-150 active:scale-90"
+                  style={{
+                    background: 'hsl(var(--foreground) / 0.08)',
+                    border: '1px solid hsl(var(--foreground) / 0.08)',
+                    color: 'hsl(var(--foreground) / 0.5)',
+                  }}
+                  aria-label={`Info about ${tool.label}`}
+                >
+                  <Info className="w-3 h-3" />
+                </button>
 
+                <button
+                  onClick={() => selectTool(tool.mode)}
+                  className="flex flex-col items-center justify-center gap-2 w-full pt-1"
+                >
                 <div
                   className="w-9 h-9 rounded-xl flex items-center justify-center"
                   style={{
@@ -304,7 +321,8 @@ export default function DrawingToolsSheet({
                 >
                   {tool.label}
                 </span>
-              </button>
+                </button>
+              </div>
             );
           })}
         </div>
@@ -323,6 +341,34 @@ export default function DrawingToolsSheet({
           </div>
         )}
       </div>
+      <Dialog open={!!infoTool} onOpenChange={(open) => !open && setInfoTool(null)}>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-2xl border-border bg-background p-5">
+          {infoTool && (() => {
+            const education = getDrawingToolEducation(infoTool.mode, infoTool.label);
+            return (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2 text-base">
+                    <Info className="w-4 h-4 text-primary" />
+                    {infoTool.label}
+                  </DialogTitle>
+                  <DialogDescription>Quick guide for this chart tool.</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-3 text-sm">
+                  <div>
+                    <p className="font-semibold text-foreground">What it does</p>
+                    <p className="mt-1 text-muted-foreground">{education.what}</p>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-foreground">How to use</p>
+                    <p className="mt-1 text-muted-foreground">{education.how}</p>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
