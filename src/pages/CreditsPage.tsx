@@ -183,8 +183,11 @@ export default function CreditsPage() {
         const { verified } = await processPurchaseFailSafe(result, 'subs');
         await fetchCredits();
         await refetch();
-        if (verified.pending || verified.pendingVerification) {
-          toast.info('Payment received. We are verifying your purchase. Credits will be added shortly.');
+        const creditedAmount = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
+        if (creditedAmount > 0 && verified.pendingVerification) {
+          toast.success('Payment received. Credits added. Verification in progress.');
+        } else if (verified.pending || verified.pendingVerification) {
+          toast.info('Payment received. Credits added. Verification in progress.');
         } else {
           toast.success(verified.duplicate ? 'Plan already verified.' : 'Plan verified and credits added.');
         }
