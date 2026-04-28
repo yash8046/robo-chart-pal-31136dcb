@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
         source: "retry_job",
       });
 
-      if (result.success && !result.pending && !result.pendingVerification) {
+      if (result.success && result.googleVerifiedNow === true && !result.pending && !result.pendingVerification) {
         await admin
           .from("google_play_purchases")
           .update({ purchase_state: "credits_granted", updated_at: new Date().toISOString() })
