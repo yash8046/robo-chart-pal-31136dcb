@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
   const { data: pending, error } = await admin
     .from("google_play_purchases")
     .select("user_id,product_id,product_type,purchase_token,order_id")
-    .eq("purchase_state", "pending_verification")
+    .in("purchase_state", ["pending_verification", "credited_pending_verification"])
     .order("updated_at", { ascending: true })
     .limit(limit);
 
