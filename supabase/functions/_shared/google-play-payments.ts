@@ -301,7 +301,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   console.log("payment received", { source: input.source, userId: input.userId, productId: input.productId, productType: input.productType, purchaseToken: input.purchaseToken, orderId: input.orderId });
 
   const admin = createClient(supabaseUrl, serviceRoleKey);
-  const processed = await getProcessedPurchase(admin, input.purchaseToken, input.userId);
+  const processed = input.source === "client_verify" ? await getProcessedPurchase(admin, input.purchaseToken, input.userId) : null;
   if (processed) {
     console.log("Token flow:", { purchaseToken: input.purchaseToken, isNew: false, alreadyProcessed: true, result: processed });
     console.log("FINAL RESPONSE", processed);
