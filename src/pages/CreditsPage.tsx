@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, AlertTriangle, Flame, History, CalendarCheck, Gem } from 'lucide-react';
+import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, AlertTriangle, Flame, CalendarCheck, Gem } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
@@ -10,7 +10,7 @@ import { consumePurchase, fetchInAppPurchases, purchaseInApp, purchaseSubscripti
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { CreditsHeaderTotal, CreditsRewardHistory, DAILY_REWARD_AMOUNTS, getRewardDayIndexFromStreak, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
+import { CreditsHeaderTotal, DAILY_REWARD_AMOUNTS, getRewardDayIndexFromStreak, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
 
 const verifyingPurchaseTokens = new Set<string>();
 const verifiedPurchaseResults = new Map<string, { success: boolean; creditsAdded?: number; credits_added?: number; alreadyProcessed?: boolean; duplicate?: boolean; balance?: unknown; subscriptionActive?: boolean; expiryDate?: string | null }>();
@@ -397,14 +397,6 @@ export default function CreditsPage() {
                 {canClaimDaily ? 'Claim Reward' : 'Come back tomorrow'}
               </button>
               </div>
-            </GlassSection>
-
-            <GlassSection>
-              <div className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground">
-                <History className="h-4 w-4 text-primary" />
-                Reward History
-              </div>
-              <CreditsRewardHistory />
             </GlassSection>
 
             <section className="overflow-x-hidden">
