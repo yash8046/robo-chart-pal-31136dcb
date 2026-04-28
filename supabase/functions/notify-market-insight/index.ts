@@ -106,39 +106,32 @@ async function fetchMovers() {
 async function aiSummary(phase: Phase, movers: any, kind: NotificationKind): Promise<{ title: string; body: string; change: number | null; badge: string; importance: number; symbols: string[]; dedupe_key: string; sparkline: number[] }> {
   const apiKey = Deno.env.get('LOVABLE_API_KEY');
   const cfg = PHASE_CONFIG[phase];
+  const formatIndex = (value: number | null) => typeof value === 'number'
+    ? Math.round(value).toLocaleString('en-IN')
+    : 'unavailable';
   const niftyTxt = movers.niftyChange !== null
-    ? `NIFTY ${movers.niftyChange >= 0 ? '+' : ''}${movers.niftyChange.toFixed(2)}%`
-    : 'NIFTY data unavailable';
+    ? `NIFTY ${formatIndex(movers.niftyPrice)} (${movers.niftyChange >= 0 ? '+' : ''}${movers.niftyChange.toFixed(2)}%)`
+    : `NIFTY ${formatIndex(movers.niftyPrice)}`;
+  const sensexTxt = movers.sensexChange !== null
+    ? `SENSEX ${formatIndex(movers.sensexPrice)} (${movers.sensexChange >= 0 ? '+' : ''}${movers.sensexChange.toFixed(2)}%)`
+    : `SENSEX ${formatIndex(movers.sensexPrice)}`;
+  const titlePrefix = phase === 'open' ? 'Opening Bell' : 'Closing Bell';
+  const bellBody = `${niftyTxt} · ${sensexTxt}`;
+  const primaryChange = movers.niftyChange ?? movers.sensexChange;
   const topGain = movers.gainers[0];
   const topLose = movers.losers[0];
 
   const primary = kind === 'losers' ? topLose : topGain;
-  const change = kind === 'summary' ? movers.niftyChange : primary?.change ?? movers.niftyChange;
+  const change = kind === 'summary' ? primaryChange : primary?.change ?? primaryChange;
   const symbols = [topGain?.symbol, topLose?.symbol].filter(Boolean);
   const fallback = {
-    title: kind === 'gainers' && movers.gainers.length
-      ? `🚀 Top Movers Today`
-      : kind === 'losers' && movers.losers.length
-        ? `⚠️ Pressure List`
-        : kind === 'trending'
-          ? `🔥 Trending Stocks`
-          : kind === 'insight'
-            ? `💡 Quick Insight`
-            : `${cfg.emoji} Market Summary`,
-    body: topGain && topLose
-      ? kind === 'gainers'
-        ? movers.gainers.map((g: any) => `${g.name} +${g.change.toFixed(1)}%`).join(', ')
-        : kind === 'losers'
-          ? movers.losers.map((l: any) => `${l.name} ${l.change.toFixed(1)}%`).join(', ')
-          : kind === 'insight'
-            ? `${topGain.name} showing strength while ${topLose.name} stays weak`
-            : `${niftyTxt} · ${topGain.name} leads, ${topLose.name} lags`
-      : 'Markets active — tap for full analysis.',
+    title: `${cfg.emoji} ${titlePrefix}`,
+    body: bellBody,
     change: typeof change === 'number' ? change : null,
-    badge: kind === 'gainers' || kind === 'trending' ? 'Hot' : kind === 'losers' ? 'Breaking' : kind === 'insight' ? 'Insight' : 'Summary',
+    badge: phase === 'open' ? 'Open' : 'Close',
     importance: Math.min(99, Math.max(55, Math.round(Math.abs(change ?? 0) * 16 + (kind === 'insight' ? 12 : 0) + 60))),
     symbols,
-    dedupe_key: `${phase}:${kind}:${primary?.symbol || 'index'}`,
+    dedupe_key: `${phase}:bell:index`,
     sparkline: sparkline(Math.abs(change ?? 1) + 3, (change ?? 0) >= 0),
   };
 
