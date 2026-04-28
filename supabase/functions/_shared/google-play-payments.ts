@@ -160,6 +160,25 @@ function isTemporaryGoogleVerificationError(err: unknown) {
   return /SERVICE_DISABLED|PERMISSION_DENIED|permissionDenied|insufficient permissions|Android Developer API|Google auth failed|NetworkError|fetch failed|temporarily unavailable|401|500|502|503|504/i.test(message);
 }
 
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function withGoogleVerificationRetry<T>(label: string, purchaseToken: string, fn: () => Promise<T>): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      console.warn("payment backend verification retry", { label, purchaseToken, attempt, error: err instanceof Error ? err.message : String(err) });
+      if (!isTemporaryGoogleVerificationError(err) || attempt === 3) break;
+      await delay(1000 * attempt);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Google verification failed");
+}
+
 async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purchaseToken: string, userId: string) {
   const { data: purchase, error: purchaseError } = await admin
     .from("purchases")
@@ -258,7 +277,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
 
   let accessToken: string;
   try {
-    accessToken = await getGoogleAccessToken();
+    accessToken = await withGoogleVerificationRetry("access_token", input.purchaseToken, getGoogleAccessToken);
   } catch (err) {
     console.error("payment Google auth/API unavailable", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, error: err instanceof Error ? err.message : String(err) });
     if (!isTemporaryGoogleVerificationError(err)) throw err;
@@ -302,7 +321,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   if (input.productType === "subs") {
     const plan = PRODUCT_TO_PLAN[input.productId];
     if (!plan) throw new Error("Unknown subscription product");
-    verified = await verifySubscription(accessToken, input.purchaseToken);
+    verified = await withGoogleVerificationRetry("subscription", input.purchaseToken, () => verifySubscription(accessToken, input.purchaseToken));
     const lineItem = getSubscriptionLineItem(verified, input.productId);
     expiresAt = lineItem?.expiryTime ?? null;
     purchaseTime = purchaseTime ?? (verified?.startTime ? new Date(verified.startTime).toISOString() : null);
@@ -315,7 +334,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     purchaseState = subscriptionState === "SUBSCRIPTION_STATE_IN_GRACE_PERIOD" ? "grace" : "purchased";
   } else {
     if (!isTopUpProduct(input.productId)) throw new Error("Unknown top-up product");
-    const productVerification = await verifyTopUpProduct(accessToken, input.productId, input.purchaseToken);
+    const productVerification = await withGoogleVerificationRetry("inapp", input.purchaseToken, () => verifyTopUpProduct(accessToken, input.productId, input.purchaseToken));
     verified = productVerification.verified;
     verifiedProductId = productVerification.verifiedProductId;
     canonicalProductId = productVerification.canonicalProductId;
