@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import { useState, useRef, useCallback, useEffect, useMemo, type CSSProperties } from 'react';
 import { X, Search, Star, Pin, Info } from 'lucide-react';
 import { categories, getDrawingToolEducation, type DrawingMode } from '@/components/ChartDrawingTools';
 import { haptics } from '@/lib/haptics';
@@ -15,13 +15,13 @@ function getRecents(): DrawingMode[] {
 function pushRecent(mode: DrawingMode) {
   const prev = getRecents().filter(m => m !== mode);
   const next = [mode, ...prev].slice(0, MAX_RECENTS);
-  try { localStorage.setItem(RECENTS_KEY, JSON.stringify(next)); } catch {}
+  try { localStorage.setItem(RECENTS_KEY, JSON.stringify(next)); } catch { return; }
 }
 function getLastTab(): string {
   try { return localStorage.getItem(LAST_TAB_KEY) || 'Favorites'; } catch { return 'Favorites'; }
 }
 function setLastTab(tab: string) {
-  try { localStorage.setItem(LAST_TAB_KEY, tab); } catch {}
+  try { localStorage.setItem(LAST_TAB_KEY, tab); } catch { return; }
 }
 
 /* ── Tab definitions ── */
@@ -169,7 +169,7 @@ export default function DrawingToolsSheet({
       <div
         ref={tabsRef}
         className="flex gap-1.5 px-4 pb-2.5 overflow-x-auto scrollbar-thin flex-shrink-0"
-        style={{ WebkitOverflowScrolling: 'touch' as any }}
+        style={{ WebkitOverflowScrolling: 'touch' } as CSSProperties}
       >
         {TAB_NAMES.map(tab => {
           const isActive = activeTab === tab;
@@ -205,7 +205,7 @@ export default function DrawingToolsSheet({
       {/* Tool grid */}
       <div
         className="flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-4 scrollbar-thin"
-        style={{ WebkitOverflowScrolling: 'touch' as any }}
+        style={{ WebkitOverflowScrolling: 'touch' } as CSSProperties}
       >
         {/* Recently used strip */}
         {recents.length > 0 && !search && (
