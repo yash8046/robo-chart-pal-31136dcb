@@ -63,6 +63,16 @@ Deno.serve(async (req) => {
       });
 
       if (result.success && !result.pending && !result.pendingVerification) {
+        await admin
+          .from("google_play_purchases")
+          .update({ purchase_state: "credits_granted", updated_at: new Date().toISOString() })
+          .eq("purchase_token", purchase.purchase_token)
+          .eq("purchase_state", "credited_pending_verification");
+        await admin
+          .from("purchases")
+          .update({ status: "credited", updated_at: new Date().toISOString() })
+          .eq("purchase_token", purchase.purchase_token)
+          .eq("status", "credited_pending_verification");
         recovered += 1;
         console.log("Recovered purchase:", purchase.purchase_token);
         results.push({ purchaseToken: purchase.purchase_token, status: "recovered", result });
