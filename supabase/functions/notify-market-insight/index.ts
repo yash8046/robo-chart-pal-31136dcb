@@ -219,7 +219,7 @@ Deno.serve(async (req) => {
           sparkline: insight.sparkline,
           dedupe_key: insight.dedupe_key,
           cta: 'Tap to view full analysis',
-          snapshot: { NIFTY: movers.niftyChange, SENSEX: null, BANKNIFTY: null },
+          snapshot: { NIFTY: movers.niftyPrice, SENSEX: movers.sensexPrice, BANKNIFTY: null },
         },
       }),
     });
