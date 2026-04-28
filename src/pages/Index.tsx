@@ -93,6 +93,7 @@ const Index = () => {
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
   const isCompactDesktop = useIsCompactDesktop();
+  const isPhoneLandscape = isMobile && isLandscape && typeof window !== 'undefined' && window.innerHeight < 520;
   const { user } = useAuth();
   const { credits } = useCredits();
   const [activeTab, setActiveTab] = useState<TabKey>('explore');
@@ -310,7 +311,7 @@ const Index = () => {
     );
   }
 
-  if (isLandscape) {
+  if (isPhoneLandscape) {
     return (
       <div className="flex flex-col h-[100dvh] overflow-hidden safe-area-top bg-background">
         <div className="flex-1 flex gap-1 p-1.5 min-h-0 overflow-y-auto scrollbar-thin">
