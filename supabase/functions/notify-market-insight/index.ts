@@ -1,7 +1,7 @@
-// Generates diversified market notifications for multiple daily phases and broadcasts via send-push.
-// Phases: pre_market (8:45 AM IST), midday (12:30 PM IST), close (8:00 PM IST)
+// Generates opening and closing bell market notifications and broadcasts via send-push.
+// Phases: open (9:30 AM IST), close (3:30 PM IST)
 //
-// Body: { phase?: 'pre_market'|'midday'|'close' } — auto-detects from IST hour if not provided.
+// Body: { phase?: 'open'|'close' } — auto-detects from IST hour if not provided.
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -25,28 +25,22 @@ const NSE_NAMES: Record<string, string> = {
   COALINDIA:'Coal India',HINDUNILVR:'HUL',
 };
 
-type Phase = 'pre_market' | 'midday' | 'close';
+type Phase = 'open' | 'close';
 
 type NotificationKind = 'summary' | 'gainers' | 'losers' | 'trending' | 'insight';
 
 const PHASE_CONFIG: Record<Phase, { label: string; emoji: string; prompt: string; mix: NotificationKind[] }> = {
-  pre_market: {
-    label: 'Pre-Market',
-    emoji: '🌅',
-    prompt: 'Pre-market outlook: mention key levels, gap expectations, and what to watch at open.',
-    mix: ['summary', 'trending', 'insight'],
-  },
-  midday: {
-    label: 'Midday Check',
-    emoji: '☀️',
-    prompt: 'Midday update: trend continuation or reversal? Key support/resistance levels hit.',
-    mix: ['gainers', 'losers', 'insight'],
+  open: {
+    label: 'Opening Bell',
+    emoji: '🔔',
+    prompt: 'Opening bell update: state current NIFTY and SENSEX prices with early market tone.',
+    mix: ['summary'],
   },
   close: {
     label: 'Closing Bell',
-    emoji: '📊',
-    prompt: 'End-of-day summary: key moves, trend of the day, and next-day bias.',
-    mix: ['summary', 'gainers', 'losers'],
+    emoji: '🔔',
+    prompt: 'Closing bell update: state closing NIFTY and SENSEX prices with final market tone.',
+    mix: ['summary'],
   },
 };
 
@@ -58,6 +52,14 @@ function selectKind(phase: Phase): NotificationKind {
   const mix = PHASE_CONFIG[phase].mix;
   const day = Math.floor((Date.now() + 330 * 60_000) / 86_400_000);
   return mix[day % mix.length];
+}
+
+async function fetchIndexMeta(symbol: string) {
+  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`,
+    { headers: { 'User-Agent': 'Mozilla/5.0' } });
+  if (!r.ok) return null;
+  const j = await r.json();
+  return j?.chart?.result?.[0]?.meta ?? null;
 }
 
 async function fetchMovers() {
@@ -85,58 +87,52 @@ async function fetchMovers() {
   }
   results.sort((a, b) => b.change - a.change);
 
+  let niftyPrice: number | null = null;
   let niftyChange: number | null = null;
+  let sensexPrice: number | null = null;
+  let sensexChange: number | null = null;
   try {
-    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/^NSEI?interval=1d&range=5d`,
-      { headers: { 'User-Agent': 'Mozilla/5.0' } });
-    if (r.ok) {
-      const j = await r.json();
-      const m = j?.chart?.result?.[0]?.meta;
-      const price = m?.regularMarketPrice;
-      const prev = m?.previousClose ?? m?.chartPreviousClose;
-      if (price && prev && prev > 0) niftyChange = ((price - prev) / prev) * 100;
-    }
+    const [nifty, sensex] = await Promise.all([fetchIndexMeta('^NSEI'), fetchIndexMeta('^BSESN')]);
+    niftyPrice = typeof nifty?.regularMarketPrice === 'number' ? nifty.regularMarketPrice : null;
+    sensexPrice = typeof sensex?.regularMarketPrice === 'number' ? sensex.regularMarketPrice : null;
+    const niftyPrev = nifty?.previousClose ?? nifty?.chartPreviousClose;
+    const sensexPrev = sensex?.previousClose ?? sensex?.chartPreviousClose;
+    if (niftyPrice && niftyPrev && niftyPrev > 0) niftyChange = ((niftyPrice - niftyPrev) / niftyPrev) * 100;
+    if (sensexPrice && sensexPrev && sensexPrev > 0) sensexChange = ((sensexPrice - sensexPrev) / sensexPrev) * 100;
   } catch {}
 
-  return { gainers: results.slice(0, 3), losers: results.slice(-3).reverse(), niftyChange };
+  return { gainers: results.slice(0, 3), losers: results.slice(-3).reverse(), niftyPrice, niftyChange, sensexPrice, sensexChange };
 }
 
 async function aiSummary(phase: Phase, movers: any, kind: NotificationKind): Promise<{ title: string; body: string; change: number | null; badge: string; importance: number; symbols: string[]; dedupe_key: string; sparkline: number[] }> {
   const apiKey = Deno.env.get('LOVABLE_API_KEY');
   const cfg = PHASE_CONFIG[phase];
+  const formatIndex = (value: number | null) => typeof value === 'number'
+    ? Math.round(value).toLocaleString('en-IN')
+    : 'unavailable';
   const niftyTxt = movers.niftyChange !== null
-    ? `NIFTY ${movers.niftyChange >= 0 ? '+' : ''}${movers.niftyChange.toFixed(2)}%`
-    : 'NIFTY data unavailable';
+    ? `NIFTY ${formatIndex(movers.niftyPrice)} (${movers.niftyChange >= 0 ? '+' : ''}${movers.niftyChange.toFixed(2)}%)`
+    : `NIFTY ${formatIndex(movers.niftyPrice)}`;
+  const sensexTxt = movers.sensexChange !== null
+    ? `SENSEX ${formatIndex(movers.sensexPrice)} (${movers.sensexChange >= 0 ? '+' : ''}${movers.sensexChange.toFixed(2)}%)`
+    : `SENSEX ${formatIndex(movers.sensexPrice)}`;
+  const titlePrefix = phase === 'open' ? 'Opening Bell' : 'Closing Bell';
+  const bellBody = `${niftyTxt} · ${sensexTxt}`;
+  const primaryChange = movers.niftyChange ?? movers.sensexChange;
   const topGain = movers.gainers[0];
   const topLose = movers.losers[0];
 
   const primary = kind === 'losers' ? topLose : topGain;
-  const change = kind === 'summary' ? movers.niftyChange : primary?.change ?? movers.niftyChange;
+  const change = kind === 'summary' ? primaryChange : primary?.change ?? primaryChange;
   const symbols = [topGain?.symbol, topLose?.symbol].filter(Boolean);
   const fallback = {
-    title: kind === 'gainers' && movers.gainers.length
-      ? `🚀 Top Movers Today`
-      : kind === 'losers' && movers.losers.length
-        ? `⚠️ Pressure List`
-        : kind === 'trending'
-          ? `🔥 Trending Stocks`
-          : kind === 'insight'
-            ? `💡 Quick Insight`
-            : `${cfg.emoji} Market Summary`,
-    body: topGain && topLose
-      ? kind === 'gainers'
-        ? movers.gainers.map((g: any) => `${g.name} +${g.change.toFixed(1)}%`).join(', ')
-        : kind === 'losers'
-          ? movers.losers.map((l: any) => `${l.name} ${l.change.toFixed(1)}%`).join(', ')
-          : kind === 'insight'
-            ? `${topGain.name} showing strength while ${topLose.name} stays weak`
-            : `${niftyTxt} · ${topGain.name} leads, ${topLose.name} lags`
-      : 'Markets active — tap for full analysis.',
+    title: `${cfg.emoji} ${titlePrefix}`,
+    body: bellBody,
     change: typeof change === 'number' ? change : null,
-    badge: kind === 'gainers' || kind === 'trending' ? 'Hot' : kind === 'losers' ? 'Breaking' : kind === 'insight' ? 'Insight' : 'Summary',
+    badge: phase === 'open' ? 'Open' : 'Close',
     importance: Math.min(99, Math.max(55, Math.round(Math.abs(change ?? 0) * 16 + (kind === 'insight' ? 12 : 0) + 60))),
     symbols,
-    dedupe_key: `${phase}:${kind}:${primary?.symbol || 'index'}`,
+    dedupe_key: `${phase}:bell:index`,
     sparkline: sparkline(Math.abs(change ?? 1) + 3, (change ?? 0) >= 0),
   };
 
@@ -148,13 +144,13 @@ Phase: ${cfg.label}
 Notification type: ${kind}
 Context: ${cfg.prompt}
 ${niftyTxt}
+${sensexTxt}
 Top gainers: ${movers.gainers.map((g: any) => `${g.name} ${g.change >= 0 ? '+' : ''}${g.change.toFixed(1)}%`).join(', ')}
 Top losers: ${movers.losers.map((l: any) => `${l.name} ${l.change.toFixed(1)}%`).join(', ')}
 
 Return STRICT JSON: {"title":"...","body":"..."}
-- title: max 50 chars, start with one emoji (${cfg.emoji} 📈 🔔), include NIFTY %.
-- body: max 95 chars, mention 1-3 stocks with %. Observational tone, no advice, no buy/sell/target words.
-- Avoid repetitive index-only text unless NIFTY move is high impact.`;
+- title: max 50 chars, start with ${cfg.emoji}, say ${titlePrefix}.
+- body: max 110 chars, include both NIFTY and SENSEX price values. Observational tone, no advice, no buy/sell/target words.`;
 
     const r = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
@@ -180,10 +176,7 @@ Return STRICT JSON: {"title":"...","body":"..."}
 
 function detectPhase(): Phase {
   const istMin = (new Date().getUTCHours() * 60 + new Date().getUTCMinutes() + 330) % 1440;
-  const istHour = Math.floor(istMin / 60);
-  if (istHour < 10) return 'pre_market';
-  if (istHour < 15) return 'midday';
-  return 'close';
+  return istMin < 12 * 60 ? 'open' : 'close';
 }
 
 Deno.serve(async (req) => {
@@ -196,7 +189,7 @@ Deno.serve(async (req) => {
     let phase: Phase = detectPhase();
     try {
       const b = await req.json();
-      if (b?.phase && ['pre_market', 'midday', 'close'].includes(b.phase)) phase = b.phase;
+      if (b?.phase && ['open', 'close'].includes(b.phase)) phase = b.phase;
     } catch {}
 
     console.log(`[notify-market-insight] phase=${phase} ts=${new Date().toISOString()}`);
@@ -227,7 +220,7 @@ Deno.serve(async (req) => {
           sparkline: insight.sparkline,
           dedupe_key: insight.dedupe_key,
           cta: 'Tap to view full analysis',
-          snapshot: { NIFTY: movers.niftyChange, SENSEX: null, BANKNIFTY: null },
+          snapshot: { NIFTY: movers.niftyPrice, SENSEX: movers.sensexPrice, BANKNIFTY: null },
         },
       }),
     });

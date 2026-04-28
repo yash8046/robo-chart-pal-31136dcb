@@ -25,7 +25,7 @@ const DEFAULTS: Prefs = {
 };
 
 const ROWS: { key: keyof Prefs; label: string; desc: string }[] = [
-  { key: 'market_insights', label: 'Daily market insights', desc: '9 AM open & 3:30 PM close summary (IST)' },
+  { key: 'market_insights', label: 'Market bells', desc: '9:30 AM open & 3:30 PM close with NIFTY/SENSEX (IST)' },
   { key: 'education',       label: 'Daily learning tips',   desc: '7 PM IST — one bite-sized concept per day' },
   { key: 'price_alerts',    label: 'Price alerts',          desc: 'When a watched stock crosses your threshold' },
   { key: 'ai_insights',     label: 'AI market signals',     desc: 'New AI insights for your watchlist' },
