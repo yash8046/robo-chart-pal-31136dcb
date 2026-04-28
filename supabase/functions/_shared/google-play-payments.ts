@@ -88,7 +88,10 @@ async function verifySubscription(accessToken: string, purchaseToken: string) {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!resp.ok) throw new Error(`Google subscription verification failed: ${resp.status} ${await resp.text()}`);
-  return await resp.json();
+  const verified = await resp.json();
+  console.log("Google verification result:", verified);
+  console.log("GOOGLE API RESPONSE", verified);
+  return verified;
 }
 
 async function verifyProduct(accessToken: string, productId: string, purchaseToken: string) {
@@ -96,7 +99,10 @@ async function verifyProduct(accessToken: string, productId: string, purchaseTok
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!resp.ok) throw new Error(`Google top-up verification failed for ${productId}: ${resp.status} ${await resp.text()}`);
-  return await resp.json();
+  const verified = await resp.json();
+  console.log("Google verification result:", verified);
+  console.log("GOOGLE API RESPONSE", verified);
+  return verified;
 }
 
 async function verifyTopUpProduct(accessToken: string, productId: string, purchaseToken: string) {
@@ -189,6 +195,8 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
   if (purchaseError) {
     console.error("purchase ledger duplicate lookup failed", { purchaseToken, error: purchaseError.message });
   } else if (purchase) {
+    console.log("Duplicate check result:", purchaseToken, purchase);
+    console.log("Duplicate user comparison:", { purchaseToken, storedUserId: purchase.user_id, incomingUserId: userId });
     console.log("payment duplicate detection", { purchaseToken, duplicate: true, ledger: "purchases", originalUserId: purchase.user_id, requestUserId: userId });
 
     return structuredPaymentResult({
@@ -215,10 +223,14 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
   }
 
   if (!data) {
+    console.log("Duplicate check result:", purchaseToken, null);
+    console.log("Duplicate user comparison:", { purchaseToken, storedUserId: null, incomingUserId: userId });
     console.log("payment duplicate detection", { purchaseToken, duplicate: false });
     return null;
   }
 
+  console.log("Duplicate check result:", purchaseToken, data);
+  console.log("Duplicate user comparison:", { purchaseToken, storedUserId: data.user_id, incomingUserId: userId });
   console.log("payment duplicate detection", { purchaseToken, duplicate: true, state: data.purchase_state });
   if (data.user_id !== userId) console.warn("payment duplicate token seen from different user; returning idempotent success when processed", { purchaseToken, originalUserId: data.user_id, requestUserId: userId });
 
@@ -269,11 +281,27 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   source: "client_verify" | "webhook";
 }) {
   const startedAt = Date.now();
+  console.log("VERIFY REQUEST", {
+    productId: input.productId,
+    purchaseToken: input.purchaseToken,
+    userId: input.userId,
+    productType: input.productType,
+  });
+  console.log("Token flow:", {
+    purchaseToken: input.purchaseToken,
+    isNew: true,
+    alreadyProcessed: false,
+    source: input.source,
+  });
   console.log("payment received", { source: input.source, userId: input.userId, productId: input.productId, productType: input.productType, purchaseToken: input.purchaseToken, orderId: input.orderId });
 
   const admin = createClient(supabaseUrl, serviceRoleKey);
   const processed = await getProcessedPurchase(admin, input.purchaseToken, input.userId);
-  if (processed) return processed;
+  if (processed) {
+    console.log("Token flow:", { purchaseToken: input.purchaseToken, isNew: false, alreadyProcessed: true, result: processed });
+    console.log("FINAL RESPONSE", processed);
+    return processed;
+  }
 
   let accessToken: string;
   try {
