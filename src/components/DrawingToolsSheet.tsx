@@ -342,7 +342,7 @@ export default function DrawingToolsSheet({
         )}
       </div>
       <Dialog open={!!infoTool} onOpenChange={(open) => !open && setInfoTool(null)}>
-        <DialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-2xl border-border bg-background p-5">
+        <DialogContent className="!z-[10050] w-[calc(100vw-2rem)] max-w-sm max-h-[72dvh] overflow-y-auto rounded-2xl border-border bg-background p-5 shadow-2xl">
           {infoTool && (() => {
             const education = getDrawingToolEducation(infoTool.mode, infoTool.label);
             return (
