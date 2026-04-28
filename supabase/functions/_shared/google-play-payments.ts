@@ -335,8 +335,18 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       _raw_response: { source: input.source, pendingVerification: true, googleApiError: err instanceof Error ? err.message : String(err) },
       _purchase_time: normalizePurchaseTime(input.purchaseTime),
     });
+    console.log("DB RESULT:", data, error);
+    console.log("WHY PURCHASE IS PENDING:", {
+      purchaseToken: input.purchaseToken,
+      reason: "Google access token/API unavailable",
+      googleApiError: err instanceof Error ? err.message : String(err),
+      pendingVerification: true,
+      creditsAdded: data?.creditsAdded ?? data?.credits_added ?? 0,
+    });
     console.log("payment pending verification stored", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, dbError: error?.message, dbResult: data });
-    return data ?? structuredPaymentResult({ success: true, pending: true, pendingVerification: true, status: "pending_verification", creditsAdded: 0, credits_added: 0 });
+    const finalResult = data ?? structuredPaymentResult({ success: true, pending: true, pendingVerification: true, status: "pending_verification", creditsAdded: 0, credits_added: 0 });
+    console.log("FINAL RESPONSE", finalResult);
+    return finalResult;
   }
   let verified: any;
   let verifiedProductId = input.productId;
@@ -408,10 +418,21 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       _raw_response: { source: input.source, pendingVerification: true, googleApiError: err instanceof Error ? err.message : String(err) },
       _purchase_time: normalizePurchaseTime(input.purchaseTime),
     });
+    console.log("DB RESULT:", data, error);
+    console.log("WHY PURCHASE IS PENDING:", {
+      purchaseToken: input.purchaseToken,
+      reason: "Google purchase verification unavailable",
+      googleApiError: err instanceof Error ? err.message : String(err),
+      pendingVerification: true,
+      creditsAdded: data?.creditsAdded ?? data?.credits_added ?? 0,
+    });
     console.log("payment pending verification stored", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, dbError: error?.message, dbResult: data });
-    return data ?? structuredPaymentResult({ success: true, pending: true, pendingVerification: true, status: "pending_verification", creditsAdded: 0, credits_added: 0 });
+    const finalResult = data ?? structuredPaymentResult({ success: true, pending: true, pendingVerification: true, status: "pending_verification", creditsAdded: 0, credits_added: 0 });
+    console.log("FINAL RESPONSE", finalResult);
+    return finalResult;
   }
 
+  console.log("GOOGLE API RESPONSE", verified);
   console.log("payment verification success", { purchaseToken: input.purchaseToken, productId: input.productId, verifiedProductId, orderId: input.orderId ?? verified?.orderId });
 
   const plan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
@@ -440,13 +461,36 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     _raw_response: { ...verified, source: input.source },
     _purchase_time: purchaseTime,
   });
+  console.log("DB RESULT:", data, error);
 
   if (error || data?.error) {
+    console.log("WHY CREDITS NOT ADDED:", {
+      purchaseToken: input.purchaseToken,
+      reason: error?.message ?? data?.error,
+      dbResult: data,
+      dbError: error,
+    });
     console.error("payment DB insert/update failed", { purchaseToken: input.purchaseToken, error: error?.message ?? data?.error, productId: input.productId, orderId: input.orderId });
-    return structuredPaymentResult({ success: false, error: "Credit update failed. Please retry.", retryable: true });
+    const finalResult = structuredPaymentResult({ success: false, error: "Credit update failed. Please retry.", retryable: true });
+    console.log("FINAL RESPONSE", finalResult);
+    return finalResult;
+  }
+
+  if (data?.pending || data?.pendingVerification || Number(data?.creditsAdded ?? data?.credits_added ?? 0) === 0) {
+    console.log("WHY PURCHASE IS PENDING OR ZERO CREDIT:", {
+      purchaseToken: input.purchaseToken,
+      status: data?.status,
+      pending: data?.pending,
+      pendingVerification: data?.pendingVerification,
+      alreadyProcessed: data?.alreadyProcessed,
+      duplicate: data?.duplicate,
+      creditsAdded: data?.creditsAdded ?? data?.credits_added,
+      error: data?.error,
+    });
   }
 
   console.log("payment DB insert/update success", { purchaseToken: input.purchaseToken, productId: input.productId, creditsAdded: data?.creditsAdded ?? data?.credits_added, alreadyProcessed: data?.alreadyProcessed ?? data?.duplicate, ms: Date.now() - startedAt });
+  console.log("FINAL RESPONSE", data);
   return data;
 }
 
