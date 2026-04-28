@@ -81,7 +81,7 @@ function GlassSection({ children, className = '' }: { children: React.ReactNode;
 }
 
 export default function CreditsPage() {
-  const { credits, balance, loading, addCredits, fetchCredits } = useCredits();
+  const { credits, balance, loading, addCredits, addLocalCredits, fetchCredits } = useCredits();
   const {
     plan,
     subscription,
@@ -94,6 +94,7 @@ export default function CreditsPage() {
   const [claiming, setClaiming] = useState(false);
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
+  const [forceUpdate, setForceUpdate] = useState(false);
 
   const streakDay = getRewardDayIndexFromStreak(canClaimDaily, subscription?.last_daily_claim, subscription?.daily_reward_streak ?? 0);
   const displayStreak = Math.min(7, Math.max(1, streakDay + 1));
@@ -223,6 +224,7 @@ export default function CreditsPage() {
       if (!result) return;
 
       const { verified, consumed } = await processPurchaseFailSafe(result, 'inapp');
+      console.log('FINAL VERIFIED RESULT:', verified);
       console.log('STEP 3: Backend response', verified);
       console.log('STEP 4: Consume result', consumed);
       console.log('Consumption status:', {
@@ -236,19 +238,36 @@ export default function CreditsPage() {
         creditsAdded: verified.creditsAdded ?? verified.credits_added ?? 0,
         pending: Boolean(verified.pending || verified.pendingVerification),
       });
+      const creditedAmount = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
+      const hasSuccessfulCredit = verified.success && (creditedAmount > 0 || verified.alreadyProcessed || verified.duplicate);
+
+      if (hasSuccessfulCredit && creditedAmount > 0) {
+        addLocalCredits(creditedAmount);
+      }
+
+      console.log('UI UPDATE TRIGGERED');
+      console.log('NEW CREDITS:', (credits ?? 0) + (hasSuccessfulCredit ? creditedAmount : 0));
+
+      if (verified.success) {
+        const purchasedAmount = creditedAmount || pack.credits;
+        toast.success(`₹${pack.price} purchase successful! +${purchasedAmount} credits added`);
+      } else if (verified.pending || verified.pendingVerification) {
+        toast.info('Payment received. Credits will be added shortly.');
+      } else {
+        toast.error('Purchase failed. Please contact support.');
+      }
+
+      await new Promise((res) => setTimeout(res, 1000));
       await fetchCredits();
       await refetch();
-      const creditedAmount = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
-      if (creditedAmount > 0 && verified.pendingVerification) {
-        toast.success('Payment received. Credits added. Verification in progress.');
-      } else if (verified.pending || verified.pendingVerification) {
-        toast.info('Payment received. Credits added. Verification in progress.');
-      } else if (verified.alreadyProcessed || verified.duplicate) {
-        toast.success(consumed ? 'Purchase already verified. Ready to buy again.' : 'Purchase already verified. Balance refreshed.');
-      } else if (consumed) {
-        toast.success(`${creditedAmount || pack.credits} credits purchased!`);
-      } else {
-        toast.warning('Credits added, but Google Play consumption failed. Tap this pack again to recover before repurchasing.');
+      setForceUpdate((prev) => !prev);
+
+      if (verified.pending) {
+        setTimeout(async () => {
+          await fetchCredits();
+          await refetch();
+          setForceUpdate((prev) => !prev);
+        }, 3000);
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not complete top-up.');
