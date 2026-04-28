@@ -508,21 +508,32 @@ export async function handleVerifyPaymentRequest(req: Request) {
     const productType = body?.productType;
 
     if (typeof productId !== "string" || typeof purchaseToken !== "string" || typeof userId !== "string" || !["subs", "inapp"].includes(productType)) {
+      console.log("VERIFY REQUEST", { productId, purchaseToken, userId, productType, invalid: true });
+      console.log("WHY CREDITS NOT ADDED:", { reason: "Invalid purchase payload", productId, hasPurchaseToken: typeof purchaseToken === "string", userId, productType });
       return jsonResponse(structuredPaymentResult({ success: false, error: "Invalid purchase payload" }), 400);
     }
 
     if (!productId.trim() || !purchaseToken.trim() || !userId.trim() || productId.length > 160 || purchaseToken.length > 4096) {
+      console.log("VERIFY REQUEST", { productId, purchaseToken, userId, productType, invalid: true });
+      console.log("WHY CREDITS NOT ADDED:", { reason: "Invalid purchase payload values", productIdLength: productId.length, purchaseTokenLength: purchaseToken.length, userId });
       return jsonResponse(structuredPaymentResult({ success: false, error: "Invalid purchase payload" }), 400);
     }
 
     const result = await verifyAndProcessGooglePlayPurchase({ userId, productId, purchaseToken, orderId, purchaseTime, productType, source: "client_verify" });
+    console.log("FINAL RESPONSE", result);
     return jsonResponse(result, result.success ? 200 : 400);
   } catch (err) {
     if (err instanceof Response) return err;
     console.error("verify-payment error", err);
     if (isTemporaryGoogleVerificationError(err)) {
-      return jsonResponse(structuredPaymentResult({ success: true, pending: true, pendingVerification: true, status: "pending_verification", creditsAdded: 0, credits_added: 0, error: undefined }), 200);
+      const finalResult = structuredPaymentResult({ success: true, pending: true, pendingVerification: true, status: "pending_verification", creditsAdded: 0, credits_added: 0, error: undefined });
+      console.log("WHY PURCHASE IS PENDING:", { reason: "Temporary Google verification error", error: err instanceof Error ? err.message : String(err) });
+      console.log("FINAL RESPONSE", finalResult);
+      return jsonResponse(finalResult, 200);
     }
-    return jsonResponse(structuredPaymentResult({ success: false, error: getPublicVerificationError(err), retryable: true }), 500);
+    const finalResult = structuredPaymentResult({ success: false, error: getPublicVerificationError(err), retryable: true });
+    console.log("WHY CREDITS NOT ADDED:", { reason: getPublicVerificationError(err), error: err instanceof Error ? err.message : String(err) });
+    console.log("FINAL RESPONSE", finalResult);
+    return jsonResponse(finalResult, 500);
   }
 }
