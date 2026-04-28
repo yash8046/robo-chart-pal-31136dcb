@@ -6,74 +6,11 @@ import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
 import { useSubscription, PLAN_LIMITS, PLAY_PRODUCT_IDS, type PlanType } from '@/hooks/useSubscription';
 import { showRewardedAd } from '@/lib/adService';
-import { consumePurchase, fetchInAppPurchases, purchaseInApp, purchaseSubscription } from '@/lib/billingService';
+import { fetchInAppPurchases, processPurchaseFailSafe, purchaseInApp, purchaseSubscription, recoverPendingPurchases } from '@/lib/billingService';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { CreditsHeaderTotal, DAILY_REWARD_AMOUNTS, getRewardDayIndexFromStreak, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
-
-const verifyingPurchaseTokens = new Set<string>();
-const verifiedPurchaseResults = new Map<string, { success: boolean; creditsAdded?: number; credits_added?: number; alreadyProcessed?: boolean; duplicate?: boolean; balance?: unknown; subscriptionActive?: boolean; expiryDate?: string | null }>();
-
-async function verifyGooglePlayPurchase(result: { productId: string; purchaseToken: string; orderId?: string; purchaseTime?: string | number }, productType: 'subs' | 'inapp') {
-  const cached = verifiedPurchaseResults.get(result.purchaseToken);
-  if (cached) return cached;
-
-  if (verifyingPurchaseTokens.has(result.purchaseToken)) {
-    throw new Error('This purchase is already being verified. Please wait.');
-  }
-
-  const { data: sessionData } = await supabase.auth.getSession();
-  const userId = sessionData.session?.user.id;
-  if (!userId) throw new Error('Please sign in again before completing purchase verification.');
-
-  verifyingPurchaseTokens.add(result.purchaseToken);
-  let data: any;
-  let error: any;
-  try {
-    const response = await supabase.functions.invoke('verify-payment', {
-      body: {
-        productId: result.productId,
-        purchaseToken: result.purchaseToken,
-        orderId: result.orderId,
-        purchaseTime: result.purchaseTime,
-        productType,
-        userId,
-      },
-    });
-    data = response.data;
-    error = response.error;
-  } catch (invokeError) {
-    verifyingPurchaseTokens.delete(result.purchaseToken);
-    throw invokeError;
-  }
-  let functionError = '';
-  const response = (error as any)?.context;
-  if (response && typeof response.clone === 'function') {
-    try {
-      const body = await response.clone().json();
-      functionError = body?.error || body?.message || '';
-    } catch {
-      try {
-        functionError = await response.clone().text();
-      } catch {
-        functionError = '';
-      }
-    }
-  }
-  const message = data?.error || functionError || error?.message || 'Purchase verification failed';
-  if (error || data?.error || data?.success === false) {
-    verifyingPurchaseTokens.delete(result.purchaseToken);
-    if (message.includes('Android Developer API') || message.includes('SERVICE_DISABLED') || message.includes('PERMISSION_DENIED')) {
-      throw new Error('Payment was taken, but verification is blocked because Google Play Android Developer API is disabled. Enable it in Google Cloud, then contact support to credit this purchase.');
-    }
-    throw new Error(message);
-  }
-  verifyingPurchaseTokens.delete(result.purchaseToken);
-  const verified = data as { success: boolean; creditsAdded?: number; credits_added?: number; alreadyProcessed?: boolean; duplicate?: boolean; balance?: unknown; subscriptionActive?: boolean; expiryDate?: string | null };
-  verifiedPurchaseResults.set(result.purchaseToken, verified);
-  return verified;
-}
 
 const PLAN_CARDS: {
   id: PlanType;
