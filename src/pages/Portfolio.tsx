@@ -266,30 +266,6 @@ export default function Portfolio() {
               )}
             </button>
           </div>
-            {activeTab === 'positions' && hasHoldings && (
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => {
-                    const pos = positions[0];
-                    if (pos) setStockTrade({ side: 'buy', symbol: pos.symbol, price: pos.currentPrice });
-                    else navigate('/');
-                  }}
-                  className="min-h-11 rounded-xl bg-gain/10 text-[12px] font-bold text-gain active:scale-95 transition-transform"
-                >
-                  Buy Stocks
-                </button>
-                <button
-                  onClick={() => {
-                    const pos = cryptoPositions[0];
-                    if (pos) setCryptoTrade({ side: 'buy', pair: pos.pair, priceUsd: usdToInr > 0 ? pos.currentPrice / usdToInr : 0, baseAsset: pos.pair.replace('USDT', '') });
-                    else navigate('/crypto');
-                  }}
-                  className="min-h-11 rounded-xl bg-warning/10 text-[12px] font-bold text-warning active:scale-95 transition-transform"
-                >
-                  Buy Crypto
-                </button>
-              </div>
-            )}
         </div>
 
         {/* ─── Positions Tab ─── */}
