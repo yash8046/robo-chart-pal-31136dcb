@@ -32,6 +32,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
         ret.put("orderId", purchase.getOrderId());
         ret.put("state", purchase.getPurchaseState());
         ret.put("isAcknowledged", purchase.isAcknowledged());
+        ret.put("purchaseTime", purchase.getPurchaseTime());
         return ret;
     }
 
@@ -99,6 +100,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                                     obj.put("purchaseToken", p.getPurchaseToken());
                                     obj.put("orderId", p.getOrderId());
                                     obj.put("isAcknowledged", p.isAcknowledged());
+                                    obj.put("purchaseTime", p.getPurchaseTime());
                                     arr.put(obj);
 
                                     // Auto-acknowledge if needed
@@ -144,6 +146,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                                     obj.put("purchaseToken", p.getPurchaseToken());
                                     obj.put("orderId", p.getOrderId());
                                     obj.put("isAcknowledged", p.isAcknowledged());
+                                    obj.put("purchaseTime", p.getPurchaseTime());
                                     arr.put(obj);
                                 }
                             }

@@ -127,6 +127,12 @@ function getTopUpCredits(productId: string) {
   return TOPUP_CREDITS[canonical];
 }
 
+function normalizePurchaseTime(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) return new Date(value).toISOString();
+  if (typeof value === "string" && value.trim() && !Number.isNaN(Date.parse(value))) return new Date(value).toISOString();
+  return null;
+}
+
 function structuredPaymentResult(overrides: Record<string, unknown>) {
   const creditsAdded = Number(overrides.creditsAdded ?? overrides.credits_added ?? 0);
   return {
@@ -150,6 +156,31 @@ function getPublicVerificationError(err: unknown) {
 }
 
 async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purchaseToken: string, userId: string) {
+  const { data: purchase, error: purchaseError } = await admin
+    .from("purchases")
+    .select("user_id,purchase_token,order_id,type,expiry_time")
+    .eq("purchase_token", purchaseToken)
+    .maybeSingle();
+
+  if (purchaseError) {
+    console.error("purchase ledger duplicate lookup failed", { purchaseToken, error: purchaseError.message });
+  } else if (purchase) {
+    if (purchase.user_id !== userId) {
+      return structuredPaymentResult({ success: false, error: "Payment belongs to another user", retryable: false });
+    }
+
+    return structuredPaymentResult({
+      success: true,
+      status: "already_processed",
+      alreadyProcessed: true,
+      duplicate: true,
+      subscriptionActive: purchase.type === "subscription" && (!purchase.expiry_time || new Date(purchase.expiry_time) > new Date()),
+      expiryDate: purchase.expiry_time ?? null,
+      payment_id: purchaseToken,
+      order_id: purchase.order_id ?? null,
+    });
+  }
+
   const { data, error } = await admin
     .from("google_play_purchases")
     .select("user_id,purchase_token,order_id,purchase_state")
@@ -177,6 +208,8 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
       status: "already_processed",
       alreadyProcessed: true,
       duplicate: true,
+      subscriptionActive: false,
+      expiryDate: null,
       payment_id: purchaseToken,
       order_id: data.order_id ?? null,
     });
@@ -198,6 +231,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   productId: string;
   purchaseToken: string;
   orderId?: string | null;
+  purchaseTime?: string | number | null;
   productType: "subs" | "inapp";
   source: "client_verify" | "webhook";
 }) {
@@ -213,6 +247,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   let verifiedProductId = input.productId;
   let canonicalProductId = input.productId;
   let expiresAt: string | null = null;
+  let purchaseTime = normalizePurchaseTime(input.purchaseTime);
   let purchaseState = "purchased";
 
   if (input.productType === "subs") {
@@ -221,6 +256,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     verified = await verifySubscription(accessToken, input.purchaseToken);
     const lineItem = getSubscriptionLineItem(verified, input.productId);
     expiresAt = lineItem?.expiryTime ?? null;
+    purchaseTime = purchaseTime ?? (verified?.startTime ? new Date(verified.startTime).toISOString() : null);
     const subscriptionState = verified?.subscriptionState ?? "";
     const validStates = ["SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD", "SUBSCRIPTION_STATE_CANCELED"];
     if (!validStates.includes(subscriptionState) || (expiresAt && new Date(expiresAt) <= new Date())) {
@@ -234,6 +270,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     verified = productVerification.verified;
     verifiedProductId = productVerification.verifiedProductId;
     canonicalProductId = productVerification.canonicalProductId;
+    purchaseTime = purchaseTime ?? (verified?.purchaseTimeMillis ? new Date(Number(verified.purchaseTimeMillis)).toISOString() : null);
     console.log("payment verification result", { purchaseToken: input.purchaseToken, productId: input.productId, verifiedProductId, purchaseState: verified?.purchaseState, consumptionState: verified?.consumptionState, orderId: verified?.orderId });
     const rawPurchaseState = verified?.purchaseState;
     const normalizedState = typeof rawPurchaseState === "number"
@@ -282,6 +319,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     _credit_source: input.productType === "subs" ? "google_play_purchase_or_renewal" : "google_play_topup",
     _credit_reference_id: referenceId,
     _raw_response: { ...verified, source: input.source },
+    _purchase_time: purchaseTime,
   });
 
   if (error || data?.error) {
@@ -303,6 +341,7 @@ export async function handleVerifyPaymentRequest(req: Request) {
     const productId = body?.productId ?? body?.payment_id;
     const purchaseToken = body?.purchaseToken ?? body?.payment_id;
     const orderId = body?.orderId ?? body?.order_id ?? null;
+    const purchaseTime = body?.purchaseTime ?? body?.purchase_time ?? null;
     const productType = body?.productType;
 
     if (typeof productId !== "string" || typeof purchaseToken !== "string" || typeof userId !== "string" || !["subs", "inapp"].includes(productType)) {
@@ -313,7 +352,7 @@ export async function handleVerifyPaymentRequest(req: Request) {
       return jsonResponse(structuredPaymentResult({ success: false, error: "Invalid purchase payload" }), 400);
     }
 
-    const result = await verifyAndProcessGooglePlayPurchase({ userId, productId, purchaseToken, orderId, productType, source: "client_verify" });
+    const result = await verifyAndProcessGooglePlayPurchase({ userId, productId, purchaseToken, orderId, purchaseTime, productType, source: "client_verify" });
     return jsonResponse(result, result.success ? 200 : 400);
   } catch (err) {
     if (err instanceof Response) return err;

@@ -599,6 +599,54 @@ export type Database = {
         }
         Relationships: []
       }
+      purchases: {
+        Row: {
+          amount: number | null
+          created_at: string
+          expiry_time: string | null
+          id: string
+          order_id: string | null
+          product_id: string
+          purchase_time: string
+          purchase_token: string
+          raw_response: Json
+          status: string
+          type: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount?: number | null
+          created_at?: string
+          expiry_time?: string | null
+          id?: string
+          order_id?: string | null
+          product_id: string
+          purchase_time: string
+          purchase_token: string
+          raw_response?: Json
+          status?: string
+          type: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number | null
+          created_at?: string
+          expiry_time?: string | null
+          id?: string
+          order_id?: string | null
+          product_id?: string
+          purchase_time?: string
+          purchase_token?: string
+          raw_response?: Json
+          status?: string
+          type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       sip_holdings: {
         Row: {
           asset_type: string
@@ -1156,30 +1204,56 @@ export type Database = {
         }
         Returns: Json
       }
-      process_google_play_payment: {
-        Args: {
-          _acknowledged: boolean
-          _consumed: boolean
-          _credit_bucket?: string
-          _credit_reference_id?: string
-          _credit_source?: string
-          _credit_type?: string
-          _credits: number
-          _daily_credits?: number
-          _expires_at: string
-          _monthly_credits?: number
-          _order_id: string
-          _plan?: string
-          _product_id: string
-          _product_type: string
-          _purchase_state: string
-          _purchase_token: string
-          _raw_response?: Json
-          _user_id: string
-          _verified_product_id: string
-        }
-        Returns: Json
-      }
+      process_google_play_payment:
+        | {
+            Args: {
+              _acknowledged: boolean
+              _consumed: boolean
+              _credit_bucket?: string
+              _credit_reference_id?: string
+              _credit_source?: string
+              _credit_type?: string
+              _credits: number
+              _daily_credits?: number
+              _expires_at: string
+              _monthly_credits?: number
+              _order_id: string
+              _plan?: string
+              _product_id: string
+              _product_type: string
+              _purchase_state: string
+              _purchase_token: string
+              _raw_response?: Json
+              _user_id: string
+              _verified_product_id: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _acknowledged: boolean
+              _consumed: boolean
+              _credit_bucket?: string
+              _credit_reference_id?: string
+              _credit_source?: string
+              _credit_type?: string
+              _credits: number
+              _daily_credits?: number
+              _expires_at: string
+              _monthly_credits?: number
+              _order_id: string
+              _plan?: string
+              _product_id: string
+              _product_type: string
+              _purchase_state: string
+              _purchase_time?: string
+              _purchase_token: string
+              _raw_response?: Json
+              _user_id: string
+              _verified_product_id: string
+            }
+            Returns: Json
+          }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
@@ -1198,6 +1272,10 @@ export type Database = {
           _new_xp_reward: number
           _user_id: string
         }
+        Returns: Json
+      }
+      sync_expired_google_play_entitlement: {
+        Args: { _user_id: string }
         Returns: Json
       }
       sync_legacy_credit_balance: {

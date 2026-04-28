@@ -1,0 +1,2 @@
+REVOKE EXECUTE ON FUNCTION public.process_google_play_payment(uuid, text, text, text, text, text, text, boolean, boolean, timestamp with time zone, integer, text, integer, integer, text, text, text, text, jsonb, timestamp with time zone) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.process_google_play_payment(uuid, text, text, text, text, text, text, boolean, boolean, timestamp with time zone, integer, text, integer, integer, text, text, text, text, jsonb, timestamp with time zone) TO service_role;

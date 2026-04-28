@@ -20,7 +20,8 @@ interface PurchaseResult {
   productId: string;
   purchaseToken: string;
   orderId: string;
-  state: number;
+  state?: number;
+  purchaseTime?: string | number;
 }
 
 interface ActiveSubscription {
@@ -28,13 +29,16 @@ interface ActiveSubscription {
   purchaseToken: string;
   orderId: string;
   isAcknowledged: boolean;
+  purchaseTime?: string | number;
 }
 
 interface InAppPurchase {
   productId: string;
   purchaseToken: string;
   orderId: string;
+  state?: number;
   isAcknowledged: boolean;
+  purchaseTime?: string | number;
 }
 
 // ============ Plugin ============
@@ -214,7 +218,10 @@ export async function purchaseInApp(productId: string): Promise<PurchaseResult |
   } catch (err: any) {
     if (err?.message?.includes('cancelled')) return null;
     if (/Purchase failed:\s*7|ITEM_ALREADY_OWNED|already owned/i.test(err?.message || '')) {
-      throw new Error('This credit pack is already owned but not consumed yet. Recover pending purchase first, then try again.');
+      const owned = await fetchInAppPurchases();
+      const pending = owned.find((purchase) => purchase.productId === productId);
+      if (pending) return pending;
+      throw new Error('This credit pack is already owned but not consumed yet. Open Credits again to recover the pending purchase.');
     }
     throw err;
   }
@@ -245,7 +252,10 @@ export async function consumePurchase(purchaseToken: string): Promise<boolean> {
   try {
     const result = await PlayBilling.consumePurchase({ purchaseToken });
     return result.consumed;
-  } catch {
+  } catch (err: any) {
+    if (/already consumed|not owned|ITEM_NOT_OWNED|Purchase token was not found/i.test(err?.message || '')) {
+      return true;
+    }
     return false;
   }
 }
