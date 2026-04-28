@@ -6,7 +6,7 @@ import {
   Ruler, Target, Lock, Unlock, Eye, EyeOff, Undo2, Redo2, Magnet, Flag, MessageSquare,
   MoveHorizontal, MoveVertical, ArrowRight, Hash, Columns, Waves, PenTool, Highlighter,
   Eraser, Tag, Crosshair, CornerRightDown, Spline, RotateCcw, StickyNote, Compass,
-  ScatterChart, Shield, MapPin, Slash, ChevronsUp, Pin
+  ScatterChart, Shield, MapPin, Slash, ChevronsUp, Pin, Info
 } from 'lucide-react';
 
 export type DrawingMode =
@@ -172,6 +172,36 @@ export const categories: ToolCategory[] = [
     ],
   },
 ];
+
+const TOOL_EDUCATION: Partial<Record<DrawingMode, { what: string; how: string }>> = {
+  trendline: { what: 'Marks the direction of a move by connecting swing highs or lows.', how: 'Tap two important candles to draw the line, then watch how price reacts near it.' },
+  hline: { what: 'Shows one fixed price level for support, resistance, entry, or stop.', how: 'Tap the exact price zone you want to track across the chart.' },
+  vline: { what: 'Marks a specific time or candle on the chart.', how: 'Tap the candle/date you want to remember for earnings, news, or breakout timing.' },
+  fib_retracement: { what: 'Highlights possible pullback zones after a strong move.', how: 'Drag from swing low to high in an up move, or high to low in a down move.' },
+  rectangle: { what: 'Highlights a price zone such as demand, supply, or consolidation.', how: 'Drag around the candles or price area you want to monitor.' },
+  text: { what: 'Adds a quick written note on the chart.', how: 'Tap where the note should sit and type your observation.' },
+  price_range: { what: 'Measures price movement and percentage change.', how: 'Drag from the start price to the end price to measure the move.' },
+  date_range: { what: 'Measures how much time passed between two candles.', how: 'Drag from the first candle to the last candle in the period.' },
+  long_position: { what: 'Plans a LONG setup with entry, target, and risk zones.', how: 'Place it at your planned entry, then adjust target and stop levels.' },
+  short_position: { what: 'Plans a SHORT setup with entry, target, and risk zones.', how: 'Place it at your planned entry, then adjust target and stop levels.' },
+  risk_reward: { what: 'Compares potential reward versus risk before a trade.', how: 'Place entry first, then align the target and stop with your plan.' },
+};
+
+export function getDrawingToolEducation(mode: DrawingMode, label: string) {
+  if (TOOL_EDUCATION[mode]) return TOOL_EDUCATION[mode]!;
+  const category = categories.find(cat => cat.tools.some(tool => tool.mode === mode))?.name;
+  const defaults: Record<string, { what: string; how: string }> = {
+    Lines: { what: `${label} helps mark direction, levels, or timing directly on the chart.`, how: 'Select it, tap the first anchor point, then tap or drag to the next important price/time point.' },
+    Channels: { what: `${label} frames price movement inside a trend channel.`, how: 'Anchor it on the trend structure, then use the channel edges as possible support or resistance zones.' },
+    Gann: { what: `${label} projects geometric time and price levels from a key pivot.`, how: 'Start from an important high or low, then use the projected lines as reference zones.' },
+    Fibonacci: { what: `${label} projects possible reaction levels from a prior price swing.`, how: 'Choose the major swing points and read the generated levels as planning zones, not guarantees.' },
+    Shapes: { what: `${label} visually marks a pattern, range, or area of interest.`, how: 'Drag over the chart area you want to highlight, then adjust the anchors if needed.' },
+    Draw: { what: `${label} is a freehand marking tool for quick visual notes.`, how: 'Drag on the chart to sketch, highlight, erase, or point out the area you are studying.' },
+    Annotate: { what: `${label} adds context to a candle, level, or trading idea.`, how: 'Tap the chart where the note or marker should appear, then use it to label your observation.' },
+    Measure: { what: `${label} measures price, time, bars, or trade planning zones.`, how: 'Drag between the two points you want to compare and review the displayed values.' },
+  };
+  return defaults[category || ''] || { what: `${label} helps mark chart observations.`, how: 'Select the tool, place it on the chart, then adjust anchors around the area you want to study.' };
+}
 
 interface ChartDrawingToolsProps {
   activeMode: DrawingMode;
