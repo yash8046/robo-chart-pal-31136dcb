@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
   const { data: pending, error } = await admin
     .from("google_play_purchases")
     .select("user_id,product_id,product_type,purchase_token,order_id")
-    .eq("purchase_state", "pending_verification")
+    .in("purchase_state", ["pending_verification", "credited_pending_verification"])
     .order("updated_at", { ascending: true })
     .limit(limit);
 
@@ -62,7 +62,17 @@ Deno.serve(async (req) => {
         source: "retry_job",
       });
 
-      if (result.success && !result.pending && !result.pendingVerification) {
+      if (result.success && result.googleVerifiedNow === true && !result.pending && !result.pendingVerification) {
+        await admin
+          .from("google_play_purchases")
+          .update({ purchase_state: "credits_granted", updated_at: new Date().toISOString() })
+          .eq("purchase_token", purchase.purchase_token)
+          .eq("purchase_state", "credited_pending_verification");
+        await admin
+          .from("purchases")
+          .update({ status: "credited", updated_at: new Date().toISOString() })
+          .eq("purchase_token", purchase.purchase_token)
+          .eq("status", "credited_pending_verification");
         recovered += 1;
         console.log("Recovered purchase:", purchase.purchase_token);
         results.push({ purchaseToken: purchase.purchase_token, status: "recovered", result });

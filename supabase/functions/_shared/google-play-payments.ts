@@ -144,6 +144,7 @@ function structuredPaymentResult(overrides: Record<string, unknown>) {
   return {
     success: false,
     alreadyProcessed: false,
+      fallbackCredited: false,
     creditsAdded,
     credits_added: creditsAdded,
     ...overrides,
@@ -188,7 +189,7 @@ async function withGoogleVerificationRetry<T>(label: string, purchaseToken: stri
 async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purchaseToken: string, userId: string) {
   const { data: purchase, error: purchaseError } = await admin
     .from("purchases")
-    .select("user_id,purchase_token,order_id,type,expiry_time")
+    .select("user_id,purchase_token,order_id,type,expiry_time,status")
     .eq("purchase_token", purchaseToken)
     .maybeSingle();
 
@@ -204,6 +205,8 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
       status: "already_processed",
       alreadyProcessed: true,
       duplicate: true,
+        pendingVerification: purchase.status === "credited_pending_verification",
+        fallbackCredited: purchase.status === "credited_pending_verification",
       subscriptionActive: purchase.type === "subscription" && (!purchase.expiry_time || new Date(purchase.expiry_time) > new Date()),
       expiryDate: purchase.expiry_time ?? null,
       payment_id: purchaseToken,
@@ -247,12 +250,14 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
     });
   }
 
-  if (["credits_granted", "duplicate_verified"].includes(data.purchase_state)) {
+  if (["credits_granted", "duplicate_verified", "credited_pending_verification"].includes(data.purchase_state)) {
     return structuredPaymentResult({
       success: true,
-      status: "already_processed",
+      status: data.purchase_state === "credited_pending_verification" ? "credited_pending_verification" : "already_processed",
       alreadyProcessed: true,
       duplicate: true,
+      pendingVerification: data.purchase_state === "credited_pending_verification",
+      fallbackCredited: data.purchase_state === "credited_pending_verification",
       subscriptionActive: false,
       expiryDate: null,
       payment_id: purchaseToken,
@@ -296,7 +301,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   console.log("payment received", { source: input.source, userId: input.userId, productId: input.productId, productType: input.productType, purchaseToken: input.purchaseToken, orderId: input.orderId });
 
   const admin = createClient(supabaseUrl, serviceRoleKey);
-  const processed = await getProcessedPurchase(admin, input.purchaseToken, input.userId);
+  const processed = input.source === "client_verify" ? await getProcessedPurchase(admin, input.purchaseToken, input.userId) : null;
   if (processed) {
     console.log("Token flow:", { purchaseToken: input.purchaseToken, isNew: false, alreadyProcessed: true, result: processed });
     console.log("FINAL RESPONSE", processed);
@@ -309,6 +314,11 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   } catch (err) {
     console.error("payment Google auth/API unavailable", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, error: err instanceof Error ? err.message : String(err) });
     if (!isTemporaryGoogleVerificationError(err)) throw err;
+    if (input.source === "retry_job") {
+      const finalResult = structuredPaymentResult({ success: true, status: "credited_pending_verification", pending: false, pendingVerification: true, fallbackCredited: true, creditsAdded: 0, credits_added: 0 });
+      console.log("FINAL RESPONSE", finalResult);
+      return finalResult;
+    }
     const fallbackProductId = TOPUP_ALIAS_TO_CANONICAL[input.productId] ?? input.productId;
     const fallbackPlan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
     const fallbackCredits = input.productType === "subs" ? fallbackPlan?.monthly : getTopUpCredits(fallbackProductId);
@@ -393,6 +403,11 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   } catch (err) {
     console.error("payment Google verification unavailable", { purchaseToken: input.purchaseToken, userId: input.userId, productId: input.productId, error: err instanceof Error ? err.message : String(err) });
     if (!isTemporaryGoogleVerificationError(err)) throw err;
+    if (input.source === "retry_job") {
+      const finalResult = structuredPaymentResult({ success: true, status: "credited_pending_verification", pending: false, pendingVerification: true, fallbackCredited: true, creditsAdded: 0, credits_added: 0 });
+      console.log("FINAL RESPONSE", finalResult);
+      return finalResult;
+    }
     const fallbackProductId = TOPUP_ALIAS_TO_CANONICAL[input.productId] ?? input.productId;
     const fallbackPlan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
     const fallbackCredits = input.productType === "subs" ? fallbackPlan?.monthly : getTopUpCredits(fallbackProductId);
@@ -492,8 +507,9 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   }
 
   console.log("payment DB insert/update success", { purchaseToken: input.purchaseToken, productId: input.productId, creditsAdded: data?.creditsAdded ?? data?.credits_added, alreadyProcessed: data?.alreadyProcessed ?? data?.duplicate, ms: Date.now() - startedAt });
-  console.log("FINAL RESPONSE", data);
-  return data;
+  const finalResult = input.source === "retry_job" ? { ...data, googleVerifiedNow: true, pendingVerification: false, fallbackCredited: false } : data;
+  console.log("FINAL RESPONSE", finalResult);
+  return finalResult;
 }
 
 export async function handleVerifyPaymentRequest(req: Request) {

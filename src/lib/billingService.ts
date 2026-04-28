@@ -47,6 +47,7 @@ type VerificationResult = {
   success: boolean;
   pending?: boolean;
   pendingVerification?: boolean;
+  fallbackCredited?: boolean;
   alreadyProcessed?: boolean;
   duplicate?: boolean;
   creditsAdded?: number;
@@ -240,14 +241,22 @@ export async function purchaseInApp(productId: string): Promise<PurchaseResult |
     return result;
   } catch (err: any) {
     console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp error', { productId, error: err?.message || String(err) });
-    if (err?.message?.includes('cancelled')) return null;
     if (/Purchase failed:\s*7|ITEM_ALREADY_OWNED|already owned/i.test(err?.message || '')) {
       const owned = await fetchInAppPurchases();
       console.log('SECOND PURCHASE DEBUG: ITEM_ALREADY_OWNED owned purchases', owned);
       const pending = owned.find((purchase) => purchase.productId === productId);
-      if (pending) return pending;
+      if (pending) {
+        const consumed = await consumePurchase(pending.purchaseToken);
+        console.log('SECOND PURCHASE DEBUG: consumed stale owned purchase before retry', { productId, purchaseToken: pending.purchaseToken, consumed });
+        if (consumed) {
+          const retryResult = await PlayBilling.purchaseInApp({ productId });
+          console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp returned after stale-token consume', retryResult);
+          return retryResult;
+        }
+      }
       throw new Error('This credit pack is already owned but not consumed yet. Open Credits again to recover the pending purchase.');
     }
+    if (err?.message?.includes('cancelled')) return null;
     throw err;
   }
 }
@@ -373,6 +382,12 @@ export async function verifyGooglePlayPurchase(result: PurchaseResult, productTy
 
     console.log('STEP 3: Backend response', data);
     console.log('VERIFY FRONTEND RAW RESULT:', { data, error });
+    console.log('CREDIT RESULT:', {
+      purchaseToken: result.purchaseToken,
+      creditsAdded: data?.creditsAdded ?? data?.credits_added ?? 0,
+      pendingVerification: Boolean(data?.pendingVerification),
+      fallbackCredited: Boolean(data?.fallbackCredited),
+    });
 
     if (error || data?.success === false) {
       const message = data?.error || error?.message || 'Purchase verification failed';
@@ -451,7 +466,8 @@ export async function processPurchaseFailSafe(purchase: PurchaseResult, productT
   const [verified, consumed] = await Promise.all([verificationPromise, consumptionPromise]);
   purchaseLog('purchase_processed', { purchaseToken: purchase.purchaseToken, productId: purchase.productId, verified, consumed });
 
-  if (verified.success && !verified.pending && !verified.pendingVerification) {
+  const creditsAdded = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
+  if (verified.success && (!verified.pending || creditsAdded > 0)) {
     removePendingPurchase(purchase.purchaseToken);
   }
 
