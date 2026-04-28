@@ -234,12 +234,16 @@ export async function purchaseInApp(productId: string): Promise<PurchaseResult |
   if (!isNative()) return null;
 
   try {
+    console.log('SECOND PURCHASE DEBUG: calling Google Play purchaseInApp', { productId });
     const result = await PlayBilling.purchaseInApp({ productId });
+    console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp returned', result);
     return result;
   } catch (err: any) {
+    console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp error', { productId, error: err?.message || String(err) });
     if (err?.message?.includes('cancelled')) return null;
     if (/Purchase failed:\s*7|ITEM_ALREADY_OWNED|already owned/i.test(err?.message || '')) {
       const owned = await fetchInAppPurchases();
+      console.log('SECOND PURCHASE DEBUG: ITEM_ALREADY_OWNED owned purchases', owned);
       const pending = owned.find((purchase) => purchase.productId === productId);
       if (pending) return pending;
       throw new Error('This credit pack is already owned but not consumed yet. Open Credits again to recover the pending purchase.');
@@ -271,11 +275,16 @@ export async function consumePurchase(purchaseToken: string): Promise<boolean> {
   if (!isNative()) return false;
 
   try {
+    console.log('STEP 4: Consume attempt', purchaseToken);
     purchaseLog('consume_attempt', { purchaseToken });
     const result = await PlayBilling.consumePurchase({ purchaseToken });
+    console.log('STEP 4: Consume result', result.consumed);
+    console.log('Consumption status:', { purchaseToken, consumed: result.consumed });
     purchaseLog('consume_result', { purchaseToken, consumed: result.consumed });
     return result.consumed;
   } catch (err: any) {
+    console.log('STEP 4: Consume error', { purchaseToken, error: err?.message || String(err) });
+    console.log('Consumption status:', { purchaseToken, consumed: false, error: err?.message || String(err) });
     purchaseLog('consume_error', { purchaseToken, error: err?.message || String(err) });
     if (/already consumed|not owned|ITEM_NOT_OWNED|Purchase token was not found/i.test(err?.message || '')) {
       return true;
@@ -342,6 +351,15 @@ export async function verifyGooglePlayPurchase(result: PurchaseResult, productTy
     if (!userId) throw new Error('Please sign in again before completing purchase verification.');
 
     purchaseLog('verification_attempt', { purchaseToken: result.purchaseToken, productId: result.productId, orderId: result.orderId, userId, productType });
+    console.log('STEP 2: Sending to backend', result.purchaseToken);
+    console.log('VERIFY FRONTEND REQUEST:', {
+      productId: result.productId,
+      purchaseToken: result.purchaseToken,
+      orderId: result.orderId,
+      purchaseTime: result.purchaseTime,
+      productType,
+      userId,
+    });
     const { data, error } = await supabase.functions.invoke('verify-payment', {
       body: {
         productId: result.productId,
@@ -353,10 +371,32 @@ export async function verifyGooglePlayPurchase(result: PurchaseResult, productTy
       },
     });
 
+    console.log('STEP 3: Backend response', data);
+    console.log('VERIFY FRONTEND RAW RESULT:', { data, error });
+
     if (error || data?.success === false) {
       const message = data?.error || error?.message || 'Purchase verification failed';
+      console.log('WHY PURCHASE IS PENDING:', {
+        purchaseToken: result.purchaseToken,
+        reason: message,
+        functionError: error,
+        backendData: data,
+      });
       purchaseLog('verification_error', { purchaseToken: result.purchaseToken, productId: result.productId, userId, error: message, data });
       return { success: true, pending: true, pendingVerification: true };
+    }
+
+    if (data?.pending || data?.pendingVerification || Number(data?.creditsAdded ?? data?.credits_added ?? 0) === 0) {
+      console.log('WHY PURCHASE IS PENDING OR ZERO CREDIT:', {
+        purchaseToken: result.purchaseToken,
+        pending: data?.pending,
+        pendingVerification: data?.pendingVerification,
+        creditsAdded: data?.creditsAdded ?? data?.credits_added,
+        alreadyProcessed: data?.alreadyProcessed,
+        duplicate: data?.duplicate,
+        status: data?.status,
+        error: data?.error,
+      });
     }
 
     purchaseLog('verification_result', { purchaseToken: result.purchaseToken, productId: result.productId, userId, data });
