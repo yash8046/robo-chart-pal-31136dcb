@@ -20,7 +20,7 @@ interface PurchaseResult {
   productId: string;
   purchaseToken: string;
   orderId: string;
-  state: number;
+  state?: number;
   purchaseTime?: string | number;
 }
 
