@@ -278,7 +278,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   orderId?: string | null;
   purchaseTime?: string | number | null;
   productType: "subs" | "inapp";
-  source: "client_verify" | "webhook";
+  source: "client_verify" | "webhook" | "retry_job";
 }) {
   const startedAt = Date.now();
   console.log("VERIFY REQUEST", {
