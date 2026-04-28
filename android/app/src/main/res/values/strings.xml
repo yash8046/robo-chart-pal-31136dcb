@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="admob_app_id">ca-app-pub-8367984144739081~1142050331</string>
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
     <string name="app_name">Algo Insight</string>
     <string name="title_activity_main">Algo Insight</string>
     <string name="package_name">com.algo.insight</string>
