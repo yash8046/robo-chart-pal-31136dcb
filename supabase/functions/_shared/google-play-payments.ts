@@ -155,6 +155,11 @@ function getPublicVerificationError(err: unknown) {
   return "Payment verification failed. Please retry.";
 }
 
+function isTemporaryGoogleVerificationError(err: unknown) {
+  const message = err instanceof Error ? err.message : String(err || "");
+  return /SERVICE_DISABLED|PERMISSION_DENIED|Android Developer API|Google auth failed|NetworkError|fetch failed|temporarily unavailable|503|500|502|504/i.test(message);
+}
+
 async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purchaseToken: string, userId: string) {
   const { data: purchase, error: purchaseError } = await admin
     .from("purchases")
