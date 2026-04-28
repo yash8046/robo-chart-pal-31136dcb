@@ -6,7 +6,7 @@ import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
 import { useSubscription, PLAN_LIMITS, PLAY_PRODUCT_IDS, type PlanType } from '@/hooks/useSubscription';
 import { showRewardedAd } from '@/lib/adService';
-import { fetchInAppPurchases, processPurchaseFailSafe, purchaseInApp, purchaseSubscription, recoverPendingPurchases } from '@/lib/billingService';
+import { processPurchaseFailSafe, purchaseInApp, purchaseSubscription, recoverPendingPurchases } from '@/lib/billingService';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -201,21 +201,18 @@ export default function CreditsPage() {
     setBillingLoading(pack.productId);
     try {
       console.log('BUY TAP DEBUG:', { productId: pack.productId, credits: pack.credits, price: pack.price });
-      const ownedPurchases = await fetchInAppPurchases();
-      console.log('SECOND PURCHASE DEBUG: owned purchases before buy', ownedPurchases);
-      const pendingPurchase = ownedPurchases.find((purchase) => purchase.productId === pack.productId);
       console.log('SECOND PURCHASE DEBUG: token source decision', {
         productId: pack.productId,
-        willReuseOldOwnedPurchase: Boolean(pendingPurchase),
-        oldPurchaseToken: pendingPurchase?.purchaseToken ?? null,
-        oldOrderId: pendingPurchase?.orderId ?? null,
+        willReuseOldOwnedPurchase: false,
+        oldPurchaseToken: null,
+        oldOrderId: null,
       });
-      const result = pendingPurchase ?? await purchaseInApp(pack.productId);
+      const result = await purchaseInApp(pack.productId);
       console.log('STEP 1: Purchase result', result);
       console.log('Token flow:', {
         purchaseToken: result?.purchaseToken ?? null,
-        isNew: !pendingPurchase,
-        reusedOwnedPurchase: Boolean(pendingPurchase),
+        isNew: true,
+        reusedOwnedPurchase: false,
         alreadyProcessed: false,
         productId: result?.productId ?? pack.productId,
         orderId: result?.orderId ?? null,
@@ -231,19 +228,22 @@ export default function CreditsPage() {
       });
       console.log('Token flow:', {
         purchaseToken: result.purchaseToken,
-        isNew: !pendingPurchase,
+        isNew: true,
         alreadyProcessed: Boolean(verified.alreadyProcessed || verified.duplicate),
         creditsAdded: verified.creditsAdded ?? verified.credits_added ?? 0,
         pending: Boolean(verified.pending || verified.pendingVerification),
       });
       await fetchCredits();
       await refetch();
-      if (verified.pending || verified.pendingVerification) {
-        toast.info('Payment received. We are verifying your purchase. Credits will be added shortly.');
+      const creditedAmount = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
+      if (creditedAmount > 0 && verified.pendingVerification) {
+        toast.success('Payment received. Credits added. Verification in progress.');
+      } else if (verified.pending || verified.pendingVerification) {
+        toast.info('Payment received. Credits added. Verification in progress.');
       } else if (verified.alreadyProcessed || verified.duplicate) {
         toast.success(consumed ? 'Purchase already verified. Ready to buy again.' : 'Purchase already verified. Balance refreshed.');
       } else if (consumed) {
-        toast.success(`${verified.creditsAdded ?? verified.credits_added ?? pack.credits} credits purchased!`);
+        toast.success(`${creditedAmount || pack.credits} credits purchased!`);
       } else {
         toast.warning('Credits added, but Google Play consumption failed. Tap this pack again to recover before repurchasing.');
       }
