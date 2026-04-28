@@ -155,8 +155,9 @@ export default function ChartsPage() {
       style={{
         overscrollBehavior: 'contain',
         paddingTop: fullscreen ? 0 : 'max(env(safe-area-inset-top), 0px)',
-        // Landscape phones need all vertical space; the in-chart dock already reserves its own area.
-        paddingBottom: fullscreen ? 0 : isLandscapeSmall ? 0 : '78px',
+        // The in-chart dock owns the bottom space; adding page padding creates
+        // a visible gap above the dock on Android WebViews with gesture insets.
+        paddingBottom: 0,
         background: 'hsl(var(--background))',
       }}
     >
