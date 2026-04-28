@@ -53,6 +53,22 @@ export function useCredits() {
     }
   }, []);
 
+  const addLocalCredits = useCallback((amount: number) => {
+    setCredits((prev) => {
+      const next = (prev ?? 0) + amount;
+      setCachedCredits(next);
+      return next;
+    });
+    setBalance((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        total: prev.total + amount,
+        purchased: prev.purchased + amount,
+      };
+    });
+  }, []);
+
   const applyCreditResponse = useCallback((data: any) => {
     const responseBalance = data?.balance;
     const nextBalance: CreditBalance = responseBalance ? {
@@ -157,6 +173,7 @@ export function useCredits() {
     balance: balance ?? (credits !== null ? { ...emptyBalance, total: credits } : null),
     loading,
     fetchCredits,
+    addLocalCredits,
     deductCredits,
     addCredits,
     hasEnoughCredits,
