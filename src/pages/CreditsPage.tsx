@@ -200,12 +200,42 @@ export default function CreditsPage() {
     if (billingLoading) return;
     setBillingLoading(pack.productId);
     try {
+      console.log('BUY TAP DEBUG:', { productId: pack.productId, credits: pack.credits, price: pack.price });
       const ownedPurchases = await fetchInAppPurchases();
+      console.log('SECOND PURCHASE DEBUG: owned purchases before buy', ownedPurchases);
       const pendingPurchase = ownedPurchases.find((purchase) => purchase.productId === pack.productId);
+      console.log('SECOND PURCHASE DEBUG: token source decision', {
+        productId: pack.productId,
+        willReuseOldOwnedPurchase: Boolean(pendingPurchase),
+        oldPurchaseToken: pendingPurchase?.purchaseToken ?? null,
+        oldOrderId: pendingPurchase?.orderId ?? null,
+      });
       const result = pendingPurchase ?? await purchaseInApp(pack.productId);
+      console.log('STEP 1: Purchase result', result);
+      console.log('Token flow:', {
+        purchaseToken: result?.purchaseToken ?? null,
+        isNew: !pendingPurchase,
+        reusedOwnedPurchase: Boolean(pendingPurchase),
+        alreadyProcessed: false,
+        productId: result?.productId ?? pack.productId,
+        orderId: result?.orderId ?? null,
+      });
       if (!result) return;
 
       const { verified, consumed } = await processPurchaseFailSafe(result, 'inapp');
+      console.log('STEP 3: Backend response', verified);
+      console.log('STEP 4: Consume result', consumed);
+      console.log('Consumption status:', {
+        purchaseToken: result.purchaseToken,
+        consumed,
+      });
+      console.log('Token flow:', {
+        purchaseToken: result.purchaseToken,
+        isNew: !pendingPurchase,
+        alreadyProcessed: Boolean(verified.alreadyProcessed || verified.duplicate),
+        creditsAdded: verified.creditsAdded ?? verified.credits_added ?? 0,
+        pending: Boolean(verified.pending || verified.pendingVerification),
+      });
       await fetchCredits();
       await refetch();
       if (verified.pending || verified.pendingVerification) {
