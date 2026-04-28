@@ -239,17 +239,18 @@ export default function CreditsPage() {
         pending: Boolean(verified.pending || verified.pendingVerification),
       });
       const creditedAmount = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
-      const hasSuccessfulCredit = verified.success && (creditedAmount > 0 || verified.alreadyProcessed || verified.duplicate);
+      const displayedCreditAmount = creditedAmount > 0 ? creditedAmount : pack.credits;
+      const hasSuccessfulCredit = verified.success && (creditedAmount > 0 || verified.fallbackCredited || verified.alreadyProcessed || verified.duplicate);
 
       if (hasSuccessfulCredit && creditedAmount > 0) {
-        addLocalCredits(creditedAmount);
+        addLocalCredits(displayedCreditAmount);
       }
 
       console.log('UI UPDATE TRIGGERED');
-      console.log('NEW CREDITS:', (credits ?? 0) + (hasSuccessfulCredit ? creditedAmount : 0));
+      console.log('NEW CREDITS:', (credits ?? 0) + (hasSuccessfulCredit && creditedAmount > 0 ? displayedCreditAmount : 0));
 
-      if (verified.success) {
-        const purchasedAmount = creditedAmount || pack.credits;
+      if (hasSuccessfulCredit) {
+        const purchasedAmount = displayedCreditAmount;
         const displayPrice = pack.price.startsWith('₹') ? pack.price : `₹${pack.price}`;
         toast.success(`${displayPrice} purchase successful! +${purchasedAmount} credits added`);
       } else if (verified.pending || verified.pendingVerification) {

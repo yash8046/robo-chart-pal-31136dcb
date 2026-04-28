@@ -449,8 +449,12 @@ export async function processPurchaseFailSafe(purchase: PurchaseResult, productT
       return null;
     });
 
-    if (!verified || verified.success === false || verified.pending || verified.pendingVerification) {
-      verified = await retryVerification(purchase, productType);
+    const initialCreditsAdded = Number(verified?.creditsAdded ?? verified?.credits_added ?? 0);
+    const initialCredited = Boolean(verified?.success && (initialCreditsAdded > 0 || verified.fallbackCredited || verified.alreadyProcessed || verified.duplicate));
+
+    if (!initialCredited && (!verified || verified.success === false || verified.pending || verified.pendingVerification)) {
+      const retryResult = await retryVerification(purchase, productType);
+      verified = retryResult ?? verified;
     }
 
     return verified ?? { success: true, pending: true, pendingVerification: true } as VerificationResult;
