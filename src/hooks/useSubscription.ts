@@ -139,7 +139,7 @@ export function useSubscription() {
     fetchingRef.current = true;
     setLoading(true);
     try {
-      await supabase.rpc('sync_expired_google_play_entitlement', { _user_id: user.id });
+      await (supabase as any).rpc('sync_expired_google_play_entitlement', { _user_id: user.id });
 
       const { data, error } = await supabase
         .from('user_subscriptions')
