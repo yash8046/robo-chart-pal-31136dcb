@@ -79,20 +79,28 @@ async function fetchMovers() {
   }
   results.sort((a, b) => b.change - a.change);
 
+  let niftyPrice: number | null = null;
   let niftyChange: number | null = null;
+  let sensexPrice: number | null = null;
+  let sensexChange: number | null = null;
   try {
-    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/^NSEI?interval=1d&range=5d`,
+    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/^NSEI,^BSESN?interval=1d&range=5d`,
       { headers: { 'User-Agent': 'Mozilla/5.0' } });
     if (r.ok) {
       const j = await r.json();
-      const m = j?.chart?.result?.[0]?.meta;
-      const price = m?.regularMarketPrice;
-      const prev = m?.previousClose ?? m?.chartPreviousClose;
-      if (price && prev && prev > 0) niftyChange = ((price - prev) / prev) * 100;
+      const indexMeta = (symbol: string) => j?.chart?.result?.find((row: any) => row?.meta?.symbol === symbol)?.meta;
+      const nifty = indexMeta('^NSEI') ?? j?.chart?.result?.[0]?.meta;
+      const sensex = indexMeta('^BSESN') ?? j?.chart?.result?.[1]?.meta;
+      niftyPrice = typeof nifty?.regularMarketPrice === 'number' ? nifty.regularMarketPrice : null;
+      sensexPrice = typeof sensex?.regularMarketPrice === 'number' ? sensex.regularMarketPrice : null;
+      const niftyPrev = nifty?.previousClose ?? nifty?.chartPreviousClose;
+      const sensexPrev = sensex?.previousClose ?? sensex?.chartPreviousClose;
+      if (niftyPrice && niftyPrev && niftyPrev > 0) niftyChange = ((niftyPrice - niftyPrev) / niftyPrev) * 100;
+      if (sensexPrice && sensexPrev && sensexPrev > 0) sensexChange = ((sensexPrice - sensexPrev) / sensexPrev) * 100;
     }
   } catch {}
 
-  return { gainers: results.slice(0, 3), losers: results.slice(-3).reverse(), niftyChange };
+  return { gainers: results.slice(0, 3), losers: results.slice(-3).reverse(), niftyPrice, niftyChange, sensexPrice, sensexChange };
 }
 
 async function aiSummary(phase: Phase, movers: any, kind: NotificationKind): Promise<{ title: string; body: string; change: number | null; badge: string; importance: number; symbols: string[]; dedupe_key: string; sparkline: number[] }> {
