@@ -13,9 +13,9 @@ import { cn } from '@/lib/utils';
 import { CreditsHeaderTotal, CreditsRewardHistory, DAILY_REWARD_AMOUNTS, getRewardDayIndexFromStreak, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
 
 const verifyingPurchaseTokens = new Set<string>();
-const verifiedPurchaseResults = new Map<string, { success: boolean; creditsAdded?: number; credits_added?: number; alreadyProcessed?: boolean; duplicate?: boolean; balance?: unknown }>();
+const verifiedPurchaseResults = new Map<string, { success: boolean; creditsAdded?: number; credits_added?: number; alreadyProcessed?: boolean; duplicate?: boolean; balance?: unknown; subscriptionActive?: boolean; expiryDate?: string | null }>();
 
-async function verifyGooglePlayPurchase(result: { productId: string; purchaseToken: string; orderId?: string }, productType: 'subs' | 'inapp') {
+async function verifyGooglePlayPurchase(result: { productId: string; purchaseToken: string; orderId?: string; purchaseTime?: string | number }, productType: 'subs' | 'inapp') {
   const cached = verifiedPurchaseResults.get(result.purchaseToken);
   if (cached) return cached;
 
@@ -32,7 +32,14 @@ async function verifyGooglePlayPurchase(result: { productId: string; purchaseTok
   let error: any;
   try {
     const response = await supabase.functions.invoke('verify-payment', {
-      body: { productId: result.productId, purchaseToken: result.purchaseToken, orderId: result.orderId, productType, userId },
+      body: {
+        productId: result.productId,
+        purchaseToken: result.purchaseToken,
+        orderId: result.orderId,
+        purchaseTime: result.purchaseTime,
+        productType,
+        userId,
+      },
     });
     data = response.data;
     error = response.error;
@@ -63,7 +70,7 @@ async function verifyGooglePlayPurchase(result: { productId: string; purchaseTok
     throw new Error(message);
   }
   verifyingPurchaseTokens.delete(result.purchaseToken);
-  const verified = data as { success: boolean; creditsAdded?: number; credits_added?: number; alreadyProcessed?: boolean; duplicate?: boolean; balance?: unknown };
+  const verified = data as { success: boolean; creditsAdded?: number; credits_added?: number; alreadyProcessed?: boolean; duplicate?: boolean; balance?: unknown; subscriptionActive?: boolean; expiryDate?: string | null };
   verifiedPurchaseResults.set(result.purchaseToken, verified);
   return verified;
 }
