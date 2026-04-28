@@ -54,6 +54,14 @@ function selectKind(phase: Phase): NotificationKind {
   return mix[day % mix.length];
 }
 
+async function fetchIndexMeta(symbol: string) {
+  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`,
+    { headers: { 'User-Agent': 'Mozilla/5.0' } });
+  if (!r.ok) return null;
+  const j = await r.json();
+  return j?.chart?.result?.[0]?.meta ?? null;
+}
+
 async function fetchMovers() {
   const symbols = NSE_POOL.map((s) => `${s}.NS`).join(',');
   const url = `https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symbols}&range=1d&interval=1d`;
@@ -84,20 +92,13 @@ async function fetchMovers() {
   let sensexPrice: number | null = null;
   let sensexChange: number | null = null;
   try {
-    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/^NSEI,^BSESN?interval=1d&range=5d`,
-      { headers: { 'User-Agent': 'Mozilla/5.0' } });
-    if (r.ok) {
-      const j = await r.json();
-      const indexMeta = (symbol: string) => j?.chart?.result?.find((row: any) => row?.meta?.symbol === symbol)?.meta;
-      const nifty = indexMeta('^NSEI') ?? j?.chart?.result?.[0]?.meta;
-      const sensex = indexMeta('^BSESN') ?? j?.chart?.result?.[1]?.meta;
-      niftyPrice = typeof nifty?.regularMarketPrice === 'number' ? nifty.regularMarketPrice : null;
-      sensexPrice = typeof sensex?.regularMarketPrice === 'number' ? sensex.regularMarketPrice : null;
-      const niftyPrev = nifty?.previousClose ?? nifty?.chartPreviousClose;
-      const sensexPrev = sensex?.previousClose ?? sensex?.chartPreviousClose;
-      if (niftyPrice && niftyPrev && niftyPrev > 0) niftyChange = ((niftyPrice - niftyPrev) / niftyPrev) * 100;
-      if (sensexPrice && sensexPrev && sensexPrev > 0) sensexChange = ((sensexPrice - sensexPrev) / sensexPrev) * 100;
-    }
+    const [nifty, sensex] = await Promise.all([fetchIndexMeta('^NSEI'), fetchIndexMeta('^BSESN')]);
+    niftyPrice = typeof nifty?.regularMarketPrice === 'number' ? nifty.regularMarketPrice : null;
+    sensexPrice = typeof sensex?.regularMarketPrice === 'number' ? sensex.regularMarketPrice : null;
+    const niftyPrev = nifty?.previousClose ?? nifty?.chartPreviousClose;
+    const sensexPrev = sensex?.previousClose ?? sensex?.chartPreviousClose;
+    if (niftyPrice && niftyPrev && niftyPrev > 0) niftyChange = ((niftyPrice - niftyPrev) / niftyPrev) * 100;
+    if (sensexPrice && sensexPrev && sensexPrev > 0) sensexChange = ((sensexPrice - sensexPrev) / sensexPrev) * 100;
   } catch {}
 
   return { gainers: results.slice(0, 3), losers: results.slice(-3).reverse(), niftyPrice, niftyChange, sensexPrice, sensexChange };
