@@ -416,6 +416,9 @@ export async function handleVerifyPaymentRequest(req: Request) {
   } catch (err) {
     if (err instanceof Response) return err;
     console.error("verify-payment error", err);
+    if (isTemporaryGoogleVerificationError(err)) {
+      return jsonResponse(structuredPaymentResult({ success: true, pending: true, pendingVerification: true, status: "pending_verification", creditsAdded: 0, credits_added: 0, error: undefined }), 200);
+    }
     return jsonResponse(structuredPaymentResult({ success: false, error: getPublicVerificationError(err), retryable: true }), 500);
   }
 }
