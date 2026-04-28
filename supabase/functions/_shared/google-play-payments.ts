@@ -203,6 +203,19 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
   console.log("payment duplicate detection", { purchaseToken, duplicate: true, state: data.purchase_state });
   if (data.user_id !== userId) console.warn("payment duplicate token seen from different user; returning idempotent success when processed", { purchaseToken, originalUserId: data.user_id, requestUserId: userId });
 
+  if (data.user_id !== userId) {
+    return structuredPaymentResult({
+      success: true,
+      status: "already_processed",
+      alreadyProcessed: true,
+      duplicate: true,
+      subscriptionActive: false,
+      expiryDate: null,
+      payment_id: purchaseToken,
+      order_id: data.order_id ?? null,
+    });
+  }
+
   if (["credits_granted", "duplicate_verified"].includes(data.purchase_state)) {
     return structuredPaymentResult({
       success: true,
