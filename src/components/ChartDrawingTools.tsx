@@ -387,6 +387,18 @@ export default function ChartDrawingTools({
                         <tool.icon className="w-3.5 h-3.5 flex-shrink-0" />
                         <span>{tool.label}</span>
                       </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const education = getDrawingToolEducation(tool.mode, tool.label);
+                          window.alert(`${tool.label}\n\nWhat it does:\n${education.what}\n\nHow to use:\n${education.how}`);
+                        }}
+                        className="p-1.5 rounded transition-colors flex-shrink-0 text-muted-foreground/50 hover:text-primary"
+                        title={`Info about ${tool.label}`}
+                        aria-label={`Info about ${tool.label}`}
+                      >
+                        <Info className="w-3.5 h-3.5" />
+                      </button>
                       {onPinTool && (
                         <button
                           onClick={(e) => { e.stopPropagation(); onPinTool(tool.mode); }}
