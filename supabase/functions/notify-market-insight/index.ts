@@ -1,7 +1,7 @@
-// Generates diversified market notifications for multiple daily phases and broadcasts via send-push.
-// Phases: pre_market (8:45 AM IST), midday (12:30 PM IST), close (8:00 PM IST)
+// Generates opening and closing bell market notifications and broadcasts via send-push.
+// Phases: open (9:30 AM IST), close (3:30 PM IST)
 //
-// Body: { phase?: 'pre_market'|'midday'|'close' } — auto-detects from IST hour if not provided.
+// Body: { phase?: 'open'|'close' } — auto-detects from IST hour if not provided.
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -25,28 +25,22 @@ const NSE_NAMES: Record<string, string> = {
   COALINDIA:'Coal India',HINDUNILVR:'HUL',
 };
 
-type Phase = 'pre_market' | 'midday' | 'close';
+type Phase = 'open' | 'close';
 
 type NotificationKind = 'summary' | 'gainers' | 'losers' | 'trending' | 'insight';
 
 const PHASE_CONFIG: Record<Phase, { label: string; emoji: string; prompt: string; mix: NotificationKind[] }> = {
-  pre_market: {
-    label: 'Pre-Market',
-    emoji: '🌅',
-    prompt: 'Pre-market outlook: mention key levels, gap expectations, and what to watch at open.',
-    mix: ['summary', 'trending', 'insight'],
-  },
-  midday: {
-    label: 'Midday Check',
-    emoji: '☀️',
-    prompt: 'Midday update: trend continuation or reversal? Key support/resistance levels hit.',
-    mix: ['gainers', 'losers', 'insight'],
+  open: {
+    label: 'Opening Bell',
+    emoji: '🔔',
+    prompt: 'Opening bell update: state current NIFTY and SENSEX prices with early market tone.',
+    mix: ['summary'],
   },
   close: {
     label: 'Closing Bell',
-    emoji: '📊',
-    prompt: 'End-of-day summary: key moves, trend of the day, and next-day bias.',
-    mix: ['summary', 'gainers', 'losers'],
+    emoji: '🔔',
+    prompt: 'Closing bell update: state closing NIFTY and SENSEX prices with final market tone.',
+    mix: ['summary'],
   },
 };
 
