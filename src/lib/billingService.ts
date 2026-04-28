@@ -36,6 +36,7 @@ interface InAppPurchase {
   productId: string;
   purchaseToken: string;
   orderId: string;
+  state?: number;
   isAcknowledged: boolean;
   purchaseTime?: string | number;
 }
