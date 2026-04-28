@@ -127,6 +127,12 @@ function getTopUpCredits(productId: string) {
   return TOPUP_CREDITS[canonical];
 }
 
+function normalizePurchaseTime(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) return new Date(value).toISOString();
+  if (typeof value === "string" && value.trim() && !Number.isNaN(Date.parse(value))) return new Date(value).toISOString();
+  return null;
+}
+
 function structuredPaymentResult(overrides: Record<string, unknown>) {
   const creditsAdded = Number(overrides.creditsAdded ?? overrides.credits_added ?? 0);
   return {
@@ -225,7 +231,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   productId: string;
   purchaseToken: string;
   orderId?: string | null;
-  purchaseTime?: string | null;
+  purchaseTime?: string | number | null;
   productType: "subs" | "inapp";
   source: "client_verify" | "webhook";
 }) {
@@ -241,7 +247,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   let verifiedProductId = input.productId;
   let canonicalProductId = input.productId;
   let expiresAt: string | null = null;
-  let purchaseTime = input.purchaseTime && !Number.isNaN(Date.parse(input.purchaseTime)) ? new Date(input.purchaseTime).toISOString() : null;
+  let purchaseTime = normalizePurchaseTime(input.purchaseTime);
   let purchaseState = "purchased";
 
   if (input.productType === "subs") {
