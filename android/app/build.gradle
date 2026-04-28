@@ -49,6 +49,17 @@ android {
     }
 }
 
+tasks.register('copyReleaseNativeDebugSymbols', Copy) {
+    def sourceZip = layout.buildDirectory.file('outputs/native-debug-symbols/release/native-debug-symbols.zip')
+    from(sourceZip)
+    into(layout.buildDirectory.dir('outputs/play-store-symbols'))
+    rename { 'algo-insight-native-debug-symbols.zip' }
+}
+
+tasks.matching { it.name == 'bundleRelease' }.configureEach {
+    finalizedBy('copyReleaseNativeDebugSymbols')
+}
+
 repositories {
     flatDir {
         dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
