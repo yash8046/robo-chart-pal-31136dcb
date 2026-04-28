@@ -250,7 +250,8 @@ export default function CreditsPage() {
 
       if (verified.success) {
         const purchasedAmount = creditedAmount || pack.credits;
-        toast.success(`₹${pack.price} purchase successful! +${purchasedAmount} credits added`);
+        const displayPrice = pack.price.startsWith('₹') ? pack.price : `₹${pack.price}`;
+        toast.success(`${displayPrice} purchase successful! +${purchasedAmount} credits added`);
       } else if (verified.pending || verified.pendingVerification) {
         toast.info('Payment received. Credits will be added shortly.');
       } else {
@@ -321,7 +322,7 @@ export default function CreditsPage() {
             </div>
           </div>
 
-          <div className="credits-page space-y-5 overflow-x-hidden">
+            <div key={String(forceUpdate)} className="credits-page space-y-5 overflow-x-hidden">
             <div className="relative">
               <CreditsHeaderTotal totalCredits={totalCredits} loading={credits === null || subLoading} planLabel={currentPlanLabel} />
               {isLowCredits && credits !== null && (
