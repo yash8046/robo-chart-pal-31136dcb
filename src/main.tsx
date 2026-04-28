@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
 import { initAdMob, showResumeInterstitialAd, showStartupInterstitialAd } from "./lib/adService";
-import { initBilling } from "./lib/billingService";
+import { initBilling, recoverPendingPurchases } from "./lib/billingService";
 import { Capacitor } from "@capacitor/core";
 
 // Disable console in production on native platforms
@@ -46,6 +46,7 @@ if (Capacitor.isNativePlatform()) {
   import("@capacitor/app").then(({ App: CapApp }) => {
     CapApp.addListener("appStateChange", ({ isActive }) => {
       if (isActive) {
+        recoverPendingPurchases().catch(() => {});
         showResumeInterstitialAd().catch(() => {});
       }
     });
