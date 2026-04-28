@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, AlertTriangle, Flame, CalendarCheck, Gem } from 'lucide-react';
+import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, AlertTriangle, Flame, CalendarCheck, Gem, Sparkles, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
@@ -11,6 +11,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { CreditsHeaderTotal, DAILY_REWARD_AMOUNTS, getRewardDayIndexFromStreak, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
+import GlassPopup from '@/components/ui/glass-popup';
+import { haptics } from '@/lib/haptics';
 
 const PLAN_CARDS: {
   id: PlanType;
@@ -80,6 +82,58 @@ function GlassSection({ children, className = '' }: { children: React.ReactNode;
   );
 }
 
+function PurchaseCelebrationPopup({
+  open,
+  onClose,
+  title,
+  subtitle,
+  creditsAdded,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle: string;
+  creditsAdded?: number;
+}) {
+  return (
+    <GlassPopup
+      open={open}
+      onClose={onClose}
+      centered
+      maxWidth={330}
+      showClose={false}
+      closeOnBackdrop
+      swipeToClose={false}
+      zIndex={9800}
+    >
+      <div className="relative overflow-hidden py-2 text-center">
+        <div className="absolute left-1/2 top-8 h-24 w-24 -translate-x-1/2 rounded-full blur-2xl" style={{ background: 'hsl(var(--gain) / 0.18)' }} />
+        <div className="relative mx-auto mb-3 grid h-16 w-16 place-items-center rounded-3xl border" style={{ background: 'linear-gradient(135deg, hsl(var(--gain) / 0.18), hsl(var(--primary) / 0.12))', borderColor: 'hsl(var(--gain) / 0.28)', boxShadow: '0 0 30px hsl(var(--gain) / 0.18)' }}>
+          <CheckCircle2 className="h-8 w-8 text-gain" />
+          <Sparkles className="absolute -right-1 -top-1 h-4 w-4 animate-pulse text-primary" />
+        </div>
+        <p className="text-[10px] font-black uppercase tracking-widest text-gain">Payment Successful</p>
+        <h2 className="mt-1 text-xl font-black text-foreground">{title}</h2>
+        <p className="mt-1 text-xs font-medium text-muted-foreground">{subtitle}</p>
+        {typeof creditsAdded === 'number' && creditsAdded > 0 && (
+          <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-2xl border px-4 py-2" style={{ background: 'hsl(var(--primary) / 0.10)', borderColor: 'hsl(var(--primary) / 0.22)' }}>
+            <Zap className="h-4 w-4 text-primary" />
+            <span className="font-mono text-lg font-black text-foreground">+{creditsAdded}</span>
+            <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Credits</span>
+          </div>
+        )}
+        <button
+          onClick={onClose}
+          className="mt-5 min-h-11 w-full rounded-2xl px-4 text-sm font-extrabold text-primary-foreground transition-all active:scale-[0.98]"
+          style={{ background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--gain)))' }}
+        >
+          Done
+        </button>
+      </div>
+    </GlassPopup>
+  );
+}
+
 export default function CreditsPage() {
   const { credits, balance, loading, addCredits, addLocalCredits, fetchCredits } = useCredits();
   const {
@@ -95,6 +149,7 @@ export default function CreditsPage() {
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
   const [forceUpdate, setForceUpdate] = useState(false);
+  const [purchaseCelebration, setPurchaseCelebration] = useState<{ title: string; subtitle: string; creditsAdded?: number } | null>(null);
 
   const streakDay = getRewardDayIndexFromStreak(canClaimDaily, subscription?.last_daily_claim, subscription?.daily_reward_streak ?? 0);
   const displayStreak = Math.min(7, Math.max(1, streakDay + 1));
@@ -125,6 +180,13 @@ export default function CreditsPage() {
       })
       .catch(() => {});
   }, [fetchCredits, refetch]);
+
+  useEffect(() => {
+    if (!purchaseCelebration) return;
+    haptics.success();
+    const timer = setTimeout(() => setPurchaseCelebration(null), 4200);
+    return () => clearTimeout(timer);
+  }, [purchaseCelebration]);
 
   const handleClaimDaily = async () => {
     if (claiming || !canClaimDaily) return;
@@ -187,10 +249,12 @@ export default function CreditsPage() {
         const creditedAmount = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
         if (creditedAmount > 0 && verified.pendingVerification) {
           toast.success('Payment received. Credits added. Verification in progress.');
+          setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Credits added while verification continues.', creditsAdded: creditedAmount });
         } else if (verified.pending || verified.pendingVerification) {
           toast.info('Payment received. Credits added. Verification in progress.');
         } else {
           toast.success(verified.duplicate ? 'Plan already verified.' : 'Plan verified and credits added.');
+          setPurchaseCelebration({ title: verified.duplicate ? 'Plan Already Active' : 'Plan Activated', subtitle: 'Your subscription is ready.', creditsAdded: creditedAmount > 0 ? creditedAmount : undefined });
         }
       }
     } catch (error) {
@@ -253,6 +317,7 @@ export default function CreditsPage() {
         const purchasedAmount = displayedCreditAmount;
         const displayPrice = pack.price.startsWith('₹') ? pack.price : `₹${pack.price}`;
         toast.success(`${displayPrice} purchase successful! +${purchasedAmount} credits added`);
+        setPurchaseCelebration({ title: 'Credits Added', subtitle: `${displayPrice} purchase complete`, creditsAdded: purchasedAmount });
       } else if (verified.pending || verified.pendingVerification) {
         toast.info('Payment received. Credits will be added shortly.');
       } else {
@@ -297,6 +362,13 @@ export default function CreditsPage() {
 
   return (
     <DesktopLayout>
+      <PurchaseCelebrationPopup
+        open={Boolean(purchaseCelebration)}
+        onClose={() => setPurchaseCelebration(null)}
+        title={purchaseCelebration?.title ?? ''}
+        subtitle={purchaseCelebration?.subtitle ?? ''}
+        creditsAdded={purchaseCelebration?.creditsAdded}
+      />
       <div className="flex h-[calc(100dvh-1.75rem)] max-h-[calc(100dvh-1.75rem)] min-h-0 flex-col overflow-hidden overscroll-none">
         <div
           className="sticky top-0 z-40 border-b backdrop-blur-xl md:hidden"
