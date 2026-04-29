@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown, Repeat, Bookmark, BookmarkCheck, Maximize2 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import DesktopLayout from '@/components/DesktopLayout';
@@ -377,6 +377,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart }: 
 export default function StockDetailPage() {
   const { symbol } = useParams<{ symbol: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const isMobile = useIsMobile();
   const [data, setData] = useState<StockFundamentals | null>(null);
   const [loading, setLoading] = useState(true);
@@ -398,6 +399,7 @@ export default function StockDetailPage() {
   const currentHolding = sipHoldings.find(h => h.symbol === symbol || h.symbol === data?.symbol || h.symbol === data?.yahooSymbol);
   const currentPosition = positions.find(p => p.symbol === symbol || p.symbol === data?.symbol || p.symbol === data?.yahooSymbol);
   const activeSipCount = sipPlans?.filter(p => p.symbol === symbol && p.status === 'active').length ?? 0;
+  const fundamentalsRef = useRef<HTMLDivElement>(null);
 
   const toggleWatchlist = useCallback(async () => {
     if (!symbol || watchlistBusy) return;
@@ -642,6 +644,13 @@ export default function StockDetailPage() {
 
   useEffect(() => { fetchData(chartTf); }, [symbol]);
 
+  useEffect(() => {
+    if (!data || (location.state as { focus?: string } | null)?.focus !== 'fundamentals') return;
+    window.requestAnimationFrame(() => {
+      fundamentalsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [data, location.state]);
+
   // Track VIEW_STOCK_DETAIL for gamification (once per symbol visit)
   const awardPageXPRef = useRef(awardPageXP);
   awardPageXPRef.current = awardPageXP;
@@ -875,7 +884,7 @@ export default function StockDetailPage() {
         )}
 
         {/* Company Fundamentals */}
-        <div className="px-4 pb-5">
+        <div ref={fundamentalsRef} className="px-4 pb-5 scroll-mt-20">
           <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Fundamentals</p>
           {fundItems.length > 0 ? (
             <div className="grid grid-cols-2 gap-2.5">

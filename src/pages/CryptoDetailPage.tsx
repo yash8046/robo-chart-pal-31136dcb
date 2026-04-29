@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useIsMobile } from '@/hooks/use-mobile';
 import DesktopLayout from '@/components/DesktopLayout';
 import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, Activity, ArrowUpRight, ArrowDownRight, Repeat, DollarSign, Layers, Maximize2 } from 'lucide-react';
@@ -224,6 +224,7 @@ interface Stats {
 export default function CryptoDetailPage() {
   const { pair: routePair } = useParams<{ pair: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { setSelectedPair, usdToInr, loadExchangeRate } = useCryptoStore();
   const [stats, setStats] = useState<Stats | null>(null);
   const [interval, setInterval] = useState('1m');
@@ -231,6 +232,7 @@ export default function CryptoDetailPage() {
   const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell' }>({ open: false, side: 'buy' });
   const { awardXP: awardPageXP } = useGamificationContext();
   const viewTrackedRef = useRef(false);
+  const fundamentalsRef = useRef<HTMLDivElement>(null);
 
   const pair = routePair || 'BTCUSDT';
   const pairInfo = CRYPTO_PAIRS.find(p => p.symbol === pair);
@@ -284,6 +286,13 @@ export default function CryptoDetailPage() {
     const id = window.setInterval(load, 30_000);
     return () => { mounted = false; window.clearInterval(id); };
   }, [pair, pairInfo, usdToInr]);
+
+  useEffect(() => {
+    if (!stats || (location.state as { focus?: string } | null)?.focus !== 'fundamentals') return;
+    window.requestAnimationFrame(() => {
+      fundamentalsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [stats, location.state]);
 
   const isUp = stats ? stats.changePct >= 0 : false;
 
@@ -345,7 +354,7 @@ export default function CryptoDetailPage() {
         />
 
         {/* Fundamentals */}
-        <div className="px-4 pb-5">
+        <div ref={fundamentalsRef} className="px-4 pb-5 scroll-mt-20">
           <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Market Stats</p>
           {fundItems.length > 0 ? (
             <div className="grid grid-cols-2 gap-2.5">

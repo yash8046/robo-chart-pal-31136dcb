@@ -223,7 +223,7 @@ export default function Portfolio() {
             </div>
             {/* Available Cash */}
             <div className="rounded-2xl bg-card/50 p-3.5 space-y-1">
-              <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider">Cash</p>
+              <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider leading-tight">Remaining cash after 1st investment</p>
               <p className="font-mono text-base font-bold text-foreground">
                 {formatCompact(availableCash)}
               </p>
@@ -293,8 +293,8 @@ export default function Portfolio() {
                         key={pos.id}
                         role="button"
                         tabIndex={0}
-                        onClick={() => navigate(`/stock/${encodeURIComponent(pos.symbol)}`)}
-                        onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(pos.symbol)}`)}
+                        onClick={() => navigate(`/stock/${encodeURIComponent(pos.symbol)}`, { state: { focus: 'fundamentals' } })}
+                        onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(pos.symbol)}`, { state: { focus: 'fundamentals' } })}
                         className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/60"
                       >
                         <div className="flex items-center justify-between gap-3">
@@ -345,8 +345,8 @@ export default function Portfolio() {
                       key={holding.id}
                       role="button"
                       tabIndex={0}
-                      onClick={() => navigate(`/stock/${encodeURIComponent(holding.symbol)}`)}
-                      onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(holding.symbol)}`)}
+                      onClick={() => navigate(`/stock/${encodeURIComponent(holding.symbol)}`, { state: { focus: 'fundamentals' } })}
+                      onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(holding.symbol)}`, { state: { focus: 'fundamentals' } })}
                       className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/60"
                     >
                       <div className="flex items-center justify-between gap-3">
@@ -396,8 +396,8 @@ export default function Portfolio() {
                         key={pos.id}
                         role="button"
                         tabIndex={0}
-                        onClick={() => navigate(`/crypto/${encodeURIComponent(pos.pair)}`)}
-                        onKeyDown={(event) => event.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(pos.pair)}`)}
+                        onClick={() => navigate(`/crypto/${encodeURIComponent(pos.pair)}`, { state: { focus: 'fundamentals' } })}
+                        onKeyDown={(event) => event.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(pos.pair)}`, { state: { focus: 'fundamentals' } })}
                         className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/60"
                       >
                         <div className="flex items-center justify-between gap-3">

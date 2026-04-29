@@ -84,7 +84,7 @@ export default function PortfolioSummary() {
           />
         </div>
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Available</p>
+          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold leading-tight">Remaining cash after 1st investment</p>
           <AnimatedNumber
             value={availableCash}
             format={formatCompact}
