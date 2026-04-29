@@ -537,7 +537,9 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
   );
 
   const showHeaderTools = !minimal && !toolbarBottom && !toolbarLeft;
-  const chartBottomInset = toolbarLeft && !minimal ? '56px' : 0;
+  const chartBottomInset = toolbarLeft && !minimal
+    ? 'calc(56px + env(safe-area-inset-bottom, 0px))'
+    : 0;
 
   const chartContent = (
     <>
