@@ -386,6 +386,7 @@ export default function StockDetailPage() {
   const [chartTf, setChartTf] = useState('1D');
   const [chartCandles, setChartCandles] = useState<YahooCandle[]>([]);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [niftyConstituents, setNiftyConstituents] = useState<NiftyConstituent[]>([]);
   const { marketRegion, setSelectedSymbol, setSelectedTimeframe, watchlist, loadUserWatchlist, positions } = useTradingStore();
   const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
@@ -455,6 +456,7 @@ export default function StockDetailPage() {
       const normalizedSymbol = decodedRouteSymbol
         .replace(/^M_MFIN(?=\.|$)/i, 'M&MFIN')
         .replace(/^M_M(?=\.|$)/i, 'M&M');
+      const isNifty50Page = NIFTY_50_INDEX_SYMBOLS.has(normalizedSymbol.toUpperCase());
       const legacyYahooAliases: Record<string, string> = {
         TATAMOTORS: 'TMPV.NS',
         'TATAMOTORS.NS': 'TMPV.NS',
@@ -468,14 +470,29 @@ export default function StockDetailPage() {
         normalizedSymbol.replace(/&/g, '_'),
       ].filter(Boolean)));
 
-      const [stockRowRes, rate] = await Promise.all([
+      const [stockRowRes, rate, niftyRowsRes] = await Promise.all([
         supabase
           .from('watchlist_stocks')
           .select('symbol, name, yahoo_symbol, stock_type')
           .in('symbol', candidateSymbols)
           .maybeSingle(),
         getUsdToInrRate(),
+        isNifty50Page
+          ? supabase
+              .from('watchlist_stocks')
+              .select('symbol, name, yahoo_symbol')
+              .in('symbol', [...NIFTY_50_SYMBOLS])
+              .eq('is_active', true)
+          : Promise.resolve({ data: null }),
       ]);
+
+      if (isNifty50Page) {
+        const rows = (niftyRowsRes.data || []) as NiftyConstituent[];
+        const orderedRows = [...rows].sort((a, b) => NIFTY_50_SYMBOLS.indexOf(a.symbol as any) - NIFTY_50_SYMBOLS.indexOf(b.symbol as any));
+        setNiftyConstituents(orderedRows);
+      } else {
+        setNiftyConstituents([]);
+      }
 
       const stockRow = stockRowRes.data;
       const rawYahooSym = stockRow?.yahoo_symbol || (normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' ? normalizedSymbol : `${normalizedSymbol}.NS`));
