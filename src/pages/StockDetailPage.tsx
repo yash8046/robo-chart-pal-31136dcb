@@ -644,6 +644,13 @@ export default function StockDetailPage() {
 
   useEffect(() => { fetchData(chartTf); }, [symbol]);
 
+  useEffect(() => {
+    if (!data || (location.state as { focus?: string } | null)?.focus !== 'fundamentals') return;
+    window.requestAnimationFrame(() => {
+      fundamentalsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [data, location.state]);
+
   // Track VIEW_STOCK_DETAIL for gamification (once per symbol visit)
   const awardPageXPRef = useRef(awardPageXP);
   awardPageXPRef.current = awardPageXP;
@@ -877,7 +884,7 @@ export default function StockDetailPage() {
         )}
 
         {/* Company Fundamentals */}
-        <div className="px-4 pb-5">
+        <div ref={fundamentalsRef} className="px-4 pb-5 scroll-mt-20">
           <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Fundamentals</p>
           {fundItems.length > 0 ? (
             <div className="grid grid-cols-2 gap-2.5">
