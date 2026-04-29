@@ -148,6 +148,11 @@ function getInitials(symbol: string, name?: string): string {
 
 // Public URLs for a symbol — Storage may host any of svg/png/jpg/webp depending on source
 function storageUrlsFor(sym: string): string[] {
+  return [`logos/${sym}.png`, `${sym}.png`, `${sym}.svg`, `${sym}.jpg`, `${sym}.webp`].map(
+    path => supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+  );
+}
+function legacyStorageUrlsFor(sym: string): string[] {
   return ['svg', 'png', 'jpg', 'webp'].map(
     ext => supabase.storage.from(BUCKET).getPublicUrl(`${sym}.${ext}`).data.publicUrl
   );
@@ -347,7 +352,7 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   // Prioritized sources: Storage-hosted image only. External favicon hosts are
   // intentionally excluded because Android WebViews frequently block them.
   const sources = useMemo(() => {
-    return [...storageUrlsFor(sym)];
+    return [...new Set([...storageUrlsFor(sym), ...legacyStorageUrlsFor(sym)])];
   }, [sym]);
 
   const cached = resolved[sym];
