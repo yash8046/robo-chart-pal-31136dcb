@@ -63,6 +63,8 @@ const CACHE_TTL: Record<string, number> = {
 const INDIAN_INDEX_SYMBOLS = new Set(['^NSEI', '^BSESN', '^NSEBANK']);
 
 const YAHOO_SYMBOL_ALIASES: Record<string, string> = {
+  ZOMATO: 'ETERNAL.NS',
+  'ZOMATO.NS': 'ETERNAL.NS',
   TATAMOTORS: 'TMPV.NS',
   'TATAMOTORS.NS': 'TMPV.NS',
   'TATAMOTORS.BO': 'TMPV.BO',

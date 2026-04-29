@@ -35,6 +35,8 @@ serve(async (req) => {
     // Mirror the alias map from yahoo-finance/index.ts so fundamentals
     // never get a 404 for known renames/share-classes.
     const SYMBOL_ALIAS: Record<string, string> = {
+      'ZOMATO.NS': 'ETERNAL.NS',
+      'ZOMATO': 'ETERNAL.NS',
       'M_M.NS': 'M&M.NS',
       'M_M': 'M&M.NS',
       'M_MFIN.NS': 'M&MFIN.NS',

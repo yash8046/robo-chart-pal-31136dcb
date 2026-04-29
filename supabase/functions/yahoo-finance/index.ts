@@ -30,6 +30,8 @@ serve(async (req) => {
     // Symbol alias map — fixes delisted/renamed Yahoo tickers.
     // Add entries here whenever Yahoo returns 404 for a symbol we know is valid.
     const SYMBOL_ALIAS: Record<string, string> = {
+      'ZOMATO.NS': 'ETERNAL.NS',
+      'ZOMATO': 'ETERNAL.NS',
       'AEGISCHEM.NS': 'AEGISLOG.NS',
       'AEGISCHEM': 'AEGISLOG.NS',
       'MOTHERSUMI.NS': 'MOTHERSON.NS',

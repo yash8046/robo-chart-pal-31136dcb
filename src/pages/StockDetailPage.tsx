@@ -458,6 +458,8 @@ export default function StockDetailPage() {
         .replace(/^M_M(?=\.|$)/i, 'M&M');
       const isNifty50Page = NIFTY_50_INDEX_SYMBOLS.has(normalizedSymbol.toUpperCase());
       const legacyYahooAliases: Record<string, string> = {
+        ZOMATO: 'ETERNAL.NS',
+        'ZOMATO.NS': 'ETERNAL.NS',
         TATAMOTORS: 'TMPV.NS',
         'TATAMOTORS.NS': 'TMPV.NS',
         'TATAMOTORS.BO': 'TMPV.BO',
