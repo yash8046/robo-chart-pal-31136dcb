@@ -186,36 +186,13 @@ async function fetchJson(url: string) {
   return res.json().catch(() => null);
 }
 
-function getRaw(obj: any) {
-  const value = obj?.raw ?? obj;
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
-
-function symbolCandidates(stock: StockRow) {
-  const raw = stock.symbol.trim();
-  const yahoo = stock.yahoo_symbol || raw;
-  const base = raw.replace(/\.NS$|\.BO$/i, '');
-  return Array.from(new Set([SYMBOL_ALIAS[raw.toUpperCase()], yahoo, raw, `${base}.NS`, `${base}.BO`].filter(Boolean)));
-}
-
 async function hasValidFundamentals(supabase: any, stock: StockRow) {
   const { data: invalid } = await supabase.from('invalid_stock_fundamentals').select('status, missing_fields').eq('symbol', stock.symbol).maybeSingle();
   if (invalid?.status === 'invalid' || invalid?.status === 'error') return false;
-  if (invalid?.status === 'valid') return true;
   // Reuse the validation system as the source of truth: only symbols already
   // marked invalid are skipped. Unknown symbols continue so logo backfill is
   // not blocked by transient finance API failures.
   return true;
-
-  for (const candidate of symbolCandidates(stock)) {
-    const encoded = encodeURIComponent(candidate);
-    const data = await fetchJson(`https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encoded}?modules=summaryDetail,defaultKeyStatistics,financialData`);
-    const r = data?.quoteSummary?.result?.[0];
-    if (!r) continue;
-    const valid = getRaw(r.summaryDetail?.trailingPE) != null && getRaw(r.summaryDetail?.marketCap) != null && getRaw(r.defaultKeyStatistics?.trailingEps) != null && getRaw(r.financialData?.totalRevenue) != null;
-    if (valid) return true;
-  }
-  return false;
 }
 
 async function resolveDomain(supabase: any, stock: StockRow) {
