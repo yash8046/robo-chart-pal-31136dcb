@@ -20,10 +20,32 @@ serve(async (req) => {
       });
     }
 
+    const normalizeSymbolInput = (value: string) => {
+      let decoded = value.trim();
+      try {
+        decoded = decodeURIComponent(decoded);
+      } catch {}
+
+      return decoded
+        .replace(/^M_MFIN(?=\.|$)/i, "M&MFIN")
+        .replace(/^M_M(?=\.|$)/i, "M&M");
+    };
+
     // Yahoo uses dashes, not dots, for share-class tickers (BRK.B → BRK-B).
     // Mirror the alias map from yahoo-finance/index.ts so fundamentals
     // never get a 404 for known renames/share-classes.
     const SYMBOL_ALIAS: Record<string, string> = {
+      'M_M.NS': 'M&M.NS',
+      'M_M': 'M&M.NS',
+      'M_MFIN.NS': 'M&MFIN.NS',
+      'M_MFIN': 'M&MFIN.NS',
+      'M%26M.NS': 'M&M.NS',
+      'M%26M': 'M&M.NS',
+      'M%26MFIN.NS': 'M&MFIN.NS',
+      'M%26MFIN': 'M&MFIN.NS',
+      'TATAMOTORS': 'TMPV.NS',
+      'TATAMOTORS.NS': 'TMPV.NS',
+      'TATAMOTORS.BO': 'TMPV.BO',
       'BRK.B': 'BRK-B',
       'BRK.A': 'BRK-A',
       'BRK.B.NS': 'BRK-B',
@@ -33,7 +55,8 @@ serve(async (req) => {
       'SQ': 'XYZ',
       'FB': 'META',
     };
-    const resolvedSymbol = SYMBOL_ALIAS[symbol] || symbol;
+    const normalizedSymbol = normalizeSymbolInput(symbol);
+    const resolvedSymbol = SYMBOL_ALIAS[normalizedSymbol] || SYMBOL_ALIAS[symbol] || normalizedSymbol;
 
     const modules = "summaryDetail,defaultKeyStatistics,assetProfile,financialData";
     const encodedSymbol = encodeURIComponent(resolvedSymbol);
