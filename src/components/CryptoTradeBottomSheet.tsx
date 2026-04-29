@@ -138,10 +138,11 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
     setProcessing(true);
     try {
       if (isBuy && orderType === 'limit') {
-        toast.success('Limit order placed. Funds locked until execution or cancellation.');
-        triggerHaptic();
-        setTimeout(() => { onClose(); }, 500);
-        return;
+        if (priceInr > limitPriceValue) {
+          toast.error('Limit price not reached yet');
+          setProcessing(false);
+          return;
+        }
       }
       await showTradeAdBeforeExecution();
       const executed = await executeTrade(pair, side, priceUsd, qty);
@@ -152,7 +153,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
       }
       setSuccess(true);
       triggerHaptic();
-      toast.success(`${isBuy ? 'Long' : 'Short'} simulated`);
+      toast.success(`${isBuy ? 'Buy' : 'Sell'} order executed`);
 
       awardXP('TRADE_EXECUTED').catch(() => {});
       const tradeCount = stockTrades.length + trades.length + sipTransactions.length + 1;
