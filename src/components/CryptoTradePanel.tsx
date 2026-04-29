@@ -57,6 +57,12 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
       return;
     }
     try {
+      if (orderType === 'limit' && tradeSide === 'buy') {
+        if (livePriceINR > limitPriceValue) {
+          toast.error('Limit price not reached yet');
+          return;
+        }
+      }
       await showTradeAdBeforeExecution();
       const executed = await executeTrade(selectedPair, tradeSide, livePrice, parseFloat(quantity));
       if (!executed) return;
