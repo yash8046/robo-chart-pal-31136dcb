@@ -396,8 +396,8 @@ export default function Portfolio() {
                         key={pos.id}
                         role="button"
                         tabIndex={0}
-                        onClick={() => navigate(`/crypto/${encodeURIComponent(pos.pair)}`)}
-                        onKeyDown={(event) => event.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(pos.pair)}`)}
+                        onClick={() => navigate(`/crypto/${encodeURIComponent(pos.pair)}`, { state: { focus: 'fundamentals' } })}
+                        onKeyDown={(event) => event.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(pos.pair)}`, { state: { focus: 'fundamentals' } })}
                         className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/60"
                       >
                         <div className="flex items-center justify-between gap-3">
