@@ -155,14 +155,16 @@ function missingFields(data: FundamentalResult | null, includeOptional: boolean)
 async function validateStock(stock: StockRow, retries: number, includeOptional: boolean) {
   const candidates = symbolCandidates(stock);
   let lastError = "No fundamentals data returned";
+  let bestData: FundamentalResult | null = null;
 
   for (let attempt = 0; attempt <= retries; attempt += 1) {
     for (const candidate of candidates) {
       try {
         const fundamentals = await fetchFundamentals(candidate);
+        if (fundamentals) bestData = fundamentals;
         const missing = missingFields(fundamentals, includeOptional);
         if (!missing.length) {
-          return { valid: true, missing, attempted_symbols: candidates, resolved_symbol: candidate, retry_count: attempt };
+          return { valid: true, data: fundamentals, missing, attempted_symbols: candidates, resolved_symbol: candidate, retry_count: attempt };
         }
         lastError = `Missing ${missing.join(", ")}`;
       } catch (e) {
@@ -171,9 +173,10 @@ async function validateStock(stock: StockRow, retries: number, includeOptional: 
     }
   }
 
-  const finalData = await fetchFundamentals(candidates[0]).catch(() => null);
+  const finalData = bestData ?? await fetchFundamentals(candidates[0]).catch(() => null);
   return {
     valid: false,
+    data: finalData,
     missing: missingFields(finalData, includeOptional),
     attempted_symbols: candidates,
     resolved_symbol: candidates[0],
