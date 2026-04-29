@@ -12,7 +12,7 @@ interface PlayBillingPlugin {
   getActiveSubscriptions(): Promise<{ subscriptions: string }>;
   getInAppPurchases(): Promise<{ purchases: string }>;
   purchaseSubscription(opts: { productId: string; offerToken?: string }): Promise<PurchaseResult>;
-  purchaseInApp(opts: { productId: string }): Promise<PurchaseResult>;
+  purchaseInApp(opts: { productId: string; quantity?: number }): Promise<PurchaseResult>;
   consumePurchase(opts: { purchaseToken: string }): Promise<{ consumed: boolean }>;
 }
 
@@ -22,6 +22,8 @@ interface PurchaseResult {
   orderId: string;
   state?: number;
   purchaseTime?: string | number;
+  quantity?: number;
+  totalAmount?: number;
 }
 
 interface ActiveSubscription {
@@ -39,6 +41,7 @@ interface InAppPurchase {
   state?: number;
   isAcknowledged: boolean;
   purchaseTime?: string | number;
+  quantity?: number;
 }
 
 type ProductType = 'subs' | 'inapp';
