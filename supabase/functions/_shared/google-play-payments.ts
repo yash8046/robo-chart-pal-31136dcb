@@ -380,6 +380,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       _purchase_time: normalizePurchaseTime(input.purchaseTime),
       _quantity: requestedQuantity,
     });
+    await storePaymentAudit(admin, input.purchaseToken, requestedQuantity, input.totalAmount ?? null);
     console.log("DB RESULT:", data, error);
     console.log("WHY PURCHASE IS PENDING:", {
       purchaseToken: input.purchaseToken,
@@ -478,6 +479,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       _purchase_time: normalizePurchaseTime(input.purchaseTime),
       _quantity: requestedQuantity,
     });
+    await storePaymentAudit(admin, input.purchaseToken, requestedQuantity, input.totalAmount ?? null);
     console.log("DB RESULT:", data, error);
     console.log("WHY PURCHASE IS PENDING:", {
       purchaseToken: input.purchaseToken,
@@ -523,6 +525,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     _purchase_time: purchaseTime,
     _quantity: requestedQuantity,
   });
+  await storePaymentAudit(admin, input.purchaseToken, requestedQuantity, input.totalAmount ?? null);
   console.log("DB RESULT:", data, error);
 
   if (error || data?.error) {
