@@ -209,7 +209,7 @@ serve(async (req) => {
 
     let query = supabase
       .from("watchlist_stocks")
-      .select("symbol, name, yahoo_symbol")
+      .select("id, symbol, name, yahoo_symbol")
       .eq("is_active", true)
       .order("symbol", { ascending: true });
 
@@ -232,6 +232,16 @@ serve(async (req) => {
 
         if (result.valid) {
           valid += 1;
+          await supabase.from("watchlist_stocks").update({
+            pe_ratio: result.data?.peRatio ?? null,
+            market_cap: result.data?.marketCap ?? null,
+            eps: result.data?.eps ?? null,
+            revenue: result.data?.revenue ?? null,
+            dividend_yield: result.data?.dividendYield ?? null,
+            fundamentals_status: "valid",
+            fundamentals_checked_at: new Date().toISOString(),
+            fundamentals_source_symbol: result.resolved_symbol,
+          }).eq("symbol", stock.symbol);
           await supabase.from("invalid_stock_fundamentals").upsert({
             symbol: stock.symbol,
             yahoo_symbol: result.resolved_symbol,
@@ -262,6 +272,16 @@ serve(async (req) => {
             detected_at: new Date().toISOString(),
             last_checked_at: new Date().toISOString(),
           }, { onConflict: "symbol" });
+          await supabase.from("watchlist_stocks").update({
+            pe_ratio: result.data?.peRatio ?? null,
+            market_cap: result.data?.marketCap ?? null,
+            eps: result.data?.eps ?? null,
+            revenue: result.data?.revenue ?? null,
+            dividend_yield: result.data?.dividendYield ?? null,
+            fundamentals_status: "invalid",
+            fundamentals_checked_at: new Date().toISOString(),
+            fundamentals_source_symbol: result.resolved_symbol,
+          }).eq("symbol", stock.symbol);
         }
       }
     }
