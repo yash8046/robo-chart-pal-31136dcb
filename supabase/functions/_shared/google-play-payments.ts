@@ -322,6 +322,12 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   console.log("payment received", { source: input.source, userId: input.userId, productId: input.productId, productType: input.productType, purchaseToken: input.purchaseToken, orderId: input.orderId });
 
   const admin = createClient(supabaseUrl, serviceRoleKey);
+  const requestedQuantity = input.productType === "inapp" ? normalizeQuantity(input.quantity) : 1;
+  const expectedTopUpAmount = input.productType === "inapp" ? getTopUpPrice(input.productId) * requestedQuantity : null;
+  if (input.productType === "inapp" && typeof input.totalAmount === "number" && expectedTopUpAmount !== null && Math.abs(input.totalAmount - expectedTopUpAmount) > 0.01) {
+    console.warn("payment amount mismatch", { productId: input.productId, purchaseToken: input.purchaseToken, quantity: requestedQuantity, paidAmount: input.totalAmount, expectedAmount: expectedTopUpAmount });
+    return structuredPaymentResult({ success: false, error: "Payment amount mismatch. Please retry.", quantity: requestedQuantity, paidAmount: input.totalAmount, expectedAmount: expectedTopUpAmount });
+  }
   const processed = input.source === "client_verify" ? await getProcessedPurchase(admin, input.purchaseToken, input.userId) : null;
   if (processed) {
     console.log("Token flow:", { purchaseToken: input.purchaseToken, isNew: false, alreadyProcessed: true, result: processed });
@@ -342,7 +348,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     }
     const fallbackProductId = TOPUP_ALIAS_TO_CANONICAL[input.productId] ?? input.productId;
     const fallbackPlan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
-    const fallbackCredits = input.productType === "subs" ? fallbackPlan?.monthly : getTopUpCredits(fallbackProductId);
+    const fallbackCredits = input.productType === "subs" ? fallbackPlan?.monthly : getTopUpCredits(fallbackProductId) * requestedQuantity;
     if (!fallbackCredits) throw err;
     const { data, error } = await admin.rpc("process_google_play_payment", {
       _user_id: input.userId,
@@ -365,6 +371,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       _credit_reference_id: input.purchaseToken,
       _raw_response: { source: input.source, pendingVerification: true, googleApiError: err instanceof Error ? err.message : String(err) },
       _purchase_time: normalizePurchaseTime(input.purchaseTime),
+      _quantity: requestedQuantity,
     });
     console.log("DB RESULT:", data, error);
     console.log("WHY PURCHASE IS PENDING:", {
