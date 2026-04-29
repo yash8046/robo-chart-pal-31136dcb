@@ -76,6 +76,9 @@ export default function Positions() {
         ) : (
           <div className="space-y-2">
             {stockSipHoldings.map((holding) => (
+              (() => {
+                const pnlPerUnit = holding.total_qty > 0 ? holding.pnl / holding.total_qty : 0;
+                return (
               <div
                 key={holding.id}
                 role="button"
@@ -105,9 +108,9 @@ export default function Positions() {
                     <p className="font-mono text-[11px] text-foreground/70 font-medium">{formatINR(holding.avg_price)}</p>
                   </div>
                   <div>
-                    <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">P&L</p>
+                    <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">P&L / Unit</p>
                     <p className={`font-mono text-[11px] font-medium ${holding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                      {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)} · {holding.pnlPct >= 0 ? '+' : ''}{holding.pnlPct.toFixed(2)}%
+                      {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)} · {pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)} each
                     </p>
                   </div>
                 </div>
@@ -116,6 +119,8 @@ export default function Positions() {
                   <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setTradeSheet({ open: true, side: 'sell', symbol: holding.symbol, price: holding.currentPrice }); }} className="min-h-11 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>
                 </div>
               </div>
+                );
+              })()
             ))}
           </div>
         )
@@ -128,6 +133,7 @@ export default function Positions() {
           {positions.map(pos => {
             const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
             const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
+              const pnlPerUnit = pos.currentPrice - pos.entryPrice;
             return (
               <div
                 key={pos.id}
@@ -161,14 +167,18 @@ export default function Positions() {
                   </div>
                 </div>
                 {/* Bottom: Entry / Current */}
-                <div className="flex items-center gap-4 mt-2.5 pt-2.5 border-t border-border/15">
+                <div className="grid grid-cols-3 gap-3 mt-2.5 pt-2.5 border-t border-border/15">
+                  <div>
+                    <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Qty</p>
+                    <p className="font-mono text-[11px] text-foreground/70 font-medium">{pos.quantity}</p>
+                  </div>
                   <div>
                     <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Entry</p>
                     <p className="font-mono text-[11px] text-muted-foreground/60 font-medium">{formatINR(pos.entryPrice)}</p>
                   </div>
                   <div>
-                    <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Current</p>
-                    <p className="font-mono text-[11px] text-foreground/70 font-medium">{formatINR(pos.currentPrice)}</p>
+                    <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">P&L / Unit</p>
+                    <p className={`font-mono text-[11px] font-medium ${pnlPerUnit >= 0 ? 'text-gain' : 'text-loss'}`}>{pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)}</p>
                   </div>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2">
