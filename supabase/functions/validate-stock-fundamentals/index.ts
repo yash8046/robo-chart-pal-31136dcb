@@ -247,6 +247,7 @@ serve(async (req) => {
       .order("symbol", { ascending: true });
 
     if (symbols?.length) query = query.in("symbol", symbols);
+    else query = query.or("fundamentals_checked_at.is.null,fundamentals_status.neq.valid").limit(batchSize);
 
     const { data: stocks, error } = await query;
     if (error) return json({ error: error.message }, 500);
