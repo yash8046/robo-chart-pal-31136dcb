@@ -1,0 +1,276 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+type StockRow = {
+  symbol: string;
+  name: string;
+  yahoo_symbol: string;
+};
+
+type FundamentalResult = {
+  peRatio: number | null;
+  marketCap: number | null;
+  eps: number | null;
+  revenue: number | null;
+  dividendYield: number | null;
+};
+
+type InvalidStock = {
+  symbol: string;
+  missing: string[];
+  attempted_symbols: string[];
+  error?: string;
+};
+
+const REQUIRED_FIELDS: Array<{ key: keyof FundamentalResult; label: string }> = [
+  { key: "peRatio", label: "PE Ratio" },
+  { key: "marketCap", label: "Market Cap" },
+  { key: "eps", label: "EPS" },
+  { key: "revenue", label: "Revenue" },
+];
+
+const OPTIONAL_FIELDS: Array<{ key: keyof FundamentalResult; label: string }> = [
+  { key: "dividendYield", label: "Dividend Yield" },
+];
+
+const SYMBOL_ALIAS: Record<string, string> = {
+  ZOMATO: "ETERNAL.NS",
+  "ZOMATO.NS": "ETERNAL.NS",
+  TATAMOTORS: "TMPV.NS",
+  "TATAMOTORS.NS": "TMPV.NS",
+  "TATAMOTORS.BO": "TMPV.BO",
+  "M_M.NS": "M&M.NS",
+  M_M: "M&M.NS",
+  "M%26M.NS": "M&M.NS",
+  "M%26M": "M&M.NS",
+  "BRK.B": "BRK-B",
+  "BRK.A": "BRK-A",
+  SQ: "XYZ",
+  FB: "META",
+};
+
+function normalizeSymbolInput(value: string) {
+  let decoded = value.trim();
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch {}
+  return decoded
+    .replace(/^M_MFIN(?=\.|$)/i, "M&MFIN")
+    .replace(/^M_M(?=\.|$)/i, "M&M");
+}
+
+function uniq(values: string[]) {
+  return Array.from(new Set(values.filter(Boolean)));
+}
+
+function symbolCandidates(stock: StockRow) {
+  const rawSymbol = normalizeSymbolInput(stock.symbol);
+  const rawYahoo = normalizeSymbolInput(stock.yahoo_symbol || stock.symbol);
+  const base = rawSymbol.replace(/\.NS$|\.BO$/i, "");
+  const yahooBase = rawYahoo.replace(/\.NS$|\.BO$/i, "");
+  const mappedRaw = SYMBOL_ALIAS[rawSymbol.toUpperCase()] || SYMBOL_ALIAS[rawYahoo.toUpperCase()];
+
+  return uniq([
+    mappedRaw,
+    rawYahoo,
+    rawSymbol,
+    rawYahoo.includes(".") || rawYahoo.startsWith("^") ? rawYahoo : `${rawYahoo}.NS`,
+    rawSymbol.includes(".") || rawSymbol.startsWith("^") ? rawSymbol : `${rawSymbol}.NS`,
+    `${base}.NS`,
+    `${base}.BO`,
+    `NSE:${base}`,
+    `BSE:${base}`,
+    `${yahooBase}.NS`,
+    `${yahooBase}.BO`,
+    rawSymbol.replace(/-/g, "."),
+    rawSymbol.replace(/&/g, "_"),
+  ]).map((s) => SYMBOL_ALIAS[s.toUpperCase()] || s);
+}
+
+const getRaw = (obj: any): number | null => {
+  const value = obj?.raw ?? obj;
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+};
+
+async function fetchJson(url: string) {
+  const res = await fetch(url, {
+    headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentalsValidator/1.0" },
+  });
+  if (!res.ok) return null;
+  return res.json().catch(() => null);
+}
+
+async function fetchFundamentals(candidate: string): Promise<FundamentalResult | null> {
+  const encoded = encodeURIComponent(candidate);
+  const modules = "summaryDetail,defaultKeyStatistics,financialData";
+
+  for (const host of ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]) {
+    const data = await fetchJson(`https://${host}/v10/finance/quoteSummary/${encoded}?modules=${modules}`);
+    const result = data?.quoteSummary?.result?.[0];
+    if (!result) continue;
+
+    return {
+      peRatio: getRaw(result.summaryDetail?.trailingPE) ?? getRaw(result.defaultKeyStatistics?.trailingPE),
+      marketCap: getRaw(result.summaryDetail?.marketCap) ?? getRaw(result.price?.marketCap),
+      eps: getRaw(result.defaultKeyStatistics?.trailingEps) ?? getRaw(result.financialData?.epsTrailingTwelveMonths),
+      revenue: getRaw(result.financialData?.totalRevenue),
+      dividendYield: getRaw(result.summaryDetail?.dividendYield),
+    };
+  }
+
+  for (const host of ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]) {
+    const data = await fetchJson(`https://${host}/v7/finance/quote?symbols=${encoded}`);
+    const q = data?.quoteResponse?.result?.[0];
+    if (!q) continue;
+
+    return {
+      peRatio: typeof q.trailingPE === "number" ? q.trailingPE : null,
+      marketCap: typeof q.marketCap === "number" ? q.marketCap : null,
+      eps: typeof q.epsTrailingTwelveMonths === "number" ? q.epsTrailingTwelveMonths : null,
+      revenue: typeof q.revenue === "number" ? q.revenue : null,
+      dividendYield: typeof q.trailingAnnualDividendYield === "number" ? q.trailingAnnualDividendYield : null,
+    };
+  }
+
+  return null;
+}
+
+function missingFields(data: FundamentalResult | null, includeOptional: boolean) {
+  const requiredMissing = REQUIRED_FIELDS
+    .filter((field) => data?.[field.key] == null)
+    .map((field) => field.label);
+  const optionalMissing = includeOptional
+    ? OPTIONAL_FIELDS.filter((field) => data?.[field.key] == null).map((field) => field.label)
+    : [];
+  return [...requiredMissing, ...optionalMissing];
+}
+
+async function validateStock(stock: StockRow, retries: number, includeOptional: boolean) {
+  const candidates = symbolCandidates(stock);
+  let lastError = "No fundamentals data returned";
+
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    for (const candidate of candidates) {
+      try {
+        const fundamentals = await fetchFundamentals(candidate);
+        const missing = missingFields(fundamentals, includeOptional);
+        if (!missing.length) {
+          return { valid: true, missing, attempted_symbols: candidates, resolved_symbol: candidate, retry_count: attempt };
+        }
+        lastError = `Missing ${missing.join(", ")}`;
+      } catch (e) {
+        lastError = e instanceof Error ? e.message : "Unknown fetch error";
+      }
+    }
+  }
+
+  const finalData = await fetchFundamentals(candidates[0]).catch(() => null);
+  return {
+    valid: false,
+    missing: missingFields(finalData, includeOptional),
+    attempted_symbols: candidates,
+    resolved_symbol: candidates[0],
+    retry_count: retries,
+    error: lastError,
+  };
+}
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+
+    const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+    const batchSize = Math.min(Math.max(Number(body.batchSize ?? 50), 1), 50);
+    const retries = Math.min(Math.max(Number(body.retries ?? 2), 0), 3);
+    const includeOptional = Boolean(body.includeOptional ?? true);
+    const symbols = Array.isArray(body.symbols) ? body.symbols.map(String) : null;
+
+    let query = supabase
+      .from("watchlist_stocks")
+      .select("symbol, name, yahoo_symbol")
+      .eq("is_active", true)
+      .order("symbol", { ascending: true });
+
+    if (symbols?.length) query = query.in("symbol", symbols);
+
+    const { data: stocks, error } = await query;
+    if (error) return json({ error: error.message }, 500);
+
+    const rows = (stocks || []) as StockRow[];
+    const invalidStocks: InvalidStock[] = [];
+    let valid = 0;
+
+    for (let start = 0; start < rows.length; start += batchSize) {
+      const batch = rows.slice(start, start + batchSize);
+      const results = await Promise.all(batch.map((stock) => validateStock(stock, retries, includeOptional)));
+
+      for (let i = 0; i < batch.length; i += 1) {
+        const stock = batch[i];
+        const result = results[i];
+
+        if (result.valid) {
+          valid += 1;
+          await supabase.from("invalid_stock_fundamentals").upsert({
+            symbol: stock.symbol,
+            yahoo_symbol: result.resolved_symbol,
+            stock_name: stock.name,
+            missing_fields: [],
+            attempted_symbols: result.attempted_symbols,
+            retry_count: result.retry_count,
+            status: "valid",
+            last_error: null,
+            last_checked_at: new Date().toISOString(),
+          }, { onConflict: "symbol" });
+        } else {
+          invalidStocks.push({
+            symbol: stock.symbol,
+            missing: result.missing,
+            attempted_symbols: result.attempted_symbols,
+            error: result.error,
+          });
+          await supabase.from("invalid_stock_fundamentals").upsert({
+            symbol: stock.symbol,
+            yahoo_symbol: result.resolved_symbol,
+            stock_name: stock.name,
+            missing_fields: result.missing,
+            attempted_symbols: result.attempted_symbols,
+            retry_count: result.retry_count,
+            status: "invalid",
+            last_error: result.error,
+            detected_at: new Date().toISOString(),
+            last_checked_at: new Date().toISOString(),
+          }, { onConflict: "symbol" });
+        }
+      }
+    }
+
+    const output = {
+      total_checked: rows.length,
+      valid,
+      invalid: invalidStocks.length,
+      invalid_stocks: invalidStocks.map(({ symbol, missing }) => ({ symbol, missing })),
+    };
+
+    console.log("Stock fundamentals validation summary", output);
+    return json(output);
+  } catch (e) {
+    return json({ error: e instanceof Error ? e.message : "Unknown validation error" }, 500);
+  }
+});
