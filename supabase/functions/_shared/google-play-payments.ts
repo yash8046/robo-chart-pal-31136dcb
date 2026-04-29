@@ -438,7 +438,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     }
     const fallbackProductId = TOPUP_ALIAS_TO_CANONICAL[input.productId] ?? input.productId;
     const fallbackPlan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
-    const fallbackCredits = input.productType === "subs" ? fallbackPlan?.monthly : getTopUpCredits(fallbackProductId);
+    const fallbackCredits = input.productType === "subs" ? fallbackPlan?.monthly : getTopUpCredits(fallbackProductId) * requestedQuantity;
     if (!fallbackCredits) throw err;
     const { data, error } = await admin.rpc("process_google_play_payment", {
       _user_id: input.userId,
@@ -459,8 +459,9 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       _credit_bucket: input.productType === "subs" ? "monthly" : "topup",
       _credit_source: input.productType === "subs" ? "google_play_purchase_or_renewal" : "google_play_topup",
       _credit_reference_id: input.purchaseToken,
-      _raw_response: { source: input.source, pendingVerification: true, googleApiError: err instanceof Error ? err.message : String(err) },
+      _raw_response: { source: input.source, pendingVerification: true, googleApiError: err instanceof Error ? err.message : String(err), quantity: requestedQuantity, totalAmount: input.totalAmount ?? null },
       _purchase_time: normalizePurchaseTime(input.purchaseTime),
+      _quantity: requestedQuantity,
     });
     console.log("DB RESULT:", data, error);
     console.log("WHY PURCHASE IS PENDING:", {
@@ -481,7 +482,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   console.log("payment verification success", { purchaseToken: input.purchaseToken, productId: input.productId, verifiedProductId, orderId: input.orderId ?? verified?.orderId });
 
   const plan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
-  const credits = input.productType === "subs" ? plan!.monthly : getTopUpCredits(canonicalProductId);
+  const credits = input.productType === "subs" ? plan!.monthly : getTopUpCredits(canonicalProductId) * requestedQuantity;
   const referenceId = input.productType === "subs" ? `${input.productId}:${expiresAt ?? input.purchaseToken}` : input.purchaseToken;
 
   const { data, error } = await admin.rpc("process_google_play_payment", {
@@ -503,8 +504,9 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     _credit_bucket: input.productType === "subs" ? "monthly" : "topup",
     _credit_source: input.productType === "subs" ? "google_play_purchase_or_renewal" : "google_play_topup",
     _credit_reference_id: referenceId,
-    _raw_response: { ...verified, source: input.source },
+    _raw_response: { ...verified, source: input.source, quantity: requestedQuantity, totalAmount: input.totalAmount ?? null, expectedAmount: expectedTopUpAmount },
     _purchase_time: purchaseTime,
+    _quantity: requestedQuantity,
   });
   console.log("DB RESULT:", data, error);
 
