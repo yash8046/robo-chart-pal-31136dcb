@@ -194,11 +194,10 @@ function pickGradient(seed: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
-function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'tata' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | null {
+function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | null {
   const sym = cleanSymbol(symbol);
   if (sym === 'AXISBANK') return 'axis';
   if (sym === 'RELIANCE' || sym === 'RIL') return 'reliance';
-  if (/^(TCS|TATA|TITAN)/.test(sym)) return 'tata';
   if (sym === 'SBIN' || sym === 'SBI') return 'sbi';
   if (sym === 'BHARTIARTL' || sym === 'AIRTEL') return 'airtel';
   if (sym === 'BOSCHLTD' || sym === 'BOSCH') return 'bosch';
@@ -328,13 +327,7 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
     );
   }
 
-  return (
-    <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="#0B63CE" />
-      <path d="M15 18h34v8H36v24h-8V26H15v-8Z" fill="#fff" />
-      <path d="M17 14h30c-4.5 4-9.5 6-15 6s-10.5-2-15-6Z" fill="#A7D8FF" opacity=".95" />
-    </svg>
-  );
+  return null;
 }
 
 interface Props {
