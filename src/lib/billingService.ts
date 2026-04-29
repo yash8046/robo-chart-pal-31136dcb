@@ -338,6 +338,8 @@ export function queuePendingPurchase(purchase: PurchaseResult, productType: Prod
     orderId: purchase.orderId,
     purchaseTime: purchase.purchaseTime,
     state: purchase.state,
+    quantity: purchase.quantity,
+    totalAmount: purchase.totalAmount,
     productType,
     queuedAt: existingIndex >= 0 ? pending[existingIndex].queuedAt : Date.now(),
     lastAttemptAt: Date.now(),
@@ -367,6 +369,8 @@ export async function verifyGooglePlayPurchase(result: PurchaseResult, productTy
     console.log('STEP 2: Sending to backend', result.purchaseToken);
     console.log('VERIFY FRONTEND REQUEST:', {
       productId: result.productId,
+      quantity: result.quantity ?? 1,
+      totalAmount: result.totalAmount ?? null,
       purchaseToken: result.purchaseToken,
       orderId: result.orderId,
       purchaseTime: result.purchaseTime,
@@ -376,6 +380,8 @@ export async function verifyGooglePlayPurchase(result: PurchaseResult, productTy
     const { data, error } = await supabase.functions.invoke('verify-payment', {
       body: {
         productId: result.productId,
+        quantity: result.quantity ?? 1,
+        totalAmount: result.totalAmount ?? null,
         purchaseToken: result.purchaseToken,
         orderId: result.orderId,
         purchaseTime: result.purchaseTime,
