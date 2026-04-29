@@ -285,6 +285,13 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
   return null;
 }
 
+async function storePaymentAudit(admin: ReturnType<typeof createClient>, purchaseToken: string, quantity: number, paidAmount: number | null) {
+  await Promise.all([
+    admin.from("google_play_purchases").update({ quantity, paid_amount: paidAmount }).eq("purchase_token", purchaseToken),
+    admin.from("purchases").update({ quantity, paid_amount: paidAmount }).eq("purchase_token", purchaseToken),
+  ]);
+}
+
 async function resolveUserIdFromAuth(authHeader: string) {
   if (!authHeader.startsWith("Bearer ")) throw new Response(JSON.stringify({ error: "Unauthorized", success: false, credits_added: 0 }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
