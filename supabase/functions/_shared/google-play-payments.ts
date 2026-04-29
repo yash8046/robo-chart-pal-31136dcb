@@ -553,6 +553,8 @@ export async function handleVerifyPaymentRequest(req: Request) {
     const purchaseToken = body?.purchaseToken ?? body?.payment_id;
     const orderId = body?.orderId ?? body?.order_id ?? null;
     const purchaseTime = body?.purchaseTime ?? body?.purchase_time ?? null;
+    const quantity = body?.quantity ?? 1;
+    const totalAmount = body?.totalAmount ?? body?.total_amount ?? null;
     const productType = body?.productType;
 
     if (typeof productId !== "string" || typeof purchaseToken !== "string" || typeof userId !== "string" || !["subs", "inapp"].includes(productType)) {
@@ -567,7 +569,7 @@ export async function handleVerifyPaymentRequest(req: Request) {
       return jsonResponse(structuredPaymentResult({ success: false, error: "Invalid purchase payload" }), 400);
     }
 
-    const result = await verifyAndProcessGooglePlayPurchase({ userId, productId, purchaseToken, orderId, purchaseTime, productType, source: "client_verify" });
+    const result = await verifyAndProcessGooglePlayPurchase({ userId, productId, quantity, totalAmount, purchaseToken, orderId, purchaseTime, productType, source: "client_verify" });
     console.log("FINAL RESPONSE", result);
     return jsonResponse(result, result.success ? 200 : 400);
   } catch (err) {
