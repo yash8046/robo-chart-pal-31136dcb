@@ -270,7 +270,7 @@ async function logAttempt(supabase: any, stock: StockRow, domain: string | null,
   });
 }
 
-async function processStock(supabase: any, stock: StockRow, retries: number) {
+async function processStock(supabase: any, stock: StockRow, retries: number, standardizePng = false) {
   const sym = cleanSymbol(stock.symbol);
   const storagePath = `logos/${sym}.png`;
 
@@ -305,16 +305,18 @@ async function processStock(supabase: any, stock: StockRow, retries: number) {
     for (const c of candidates.filter(c => !seen.has(c.url) && seen.add(c.url))) {
       const valid = await validateLogoUrl(c.url);
       if (!valid.ok || !valid.blob) { lastReason = valid.reason || 'invalid logo'; continue; }
-      const png = await convertToPng(valid.blob);
-      if (!png) { lastReason = 'png conversion failed'; continue; }
+      const finalBlob = standardizePng ? await convertToPng(valid.blob) : valid.blob;
+      if (!finalBlob) { lastReason = 'png conversion failed'; continue; }
+      const finalExt = standardizePng ? 'png' : (valid.ext || 'png');
+      const finalPath = `logos/${sym}.${finalExt}`;
 
-      const { error: uploadError } = await supabase.storage.from(BUCKET).upload(storagePath, png, { upsert: true, contentType: 'image/png', cacheControl: '31536000' });
+      const { error: uploadError } = await supabase.storage.from(BUCKET).upload(finalPath, finalBlob, { upsert: true, contentType: valid.contentType || finalBlob.type || `image/${finalExt}`, cacheControl: '31536000' });
       if (uploadError) { lastReason = uploadError.message; continue; }
 
-      const { data: pub } = supabase.storage.from(BUCKET).getPublicUrl(storagePath);
+      const { data: pub } = supabase.storage.from(BUCKET).getPublicUrl(finalPath);
       await supabase.from('watchlist_stocks').update({
         company_domain: domain,
-        logo_path: storagePath,
+        logo_path: finalPath,
         logo_url: pub.publicUrl,
         logo_source: c.source,
         logo_source_url: c.url,
@@ -339,11 +341,12 @@ Deno.serve(async (req) => {
     const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
     const batchSize = Math.min(Math.max(Number(body.batchSize ?? 25), 1), MAX_BATCH);
     const retries = Math.min(Math.max(Number(body.retries ?? 2), 0), 3);
+    const standardizePng = body.standardizePng === true;
     const symbols = Array.isArray(body.symbols) ? body.symbols.map(String) : null;
 
     let query = supabase.from('watchlist_stocks').select('id, symbol, name, yahoo_symbol, company_domain, logo_path, logo_url, logo_status').eq('is_active', true).order('symbol', { ascending: true }).limit(batchSize);
     if (symbols?.length) query = query.in('symbol', symbols);
-    else query = query.or('logo_status.is.null,logo_status.neq.available');
+    else query = query.is('logo_path', null).or('logo_status.is.null,logo_status.eq.pending,logo_checked_at.is.null');
 
     const { data: stocks, error } = await query;
     if (error) return json({ error: error.message }, 500);
@@ -353,7 +356,7 @@ Deno.serve(async (req) => {
     const failed_symbols: Array<{ symbol: string; reason: string }> = [];
 
     for (const stock of (stocks || []) as StockRow[]) {
-      const result = await processStock(supabase, stock, retries);
+      const result = await processStock(supabase, stock, retries, standardizePng);
       if (result.status === 'added') logos_added += 1;
       else if (result.status === 'skipped_existing') skipped_existing += 1;
       else failed_symbols.push({ symbol: stock.symbol, reason: result.reason || 'no valid logo found' });
