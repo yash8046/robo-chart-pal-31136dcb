@@ -236,9 +236,9 @@ export async function purchaseSubscription(productId: string, offerToken?: strin
  */
 export async function purchaseInApp(productId: string, quantity = 1, totalAmount?: number): Promise<PurchaseResult | null> {
   if (!isNative()) return null;
+  const safeQuantity = Math.max(1, Math.min(100, Math.floor(Number(quantity) || 1)));
 
   try {
-    const safeQuantity = Math.max(1, Math.min(100, Math.floor(Number(quantity) || 1)));
     console.log('SECOND PURCHASE DEBUG: calling Google Play purchaseInApp', { productId, quantity: safeQuantity, totalAmount });
     const result = await PlayBilling.purchaseInApp({ productId, quantity: safeQuantity });
     console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp returned', result);
