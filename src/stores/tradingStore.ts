@@ -458,8 +458,10 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const results = await Promise.allSettled(pending.map(async (order) => {
       const fetchSymbol = order.yahooSymbol || order.symbol;
       const data = await fetchYahooFinanceData(fetchSymbol, 'SD_1D', false, undefined, true, !!order.yahooSymbol);
-      const currentPrice = Number(data.regularMarketPrice || 0);
+      const fresh = assertFreshStockQuote(data, order.yahooSymbol || data.symbol);
+      const currentPrice = Number(fresh.price || 0);
       if (currentPrice <= 0 || currentPrice > order.limitPrice) return false;
+      logTradePrice({ market: 'stock', symbol: order.symbol, side: 'buy', price: currentPrice, timestamp: fresh.timestamp, source: fresh.source });
 
       const { data: result, error } = await (supabase as any).rpc('execute_limit_buy_order', {
         _user_id: userId,
@@ -483,12 +485,16 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const state = get();
     const pos = state.positions.find(p => p.id === positionId);
     if (!pos) return false;
-    const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
+    const data = await fetchYahooFinanceData(pos.yahooSymbol || pos.symbol, 'SD_1D', false, undefined, true, !!pos.yahooSymbol);
+    const fresh = assertFreshStockQuote(data, pos.yahooSymbol || data.symbol);
+    const exitPrice = pos.yahooSymbol && !isIndianYahooSymbol(pos.yahooSymbol) ? fresh.price * latestUsdToInr : fresh.price;
+    logTradePrice({ market: 'stock', symbol: pos.symbol, side: 'sell', price: exitPrice, timestamp: fresh.timestamp, source: fresh.source });
+    const pnl = (exitPrice - pos.entryPrice) * pos.quantity;
     const trade: Trade = {
       id: crypto.randomUUID(),
       symbol: pos.symbol, side: 'sell',
-      price: pos.currentPrice, quantity: pos.quantity,
-      total: pos.currentPrice * pos.quantity,
+      price: exitPrice, quantity: pos.quantity,
+      total: exitPrice * pos.quantity,
       timestamp: Date.now(), pnl,
     };
     const newBalance = state.balance + trade.total;
@@ -499,7 +505,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     });
 
     const results = await Promise.all([
-      supabase.from('paper_trades').insert({ id: trade.id, symbol: pos.symbol, side: 'sell', price: pos.currentPrice, quantity: pos.quantity, total: trade.total, pnl, market: 'stock', currency: 'INR', user_id: userId }),
+      supabase.from('paper_trades').insert({ id: trade.id, symbol: pos.symbol, side: 'sell', price: exitPrice, quantity: pos.quantity, total: trade.total, pnl, market: 'stock', currency: 'INR', user_id: userId }),
       supabase.from('paper_positions').delete().eq('id', positionId),
       supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
     ]);
