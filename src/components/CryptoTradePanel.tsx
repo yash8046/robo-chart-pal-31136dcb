@@ -8,6 +8,7 @@ import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { showTradeAdBeforeExecution } from '@/lib/adService';
+import { haptics } from '@/lib/haptics';
 
 interface Props {
   forcedSide?: 'buy' | 'sell';
@@ -23,20 +24,33 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
   const [quantity, setQuantity] = useState('');
   const [side, setSide] = useState<'buy' | 'sell'>(forcedSide || 'buy');
   const [orderType, setOrderType] = useState<'market' | 'limit'>('market');
+  const [limitPrice, setLimitPrice] = useState('');
   useEffect(() => { if (forcedSide) setSide(forcedSide); }, [forcedSide]);
 
   const pairInfo = CRYPTO_PAIRS.find((p) => p.symbol === selectedPair);
   const currentPosition = positions.find((p) => p.pair === selectedPair);
   const heldQty = currentPosition?.quantity || 0;
   const livePriceINR = livePrice * usdToInr;
-  const total = livePriceINR * (parseFloat(quantity) || 0);
+  const limitPriceValue = Number(limitPrice);
+  const orderPriceINR = orderType === 'limit' ? limitPriceValue : livePriceINR;
+  const total = orderPriceINR * (parseFloat(quantity) || 0);
   const pairLabel = pairInfo?.label || selectedPair;
   const canTradeSide = (tradeSide: 'buy' | 'sell') => livePrice > 0 && parseFloat(quantity) > 0 &&
-    (tradeSide === 'sell' ? (heldQty > 0 && parseFloat(quantity) <= heldQty) : total <= balance);
+    (tradeSide === 'sell'
+      ? orderType === 'market' && heldQty > 0 && parseFloat(quantity) <= heldQty
+      : orderPriceINR > 0 && total <= balance);
   const canTrade = canTradeSide(side);
 
   const handleTrade = async (tradeSide = side) => {
     if (!canTradeSide(tradeSide)) {
+      if (orderType === 'limit' && tradeSide === 'sell') {
+        toast.error('Limit orders currently support LONG only');
+        return;
+      }
+      if (orderType === 'limit' && tradeSide === 'buy') {
+        toast.error(total > balance ? 'Insufficient available balance' : 'Enter a valid limit price');
+        return;
+      }
       if (tradeSide === 'sell') {
         toast.error(heldQty === 0 ? `No ${pairInfo?.baseAsset} to close` : `Max: ${heldQty} ${pairInfo?.baseAsset}`);
       }
@@ -47,7 +61,9 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
       const executed = await executeTrade(selectedPair, tradeSide, livePrice, parseFloat(quantity));
       if (!executed) return;
       setQuantity('');
-      toast.success(`${tradeSide === 'buy' ? 'Long' : 'Short'} simulated`);
+      setLimitPrice('');
+      haptics.heavy();
+      toast.success(`${tradeSide === 'buy' ? 'Buy' : 'Sell'} order executed`);
     } catch (err: any) {
       toast.error(err?.message || 'Trade failed. Please try again.');
       return;
