@@ -210,6 +210,7 @@ serve(async (req) => {
     const chartData = await fetchJson(chartUrl);
     const chartResult = chartData?.chart?.result?.[0];
     if (chartResult) {
+      const screener = await fetchScreenerFundamentals(resolvedSymbol).catch(() => null);
       const meta = chartResult.meta || {};
       const closes: number[] = (chartResult.indicators?.quote?.[0]?.close || []).filter(
         (v: any) => typeof v === "number" && isFinite(v),
@@ -225,10 +226,10 @@ serve(async (req) => {
       );
 
       const payload = {
-        marketCap: null,
-        peRatio: null,
-        eps: null,
-        revenue: null,
+        marketCap: screener?.marketCap ?? null,
+        peRatio: screener?.peRatio ?? null,
+        eps: screener?.eps ?? null,
+        revenue: screener?.revenue ?? null,
         high52w: meta.fiftyTwoWeekHigh ?? (highs.length ? Math.max(...highs) : null),
         low52w: meta.fiftyTwoWeekLow ?? (lows.length ? Math.min(...lows) : null),
         sector: null,
@@ -237,7 +238,7 @@ serve(async (req) => {
         avgVolume: volumes.length
           ? Math.round(volumes.reduce((a, b) => a + b, 0) / volumes.length)
           : null,
-        dividendYield: null,
+        dividendYield: screener?.dividendYield ?? null,
         beta: null,
         sourceSymbol: resolvedSymbol,
       };
