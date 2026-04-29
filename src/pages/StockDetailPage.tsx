@@ -975,7 +975,7 @@ export default function StockDetailPage() {
         <div className="grid grid-cols-[0.72fr_1fr_1fr] gap-2.5 p-3.5 max-w-md lg:max-w-2xl xl:max-w-3xl mx-auto">
           <button
             onClick={() => setSipOpen(true)}
-            className="h-[52px] lg:h-14 px-4 rounded-2xl text-sm lg:text-base font-bold flex items-center justify-center gap-1.5 bg-primary text-primary-foreground shadow-lg shadow-primary/20 active:scale-[0.97] transition-transform"
+            className="h-[52px] lg:h-14 px-4 rounded-2xl text-sm lg:text-base font-bold flex items-center justify-center gap-1.5 bg-gain text-primary-foreground shadow-lg shadow-gain/20 active:scale-[0.97] transition-transform"
           >
             <Repeat className="w-4 h-4" />
             SIP
