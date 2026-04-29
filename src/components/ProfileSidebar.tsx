@@ -12,6 +12,7 @@ import { useCryptoStore } from '@/stores/cryptoStore';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useCredits } from '@/hooks/useCredits';
+import { PLAN_LIMITS, useSubscription } from '@/hooks/useSubscription';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
 import AchievementIcon from '@/components/AchievementIcon';
@@ -30,6 +31,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { totals: sipTotals } = useSipHoldingsLive();
   const { data: sipTransactions = [] } = useSipTransactions();
   const { credits } = useCredits();
+  const { plan } = useSubscription();
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
 
@@ -56,6 +58,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
   const avatarPreset = getAvatarPreset(avatarPresetId);
   const isLight = resolvedTheme === 'light';
+  const planLabel = PLAN_LIMITS[plan]?.label || 'Free';
 
   const go = (to: string) => { onClose(); navigate(to); };
 
@@ -112,7 +115,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                 <p className="text-[10px] text-muted-foreground/50 truncate">{userEmail}</p>
                 <div className="flex items-center gap-1.5 mt-1">
                   <span className="px-1.5 py-0.5 rounded-full bg-primary/12 text-primary text-[8px] font-bold">
-                    Level {level}
+                    Level {level} · {planLabel}
                   </span>
                   <span className="text-[8px] text-muted-foreground/40">•</span>
                   <span className="text-[8px] text-muted-foreground/50 font-semibold">{tag}</span>
