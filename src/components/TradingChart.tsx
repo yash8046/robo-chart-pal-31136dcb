@@ -20,6 +20,7 @@ import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone, Pin } from 'luc
 import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 
 const TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W'];
 
@@ -137,6 +138,28 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   const [indicatorModalOpen, setIndicatorModalOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const currentPriceRef = useRef(0);
+
+  useEffect(() => {
+    if (!isStockMarketOpen(undefined, marketRegion)) return;
+    let cancelled = false;
+    const refreshLivePrice = async () => {
+      try {
+        const resp = await fetchYahooFinanceData(selectedSymbol, 'SD_1D', false, marketRegion, true);
+        if (cancelled || !resp.regularMarketPrice) return;
+        updatePrice(selectedSymbol, resp.regularMarketPrice, resp.previousClose || resp.regularMarketPrice);
+        currentPriceRef.current = resp.regularMarketPrice;
+        checkAlerts(selectedSymbol, resp.regularMarketPrice);
+      } catch (err) {
+        console.warn('[MarketData] live refresh failed', err);
+      }
+    };
+    refreshLivePrice();
+    const timer = window.setInterval(refreshLivePrice, 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [selectedSymbol, marketRegion, updatePrice, checkAlerts]);
 
   useEffect(() => {
     if (!chartRef.current) return;

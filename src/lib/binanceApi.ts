@@ -36,6 +36,14 @@ export async function fetchTicker(symbol: string) {
   return res.json();
 }
 
+export async function fetchLiveTicker(symbol: string): Promise<{ lastPrice: string; closeTime: number }> {
+  const res = await fetch(`${BINANCE_REST}/ticker/24hr?symbol=${symbol.toUpperCase()}&_=${Date.now()}`, {
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new Error(`Binance ticker error: ${res.status}`);
+  return res.json();
+}
+
 // Batch fetch all tickers in a single API call (much cheaper than individual calls)
 let tickerCache: { data: any[]; expiry: number } | null = null;
 const TICKER_CACHE_TTL = 30_000; // 30s cache

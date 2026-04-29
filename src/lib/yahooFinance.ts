@@ -14,6 +14,8 @@ export interface YahooResponse {
   currency: string;
   exchangeName: string;
   regularMarketPrice: number;
+  regularMarketTime?: number;
+  marketState?: string;
   previousClose: number;
   candles: YahooCandle[];
 }
@@ -46,6 +48,7 @@ const BACKTEST_INTERVAL_MAP: Record<string, { interval: string; range: string }>
 
 // In-memory cache for fast reloads
 const dataCache = new Map<string, { data: YahooResponse; ts: number }>();
+let cacheDateKey = new Date().toISOString().slice(0, 10);
 const CACHE_TTL: Record<string, number> = {
   '1m': 30_000,
   '5m': 60_000,
@@ -129,13 +132,19 @@ export async function fetchYahooFinanceData(
   skipCache: boolean = false,
   symbolIsYahoo: boolean = false
 ): Promise<YahooResponse> {
+  const todayKey = new Date().toISOString().slice(0, 10);
+  if (cacheDateKey !== todayKey) {
+    dataCache.clear();
+    cacheDateKey = todayKey;
+  }
+
   const normalizedSymbol = normalizeStockSymbolInput(symbol);
   const cacheKey = `${normalizedSymbol}-${timeframe}-${backtest}-${region || ''}-${symbolIsYahoo}`;
 
   if (!skipCache) {
     const cached = dataCache.get(cacheKey);
     const ttl = CACHE_TTL[timeframe] || 60_000;
-    if (cached && Date.now() - cached.ts < ttl) {
+    if (cached && new Date(cached.ts).toISOString().slice(0, 10) === todayKey && Date.now() - cached.ts < ttl) {
       return cached.data;
     }
   }

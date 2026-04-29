@@ -164,8 +164,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
       if (tradeCount >= 100) unlockAchievement('trades_100');
 
       setTimeout(() => { onClose(); }, 1800);
-    } catch {
-      toast.error('Order failed. Try again.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Order failed. Try again.');
       setProcessing(false);
     }
   };

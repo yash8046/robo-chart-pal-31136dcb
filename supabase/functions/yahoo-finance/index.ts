@@ -75,11 +75,13 @@ serve(async (req) => {
 
     const yahooSymbol = SYMBOL_ALIAS[rawYahooSymbol] || SYMBOL_ALIAS[normalizedInputSymbol] || SYMBOL_ALIAS[symbol] || rawYahooSymbol;
 
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=${interval || "1d"}&range=${range || "6mo"}&includePrePost=false`;
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=${interval || "1d"}&range=${range || "6mo"}&includePrePost=false&_=${Date.now()}`;
 
     const response = await fetch(url, {
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Cache-Control": "no-cache",
+        "Pragma": "no-cache",
       },
     });
 
@@ -126,6 +128,8 @@ serve(async (req) => {
       currency: meta.currency || "INR",
       exchangeName: meta.exchangeName,
       regularMarketPrice: meta.regularMarketPrice,
+      regularMarketTime: meta.regularMarketTime,
+      marketState: meta.marketState,
       previousClose: meta.previousClose || meta.chartPreviousClose,
       candles,
     };
