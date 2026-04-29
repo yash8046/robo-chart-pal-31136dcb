@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
     const admin = createClient(supabaseUrl, serviceRoleKey);
     const { data: existing } = await admin
       .from("google_play_purchases")
-      .select("user_id, order_id")
+      .select("user_id, order_id, quantity")
       .eq("purchase_token", purchaseToken)
       .maybeSingle();
 
@@ -55,6 +55,7 @@ Deno.serve(async (req) => {
     const result = await verifyAndProcessGooglePlayPurchase({
       userId,
       productId,
+      quantity: existing?.quantity ?? 1,
       purchaseToken,
       orderId: existing?.order_id ?? null,
       productType,

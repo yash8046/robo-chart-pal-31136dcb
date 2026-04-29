@@ -19,6 +19,12 @@ const TOPUP_CREDITS: Record<string, number> = {
   credits_150: 150,
 };
 
+const TOPUP_PRICES_INR: Record<string, number> = {
+  credits_25: 49,
+  credits_60: 99,
+  credits_150: 199,
+};
+
 const TOPUP_PRODUCT_ALIASES: Record<string, string[]> = {
   credits_25: ["credits_25", "algo_credits_25", "algo_49", "credits_49"],
   credits_60: ["credits_60", "algo_credits_60", "algo_99", "credits_99"],
@@ -131,6 +137,17 @@ function isTopUpProduct(productId: string) {
 function getTopUpCredits(productId: string) {
   const canonical = TOPUP_ALIAS_TO_CANONICAL[productId] ?? productId;
   return TOPUP_CREDITS[canonical];
+}
+
+function getTopUpPrice(productId: string) {
+  const canonical = TOPUP_ALIAS_TO_CANONICAL[productId] ?? productId;
+  return TOPUP_PRICES_INR[canonical];
+}
+
+function normalizeQuantity(value: unknown) {
+  const quantity = Number(value ?? 1);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) throw new Error("Invalid purchase quantity");
+  return quantity;
 }
 
 function normalizePurchaseTime(value: unknown) {
@@ -268,6 +285,13 @@ async function getProcessedPurchase(admin: ReturnType<typeof createClient>, purc
   return null;
 }
 
+async function storePaymentAudit(admin: ReturnType<typeof createClient>, purchaseToken: string, quantity: number, paidAmount: number | null) {
+  await Promise.all([
+    admin.from("google_play_purchases").update({ quantity, paid_amount: paidAmount }).eq("purchase_token", purchaseToken),
+    admin.from("purchases").update({ quantity, paid_amount: paidAmount }).eq("purchase_token", purchaseToken),
+  ]);
+}
+
 async function resolveUserIdFromAuth(authHeader: string) {
   if (!authHeader.startsWith("Bearer ")) throw new Response(JSON.stringify({ error: "Unauthorized", success: false, credits_added: 0 }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
@@ -279,6 +303,8 @@ async function resolveUserIdFromAuth(authHeader: string) {
 export async function verifyAndProcessGooglePlayPurchase(input: {
   userId: string;
   productId: string;
+  quantity?: number;
+  totalAmount?: number | null;
   purchaseToken: string;
   orderId?: string | null;
   purchaseTime?: string | number | null;
@@ -288,6 +314,8 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   const startedAt = Date.now();
   console.log("VERIFY REQUEST", {
     productId: input.productId,
+    quantity: input.quantity ?? 1,
+    totalAmount: input.totalAmount ?? null,
     purchaseToken: input.purchaseToken,
     userId: input.userId,
     productType: input.productType,
@@ -301,6 +329,12 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   console.log("payment received", { source: input.source, userId: input.userId, productId: input.productId, productType: input.productType, purchaseToken: input.purchaseToken, orderId: input.orderId });
 
   const admin = createClient(supabaseUrl, serviceRoleKey);
+  let requestedQuantity = input.productType === "inapp" ? normalizeQuantity(input.quantity) : 1;
+  const expectedTopUpAmount = input.productType === "inapp" ? getTopUpPrice(input.productId) * requestedQuantity : null;
+  if (input.productType === "inapp" && typeof input.totalAmount === "number" && expectedTopUpAmount !== null && Math.abs(input.totalAmount - expectedTopUpAmount) > 0.01) {
+    console.warn("payment amount mismatch", { productId: input.productId, purchaseToken: input.purchaseToken, quantity: requestedQuantity, paidAmount: input.totalAmount, expectedAmount: expectedTopUpAmount });
+    return structuredPaymentResult({ success: false, error: "Payment amount mismatch. Please retry.", quantity: requestedQuantity, paidAmount: input.totalAmount, expectedAmount: expectedTopUpAmount });
+  }
   const processed = input.source === "client_verify" ? await getProcessedPurchase(admin, input.purchaseToken, input.userId) : null;
   if (processed) {
     console.log("Token flow:", { purchaseToken: input.purchaseToken, isNew: false, alreadyProcessed: true, result: processed });
@@ -321,7 +355,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     }
     const fallbackProductId = TOPUP_ALIAS_TO_CANONICAL[input.productId] ?? input.productId;
     const fallbackPlan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
-    const fallbackCredits = input.productType === "subs" ? fallbackPlan?.monthly : getTopUpCredits(fallbackProductId);
+    const fallbackCredits = input.productType === "subs" ? fallbackPlan?.monthly : getTopUpCredits(fallbackProductId) * requestedQuantity;
     if (!fallbackCredits) throw err;
     const { data, error } = await admin.rpc("process_google_play_payment", {
       _user_id: input.userId,
@@ -344,7 +378,9 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       _credit_reference_id: input.purchaseToken,
       _raw_response: { source: input.source, pendingVerification: true, googleApiError: err instanceof Error ? err.message : String(err) },
       _purchase_time: normalizePurchaseTime(input.purchaseTime),
+      _quantity: requestedQuantity,
     });
+    await storePaymentAudit(admin, input.purchaseToken, requestedQuantity, input.totalAmount ?? null);
     console.log("DB RESULT:", data, error);
     console.log("WHY PURCHASE IS PENDING:", {
       purchaseToken: input.purchaseToken,
@@ -387,6 +423,14 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     verified = productVerification.verified;
     verifiedProductId = productVerification.verifiedProductId;
     canonicalProductId = productVerification.canonicalProductId;
+    if (verified?.quantity !== undefined && verified?.quantity !== null) {
+      const verifiedQuantity = normalizeQuantity(verified.quantity);
+      if (verifiedQuantity !== requestedQuantity) {
+        console.warn("payment quantity mismatch", { productId: input.productId, purchaseToken: input.purchaseToken, requestedQuantity, verifiedQuantity });
+        return structuredPaymentResult({ success: false, error: "Payment quantity mismatch. Please retry.", quantity: requestedQuantity, verifiedQuantity });
+      }
+      requestedQuantity = verifiedQuantity;
+    }
     purchaseTime = purchaseTime ?? (verified?.purchaseTimeMillis ? new Date(Number(verified.purchaseTimeMillis)).toISOString() : null);
     console.log("payment verification result", { purchaseToken: input.purchaseToken, productId: input.productId, verifiedProductId, purchaseState: verified?.purchaseState, consumptionState: verified?.consumptionState, orderId: verified?.orderId });
     const rawPurchaseState = verified?.purchaseState;
@@ -410,7 +454,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     }
     const fallbackProductId = TOPUP_ALIAS_TO_CANONICAL[input.productId] ?? input.productId;
     const fallbackPlan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
-    const fallbackCredits = input.productType === "subs" ? fallbackPlan?.monthly : getTopUpCredits(fallbackProductId);
+    const fallbackCredits = input.productType === "subs" ? fallbackPlan?.monthly : getTopUpCredits(fallbackProductId) * requestedQuantity;
     if (!fallbackCredits) throw err;
     const { data, error } = await admin.rpc("process_google_play_payment", {
       _user_id: input.userId,
@@ -431,9 +475,11 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       _credit_bucket: input.productType === "subs" ? "monthly" : "topup",
       _credit_source: input.productType === "subs" ? "google_play_purchase_or_renewal" : "google_play_topup",
       _credit_reference_id: input.purchaseToken,
-      _raw_response: { source: input.source, pendingVerification: true, googleApiError: err instanceof Error ? err.message : String(err) },
+      _raw_response: { source: input.source, pendingVerification: true, googleApiError: err instanceof Error ? err.message : String(err), quantity: requestedQuantity, totalAmount: input.totalAmount ?? null },
       _purchase_time: normalizePurchaseTime(input.purchaseTime),
+      _quantity: requestedQuantity,
     });
+    await storePaymentAudit(admin, input.purchaseToken, requestedQuantity, input.totalAmount ?? null);
     console.log("DB RESULT:", data, error);
     console.log("WHY PURCHASE IS PENDING:", {
       purchaseToken: input.purchaseToken,
@@ -453,7 +499,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   console.log("payment verification success", { purchaseToken: input.purchaseToken, productId: input.productId, verifiedProductId, orderId: input.orderId ?? verified?.orderId });
 
   const plan = input.productType === "subs" ? PRODUCT_TO_PLAN[input.productId] : null;
-  const credits = input.productType === "subs" ? plan!.monthly : getTopUpCredits(canonicalProductId);
+  const credits = input.productType === "subs" ? plan!.monthly : getTopUpCredits(canonicalProductId) * requestedQuantity;
   const referenceId = input.productType === "subs" ? `${input.productId}:${expiresAt ?? input.purchaseToken}` : input.purchaseToken;
 
   const { data, error } = await admin.rpc("process_google_play_payment", {
@@ -475,9 +521,11 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     _credit_bucket: input.productType === "subs" ? "monthly" : "topup",
     _credit_source: input.productType === "subs" ? "google_play_purchase_or_renewal" : "google_play_topup",
     _credit_reference_id: referenceId,
-    _raw_response: { ...verified, source: input.source },
+    _raw_response: { ...verified, source: input.source, quantity: requestedQuantity, totalAmount: input.totalAmount ?? null, expectedAmount: expectedTopUpAmount },
     _purchase_time: purchaseTime,
+    _quantity: requestedQuantity,
   });
+  await storePaymentAudit(admin, input.purchaseToken, requestedQuantity, input.totalAmount ?? null);
   console.log("DB RESULT:", data, error);
 
   if (error || data?.error) {
@@ -523,6 +571,8 @@ export async function handleVerifyPaymentRequest(req: Request) {
     const purchaseToken = body?.purchaseToken ?? body?.payment_id;
     const orderId = body?.orderId ?? body?.order_id ?? null;
     const purchaseTime = body?.purchaseTime ?? body?.purchase_time ?? null;
+    const quantity = body?.quantity ?? 1;
+    const totalAmount = body?.totalAmount ?? body?.total_amount ?? null;
     const productType = body?.productType;
 
     if (typeof productId !== "string" || typeof purchaseToken !== "string" || typeof userId !== "string" || !["subs", "inapp"].includes(productType)) {
@@ -537,7 +587,7 @@ export async function handleVerifyPaymentRequest(req: Request) {
       return jsonResponse(structuredPaymentResult({ success: false, error: "Invalid purchase payload" }), 400);
     }
 
-    const result = await verifyAndProcessGooglePlayPurchase({ userId, productId, purchaseToken, orderId, purchaseTime, productType, source: "client_verify" });
+    const result = await verifyAndProcessGooglePlayPurchase({ userId, productId, quantity, totalAmount, purchaseToken, orderId, purchaseTime, productType, source: "client_verify" });
     console.log("FINAL RESPONSE", result);
     return jsonResponse(result, result.success ? 200 : 400);
   } catch (err) {

@@ -21,6 +21,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
     private BillingClient billingClient;
     private PluginCall pendingPurchaseCall;
     private String pendingProductType;
+    private int pendingQuantity = 1;
 
     private void logBillingResult(String action, BillingResult result) {
         Log.d(TAG, action + " response=" + result.getResponseCode() + " message=" + result.getDebugMessage());
@@ -34,6 +35,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
         ret.put("state", purchase.getPurchaseState());
         ret.put("isAcknowledged", purchase.isAcknowledged());
         ret.put("purchaseTime", purchase.getPurchaseTime());
+        ret.put("quantity", Math.max(1, pendingQuantity));
         return ret;
     }
 
@@ -237,6 +239,8 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
     @PluginMethod
     public void purchaseInApp(PluginCall call) {
         String productId = call.getString("productId");
+        Integer requestedQuantity = call.getInt("quantity");
+        int quantity = Math.max(1, Math.min(100, requestedQuantity == null ? 1 : requestedQuantity));
         if (productId == null) {
             call.reject("productId is required");
             return;
@@ -253,6 +257,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                             if (owned.getPurchaseState() == Purchase.PurchaseState.PURCHASED && owned.getProducts().contains(productId)) {
                                 try {
                                     Log.d(TAG, "Returning owned consumable for recovery: " + productId);
+                                    pendingQuantity = quantity;
                                     call.resolve(purchaseToJson(owned));
                                 } catch (Exception e) {
                                     call.reject("Owned purchase parse error", e);
@@ -281,10 +286,12 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                         List<BillingFlowParams.ProductDetailsParams> params = new ArrayList<>();
                         params.add(BillingFlowParams.ProductDetailsParams.newBuilder()
                                 .setProductDetails(details)
+                                .setQuantity(quantity)
                                 .build());
 
                         pendingPurchaseCall = call;
                         pendingProductType = BillingClient.ProductType.INAPP;
+                        pendingQuantity = quantity;
 
                         BillingFlowParams flowParams = BillingFlowParams.newBuilder()
                                 .setProductDetailsParamsList(params)
@@ -370,5 +377,6 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
 
         pendingPurchaseCall = null;
         pendingProductType = null;
+        pendingQuantity = 1;
     }
 }

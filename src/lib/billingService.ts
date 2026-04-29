@@ -12,7 +12,7 @@ interface PlayBillingPlugin {
   getActiveSubscriptions(): Promise<{ subscriptions: string }>;
   getInAppPurchases(): Promise<{ purchases: string }>;
   purchaseSubscription(opts: { productId: string; offerToken?: string }): Promise<PurchaseResult>;
-  purchaseInApp(opts: { productId: string }): Promise<PurchaseResult>;
+  purchaseInApp(opts: { productId: string; quantity?: number; totalAmount?: number }): Promise<PurchaseResult>;
   consumePurchase(opts: { purchaseToken: string }): Promise<{ consumed: boolean }>;
 }
 
@@ -22,6 +22,8 @@ interface PurchaseResult {
   orderId: string;
   state?: number;
   purchaseTime?: string | number;
+  quantity?: number;
+  totalAmount?: number;
 }
 
 interface ActiveSubscription {
@@ -39,6 +41,7 @@ interface InAppPurchase {
   state?: number;
   isAcknowledged: boolean;
   purchaseTime?: string | number;
+  quantity?: number;
 }
 
 type ProductType = 'subs' | 'inapp';
@@ -231,14 +234,15 @@ export async function purchaseSubscription(productId: string, offerToken?: strin
 /**
  * Launch one-time purchase flow (credit packs).
  */
-export async function purchaseInApp(productId: string): Promise<PurchaseResult | null> {
+export async function purchaseInApp(productId: string, quantity = 1, totalAmount?: number): Promise<PurchaseResult | null> {
   if (!isNative()) return null;
+  const safeQuantity = Math.max(1, Math.min(100, Math.floor(Number(quantity) || 1)));
 
   try {
-    console.log('SECOND PURCHASE DEBUG: calling Google Play purchaseInApp', { productId });
-    const result = await PlayBilling.purchaseInApp({ productId });
+    console.log('SECOND PURCHASE DEBUG: calling Google Play purchaseInApp', { productId, quantity: safeQuantity, totalAmount });
+    const result = await PlayBilling.purchaseInApp({ productId, quantity: safeQuantity, totalAmount });
     console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp returned', result);
-    return result;
+    return { ...result, quantity: safeQuantity, totalAmount };
   } catch (err: any) {
     console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp error', { productId, error: err?.message || String(err) });
     if (/Purchase failed:\s*7|ITEM_ALREADY_OWNED|already owned/i.test(err?.message || '')) {
@@ -246,12 +250,12 @@ export async function purchaseInApp(productId: string): Promise<PurchaseResult |
       console.log('SECOND PURCHASE DEBUG: ITEM_ALREADY_OWNED owned purchases', owned);
       const pending = owned.find((purchase) => purchase.productId === productId);
       if (pending) {
-        const consumed = await consumePurchase(pending.purchaseToken);
-        console.log('SECOND PURCHASE DEBUG: consumed stale owned purchase before retry', { productId, purchaseToken: pending.purchaseToken, consumed });
+          const consumed = await consumePurchase(pending.purchaseToken);
+          console.log('SECOND PURCHASE DEBUG: consumed stale owned purchase before retry', { productId, purchaseToken: pending.purchaseToken, consumed });
         if (consumed) {
-          const retryResult = await PlayBilling.purchaseInApp({ productId });
-          console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp returned after stale-token consume', retryResult);
-          return retryResult;
+            const retryResult = await PlayBilling.purchaseInApp({ productId, quantity: safeQuantity, totalAmount });
+            console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp returned after stale-token consume', retryResult);
+            return { ...retryResult, quantity: safeQuantity, totalAmount };
         }
       }
       throw new Error('This credit pack is already owned but not consumed yet. Open Credits again to recover the pending purchase.');
@@ -334,6 +338,8 @@ export function queuePendingPurchase(purchase: PurchaseResult, productType: Prod
     orderId: purchase.orderId,
     purchaseTime: purchase.purchaseTime,
     state: purchase.state,
+    quantity: purchase.quantity,
+    totalAmount: purchase.totalAmount,
     productType,
     queuedAt: existingIndex >= 0 ? pending[existingIndex].queuedAt : Date.now(),
     lastAttemptAt: Date.now(),
@@ -363,6 +369,8 @@ export async function verifyGooglePlayPurchase(result: PurchaseResult, productTy
     console.log('STEP 2: Sending to backend', result.purchaseToken);
     console.log('VERIFY FRONTEND REQUEST:', {
       productId: result.productId,
+      quantity: result.quantity ?? 1,
+      totalAmount: result.totalAmount ?? null,
       purchaseToken: result.purchaseToken,
       orderId: result.orderId,
       purchaseTime: result.purchaseTime,
@@ -372,6 +380,8 @@ export async function verifyGooglePlayPurchase(result: PurchaseResult, productTy
     const { data, error } = await supabase.functions.invoke('verify-payment', {
       body: {
         productId: result.productId,
+        quantity: result.quantity ?? 1,
+        totalAmount: result.totalAmount ?? null,
         purchaseToken: result.purchaseToken,
         orderId: result.orderId,
         purchaseTime: result.purchaseTime,

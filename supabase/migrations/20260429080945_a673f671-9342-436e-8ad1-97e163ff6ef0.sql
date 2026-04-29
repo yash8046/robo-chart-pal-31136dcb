@@ -1,0 +1,7 @@
+REVOKE EXECUTE ON FUNCTION public.process_google_play_payment(uuid, text, text, text, text, text, text, boolean, boolean, timestamp with time zone, integer, text, integer, integer, text, text, text, text, jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.process_google_play_payment(uuid, text, text, text, text, text, text, boolean, boolean, timestamp with time zone, integer, text, integer, integer, text, text, text, text, jsonb, timestamp with time zone) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.process_google_play_payment(uuid, text, text, text, text, text, text, boolean, boolean, timestamp with time zone, integer, text, integer, integer, text, text, text, text, jsonb, timestamp with time zone, integer) FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.process_google_play_payment(uuid, text, text, text, text, text, text, boolean, boolean, timestamp with time zone, integer, text, integer, integer, text, text, text, text, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.process_google_play_payment(uuid, text, text, text, text, text, text, boolean, boolean, timestamp with time zone, integer, text, integer, integer, text, text, text, text, jsonb, timestamp with time zone) TO service_role;
+GRANT EXECUTE ON FUNCTION public.process_google_play_payment(uuid, text, text, text, text, text, text, boolean, boolean, timestamp with time zone, integer, text, integer, integer, text, text, text, text, jsonb, timestamp with time zone, integer) TO service_role;
