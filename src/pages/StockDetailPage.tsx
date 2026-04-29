@@ -878,6 +878,28 @@ export default function StockDetailPage() {
           )}
         </div>
 
+        {niftyConstituents.length > 0 && (
+          <div className="px-4 pb-5">
+            <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">NIFTY 50 Companies</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {niftyConstituents.map((stock) => (
+                <button
+                  key={stock.symbol}
+                  onClick={() => navigate(`/stock/${encodeURIComponent(stock.symbol)}`)}
+                  className="min-h-14 rounded-2xl bg-card/40 p-3 text-left flex items-center gap-3 active:scale-[0.98] transition-transform"
+                >
+                  <StockLogo symbol={stock.symbol} name={stock.name} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-foreground truncate">{stock.symbol}</p>
+                    <p className="text-[11px] text-muted-foreground/60 truncate">{stock.name}</p>
+                  </div>
+                  <ChevronDown className="w-4 h-4 text-muted-foreground/40 -rotate-90" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* SIP Holdings for this stock */}
         {(currentHolding || activeSipCount > 0) && (
           <div className="px-4 pb-5">
