@@ -10,6 +10,7 @@ type PendingGooglePlayPurchase = {
   product_type: "subs" | "inapp";
   purchase_token: string;
   order_id: string | null;
+  quantity?: number | null;
 };
 
 function getRetryLimit(body: unknown) {
@@ -28,7 +29,7 @@ Deno.serve(async (req) => {
 
   const { data: pending, error } = await admin
     .from("google_play_purchases")
-    .select("user_id,product_id,product_type,purchase_token,order_id")
+    .select("user_id,product_id,product_type,purchase_token,order_id,quantity")
     .in("purchase_state", ["pending_verification", "credited_pending_verification"])
     .order("updated_at", { ascending: true })
     .limit(limit);
@@ -56,6 +57,7 @@ Deno.serve(async (req) => {
       const result = await verifyAndProcessGooglePlayPurchase({
         userId: purchase.user_id,
         productId: purchase.product_id,
+        quantity: purchase.quantity ?? 1,
         purchaseToken: purchase.purchase_token,
         orderId: purchase.order_id,
         productType: purchase.product_type,
