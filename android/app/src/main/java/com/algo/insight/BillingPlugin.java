@@ -257,6 +257,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                             if (owned.getPurchaseState() == Purchase.PurchaseState.PURCHASED && owned.getProducts().contains(productId)) {
                                 try {
                                     Log.d(TAG, "Returning owned consumable for recovery: " + productId);
+                                    pendingQuantity = quantity;
                                     call.resolve(purchaseToJson(owned));
                                 } catch (Exception e) {
                                     call.reject("Owned purchase parse error", e);
