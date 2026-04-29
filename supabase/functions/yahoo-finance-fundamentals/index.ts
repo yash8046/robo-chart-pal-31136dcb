@@ -32,6 +32,40 @@ async function persistFundamentals(supabase: any, inputSymbol: string, sourceSym
     .or(`symbol.eq.${inputSymbol.replace(/\.NS$|\.BO$/i, "")},yahoo_symbol.eq.${sourceSymbol}`);
 }
 
+function parseNumber(value: string | null | undefined) {
+  if (!value) return null;
+  const cleaned = value.replace(/,/g, "").trim();
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function extractRatio(html: string, label: string) {
+  const re = new RegExp(`<span class="name">\\s*${label}\\s*</span>[\\s\\S]*?<span class="number">([^<]+)</span>`, "i");
+  return parseNumber(html.match(re)?.[1]);
+}
+
+async function fetchScreenerFundamentals(symbol: string) {
+  const base = symbol.replace(/\.NS$|\.BO$/i, "").replace(/&/g, "").replace(/[^A-Z0-9-]/gi, "").toUpperCase();
+  if (!base || /^[A-Z]{1,5}$/.test(base)) return null;
+  const res = await fetch(`https://www.screener.in/company/${encodeURIComponent(base)}/consolidated/`, {
+    headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentals/1.0" },
+  });
+  if (!res.ok) return null;
+  const html = await res.text();
+  const marketCapCr = extractRatio(html, "Market Cap");
+  const peRatio = extractRatio(html, "Stock P/E");
+  const currentPrice = extractRatio(html, "Current Price");
+  const dividendYieldPct = extractRatio(html, "Dividend Yield");
+  const revenueCr = parseNumber(html.match(/Revenue:\s*([\d,]+)\s*Cr/i)?.[1]);
+  return {
+    marketCap: marketCapCr != null ? marketCapCr * 1e7 : null,
+    peRatio,
+    eps: currentPrice != null && peRatio && peRatio > 0 ? currentPrice / peRatio : null,
+    revenue: revenueCr != null ? revenueCr * 1e7 : null,
+    dividendYield: dividendYieldPct != null ? dividendYieldPct / 100 : null,
+  };
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
