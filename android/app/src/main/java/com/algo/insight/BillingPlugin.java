@@ -239,7 +239,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
     @PluginMethod
     public void purchaseInApp(PluginCall call) {
         String productId = call.getString("productId");
-        Integer requestedQuantity = call.getInt("quantity", 1);
+        Integer requestedQuantity = call.getInt("quantity");
         int quantity = Math.max(1, Math.min(100, requestedQuantity == null ? 1 : requestedQuantity));
         if (productId == null) {
             call.reject("productId is required");
