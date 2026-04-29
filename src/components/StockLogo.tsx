@@ -148,7 +148,7 @@ function getInitials(symbol: string, name?: string): string {
 
 // Public URLs for a symbol — Storage may host any of svg/png/jpg/webp depending on source
 function storageUrlsFor(sym: string): string[] {
-  return [`logos/${sym}.png`, `${sym}.png`, `${sym}.svg`, `${sym}.jpg`, `${sym}.webp`].map(
+  return [`logos/${sym}.png`, `logos/${sym}.svg`, `logos/${sym}.jpg`, `logos/${sym}.webp`, `${sym}.png`, `${sym}.svg`, `${sym}.jpg`, `${sym}.webp`].map(
     path => supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
   );
 }
@@ -157,7 +157,7 @@ function legacyStorageUrlsFor(sym: string): string[] {
     ext => supabase.storage.from(BUCKET).getPublicUrl(`${sym}.${ext}`).data.publicUrl
   );
 }
-const STORAGE_STAGE_COUNT = 4;
+const STORAGE_STAGE_COUNT = 8;
 
 // Track in-flight on-demand server seeds (Firecrawl + Wikipedia)
 const serverSeedRequested = new Set<string>();
