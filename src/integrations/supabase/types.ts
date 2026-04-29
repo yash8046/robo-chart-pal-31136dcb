@@ -835,6 +835,81 @@ export type Database = {
           },
         ]
       }
+      stock_logo_domains: {
+        Row: {
+          company_name: string | null
+          created_at: string
+          domain: string
+          id: string
+          last_resolved_at: string
+          logo_source_url: string | null
+          source: string
+          symbol: string
+          updated_at: string
+        }
+        Insert: {
+          company_name?: string | null
+          created_at?: string
+          domain: string
+          id?: string
+          last_resolved_at?: string
+          logo_source_url?: string | null
+          source?: string
+          symbol: string
+          updated_at?: string
+        }
+        Update: {
+          company_name?: string | null
+          created_at?: string
+          domain?: string
+          id?: string
+          last_resolved_at?: string
+          logo_source_url?: string | null
+          source?: string
+          symbol?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      stock_logo_fetch_logs: {
+        Row: {
+          attempt_count: number
+          company_name: string | null
+          created_at: string
+          domain: string | null
+          failure_reason: string | null
+          id: string
+          metadata: Json
+          source_used: string
+          status: string
+          symbol: string
+        }
+        Insert: {
+          attempt_count?: number
+          company_name?: string | null
+          created_at?: string
+          domain?: string | null
+          failure_reason?: string | null
+          id?: string
+          metadata?: Json
+          source_used: string
+          status: string
+          symbol: string
+        }
+        Update: {
+          attempt_count?: number
+          company_name?: string | null
+          created_at?: string
+          domain?: string | null
+          failure_reason?: string | null
+          id?: string
+          metadata?: Json
+          source_used?: string
+          status?: string
+          symbol?: string
+        }
+        Relationships: []
+      }
       suppressed_emails: {
         Row: {
           created_at: string
@@ -1137,27 +1212,48 @@ export type Database = {
       }
       watchlist_stocks: {
         Row: {
+          company_domain: string | null
           created_at: string
           id: string
           is_active: boolean
+          logo_checked_at: string | null
+          logo_path: string | null
+          logo_source: string | null
+          logo_source_url: string | null
+          logo_status: string
+          logo_url: string | null
           name: string
           stock_type: string
           symbol: string
           yahoo_symbol: string
         }
         Insert: {
+          company_domain?: string | null
           created_at?: string
           id?: string
           is_active?: boolean
+          logo_checked_at?: string | null
+          logo_path?: string | null
+          logo_source?: string | null
+          logo_source_url?: string | null
+          logo_status?: string
+          logo_url?: string | null
           name: string
           stock_type?: string
           symbol: string
           yahoo_symbol: string
         }
         Update: {
+          company_domain?: string | null
           created_at?: string
           id?: string
           is_active?: boolean
+          logo_checked_at?: string | null
+          logo_path?: string | null
+          logo_source?: string | null
+          logo_source_url?: string | null
+          logo_status?: string
+          logo_url?: string | null
           name?: string
           stock_type?: string
           symbol?: string
