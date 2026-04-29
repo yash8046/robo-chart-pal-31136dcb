@@ -753,7 +753,7 @@ export default function StockDetailPage() {
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto pb-28">
+      <div className="flex-1 overflow-y-auto pb-28 lg:pb-32">
         {/* Price Hero */}
         <div className="px-5 pt-3 pb-4">
           <div className="flex items-baseline gap-3">
@@ -965,24 +965,24 @@ export default function StockDetailPage() {
 
       {/* Sticky Bottom Actions — z-30 so Drawer popups (z-50) overlay this */}
       <div className="fixed bottom-0 left-0 right-0 z-30 bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
-        <div className="flex gap-2.5 p-3.5 max-w-md mx-auto">
+        <div className="grid grid-cols-[0.72fr_1fr_1fr] gap-2.5 p-3.5 max-w-md lg:max-w-2xl xl:max-w-3xl mx-auto">
           <button
             onClick={() => setSipOpen(true)}
-            className="h-[52px] px-5 rounded-2xl text-sm font-bold flex items-center justify-center gap-1.5 bg-gradient-to-r from-primary to-blue-500 text-white shadow-lg shadow-primary/20 active:scale-[0.97] transition-transform"
+            className="h-[52px] lg:h-14 px-4 rounded-2xl text-sm lg:text-base font-bold flex items-center justify-center gap-1.5 bg-primary text-primary-foreground shadow-lg shadow-primary/20 active:scale-[0.97] transition-transform"
           >
             <Repeat className="w-4 h-4" />
             SIP
           </button>
           <button
             onClick={() => setTradeSheet({ open: true, side: 'sell' })}
-            className="flex-1 h-[52px] rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-loss to-rose-500 text-white shadow-lg shadow-loss/20 active:scale-[0.97] transition-transform"
+            className="h-[52px] lg:h-14 rounded-2xl text-sm lg:text-base font-bold flex items-center justify-center gap-2 bg-loss text-primary-foreground shadow-lg shadow-loss/20 active:scale-[0.97] transition-transform"
           >
             <TrendingDown className="w-4 h-4" />
             Sell
           </button>
           <button
             onClick={() => setTradeSheet({ open: true, side: 'buy' })}
-            className="flex-1 h-[52px] rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-gain to-emerald-500 text-white shadow-lg shadow-gain/20 active:scale-[0.97] transition-transform"
+            className="h-[52px] lg:h-14 rounded-2xl text-sm lg:text-base font-bold flex items-center justify-center gap-2 bg-gain text-primary-foreground shadow-lg shadow-gain/20 active:scale-[0.97] transition-transform"
           >
             <TrendingUp className="w-4 h-4" />
             Buy
@@ -1009,7 +1009,7 @@ export default function StockDetailPage() {
   );
 
   if (!isMobile) {
-    return <DesktopLayout hideSidebar>{mainContent}</DesktopLayout>;
+    return <DesktopLayout hideSidebar hideBackButton>{mainContent}</DesktopLayout>;
   }
 
   return mainContent;
