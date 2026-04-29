@@ -277,6 +277,7 @@ export type Database = {
           expires_at: string | null
           id: string
           order_id: string | null
+          paid_amount: number | null
           product_id: string
           product_type: string
           purchase_state: string
@@ -294,6 +295,7 @@ export type Database = {
           expires_at?: string | null
           id?: string
           order_id?: string | null
+          paid_amount?: number | null
           product_id: string
           product_type: string
           purchase_state?: string
@@ -311,6 +313,7 @@ export type Database = {
           expires_at?: string | null
           id?: string
           order_id?: string | null
+          paid_amount?: number | null
           product_id?: string
           product_type?: string
           purchase_state?: string
@@ -657,6 +660,7 @@ export type Database = {
           expiry_time: string | null
           id: string
           order_id: string | null
+          paid_amount: number | null
           product_id: string
           purchase_time: string
           purchase_token: string
@@ -673,6 +677,7 @@ export type Database = {
           expiry_time?: string | null
           id?: string
           order_id?: string | null
+          paid_amount?: number | null
           product_id: string
           purchase_time: string
           purchase_token: string
@@ -689,6 +694,7 @@ export type Database = {
           expiry_time?: string | null
           id?: string
           order_id?: string | null
+          paid_amount?: number | null
           product_id?: string
           purchase_time?: string
           purchase_token?: string
