@@ -19,6 +19,12 @@ const TOPUP_CREDITS: Record<string, number> = {
   credits_150: 150,
 };
 
+const TOPUP_PRICES_INR: Record<string, number> = {
+  credits_25: 49,
+  credits_60: 99,
+  credits_150: 199,
+};
+
 const TOPUP_PRODUCT_ALIASES: Record<string, string[]> = {
   credits_25: ["credits_25", "algo_credits_25", "algo_49", "credits_49"],
   credits_60: ["credits_60", "algo_credits_60", "algo_99", "credits_99"],
@@ -131,6 +137,17 @@ function isTopUpProduct(productId: string) {
 function getTopUpCredits(productId: string) {
   const canonical = TOPUP_ALIAS_TO_CANONICAL[productId] ?? productId;
   return TOPUP_CREDITS[canonical];
+}
+
+function getTopUpPrice(productId: string) {
+  const canonical = TOPUP_ALIAS_TO_CANONICAL[productId] ?? productId;
+  return TOPUP_PRICES_INR[canonical];
+}
+
+function normalizeQuantity(value: unknown) {
+  const quantity = Number(value ?? 1);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) throw new Error("Invalid purchase quantity");
+  return quantity;
 }
 
 function normalizePurchaseTime(value: unknown) {
