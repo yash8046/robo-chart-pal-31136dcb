@@ -341,6 +341,7 @@ Deno.serve(async (req) => {
     const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
     const batchSize = Math.min(Math.max(Number(body.batchSize ?? 25), 1), MAX_BATCH);
     const retries = Math.min(Math.max(Number(body.retries ?? 2), 0), 3);
+    const standardizePng = body.standardizePng === true;
     const symbols = Array.isArray(body.symbols) ? body.symbols.map(String) : null;
 
     let query = supabase.from('watchlist_stocks').select('id, symbol, name, yahoo_symbol, company_domain, logo_path, logo_url, logo_status').eq('is_active', true).order('symbol', { ascending: true }).limit(batchSize);
@@ -355,7 +356,7 @@ Deno.serve(async (req) => {
     const failed_symbols: Array<{ symbol: string; reason: string }> = [];
 
     for (const stock of (stocks || []) as StockRow[]) {
-      const result = await processStock(supabase, stock, retries);
+      const result = await processStock(supabase, stock, retries, standardizePng);
       if (result.status === 'added') logos_added += 1;
       else if (result.status === 'skipped_existing') skipped_existing += 1;
       else failed_symbols.push({ symbol: stock.symbol, reason: result.reason || 'no valid logo found' });
