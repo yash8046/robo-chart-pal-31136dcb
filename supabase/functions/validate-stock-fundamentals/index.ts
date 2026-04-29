@@ -99,6 +99,17 @@ const getRaw = (obj: any): number | null => {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 };
 
+function parseNumber(value: string | null | undefined) {
+  if (!value) return null;
+  const parsed = Number(value.replace(/,/g, "").trim());
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function extractRatio(html: string, label: string) {
+  const re = new RegExp(`<span class="name">\\s*${label}\\s*</span>[\\s\\S]*?<span class="number">([^<]+)</span>`, "i");
+  return parseNumber(html.match(re)?.[1]);
+}
+
 async function fetchJson(url: string) {
   const res = await fetch(url, {
     headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentalsValidator/1.0" },
@@ -137,6 +148,28 @@ async function fetchFundamentals(candidate: string): Promise<FundamentalResult |
       revenue: typeof q.revenue === "number" ? q.revenue : null,
       dividendYield: typeof q.trailingAnnualDividendYield === "number" ? q.trailingAnnualDividendYield : null,
     };
+  }
+
+  const base = candidate.replace(/\.NS$|\.BO$/i, "").replace(/&/g, "").replace(/[^A-Z0-9-]/gi, "").toUpperCase();
+  if (base && !/^[A-Z]{1,5}$/.test(base)) {
+    const htmlRes = await fetch(`https://www.screener.in/company/${encodeURIComponent(base)}/consolidated/`, {
+      headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentalsValidator/1.0" },
+    }).catch(() => null);
+    if (htmlRes?.ok) {
+      const html = await htmlRes.text();
+      const marketCapCr = extractRatio(html, "Market Cap");
+      const peRatio = extractRatio(html, "Stock P/E");
+      const currentPrice = extractRatio(html, "Current Price");
+      const dividendYieldPct = extractRatio(html, "Dividend Yield");
+      const revenueCr = parseNumber(html.match(/Revenue:\s*([\d,]+)\s*Cr/i)?.[1]);
+      return {
+        peRatio,
+        marketCap: marketCapCr != null ? marketCapCr * 1e7 : null,
+        eps: currentPrice != null && peRatio && peRatio > 0 ? currentPrice / peRatio : null,
+        revenue: revenueCr != null ? revenueCr * 1e7 : null,
+        dividendYield: dividendYieldPct != null ? dividendYieldPct / 100 : null,
+      };
+    }
   }
 
   return null;
