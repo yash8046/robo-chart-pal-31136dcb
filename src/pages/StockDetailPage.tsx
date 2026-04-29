@@ -476,7 +476,7 @@ export default function StockDetailPage() {
       const [stockRowRes, rate, niftyRowsRes] = await Promise.all([
         supabase
           .from('watchlist_stocks')
-          .select('symbol, name, yahoo_symbol, stock_type')
+          .select('symbol, name, yahoo_symbol, stock_type, pe_ratio, market_cap, eps, revenue, dividend_yield, fundamentals_status, fundamentals_checked_at, fundamentals_source_symbol')
           .in('symbol', candidateSymbols)
           .maybeSingle(),
         getUsdToInrRate(),
@@ -497,7 +497,7 @@ export default function StockDetailPage() {
         setNiftyConstituents([]);
       }
 
-      const stockRow = stockRowRes.data;
+      const stockRow = stockRowRes.data as any;
       const rawYahooSym = stockRow?.yahoo_symbol || (normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' ? normalizedSymbol : `${normalizedSymbol}.NS`));
       const yahooSym = legacyYahooAliases[rawYahooSym.toUpperCase()] || rawYahooSym;
       const displaySymbol = stockRow?.symbol || normalizedSymbol;
@@ -582,6 +582,11 @@ export default function StockDetailPage() {
         change, changePercent: changePct, currency: 'INR',
         exchange: chartData.exchangeName || (isIndian ? 'NSE' : 'NASDAQ'),
         candles,
+        marketCap: stockRow?.market_cap != null ? (isIndian ? Number(stockRow.market_cap) : Number(stockRow.market_cap) * rate) : undefined,
+        peRatio: stockRow?.pe_ratio != null ? Number(stockRow.pe_ratio) : undefined,
+        eps: stockRow?.eps != null ? (isIndian ? Number(stockRow.eps) : Number(stockRow.eps) * rate) : undefined,
+        revenue: stockRow?.revenue != null ? (isIndian ? Number(stockRow.revenue) : Number(stockRow.revenue) * rate) : undefined,
+        dividendYield: stockRow?.dividend_yield != null ? Number(stockRow.dividend_yield) : undefined,
         high52w: candleHigh ? (isIndian ? candleHigh : candleHigh * rate) : undefined,
         low52w: candleLow ? (isIndian ? candleLow : candleLow * rate) : undefined,
         volume: latestVolume,
