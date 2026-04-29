@@ -281,6 +281,7 @@ export type Database = {
           product_type: string
           purchase_state: string
           purchase_token: string
+          quantity: number
           raw_response: Json
           updated_at: string
           user_id: string
@@ -297,6 +298,7 @@ export type Database = {
           product_type: string
           purchase_state?: string
           purchase_token: string
+          quantity?: number
           raw_response?: Json
           updated_at?: string
           user_id: string
@@ -313,6 +315,7 @@ export type Database = {
           product_type?: string
           purchase_state?: string
           purchase_token?: string
+          quantity?: number
           raw_response?: Json
           updated_at?: string
           user_id?: string
@@ -657,6 +660,7 @@ export type Database = {
           product_id: string
           purchase_time: string
           purchase_token: string
+          quantity: number
           raw_response: Json
           status: string
           type: string
@@ -672,6 +676,7 @@ export type Database = {
           product_id: string
           purchase_time: string
           purchase_token: string
+          quantity?: number
           raw_response?: Json
           status?: string
           type: string
@@ -687,6 +692,7 @@ export type Database = {
           product_id?: string
           purchase_time?: string
           purchase_token?: string
+          quantity?: number
           raw_response?: Json
           status?: string
           type?: string
@@ -1416,6 +1422,32 @@ export type Database = {
               _purchase_state: string
               _purchase_time?: string
               _purchase_token: string
+              _raw_response?: Json
+              _user_id: string
+              _verified_product_id: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _acknowledged: boolean
+              _consumed: boolean
+              _credit_bucket?: string
+              _credit_reference_id?: string
+              _credit_source?: string
+              _credit_type?: string
+              _credits: number
+              _daily_credits?: number
+              _expires_at: string
+              _monthly_credits?: number
+              _order_id: string
+              _plan?: string
+              _product_id: string
+              _product_type: string
+              _purchase_state: string
+              _purchase_time?: string
+              _purchase_token: string
+              _quantity?: number
               _raw_response?: Json
               _user_id: string
               _verified_product_id: string
