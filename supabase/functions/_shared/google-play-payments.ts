@@ -296,6 +296,8 @@ async function resolveUserIdFromAuth(authHeader: string) {
 export async function verifyAndProcessGooglePlayPurchase(input: {
   userId: string;
   productId: string;
+  quantity?: number;
+  totalAmount?: number | null;
   purchaseToken: string;
   orderId?: string | null;
   purchaseTime?: string | number | null;
@@ -305,6 +307,8 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   const startedAt = Date.now();
   console.log("VERIFY REQUEST", {
     productId: input.productId,
+    quantity: input.quantity ?? 1,
+    totalAmount: input.totalAmount ?? null,
     purchaseToken: input.purchaseToken,
     userId: input.userId,
     productType: input.productType,
