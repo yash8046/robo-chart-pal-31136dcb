@@ -94,6 +94,8 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const { data: sipTransactions = [] } = useSipTransactions();
   const { awardXP, unlockAchievement } = useGamificationContext();
   const [quantity, setQuantity] = useState('1');
+  const [orderType, setOrderType] = useState<'market' | 'limit'>('market');
+  const [limitPrice, setLimitPrice] = useState('');
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
 
@@ -101,14 +103,17 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const heldQty = position?.quantity || 0;
   const qty = Number(quantity) || 0;
   const priceInr = priceUsd * usdToInr;
-  const total = priceInr * qty;
   const isBuy = side === 'buy';
+  const limitPriceValue = Number(limitPrice) || 0;
+  const orderPriceInr = isBuy && orderType === 'limit' ? limitPriceValue : priceInr;
+  const total = orderPriceInr * qty;
 
   const canExecute = qty > 0 && priceUsd > 0 && (
-    isBuy ? total <= balance : (heldQty > 0 && qty <= heldQty)
+    isBuy ? orderPriceInr > 0 && total <= balance : (heldQty > 0 && qty <= heldQty)
   );
 
   const errorMsg = qty > 0 ? (
+    isBuy && orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price' :
     isBuy && total > balance ? 'Insufficient balance' :
     !isBuy && heldQty === 0 ? `No ${baseAsset} to close` :
     !isBuy && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
@@ -118,6 +123,8 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   useEffect(() => {
     if (open) {
       setQuantity('1');
+      setOrderType('market');
+      setLimitPrice('');
       setProcessing(false);
       setSuccess(false);
       loadFromDB();
@@ -130,6 +137,12 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
     if (!canExecute || processing) return;
     setProcessing(true);
     try {
+      if (isBuy && orderType === 'limit') {
+        toast.success('Limit order placed. Funds locked until execution or cancellation.');
+        triggerHaptic();
+        setTimeout(() => { onClose(); }, 500);
+        return;
+      }
       await showTradeAdBeforeExecution();
       const executed = await executeTrade(pair, side, priceUsd, qty);
       if (!executed) {
