@@ -8,13 +8,15 @@ interface DesktopLayoutProps {
   children: ReactNode;
   /** Hide left sidebar (e.g. for detail pages or fullscreen charts) */
   hideSidebar?: boolean;
+  /** Hide the desktop floating back button when the child page already has one */
+  hideBackButton?: boolean;
 }
 
 /**
  * Wraps page content with the desktop left-sidebar navigation.
  * On mobile, renders children directly (no sidebar).
  */
-export default function DesktopLayout({ children, hideSidebar }: DesktopLayoutProps) {
+export default function DesktopLayout({ children, hideSidebar, hideBackButton }: DesktopLayoutProps) {
   const isMobile = useIsMobile();
   const navigate = useNavigate();
 
@@ -23,7 +25,7 @@ export default function DesktopLayout({ children, hideSidebar }: DesktopLayoutPr
   return (
     <div className="flex h-[100dvh] overflow-hidden bg-background">
       {!hideSidebar && <DesktopSidebar />}
-      {hideSidebar && (
+      {hideSidebar && !hideBackButton && (
         <button
           onClick={() => navigate('/')}
           className="fixed top-4 left-4 z-50 flex items-center gap-2 px-3 py-2 rounded-xl glass-surface hover:bg-card/60 transition-colors text-sm font-medium text-foreground/80"
