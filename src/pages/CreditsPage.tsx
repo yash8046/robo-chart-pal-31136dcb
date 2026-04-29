@@ -570,9 +570,16 @@ export default function CreditsPage() {
             )}
 
             <GlassSection className="p-3.5">
-              <div className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground">
-                <ShoppingCart className="h-4 w-4 text-primary" />
-                Credit Packs
+              <div className="mb-3 flex items-center justify-between gap-3 text-sm font-bold text-foreground">
+                <div className="flex items-center gap-2">
+                  <ShoppingCart className="h-4 w-4 text-primary" />
+                  Credit Packs
+                </div>
+                <div className="flex items-center overflow-hidden rounded-2xl border" style={{ background: 'hsl(var(--background) / 0.42)', borderColor: 'hsl(var(--border) / 0.55)' }}>
+                  <button onClick={() => setQuantity((q) => Math.max(1, q - 1))} className="grid h-9 w-9 place-items-center text-muted-foreground active:scale-95">−</button>
+                  <span className="min-w-9 text-center font-mono text-xs font-black text-foreground">x{quantity}</span>
+                  <button onClick={() => setQuantity((q) => Math.min(10, q + 1))} className="grid h-9 w-9 place-items-center text-primary active:scale-95">+</button>
+                </div>
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {CREDIT_PACKS.map((pack) => (
@@ -588,10 +595,10 @@ export default function CreditsPage() {
                   >
                     {pack.best && <span className="mb-1 block text-[7px] font-black uppercase text-primary">Best</span>}
                     <span className="block font-mono text-xl font-black text-foreground">
-                      {billingLoading === pack.productId ? <Loader2 className="mx-auto h-5 w-5 animate-spin" /> : pack.credits}
+                      {billingLoading === pack.productId ? <Loader2 className="mx-auto h-5 w-5 animate-spin" /> : pack.credits * quantity}
                     </span>
                     <span className="block text-[8px] text-muted-foreground">credits</span>
-                    <span className="mt-1 block text-xs font-extrabold text-primary">{pack.price}</span>
+                    <span className="mt-1 block text-xs font-extrabold text-primary">₹{(Number(pack.price.replace(/[^0-9.]/g, '')) || 0) * quantity}</span>
                   </button>
                 ))}
               </div>
