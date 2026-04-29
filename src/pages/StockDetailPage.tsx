@@ -1022,13 +1022,14 @@ export default function StockDetailPage() {
   return mainContent;
 }
 function FundCard({ icon: Icon, label, value }: { icon: any; label: string; value: string }) {
+  const unavailable = value === 'Data temporarily unavailable';
   return (
     <div className="rounded-2xl bg-card/40 p-3.5 space-y-1.5">
       <div className="flex items-center gap-1.5">
         <Icon className="w-3 h-3 text-muted-foreground/40" />
         <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">{label}</p>
       </div>
-      <p className="font-mono text-sm font-bold text-foreground">{value}</p>
+      <p className={`${unavailable ? 'font-sans text-[10px] leading-snug text-muted-foreground/50' : 'font-mono text-sm font-bold text-foreground'}`}>{value}</p>
     </div>
   );
 }
