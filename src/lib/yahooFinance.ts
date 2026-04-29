@@ -14,6 +14,8 @@ export interface YahooResponse {
   currency: string;
   exchangeName: string;
   regularMarketPrice: number;
+  regularMarketTime?: number;
+  marketState?: string;
   previousClose: number;
   candles: YahooCandle[];
 }
