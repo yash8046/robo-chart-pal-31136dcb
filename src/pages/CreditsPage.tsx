@@ -148,7 +148,6 @@ export default function CreditsPage() {
   const [claiming, setClaiming] = useState(false);
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
-  const [quantity, setQuantity] = useState(1);
   const [forceUpdate, setForceUpdate] = useState(false);
   const [purchaseCelebration, setPurchaseCelebration] = useState<{ title: string; subtitle: string; creditsAdded?: number } | null>(null);
 
@@ -267,19 +266,18 @@ export default function CreditsPage() {
 
   const handleTopUp = async (pack: (typeof CREDIT_PACKS)[number]) => {
     if (billingLoading) return;
-    const safeQuantity = Math.max(1, Math.min(10, Math.floor(quantity || 1)));
     const unitPrice = Number(pack.price.replace(/[^0-9.]/g, '')) || 0;
-    const totalAmount = unitPrice * safeQuantity;
+    const totalAmount = unitPrice;
     setBillingLoading(pack.productId);
     try {
-      console.log('BUY TAP DEBUG:', { productId: pack.productId, quantity: safeQuantity, totalAmount, credits: pack.credits, price: pack.price });
+      console.log('BUY TAP DEBUG:', { productId: pack.productId, quantity: 1, totalAmount, credits: pack.credits, price: pack.price });
       console.log('SECOND PURCHASE DEBUG: token source decision', {
         productId: pack.productId,
         willReuseOldOwnedPurchase: false,
         oldPurchaseToken: null,
         oldOrderId: null,
       });
-      const result = await purchaseInApp(pack.productId, safeQuantity, totalAmount);
+      const result = await purchaseInApp(pack.productId, 1, totalAmount);
       console.log('STEP 1: Purchase result', result);
       console.log('Token flow:', {
         purchaseToken: result?.purchaseToken ?? null,
@@ -307,7 +305,7 @@ export default function CreditsPage() {
         pending: Boolean(verified.pending || verified.pendingVerification),
       });
       const creditedAmount = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
-      const displayedCreditAmount = creditedAmount > 0 ? creditedAmount : pack.credits * safeQuantity;
+      const displayedCreditAmount = creditedAmount > 0 ? creditedAmount : pack.credits;
       const hasSuccessfulCredit = verified.success && (creditedAmount > 0 || verified.fallbackCredited || verified.alreadyProcessed || verified.duplicate);
 
       if (hasSuccessfulCredit && creditedAmount > 0) {
