@@ -41,6 +41,7 @@ export default function CryptoPositions() {
             {positions.map((pos) => {
               const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
               const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
+              const pnlPerUnit = pos.currentPrice - pos.entryPrice;
               const pair = CRYPTO_PAIRS.find((p) => p.symbol === pos.pair);
               return (
                 <div
@@ -71,14 +72,18 @@ export default function CryptoPositions() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-4 mt-2.5 pt-2.5 border-t border-border/15">
+                  <div className="grid grid-cols-3 gap-3 mt-2.5 pt-2.5 border-t border-border/15">
+                    <div>
+                      <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Qty</p>
+                      <p className="font-mono text-[11px] text-foreground/70 font-medium">{pos.quantity}</p>
+                    </div>
                     <div>
                       <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Entry</p>
                       <p className="font-mono text-[11px] text-muted-foreground/60 font-medium">{formatINR(pos.entryPrice)}</p>
                     </div>
                     <div>
-                      <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Current</p>
-                      <p className="font-mono text-[11px] text-foreground/70 font-medium">{formatINR(pos.currentPrice)}</p>
+                      <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">P&L / Unit</p>
+                      <p className={`font-mono text-[11px] font-medium ${pnlPerUnit >= 0 ? 'text-gain' : 'text-loss'}`}>{pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)}</p>
                     </div>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2">
