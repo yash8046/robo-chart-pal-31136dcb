@@ -29,13 +29,23 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
 
     private JSObject purchaseToJson(Purchase purchase) throws Exception {
         JSObject ret = new JSObject();
+        int quantity = Math.max(1, pendingQuantity);
+        AccountIdentifiers identifiers = purchase.getAccountIdentifiers();
+        if (identifiers != null) {
+            String accountId = identifiers.getObfuscatedAccountId();
+            if (accountId != null && accountId.startsWith("qty_")) {
+                try {
+                    quantity = Math.max(1, Math.min(100, Integer.parseInt(accountId.replace("qty_", ""))));
+                } catch (NumberFormatException ignored) {}
+            }
+        }
         ret.put("productId", purchase.getProducts().isEmpty() ? "" : purchase.getProducts().get(0));
         ret.put("purchaseToken", purchase.getPurchaseToken());
         ret.put("orderId", purchase.getOrderId());
         ret.put("state", purchase.getPurchaseState());
         ret.put("isAcknowledged", purchase.isAcknowledged());
         ret.put("purchaseTime", purchase.getPurchaseTime());
-        ret.put("quantity", Math.max(1, pendingQuantity));
+        ret.put("quantity", quantity);
         return ret;
     }
 
@@ -286,7 +296,6 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                         List<BillingFlowParams.ProductDetailsParams> params = new ArrayList<>();
                         params.add(BillingFlowParams.ProductDetailsParams.newBuilder()
                                 .setProductDetails(details)
-                                .setQuantity(quantity)
                                 .build());
 
                         pendingPurchaseCall = call;
@@ -295,6 +304,7 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
 
                         BillingFlowParams flowParams = BillingFlowParams.newBuilder()
                                 .setProductDetailsParamsList(params)
+                                .setObfuscatedAccountId("qty_" + quantity)
                                 .build();
 
                         BillingResult flowResult = billingClient.launchBillingFlow(getActivity(), flowParams);
