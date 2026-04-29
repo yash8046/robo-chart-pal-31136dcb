@@ -322,7 +322,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   console.log("payment received", { source: input.source, userId: input.userId, productId: input.productId, productType: input.productType, purchaseToken: input.purchaseToken, orderId: input.orderId });
 
   const admin = createClient(supabaseUrl, serviceRoleKey);
-  const requestedQuantity = input.productType === "inapp" ? normalizeQuantity(input.quantity) : 1;
+  let requestedQuantity = input.productType === "inapp" ? normalizeQuantity(input.quantity) : 1;
   const expectedTopUpAmount = input.productType === "inapp" ? getTopUpPrice(input.productId) * requestedQuantity : null;
   if (input.productType === "inapp" && typeof input.totalAmount === "number" && expectedTopUpAmount !== null && Math.abs(input.totalAmount - expectedTopUpAmount) > 0.01) {
     console.warn("payment amount mismatch", { productId: input.productId, purchaseToken: input.purchaseToken, quantity: requestedQuantity, paidAmount: input.totalAmount, expectedAmount: expectedTopUpAmount });
@@ -415,6 +415,14 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
     verified = productVerification.verified;
     verifiedProductId = productVerification.verifiedProductId;
     canonicalProductId = productVerification.canonicalProductId;
+    if (verified?.quantity !== undefined && verified?.quantity !== null) {
+      const verifiedQuantity = normalizeQuantity(verified.quantity);
+      if (verifiedQuantity !== requestedQuantity) {
+        console.warn("payment quantity mismatch", { productId: input.productId, purchaseToken: input.purchaseToken, requestedQuantity, verifiedQuantity });
+        return structuredPaymentResult({ success: false, error: "Payment quantity mismatch. Please retry.", quantity: requestedQuantity, verifiedQuantity });
+      }
+      requestedQuantity = verifiedQuantity;
+    }
     purchaseTime = purchaseTime ?? (verified?.purchaseTimeMillis ? new Date(Number(verified.purchaseTimeMillis)).toISOString() : null);
     console.log("payment verification result", { purchaseToken: input.purchaseToken, productId: input.productId, verifiedProductId, purchaseState: verified?.purchaseState, consumptionState: verified?.consumptionState, orderId: verified?.orderId });
     const rawPurchaseState = verified?.purchaseState;
