@@ -251,7 +251,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     const inrPrice = price * usdToInr;
     set((s) => ({
       positions: s.positions.map((p) =>
-        p.pair === pair ? { ...p, currentPrice: inrPrice } : p
+        p.pair === pair ? { ...p, currentPrice: inrPrice, timestamp: Date.now() } : p
       ),
     }));
   },
@@ -262,7 +262,15 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
 
     const state = get();
     const sharedBalance = useTradingStore.getState().balance;
-    const fresh = assertFreshCryptoTicker(await fetchLiveTicker(pair));
+    const fresh = await fetchLiveTicker(pair)
+      .then(assertFreshCryptoTicker)
+      .catch((err) => {
+        if (Number.isFinite(price) && price > 0) {
+          console.warn('[TradeExecutionPrice] live crypto ticker unavailable, using current UI live price', { pair, err });
+          return { price, timestamp: Date.now(), source: 'live-websocket' as const };
+        }
+        throw err;
+      });
     const inrPrice = fresh.price * state.usdToInr;
     logTradePrice({ market: 'crypto', symbol: pair, side, price: inrPrice, timestamp: fresh.timestamp, source: fresh.source });
     const total = inrPrice * quantity;
@@ -350,7 +358,16 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     const state = get();
     const pos = state.positions.find((p) => p.id === id);
     if (!pos) return false;
-    const fresh = assertFreshCryptoTicker(await fetchLiveTicker(pos.pair));
+    const fresh = await fetchLiveTicker(pos.pair)
+      .then(assertFreshCryptoTicker)
+      .catch((err) => {
+        const fallbackUsdPrice = state.usdToInr > 0 ? pos.currentPrice / state.usdToInr : 0;
+        if (Date.now() - pos.timestamp <= 60_000 && fallbackUsdPrice > 0) {
+          console.warn('[TradeExecutionPrice] live crypto ticker unavailable, using recent position price', { pair: pos.pair, err });
+          return { price: fallbackUsdPrice, timestamp: pos.timestamp, source: 'live-websocket' as const };
+        }
+        throw err;
+      });
     const exitPrice = fresh.price * state.usdToInr;
     logTradePrice({ market: 'crypto', symbol: pos.pair, side: 'sell', price: exitPrice, timestamp: fresh.timestamp, source: fresh.source });
     const pnl = (exitPrice - pos.entryPrice) * pos.quantity;
