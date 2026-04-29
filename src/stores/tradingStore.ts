@@ -82,6 +82,7 @@ interface TradingState {
   watchlist: WatchlistItem[];
   watchlistLoaded: boolean;
   currentChartPrice: number;
+  currentChartPriceUpdatedAt: number;
   marketRegion: 'IN' | 'US';
   setSelectedSymbol: (symbol: string) => void;
   setSelectedTimeframe: (tf: string) => void;
@@ -116,9 +117,10 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   watchlist: [],
   watchlistLoaded: false,
   currentChartPrice: 0,
+  currentChartPriceUpdatedAt: 0,
   marketRegion: 'IN',
 
-  setSelectedSymbol: (symbol) => set({ selectedSymbol: symbol, currentChartPrice: 0 }),
+  setSelectedSymbol: (symbol) => set({ selectedSymbol: symbol, currentChartPrice: 0, currentChartPriceUpdatedAt: 0 }),
   setSelectedTimeframe: (tf) => set({ selectedTimeframe: tf }),
   setMarketRegion: (region) => set({ marketRegion: region }),
 
@@ -317,6 +319,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     };
     if (symbol === state.selectedSymbol) {
       updates.currentChartPrice = price;
+      updates.currentChartPriceUpdatedAt = Date.now();
     }
     set(updates);
   },
