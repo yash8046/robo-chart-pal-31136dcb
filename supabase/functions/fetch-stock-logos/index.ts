@@ -343,7 +343,7 @@ Deno.serve(async (req) => {
 
     let query = supabase.from('watchlist_stocks').select('id, symbol, name, yahoo_symbol, company_domain, logo_path, logo_url, logo_status').eq('is_active', true).order('symbol', { ascending: true }).limit(batchSize);
     if (symbols?.length) query = query.in('symbol', symbols);
-    else query = query.or('logo_status.is.null,logo_status.neq.available');
+    else query = query.is('logo_path', null).or('logo_status.is.null,logo_status.eq.pending,logo_checked_at.is.null');
 
     const { data: stocks, error } = await query;
     if (error) return json({ error: error.message }, 500);
