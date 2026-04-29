@@ -148,7 +148,7 @@ serve(async (req) => {
       const q = fallbackData?.quoteResponse?.result?.[0];
       if (!q) continue;
 
-      return new Response(JSON.stringify({
+      const payload = {
         marketCap: q.marketCap ?? null,
         peRatio: q.trailingPE ?? null,
         eps: q.epsTrailingTwelveMonths ?? null,
@@ -161,7 +161,10 @@ serve(async (req) => {
         avgVolume: q.averageDailyVolume3Month ?? null,
         dividendYield: q.trailingAnnualDividendYield ?? null,
         beta: q.beta ?? null,
-      }), {
+        sourceSymbol: resolvedSymbol,
+      };
+      await persistFundamentals(supabase, normalizedSymbol, resolvedSymbol, payload);
+      return new Response(JSON.stringify(payload), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -187,7 +190,7 @@ serve(async (req) => {
         (v: any) => typeof v === "number" && isFinite(v) && v > 0,
       );
 
-      return new Response(JSON.stringify({
+      const payload = {
         marketCap: null,
         peRatio: null,
         eps: null,
@@ -202,7 +205,10 @@ serve(async (req) => {
           : null,
         dividendYield: null,
         beta: null,
-      }), {
+        sourceSymbol: resolvedSymbol,
+      };
+      await persistFundamentals(supabase, normalizedSymbol, resolvedSymbol, payload);
+      return new Response(JSON.stringify(payload), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
