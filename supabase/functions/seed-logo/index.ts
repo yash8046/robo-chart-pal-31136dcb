@@ -121,7 +121,7 @@ async function fetchAsBlob(url: string): Promise<{ blob: Blob; ext: string } | n
 
 // 1. Firecrawl scrape with `branding` format — extracts the official logo URL
 async function tryFirecrawl(domain: string): Promise<string | null> {
-  const apiKey = Deno.env.get('FIRECRAWL_API_KEY');
+  const apiKey = Deno.env.get('FIRECRAWL_API_KEY_1') || Deno.env.get('FIRECRAWL_API_KEY');
   if (!apiKey) return null;
   try {
     const res = await fetch('https://api.firecrawl.dev/v2/scrape', {
