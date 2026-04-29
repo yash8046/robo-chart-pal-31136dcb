@@ -234,14 +234,15 @@ export async function purchaseSubscription(productId: string, offerToken?: strin
 /**
  * Launch one-time purchase flow (credit packs).
  */
-export async function purchaseInApp(productId: string): Promise<PurchaseResult | null> {
+export async function purchaseInApp(productId: string, quantity = 1, totalAmount?: number): Promise<PurchaseResult | null> {
   if (!isNative()) return null;
 
   try {
-    console.log('SECOND PURCHASE DEBUG: calling Google Play purchaseInApp', { productId });
-    const result = await PlayBilling.purchaseInApp({ productId });
+    const safeQuantity = Math.max(1, Math.min(100, Math.floor(Number(quantity) || 1)));
+    console.log('SECOND PURCHASE DEBUG: calling Google Play purchaseInApp', { productId, quantity: safeQuantity, totalAmount });
+    const result = await PlayBilling.purchaseInApp({ productId, quantity: safeQuantity });
     console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp returned', result);
-    return result;
+    return { ...result, quantity: safeQuantity, totalAmount };
   } catch (err: any) {
     console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp error', { productId, error: err?.message || String(err) });
     if (/Purchase failed:\s*7|ITEM_ALREADY_OWNED|already owned/i.test(err?.message || '')) {
@@ -249,12 +250,12 @@ export async function purchaseInApp(productId: string): Promise<PurchaseResult |
       console.log('SECOND PURCHASE DEBUG: ITEM_ALREADY_OWNED owned purchases', owned);
       const pending = owned.find((purchase) => purchase.productId === productId);
       if (pending) {
-        const consumed = await consumePurchase(pending.purchaseToken);
-        console.log('SECOND PURCHASE DEBUG: consumed stale owned purchase before retry', { productId, purchaseToken: pending.purchaseToken, consumed });
+          const consumed = await consumePurchase(pending.purchaseToken);
+          console.log('SECOND PURCHASE DEBUG: consumed stale owned purchase before retry', { productId, purchaseToken: pending.purchaseToken, consumed });
         if (consumed) {
-          const retryResult = await PlayBilling.purchaseInApp({ productId });
-          console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp returned after stale-token consume', retryResult);
-          return retryResult;
+            const retryResult = await PlayBilling.purchaseInApp({ productId, quantity: safeQuantity });
+            console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp returned after stale-token consume', retryResult);
+            return { ...retryResult, quantity: safeQuantity, totalAmount };
         }
       }
       throw new Error('This credit pack is already owned but not consumed yet. Open Credits again to recover the pending purchase.');
