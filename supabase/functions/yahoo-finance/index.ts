@@ -126,6 +126,8 @@ serve(async (req) => {
       currency: meta.currency || "INR",
       exchangeName: meta.exchangeName,
       regularMarketPrice: meta.regularMarketPrice,
+      regularMarketTime: meta.regularMarketTime,
+      marketState: meta.marketState,
       previousClose: meta.previousClose || meta.chartPreviousClose,
       candles,
     };
