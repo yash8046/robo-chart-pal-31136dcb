@@ -12,7 +12,7 @@ interface PlayBillingPlugin {
   getActiveSubscriptions(): Promise<{ subscriptions: string }>;
   getInAppPurchases(): Promise<{ purchases: string }>;
   purchaseSubscription(opts: { productId: string; offerToken?: string }): Promise<PurchaseResult>;
-  purchaseInApp(opts: { productId: string; quantity?: number }): Promise<PurchaseResult>;
+  purchaseInApp(opts: { productId: string; quantity?: number; totalAmount?: number }): Promise<PurchaseResult>;
   consumePurchase(opts: { purchaseToken: string }): Promise<{ consumed: boolean }>;
 }
 
@@ -240,7 +240,7 @@ export async function purchaseInApp(productId: string, quantity = 1, totalAmount
 
   try {
     console.log('SECOND PURCHASE DEBUG: calling Google Play purchaseInApp', { productId, quantity: safeQuantity, totalAmount });
-    const result = await PlayBilling.purchaseInApp({ productId, quantity: safeQuantity });
+    const result = await PlayBilling.purchaseInApp({ productId, quantity: safeQuantity, totalAmount });
     console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp returned', result);
     return { ...result, quantity: safeQuantity, totalAmount };
   } catch (err: any) {
@@ -253,7 +253,7 @@ export async function purchaseInApp(productId: string, quantity = 1, totalAmount
           const consumed = await consumePurchase(pending.purchaseToken);
           console.log('SECOND PURCHASE DEBUG: consumed stale owned purchase before retry', { productId, purchaseToken: pending.purchaseToken, consumed });
         if (consumed) {
-            const retryResult = await PlayBilling.purchaseInApp({ productId, quantity: safeQuantity });
+            const retryResult = await PlayBilling.purchaseInApp({ productId, quantity: safeQuantity, totalAmount });
             console.log('SECOND PURCHASE DEBUG: Google Play purchaseInApp returned after stale-token consume', retryResult);
             return { ...retryResult, quantity: safeQuantity, totalAmount };
         }
