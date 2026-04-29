@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -58,7 +59,9 @@ serve(async (req) => {
       'FB': 'META',
     };
     const normalizedSymbol = normalizeSymbolInput(symbol);
-    const resolvedSymbol = SYMBOL_ALIAS[normalizedSymbol] || SYMBOL_ALIAS[symbol] || normalizedSymbol;
+    const upperNormalized = normalizedSymbol.toUpperCase();
+    const resolvedSymbol = SYMBOL_ALIAS[upperNormalized] || SYMBOL_ALIAS[symbol] || (normalizedSymbol.includes(".") || normalizedSymbol.startsWith("^") || /^[A-Z]{1,5}$/.test(normalizedSymbol) ? normalizedSymbol : `${normalizedSymbol}.NS`);
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
     const modules = "summaryDetail,defaultKeyStatistics,assetProfile,financialData";
     const encodedSymbol = encodeURIComponent(resolvedSymbol);
@@ -90,7 +93,7 @@ serve(async (req) => {
       const keyStats = result.defaultKeyStatistics || {};
       const profile = result.assetProfile || {};
 
-      return new Response(JSON.stringify({
+      const payload = {
         marketCap: getRaw(summary.marketCap),
         peRatio: getRaw(summary.trailingPE),
         eps: getRaw(keyStats.trailingEps),
@@ -103,7 +106,10 @@ serve(async (req) => {
         avgVolume: getRaw(summary.averageVolume),
         dividendYield: getRaw(summary.dividendYield),
         beta: getRaw(summary.beta),
-      }), {
+        sourceSymbol: resolvedSymbol,
+      };
+      await persistFundamentals(supabase, normalizedSymbol, resolvedSymbol, payload);
+      return new Response(JSON.stringify(payload), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
