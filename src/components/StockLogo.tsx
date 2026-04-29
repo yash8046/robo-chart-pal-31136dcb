@@ -199,7 +199,7 @@ function pickGradient(seed: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
-function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | null {
+function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | null {
   const sym = cleanSymbol(symbol);
   if (sym === 'AXISBANK') return 'axis';
   if (sym === 'RELIANCE' || sym === 'RIL') return 'reliance';
@@ -212,6 +212,7 @@ function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'sbi' | 'airtel' 
   if (sym === 'ICICIBANK' || sym === 'ICICI') return 'icici';
   if (sym === 'SENSEX' || sym === 'BSESN') return 'sensex';
   if (sym === 'AAPL' || sym === 'APPLE') return 'apple';
+  if (sym === 'ZOMATO' || sym === 'ETERNAL') return 'zomato';
   return null;
 }
 
@@ -328,6 +329,27 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
           <path d="M38.6 10.5c.4 4.2-2.9 8.1-6.9 8.6-.3-4.1 3-8 6.9-8.6Z" fill="#111827" />
           <path d="M45.8 42.4c-1.1 2.8-1.7 4-3.1 6.2-2 3.1-4.8 7-8.2 7.1-3.1.1-3.9-2.1-8.1-2.1s-5.1 2.2-8.2 2.1c-3.5-.1-6.2-3.6-8.2-6.7-5.5-8.5-6.1-18.6-2.7-23.9 2.4-3.8 6.1-6 9.7-6.1 3.8-.1 6.2 2.2 9.4 2.2 3.1 0 5-2.2 9.5-1.9 3.4.3 6.9 1.8 9.2 4.9-7.9 4.4-6.7 15.7.7 18.2Z" fill="#111827" />
         </g>
+      </svg>
+    );
+  }
+
+  if (kind === 'zomato') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#E23744" />
+        <text
+          x="32"
+          y="36"
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fill="#FFFFFF"
+          fontFamily="Inter, Arial, sans-serif"
+          fontSize="15"
+          fontWeight="800"
+          letterSpacing="0"
+        >
+          zomato
+        </text>
       </svg>
     );
   }
