@@ -35,6 +35,7 @@ interface StockFundamentals {
   marketCap?: number;
   peRatio?: number;
   eps?: number;
+  revenue?: number;
   high52w?: number;
   low52w?: number;
   sector?: string;
@@ -605,6 +606,7 @@ export default function StockDetailPage() {
             marketCap: fundData.marketCap != null ? (isIndian ? fundData.marketCap : fundData.marketCap * rate) : prev.marketCap,
             peRatio: fundData.peRatio ?? prev.peRatio,
             eps: fundData.eps != null ? (isIndian ? fundData.eps : fundData.eps * rate) : prev.eps,
+            revenue: fundData.revenue != null ? (isIndian ? fundData.revenue : fundData.revenue * rate) : prev.revenue,
             high52w: fundData.high52w ? (isIndian ? fundData.high52w : fundData.high52w * rate) : prev.high52w,
             low52w: fundData.low52w ? (isIndian ? fundData.low52w : fundData.low52w * rate) : prev.low52w,
             sector: fundData.sector || prev.sector,
@@ -708,6 +710,7 @@ export default function StockDetailPage() {
   if (data.marketCap != null) fundItems.push({ icon: Building2, label: 'Market Cap', value: formatLargeNumber(data.marketCap) });
   if (data.peRatio != null) fundItems.push({ icon: BarChart3, label: 'P/E Ratio', value: data.peRatio.toFixed(2) });
   if (data.eps != null) fundItems.push({ icon: DollarSign, label: 'EPS', value: `₹${data.eps.toFixed(2)}` });
+  if (data.revenue != null) fundItems.push({ icon: Layers, label: 'Revenue', value: formatLargeNumber(data.revenue) });
   if (data.volume != null) fundItems.push({ icon: Activity, label: 'Volume', value: data.volume.toLocaleString('en-IN') });
   if (data.avgVolume != null) fundItems.push({ icon: Layers, label: 'Avg Volume', value: data.avgVolume.toLocaleString('en-IN') });
   if (data.high52w != null) fundItems.push({ icon: TrendingUp, label: '52W High', value: `₹${data.high52w.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` });
@@ -875,7 +878,7 @@ export default function StockDetailPage() {
             </div>
           ) : (
             <div className="rounded-2xl bg-card/40 p-6 text-center">
-              <p className="text-xs text-muted-foreground/50">Fundamental data unavailable for this stock</p>
+              <p className="text-xs text-muted-foreground/50">Data temporarily unavailable</p>
             </div>
           )}
         </div>

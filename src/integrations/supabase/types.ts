@@ -320,6 +320,54 @@ export type Database = {
         }
         Relationships: []
       }
+      invalid_stock_fundamentals: {
+        Row: {
+          attempted_symbols: string[]
+          created_at: string
+          detected_at: string
+          id: string
+          last_checked_at: string
+          last_error: string | null
+          missing_fields: string[]
+          retry_count: number
+          status: string
+          stock_name: string | null
+          symbol: string
+          updated_at: string
+          yahoo_symbol: string | null
+        }
+        Insert: {
+          attempted_symbols?: string[]
+          created_at?: string
+          detected_at?: string
+          id?: string
+          last_checked_at?: string
+          last_error?: string | null
+          missing_fields?: string[]
+          retry_count?: number
+          status?: string
+          stock_name?: string | null
+          symbol: string
+          updated_at?: string
+          yahoo_symbol?: string | null
+        }
+        Update: {
+          attempted_symbols?: string[]
+          created_at?: string
+          detected_at?: string
+          id?: string
+          last_checked_at?: string
+          last_error?: string | null
+          missing_fields?: string[]
+          retry_count?: number
+          status?: string
+          stock_name?: string | null
+          symbol?: string
+          updated_at?: string
+          yahoo_symbol?: string | null
+        }
+        Relationships: []
+      }
       limit_orders: {
         Row: {
           cancelled_at: string | null
