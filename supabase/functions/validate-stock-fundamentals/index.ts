@@ -7,6 +7,7 @@ const corsHeaders = {
 };
 
 type StockRow = {
+  id?: string;
   symbol: string;
   name: string;
   yahoo_symbol: string;
@@ -74,10 +75,11 @@ function symbolCandidates(stock: StockRow) {
   const base = rawSymbol.replace(/\.NS$|\.BO$/i, "");
   const yahooBase = rawYahoo.replace(/\.NS$|\.BO$/i, "");
   const mappedRaw = SYMBOL_ALIAS[rawSymbol.toUpperCase()] || SYMBOL_ALIAS[rawYahoo.toUpperCase()];
+  const preferNs = !rawYahoo.includes(".") && !rawYahoo.startsWith("^") && !/^[A-Z]{1,5}$/.test(rawYahoo);
 
   return uniq([
     mappedRaw,
-    rawYahoo,
+    preferNs ? `${rawYahoo}.NS` : rawYahoo,
     rawSymbol,
     rawYahoo.includes(".") || rawYahoo.startsWith("^") ? rawYahoo : `${rawYahoo}.NS`,
     rawSymbol.includes(".") || rawSymbol.startsWith("^") ? rawSymbol : `${rawSymbol}.NS`,
