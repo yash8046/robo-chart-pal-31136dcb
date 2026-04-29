@@ -7,6 +7,7 @@ const corsHeaders = {
 };
 
 type StockRow = {
+  id?: string;
   symbol: string;
   name: string;
   yahoo_symbol: string;
@@ -74,10 +75,11 @@ function symbolCandidates(stock: StockRow) {
   const base = rawSymbol.replace(/\.NS$|\.BO$/i, "");
   const yahooBase = rawYahoo.replace(/\.NS$|\.BO$/i, "");
   const mappedRaw = SYMBOL_ALIAS[rawSymbol.toUpperCase()] || SYMBOL_ALIAS[rawYahoo.toUpperCase()];
+  const preferNs = !rawYahoo.includes(".") && !rawYahoo.startsWith("^") && !/^[A-Z]{1,5}$/.test(rawYahoo);
 
   return uniq([
     mappedRaw,
-    rawYahoo,
+    preferNs ? `${rawYahoo}.NS` : rawYahoo,
     rawSymbol,
     rawYahoo.includes(".") || rawYahoo.startsWith("^") ? rawYahoo : `${rawYahoo}.NS`,
     rawSymbol.includes(".") || rawSymbol.startsWith("^") ? rawSymbol : `${rawSymbol}.NS`,
@@ -96,6 +98,17 @@ const getRaw = (obj: any): number | null => {
   const value = obj?.raw ?? obj;
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 };
+
+function parseNumber(value: string | null | undefined) {
+  if (!value) return null;
+  const parsed = Number(value.replace(/,/g, "").trim());
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function extractRatio(html: string, label: string) {
+  const re = new RegExp(`<span class="name">\\s*${label}\\s*</span>[\\s\\S]*?<span class="number">([^<]+)</span>`, "i");
+  return parseNumber(html.match(re)?.[1]);
+}
 
 async function fetchJson(url: string) {
   const res = await fetch(url, {
@@ -137,6 +150,28 @@ async function fetchFundamentals(candidate: string): Promise<FundamentalResult |
     };
   }
 
+  const base = candidate.replace(/\.NS$|\.BO$/i, "").replace(/&/g, "").replace(/[^A-Z0-9-]/gi, "").toUpperCase();
+  if (base && !/^[A-Z]{1,5}$/.test(base)) {
+    const htmlRes = await fetch(`https://www.screener.in/company/${encodeURIComponent(base)}/consolidated/`, {
+      headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentalsValidator/1.0" },
+    }).catch(() => null);
+    if (htmlRes?.ok) {
+      const html = await htmlRes.text();
+      const marketCapCr = extractRatio(html, "Market Cap");
+      const peRatio = extractRatio(html, "Stock P/E");
+      const currentPrice = extractRatio(html, "Current Price");
+      const dividendYieldPct = extractRatio(html, "Dividend Yield");
+      const revenueCr = parseNumber(html.match(/Revenue:\s*([\d,]+)\s*Cr/i)?.[1]);
+      return {
+        peRatio,
+        marketCap: marketCapCr != null ? marketCapCr * 1e7 : null,
+        eps: currentPrice != null && peRatio && peRatio > 0 ? currentPrice / peRatio : null,
+        revenue: revenueCr != null ? revenueCr * 1e7 : null,
+        dividendYield: dividendYieldPct != null ? dividendYieldPct / 100 : null,
+      };
+    }
+  }
+
   return null;
 }
 
@@ -153,14 +188,16 @@ function missingFields(data: FundamentalResult | null, includeOptional: boolean)
 async function validateStock(stock: StockRow, retries: number, includeOptional: boolean) {
   const candidates = symbolCandidates(stock);
   let lastError = "No fundamentals data returned";
+  let bestData: FundamentalResult | null = null;
 
   for (let attempt = 0; attempt <= retries; attempt += 1) {
     for (const candidate of candidates) {
       try {
         const fundamentals = await fetchFundamentals(candidate);
+        if (fundamentals) bestData = fundamentals;
         const missing = missingFields(fundamentals, includeOptional);
         if (!missing.length) {
-          return { valid: true, missing, attempted_symbols: candidates, resolved_symbol: candidate, retry_count: attempt };
+          return { valid: true, data: fundamentals, missing, attempted_symbols: candidates, resolved_symbol: candidate, retry_count: attempt };
         }
         lastError = `Missing ${missing.join(", ")}`;
       } catch (e) {
@@ -169,9 +206,10 @@ async function validateStock(stock: StockRow, retries: number, includeOptional: 
     }
   }
 
-  const finalData = await fetchFundamentals(candidates[0]).catch(() => null);
+  const finalData = bestData ?? await fetchFundamentals(candidates[0]).catch(() => null);
   return {
     valid: false,
+    data: finalData,
     missing: missingFields(finalData, includeOptional),
     attempted_symbols: candidates,
     resolved_symbol: candidates[0],
@@ -204,11 +242,12 @@ serve(async (req) => {
 
     let query = supabase
       .from("watchlist_stocks")
-      .select("symbol, name, yahoo_symbol")
+      .select("id, symbol, name, yahoo_symbol")
       .eq("is_active", true)
       .order("symbol", { ascending: true });
 
     if (symbols?.length) query = query.in("symbol", symbols);
+    else query = query.or("fundamentals_checked_at.is.null,fundamentals_status.neq.valid").limit(batchSize);
 
     const { data: stocks, error } = await query;
     if (error) return json({ error: error.message }, 500);
@@ -227,6 +266,16 @@ serve(async (req) => {
 
         if (result.valid) {
           valid += 1;
+          await supabase.from("watchlist_stocks").update({
+            pe_ratio: result.data?.peRatio ?? null,
+            market_cap: result.data?.marketCap ?? null,
+            eps: result.data?.eps ?? null,
+            revenue: result.data?.revenue ?? null,
+            dividend_yield: result.data?.dividendYield ?? null,
+            fundamentals_status: "valid",
+            fundamentals_checked_at: new Date().toISOString(),
+            fundamentals_source_symbol: result.resolved_symbol,
+          }).eq("symbol", stock.symbol);
           await supabase.from("invalid_stock_fundamentals").upsert({
             symbol: stock.symbol,
             yahoo_symbol: result.resolved_symbol,
@@ -257,6 +306,16 @@ serve(async (req) => {
             detected_at: new Date().toISOString(),
             last_checked_at: new Date().toISOString(),
           }, { onConflict: "symbol" });
+          await supabase.from("watchlist_stocks").update({
+            pe_ratio: result.data?.peRatio ?? null,
+            market_cap: result.data?.marketCap ?? null,
+            eps: result.data?.eps ?? null,
+            revenue: result.data?.revenue ?? null,
+            dividend_yield: result.data?.dividendYield ?? null,
+            fundamentals_status: "invalid",
+            fundamentals_checked_at: new Date().toISOString(),
+            fundamentals_source_symbol: result.resolved_symbol,
+          }).eq("symbol", stock.symbol);
         }
       }
     }

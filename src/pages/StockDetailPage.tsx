@@ -476,7 +476,7 @@ export default function StockDetailPage() {
       const [stockRowRes, rate, niftyRowsRes] = await Promise.all([
         supabase
           .from('watchlist_stocks')
-          .select('symbol, name, yahoo_symbol, stock_type')
+          .select('symbol, name, yahoo_symbol, stock_type, pe_ratio, market_cap, eps, revenue, dividend_yield, fundamentals_status, fundamentals_checked_at, fundamentals_source_symbol')
           .in('symbol', candidateSymbols)
           .maybeSingle(),
         getUsdToInrRate(),
@@ -497,7 +497,7 @@ export default function StockDetailPage() {
         setNiftyConstituents([]);
       }
 
-      const stockRow = stockRowRes.data;
+      const stockRow = stockRowRes.data as any;
       const rawYahooSym = stockRow?.yahoo_symbol || (normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' ? normalizedSymbol : `${normalizedSymbol}.NS`));
       const yahooSym = legacyYahooAliases[rawYahooSym.toUpperCase()] || rawYahooSym;
       const displaySymbol = stockRow?.symbol || normalizedSymbol;
@@ -582,6 +582,11 @@ export default function StockDetailPage() {
         change, changePercent: changePct, currency: 'INR',
         exchange: chartData.exchangeName || (isIndian ? 'NSE' : 'NASDAQ'),
         candles,
+        marketCap: stockRow?.market_cap != null ? (isIndian ? Number(stockRow.market_cap) : Number(stockRow.market_cap) * rate) : undefined,
+        peRatio: stockRow?.pe_ratio != null ? Number(stockRow.pe_ratio) : undefined,
+        eps: stockRow?.eps != null ? (isIndian ? Number(stockRow.eps) : Number(stockRow.eps) * rate) : undefined,
+        revenue: stockRow?.revenue != null ? (isIndian ? Number(stockRow.revenue) : Number(stockRow.revenue) * rate) : undefined,
+        dividendYield: stockRow?.dividend_yield != null ? Number(stockRow.dividend_yield) : undefined,
         high52w: candleHigh ? (isIndian ? candleHigh : candleHigh * rate) : undefined,
         low52w: candleLow ? (isIndian ? candleLow : candleLow * rate) : undefined,
         volume: latestVolume,
@@ -706,16 +711,18 @@ export default function StockDetailPage() {
 
   const isUp = data.change >= 0;
 
-  const fundItems: { icon: any; label: string; value: string }[] = [];
-  if (data.marketCap != null) fundItems.push({ icon: Building2, label: 'Market Cap', value: formatLargeNumber(data.marketCap) });
-  if (data.peRatio != null) fundItems.push({ icon: BarChart3, label: 'P/E Ratio', value: data.peRatio.toFixed(2) });
-  if (data.eps != null) fundItems.push({ icon: DollarSign, label: 'EPS', value: `₹${data.eps.toFixed(2)}` });
-  if (data.revenue != null) fundItems.push({ icon: Layers, label: 'Revenue', value: formatLargeNumber(data.revenue) });
+  const unavailable = 'Data temporarily unavailable';
+  const fundItems: { icon: any; label: string; value: string }[] = [
+    { icon: Building2, label: 'Market Cap', value: data.marketCap != null ? formatLargeNumber(data.marketCap) : unavailable },
+    { icon: BarChart3, label: 'P/E Ratio', value: data.peRatio != null ? data.peRatio.toFixed(2) : unavailable },
+    { icon: DollarSign, label: 'EPS', value: data.eps != null ? `₹${data.eps.toFixed(2)}` : unavailable },
+    { icon: Layers, label: 'Revenue', value: data.revenue != null ? formatLargeNumber(data.revenue) : unavailable },
+    { icon: Target, label: 'Div Yield', value: data.dividendYield != null && data.dividendYield > 0 ? `${(data.dividendYield * 100).toFixed(2)}%` : unavailable },
+  ];
   if (data.volume != null) fundItems.push({ icon: Activity, label: 'Volume', value: data.volume.toLocaleString('en-IN') });
   if (data.avgVolume != null) fundItems.push({ icon: Layers, label: 'Avg Volume', value: data.avgVolume.toLocaleString('en-IN') });
   if (data.high52w != null) fundItems.push({ icon: TrendingUp, label: '52W High', value: `₹${data.high52w.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` });
   if (data.low52w != null) fundItems.push({ icon: TrendingDown, label: '52W Low', value: `₹${data.low52w.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` });
-  if (data.dividendYield && data.dividendYield > 0) fundItems.push({ icon: Target, label: 'Div Yield', value: `${(data.dividendYield * 100).toFixed(2)}%` });
   if (data.beta != null) fundItems.push({ icon: Activity, label: 'Beta', value: data.beta.toFixed(2) });
 
   const mainContent = (
@@ -1015,13 +1022,14 @@ export default function StockDetailPage() {
   return mainContent;
 }
 function FundCard({ icon: Icon, label, value }: { icon: any; label: string; value: string }) {
+  const unavailable = value === 'Data temporarily unavailable';
   return (
     <div className="rounded-2xl bg-card/40 p-3.5 space-y-1.5">
       <div className="flex items-center gap-1.5">
         <Icon className="w-3 h-3 text-muted-foreground/40" />
         <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">{label}</p>
       </div>
-      <p className="font-mono text-sm font-bold text-foreground">{value}</p>
+      <p className={`${unavailable ? 'font-sans text-[10px] leading-snug text-muted-foreground/50' : 'font-mono text-sm font-bold text-foreground'}`}>{value}</p>
     </div>
   );
 }
