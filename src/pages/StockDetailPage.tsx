@@ -47,6 +47,12 @@ interface StockFundamentals {
   dayLow?: number;
 }
 
+interface NiftyConstituent {
+  symbol: string;
+  name: string;
+  yahoo_symbol: string;
+}
+
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
 const TIMEFRAMES = ['1D', '1W', '1M', '1Y'] as const;
@@ -62,6 +68,16 @@ const TF_MAP: Record<string, string> = {
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (y?: string) => !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.includes(y));
+
+const NIFTY_50_SYMBOLS = [
+  'ADANIENT', 'ADANIPORTS', 'APOLLOHOSP', 'ASIANPAINT', 'AXISBANK', 'BAJAJ-AUTO', 'BAJFINANCE', 'BAJAJFINSV', 'BEL', 'BHARTIARTL',
+  'CIPLA', 'COALINDIA', 'DRREDDY', 'EICHERMOT', 'ETERNAL', 'GRASIM', 'HCLTECH', 'HDFCBANK', 'HDFCLIFE', 'HEROMOTOCO',
+  'HINDALCO', 'HINDUNILVR', 'ICICIBANK', 'INDUSINDBK', 'INFY', 'ITC', 'JIOFIN', 'JSWSTEEL', 'KOTAKBANK', 'LT',
+  'M&M', 'MARUTI', 'NESTLEIND', 'NTPC', 'ONGC', 'POWERGRID', 'RELIANCE', 'SBILIFE', 'SHRIRAMFIN', 'SBIN',
+  'SUNPHARMA', 'TATACONSUM', 'TATAMOTORS', 'TATASTEEL', 'TCS', 'TECHM', 'TITAN', 'TRENT', 'ULTRACEMCO', 'WIPRO',
+] as const;
+
+const NIFTY_50_INDEX_SYMBOLS = new Set(['^NSEI', 'NSEI', 'NIFTY 50', 'NIFTY_50']);
 
 function formatLargeNumber(n: number) {
   if (n >= 1e12) return `₹${(n / 1e12).toFixed(2)}T`;
@@ -370,6 +386,7 @@ export default function StockDetailPage() {
   const [chartTf, setChartTf] = useState('1D');
   const [chartCandles, setChartCandles] = useState<YahooCandle[]>([]);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [niftyConstituents, setNiftyConstituents] = useState<NiftyConstituent[]>([]);
   const { marketRegion, setSelectedSymbol, setSelectedTimeframe, watchlist, loadUserWatchlist, positions } = useTradingStore();
   const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
@@ -439,6 +456,7 @@ export default function StockDetailPage() {
       const normalizedSymbol = decodedRouteSymbol
         .replace(/^M_MFIN(?=\.|$)/i, 'M&MFIN')
         .replace(/^M_M(?=\.|$)/i, 'M&M');
+      const isNifty50Page = NIFTY_50_INDEX_SYMBOLS.has(normalizedSymbol.toUpperCase());
       const legacyYahooAliases: Record<string, string> = {
         TATAMOTORS: 'TMPV.NS',
         'TATAMOTORS.NS': 'TMPV.NS',
@@ -452,14 +470,29 @@ export default function StockDetailPage() {
         normalizedSymbol.replace(/&/g, '_'),
       ].filter(Boolean)));
 
-      const [stockRowRes, rate] = await Promise.all([
+      const [stockRowRes, rate, niftyRowsRes] = await Promise.all([
         supabase
           .from('watchlist_stocks')
           .select('symbol, name, yahoo_symbol, stock_type')
           .in('symbol', candidateSymbols)
           .maybeSingle(),
         getUsdToInrRate(),
+        isNifty50Page
+          ? supabase
+              .from('watchlist_stocks')
+              .select('symbol, name, yahoo_symbol')
+              .in('symbol', [...NIFTY_50_SYMBOLS])
+              .eq('is_active', true)
+          : Promise.resolve({ data: null }),
       ]);
+
+      if (isNifty50Page) {
+        const rows = (niftyRowsRes.data || []) as NiftyConstituent[];
+        const orderedRows = [...rows].sort((a, b) => NIFTY_50_SYMBOLS.indexOf(a.symbol as any) - NIFTY_50_SYMBOLS.indexOf(b.symbol as any));
+        setNiftyConstituents(orderedRows);
+      } else {
+        setNiftyConstituents([]);
+      }
 
       const stockRow = stockRowRes.data;
       const rawYahooSym = stockRow?.yahoo_symbol || (normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' ? normalizedSymbol : `${normalizedSymbol}.NS`));
@@ -844,6 +877,28 @@ export default function StockDetailPage() {
             </div>
           )}
         </div>
+
+        {niftyConstituents.length > 0 && (
+          <div className="px-4 pb-5">
+            <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">NIFTY 50 Companies</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {niftyConstituents.map((stock) => (
+                <button
+                  key={stock.symbol}
+                  onClick={() => navigate(`/stock/${encodeURIComponent(stock.symbol)}`)}
+                  className="min-h-14 rounded-2xl bg-card/40 p-3 text-left flex items-center gap-3 active:scale-[0.98] transition-transform"
+                >
+                  <StockLogo symbol={stock.symbol} name={stock.name} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-foreground truncate">{stock.symbol}</p>
+                    <p className="text-[11px] text-muted-foreground/60 truncate">{stock.name}</p>
+                  </div>
+                  <ChevronDown className="w-4 h-4 text-muted-foreground/40 -rotate-90" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* SIP Holdings for this stock */}
         {(currentHolding || activeSipCount > 0) && (
