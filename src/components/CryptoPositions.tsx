@@ -48,8 +48,8 @@ export default function CryptoPositions() {
                   key={pos.id}
                   role="button"
                   tabIndex={0}
-                  onClick={() => navigate(`/crypto/${encodeURIComponent(pos.pair)}`)}
-                  onKeyDown={(event) => event.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(pos.pair)}`)}
+                  onClick={() => navigate(`/crypto/${encodeURIComponent(pos.pair)}`, { state: { focus: 'fundamentals' } })}
+                  onKeyDown={(event) => event.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(pos.pair)}`, { state: { focus: 'fundamentals' } })}
                   className="rounded-2xl bg-card/40 p-4 active:bg-card/60 transition-colors duration-150 cursor-pointer"
                 >
                   <div className="flex items-start justify-between">
