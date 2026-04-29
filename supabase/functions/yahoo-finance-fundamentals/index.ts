@@ -7,6 +7,31 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+async function persistFundamentals(supabase: any, inputSymbol: string, sourceSymbol: string, data: any) {
+  const requiredMissing = [
+    data.peRatio == null ? "PE Ratio" : null,
+    data.marketCap == null ? "Market Cap" : null,
+    data.eps == null ? "EPS" : null,
+    data.revenue == null ? "Revenue" : null,
+  ].filter(Boolean);
+
+  const update = {
+    pe_ratio: data.peRatio ?? null,
+    market_cap: data.marketCap ?? null,
+    eps: data.eps ?? null,
+    revenue: data.revenue ?? null,
+    dividend_yield: data.dividendYield ?? null,
+    fundamentals_status: requiredMissing.length ? "partial" : "valid",
+    fundamentals_checked_at: new Date().toISOString(),
+    fundamentals_source_symbol: sourceSymbol,
+  };
+
+  await supabase
+    .from("watchlist_stocks")
+    .update(update)
+    .or(`symbol.eq.${inputSymbol.replace(/\.NS$|\.BO$/i, "")},yahoo_symbol.eq.${sourceSymbol}`);
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
