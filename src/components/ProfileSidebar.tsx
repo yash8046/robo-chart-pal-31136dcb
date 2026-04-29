@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import {
   Trophy, Wallet, AlertTriangle, Shield, FileText, LogOut,
-  ChevronRight, TrendingUp, BarChart3, Flame, Moon, Sun
+  ChevronRight, TrendingUp, BarChart3, Flame, Moon, Sun, Crown
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -59,6 +59,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const avatarPreset = getAvatarPreset(avatarPresetId);
   const isLight = resolvedTheme === 'light';
   const planLabel = PLAN_LIMITS[plan]?.label || 'Free';
+  const planBadgeClass = getPlanBadgeClass(plan);
 
   const go = (to: string) => { onClose(); navigate(to); };
 
@@ -111,11 +112,17 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                 </div>
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-foreground truncate">{userName}</p>
+                <div className="flex items-center gap-2 min-w-0">
+                  <p className="text-sm font-bold text-foreground truncate">{userName}</p>
+                  <span className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[8px] font-extrabold ${planBadgeClass}`}>
+                    <Crown className="w-2.5 h-2.5" />
+                    {planLabel}
+                  </span>
+                </div>
                 <p className="text-[10px] text-muted-foreground/50 truncate">{userEmail}</p>
                 <div className="flex items-center gap-1.5 mt-1">
                   <span className="px-1.5 py-0.5 rounded-full bg-primary/12 text-primary text-[8px] font-bold">
-                    Level {level} · {planLabel}
+                    Level {level}
                   </span>
                   <span className="text-[8px] text-muted-foreground/40">•</span>
                   <span className="text-[8px] text-muted-foreground/50 font-semibold">{tag}</span>
@@ -240,4 +247,11 @@ function MenuItem({ icon: Icon, label, color, onClick, badge }: {
       <ChevronRight className="w-3 h-3 text-muted-foreground/30" />
     </button>
   );
+}
+
+function getPlanBadgeClass(plan: string) {
+  if (plan === 'pro') return 'bg-warning/12 text-warning border-warning/20';
+  if (plan === 'trader') return 'bg-gain/12 text-gain border-gain/20';
+  if (plan === 'starter_plus') return 'bg-primary/12 text-primary border-primary/20';
+  return 'bg-muted/40 text-muted-foreground border-border/70';
 }
