@@ -1214,6 +1214,11 @@ export type Database = {
         Row: {
           company_domain: string | null
           created_at: string
+          dividend_yield: number | null
+          eps: number | null
+          fundamentals_checked_at: string | null
+          fundamentals_source_symbol: string | null
+          fundamentals_status: string
           id: string
           is_active: boolean
           logo_checked_at: string | null
@@ -1222,7 +1227,10 @@ export type Database = {
           logo_source_url: string | null
           logo_status: string
           logo_url: string | null
+          market_cap: number | null
           name: string
+          pe_ratio: number | null
+          revenue: number | null
           stock_type: string
           symbol: string
           yahoo_symbol: string
@@ -1230,6 +1238,11 @@ export type Database = {
         Insert: {
           company_domain?: string | null
           created_at?: string
+          dividend_yield?: number | null
+          eps?: number | null
+          fundamentals_checked_at?: string | null
+          fundamentals_source_symbol?: string | null
+          fundamentals_status?: string
           id?: string
           is_active?: boolean
           logo_checked_at?: string | null
@@ -1238,7 +1251,10 @@ export type Database = {
           logo_source_url?: string | null
           logo_status?: string
           logo_url?: string | null
+          market_cap?: number | null
           name: string
+          pe_ratio?: number | null
+          revenue?: number | null
           stock_type?: string
           symbol: string
           yahoo_symbol: string
@@ -1246,6 +1262,11 @@ export type Database = {
         Update: {
           company_domain?: string | null
           created_at?: string
+          dividend_yield?: number | null
+          eps?: number | null
+          fundamentals_checked_at?: string | null
+          fundamentals_source_symbol?: string | null
+          fundamentals_status?: string
           id?: string
           is_active?: boolean
           logo_checked_at?: string | null
@@ -1254,7 +1275,10 @@ export type Database = {
           logo_source_url?: string | null
           logo_status?: string
           logo_url?: string | null
+          market_cap?: number | null
           name?: string
+          pe_ratio?: number | null
+          revenue?: number | null
           stock_type?: string
           symbol?: string
           yahoo_symbol?: string
