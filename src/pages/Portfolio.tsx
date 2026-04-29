@@ -287,6 +287,7 @@ export default function Portfolio() {
                   {positions.map(pos => {
                     const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
                     const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
+                    const pnlPerUnit = pos.currentPrice - pos.entryPrice;
                     return (
                       <div
                         key={pos.id}
@@ -302,7 +303,7 @@ export default function Portfolio() {
                             <div className="min-w-0">
                               <p className="font-mono text-[13px] font-semibold text-foreground/90">{displayStockSymbol(pos.symbol)}</p>
                               <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
-                                {pos.quantity} × {formatINR(pos.entryPrice)}
+                                Qty {pos.quantity} · Entry {formatINR(pos.entryPrice)} · {pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)} / share
                               </p>
                             </div>
                           </div>
@@ -389,6 +390,7 @@ export default function Portfolio() {
                   {cryptoPositions.map(pos => {
                     const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
                     const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
+                    const pnlPerUnit = pos.currentPrice - pos.entryPrice;
                     return (
                       <div
                         key={pos.id}
@@ -404,7 +406,7 @@ export default function Portfolio() {
                             <div className="min-w-0">
                               <p className="font-mono text-[13px] font-semibold text-foreground/90">{pos.pair}</p>
                               <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
-                                {pos.quantity} × {formatINR(pos.entryPrice)}
+                                Qty {pos.quantity} · Entry {formatINR(pos.entryPrice)} · {pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)} / unit
                               </p>
                             </div>
                           </div>
