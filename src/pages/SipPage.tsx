@@ -21,7 +21,7 @@ const SIP_TYPE_META: Record<string, { icon: any; color: string; label: string }>
   dip: { icon: ArrowDownCircle, color: 'text-gain', label: 'Dip' },
 };
 
-function SipCard({ plan, onToggle, onDelete }: { plan: SipPlan; onToggle: () => void; onDelete: () => void }) {
+function SipCard({ plan, units, onToggle, onDelete }: { plan: SipPlan; units?: number; onToggle: () => void; onDelete: () => void }) {
   const meta = SIP_TYPE_META[plan.sip_type] || SIP_TYPE_META.fixed;
   const Icon = meta.icon;
   const isActive = plan.status === 'active';
@@ -60,10 +60,16 @@ function SipCard({ plan, onToggle, onDelete }: { plan: SipPlan; onToggle: () => 
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-4 gap-2">
         <div>
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Budget/mo</p>
           <p className="font-mono text-xs font-bold text-foreground">{formatCompact(plan.monthly_budget)}</p>
+        </div>
+        <div>
+          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Units</p>
+          <p className="font-mono text-xs font-bold text-foreground">
+            {units && units > 0 ? units.toLocaleString('en-IN', { maximumFractionDigits: 4 }) : '—'}
+          </p>
         </div>
         <div>
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Status</p>
