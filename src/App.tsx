@@ -10,6 +10,7 @@ import { GamificationProvider } from "@/contexts/GamificationContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AppSkeleton from "@/components/AppSkeleton";
 import { DisclaimerBanner, FirstUseDisclaimer } from "@/components/DisclaimerBanner";
+import LimitOrderWatcher from "@/components/LimitOrderWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
 import { DailyRewardPopup } from "@/components/DailyRewardSystem";
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
@@ -163,6 +164,7 @@ const App = () => {
         <AuthProvider>
           <GamificationProvider>
         <FirstUseDisclaimer />
+        <LimitOrderWatcher />
         {!standaloneRoute && <DailyRewardPopup />}
         {standaloneRoute ? (
           <Suspense fallback={<AppSkeleton />}>{standaloneRoute}</Suspense>
