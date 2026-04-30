@@ -379,6 +379,19 @@ export default function CryptoDetailPage() {
           )}
         </div>
 
+        <div className="px-4 pb-5">
+          <PortfolioPerformanceSection
+            title="Crypto Performance"
+            subtitle={`${pairInfo?.label || pair} active holding analytics`}
+            currentValue={cryptoPerformanceCurrent}
+            investedAmount={cryptoPerformanceInvested}
+            empty={cryptoPerformanceInvested <= 0}
+            emptyText="No active crypto holding yet. Start a simulated trade to track live performance."
+            mode="crypto"
+            seed={pair}
+          />
+        </div>
+
         {/* AI Insight */}
         <div className="px-4 pb-5">
           <CryptoAISignals />
