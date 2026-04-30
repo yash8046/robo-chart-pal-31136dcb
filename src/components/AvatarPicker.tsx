@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useState } from 'react';
 import AchievementIcon from '@/components/AchievementIcon';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 
 interface Props {
   onClose: () => void;
@@ -11,6 +12,7 @@ interface Props {
 
 export default function AvatarPicker({ onClose }: Props) {
   const { user } = useAuth();
+  const { trackFeatureUse } = useGamificationContext();
   const currentId = user?.user_metadata?.avatar_preset || 'default';
   const [selected, setSelected] = useState(currentId);
   const [saving, setSaving] = useState(false);
@@ -24,6 +26,7 @@ export default function AvatarPicker({ onClose }: Props) {
     await supabase.auth.updateUser({ data: { avatar_preset: selected } });
     // Also update profiles table
     await supabase.from('profiles').update({ avatar_preset: selected }).eq('id', user.id);
+    trackFeatureUse('avatar_changed').catch(() => {});
     setSaving(false);
     onClose();
     // Refresh to pick up new metadata
