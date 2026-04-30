@@ -113,6 +113,7 @@ export default function PortfolioPerformanceSection({
   mode = 'portfolio',
   seed = 'algo-insight',
   className,
+  breakdown,
 }: PortfolioPerformanceSectionProps) {
   const [range, setRange] = useState<RangeKey>('1M');
   const profit = currentValue - investedAmount;
@@ -121,6 +122,7 @@ export default function PortfolioPerformanceSection({
   const data = useMemo(() => buildSeries(range, currentValue, investedAmount, `${seed}:${mode}`), [currentValue, investedAmount, mode, range, seed]);
   const highest = data.reduce((max, point) => point.currentValue > max.currentValue ? point : max, data[0]);
   const lowest = data.reduce((min, point) => point.currentValue < min.currentValue ? point : min, data[0]);
+  const visibleBreakdown = (breakdown || []).filter((item) => item.invested > 0 || item.current > 0);
 
   if (loading) {
     return (
