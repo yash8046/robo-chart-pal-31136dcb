@@ -152,7 +152,7 @@ interface TradingState {
   setSelectedSymbol: (symbol: string) => void;
   setSelectedTimeframe: (tf: string) => void;
   setMarketRegion: (region: 'IN' | 'US') => void;
-  executeTrade: (symbol: string, side: 'buy' | 'sell', price: number, quantity: number) => Promise<boolean>;
+  executeTrade: (symbol: string, side: 'buy' | 'sell', price: number, quantity: number, yahooSymbol?: string) => Promise<boolean>;
   placeLimitBuyOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean }) => Promise<boolean>;
   placeLimitSellOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean }) => Promise<boolean>;
   cancelLimitOrder: (orderId: string) => Promise<boolean>;
@@ -399,13 +399,13 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     set(updates);
   },
 
-  executeTrade: async (symbol, side, price, quantity) => {
+  executeTrade: async (symbol, side, price, quantity, yahooSymbol) => {
     const userId = await getUserId();
     if (!userId) return false;
 
     const state = get();
     const asset = state.watchlist.find((item) => item.symbol === symbol);
-    const inferredYahoo = inferYahooSymbol(symbol, state);
+    const inferredYahoo = yahooSymbol || inferYahooSymbol(symbol, state);
     const fetchSymbol = asset?.yahooSymbol || inferredYahoo;
     const isYahooSymbol = !!fetchSymbol && (fetchSymbol.includes('.') || fetchSymbol.startsWith('^') || state.marketRegion === 'US');
     const liveQuote = await fetchYahooFinanceData(fetchSymbol, 'SD_1D', false, isIndianYahooSymbol(fetchSymbol) ? 'IN' : 'US', true, isYahooSymbol);
