@@ -17,7 +17,10 @@ import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import AISignals from '@/components/AISignals';
+import InfoButton from '@/components/InfoButton';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { incrementUserCounter } from '@/lib/userLocalStorage';
 import { addRecentlyViewedStock, updateRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
@@ -398,8 +401,10 @@ export default function StockDetailPage() {
   const { marketRegion, setSelectedSymbol, setSelectedTimeframe, watchlist, loadUserWatchlist, positions } = useTradingStore();
   const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
+  const { user } = useAuth();
   const { awardXP: awardPageXP, unlockAchievement } = useGamificationContext();
   const viewTrackedRef = useRef(false);
+  const fundamentalsTrackedRef = useRef(false);
   const { holdings: sipHoldings = [] } = useSipHoldingsLive();
   const { data: sipPlans } = useSipPlans();
   const currentHolding = sipHoldings.find(h => h.symbol === symbol || h.symbol === data?.symbol || h.symbol === data?.yahooSymbol);
@@ -657,6 +662,14 @@ export default function StockDetailPage() {
     });
   }, [data, location.state]);
 
+  useEffect(() => {
+    if (!data || !user || fundamentalsTrackedRef.current) return;
+    fundamentalsTrackedRef.current = true;
+    const views = incrementUserCounter(user.id, 'fundamentals_views');
+    if (views >= 5) unlockAchievement('fundamentals_5').catch(() => {});
+    if (views >= 25) unlockAchievement('fundamentals_25').catch(() => {});
+  }, [data, user, unlockAchievement]);
+
   // Track VIEW_STOCK_DETAIL for gamification (once per symbol visit)
   const awardPageXPRef = useRef(awardPageXP);
   awardPageXPRef.current = awardPageXP;
@@ -665,7 +678,7 @@ export default function StockDetailPage() {
       viewTrackedRef.current = true;
       awardPageXPRef.current('VIEW_STOCK_DETAIL').catch(() => {});
     }
-    return () => { viewTrackedRef.current = false; };
+    return () => { viewTrackedRef.current = false; fundamentalsTrackedRef.current = false; };
   }, [symbol]);
   const handleTimeframeChange = useCallback((tf: string) => {
     setChartTf(tf);
@@ -727,12 +740,12 @@ export default function StockDetailPage() {
   const isUp = data.change >= 0;
 
   const unavailable = 'Data temporarily unavailable';
-  const fundItems: { icon: any; label: string; value: string }[] = [
-    { icon: Building2, label: 'Market Cap', value: data.marketCap != null ? formatLargeNumber(data.marketCap) : unavailable },
-    { icon: BarChart3, label: 'P/E Ratio', value: data.peRatio != null ? data.peRatio.toFixed(2) : unavailable },
-    { icon: DollarSign, label: 'EPS', value: data.eps != null ? `₹${data.eps.toFixed(2)}` : unavailable },
-    { icon: Layers, label: 'Revenue', value: data.revenue != null ? formatLargeNumber(data.revenue) : unavailable },
-    { icon: Target, label: 'Div Yield', value: data.dividendYield != null && data.dividendYield > 0 ? `${(data.dividendYield * 100).toFixed(2)}%` : unavailable },
+  const fundItems: { icon: any; label: string; value: string; infoTerm?: string }[] = [
+    { icon: Building2, label: 'Market Cap', value: data.marketCap != null ? formatLargeNumber(data.marketCap) : unavailable, infoTerm: 'Market Cap' },
+    { icon: BarChart3, label: 'P/E Ratio', value: data.peRatio != null ? data.peRatio.toFixed(2) : unavailable, infoTerm: 'P/E Ratio' },
+    { icon: DollarSign, label: 'EPS', value: data.eps != null ? `₹${data.eps.toFixed(2)}` : unavailable, infoTerm: 'EPS' },
+    { icon: Layers, label: 'Revenue', value: data.revenue != null ? formatLargeNumber(data.revenue) : unavailable, infoTerm: 'Revenue' },
+    { icon: Target, label: 'Div Yield', value: data.dividendYield != null && data.dividendYield > 0 ? `${(data.dividendYield * 100).toFixed(2)}%` : unavailable, infoTerm: 'Dividend Yield' },
   ];
   if (data.volume != null) fundItems.push({ icon: Activity, label: 'Volume', value: data.volume.toLocaleString('en-IN') });
   if (data.avgVolume != null) fundItems.push({ icon: Layers, label: 'Avg Volume', value: data.avgVolume.toLocaleString('en-IN') });
@@ -895,7 +908,7 @@ export default function StockDetailPage() {
           {fundItems.length > 0 ? (
             <div className="grid grid-cols-2 gap-2.5">
               {fundItems.map((item) => (
-                <FundCard key={item.label} icon={item.icon} label={item.label} value={item.value} />
+                <FundCard key={item.label} icon={item.icon} label={item.label} value={item.value} infoTerm={item.infoTerm} />
               ))}
             </div>
           ) : (
@@ -1037,13 +1050,14 @@ export default function StockDetailPage() {
 
   return mainContent;
 }
-function FundCard({ icon: Icon, label, value }: { icon: any; label: string; value: string }) {
+function FundCard({ icon: Icon, label, value, infoTerm }: { icon: any; label: string; value: string; infoTerm?: string }) {
   const unavailable = value === 'Data temporarily unavailable';
   return (
     <div className="rounded-2xl bg-card/40 p-3.5 space-y-1.5">
       <div className="flex items-center gap-1.5">
         <Icon className="w-3 h-3 text-muted-foreground/40" />
         <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">{label}</p>
+        {infoTerm && <InfoButton term={infoTerm} size={11} showLearningHint={false} />}
       </div>
       <p className={`${unavailable ? 'font-sans text-[10px] leading-snug text-muted-foreground/50' : 'font-mono text-sm font-bold text-foreground'}`}>{value}</p>
     </div>

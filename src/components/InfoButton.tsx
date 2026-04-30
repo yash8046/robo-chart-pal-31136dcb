@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Info, X, AlertTriangle, Target, BookOpen } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { getTermEducation, recordTermTap, shouldShowHint } from '@/lib/tradingEducation';
+import { getTermEducation, recordTermTap, shouldShowHint, TRADING_TERMS } from '@/lib/tradingEducation';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import {
   Drawer,
@@ -52,10 +52,18 @@ export default function InfoButton({ term, size = 12, className = '', showLearni
   if (!education) return null;
 
   const handleOpen = () => {
-    recordTermTap(term);
+    const progress = recordTermTap(term);
     const normalized = term.toLowerCase().replace(/[^a-z]/g, '');
+    const viewedCount = Object.keys(TRADING_TERMS).filter(k => (progress[k]?.taps || 0) >= 1).length;
+    const fundamentalKeys = ['marketcap', 'peratio', 'eps', 'revenue', 'dividendyield', 'beta'];
+    const fundamentalsViewed = fundamentalKeys.filter(k => (progress[k]?.taps || 0) >= 1).length;
     if (normalized.includes('rsi')) unlockAchievement('learn_rsi').catch(() => {});
     if (normalized.includes('adx')) unlockAchievement('learn_ema').catch(() => {});
+    if (viewedCount >= 5) unlockAchievement('learn_5').catch(() => {});
+    if (viewedCount >= 10) unlockAchievement('learn_10').catch(() => {});
+    if (viewedCount >= Object.keys(TRADING_TERMS).length) unlockAchievement('learn_all').catch(() => {});
+    if (fundamentalKeys.includes(normalized) && fundamentalsViewed >= 5) unlockAchievement('fundamentals_info_5').catch(() => {});
+    if (fundamentalKeys.includes(normalized) && fundamentalsViewed >= fundamentalKeys.length) unlockAchievement('fundamentals_info_all').catch(() => {});
     setShowHint(false);
     setOpen(true);
   };

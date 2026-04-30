@@ -128,8 +128,8 @@ async function fetchYahooTimeseriesFundamentals(symbol: string) {
 
   const latestRaw = (field: string) => {
     const item = result.find((entry: any) => entry?.meta?.type?.includes(field) && Array.isArray(entry[field]));
-    const latest = item?.[field]?.filter((v: any) => typeof v?.reportedValue?.raw === "number").at(-1);
-    return latest?.reportedValue?.raw ?? null;
+    const latest = item?.[field]?.filter((v: any) => typeof v?.reportedValue?.raw === "number" || typeof v?.dataValue === "number").at(-1);
+    return latest?.reportedValue?.raw ?? latest?.dataValue ?? null;
   };
 
   return {
