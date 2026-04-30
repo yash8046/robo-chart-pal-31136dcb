@@ -444,7 +444,7 @@ export default function BottomToolDock({
         ref={dockRef}
         data-bottom-dock
         data-compact="false"
-        className="relative left-0 right-0 z-[140] flex flex-col border-t flex-shrink-0"
+        className="chart-bottom-toolbar-debug relative left-0 right-0 z-[140] flex flex-col border-t flex-shrink-0"
         style={{
           minHeight: isLandscapeSmall ? 'clamp(42px, 13dvh, 54px)' : 56,
           background: 'hsl(var(--background) / 0.98)',
