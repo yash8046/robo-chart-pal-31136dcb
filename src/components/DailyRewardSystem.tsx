@@ -45,6 +45,7 @@ export function RewardStreakCards({
   canClaimDaily,
   claimedDay,
   compact = false,
+  layout = 'scroll',
   onClaim,
   claiming = false,
 }: {
@@ -52,17 +53,24 @@ export function RewardStreakCards({
   canClaimDaily: boolean;
   claimedDay?: number | null;
   compact?: boolean;
+  layout?: 'scroll' | 'popup';
   onClaim?: () => void;
   claiming?: boolean;
 }) {
   return (
-    <div className={cn('grid grid-cols-7 gap-2', compact && 'gap-1.5')}>
+    <div className={cn(
+      layout === 'popup'
+        ? 'grid grid-cols-4 gap-2.5'
+        : 'flex gap-2 overflow-x-auto pb-1 scrollbar-none snap-x snap-mandatory',
+      compact && layout !== 'popup' && 'gap-2'
+    )}>
       {DAILY_REWARD_AMOUNTS.map((reward, i) => {
         const isToday = i === currentDayIndex;
         const isCurrent = isToday && canClaimDaily;
         const isClaimed = i < currentDayIndex || claimedDay === i || (isToday && !canClaimDaily);
         const isLocked = i > currentDayIndex;
         const isBonus = i === 6;
+        const Icon = isBonus ? Trophy : isLocked ? Gift : isClaimed && !isCurrent ? Check : i % 2 === 0 ? Zap : Gem;
 
         return (
           <button
@@ -71,11 +79,15 @@ export function RewardStreakCards({
             disabled={!isCurrent || claiming}
             onClick={isCurrent ? onClaim : undefined}
             className={cn(
-              'reward-card relative isolate flex min-w-0 flex-col items-center justify-between overflow-hidden rounded-[18px] border transition-all duration-300 active:scale-95',
-              compact ? 'min-h-[74px] px-1.5 py-2' : 'min-h-[112px] px-2 py-3',
+              'reward-card relative isolate flex flex-col items-center justify-between overflow-hidden rounded-[20px] border transition-all duration-300 active:scale-95 snap-start',
+              layout === 'popup'
+                ? cn('min-h-[108px] px-2.5 py-3', isBonus && 'col-span-2 min-h-[112px]')
+                : compact
+                  ? 'min-h-[92px] min-w-[78px] px-2.5 py-3'
+                  : 'min-h-[112px] min-w-[92px] px-2.5 py-3',
               isCurrent && 'reward-card-today',
               isClaimed && !isCurrent && 'reward-card-claimed',
-              isLocked && 'opacity-55',
+              isLocked && 'reward-card-locked',
               isBonus && 'reward-card-bonus'
             )}
           >
@@ -86,10 +98,10 @@ export function RewardStreakCards({
               </span>
             )}
 
-            <span className={cn('font-black text-muted-foreground', compact ? 'text-[8px]' : 'text-[10px]')}>Day {i + 1}</span>
+            <span className={cn('font-black uppercase tracking-wide text-muted-foreground', compact ? 'text-[8px]' : 'text-[10px]')}>Day {i + 1}</span>
 
             <span
-              className={cn('grid rounded-full place-items-center', compact ? 'h-7 w-7' : 'h-11 w-11')}
+              className={cn('grid rounded-full place-items-center transition-transform duration-300', isCurrent && 'scale-110', compact ? 'h-8 w-8' : 'h-11 w-11')}
               style={{
                 background: isLocked
                   ? 'hsl(var(--muted) / 0.58)'
@@ -98,21 +110,19 @@ export function RewardStreakCards({
                     : 'linear-gradient(135deg, hsl(var(--gain) / 0.24), hsl(var(--primary) / 0.18))',
               }}
             >
-              {isClaimed && !isCurrent ? (
-                <Check className={cn('text-gain', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
-              ) : isBonus ? (
-                <Trophy className={cn('text-warning', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
-              ) : isLocked ? (
-                <Gift className={cn('text-primary/70', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
-              ) : (
-                <Gem className={cn('text-primary', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
-              )}
+              <Icon className={cn(isClaimed && !isCurrent ? 'text-gain' : isBonus ? 'text-warning' : isLocked ? 'text-primary/60' : 'text-primary', compact ? 'h-4 w-4' : 'h-5 w-5')} />
             </span>
 
             <span className={cn('flex items-center gap-0.5 font-black text-foreground', compact ? 'text-[11px]' : 'text-sm')}>
               <Zap className={cn('text-primary', compact ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5')} />
               {reward}
             </span>
+
+            {layout === 'popup' && (
+              <span className={cn('rounded-full px-2 py-0.5 text-[8px] font-black uppercase', isCurrent ? 'text-primary' : isClaimed ? 'text-gain' : 'text-muted-foreground')} style={{ background: 'hsl(var(--background) / 0.34)' }}>
+                {isCurrent ? 'Today' : isClaimed ? 'Claimed' : 'Locked'}
+              </span>
+            )}
 
             {isCurrent && claiming && <Loader2 className="absolute -right-1 -top-1 h-4 w-4 animate-spin text-primary" />}
           </button>
