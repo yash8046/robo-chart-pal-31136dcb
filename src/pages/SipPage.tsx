@@ -283,6 +283,7 @@ export default function SipPage() {
               <SipCard
                 key={p.id}
                 plan={p}
+                units={unitsBySymbol[`${p.asset_type}:${p.symbol}`]}
                 onToggle={() => toggleStatus.mutate({ id: p.id, status: 'paused' })}
                 onDelete={() => deleteSip.mutate(p.id)}
               />
@@ -300,6 +301,7 @@ export default function SipPage() {
               <SipCard
                 key={p.id}
                 plan={p}
+                units={unitsBySymbol[`${p.asset_type}:${p.symbol}`]}
                 onToggle={() => toggleStatus.mutate({ id: p.id, status: 'active' })}
                 onDelete={() => deleteSip.mutate(p.id)}
               />
