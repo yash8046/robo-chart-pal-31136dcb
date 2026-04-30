@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
-import { Search, Zap, Star, Briefcase, Compass, ChevronRight, ArrowUpRight, ArrowDownRight, X } from 'lucide-react';
+import { Search, Zap, Star, Briefcase, Compass, ChevronRight, ArrowUpRight, ArrowDownRight, X, BarChart3 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -287,6 +287,22 @@ const Index = () => {
               {activeTab === 'holdings' && (
                 <div className="space-y-6">
                   <PortfolioSummary />
+                  <button
+                    type="button"
+                    onClick={() => navigate('/portfolio/stocks/performance')}
+                    className="flex min-h-14 w-full items-center justify-between rounded-2xl border border-border/50 bg-card/50 px-4 text-left active:scale-[0.98] transition-transform"
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary/10">
+                        <BarChart3 className="h-5 w-5 text-primary" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-black text-foreground">Stock Performance</span>
+                        <span className="block truncate text-[10px] font-semibold text-muted-foreground/60">Stock holdings and stock SIP analytics</span>
+                      </span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+                  </button>
                   <OpenOrders />
                   <Positions />
                 </div>
@@ -467,6 +483,22 @@ const Index = () => {
           {activeTab === 'holdings' && (
             <div className="space-y-5">
               <PortfolioSummary />
+              <button
+                type="button"
+                onClick={() => navigate('/portfolio/stocks/performance')}
+                className="flex min-h-14 w-full items-center justify-between rounded-2xl border border-border/50 bg-card/50 px-4 text-left active:scale-[0.98] transition-transform"
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary/10">
+                    <BarChart3 className="h-5 w-5 text-primary" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-black text-foreground">Stock Performance</span>
+                    <span className="block truncate text-[10px] font-semibold text-muted-foreground/60">Stock holdings and stock SIP analytics</span>
+                  </span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+              </button>
               <OpenOrders />
               <Positions />
               <TradeHistory />
