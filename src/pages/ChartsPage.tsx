@@ -339,18 +339,6 @@ export default function ChartsPage() {
                 <RotateCw className="relative w-4 h-4 text-primary drop-shadow-[0_0_6px_hsl(var(--primary)/0.6)]" strokeWidth={2.4} />
               </button>
             )}
-            <button
-              onClick={toggleFullscreen}
-              className="w-9 h-9 rounded-lg flex items-center justify-center text-muted-foreground/80 hover:text-foreground transition-colors active:scale-90"
-              style={{
-                background: 'hsl(var(--card-bg))',
-                border: '1px solid hsl(var(--border-color))',
-              }}
-              title="Fullscreen"
-              aria-label="Toggle fullscreen"
-            >
-              <Maximize2 className="w-4 h-4" />
-            </button>
           </div>
         </div>
       )}
