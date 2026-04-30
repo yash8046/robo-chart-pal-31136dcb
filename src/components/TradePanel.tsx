@@ -38,6 +38,7 @@ export default function TradePanel() {
   const canBuy = total <= balance && Number(quantity) > 0 && orderPrice > 0;
 
   const currentPosition = positions.find(p => p.symbol === selectedSymbol);
+  const resolvedYahooSymbol = currentAsset?.yahooSymbol || currentPosition?.yahooSymbol;
   const heldQty = currentPosition?.quantity || 0;
   const canSell = heldQty > 0 && Number(quantity) > 0 && Number(quantity) <= heldQty && price > 0;
 
@@ -53,7 +54,7 @@ export default function TradePanel() {
         return;
       }
       try {
-        const placed = await placeLimitBuyOrder(selectedSymbol, currentAsset?.yahooSymbol, currentAsset?.name || selectedSymbol, limitPriceValue, Number(quantity));
+        const placed = await placeLimitBuyOrder(selectedSymbol, resolvedYahooSymbol, currentAsset?.name || selectedSymbol, limitPriceValue, Number(quantity));
         if (!placed) return;
         setQuantity('1');
         setLimitPrice('');
@@ -69,7 +70,7 @@ export default function TradePanel() {
     }
     try {
       await showTradeAdBeforeExecution();
-      const executed = await executeTrade(selectedSymbol, side, price, Number(quantity));
+      const executed = await executeTrade(selectedSymbol, side, price, Number(quantity), resolvedYahooSymbol);
       if (!executed) return;
       setQuantity('1');
       toast.success(`${side === 'buy' ? 'Long' : 'Short'} simulated`);

@@ -14,6 +14,7 @@ interface Props {
   onClose: () => void;
   side: 'buy' | 'sell';
   symbol: string;
+  yahooSymbol?: string;
   price: number;
   stockName: string;
 }
@@ -88,7 +89,7 @@ async function triggerHaptic() {
   }
 }
 
-export default function TradeBottomSheet({ open, onClose, side, symbol, price, stockName }: Props) {
+export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSymbol, price, stockName }: Props) {
   const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, loadFromDB, trades, watchlist } = useTradingStore();
   const { trades: cryptoTrades } = useCryptoStore();
   const { awardXP, unlockAchievement } = useGamificationContext();
@@ -140,8 +141,11 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
     if (!canExecute || processing) return;
     setProcessing(true);
     try {
+      const wlItem = watchlist.find(w => w.symbol === symbol);
+      const positionItem = positions.find(p => p.symbol === symbol);
+      const resolvedYahoo = yahooSymbol || wlItem?.yahooSymbol || positionItem?.yahooSymbol;
       if (isBuy && orderType === 'limit') {
-        const placed = await placeLimitBuyOrder(symbol, undefined, stockName || symbol, limitPriceValue, qty, { timeInForce, allowMarketFallback });
+        const placed = await placeLimitBuyOrder(symbol, resolvedYahoo, stockName || symbol, limitPriceValue, qty, { timeInForce, allowMarketFallback });
         if (!placed) {
           toast.error('Limit order was not placed. Please check balance or price.');
           setProcessing(false);
@@ -156,13 +160,11 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
       // globally selected marketRegion — a user can hold US stocks while
       // browsing the India region, and vice versa). The yahooSymbol suffix
       // (.NS / .BO) drives correct timezone-aware market-hours checks.
-      const wlItem = watchlist.find(w => w.symbol === symbol);
-      const resolvedYahoo = wlItem?.yahooSymbol;
       const resolvedRegion: 'IN' | 'US' | undefined = resolvedYahoo
         ? undefined
         : useTradingStore.getState().marketRegion;
       const marketClosed = !isStockMarketOpen(resolvedYahoo, resolvedRegion);
-      const executed = await executeTrade(symbol, side, price, qty);
+      const executed = await executeTrade(symbol, side, price, qty, resolvedYahoo);
       if (!executed) {
         toast.error('Order was not executed. Please check balance or quantity.');
         setProcessing(false);
