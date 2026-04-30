@@ -740,14 +740,12 @@ export default function StockDetailPage() {
 
   const isUp = data.change >= 0;
 
-  const unavailable = 'Data temporarily unavailable';
-  const fundItems: { icon: any; label: string; value: string; infoTerm?: string }[] = [
-    { icon: Building2, label: 'Market Cap', value: data.marketCap != null ? formatLargeNumber(data.marketCap) : unavailable, infoTerm: 'Market Cap' },
-    { icon: BarChart3, label: 'P/E Ratio', value: data.peRatio != null ? data.peRatio.toFixed(2) : unavailable, infoTerm: 'P/E Ratio' },
-    { icon: DollarSign, label: 'EPS', value: data.eps != null ? `₹${data.eps.toFixed(2)}` : unavailable, infoTerm: 'EPS' },
-    { icon: Layers, label: 'Revenue', value: data.revenue != null ? formatLargeNumber(data.revenue) : unavailable, infoTerm: 'Revenue' },
-    { icon: Target, label: 'Div Yield', value: data.dividendYield != null && data.dividendYield > 0 ? `${(data.dividendYield * 100).toFixed(2)}%` : unavailable, infoTerm: 'Dividend Yield' },
-  ];
+  const fundItems: { icon: any; label: string; value: string; infoTerm?: string }[] = [];
+  if (data.marketCap != null) fundItems.push({ icon: Building2, label: 'Market Cap', value: formatLargeNumber(data.marketCap), infoTerm: 'Market Cap' });
+  if (data.peRatio != null) fundItems.push({ icon: BarChart3, label: 'P/E Ratio', value: data.peRatio.toFixed(2), infoTerm: 'P/E Ratio' });
+  if (data.eps != null) fundItems.push({ icon: DollarSign, label: 'EPS', value: `₹${data.eps.toFixed(2)}`, infoTerm: 'EPS' });
+  if (data.revenue != null) fundItems.push({ icon: Layers, label: 'Revenue', value: formatLargeNumber(data.revenue), infoTerm: 'Revenue' });
+  if (data.dividendYield != null && data.dividendYield > 0) fundItems.push({ icon: Target, label: 'Div Yield', value: `${(data.dividendYield * 100).toFixed(2)}%`, infoTerm: 'Dividend Yield' });
   if (data.volume != null) fundItems.push({ icon: Activity, label: 'Volume', value: data.volume.toLocaleString('en-IN') });
   if (data.avgVolume != null) fundItems.push({ icon: Layers, label: 'Avg Volume', value: data.avgVolume.toLocaleString('en-IN') });
   if (data.high52w != null) fundItems.push({ icon: TrendingUp, label: '52W High', value: `₹${data.high52w.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` });
@@ -904,20 +902,16 @@ export default function StockDetailPage() {
         )}
 
         {/* Company Fundamentals */}
-        <div ref={fundamentalsRef} className="px-4 pb-5 scroll-mt-20">
-          <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Fundamentals</p>
-          {fundItems.length > 0 ? (
+        {fundItems.length > 0 && (
+          <div ref={fundamentalsRef} className="px-4 pb-5 scroll-mt-20">
+            <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Fundamentals</p>
             <div className="grid grid-cols-2 gap-2.5">
               {fundItems.map((item) => (
                 <FundCard key={item.label} icon={item.icon} label={item.label} value={item.value} infoTerm={item.infoTerm} />
               ))}
             </div>
-          ) : (
-            <div className="rounded-2xl bg-card/40 p-6 text-center">
-              <p className="text-xs text-muted-foreground/50">Data temporarily unavailable</p>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {niftyConstituents.length > 0 && (
           <div className="px-4 pb-5">
