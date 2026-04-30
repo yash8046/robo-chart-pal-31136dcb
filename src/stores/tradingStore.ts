@@ -543,7 +543,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
     const tif = options?.timeInForce || 'DAY';
     const fallback = !!options?.allowMarketFallback;
-    const session = getMarketSession(yahooSymbol, get().marketRegion);
+    // Resolve session from the asset's yahoo suffix, not the UI region.
+    const session = getMarketSession(yahooSymbol, yahooSymbol ? undefined : get().marketRegion);
     const timeoutAt = new Date((session.isOpen ? Date.now() : session.nextOpen) + 10 * 60_000).toISOString();
     const expiresAt = tif === 'DAY' ? new Date(session.nextClose).toISOString() : null;
 
