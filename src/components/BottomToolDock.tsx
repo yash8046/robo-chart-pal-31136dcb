@@ -123,6 +123,39 @@ export default function BottomToolDock({
   const dragFromRef = useRef<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
+  // Measure the dock's distance from the viewport bottom so the floating
+  // shortcut rail can sit directly above it (handles in-flow dock layouts
+  // where the dock is pushed up by MobileBottomNav).
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const [dockBottomInset, setDockBottomInset] = useState<number>(0);
+  useEffect(() => {
+    const el = dockRef.current;
+    if (!el) return;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      const vh = window.visualViewport?.height ?? window.innerHeight;
+      const inset = Math.max(0, Math.round(vh - rect.bottom));
+      setDockBottomInset(inset);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    if (el.parentElement) ro.observe(el.parentElement);
+    window.visualViewport?.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    const id = window.setInterval(update, 500);
+    return () => {
+      ro.disconnect();
+      window.visualViewport?.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+      window.clearInterval(id);
+    };
+  }, [isFullscreen, isLandscapeSmall, isLargeViewport]);
+
   const visibleOrder = editMode ? order : order.filter((id) => !isHidden(id));
   const pinnedToolMeta = useMemo(() => {
     const map = new Map<DrawingMode, { icon: any; label: string }>();
@@ -231,7 +264,7 @@ export default function BottomToolDock({
         data-bottom-dock
         className={`${inlineShortcutRail ? 'relative h-full w-14 rounded-none border-y-0 border-l-0' : 'fixed left-2 z-[141] max-h-[46vh] rounded-2xl'} flex flex-col gap-1.5 overflow-y-auto border p-1.5 scrollbar-none`}
         style={{
-          bottom: inlineShortcutRail ? undefined : `calc(${effectiveBottomOffset}px + env(safe-area-inset-bottom, 0px) + 66px)`,
+          bottom: inlineShortcutRail ? undefined : `calc(${dockBottomInset}px + env(safe-area-inset-bottom, 0px) + 66px)`,
           marginTop: inlineShortcutRail ? fullscreenRailTopInset : undefined,
           height: inlineShortcutRail ? `calc(100% - ${fullscreenRailTopInset})` : undefined,
           paddingLeft: 'max(0.375rem, env(safe-area-inset-left, 0px))',
@@ -387,6 +420,7 @@ export default function BottomToolDock({
       <>
       {!bottomPinnedLayout && renderShortcutRail()}
       <div
+        ref={dockRef}
         data-bottom-dock
         data-compact="false"
         className="relative left-0 right-0 z-[140] flex flex-col border-t flex-shrink-0"
