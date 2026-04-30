@@ -441,7 +441,7 @@ export default function CreditsPage() {
               </div>
             </GlassSection>
 
-            <GlassSection className="p-0 shadow-2xl" style={{}}>
+            <GlassSection className="p-0 shadow-2xl">
               <div className="relative overflow-hidden p-5" style={{ background: 'linear-gradient(145deg, hsl(var(--card) / 0.74), hsl(var(--primary) / 0.14), hsl(var(--gain) / 0.10), hsl(190 90% 72% / 0.08))' }}>
                 <div className="pointer-events-none absolute -right-10 -top-14 h-32 w-32 rounded-full blur-3xl" style={{ background: 'hsl(var(--primary) / 0.24)' }} />
                 <div className="mb-4 flex items-start justify-between gap-3">
