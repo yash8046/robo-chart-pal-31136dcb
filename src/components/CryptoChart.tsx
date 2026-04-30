@@ -711,7 +711,10 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
 
   if (fullscreen && !minimal) {
     return (
-      <div className="fixed inset-0 z-[200] bg-background flex flex-col overflow-hidden">
+      <div
+        className="fixed inset-0 z-[200] bg-background flex flex-col overflow-hidden"
+        style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+      >
         {chartContent}
       </div>
     );
