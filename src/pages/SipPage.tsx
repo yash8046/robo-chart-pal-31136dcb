@@ -228,8 +228,14 @@ export default function SipPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [showCalc, setShowCalc] = useState(false);
   const { data: plans, isLoading } = useSipPlans();
+  const { holdings: sipHoldings = [] } = useSipHoldingsLive();
   const toggleStatus = useToggleSipStatus();
   const deleteSip = useDeleteSip();
+
+  const unitsBySymbol = sipHoldings.reduce<Record<string, number>>((acc, h) => {
+    acc[`${h.asset_type}:${h.symbol}`] = (acc[`${h.asset_type}:${h.symbol}`] || 0) + h.total_qty;
+    return acc;
+  }, {});
 
   const activePlans = plans?.filter(p => p.status === 'active') || [];
   const pausedPlans = plans?.filter(p => p.status !== 'active') || [];
