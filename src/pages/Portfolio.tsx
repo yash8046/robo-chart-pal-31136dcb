@@ -601,7 +601,14 @@ export default function Portfolio() {
                 const isCryptoTrade = t.market === 'Crypto';
                 const tradeBaseAsset = isCryptoTrade ? t.symbol.replace('USDT', '') : t.symbol;
                 return (
-                <div key={t.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <div
+                  key={t.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => navigate(isCryptoTrade ? `/crypto/${encodeURIComponent(t.symbol)}` : `/stock/${encodeURIComponent(t.symbol)}`)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') navigate(isCryptoTrade ? `/crypto/${encodeURIComponent(t.symbol)}` : `/stock/${encodeURIComponent(t.symbol)}`); }}
+                  className="flex items-center justify-between gap-3 px-4 py-3 active:bg-card/60 transition-colors cursor-pointer"
+                >
                   <div className="flex min-w-0 flex-1 items-center gap-2.5">
                     {isCryptoTrade ? <CryptoLogo baseAsset={tradeBaseAsset} size={32} /> : <StockLogo symbol={t.symbol} name={t.symbol} size="sm" />}
                     <div className="min-w-0 flex-1">
