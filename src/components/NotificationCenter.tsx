@@ -47,13 +47,17 @@ function groupLabel(iso: string) {
 
 export default function NotificationCenter() {
   const { items, unread, markRead, markAllRead, remove } = useNotifications();
+  const { trackFeatureUse } = useGamificationContext();
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (open) exitFullscreenStatusBar();
-  }, [open]);
+    if (open) {
+      exitFullscreenStatusBar();
+      trackFeatureUse('notifications_opened').catch(() => {});
+    }
+  }, [open, trackFeatureUse]);
 
   const visibleItems = expanded ? items : items.slice(0, 8);
   const grouped = useMemo(() => visibleItems.reduce<Record<string, NotificationRow[]>>((acc, item) => {
