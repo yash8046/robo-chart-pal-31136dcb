@@ -713,7 +713,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
       <div
         className="flex flex-1 min-h-0 overflow-hidden"
         data-chart-area
-        style={{ paddingLeft: !minimal && toolbarLeft ? (typeof window !== 'undefined' && window.innerWidth > window.innerHeight && window.innerHeight <= 560 ? 48 : 56) : 0 }}
+        style={{ paddingLeft: !minimal && toolbarLeft ? 56 : 0 }}
       >
         <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
           <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
