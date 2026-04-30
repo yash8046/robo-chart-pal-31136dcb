@@ -51,6 +51,7 @@ export function useGamification() {
   const [loading, setLoading] = useState(true);
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
   const [xpGainEvent, setXPGainEvent] = useState<XPGainEvent | null>(null);
+  const [trackingVersion, setTrackingVersion] = useState(0);
   const celebrationQueueRef = useRef<CelebrationEvent[]>([]);
   const fetchedRef = useRef(false);
   const fetchedForUserRef = useRef<string | null>(null);
@@ -61,6 +62,7 @@ export function useGamification() {
       fetchedRef.current = false;
       fetchedForUserRef.current = user?.id ?? null;
       setLoading(true);
+      setTrackingVersion(0);
       setState({ xp: 0, level: 1, tag: 'Beginner', progress: 0, xpToNext: 50, xpInLevel: 0, unlockedAchievements: [] });
     }
   }, [user?.id]);
@@ -217,6 +219,7 @@ export function useGamification() {
   const trackFeatureUse = useCallback(async (key: TrackingKey) => {
     if (!user) return 0;
     const next = incrementUserCounter(user.id, key);
+    setTrackingVersion(v => v + 1);
     const unlocks: Partial<Record<TrackingKey, [string, number][]>> = {
       watchlist_count: [['watchlist_5', 5], ['watchlist_15', 15], ['watchlist_30', 30]],
       drawing_uses: [['used_drawing', 1], ['drawings_10', 10], ['drawings_50', 50]],
@@ -302,6 +305,7 @@ export function useGamification() {
   return {
     ...state,
     loading,
+    trackingVersion,
     celebration,
     xpGainEvent,
     streak,

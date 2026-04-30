@@ -199,14 +199,22 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
       volumeSeriesRef.current = volumeSeries;
 
       let disposed = false;
-      const observer = new ResizeObserver(() => {
-        if (disposed || !chartRef.current) return;
-        try { chart.applyOptions({ width: chartRef.current.clientWidth, height: chartRef.current.clientHeight }); } catch {}
-      });
+      let resizeRaf: number | null = null;
+      const scheduleResize = () => {
+        if (disposed) return;
+        if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
+        resizeRaf = requestAnimationFrame(() => {
+          resizeRaf = null;
+          if (disposed || !chartRef.current) return;
+          try { chart.applyOptions({ width: chartRef.current.clientWidth, height: chartRef.current.clientHeight }); } catch {}
+        });
+      };
+      const observer = new ResizeObserver(scheduleResize);
       observer.observe(chartRef.current!);
 
       cleanupRef.current = () => {
         disposed = true;
+        if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
         observer.disconnect();
         try { chart.remove(); } catch {}
         setChartApi(null);

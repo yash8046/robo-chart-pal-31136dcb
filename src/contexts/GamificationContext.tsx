@@ -10,6 +10,7 @@ import type { DailyMission } from '@/hooks/useDailyMissions';
 
 interface GamificationContextType extends GamificationState {
   loading: boolean;
+  trackingVersion: number;
   celebration: CelebrationEvent | null;
   xpGainEvent: XPGainEvent | null;
   streak: StreakState;

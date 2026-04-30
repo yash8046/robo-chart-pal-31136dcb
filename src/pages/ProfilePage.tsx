@@ -28,7 +28,7 @@ export default function ProfilePage() {
   const { user } = useAuth();
   const {
     xp, level, tag, progress, xpToNext, xpInLevel,
-    unlockedAchievements, streak, missions, trackFeatureUse,
+    unlockedAchievements, streak, missions, trackFeatureUse, trackingVersion,
   } = useGamificationContext();
   const { trades, positions, watchlist } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
@@ -117,7 +117,7 @@ export default function ProfilePage() {
       ...buildLearningStats(),
       ...buildExtendedTrackingStats(user?.id),
     };
-  }, [trades, positions, cryptoTrades, cryptoPositions, sipTransactions, watchlist, streak.currentStreak, user, level]);
+  }, [trades, positions, cryptoTrades, cryptoPositions, sipTransactions, watchlist, streak.currentStreak, user, level, trackingVersion]);
 
   const categories = useMemo(() => {
     return (['trading', 'market', 'learning', 'features'] as AchievementCategory[]).map(cat => {

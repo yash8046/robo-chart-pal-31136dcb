@@ -12,6 +12,7 @@ import type { TrackingKey } from '@/lib/userLocalStorage';
 
 interface AchievementMigrationArgs {
   loading: boolean;
+  trackingVersion: number;
   unlockedAchievements: string[];
   unlockAchievement: (id: string) => Promise<void>;
   level: number;
@@ -28,6 +29,7 @@ interface AchievementMigrationArgs {
  */
 export function useAchievementMigration({
   loading,
+  trackingVersion,
   unlockedAchievements,
   unlockAchievement,
   level,
@@ -117,7 +119,7 @@ export function useAchievementMigration({
       ...buildLearningStats(),
       ...buildExtendedTrackingStats(user?.id),
     };
-  }, [trades, positions, cryptoTrades, cryptoPositions, watchlist, streak.longestStreak, user, level]);
+  }, [trades, positions, cryptoTrades, cryptoPositions, watchlist, streak.longestStreak, user, level, trackingVersion]);
 
   useEffect(() => {
     if (!user || loading || syncingRef.current) return;
