@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import CryptoLogo from '@/components/CryptoLogo';
 import Sparkline from '@/components/Sparkline';
 import { useCryptoPersonalization } from '@/hooks/useCryptoPersonalization';
