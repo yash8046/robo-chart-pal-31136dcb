@@ -1,8 +1,9 @@
 import { useEffect, useState, useRef } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { fetchAllTickers } from '@/lib/binanceApi';
+import { fetchAllTickers, fetchKlines } from '@/lib/binanceApi';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import CryptoLogo from './CryptoLogo';
+import Sparkline from './Sparkline';
 
 interface TickerInfo {
   symbol: string;
@@ -15,6 +16,14 @@ const getChangeAmount = (price: number, changePercent: number) => {
   const previousPrice = changePercent <= -100 ? 0 : price / (1 + changePercent / 100);
   return price - previousPrice;
 };
+
+const SPARK_TTL = 5 * 60_000;
+const sparkCache: Record<string, { data: number[]; ts: number }> = (() => {
+  try { return JSON.parse(localStorage.getItem('crypto-spark-cache') || '{}'); } catch { return {}; }
+})();
+function persistSparkCache() {
+  try { localStorage.setItem('crypto-spark-cache', JSON.stringify(sparkCache)); } catch {}
+}
 
 export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: string) => void }) {
   const { setSelectedPair, usdToInr } = useCryptoStore();
