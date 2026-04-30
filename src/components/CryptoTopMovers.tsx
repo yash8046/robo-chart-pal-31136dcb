@@ -125,6 +125,7 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
 
   const Card = ({ t }: { t: TickerInfo }) => {
     const changeAmount = getChangeAmount(t.price, t.changePercent);
+    const spark = sparks[t.symbol];
 
     return (
       <button
@@ -142,15 +143,22 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
             <div className="text-[10px] text-muted-foreground/50 truncate">USDT</div>
           </div>
         </div>
-        <div className="font-mono text-[16px] font-bold text-foreground mt-2">
-          ₹{t.price.toLocaleString('en-IN', { maximumFractionDigits: 1 })}
-        </div>
-        <div className={`font-mono text-[12px] font-semibold mt-1 ${t.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
-          {t.changePercent >= 0 ? '+' : ''}{t.changePercent.toFixed(2)}%
-          {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
-            <span className="ml-1 text-[10px] font-bold opacity-80">
-              ({changeAmount >= 0 ? '+' : ''}₹{Math.abs(changeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })})
-            </span>
+        <div className="mt-2 flex items-end justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="font-mono text-[16px] font-bold text-foreground">
+              ₹{t.price.toLocaleString('en-IN', { maximumFractionDigits: 1 })}
+            </div>
+            <div className={`font-mono text-[12px] font-semibold mt-1 ${t.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
+              {t.changePercent >= 0 ? '+' : ''}{t.changePercent.toFixed(2)}%
+              {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
+                <span className="ml-1 text-[10px] font-bold opacity-80">
+                  ({changeAmount >= 0 ? '+' : ''}₹{Math.abs(changeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })})
+                </span>
+              )}
+            </div>
+          </div>
+          {spark && spark.length > 1 && (
+            <Sparkline data={spark} positive={t.changePercent >= 0} width={56} height={24} className="shrink-0 opacity-90" />
           )}
         </div>
       </button>
