@@ -5,8 +5,7 @@ import TopBar from '@/components/TopBar';
 import { Button } from '@/components/ui/button';
 import SipCreateModal from '@/components/SipCreateModal';
 import SipReturnCalculator from '@/components/SipReturnCalculator';
-import { useSipPlans, useSipTransactions, useToggleSipStatus, useDeleteSip, useSellSipUnits, type SipPlan } from '@/hooks/useSipData';
-import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
+import { useSipPlans, useSipTransactions, useToggleSipStatus, useDeleteSip, type SipPlan } from '@/hooks/useSipData';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
 function formatCompact(n: number) {
