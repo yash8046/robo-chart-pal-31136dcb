@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { FlaskConical, Download, Check, ChevronRight, Lock } from 'lucide-react';
 import { exportTradesToCSV } from '@/lib/csvExport';
 import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import StockLogo from '@/components/StockLogo';
 
@@ -14,6 +14,7 @@ function formatINR(val: number) {
 
 export default function TradeHistory() {
   const { trades, loadFromDB } = useTradingStore();
+  const navigate = useNavigate();
   const [saved, setSaved] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const { plan } = useSubscription();
@@ -88,7 +89,14 @@ export default function TradeHistory() {
       ) : (
         <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/15">
           {visible.map(trade => (
-            <div key={trade.id} className="flex items-center justify-between gap-3 px-4 py-3 active:bg-card/60 transition-colors duration-150">
+            <div
+              key={trade.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => navigate(`/stock/${encodeURIComponent(trade.symbol)}`, { state: { focus: 'fundamentals' } })}
+              onKeyDown={(e) => e.key === 'Enter' && navigate(`/stock/${encodeURIComponent(trade.symbol)}`, { state: { focus: 'fundamentals' } })}
+              className="flex items-center justify-between gap-3 px-4 py-3 active:bg-card/60 transition-colors duration-150 cursor-pointer"
+            >
               <StockLogo symbol={trade.symbol} size="sm" className="rounded-lg" />
               {/* Left: Symbol + Time */}
               <div className="min-w-0 flex-1">

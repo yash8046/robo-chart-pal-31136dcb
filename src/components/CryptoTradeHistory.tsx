@@ -5,12 +5,13 @@ import { formatINR } from '@/lib/exchangeRate';
 import { FlaskConical, Download, Check, ChevronRight, Lock } from 'lucide-react';
 import { exportTradesToCSV } from '@/lib/csvExport';
 import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import CryptoLogo from '@/components/CryptoLogo';
 
 export default function CryptoTradeHistory() {
   const { trades, loadFromDB } = useCryptoStore();
+  const navigate = useNavigate();
   const [saved, setSaved] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const { plan } = useSubscription();
@@ -88,7 +89,14 @@ export default function CryptoTradeHistory() {
           {visible.map(trade => {
             const pair = CRYPTO_PAIRS.find(p => p.symbol === trade.pair);
             return (
-              <div key={trade.id} className="flex items-center justify-between gap-3 px-4 py-3 active:bg-card/60 transition-colors duration-150">
+              <div
+                key={trade.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => navigate(`/crypto/${encodeURIComponent(trade.pair)}`, { state: { focus: 'fundamentals' } })}
+                onKeyDown={(e) => e.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(trade.pair)}`, { state: { focus: 'fundamentals' } })}
+                className="flex items-center justify-between gap-3 px-4 py-3 active:bg-card/60 transition-colors duration-150 cursor-pointer"
+              >
                 <CryptoLogo baseAsset={trade.pair.replace(/USDT$/i, '')} size={32} className="rounded-lg" neutralBackground />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
