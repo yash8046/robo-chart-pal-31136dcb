@@ -260,7 +260,7 @@ serve(async (req) => {
     const chartData = await fetchJson(chartUrl);
     const chartResult = chartData?.chart?.result?.[0];
     if (chartResult) {
-      const screener = await fetchScreenerFundamentals(resolvedSymbol).catch(() => null);
+      const screener = await fetchExtraFundamentals(resolvedSymbol).catch(() => null);
       const meta = chartResult.meta || {};
       const closes: number[] = (chartResult.indicators?.quote?.[0]?.close || []).filter(
         (v: any) => typeof v === "number" && isFinite(v),
