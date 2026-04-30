@@ -38,7 +38,12 @@ export default function OpenOrders() {
               <div className="flex min-w-0 items-center gap-2.5">
                 <StockLogo symbol={order.symbol} name={order.stockName} size="sm" />
                 <div className="min-w-0">
-                  <p className="truncate text-[13px] font-bold text-foreground">{displayStockSymbol(order.symbol)}</p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="truncate text-[13px] font-bold text-foreground">{displayStockSymbol(order.symbol)}</p>
+                    <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${order.side === 'sell' ? 'bg-loss/10 text-loss' : 'bg-profit/10 text-profit'}`}>
+                      {order.side === 'sell' ? 'SHORT' : 'LONG'}
+                    </span>
+                  </div>
                   <p className="truncate text-[10px] font-medium text-muted-foreground/50">{order.stockName}</p>
                 </div>
               </div>
@@ -55,7 +60,7 @@ export default function OpenOrders() {
 
             <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/15 pt-3">
               <div>
-                <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Limit</p>
+                <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{order.side === 'sell' ? 'Target' : 'Limit'}</p>
                 <p className="font-mono text-[11px] font-bold text-foreground/80">{formatINR(order.limitPrice)}</p>
               </div>
               <div>
@@ -63,8 +68,10 @@ export default function OpenOrders() {
                 <p className="font-mono text-[11px] font-bold text-foreground/80">{order.quantity}</p>
               </div>
               <div>
-                <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Locked</p>
-                <p className="font-mono text-[11px] font-bold text-warning/80">{formatINR(order.lockedAmount)}</p>
+                <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{order.side === 'sell' ? 'Reserved' : 'Locked'}</p>
+                <p className="font-mono text-[11px] font-bold text-warning/80">
+                  {order.side === 'sell' ? `${order.quantity} sh` : formatINR(order.lockedAmount)}
+                </p>
               </div>
             </div>
           </div>

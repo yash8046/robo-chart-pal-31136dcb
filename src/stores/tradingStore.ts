@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { assertFreshStockQuote, logTradePrice } from '@/lib/tradePriceSafety';
+import { assertFreshStockQuote, isStockMarketOpen, lastKnownStockPrice, logTradePrice } from '@/lib/tradePriceSafety';
 
 export interface Position {
   id: string;
@@ -43,6 +43,7 @@ export interface LimitOrder {
   symbol: string;
   yahooSymbol?: string;
   stockName: string;
+  side: 'buy' | 'sell';
   limitPrice: number;
   quantity: number;
   lockedAmount: number;
@@ -89,6 +90,7 @@ interface TradingState {
   setMarketRegion: (region: 'IN' | 'US') => void;
   executeTrade: (symbol: string, side: 'buy' | 'sell', price: number, quantity: number) => Promise<boolean>;
   placeLimitBuyOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number) => Promise<boolean>;
+  placeLimitSellOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number) => Promise<boolean>;
   cancelLimitOrder: (orderId: string) => Promise<boolean>;
   checkLimitOrders: () => Promise<void>;
   closePosition: (positionId: string) => Promise<boolean>;
@@ -282,6 +284,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             symbol: o.symbol,
             yahooSymbol: o.yahoo_symbol || undefined,
             stockName: o.stock_name,
+            side: (o.side === 'sell' ? 'sell' : 'buy') as 'buy' | 'sell',
             limitPrice: Number(o.limit_price),
             quantity: Number(o.quantity),
             lockedAmount: Number(o.locked_amount),
@@ -332,8 +335,22 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const asset = state.watchlist.find((item) => item.symbol === symbol);
     const fetchSymbol = asset?.yahooSymbol || symbol;
     const liveQuote = await fetchYahooFinanceData(fetchSymbol, 'SD_1D', false, state.marketRegion, true, !!asset?.yahooSymbol);
-    const fresh = assertFreshStockQuote(liveQuote, asset?.yahooSymbol || liveQuote.symbol, state.marketRegion);
     const isUS = asset?.yahooSymbol ? !isIndianYahooSymbol(asset.yahooSymbol) : state.marketRegion === 'US';
+
+    // After-hours: queue as a pending limit order at the last known close price.
+    if (!isStockMarketOpen(asset?.yahooSymbol || liveQuote.symbol, state.marketRegion)) {
+      const last = lastKnownStockPrice(liveQuote);
+      if (!last) throw new Error('Last price unavailable. Please refresh and try again.');
+      const lastInr = isUS ? last.price * latestUsdToInr : last.price;
+      // Note: the limit price stored is in the native quote currency for buys, INR for sells/buys via RPC.
+      // place_limit_buy_order locks `_limit_price * _quantity` against INR balance, so pass INR price.
+      if (side === 'buy') {
+        return get().placeLimitBuyOrder(symbol, asset?.yahooSymbol, asset?.name || symbol, lastInr, quantity);
+      }
+      return get().placeLimitSellOrder(symbol, asset?.yahooSymbol, asset?.name || symbol, lastInr, quantity);
+    }
+
+    const fresh = assertFreshStockQuote(liveQuote, asset?.yahooSymbol || liveQuote.symbol, state.marketRegion);
     price = isUS ? fresh.price * latestUsdToInr : fresh.price;
     logTradePrice({ market: 'stock', symbol, side, price, timestamp: fresh.timestamp, source: fresh.source });
     const total = price * quantity;
@@ -436,6 +453,26 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     return true;
   },
 
+  placeLimitSellOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity) => {
+    const userId = await getUserId();
+    if (!userId) return false;
+
+    const { data, error } = await (supabase as any).rpc('place_limit_sell_order', {
+      _user_id: userId,
+      _symbol: symbol,
+      _yahoo_symbol: yahooSymbol || '',
+      _stock_name: stockName || symbol,
+      _limit_price: limitPrice,
+      _quantity: quantity,
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
+
+    await get().loadFromDB();
+    await get().checkLimitOrders();
+    return true;
+  },
+
   cancelLimitOrder: async (orderId) => {
     const userId = await getUserId();
     if (!userId) return false;
@@ -461,15 +498,33 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const results = await Promise.allSettled(pending.map(async (order) => {
       const fetchSymbol = order.yahooSymbol || order.symbol;
       const data = await fetchYahooFinanceData(fetchSymbol, 'SD_1D', false, undefined, true, !!order.yahooSymbol);
+      // Only execute pending orders during live market hours.
+      if (!isStockMarketOpen(order.yahooSymbol || data.symbol)) return false;
       const fresh = assertFreshStockQuote(data, order.yahooSymbol || data.symbol);
-      const currentPrice = Number(fresh.price || 0);
-      if (currentPrice <= 0 || currentPrice > order.limitPrice) return false;
-      logTradePrice({ market: 'stock', symbol: order.symbol, side: 'buy', price: currentPrice, timestamp: fresh.timestamp, source: fresh.source });
+      const isUS = order.yahooSymbol ? !isIndianYahooSymbol(order.yahooSymbol) : false;
+      const currentPriceInr = isUS ? fresh.price * latestUsdToInr : fresh.price;
+      if (currentPriceInr <= 0) return false;
 
+      if (order.side === 'sell') {
+        // Sell when current price >= limit (sell at or above the asked price).
+        if (currentPriceInr < order.limitPrice) return false;
+        logTradePrice({ market: 'stock', symbol: order.symbol, side: 'sell', price: currentPriceInr, timestamp: fresh.timestamp, source: fresh.source });
+        const { data: result, error } = await (supabase as any).rpc('execute_limit_sell_order', {
+          _user_id: userId,
+          _order_id: order.id,
+          _current_price: currentPriceInr,
+        });
+        if (error) throw error;
+        return result?.result === 'success';
+      }
+
+      // Buy when current price <= limit.
+      if (currentPriceInr > order.limitPrice) return false;
+      logTradePrice({ market: 'stock', symbol: order.symbol, side: 'buy', price: currentPriceInr, timestamp: fresh.timestamp, source: fresh.source });
       const { data: result, error } = await (supabase as any).rpc('execute_limit_buy_order', {
         _user_id: userId,
         _order_id: order.id,
-        _current_price: currentPrice,
+        _current_price: currentPriceInr,
       });
       if (error) throw error;
       return result?.result === 'success';
@@ -489,6 +544,13 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const pos = state.positions.find(p => p.id === positionId);
     if (!pos) return false;
     const data = await fetchYahooFinanceData(pos.yahooSymbol || pos.symbol, 'SD_1D', false, undefined, true, !!pos.yahooSymbol);
+    if (!isStockMarketOpen(pos.yahooSymbol || data.symbol)) {
+      const last = lastKnownStockPrice(data);
+      if (!last) throw new Error('Last price unavailable. Please refresh and try again.');
+      const isUS = pos.yahooSymbol ? !isIndianYahooSymbol(pos.yahooSymbol) : false;
+      const lastInr = isUS ? last.price * latestUsdToInr : last.price;
+      return get().placeLimitSellOrder(pos.symbol, pos.yahooSymbol, pos.symbol, lastInr, pos.quantity);
+    }
     const fresh = assertFreshStockQuote(data, pos.yahooSymbol || data.symbol);
     const exitPrice = pos.yahooSymbol && !isIndianYahooSymbol(pos.yahooSymbol) ? fresh.price * latestUsdToInr : fresh.price;
     logTradePrice({ market: 'stock', symbol: pos.symbol, side: 'sell', price: exitPrice, timestamp: fresh.timestamp, source: fresh.source });

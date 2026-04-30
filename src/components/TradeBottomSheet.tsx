@@ -7,6 +7,7 @@ import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { showTradeAdBeforeExecution } from '@/lib/adService';
+import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 
 interface Props {
   open: boolean;
@@ -145,6 +146,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
         return;
       }
       await showTradeAdBeforeExecution();
+      const marketClosed = !isStockMarketOpen(undefined, useTradingStore.getState().marketRegion);
       const executed = await executeTrade(symbol, side, price, qty);
       if (!executed) {
         toast.error('Order was not executed. Please check balance or quantity.');
@@ -153,7 +155,11 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
       }
       setSuccess(true);
       triggerHaptic();
-      toast.success(`${isBuy ? 'Buy' : 'Sell'} order executed`);
+      if (marketClosed) {
+        toast.success(`${isBuy ? 'Buy' : 'Sell'} order queued — will execute when market opens`);
+      } else {
+        toast.success(`${isBuy ? 'Buy' : 'Sell'} order executed`);
+      }
 
       // Gamification: award XP for trade
       awardXP('TRADE_EXECUTED');
