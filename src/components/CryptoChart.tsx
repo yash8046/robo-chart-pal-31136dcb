@@ -137,10 +137,16 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
   };
 
   const {
-    drawingMode, setDrawingMode, drawingModeRef,
+    drawingMode, setDrawingMode: rawSetDrawingMode, drawingModeRef,
     drawings, addDrawing, removeDrawing, updateDrawing, commitDragUndo, clearAllDrawings, finishDrawing,
     undo, redo, canUndo, canRedo,
   } = useChartDrawings(selectedPair);
+
+  // Wrap drawing mode setter to track precision crosshair achievement
+  const setDrawingMode = useCallback((mode: any) => {
+    if (mode === 'cross_line') trackFeatureUse('crosshair_uses').catch(() => {});
+    rawSetDrawingMode(mode);
+  }, [rawSetDrawingMode, trackFeatureUse]);
 
   useEffect(() => {
     if (livePrice > 0) {
