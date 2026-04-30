@@ -538,7 +538,9 @@ export default function Portfolio() {
                                 </>
                               )}
                             </div>
-                            <SipSellButton planId={plan.id} symbol={plan.symbol} hasUnits={!!hasUnits} />
+                            {holding && (
+                              <SipSellButton holdingId={holding.id} quantity={holding.total_qty} price={holding.currentPrice} hasUnits={!!hasUnits} />
+                            )}
                           </div>
                         </div>
                       </div>
