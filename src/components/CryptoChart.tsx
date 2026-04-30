@@ -60,6 +60,21 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
   const [magnetMode, setMagnetMode] = useState(false);
   const [isDarkTheme, setIsDarkTheme] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
 
+  // Wrapped magnet toggle: track only when turning ON
+  const toggleMagnet = useCallback(() => {
+    setMagnetMode(prev => {
+      const next = !prev;
+      if (next) trackFeatureUse('magnet_uses').catch(() => {});
+      return next;
+    });
+  }, [trackFeatureUse]);
+
+  // Wrapped interval setter: track every change to a different value
+  const handleSelectInterval = useCallback((value: string) => {
+    if (selectedInterval !== value) trackFeatureUse('timeframe_changes').catch(() => {});
+    setSelectedInterval(value);
+  }, [selectedInterval, setSelectedInterval, trackFeatureUse]);
+
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const updateTheme = () => setIsDarkTheme(document.documentElement.classList.contains('dark'));
