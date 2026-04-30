@@ -561,7 +561,15 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
           _current_price: currentPriceInr,
         });
         if (error) throw error;
-        return result?.result === 'success';
+        const filled = result?.result === 'success';
+        if (filled) {
+          notifyLimitFill({
+            symbol: order.symbol, stockName: order.stockName, side: 'sell',
+            quantity: order.quantity, limitPrice: order.limitPrice,
+            fillPrice: currentPriceInr, orderId: order.id,
+          });
+        }
+        return filled;
       }
 
       // Buy when current price <= limit.
@@ -573,7 +581,15 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         _current_price: currentPriceInr,
       });
       if (error) throw error;
-      return result?.result === 'success';
+      const filled = result?.result === 'success';
+      if (filled) {
+        notifyLimitFill({
+          symbol: order.symbol, stockName: order.stockName, side: 'buy',
+          quantity: order.quantity, limitPrice: order.limitPrice,
+          fillPrice: currentPriceInr, orderId: order.id,
+        });
+      }
+      return filled;
     }));
 
     if (results.some((result) => result.status === 'fulfilled' && result.value)) {
