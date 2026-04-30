@@ -19,6 +19,7 @@ import StockLogo from '@/components/StockLogo';
 import CryptoLogo from '@/components/CryptoLogo';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
+import PortfolioPerformanceSection from '@/components/PortfolioPerformanceSection';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { fetchAllTickers } from '@/lib/binanceApi';
 
@@ -236,6 +237,18 @@ export default function Portfolio() {
               </p>
             </div>
           </div>
+        </div>
+
+        <div className="px-4 pb-5">
+          <PortfolioPerformanceSection
+            title="Portfolio Performance"
+            subtitle="Stocks, crypto and SIP holdings combined"
+            currentValue={totalPortfolio}
+            investedAmount={totalInvested}
+            empty={!hasHoldings}
+            mode="portfolio"
+            seed="portfolio-overview"
+          />
         </div>
 
         {/* ─── Tab Toggle ─── */}
