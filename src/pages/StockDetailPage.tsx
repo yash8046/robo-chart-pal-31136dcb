@@ -17,6 +17,7 @@ import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import AISignals from '@/components/AISignals';
+import PortfolioPerformanceSection from '@/components/PortfolioPerformanceSection';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { addRecentlyViewedStock, updateRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 import { displayStockSymbol } from '@/lib/displaySymbols';
@@ -398,6 +399,8 @@ export default function StockDetailPage() {
   const { data: sipPlans } = useSipPlans();
   const currentHolding = sipHoldings.find(h => h.symbol === symbol || h.symbol === data?.symbol || h.symbol === data?.yahooSymbol);
   const currentPosition = positions.find(p => p.symbol === symbol || p.symbol === data?.symbol || p.symbol === data?.yahooSymbol);
+  const stockPerformanceInvested = (currentPosition ? currentPosition.entryPrice * currentPosition.quantity : 0) + (currentHolding?.total_invested ?? 0);
+  const stockPerformanceCurrent = (currentPosition ? currentPosition.currentPrice * currentPosition.quantity : 0) + (currentHolding?.currentValue ?? 0);
   const activeSipCount = sipPlans?.filter(p => p.symbol === symbol && p.status === 'active').length ?? 0;
   const fundamentalsRef = useRef<HTMLDivElement>(null);
 
