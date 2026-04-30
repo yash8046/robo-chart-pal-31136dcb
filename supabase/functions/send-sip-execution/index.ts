@@ -66,22 +66,38 @@ Deno.serve(async (req) => {
     const today = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
     const next = new Date(nextDate).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
 
-    const html = `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f6f7f9;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#1a1f2e;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;">
+    const html = `<!DOCTYPE html><html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<style>
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  @media (prefers-color-scheme: dark) {
+    .bg-page { background:#0b0f1a !important; }
+    .bg-card { background:#111827 !important; border-color:#1f2937 !important; }
+    .text-primary { color:#f1f5f9 !important; }
+    .text-muted { color:#94a3b8 !important; }
+    .text-faint { color:#64748b !important; }
+    .border-soft { border-color:#1f2937 !important; }
+    .row-divider { border-color:#1f2937 !important; }
+  }
+</style>
+</head><body class="bg-page" style="margin:0;padding:24px;background:#f6f7f9;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#1a1f2e;">
+  <table width="100%" cellpadding="0" cellspacing="0" class="bg-card" style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;">
     <tr><td style="padding:28px;">
-      <p style="margin:0 0 16px;font-size:14px;color:#6b7280;">Algo Insight</p>
-      <h1 style="margin:0 0 18px;font-size:20px;font-weight:600;">SIP executed</h1>
-      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;">Hi ${userName},</p>
-      <p style="margin:0 0 22px;font-size:14px;line-height:1.6;">Your monthly SIP was processed successfully.</p>
-      <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:8px;margin-bottom:22px;">
-        <tr><td style="padding:14px 16px;border-bottom:1px solid #f1f3f5;font-size:13px;"><span style="color:#6b7280;">Asset</span><span style="float:right;font-weight:600;">${symbol}</span></td></tr>
-        <tr><td style="padding:14px 16px;border-bottom:1px solid #f1f3f5;font-size:13px;"><span style="color:#6b7280;">Amount deducted</span><span style="float:right;font-weight:600;">${fmtAmount}</span></td></tr>
-        <tr><td style="padding:14px 16px;border-bottom:1px solid #f1f3f5;font-size:13px;"><span style="color:#6b7280;">Unit price</span><span style="float:right;font-weight:600;">${fmtPrice}</span></td></tr>
-        <tr><td style="padding:14px 16px;border-bottom:1px solid #f1f3f5;font-size:13px;"><span style="color:#6b7280;">Quantity</span><span style="float:right;font-weight:600;">${fmtQty}</span></td></tr>
-        <tr><td style="padding:14px 16px;border-bottom:1px solid #f1f3f5;font-size:13px;"><span style="color:#6b7280;">Execution date</span><span style="float:right;font-weight:600;">${today}</span></td></tr>
-        <tr><td style="padding:14px 16px;font-size:13px;"><span style="color:#6b7280;">Next scheduled</span><span style="float:right;font-weight:600;">${next}</span></td></tr>
+      <p class="text-muted" style="margin:0 0 16px;font-size:14px;color:#6b7280;">Algo Insight</p>
+      <h1 class="text-primary" style="margin:0 0 18px;font-size:20px;font-weight:600;color:#1a1f2e;">SIP executed</h1>
+      <p class="text-primary" style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#1a1f2e;">Hi ${userName},</p>
+      <p class="text-primary" style="margin:0 0 22px;font-size:14px;line-height:1.6;color:#1a1f2e;">Your monthly SIP was processed successfully.</p>
+      <table width="100%" cellpadding="0" cellspacing="0" class="border-soft" style="border:1px solid #e5e7eb;border-radius:8px;margin-bottom:22px;">
+        <tr><td class="row-divider" style="padding:14px 16px;border-bottom:1px solid #f1f3f5;font-size:13px;"><span class="text-muted" style="color:#6b7280;">Asset</span><span class="text-primary" style="float:right;font-weight:600;color:#1a1f2e;">${symbol}</span></td></tr>
+        <tr><td class="row-divider" style="padding:14px 16px;border-bottom:1px solid #f1f3f5;font-size:13px;"><span class="text-muted" style="color:#6b7280;">Amount deducted</span><span class="text-primary" style="float:right;font-weight:600;color:#1a1f2e;">${fmtAmount}</span></td></tr>
+        <tr><td class="row-divider" style="padding:14px 16px;border-bottom:1px solid #f1f3f5;font-size:13px;"><span class="text-muted" style="color:#6b7280;">Unit price</span><span class="text-primary" style="float:right;font-weight:600;color:#1a1f2e;">${fmtPrice}</span></td></tr>
+        <tr><td class="row-divider" style="padding:14px 16px;border-bottom:1px solid #f1f3f5;font-size:13px;"><span class="text-muted" style="color:#6b7280;">Quantity</span><span class="text-primary" style="float:right;font-weight:600;color:#1a1f2e;">${fmtQty}</span></td></tr>
+        <tr><td class="row-divider" style="padding:14px 16px;border-bottom:1px solid #f1f3f5;font-size:13px;"><span class="text-muted" style="color:#6b7280;">Execution date</span><span class="text-primary" style="float:right;font-weight:600;color:#1a1f2e;">${today}</span></td></tr>
+        <tr><td style="padding:14px 16px;font-size:13px;"><span class="text-muted" style="color:#6b7280;">Next scheduled</span><span class="text-primary" style="float:right;font-weight:600;color:#1a1f2e;">${next}</span></td></tr>
       </table>
-      <p style="margin:24px 0 0;font-size:11px;color:#9ca3af;line-height:1.5;">Educational paper-trading simulation. Not investment advice.</p>
+      <p class="text-faint" style="margin:24px 0 0;font-size:11px;color:#9ca3af;line-height:1.5;">Educational paper-trading simulation. Not investment advice.</p>
     </td></tr>
   </table>
 </body></html>`;
