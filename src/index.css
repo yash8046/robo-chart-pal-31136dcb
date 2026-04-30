@@ -277,29 +277,13 @@
     padding-top: var(--app-safe-area-inset-top, env(safe-area-inset-top, 0px));
   }
 
-  .chart-safe-boundary-debug {
-    outline: 1px dashed hsl(var(--warning) / 0.75);
-    outline-offset: -1px;
-  }
-
-  .chart-container-debug {
-    outline: 1px solid hsl(var(--gain) / 0.72);
-    outline-offset: -2px;
-  }
-
-  .chart-top-toolbar-debug {
-    outline: 1px solid hsl(var(--primary) / 0.72);
-    outline-offset: -1px;
-  }
-
-  .chart-bottom-toolbar-debug {
-    outline: 1px solid hsl(var(--warning) / 0.72);
-    outline-offset: -1px;
-  }
-
+  /* Layout marker classes (debug outlines removed for production) */
+  .chart-safe-boundary-debug,
+  .chart-container-debug,
+  .chart-top-toolbar-debug,
+  .chart-bottom-toolbar-debug,
   .chart-pinned-tools-debug {
-    outline: 1px solid hsl(var(--loss) / 0.78);
-    outline-offset: -1px;
+    /* no visual outline */
   }
 
   /* Glassmorphism utilities */
