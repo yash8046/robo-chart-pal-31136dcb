@@ -708,9 +708,13 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         </div>
       )}
 
-      {/* Chart area — dock decides whether pinned tools reserve left space or fill bottom toolbar */}
-      <div className="flex flex-1 min-h-0 overflow-hidden">
-        <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
+      {/* Chart area — pinned tools rail (rendered by BottomToolDock) is fixed
+          to the left side, so reserve space here via paddingLeft. */}
+      <div className="flex flex-1 min-h-0 overflow-hidden" data-chart-area>
+        <div
+          className="relative flex-1 min-h-0 min-w-0 overflow-hidden"
+          style={{ paddingLeft: !minimal && toolbarLeft ? (typeof window !== 'undefined' && window.innerWidth > window.innerHeight && window.innerHeight <= 560 ? 48 : 56) : 0 }}
+        >
           <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
           {!minimal && (
             <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
