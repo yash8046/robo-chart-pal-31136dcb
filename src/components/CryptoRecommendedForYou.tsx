@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import CryptoLogo from '@/components/CryptoLogo';
 import Sparkline from '@/components/Sparkline';
 import { useCryptoPersonalization } from '@/hooks/useCryptoPersonalization';
@@ -93,6 +94,7 @@ function ViewMoreCard({ items, visibleCount, onClick }: { items: CryptoCardItem[
 }
 
 export default function CryptoRecommendedForYou({ onSelect }: { onSelect: (symbol: string) => void }) {
+  const navigate = useNavigate();
   const { recommendations } = useCryptoPersonalization();
   const { usdToInr } = useCryptoStore();
   const [pricedItems, setPricedItems] = useState<CryptoCardItem[]>([]);
@@ -101,7 +103,6 @@ export default function CryptoRecommendedForYou({ onSelect }: { onSelect: (symbo
     for (const [k, v] of Object.entries(sparkCache)) out[k] = v.data;
     return out;
   });
-  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -172,7 +173,7 @@ export default function CryptoRecommendedForYou({ onSelect }: { onSelect: (symbo
   if (recommendations.length === 0) return null;
 
   const items = pricedItems.length > 0 ? pricedItems : recommendations;
-  const visibleItems = showAll ? items : items.slice(0, 3);
+  const visibleItems = items.slice(0, 3);
 
   return (
     <section className="space-y-3">
@@ -191,7 +192,7 @@ export default function CryptoRecommendedForYou({ onSelect }: { onSelect: (symbo
             onClick={() => onSelect(crypto.symbol)}
           />
         ))}
-        {!showAll && items.length > 3 && <ViewMoreCard items={items} visibleCount={3} onClick={() => setShowAll(true)} />}
+        {items.length > 3 && <ViewMoreCard items={items} visibleCount={3} onClick={() => navigate('/crypto-recommendations')} />}
       </div>
     </section>
   );
