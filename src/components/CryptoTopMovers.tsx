@@ -1,8 +1,9 @@
 import { useEffect, useState, useRef } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { fetchAllTickers } from '@/lib/binanceApi';
+import { fetchAllTickers, fetchKlines } from '@/lib/binanceApi';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import CryptoLogo from './CryptoLogo';
+import Sparkline from './Sparkline';
 
 interface TickerInfo {
   symbol: string;
@@ -16,6 +17,14 @@ const getChangeAmount = (price: number, changePercent: number) => {
   return price - previousPrice;
 };
 
+const SPARK_TTL = 5 * 60_000;
+const sparkCache: Record<string, { data: number[]; ts: number }> = (() => {
+  try { return JSON.parse(localStorage.getItem('crypto-spark-cache') || '{}'); } catch { return {}; }
+})();
+function persistSparkCache() {
+  try { localStorage.setItem('crypto-spark-cache', JSON.stringify(sparkCache)); } catch {}
+}
+
 export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: string) => void }) {
   const { setSelectedPair, usdToInr } = useCryptoStore();
   const [tickers, setTickers] = useState<TickerInfo[]>(() => {
@@ -23,6 +32,11 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
       const cached = localStorage.getItem('crypto-top-movers');
       return cached ? JSON.parse(cached) : [];
     } catch { return []; }
+  });
+  const [sparks, setSparks] = useState<Record<string, number[]>>(() => {
+    const out: Record<string, number[]> = {};
+    for (const [k, v] of Object.entries(sparkCache)) out[k] = v.data;
+    return out;
   });
   const mountedRef = useRef(true);
 
@@ -46,7 +60,6 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
             });
           }
         }
-        // Only overwrite if we got a meaningful payload — keeps previous data visible on partial/empty responses
         if (valid.length > 0) {
           setTickers(valid);
           try { localStorage.setItem('crypto-top-movers', JSON.stringify(valid)); } catch {}
@@ -54,7 +67,6 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
           console.warn('CryptoTopMovers: empty ticker response, keeping previous data');
         }
       } catch (e) {
-        // Keep showing previous tickers on transient network errors
         console.warn('CryptoTopMovers fetch error (keeping cached):', e);
       }
     };
@@ -67,11 +79,44 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
     };
   }, [usdToInr]);
 
+  // Lazy-load sparkline klines for the visible (top gainers + losers) cards.
+  const sortedAll = [...tickers].sort((a, b) => b.changePercent - a.changePercent);
+  const visibleSymbols = [
+    ...sortedAll.filter(t => t.changePercent > 0).slice(0, 4),
+    ...[...sortedAll].reverse().filter(t => t.changePercent < 0).slice(0, 4),
+  ].map(t => t.symbol);
+
+  useEffect(() => {
+    if (visibleSymbols.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      const updates: Record<string, number[]> = {};
+      await Promise.allSettled(visibleSymbols.map(async (sym) => {
+        const cached = sparkCache[sym];
+        if (cached && Date.now() - cached.ts < SPARK_TTL) return;
+        try {
+          // 24 × 1h candles ≈ last 24 hours
+          const klines = await fetchKlines(sym, '1h', 24);
+          const closes = (klines || []).map((k: any) => parseFloat(k[4])).filter((n: number) => Number.isFinite(n));
+          if (closes.length > 1) {
+            updates[sym] = closes;
+            sparkCache[sym] = { data: closes, ts: Date.now() };
+          }
+        } catch {}
+      }));
+      if (!cancelled && Object.keys(updates).length) {
+        persistSparkCache();
+        setSparks(prev => ({ ...prev, ...updates }));
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleSymbols.join('|')]);
+
   if (tickers.length === 0) return null;
 
-  const sorted = [...tickers].sort((a, b) => b.changePercent - a.changePercent);
-  const gainers = sorted.filter(t => t.changePercent > 0).slice(0, 4);
-  const losers = [...sorted].reverse().filter(t => t.changePercent < 0).slice(0, 4);
+  const gainers = sortedAll.filter(t => t.changePercent > 0).slice(0, 4);
+  const losers = [...sortedAll].reverse().filter(t => t.changePercent < 0).slice(0, 4);
 
   const handleClick = (sym: string) => {
     setSelectedPair(sym);
@@ -80,6 +125,7 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
 
   const Card = ({ t }: { t: TickerInfo }) => {
     const changeAmount = getChangeAmount(t.price, t.changePercent);
+    const spark = sparks[t.symbol];
 
     return (
       <button
@@ -97,15 +143,22 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
             <div className="text-[10px] text-muted-foreground/50 truncate">USDT</div>
           </div>
         </div>
-        <div className="font-mono text-[16px] font-bold text-foreground mt-2">
-          ₹{t.price.toLocaleString('en-IN', { maximumFractionDigits: 1 })}
-        </div>
-        <div className={`font-mono text-[12px] font-semibold mt-1 ${t.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
-          {t.changePercent >= 0 ? '+' : ''}{t.changePercent.toFixed(2)}%
-          {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
-            <span className="ml-1 text-[10px] font-bold opacity-80">
-              ({changeAmount >= 0 ? '+' : ''}₹{Math.abs(changeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })})
-            </span>
+        <div className="mt-2 flex items-end justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="font-mono text-[16px] font-bold text-foreground">
+              ₹{t.price.toLocaleString('en-IN', { maximumFractionDigits: 1 })}
+            </div>
+            <div className={`font-mono text-[12px] font-semibold mt-1 ${t.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
+              {t.changePercent >= 0 ? '+' : ''}{t.changePercent.toFixed(2)}%
+              {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
+                <span className="ml-1 text-[10px] font-bold opacity-80">
+                  ({changeAmount >= 0 ? '+' : ''}₹{Math.abs(changeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })})
+                </span>
+              )}
+            </div>
+          </div>
+          {spark && spark.length > 1 && (
+            <Sparkline data={spark} positive={t.changePercent >= 0} width={56} height={24} className="shrink-0 opacity-90" />
           )}
         </div>
       </button>

@@ -9,6 +9,7 @@ interface MarketStock {
   price: number;
   change: number;
   changeAmount?: number;
+  spark?: number[];
 }
 
 type MarketKey = 'IN' | 'US';
@@ -128,6 +129,7 @@ export default function ExploreStocks() {
     price: stock.price,
     change: stock.change,
     changeAmount: stock.changeAmount,
+    spark: stock.spark,
     currency: market === 'IN' ? '₹' : '$',
   }));
 
