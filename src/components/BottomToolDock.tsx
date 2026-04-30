@@ -111,9 +111,10 @@ export default function BottomToolDock({
   const bottomPinnedLayout = false; // Always render pins on the LEFT side rail (previous behavior)
   const inlineShortcutRail = railInline;
   const effectiveBottomOffset = isFullscreen ? 0 : bottomOffset;
-  const fullscreenRailTopInset = isFullscreen
-    ? 'max(env(safe-area-inset-top, 0px), 12px)'
-    : '0px';
+  const safeTopInset = 'var(--app-safe-area-inset-top, env(safe-area-inset-top, 0px))';
+  const safeRightInset = 'var(--app-safe-area-inset-right, env(safe-area-inset-right, 0px))';
+  const safeBottomInset = 'var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))';
+  const safeLeftInset = 'var(--app-safe-area-inset-left, env(safe-area-inset-left, 0px))';
 
   // Keep the full dock visible in fullscreen so chart tools stay immediately accessible.
   const compact = false;
@@ -281,13 +282,13 @@ export default function BottomToolDock({
       <div
         data-bottom-dock
         data-pinned-rail="true"
-        className={`${inlineShortcutRail ? 'fixed left-0 z-[141] rounded-none border-y-0 border-l-0' : 'fixed left-2 z-[141] max-h-[46vh] rounded-2xl'} flex flex-col gap-1.5 overflow-y-auto border p-1.5 scrollbar-none`}
+        className={`${inlineShortcutRail ? 'fixed left-0 z-[141] rounded-none border-y-0 border-l-0' : 'fixed left-2 z-[141] max-h-[46vh] rounded-2xl'} chart-pinned-tools-debug flex flex-col gap-1.5 overflow-y-auto border p-1.5 scrollbar-none`}
         style={{
-          top: inlineShortcutRail ? `calc(${chartTopInset}px + ${fullscreenRailTopInset})` : undefined,
+          top: inlineShortcutRail ? `max(${chartTopInset}px, calc(${safeTopInset} + 8px))` : undefined,
           bottom: inlineShortcutRail
             ? `calc(${dockBottomInset}px + ${dockHeightPx}px)`
-            : `calc(${dockBottomInset}px + env(safe-area-inset-bottom, 0px) + 66px)`,
-          paddingLeft: 'max(0.375rem, env(safe-area-inset-left, 0px))',
+            : `calc(${dockBottomInset}px + ${safeBottomInset} + 66px)`,
+          paddingLeft: `max(0.375rem, ${safeLeftInset})`,
           width: inlineShortcutRail ? railWidth : undefined,
           background: 'hsl(var(--background) / 0.9)',
           borderColor: 'hsl(var(--border) / 0.28)',
@@ -450,9 +451,9 @@ export default function BottomToolDock({
           borderColor: 'hsl(var(--border) / 0.35)',
           // Respect Android gesture-nav / iOS home indicator so the dock
           // (and the chart's X-axis above it) is never clipped.
-          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-          paddingRight: 'env(safe-area-inset-right, 0px)',
-          paddingLeft: 'env(safe-area-inset-left, 0px)',
+          paddingBottom: `calc(${safeBottomInset} + 8px)`,
+          paddingRight: safeRightInset,
+          paddingLeft: safeLeftInset,
         }}
         onContextMenu={(e) => {
           if (!editMode) {
