@@ -360,9 +360,16 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
 
   const isDrawingActive = drawingMode !== 'none';
   const hasDrawings = drawings.length > 0;
-  const fullscreenToolbarInsetStyle = isAndroid && (fullscreen || landscapeFullscreen)
-    ? { paddingTop: 'max(env(safe-area-inset-top, 0px), 0.5rem)' }
-    : undefined;
+  const safeTopInset = 'var(--app-safe-area-inset-top, env(safe-area-inset-top, 0px))';
+  const safeRightInset = 'var(--app-safe-area-inset-right, env(safe-area-inset-right, 0px))';
+  const safeBottomInset = 'var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))';
+  const safeLeftInset = 'var(--app-safe-area-inset-left, env(safe-area-inset-left, 0px))';
+  const fullscreenSafeAreaStyle = {
+    paddingTop: safeTopInset,
+    paddingRight: safeRightInset,
+    paddingBottom: `max(16px, ${safeBottomInset})`,
+    paddingLeft: safeLeftInset,
+  };
 
   // Landscape fullscreen: minimal toolbar, chart fills entire screen
   if (landscapeFullscreen) {
