@@ -61,6 +61,7 @@ export default function ChartsPage() {
       if (next) {
         document.body.classList.add('charts-fullscreen');
         enterFullscreenStatusBar();
+        trackFeatureUse('fullscreen_uses').catch(() => {});
       } else {
         document.body.classList.remove('charts-fullscreen');
         exitFullscreenStatusBar();
