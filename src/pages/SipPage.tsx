@@ -212,7 +212,7 @@ export default function SipPage() {
                 key={p.id}
                 plan={p}
                 onToggle={() => toggleStatus.mutate({ id: p.id, status: 'active' })}
-                onDelete={() => deleteSip.mutate(p.id)}
+                onDelete={() => setConfirmDeleteId(p.id)}
               />
             ))}
           </div>
