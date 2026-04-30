@@ -383,6 +383,12 @@ export default function StockDetailPage() {
   const [loading, setLoading] = useState(true);
   const hasLoadedRef = useRef(false);
   const [sipOpen, setSipOpen] = useState(false);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('openSip') === '1') {
+      setSipOpen(true);
+    }
+  }, [location.search]);
   const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell' }>({ open: false, side: 'buy' });
   const [usdToInr, setUsdToInr] = useState(85.5);
   const [chartTf, setChartTf] = useState('1D');
