@@ -66,6 +66,56 @@ async function fetchScreenerFundamentals(symbol: string) {
   };
 }
 
+// US (and global non-Indian) fallback. Yahoo's quoteSummary requires auth/crumb
+// since 2024, so we use Stooq's lightweight CSV endpoint for marketCap + PE +
+// EPS + dividend. Stooq covers US/EU/AU listings.
+async function fetchStooqFundamentals(symbol: string) {
+  // Stooq uses lowercase + .us suffix for US tickers and dashes for share classes.
+  const base = symbol.replace(/\.NS$|\.BO$/i, "").replace(/\./g, "-").toLowerCase();
+  // If symbol already has a region suffix (e.g. brk-b), append .us; if user passed
+  // an exchange-suffixed ticker we cannot map (e.g. .L, .HK), give up.
+  if (!base || /[^a-z0-9-]/.test(base)) return null;
+  const stooqSymbol = `${base}.us`;
+  // f=sp2pee — symbol, P/E, EPS. Then a separate call for marketCap (m1) + dividend (d).
+  const url = `https://stooq.com/q/l/?s=${encodeURIComponent(stooqSymbol)}&f=sd2t2ohlcvpedym1&h&e=csv`;
+  try {
+    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentals/1.0" } });
+    if (!res.ok) return null;
+    const text = await res.text();
+    const lines = text.trim().split(/\r?\n/);
+    if (lines.length < 2) return null;
+    const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
+    const values = lines[1].split(",").map((v) => v.trim());
+    const row: Record<string, string> = {};
+    headers.forEach((h, i) => { row[h] = values[i]; });
+    if (!row.symbol || row.symbol.toUpperCase() === "N/D") return null;
+    const num = (v?: string) => {
+      if (!v || v === "N/D" || v === "-") return null;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    };
+    return {
+      marketCap: num(row["marketcap"]) ?? num(row["m1"]),
+      peRatio: num(row["pe"]) ?? num(row["p/e"]),
+      eps: num(row["eps"]),
+      revenue: null,
+      dividendYield: (() => {
+        const d = num(row["dividendyield"]) ?? num(row["dy"]);
+        return d != null ? d / 100 : null;
+      })(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Combined fallback — tries the appropriate source based on the symbol shape.
+async function fetchExtraFundamentals(resolvedSymbol: string) {
+  const isIndian = /\.NS$|\.BO$/i.test(resolvedSymbol);
+  if (isIndian) return fetchScreenerFundamentals(resolvedSymbol);
+  return fetchStooqFundamentals(resolvedSymbol);
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -210,7 +260,7 @@ serve(async (req) => {
     const chartData = await fetchJson(chartUrl);
     const chartResult = chartData?.chart?.result?.[0];
     if (chartResult) {
-      const screener = await fetchScreenerFundamentals(resolvedSymbol).catch(() => null);
+      const screener = await fetchExtraFundamentals(resolvedSymbol).catch(() => null);
       const meta = chartResult.meta || {};
       const closes: number[] = (chartResult.indicators?.quote?.[0]?.close || []).filter(
         (v: any) => typeof v === "number" && isFinite(v),
