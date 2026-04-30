@@ -402,7 +402,7 @@ export default function StockDetailPage() {
   const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
   const { user } = useAuth();
-  const { awardXP: awardPageXP, unlockAchievement } = useGamificationContext();
+  const { awardXP: awardPageXP, unlockAchievement, trackFeatureUse } = useGamificationContext();
   const viewTrackedRef = useRef(false);
   const fundamentalsTrackedRef = useRef(false);
   const { holdings: sipHoldings = [] } = useSipHoldingsLive();
