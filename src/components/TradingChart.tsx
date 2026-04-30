@@ -745,7 +745,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         className="chart-container-debug flex flex-1 min-h-0 overflow-hidden"
         data-chart-area
         style={{
-          paddingLeft: !minimal && toolbarLeft
+          paddingLeft: reserveLeftRail
             ? `calc(56px + ${safeLeftInset})`
             : safeLeftInset,
           paddingRight: safeRightInset,
