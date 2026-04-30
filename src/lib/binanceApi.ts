@@ -49,26 +49,36 @@ let tickerCache: { data: any[]; expiry: number } | null = null;
 const TICKER_CACHE_TTL = 30_000; // 30s cache
 
 export async function fetchAllTickers(symbols: string[]): Promise<Map<string, any>> {
-  // Return cached if fresh
+  const requested = symbols.map(s => s.toUpperCase());
+
+  // Return cached only if fresh AND every requested symbol is present in cache
   if (tickerCache && tickerCache.expiry > Date.now()) {
-    const map = new Map<string, any>();
-    for (const t of tickerCache.data) {
-      if (symbols.includes(t.symbol)) map.set(t.symbol, t);
+    const cachedSymbols = new Set(tickerCache.data.map((t: any) => t.symbol));
+    const allPresent = requested.every(s => cachedSymbols.has(s));
+    if (allPresent) {
+      const map = new Map<string, any>();
+      for (const t of tickerCache.data) {
+        if (cachedSymbols.has(t.symbol) && requested.includes(t.symbol)) map.set(t.symbol, t);
+      }
+      return map;
     }
-    return map;
   }
 
-  const symbolParam = JSON.stringify(symbols.map(s => s.toUpperCase()));
+  const symbolParam = JSON.stringify(requested);
   const res = await fetch(`${BINANCE_REST}/ticker/24hr?symbols=${encodeURIComponent(symbolParam)}`);
   if (!res.ok) throw new Error(`Binance batch ticker error: ${res.status}`);
   const data = await res.json();
-  
-  tickerCache = { data, expiry: Date.now() + TICKER_CACHE_TTL };
-  
-  const map = new Map<string, any>();
-  for (const t of data) {
-    map.set(t.symbol, t);
+
+  // Merge into cache so subsequent calls for any of these symbols are served from cache
+  const merged = new Map<string, any>();
+  if (tickerCache && tickerCache.expiry > Date.now()) {
+    for (const t of tickerCache.data) merged.set(t.symbol, t);
   }
+  for (const t of data) merged.set(t.symbol, t);
+  tickerCache = { data: Array.from(merged.values()), expiry: Date.now() + TICKER_CACHE_TTL };
+
+  const map = new Map<string, any>();
+  for (const t of data) map.set(t.symbol, t);
   return map;
 }
 
