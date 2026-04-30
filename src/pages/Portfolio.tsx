@@ -243,6 +243,7 @@ export default function Portfolio() {
             {[
               { title: 'Portfolio Performance', subtitle: 'All holdings, graph and insights', path: '/portfolio/performance', icon: BarChart3 },
               { title: 'Stock Performance', subtitle: 'Stock holdings and stock SIP analytics', path: '/portfolio/stocks/performance', icon: TrendingUp },
+              { title: 'Crypto Performance', subtitle: 'Crypto holdings and crypto SIP analytics', path: '/portfolio/crypto/performance', icon: Bitcoin },
             ].map((item) => (
               <button
                 key={item.path}
