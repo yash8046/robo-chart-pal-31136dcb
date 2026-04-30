@@ -109,11 +109,51 @@ async function fetchStooqFundamentals(symbol: string) {
   }
 }
 
+async function fetchYahooTimeseriesFundamentals(symbol: string) {
+  const cleanSymbol = symbol.replace(/\.NS$|\.BO$/i, "");
+  if (!cleanSymbol || cleanSymbol.startsWith("^") || /[^A-Z0-9.-]/i.test(cleanSymbol)) return null;
+  const types = [
+    "trailingPeRatio", "trailingMarketCap", "quarterlyMarketCap", "annualMarketCap",
+    "trailingDilutedEPS", "trailingBasicEPS", "annualDilutedEPS",
+    "trailingTotalRevenue", "annualTotalRevenue", "quarterlyTotalRevenue", "trailingDividendYield",
+  ].join(",");
+  const period2 = Math.floor(Date.now() / 1000);
+  const period1 = period2 - 3 * 365 * 24 * 60 * 60;
+  const url = `https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(cleanSymbol)}?type=${types}&merge=false&period1=${period1}&period2=${period2}`;
+  const data = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentals/1.0" } })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+  const result = data?.timeseries?.result;
+  if (!Array.isArray(result)) return null;
+
+  const latestRaw = (field: string) => {
+    const item = result.find((entry: any) => entry?.meta?.type?.includes(field) && Array.isArray(entry[field]));
+    const latest = item?.[field]?.filter((v: any) => typeof v?.reportedValue?.raw === "number").at(-1);
+    return latest?.reportedValue?.raw ?? null;
+  };
+
+  return {
+    marketCap: latestRaw("trailingMarketCap") ?? latestRaw("quarterlyMarketCap") ?? latestRaw("annualMarketCap"),
+    peRatio: latestRaw("trailingPeRatio"),
+    eps: latestRaw("trailingDilutedEPS") ?? latestRaw("trailingBasicEPS") ?? latestRaw("annualDilutedEPS"),
+    revenue: latestRaw("trailingTotalRevenue") ?? latestRaw("annualTotalRevenue") ?? latestRaw("quarterlyTotalRevenue"),
+    dividendYield: latestRaw("trailingDividendYield"),
+  };
+}
+
 // Combined fallback — tries the appropriate source based on the symbol shape.
 async function fetchExtraFundamentals(resolvedSymbol: string) {
   const isIndian = /\.NS$|\.BO$/i.test(resolvedSymbol);
   if (isIndian) return fetchScreenerFundamentals(resolvedSymbol);
-  return fetchStooqFundamentals(resolvedSymbol);
+  const timeseries = await fetchYahooTimeseriesFundamentals(resolvedSymbol).catch(() => null);
+  const stooq = await fetchStooqFundamentals(resolvedSymbol).catch(() => null);
+  return {
+    marketCap: timeseries?.marketCap ?? stooq?.marketCap ?? null,
+    peRatio: timeseries?.peRatio ?? stooq?.peRatio ?? null,
+    eps: timeseries?.eps ?? stooq?.eps ?? null,
+    revenue: timeseries?.revenue ?? stooq?.revenue ?? null,
+    dividendYield: timeseries?.dividendYield ?? stooq?.dividendYield ?? null,
+  };
 }
 
 serve(async (req) => {
