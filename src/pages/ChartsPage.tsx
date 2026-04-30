@@ -143,7 +143,9 @@ export default function ChartsPage() {
   // Active timeframe + setter (depends on mode)
   const timeframes = mode === 'stocks' ? STOCK_TIMEFRAMES : CRYPTO_INTERVALS.map((i) => i.label);
   const activeTf = mode === 'stocks' ? selectedTimeframe : (CRYPTO_INTERVALS.find((i) => i.value === selectedInterval)?.label ?? selectedInterval);
+  const { trackFeatureUse } = useGamificationContext();
   const setTf = (label: string) => {
+    if (label !== activeTf) trackFeatureUse('timeframe_changes').catch(() => {});
     if (mode === 'stocks') setSelectedTimeframe(label);
     else {
       const item = CRYPTO_INTERVALS.find((i) => i.label === label);
