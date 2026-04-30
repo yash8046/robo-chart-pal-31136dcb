@@ -497,9 +497,15 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     }
   },
 
-  placeLimitBuyOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity) => {
+  placeLimitBuyOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity, options) => {
     const userId = await getUserId();
     if (!userId) return false;
+
+    const tif = options?.timeInForce || 'DAY';
+    const fallback = !!options?.allowMarketFallback;
+    const session = getMarketSession(yahooSymbol, get().marketRegion);
+    const timeoutAt = new Date((session.isOpen ? Date.now() : session.nextOpen) + 10 * 60_000).toISOString();
+    const expiresAt = tif === 'DAY' ? new Date(session.nextClose).toISOString() : null;
 
     const { data, error } = await (supabase as any).rpc('place_limit_buy_order', {
       _user_id: userId,
@@ -508,6 +514,10 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       _stock_name: stockName || symbol,
       _limit_price: limitPrice,
       _quantity: quantity,
+      _time_in_force: tif,
+      _allow_market_fallback: fallback,
+      _timeout_at: timeoutAt,
+      _expires_at: expiresAt,
     });
     if (error) throw error;
     if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
@@ -518,9 +528,15 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     return true;
   },
 
-  placeLimitSellOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity) => {
+  placeLimitSellOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity, options) => {
     const userId = await getUserId();
     if (!userId) return false;
+
+    const tif = options?.timeInForce || 'DAY';
+    const fallback = !!options?.allowMarketFallback;
+    const session = getMarketSession(yahooSymbol, get().marketRegion);
+    const timeoutAt = new Date((session.isOpen ? Date.now() : session.nextOpen) + 10 * 60_000).toISOString();
+    const expiresAt = tif === 'DAY' ? new Date(session.nextClose).toISOString() : null;
 
     const { data, error } = await (supabase as any).rpc('place_limit_sell_order', {
       _user_id: userId,
@@ -529,6 +545,10 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       _stock_name: stockName || symbol,
       _limit_price: limitPrice,
       _quantity: quantity,
+      _time_in_force: tif,
+      _allow_market_fallback: fallback,
+      _timeout_at: timeoutAt,
+      _expires_at: expiresAt,
     });
     if (error) throw error;
     if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
