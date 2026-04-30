@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { supabase } from '@/integrations/supabase/client';
-import { useSipPlans, useDeleteSip } from '@/hooks/useSipData';
+import { useSipPlans, useSellSipUnits } from '@/hooks/useSipData';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { calculateAvailableCash } from '@/lib/portfolioMath';
 import {
@@ -19,7 +19,6 @@ import StockLogo from '@/components/StockLogo';
 import CryptoLogo from '@/components/CryptoLogo';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
-import PortfolioPerformanceSection from '@/components/PortfolioPerformanceSection';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { fetchAllTickers } from '@/lib/binanceApi';
 
@@ -240,15 +239,22 @@ export default function Portfolio() {
         </div>
 
         <div className="px-4 pb-5">
-          <PortfolioPerformanceSection
-            title="Portfolio Performance"
-            subtitle="Stocks, crypto and SIP holdings combined"
-            currentValue={totalPortfolio}
-            investedAmount={totalInvested}
-            empty={!hasHoldings}
-            mode="portfolio"
-            seed="portfolio-overview"
-          />
+          <button
+            type="button"
+            onClick={() => navigate('/portfolio/performance')}
+            className="flex min-h-14 w-full items-center justify-between rounded-2xl border border-border/50 bg-card/50 px-4 text-left active:scale-[0.98] transition-transform"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary/10">
+                <BarChart3 className="h-5 w-5 text-primary" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-black text-foreground">Portfolio Performance</span>
+                <span className="block truncate text-[10px] font-semibold text-muted-foreground/60">Open analytics, graph and insights</span>
+              </span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+          </button>
         </div>
 
         {/* ─── Tab Toggle ─── */}
@@ -532,7 +538,9 @@ export default function Portfolio() {
                                 </>
                               )}
                             </div>
-                            <SipSellButton planId={plan.id} symbol={plan.symbol} hasUnits={!!hasUnits} />
+                            {holding && (
+                              <SipSellButton holdingId={holding.id} quantity={holding.total_qty} price={holding.currentPrice} hasUnits={!!hasUnits} />
+                            )}
                           </div>
                         </div>
                       </div>
@@ -652,8 +660,8 @@ export default function Portfolio() {
   );
 }
 
-function SipSellButton({ planId, symbol, hasUnits }: { planId: string; symbol: string; hasUnits: boolean }) {
-  const deleteSip = useDeleteSip();
+function SipSellButton({ holdingId, quantity, price, hasUnits }: { holdingId: string; quantity: number; price: number; hasUnits: boolean }) {
+  const sellSipUnits = useSellSipUnits();
   const [confirming, setConfirming] = useState(false);
 
   if (!hasUnits) return null;
@@ -662,10 +670,11 @@ function SipSellButton({ planId, symbol, hasUnits }: { planId: string; symbol: s
     return (
       <div className="flex items-center gap-1">
         <button
-          onClick={() => { deleteSip.mutate(planId); setConfirming(false); }}
+          onClick={() => { sellSipUnits.mutate({ holdingId, quantity, price }); setConfirming(false); }}
+          disabled={sellSipUnits.isPending}
           className="px-2 py-1 rounded-lg bg-loss/15 text-[9px] font-bold text-loss active:scale-90 transition-all"
         >
-          Confirm
+          {sellSipUnits.isPending ? 'Selling…' : 'Confirm'}
         </button>
         <button
           onClick={() => setConfirming(false)}

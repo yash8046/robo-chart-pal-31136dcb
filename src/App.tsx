@@ -53,6 +53,7 @@ const lazyWithRetry = <T extends React.ComponentType<any>>(
 // Lazy-load route components to reduce initial JS bundle
 const Index = lazyWithRetry(() => import("./pages/Index.tsx"));
 const Portfolio = lazyWithRetry(() => import("./pages/Portfolio.tsx"));
+const PortfolioPerformancePage = lazyWithRetry(() => import("./pages/PortfolioPerformancePage.tsx"));
 const CryptoPage = lazyWithRetry(() => import("./pages/CryptoPage.tsx"));
 const ChartsPage = lazyWithRetry(() => import("./pages/ChartsPage.tsx"));
 const BacktestPage = lazyWithRetry(() => import("./pages/BacktestPage.tsx"));
@@ -171,6 +172,7 @@ const App = () => {
             <Routes>
               <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
               <Route path="/portfolio" element={<ProtectedRoute><Portfolio /></ProtectedRoute>} />
+              <Route path="/portfolio/performance" element={<ProtectedRoute><PortfolioPerformancePage /></ProtectedRoute>} />
               <Route path="/crypto" element={<ProtectedRoute><CryptoPage /></ProtectedRoute>} />
               <Route path="/charts" element={<ProtectedRoute><ChartsPage /></ProtectedRoute>} />
               <Route path="/backtest" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />

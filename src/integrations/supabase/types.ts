@@ -1480,6 +1480,15 @@ export type Database = {
         }
         Returns: Json
       }
+      sell_sip_units: {
+        Args: {
+          _holding_id: string
+          _price: number
+          _quantity: number
+          _user_id: string
+        }
+        Returns: Json
+      }
       sync_expired_google_play_entitlement: {
         Args: { _user_id: string }
         Returns: Json
