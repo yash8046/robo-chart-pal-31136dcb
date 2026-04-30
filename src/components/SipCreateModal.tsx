@@ -1,12 +1,13 @@
-import { useState, useEffect, useRef } from 'react';
-import { X, Minus, Plus, Calendar, Lock } from 'lucide-react';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { X, Minus, Plus, Calendar, Lock, Search, ArrowUpRight } from 'lucide-react';
 import { useCreateSip, useSipPlans } from '@/hooks/useSipData';
 import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { showAdBeforeAction } from '@/lib/adService';
-
-type SipMarket = 'IN' | 'US';
+import { STOCK_CANDIDATES } from '@/lib/recentlyViewedStocks';
+import StockLogo from '@/components/StockLogo';
 
 interface Props {
   open: boolean;
@@ -43,7 +44,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   const [showDayPicker, setShowDayPicker] = useState(false);
   const [symbolInput, setSymbolInput] = useState(defaultSymbol);
   const [assetType, setAssetType] = useState<'stock' | 'crypto'>(defaultAssetType);
-  const [sipMarket, setSipMarket] = useState<SipMarket>('IN');
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (open) {
@@ -52,10 +53,20 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       setShowDayPicker(false);
       setSymbolInput(defaultSymbol);
       setAssetType(defaultAssetType);
-      setSipMarket('IN');
       setTimeout(() => amountRef.current?.focus(), 350);
     }
   }, [open, defaultSymbol, defaultAssetType]);
+
+  // Search results from curated list
+  const searchResults = useMemo(() => {
+    if (!allowSymbolInput) return [];
+    const q = symbolInput.trim().toUpperCase();
+    if (!q) return [];
+    const filtered = STOCK_CANDIDATES.filter(s =>
+      s.symbol.includes(q) || s.name.toUpperCase().includes(q)
+    ).slice(0, 6);
+    return filtered;
+  }, [symbolInput, allowSymbolInput]);
 
   const adjustBudget = (delta: number) => {
     const current = Number(budget) || 0;
@@ -95,7 +106,6 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       monthly_budget: numericAmount,
       risk_level: 'medium',
       start_date: buildStartDate(),
-      strategy: assetType === 'stock' ? `market:${sipMarket}` : undefined,
     }, {
       onSuccess: () => {
         toast.success('SIP created successfully');
@@ -150,15 +160,50 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
           {allowSymbolInput ? (
             <div className="space-y-2">
               <label className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground font-semibold">
-                Symbol
+                {assetType === 'stock' ? 'Search Stock' : 'Symbol'}
               </label>
-              <input
-                type="text"
-                value={symbolInput}
-                onChange={e => setSymbolInput(e.target.value.toUpperCase().replace(/[^A-Z0-9.&_^-]/g, ''))}
-                placeholder={assetType === 'stock' ? (sipMarket === 'IN' ? 'e.g. RELIANCE, M&M' : 'e.g. AAPL, TSLA') : 'e.g. BTCUSDT'}
-                className="w-full px-4 h-12 rounded-xl bg-muted/30 border border-border/60 text-base font-bold text-foreground placeholder:text-muted-foreground/30 outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/15 transition-all"
-              />
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/60 pointer-events-none" />
+                <input
+                  type="text"
+                  value={symbolInput}
+                  onChange={e => setSymbolInput(e.target.value.toUpperCase().replace(/[^A-Z0-9.&_^ -]/g, ''))}
+                  placeholder={assetType === 'stock' ? 'Search by name or symbol' : 'e.g. BTCUSDT'}
+                  className="w-full pl-10 pr-4 h-12 rounded-xl bg-muted/30 border border-border/60 text-base font-bold text-foreground placeholder:text-muted-foreground/30 outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/15 transition-all"
+                />
+              </div>
+
+              {/* Search results */}
+              {assetType === 'stock' && searchResults.length > 0 && (
+                <div className="max-h-48 overflow-y-auto rounded-xl border border-border/40 bg-muted/10 divide-y divide-border/20">
+                  {searchResults.map(s => (
+                    <div key={s.symbol} className="flex items-center gap-2 px-2.5 py-2">
+                      <button
+                        type="button"
+                        onClick={() => setSymbolInput(s.symbol)}
+                        className="flex items-center gap-2 flex-1 min-w-0 text-left active:scale-[0.98] transition-transform"
+                      >
+                        <StockLogo symbol={s.symbol} name={s.name} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold text-foreground truncate">{s.symbol}</p>
+                          <p className="text-[10px] text-muted-foreground truncate">{s.name}</p>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          navigate(`/stock/${s.symbol}?openSip=1`);
+                        }}
+                        className="flex items-center gap-1 px-2.5 h-8 rounded-lg bg-primary/15 border border-primary/30 text-[10px] font-bold text-primary hover:bg-primary/25 active:scale-95 transition-all"
+                      >
+                        View <ArrowUpRight className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="flex gap-1.5">
                 {(['stock', 'crypto'] as const).map(t => (
                   <button key={t} type="button" onClick={() => setAssetType(t)}
@@ -171,24 +216,6 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
                   </button>
                 ))}
               </div>
-              {assetType === 'stock' && (
-                <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-muted/20 p-1 border border-border/30">
-                  {([{ value: 'IN', label: '🇮🇳 India' }, { value: 'US', label: '🇺🇸 US' }] as const).map(market => (
-                    <button
-                      key={market.value}
-                      type="button"
-                      onClick={() => setSipMarket(market.value)}
-                      className={`h-9 rounded-lg text-[11px] font-semibold transition-all active:scale-95 ${
-                        sipMarket === market.value
-                          ? 'bg-primary/15 text-primary border border-primary/40'
-                          : 'text-muted-foreground hover:text-foreground hover:bg-muted/30 border border-transparent'
-                      }`}
-                    >
-                      {market.label}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
           ) : (
             <div className="flex items-center justify-between px-4 h-12 rounded-xl bg-primary/8 border border-primary/20">
