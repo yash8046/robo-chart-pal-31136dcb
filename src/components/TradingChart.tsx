@@ -143,10 +143,16 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   };
 
   const {
-    drawingMode, setDrawingMode, drawingModeRef,
+    drawingMode, setDrawingMode: rawSetDrawingMode, drawingModeRef,
     drawings, addDrawing, removeDrawing, updateDrawing, commitDragUndo, clearAllDrawings, finishDrawing,
     undo, redo, canUndo, canRedo,
   } = useChartDrawings(selectedSymbol);
+
+  // Wrap drawing mode setter to track precision crosshair achievement
+  const setDrawingMode = useCallback((mode: any) => {
+    if (mode === 'cross_line') trackFeatureUse('crosshair_uses').catch(() => {});
+    rawSetDrawingMode(mode);
+  }, [rawSetDrawingMode, trackFeatureUse]);
 
   const { indicators, toggleIndicator, removeIndicator } = useChartIndicators();
   const { alerts, activeAlerts, triggeredAlerts, addAlert, removeAlert, clearTriggered, checkAlerts, requestNotificationPermission } = usePriceAlerts();
