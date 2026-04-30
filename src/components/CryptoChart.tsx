@@ -552,7 +552,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
     <>
       {/* Header - only shown when NOT in toolbarLeft mode */}
       {!toolbarLeft && (
-        <div style={fullscreenToolbarInsetStyle} className="px-2 sm:px-4 py-1.5 sm:py-2 bg-panel-header border-b border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-0">
+        <div className="chart-top-toolbar-debug px-2 sm:px-4 py-1.5 sm:py-2 bg-panel-header border-b border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-0">
           <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
             {!toolbarBottom && (
               <select
@@ -683,13 +683,13 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
           to the left side, so reserve space here via paddingLeft on the flex row.
           Add safe-area-inset-left so the rail clears Android landscape gesture bars. */}
       <div
-        className="flex flex-1 min-h-0 overflow-hidden"
+        className="chart-container-debug flex flex-1 min-h-0 overflow-hidden"
         data-chart-area
         style={{
           paddingLeft: !minimal && toolbarLeft
-            ? 'calc(56px + env(safe-area-inset-left, 0px))'
-            : 'env(safe-area-inset-left, 0px)',
-          paddingRight: 'env(safe-area-inset-right, 0px)',
+            ? `calc(56px + ${safeLeftInset})`
+            : safeLeftInset,
+          paddingRight: safeRightInset,
         }}
       >
         <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
@@ -722,8 +722,8 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
   if (fullscreen && !minimal) {
     return (
       <div
-        className="fixed inset-0 z-[200] bg-background flex flex-col overflow-hidden"
-        style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+        className="chart-safe-boundary-debug fixed inset-0 z-[200] bg-background flex flex-col overflow-hidden"
+        style={fullscreenSafeAreaStyle}
       >
         {chartContent}
       </div>
