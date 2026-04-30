@@ -7,7 +7,7 @@ import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, 
 import CryptoLogo from '@/components/CryptoLogo';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useCryptoData } from '@/hooks/useCryptoData';
-import { fetchAllTickers } from '@/lib/binanceApi';
+import { fetchAllTickers, fetchKlines } from '@/lib/binanceApi';
 import { formatINR } from '@/lib/exchangeRate';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import CryptoAISignals from '@/components/CryptoAISignals';
