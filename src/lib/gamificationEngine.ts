@@ -253,6 +253,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'three_markets', title: 'Triple Threat', description: 'Trade in Indian, US & Crypto markets', category: 'market', icon: 'compass', xpReward: 120 },
   { id: 'fundamentals_5', title: 'Fundamentalist', description: 'View fundamentals of 5 stocks', category: 'market', icon: 'book-open', xpReward: 30 },
   { id: 'fundamentals_25', title: 'Research Analyst', description: 'View fundamentals of 25 stocks', category: 'market', icon: 'file-search', xpReward: 80 },
+  { id: 'fundamentals_info_5', title: 'Metric Learner', description: 'Read 5 stock fundamental metric guides', category: 'market', icon: 'circle-help', xpReward: 35 },
+  { id: 'fundamentals_info_all', title: 'Fundamentals Scholar', description: 'Read every stock fundamental metric guide', category: 'market', icon: 'graduation-cap', xpReward: 80 },
   { id: 'crypto_views_10', title: 'Crypto Curious', description: 'View 10 different crypto pairs', category: 'market', icon: 'binary', xpReward: 30 },
   { id: 'mover_tap_5', title: 'Trend Spotter', description: 'Tap 5 top movers', category: 'market', icon: 'flame', xpReward: 25 },
   { id: 'region_switch', title: 'Globe Trotter', description: 'Switch between Indian & US markets', category: 'market', icon: 'globe-2', xpReward: 20 },
