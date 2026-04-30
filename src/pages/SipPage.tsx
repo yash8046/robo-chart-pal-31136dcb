@@ -247,6 +247,30 @@ export default function SipPage() {
       </div>
 
       <SipCreateModal open={createOpen} onClose={() => setCreateOpen(false)} allowSymbolInput />
+
+      <AlertDialog open={!!confirmDeleteId} onOpenChange={(o) => !o && setConfirmDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this SIP plan?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Deleting only stops future investments. The units already bought through this SIP stay in your portfolio — your invested money is <span className="font-semibold text-foreground">not refunded automatically</span>.
+              <br /><br />
+              To get cash back, go to <span className="font-semibold text-foreground">Portfolio → SIP Holdings</span> and sell those units at the current market price.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (confirmDeleteId) deleteSip.mutate(confirmDeleteId);
+                setConfirmDeleteId(null);
+              }}
+            >
+              Delete plan
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
     </DesktopLayout>
   );
