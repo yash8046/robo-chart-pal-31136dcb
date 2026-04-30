@@ -227,6 +227,7 @@ export default function CryptoDetailPage() {
   const location = useLocation();
   const { setSelectedPair, usdToInr, loadExchangeRate } = useCryptoStore();
   const [stats, setStats] = useState<Stats | null>(null);
+  const [range52w, setRange52w] = useState<{ high: number; low: number } | null>(null);
   const [interval, setInterval] = useState('1m');
   const [sipOpen, setSipOpen] = useState(false);
   const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell' }>({ open: false, side: 'buy' });
