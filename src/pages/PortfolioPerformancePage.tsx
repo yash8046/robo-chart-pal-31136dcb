@@ -63,6 +63,11 @@ export default function PortfolioPerformancePage() {
             empty={!hasHoldings}
             mode="portfolio"
             seed="portfolio-overview"
+            breakdown={[
+              { label: 'Stock Trades', invested: stockInvested, current: stockCurrent },
+              { label: 'Crypto Trades', invested: cryptoInvested, current: cryptoCurrent },
+              { label: 'SIP Holdings', invested: sipTotals.invested, current: sipTotals.currentValue },
+            ]}
           />
 
           <div className="mt-4 rounded-2xl border border-border/50 bg-card/40 p-3 text-[11px] font-semibold text-muted-foreground">

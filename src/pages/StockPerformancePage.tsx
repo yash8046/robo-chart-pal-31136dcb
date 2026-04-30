@@ -58,6 +58,10 @@ export default function StockPerformancePage() {
             emptyText="No active stock holdings yet. Start a simulated stock trade or SIP to see performance."
             mode="stock"
             seed="stock-performance"
+            breakdown={[
+              { label: 'Direct Trades', invested: stockInvested, current: stockCurrent },
+              { label: 'SIP Holdings', invested: sipInvested, current: sipCurrent },
+            ]}
           />
 
           <div className="mt-4 rounded-2xl border border-border/50 bg-card/40 p-3 text-[11px] font-semibold text-muted-foreground">

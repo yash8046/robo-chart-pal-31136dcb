@@ -59,6 +59,10 @@ export default function CryptoPerformancePage() {
             emptyText="No active crypto holdings yet. Start a simulated crypto trade or SIP to see performance."
             mode="crypto"
             seed="crypto-performance"
+            breakdown={[
+              { label: 'Direct Trades', invested: cryptoInvested, current: cryptoCurrent },
+              { label: 'SIP Holdings', invested: sipInvested, current: sipCurrent },
+            ]}
           />
 
           <div className="mt-4 rounded-2xl border border-border/50 bg-card/40 p-3 text-[11px] font-semibold text-muted-foreground">
