@@ -84,6 +84,8 @@ export interface WatchlistItem {
   yahooSymbol: string;
 }
 
+export type OrderStatus = 'pending' | 'open' | 'filled' | 'partially_filled' | 'cancelled' | 'rejected' | 'executed';
+
 export interface LimitOrder {
   id: string;
   symbol: string;
@@ -94,9 +96,18 @@ export interface LimitOrder {
   quantity: number;
   lockedAmount: number;
   executedPrice?: number;
-  status: 'pending' | 'executed' | 'cancelled';
+  avgFillPrice?: number;
+  filledQuantity: number;
+  remainingQuantity: number;
+  status: OrderStatus;
+  timeInForce: 'DAY' | 'IOC';
+  allowMarketFallback: boolean;
+  expiresAt?: number;
+  timeoutAt?: number;
+  lastStatusReason?: string;
   createdAt: number;
 }
+
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianYahooSymbol = (yahooSymbol?: string) =>
