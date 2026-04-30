@@ -172,6 +172,44 @@ async function fetchFundamentals(candidate: string): Promise<FundamentalResult |
     }
   }
 
+  // Non-Indian (US/global) fallback via Stooq CSV — Yahoo's quoteSummary
+  // returns 401 for these without a crumb cookie since 2024.
+  const isIndian = /\.NS$|\.BO$/i.test(candidate);
+  if (!isIndian) {
+    const stooqBase = candidate.replace(/\./g, "-").toLowerCase();
+    if (stooqBase && !/[^a-z0-9-]/.test(stooqBase)) {
+      const url = `https://stooq.com/q/l/?s=${encodeURIComponent(stooqBase)}.us&f=sd2t2ohlcvpedym1&h&e=csv`;
+      const csvRes = await fetch(url, {
+        headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentalsValidator/1.0" },
+      }).catch(() => null);
+      if (csvRes?.ok) {
+        const text = await csvRes.text();
+        const lines = text.trim().split(/\r?\n/);
+        if (lines.length >= 2) {
+          const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
+          const values = lines[1].split(",").map((v) => v.trim());
+          const row: Record<string, string> = {};
+          headers.forEach((h, i) => { row[h] = values[i]; });
+          if (row.symbol && row.symbol.toUpperCase() !== "N/D") {
+            const num = (v?: string) => {
+              if (!v || v === "N/D" || v === "-") return null;
+              const n = Number(v);
+              return Number.isFinite(n) ? n : null;
+            };
+            const dy = num(row["dividendyield"]) ?? num(row["dy"]);
+            return {
+              peRatio: num(row["pe"]) ?? num(row["p/e"]),
+              marketCap: num(row["marketcap"]) ?? num(row["m1"]),
+              eps: num(row["eps"]),
+              revenue: null,
+              dividendYield: dy != null ? dy / 100 : null,
+            };
+          }
+        }
+      }
+    }
+  }
+
   return null;
 }
 
