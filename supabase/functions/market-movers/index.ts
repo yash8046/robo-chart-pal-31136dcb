@@ -102,7 +102,8 @@ serve(async (req) => {
     const suffix = isUS ? '' : '.NS';
 
     const symbols = pool.map(s => `${s}${suffix}`).join(",");
-    const url = `https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symbols}&range=1d&interval=1d`;
+    // Fetch intraday spark data so we can render mini sparkline charts on each card.
+    const url = `https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symbols}&range=1d&interval=5m`;
 
     const response = await fetchWithTimeout(url);
 
@@ -126,6 +127,15 @@ serve(async (req) => {
       const price = meta?.regularMarketPrice;
       const prevClose = meta?.previousClose || meta?.chartPreviousClose;
 
+      // Pull the intraday close series for the sparkline (downsample to ≤32 points).
+      const closes: (number | null)[] = sparkData.response[0]?.indicators?.quote?.[0]?.close || [];
+      const cleanCloses = closes.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+      let spark: number[] = cleanCloses;
+      if (cleanCloses.length > 32) {
+        const step = Math.ceil(cleanCloses.length / 32);
+        spark = cleanCloses.filter((_, i) => i % step === 0);
+      }
+
       if (price && prevClose && prevClose > 0) {
         const change = ((price - prevClose) / prevClose) * 100;
         results.push({
@@ -134,6 +144,7 @@ serve(async (req) => {
           price,
           changeAmount: Math.round((price - prevClose) * 100) / 100,
           change: Math.round(change * 100) / 100,
+          spark,
         });
       }
     }
