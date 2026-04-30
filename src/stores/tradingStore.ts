@@ -1,9 +1,55 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { assertFreshStockQuote, isStockMarketOpen, lastKnownStockPrice, logTradePrice } from '@/lib/tradePriceSafety';
+import { displayStockSymbol } from '@/lib/displaySymbols';
+
+const formatINR = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+async function notifyLimitFill(args: {
+  symbol: string;
+  stockName?: string;
+  side: 'buy' | 'sell';
+  quantity: number;
+  limitPrice: number;
+  fillPrice: number;
+  orderId: string;
+}) {
+  const { symbol, stockName, side, quantity, limitPrice, fillPrice, orderId } = args;
+  const ticker = displayStockSymbol(symbol);
+  const sideLabel = side === 'sell' ? 'SHORT (Sell)' : 'LONG (Buy)';
+  const title = `Limit ${side === 'sell' ? 'Sell' : 'Buy'} Filled: ${ticker}`;
+  const body = `${quantity} ${stockName ? `${stockName} ` : ''}${sideLabel} @ ${formatINR(fillPrice)} (target ${formatINR(limitPrice)})`;
+  try { toast.success(title, { description: body }); } catch {}
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.id) return;
+    await supabase.functions.invoke('send-push', {
+      body: {
+        user_ids: [user.id],
+        title,
+        body,
+        category: 'price_alert',
+        ignore_daily_cap: true,
+        data: {
+          type: 'limit_order_filled',
+          symbol,
+          side,
+          quantity: String(quantity),
+          limit_price: String(limitPrice),
+          fill_price: String(fillPrice),
+          dedupe_key: `limit_fill:${orderId}`,
+          url: `/#/stocks/${encodeURIComponent(symbol)}`,
+        },
+      },
+    });
+  } catch (e) {
+    console.warn('[limit-fill] push notify failed', e);
+  }
+}
 
 export interface Position {
   id: string;
