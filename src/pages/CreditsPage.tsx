@@ -412,6 +412,18 @@ export default function CreditsPage() {
             <div key={String(forceUpdate)} className="credits-page space-y-5 overflow-x-hidden">
             <div className="relative">
               <CreditsHeaderTotal totalCredits={totalCredits} loading={credits === null || subLoading} planLabel={currentPlanLabel} />
+              {planExpiryInfo && (
+                <div
+                  className={`mt-3 flex items-center gap-2 rounded-2xl border px-3 py-2 text-[11px] font-semibold ${planExpiryInfo.urgent ? 'text-warning' : 'text-muted-foreground'}`}
+                  style={{
+                    background: planExpiryInfo.urgent ? 'hsl(var(--warning) / 0.08)' : 'hsl(var(--card) / 0.55)',
+                    borderColor: planExpiryInfo.urgent ? 'hsl(var(--warning) / 0.20)' : 'hsl(var(--border) / 0.55)',
+                  }}
+                >
+                  <Crown className="h-3.5 w-3.5" />
+                  {planExpiryInfo.label}
+                </div>
+              )}
               {isLowCredits && credits !== null && (
                 <div className="mt-3 flex items-center gap-2 rounded-2xl border px-3 py-2 text-[11px] text-warning" style={{ background: 'hsl(var(--warning) / 0.08)', borderColor: 'hsl(var(--warning) / 0.20)' }}>
                   <AlertTriangle className="h-3.5 w-3.5" />
