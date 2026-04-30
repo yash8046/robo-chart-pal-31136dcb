@@ -319,6 +319,26 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
     paddingLeft: safeLeftInset,
   };
 
+  // On landscape phones the pinned tools render INSIDE the bottom toolbar
+  // (not as a left rail), so don't reserve left space for them.
+  const [isLandscapeSmall, setIsLandscapeSmall] = useState(false);
+  useEffect(() => {
+    const update = () => {
+      const vp = window.visualViewport;
+      const w = vp?.width ?? window.innerWidth;
+      const h = vp?.height ?? window.innerHeight;
+      setIsLandscapeSmall(w > h && h <= 560);
+    };
+    update();
+    window.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('resize', update);
+    };
+  }, []);
+  const reserveLeftRail = !minimal && toolbarLeft && !isLandscapeSmall;
+
   // Landscape fullscreen: ONLY chart + compact toolbar, nothing else
   if (landscapeFullscreen) {
     return (
