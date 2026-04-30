@@ -124,6 +124,10 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
   useEffect(() => {
     if (open) {
       setQuantity('1');
+      setOrderType('market');
+      setLimitPrice('');
+      setTimeInForce('DAY');
+      setAllowMarketFallback(false);
       setProcessing(false);
       setSuccess(false);
       loadFromDB();
