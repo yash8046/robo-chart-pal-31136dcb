@@ -2,6 +2,7 @@ package com.algo.insight;
 
 import android.os.Bundle;
 import android.webkit.WebView;
+import android.view.View;
 import android.view.Window;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.SystemBarStyle;
@@ -33,7 +34,8 @@ public class MainActivity extends BridgeActivity {
 
     private void applySafeAreaInsetsToWebView() {
         WebView webView = getBridge().getWebView();
-        ViewCompat.setOnApplyWindowInsetsListener(webView, (view, windowInsets) -> {
+        View insetTarget = (View) webView.getParent();
+        ViewCompat.setOnApplyWindowInsetsListener(insetTarget, (view, windowInsets) -> {
             Insets bars = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
             );
@@ -51,6 +53,6 @@ public class MainActivity extends BridgeActivity {
             );
             return windowInsets;
         });
-        ViewCompat.requestApplyInsets(webView);
+        ViewCompat.requestApplyInsets(insetTarget);
     }
 }
