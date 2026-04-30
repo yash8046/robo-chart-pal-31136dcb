@@ -99,6 +99,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const [limitPrice, setLimitPrice] = useState('');
   const [timeInForce, setTimeInForce] = useState<'DAY' | 'IOC'>('DAY');
   const [allowMarketFallback, setAllowMarketFallback] = useState(false);
+  const [infoOpen, setInfoOpen] = useState<null | 'validity' | 'fallback'>(null);
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
 
