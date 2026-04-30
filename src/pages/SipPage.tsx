@@ -1,5 +1,15 @@
 import { useState } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Plus, TrendingUp, Zap, ArrowDownCircle, Pause, Play, Trash2, ChevronDown, ChevronUp, Calculator } from 'lucide-react';
 import TopBar from '@/components/TopBar';
 import { Button } from '@/components/ui/button';
