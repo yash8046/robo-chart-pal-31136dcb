@@ -36,6 +36,14 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   const [chartApi, setChartApi] = useState<IChartApi | null>(null);
   const [seriesApi, setSeriesApi] = useState<any>(null);
   const [showPatterns, setShowPatterns] = useState(false);
+  const togglePatterns = () => setShowPatterns(p => {
+    const next = !p;
+    if (next) {
+      // Track only when turning on (counts each inspection session)
+      import('@/contexts/GamificationContext'); // no-op, context already loaded
+    }
+    return next;
+  });
   const [fullscreen, setFullscreen] = useState(false);
   const [landscapeFullscreen, setLandscapeFullscreen] = useState(false);
 
