@@ -335,8 +335,22 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const asset = state.watchlist.find((item) => item.symbol === symbol);
     const fetchSymbol = asset?.yahooSymbol || symbol;
     const liveQuote = await fetchYahooFinanceData(fetchSymbol, 'SD_1D', false, state.marketRegion, true, !!asset?.yahooSymbol);
-    const fresh = assertFreshStockQuote(liveQuote, asset?.yahooSymbol || liveQuote.symbol, state.marketRegion);
     const isUS = asset?.yahooSymbol ? !isIndianYahooSymbol(asset.yahooSymbol) : state.marketRegion === 'US';
+
+    // After-hours: queue as a pending limit order at the last known close price.
+    if (!isStockMarketOpen(asset?.yahooSymbol || liveQuote.symbol, state.marketRegion)) {
+      const last = lastKnownStockPrice(liveQuote);
+      if (!last) throw new Error('Last price unavailable. Please refresh and try again.');
+      const lastInr = isUS ? last.price * latestUsdToInr : last.price;
+      // Note: the limit price stored is in the native quote currency for buys, INR for sells/buys via RPC.
+      // place_limit_buy_order locks `_limit_price * _quantity` against INR balance, so pass INR price.
+      if (side === 'buy') {
+        return get().placeLimitBuyOrder(symbol, asset?.yahooSymbol, asset?.name || symbol, lastInr, quantity);
+      }
+      return get().placeLimitSellOrder(symbol, asset?.yahooSymbol, asset?.name || symbol, lastInr, quantity);
+    }
+
+    const fresh = assertFreshStockQuote(liveQuote, asset?.yahooSymbol || liveQuote.symbol, state.marketRegion);
     price = isUS ? fresh.price * latestUsdToInr : fresh.price;
     logTradePrice({ market: 'stock', symbol, side, price, timestamp: fresh.timestamp, source: fresh.source });
     const total = price * quantity;
