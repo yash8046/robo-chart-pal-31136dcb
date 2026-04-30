@@ -419,7 +419,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
               onRequestPermission={requestNotificationPermission}
             />
             <button
-              onClick={() => setMagnetMode(m => !m)}
+              onClick={toggleMagnet}
               className={`p-1 rounded transition-colors min-h-[26px] active:scale-95 ${
                 magnetMode ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-accent'
               }`}
@@ -431,7 +431,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
               {INTERVALS.map((i) => (
                 <button
                   key={i.value}
-                  onClick={() => setSelectedInterval(i.value)}
+                  onClick={() => handleSelectInterval(i.value)}
                   className={`px-1 py-0.5 text-[8px] font-mono rounded min-h-[26px] active:scale-95 ${
                     selectedInterval === i.value
                       ? 'bg-primary/20 text-primary font-semibold'
@@ -491,7 +491,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         alertsCount={alerts.length}
         onOpenAlerts={() => setAlertsOpen(true)}
         magnetMode={magnetMode}
-        onToggleMagnet={() => setMagnetMode(m => !m)}
+        onToggleMagnet={toggleMagnet}
         showPatterns={showPatterns}
         onTogglePatterns={() => setShowPatterns(p => !p)}
         bottomOffset={0}
@@ -570,7 +570,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         onRequestPermission={requestNotificationPermission}
       />
       <button
-        onClick={() => setMagnetMode(m => !m)}
+        onClick={toggleMagnet}
         className={`p-1.5 rounded transition-colors min-h-[32px] active:scale-95 ${
           magnetMode ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-accent'
         }`}
@@ -655,7 +655,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
                   onRequestPermission={requestNotificationPermission}
                 />
                 <button
-                  onClick={() => setMagnetMode(m => !m)}
+                  onClick={toggleMagnet}
                   className={`p-1.5 rounded transition-colors min-h-[32px] active:scale-95 ${
                     magnetMode ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-accent'
                   }`}
@@ -669,7 +669,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
               {INTERVALS.map((i) => (
                 <button
                   key={i.value}
-                  onClick={() => setSelectedInterval(i.value)}
+                  onClick={() => handleSelectInterval(i.value)}
                   className={`px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-mono rounded transition-colors min-h-[32px] whitespace-nowrap flex-shrink-0 active:scale-95 ${
                     selectedInterval === i.value
                       ? 'bg-primary/20 text-primary font-semibold'
