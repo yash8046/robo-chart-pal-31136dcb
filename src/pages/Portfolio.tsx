@@ -658,8 +658,8 @@ export default function Portfolio() {
   );
 }
 
-function SipSellButton({ planId, symbol, hasUnits }: { planId: string; symbol: string; hasUnits: boolean }) {
-  const deleteSip = useDeleteSip();
+function SipSellButton({ holdingId, quantity, price, hasUnits }: { holdingId: string; quantity: number; price: number; hasUnits: boolean }) {
+  const sellSipUnits = useSellSipUnits();
   const [confirming, setConfirming] = useState(false);
 
   if (!hasUnits) return null;
@@ -668,10 +668,11 @@ function SipSellButton({ planId, symbol, hasUnits }: { planId: string; symbol: s
     return (
       <div className="flex items-center gap-1">
         <button
-          onClick={() => { deleteSip.mutate(planId); setConfirming(false); }}
+          onClick={() => { sellSipUnits.mutate({ holdingId, quantity, price }); setConfirming(false); }}
+          disabled={sellSipUnits.isPending}
           className="px-2 py-1 rounded-lg bg-loss/15 text-[9px] font-bold text-loss active:scale-90 transition-all"
         >
-          Confirm
+          {sellSipUnits.isPending ? 'Selling…' : 'Confirm'}
         </button>
         <button
           onClick={() => setConfirming(false)}
