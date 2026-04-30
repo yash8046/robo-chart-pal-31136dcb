@@ -131,7 +131,7 @@ function CryptoSummary() {
           </p>
         </div>
         <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider leading-tight">Remaining cash after 1st investment</p>
+          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider leading-tight">Cash available</p>
           <p className="font-mono text-sm font-bold text-foreground/80">
             {formatCompact(availableCash)}
           </p>
