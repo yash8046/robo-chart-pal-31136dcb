@@ -167,6 +167,40 @@ export default function PortfolioPerformanceSection({
         <StatCard label="P/L" value={`${profit >= 0 ? '+' : ''}${formatMoney(profit, currency)}`} change={`${profit >= 0 ? '+' : ''}${percentage.toFixed(2)}%`} icon={Target} positive={isProfit} />
       </div>
 
+      {visibleBreakdown.length > 0 && (
+        <div className="mt-3 rounded-2xl border p-3" style={{ background: 'hsl(0 0% 100% / 0.84)', borderColor: 'hsl(220 16% 90%)' }}>
+          <p className="mb-2 text-[10px] font-black uppercase tracking-wider" style={{ color: 'hsl(220 9% 46%)' }}>Source Breakdown</p>
+          <div className="space-y-2">
+            {visibleBreakdown.map((item) => {
+              const itemPnl = item.current - item.invested;
+              const itemPct = item.invested > 0 ? (itemPnl / item.invested) * 100 : 0;
+              const itemUp = itemPnl >= 0;
+              return (
+                <div key={item.label} className="flex items-center justify-between gap-2 rounded-xl px-2.5 py-2" style={{ background: 'hsl(210 40% 98%)' }}>
+                  <p className="text-[11px] font-black" style={{ color: 'hsl(222 47% 11%)' }}>{item.label}</p>
+                  <div className="flex items-center gap-3 text-right">
+                    <div>
+                      <p className="text-[8.5px] font-black uppercase tracking-wider" style={{ color: 'hsl(220 9% 46%)' }}>Invested</p>
+                      <p className="font-mono text-[11px] font-black" style={{ color: 'hsl(222 47% 11%)' }}>{formatMoney(item.invested, currency)}</p>
+                    </div>
+                    <div>
+                      <p className="text-[8.5px] font-black uppercase tracking-wider" style={{ color: 'hsl(220 9% 46%)' }}>Current</p>
+                      <p className="font-mono text-[11px] font-black" style={{ color: 'hsl(222 47% 11%)' }}>{formatMoney(item.current, currency)}</p>
+                    </div>
+                    <div className="min-w-[44px]">
+                      <p className="text-[8.5px] font-black uppercase tracking-wider" style={{ color: 'hsl(220 9% 46%)' }}>P/L</p>
+                      <p className={cn('font-mono text-[11px] font-black', itemUp ? 'text-gain' : 'text-loss')}>
+                        {itemUp ? '+' : ''}{itemPct.toFixed(1)}%
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="mt-4 rounded-3xl border p-3" style={{ background: 'hsl(0 0% 100% / 0.84)', borderColor: 'hsl(220 16% 90%)' }}>
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
