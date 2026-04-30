@@ -36,7 +36,7 @@ const MAX_RECENTLY_VIEWED = 6;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const RECOMMENDATIONS_CACHE_KEY = 'algoinsight-recommendations-cache';
 
-const STOCK_CANDIDATES: Omit<RecommendationStock, 'reason' | 'tag' | 'score'>[] = [
+export const STOCK_CANDIDATES: Omit<RecommendationStock, 'reason' | 'tag' | 'score'>[] = [
   { symbol: 'SBIN', name: 'State Bank of India', sector: 'Banking', price: 1100, changePercent: 0.63, volume: 7200000 },
   { symbol: 'HDFCBANK', name: 'HDFC Bank', sector: 'Banking', price: 965, changePercent: 1.84, volume: 9100000 },
   { symbol: 'ICICIBANK', name: 'ICICI Bank', sector: 'Banking', price: 1420, changePercent: 2.48, volume: 6800000 },
