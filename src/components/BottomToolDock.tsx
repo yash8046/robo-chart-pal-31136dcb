@@ -123,6 +123,39 @@ export default function BottomToolDock({
   const dragFromRef = useRef<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
+  // Measure the dock's distance from the viewport bottom so the floating
+  // shortcut rail can sit directly above it (handles in-flow dock layouts
+  // where the dock is pushed up by MobileBottomNav).
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const [dockBottomInset, setDockBottomInset] = useState<number>(0);
+  useEffect(() => {
+    const el = dockRef.current;
+    if (!el) return;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      const vh = window.visualViewport?.height ?? window.innerHeight;
+      const inset = Math.max(0, Math.round(vh - rect.bottom));
+      setDockBottomInset(inset);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    if (el.parentElement) ro.observe(el.parentElement);
+    window.visualViewport?.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    const id = window.setInterval(update, 500);
+    return () => {
+      ro.disconnect();
+      window.visualViewport?.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+      window.clearInterval(id);
+    };
+  }, [isFullscreen, isLandscapeSmall, isLargeViewport]);
+
   const visibleOrder = editMode ? order : order.filter((id) => !isHidden(id));
   const pinnedToolMeta = useMemo(() => {
     const map = new Map<DrawingMode, { icon: any; label: string }>();
