@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles } from 'lucide-react';
+import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles, Info } from 'lucide-react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useSipTransactions } from '@/hooks/useSipData';
@@ -99,6 +99,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const [limitPrice, setLimitPrice] = useState('');
   const [timeInForce, setTimeInForce] = useState<'DAY' | 'IOC'>('DAY');
   const [allowMarketFallback, setAllowMarketFallback] = useState(false);
+  const [infoOpen, setInfoOpen] = useState<null | 'validity' | 'fallback'>(null);
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
 
@@ -280,7 +281,17 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
               {/* Time-in-Force */}
               <div className="space-y-1.5">
-                <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">How long should this order stay active?</label>
+                <div className="flex items-center justify-between">
+                  <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">How long should this order stay active?</label>
+                  <button
+                    type="button"
+                    onClick={() => setInfoOpen('validity')}
+                    className="w-5 h-5 rounded-full flex items-center justify-center text-muted-foreground/60 hover:text-primary hover:bg-primary/10 transition-colors"
+                    aria-label="What does this mean?"
+                  >
+                    <Info className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/10 p-1">
                   {([
                     { v: 'DAY', label: 'Day order', hint: 'Stays open until market close' },
@@ -299,33 +310,37 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                     </button>
                   ))}
                 </div>
-                <p className="text-[9.5px] text-muted-foreground/55 leading-snug px-0.5">
-                  {timeInForce === 'DAY'
-                    ? 'Day order: waits for your limit price. If not filled by market close, it is automatically cancelled.'
-                    : 'Instant (IOC): tries to fill right away at your limit price. If it cannot, it is cancelled immediately — nothing stays pending.'}
-                </p>
               </div>
 
               {/* Market fallback toggle */}
-              <button
-                type="button"
-                onClick={() => setAllowMarketFallback((v) => !v)}
-                className={`w-full flex items-center justify-between rounded-xl border px-3 py-2.5 transition-all ${
+              <div
+                className={`w-full rounded-xl border px-3 py-2.5 transition-all ${
                   allowMarketFallback ? 'border-warning/30 bg-warning/5' : 'border-border/20 bg-muted/10'
                 }`}
               >
-                <div className="text-left pr-2">
-                  <p className="text-[11px] font-bold text-foreground">Fill at market if limit not hit</p>
-                  <p className="text-[9.5px] text-muted-foreground/55 leading-snug">
-                    {timeInForce === 'IOC'
-                      ? 'If ON: fills instantly at the current market price instead of cancelling.'
-                      : 'If ON: after 10 minutes of waiting, fills at the current market price instead of cancelling.'}
-                  </p>
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAllowMarketFallback((v) => !v)}
+                    className="flex-1 flex items-center justify-between text-left"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-[11px] font-bold text-foreground">Fill at market if limit not hit</p>
+                    </div>
+                    <div className={`relative h-5 w-9 rounded-full transition-colors flex-shrink-0 ${allowMarketFallback ? 'bg-warning/70' : 'bg-muted/40'}`}>
+                      <div className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${allowMarketFallback ? 'translate-x-4' : 'translate-x-0.5'}`} />
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInfoOpen('fallback')}
+                    className="w-5 h-5 rounded-full flex items-center justify-center text-muted-foreground/60 hover:text-primary hover:bg-primary/10 transition-colors flex-shrink-0"
+                    aria-label="What does this mean?"
+                  >
+                    <Info className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-                <div className={`relative h-5 w-9 rounded-full transition-colors flex-shrink-0 ${allowMarketFallback ? 'bg-warning/70' : 'bg-muted/40'}`}>
-                  <div className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${allowMarketFallback ? 'translate-x-4' : 'translate-x-0.5'}`} />
-                </div>
-              </button>
+              </div>
             </div>
           )}
 
@@ -422,6 +437,52 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
           </p>
         </div>
       </div>
+
+      {/* Info popup */}
+      {infoOpen && (
+        <div
+          className="fixed inset-0 z-[10000] flex items-center justify-center p-5 bg-background/70 backdrop-blur-sm animate-in fade-in duration-150"
+          onClick={() => setInfoOpen(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-border/30 bg-card p-5 shadow-xl animate-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {infoOpen === 'validity' ? (
+              <>
+                <h3 className="text-sm font-bold text-foreground mb-3">Order validity</h3>
+                <div className="space-y-3 text-[12px] leading-relaxed text-muted-foreground">
+                  <div>
+                    <p className="font-bold text-foreground">Day order</p>
+                    <p>Waits patiently for your limit price. If the market never reaches it before close, the order is automatically cancelled — nothing happens unless your price is hit.</p>
+                  </div>
+                  <div>
+                    <p className="font-bold text-foreground">Instant (IOC)</p>
+                    <p>Stands for "Immediate or Cancel". The system tries to fill your order right now at your limit price. If it can't fill instantly, it's cancelled — no waiting.</p>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <h3 className="text-sm font-bold text-foreground mb-3">Fill at market if limit not hit</h3>
+                <div className="space-y-2 text-[12px] leading-relaxed text-muted-foreground">
+                  <p>A safety net for when your limit price isn't reached.</p>
+                  <p><span className="font-bold text-foreground">If OFF:</span> Order is cancelled (instantly for IOC, at close for Day) and nothing is bought/sold.</p>
+                  <p><span className="font-bold text-foreground">If ON:</span> Instead of cancelling, the order fills at the current market price — IOC fills immediately, Day waits 10 minutes first.</p>
+                  <p className="text-warning text-[11px]">⚠️ Market price may differ from your limit.</p>
+                </div>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setInfoOpen(null)}
+              className="mt-4 w-full py-2.5 rounded-xl bg-primary/15 text-primary text-sm font-bold hover:bg-primary/25 transition-colors"
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
