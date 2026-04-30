@@ -128,6 +128,8 @@ export default function BottomToolDock({
   // where the dock is pushed up by MobileBottomNav).
   const dockRef = useRef<HTMLDivElement | null>(null);
   const [dockBottomInset, setDockBottomInset] = useState<number>(0);
+  const [dockHeightPx, setDockHeightPx] = useState<number>(56);
+  const [chartTopInset, setChartTopInset] = useState<number>(0);
   useEffect(() => {
     const el = dockRef.current;
     if (!el) return;
@@ -136,6 +138,21 @@ export default function BottomToolDock({
       const vh = window.visualViewport?.height ?? window.innerHeight;
       const inset = Math.max(0, Math.round(vh - rect.bottom));
       setDockBottomInset(inset);
+      setDockHeightPx(Math.max(0, Math.round(rect.height)));
+      // Find nearest chart container (TradingChart wraps chart in flex column)
+      // and use its top so the rail aligns with the chart, not above the header.
+      const chartArea = el.parentElement?.querySelector('[data-chart-area]') as HTMLElement | null;
+      if (chartArea) {
+        const cr = chartArea.getBoundingClientRect();
+        setChartTopInset(Math.max(0, Math.round(cr.top)));
+      } else {
+        // Fallback: align rail top with the dock's parent
+        const parent = el.parentElement;
+        if (parent) {
+          const pr = parent.getBoundingClientRect();
+          setChartTopInset(Math.max(0, Math.round(pr.top)));
+        }
+      }
     };
     update();
     const ro = new ResizeObserver(update);
