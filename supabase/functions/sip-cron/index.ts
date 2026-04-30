@@ -181,12 +181,21 @@ async function processSip(
     const dueAt = typeof plan.next_run_at === "string" ? plan.next_run_at : null;
     const executionKey = computeExecutionKey(planId, dueAt);
 
-    if (market === "stock" && isWeekendIst(new Date())) {
-      console.log(`[SIP ${planId}] skipped weekend; retrying next cron tick`);
-      return { result: "failed", reason: "Market closed: weekend" };
+    const sipMarket = getSipMarket(plan);
+
+    // Market-hours gate (stocks only — crypto is 24x7)
+    if (market === "stock") {
+      if (!isStockMarketOpenAt(Date.now(), sipMarket)) {
+        const reopenMs = nextMarketOpen(Date.now(), sipMarket);
+        const reopenIso = new Date(reopenMs).toISOString();
+        await supabase.from("sip_plans")
+          .update({ next_run_at: reopenIso })
+          .eq("id", planId);
+        console.log(`[SIP ${planId}] skipped — ${sipMarket} market closed; rescheduled to ${reopenIso}`);
+        return { result: "failed", reason: `Market closed (${sipMarket}). Will retry at next open: ${reopenIso}` };
+      }
     }
 
-    const sipMarket = getSipMarket(plan);
     const priceData = await fetchLivePrice(market === "stock" ? toYahooStockSymbol(symbol, sipMarket) : symbol, assetType, sipMarket);
     const price = priceData.price;
     if (!price || price <= 0 || (market === "stock" && !priceData.marketOpen)) {
