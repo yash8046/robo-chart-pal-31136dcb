@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { assertFreshStockQuote, logTradePrice } from '@/lib/tradePriceSafety';
+import { assertFreshStockQuote, isStockMarketOpen, lastKnownStockPrice, logTradePrice } from '@/lib/tradePriceSafety';
 
 export interface Position {
   id: string;
@@ -43,6 +43,7 @@ export interface LimitOrder {
   symbol: string;
   yahooSymbol?: string;
   stockName: string;
+  side: 'buy' | 'sell';
   limitPrice: number;
   quantity: number;
   lockedAmount: number;
@@ -89,6 +90,7 @@ interface TradingState {
   setMarketRegion: (region: 'IN' | 'US') => void;
   executeTrade: (symbol: string, side: 'buy' | 'sell', price: number, quantity: number) => Promise<boolean>;
   placeLimitBuyOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number) => Promise<boolean>;
+  placeLimitSellOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number) => Promise<boolean>;
   cancelLimitOrder: (orderId: string) => Promise<boolean>;
   checkLimitOrders: () => Promise<void>;
   closePosition: (positionId: string) => Promise<boolean>;
@@ -282,6 +284,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             symbol: o.symbol,
             yahooSymbol: o.yahoo_symbol || undefined,
             stockName: o.stock_name,
+            side: (o.side === 'sell' ? 'sell' : 'buy') as 'buy' | 'sell',
             limitPrice: Number(o.limit_price),
             quantity: Number(o.quantity),
             lockedAmount: Number(o.locked_amount),
