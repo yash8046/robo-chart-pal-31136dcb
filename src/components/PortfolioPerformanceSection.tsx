@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Area, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ArrowDownRight, ArrowUpRight, BarChart3, IndianRupee, LineChart as LineChartIcon, Target, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ArrowDownRight, ArrowUpRight, BarChart3, IndianRupee, LineChart as LineChartIcon, Target, TrendingDown, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type RangeKey = '1W' | '1M' | '3M' | '6M' | '1Y' | 'ALL';
@@ -76,7 +76,7 @@ function buildSeries(range: RangeKey, currentValue: number, investedAmount: numb
   });
 }
 
-function StatCard({ label, value, change, icon: Icon, positive }: { label: string; value: string; change: string; icon: typeof Wallet; positive?: boolean }) {
+function StatCard({ label, value, change, icon: Icon, positive }: { label: string; value: string; change: string; icon: LucideIcon; positive?: boolean }) {
   return (
     <div className="rounded-2xl border p-3.5" style={{ background: 'hsl(0 0% 100% / 0.92)', borderColor: 'hsl(220 16% 88%)', boxShadow: '0 8px 22px hsl(220 28% 72% / 0.12)' }}>
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -199,7 +199,6 @@ export default function PortfolioPerformanceSection({
                   ) : null;
                 }}
               />
-              <Area type="monotone" dataKey="currentValue" stroke="none" fill="hsl(var(--loss) / 0.06)" isAnimationActive animationDuration={700} />
               <Line type="monotone" dataKey="currentValue" stroke="hsl(var(--loss))" strokeWidth={3} dot={false} activeDot={{ r: 4 }} isAnimationActive animationDuration={850} />
               <Line type="monotone" dataKey="investedAmount" stroke="hsl(var(--gain))" strokeWidth={2.5} strokeDasharray="5 5" dot={false} isAnimationActive animationDuration={850} />
             </LineChart>
