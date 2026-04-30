@@ -271,22 +271,32 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         });
 
       let disposed = false;
+      let resizeRaf: number | null = null;
       const resizeChart = () => {
         if (disposed || !chartRef.current) return;
         try {
           chart.applyOptions({ width: chartRef.current.clientWidth, height: chartRef.current.clientHeight });
         } catch {}
       };
+      const scheduleResize = () => {
+        if (disposed) return;
+        if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
+        resizeRaf = requestAnimationFrame(() => {
+          resizeRaf = null;
+          resizeChart();
+        });
+      };
 
-      const observer = new ResizeObserver(resizeChart);
+      const observer = new ResizeObserver(scheduleResize);
       observer.observe(chartRef.current!);
 
-      const handleOrientationChange = () => window.setTimeout(resizeChart, 200);
+      const handleOrientationChange = () => window.setTimeout(scheduleResize, 200);
       window.addEventListener('orientationchange', handleOrientationChange);
 
       // Store cleanup refs on the outer scope
       cleanupRef.current = () => {
         disposed = true;
+        if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
         observer.disconnect();
         window.removeEventListener('orientationchange', handleOrientationChange);
         try { chart.remove(); } catch {}
