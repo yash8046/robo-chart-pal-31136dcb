@@ -385,15 +385,18 @@ export default function ChartsPage() {
           toolbar after the time axis in normal flow, then this page reserves
           the measured mobile nav height so the dock is never covered. */}
       <div
-        className="flex-1 min-h-0 overflow-hidden relative"
+        className="flex-1 min-h-0 overflow-hidden relative flex flex-col"
         style={{
           overscrollBehavior: 'none',
-          paddingBottom: fullscreen || isLandscapeSmall ? 0 : mobileNavInset,
+          paddingBottom: 0,
         }}
       >
-        <div className="h-full w-full min-w-0 min-h-0 relative" style={{ touchAction: 'none' }}>
+        <div className="flex-1 w-full min-w-0 min-h-0 relative" style={{ touchAction: 'none' }}>
           {mode === 'stocks' ? <TradingChart toolbarLeft /> : <CryptoChart toolbarLeft />}
         </div>
+        {!fullscreen && !isLandscapeSmall && mobileNavInset > 0 && (
+          <div className="flex-shrink-0" style={{ height: mobileNavInset }} aria-hidden="true" />
+        )}
 
         {/* Fullscreen exit button — small floating top-right, only when fullscreen */}
         {fullscreen && (
