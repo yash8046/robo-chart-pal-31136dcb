@@ -17,6 +17,26 @@ const TRACKING_KEYS = [
   'explain_chart_uses',
   'stocks_viewed_count',
   'missions_completed',
+  // ─── New tracking counters for expanded achievements ───
+  'strategy_info_views',     // backtest preset (i) info clicks
+  'fundamentals_views',      // viewed stock fundamentals scroll-into
+  'crypto_views',            // viewed crypto detail
+  'profile_visits',          // opened profile page
+  'avatar_changed',          // picked an avatar
+  'theme_toggled',           // theme switch (if any)
+  'notifications_opened',    // opened notification center
+  'price_alert_triggered',   // alert fired
+  'limit_orders_placed',     // placed a limit order
+  'mover_taps',              // tapped a top mover card
+  'search_uses',             // used search bar
+  'region_switched',         // switched market region
+  'timeframe_changes',       // changed chart timeframe
+  'magnet_uses',             // toggled magnet mode
+  'crosshair_uses',          // used precision crosshair
+  'pattern_views',           // tapped a candlestick pattern badge
+  'ai_explain_uses',         // tapped explain chart
+  'sip_executed_count',      // SIP executions
+  'concept_views_unique',    // distinct learning terms tapped (count of unique terms)
 ] as const;
 
 export type TrackingKey = typeof TRACKING_KEYS[number];
@@ -48,4 +68,13 @@ export function incrementUserCounter(userId: string, key: TrackingKey): number {
   const next = prev + 1;
   localStorage.setItem(scoped, String(next));
   return next;
+}
+
+/** Set a user-scoped counter to a specific value (no-op if equal or smaller). */
+export function setUserCounterMax(userId: string, key: TrackingKey, value: number): number {
+  const scoped = scopedKey(userId, key);
+  const prev = getUserCounter(userId, key);
+  if (value <= prev) return prev;
+  localStorage.setItem(scoped, String(value));
+  return value;
 }
