@@ -376,58 +376,82 @@ export type Database = {
       }
       limit_orders: {
         Row: {
+          allow_market_fallback: boolean
+          avg_fill_price: number | null
           cancelled_at: string | null
           created_at: string
           executed_at: string | null
           executed_price: number | null
+          expires_at: string | null
+          filled_quantity: number
           id: string
+          last_status_reason: string | null
           limit_price: number
           locked_amount: number
           metadata: Json
           order_type: string
           quantity: number
+          remaining_quantity: number | null
           side: string
           status: string
           stock_name: string
           symbol: string
+          time_in_force: string
+          timeout_at: string | null
           updated_at: string
           user_id: string
           yahoo_symbol: string | null
         }
         Insert: {
+          allow_market_fallback?: boolean
+          avg_fill_price?: number | null
           cancelled_at?: string | null
           created_at?: string
           executed_at?: string | null
           executed_price?: number | null
+          expires_at?: string | null
+          filled_quantity?: number
           id?: string
+          last_status_reason?: string | null
           limit_price: number
           locked_amount: number
           metadata?: Json
           order_type?: string
           quantity: number
+          remaining_quantity?: number | null
           side?: string
           status?: string
           stock_name: string
           symbol: string
+          time_in_force?: string
+          timeout_at?: string | null
           updated_at?: string
           user_id: string
           yahoo_symbol?: string | null
         }
         Update: {
+          allow_market_fallback?: boolean
+          avg_fill_price?: number | null
           cancelled_at?: string | null
           created_at?: string
           executed_at?: string | null
           executed_price?: number | null
+          expires_at?: string | null
+          filled_quantity?: number
           id?: string
+          last_status_reason?: string | null
           limit_price?: number
           locked_amount?: number
           metadata?: Json
           order_type?: string
           quantity?: number
+          remaining_quantity?: number | null
           side?: string
           status?: string
           stock_name?: string
           symbol?: string
+          time_in_force?: string
+          timeout_at?: string | null
           updated_at?: string
           user_id?: string
           yahoo_symbol?: string | null
@@ -1332,14 +1356,42 @@ export type Database = {
         Returns: number
       }
       ensure_credit_balance: { Args: { _user_id: string }; Returns: undefined }
-      execute_limit_buy_order: {
-        Args: { _current_price: number; _order_id: string; _user_id: string }
-        Returns: Json
-      }
-      execute_limit_sell_order: {
-        Args: { _current_price: number; _order_id: string; _user_id: string }
-        Returns: Json
-      }
+      execute_limit_buy_order:
+        | {
+            Args: {
+              _current_price: number
+              _order_id: string
+              _user_id: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _current_price: number
+              _order_id: string
+              _reason?: string
+              _user_id: string
+            }
+            Returns: Json
+          }
+      execute_limit_sell_order:
+        | {
+            Args: {
+              _current_price: number
+              _order_id: string
+              _user_id: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _current_price: number
+              _order_id: string
+              _reason?: string
+              _user_id: string
+            }
+            Returns: Json
+          }
       execute_sip_allocation: {
         Args: {
           _amount: number
@@ -1354,6 +1406,10 @@ export type Database = {
           _symbol: string
           _user_id: string
         }
+        Returns: Json
+      }
+      expire_limit_order: {
+        Args: { _order_id: string; _reason?: string; _user_id: string }
         Returns: Json
       }
       grant_credits: {
@@ -1377,28 +1433,60 @@ export type Database = {
         }
         Returns: number
       }
-      place_limit_buy_order: {
-        Args: {
-          _limit_price: number
-          _quantity: number
-          _stock_name: string
-          _symbol: string
-          _user_id: string
-          _yahoo_symbol: string
-        }
-        Returns: Json
-      }
-      place_limit_sell_order: {
-        Args: {
-          _limit_price: number
-          _quantity: number
-          _stock_name: string
-          _symbol: string
-          _user_id: string
-          _yahoo_symbol: string
-        }
-        Returns: Json
-      }
+      place_limit_buy_order:
+        | {
+            Args: {
+              _limit_price: number
+              _quantity: number
+              _stock_name: string
+              _symbol: string
+              _user_id: string
+              _yahoo_symbol: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _allow_market_fallback?: boolean
+              _expires_at?: string
+              _limit_price: number
+              _quantity: number
+              _stock_name: string
+              _symbol: string
+              _time_in_force?: string
+              _timeout_at?: string
+              _user_id: string
+              _yahoo_symbol: string
+            }
+            Returns: Json
+          }
+      place_limit_sell_order:
+        | {
+            Args: {
+              _limit_price: number
+              _quantity: number
+              _stock_name: string
+              _symbol: string
+              _user_id: string
+              _yahoo_symbol: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _allow_market_fallback?: boolean
+              _expires_at?: string
+              _limit_price: number
+              _quantity: number
+              _stock_name: string
+              _symbol: string
+              _time_in_force?: string
+              _timeout_at?: string
+              _user_id: string
+              _yahoo_symbol: string
+            }
+            Returns: Json
+          }
       process_google_play_payment:
         | {
             Args: {
