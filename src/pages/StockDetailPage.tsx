@@ -681,9 +681,10 @@ export default function StockDetailPage() {
     return () => { viewTrackedRef.current = false; fundamentalsTrackedRef.current = false; };
   }, [symbol]);
   const handleTimeframeChange = useCallback((tf: string) => {
+    if (tf !== chartTf) trackFeatureUse('timeframe_changes').catch(() => {});
     setChartTf(tf);
     fetchData(tf);
-  }, [fetchData]);
+  }, [fetchData, chartTf, trackFeatureUse]);
 
   if (loading) {
     return (
