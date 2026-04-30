@@ -544,6 +544,13 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const pos = state.positions.find(p => p.id === positionId);
     if (!pos) return false;
     const data = await fetchYahooFinanceData(pos.yahooSymbol || pos.symbol, 'SD_1D', false, undefined, true, !!pos.yahooSymbol);
+    if (!isStockMarketOpen(pos.yahooSymbol || data.symbol)) {
+      const last = lastKnownStockPrice(data);
+      if (!last) throw new Error('Last price unavailable. Please refresh and try again.');
+      const isUS = pos.yahooSymbol ? !isIndianYahooSymbol(pos.yahooSymbol) : false;
+      const lastInr = isUS ? last.price * latestUsdToInr : last.price;
+      return get().placeLimitSellOrder(pos.symbol, pos.yahooSymbol, pos.symbol, lastInr, pos.quantity);
+    }
     const fresh = assertFreshStockQuote(data, pos.yahooSymbol || data.symbol);
     const exitPrice = pos.yahooSymbol && !isIndianYahooSymbol(pos.yahooSymbol) ? fresh.price * latestUsdToInr : fresh.price;
     logTradePrice({ market: 'stock', symbol: pos.symbol, side: 'sell', price: exitPrice, timestamp: fresh.timestamp, source: fresh.source });
