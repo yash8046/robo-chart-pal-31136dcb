@@ -1336,6 +1336,10 @@ export type Database = {
         Args: { _current_price: number; _order_id: string; _user_id: string }
         Returns: Json
       }
+      execute_limit_sell_order: {
+        Args: { _current_price: number; _order_id: string; _user_id: string }
+        Returns: Json
+      }
       execute_sip_allocation: {
         Args: {
           _amount: number
@@ -1374,6 +1378,17 @@ export type Database = {
         Returns: number
       }
       place_limit_buy_order: {
+        Args: {
+          _limit_price: number
+          _quantity: number
+          _stock_name: string
+          _symbol: string
+          _user_id: string
+          _yahoo_symbol: string
+        }
+        Returns: Json
+      }
+      place_limit_sell_order: {
         Args: {
           _limit_price: number
           _quantity: number
