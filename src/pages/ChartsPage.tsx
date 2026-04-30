@@ -327,10 +327,10 @@ export default function ChartsPage() {
       {!(fullscreen && isLandscapeSmall) && (
         <div
           className={`${isLandscapeSmall ? 'h-9' : 'h-11'} flex-shrink-0 flex items-center px-2 gap-1 z-10 border-b overflow-x-auto scrollbar-thin`}
-          style={fullscreen ? { paddingTop: 'max(env(safe-area-inset-top), 0px)' } : undefined}
           style={{
             background: 'hsl(var(--background))',
             borderColor: 'rgba(255,255,255,0.05)',
+            ...(fullscreen ? { paddingTop: 'max(env(safe-area-inset-top), 0px)' } : null),
           }}
         >
           {timeframes.map((tf) => {
