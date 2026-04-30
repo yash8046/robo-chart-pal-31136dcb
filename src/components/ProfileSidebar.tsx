@@ -31,7 +31,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { totals: sipTotals } = useSipHoldingsLive();
   const { data: sipTransactions = [] } = useSipTransactions();
   const { credits } = useCredits();
-  const { plan } = useSubscription();
+  const { plan, subscription } = useSubscription();
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
 
@@ -60,6 +60,18 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const isLight = resolvedTheme === 'light';
   const planLabel = PLAN_LIMITS[plan]?.label || 'Free';
   const planBadgeClass = getPlanBadgeClass(plan);
+  const isPaidPlan = plan !== 'starter';
+  const billingEnd = subscription?.billing_cycle_end ? new Date(subscription.billing_cycle_end) : null;
+  const planExpiryLabel = isPaidPlan && billingEnd
+    ? (() => {
+        const daysLeft = Math.ceil((billingEnd.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+        const dateStr = billingEnd.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        if (daysLeft <= 0) return `Expired • ${dateStr}`;
+        if (daysLeft <= 7) return `Expires in ${daysLeft}d • ${dateStr}`;
+        return `Renews ${dateStr}`;
+      })()
+    : null;
+  const expiryIsUrgent = isPaidPlan && billingEnd && (billingEnd.getTime() - Date.now()) / (1000 * 60 * 60 * 24) <= 7;
 
   const go = (to: string) => { onClose(); navigate(to); };
 
@@ -120,6 +132,11 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                   </span>
                 </div>
                 <p className="text-[10px] text-muted-foreground/50 truncate">{userEmail}</p>
+                {planExpiryLabel && (
+                  <p className={`mt-0.5 text-[9px] font-semibold truncate ${expiryIsUrgent ? 'text-warning' : 'text-muted-foreground/70'}`}>
+                    {planExpiryLabel}
+                  </p>
+                )}
                 <div className="flex items-center gap-1.5 mt-1">
                   <span className="px-1.5 py-0.5 rounded-full bg-primary/12 text-primary text-[8px] font-bold">
                     Level {level}

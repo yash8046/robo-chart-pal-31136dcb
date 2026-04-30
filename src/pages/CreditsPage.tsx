@@ -354,6 +354,18 @@ export default function CreditsPage() {
   const bonusCreditsRemaining = balance?.bonus ?? 0;
   const isLowCredits = totalCredits <= 2;
   const currentPlanLabel = planLimits.label === 'Free' ? 'Free Plan' : `${planLimits.label} Plan`;
+  const isPaidPlan = plan !== 'starter';
+  const billingEnd = subscription?.billing_cycle_end ? new Date(subscription.billing_cycle_end) : null;
+  const planExpiryInfo = isPaidPlan && billingEnd
+    ? (() => {
+        const msLeft = billingEnd.getTime() - Date.now();
+        const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
+        const dateStr = billingEnd.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        if (daysLeft <= 0) return { label: `Expired on ${dateStr}`, urgent: true, expired: true };
+        if (daysLeft <= 7) return { label: `Expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'} • ${dateStr}`, urgent: true, expired: false };
+        return { label: `Renews on ${dateStr} • ${daysLeft} days left`, urgent: false, expired: false };
+      })()
+    : null;
 
   const segments = [
     { key: 'daily', label: 'Daily', value: dailyCreditsRemaining, max: dailyMax, text: `${dailyCreditsRemaining}/${dailyMax}` },
@@ -400,6 +412,18 @@ export default function CreditsPage() {
             <div key={String(forceUpdate)} className="credits-page space-y-5 overflow-x-hidden">
             <div className="relative">
               <CreditsHeaderTotal totalCredits={totalCredits} loading={credits === null || subLoading} planLabel={currentPlanLabel} />
+              {planExpiryInfo && (
+                <div
+                  className={`mt-3 flex items-center gap-2 rounded-2xl border px-3 py-2 text-[11px] font-semibold ${planExpiryInfo.urgent ? 'text-warning' : 'text-muted-foreground'}`}
+                  style={{
+                    background: planExpiryInfo.urgent ? 'hsl(var(--warning) / 0.08)' : 'hsl(var(--card) / 0.55)',
+                    borderColor: planExpiryInfo.urgent ? 'hsl(var(--warning) / 0.20)' : 'hsl(var(--border) / 0.55)',
+                  }}
+                >
+                  <Crown className="h-3.5 w-3.5" />
+                  {planExpiryInfo.label}
+                </div>
+              )}
               {isLowCredits && credits !== null && (
                 <div className="mt-3 flex items-center gap-2 rounded-2xl border px-3 py-2 text-[11px] text-warning" style={{ background: 'hsl(var(--warning) / 0.08)', borderColor: 'hsl(var(--warning) / 0.20)' }}>
                   <AlertTriangle className="h-3.5 w-3.5" />
