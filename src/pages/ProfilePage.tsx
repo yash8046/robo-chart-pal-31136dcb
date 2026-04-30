@@ -14,7 +14,7 @@ import { buildLearningStats, buildExtendedTrackingStats } from '@/lib/achievemen
 import AchievementIcon from '@/components/AchievementIcon';
 import DailyMissionsCard from '@/components/DailyMissionsCard';
 import AvatarPicker from '@/components/AvatarPicker';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSipTransactions } from '@/hooks/useSipData';
 
 const CATEGORY_META: Record<AchievementCategory, { label: string; iconName: string }> = {
