@@ -662,6 +662,14 @@ export default function StockDetailPage() {
     });
   }, [data, location.state]);
 
+  useEffect(() => {
+    if (!data || !user || fundamentalsTrackedRef.current) return;
+    fundamentalsTrackedRef.current = true;
+    const views = incrementUserCounter(user.id, 'fundamentals_views');
+    if (views >= 5) unlockAchievement('fundamentals_5').catch(() => {});
+    if (views >= 25) unlockAchievement('fundamentals_25').catch(() => {});
+  }, [data, user, unlockAchievement]);
+
   // Track VIEW_STOCK_DETAIL for gamification (once per symbol visit)
   const awardPageXPRef = useRef(awardPageXP);
   awardPageXPRef.current = awardPageXP;
@@ -670,7 +678,7 @@ export default function StockDetailPage() {
       viewTrackedRef.current = true;
       awardPageXPRef.current('VIEW_STOCK_DETAIL').catch(() => {});
     }
-    return () => { viewTrackedRef.current = false; };
+    return () => { viewTrackedRef.current = false; fundamentalsTrackedRef.current = false; };
   }, [symbol]);
   const handleTimeframeChange = useCallback((tf: string) => {
     setChartTf(tf);
