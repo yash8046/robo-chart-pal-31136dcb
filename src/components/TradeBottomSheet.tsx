@@ -437,6 +437,52 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
           </p>
         </div>
       </div>
+
+      {/* Info popup */}
+      {infoOpen && (
+        <div
+          className="fixed inset-0 z-[10000] flex items-center justify-center p-5 bg-background/70 backdrop-blur-sm animate-in fade-in duration-150"
+          onClick={() => setInfoOpen(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-border/30 bg-card p-5 shadow-xl animate-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {infoOpen === 'validity' ? (
+              <>
+                <h3 className="text-sm font-bold text-foreground mb-3">Order validity</h3>
+                <div className="space-y-3 text-[12px] leading-relaxed text-muted-foreground">
+                  <div>
+                    <p className="font-bold text-foreground">Day order</p>
+                    <p>Waits patiently for your limit price. If the market never reaches it before close, the order is automatically cancelled — nothing happens unless your price is hit.</p>
+                  </div>
+                  <div>
+                    <p className="font-bold text-foreground">Instant (IOC)</p>
+                    <p>Stands for "Immediate or Cancel". The system tries to fill your order right now at your limit price. If it can't fill instantly, it's cancelled — no waiting.</p>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <h3 className="text-sm font-bold text-foreground mb-3">Fill at market if limit not hit</h3>
+                <div className="space-y-2 text-[12px] leading-relaxed text-muted-foreground">
+                  <p>A safety net for when your limit price isn't reached.</p>
+                  <p><span className="font-bold text-foreground">If OFF:</span> Order is cancelled (instantly for IOC, at close for Day) and nothing is bought/sold.</p>
+                  <p><span className="font-bold text-foreground">If ON:</span> Instead of cancelling, the order fills at the current market price — IOC fills immediately, Day waits 10 minutes first.</p>
+                  <p className="text-warning text-[11px]">⚠️ Market price may differ from your limit.</p>
+                </div>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setInfoOpen(null)}
+              className="mt-4 w-full py-2.5 rounded-xl bg-primary/15 text-primary text-sm font-bold hover:bg-primary/25 transition-colors"
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
