@@ -11,6 +11,7 @@ import { Capacitor } from '@capacitor/core';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { supabase } from '@/integrations/supabase/client';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 
 interface MasterStock { symbol: string; name: string; yahoo_symbol: string; }
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
