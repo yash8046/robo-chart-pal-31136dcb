@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { createChart, CandlestickSeries, HistogramSeries, LineSeries, createSeriesMarkers, type IChartApi } from 'lightweight-charts';
 import { useCryptoData } from '@/hooks/useCryptoData';
@@ -59,6 +59,21 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [magnetMode, setMagnetMode] = useState(false);
   const [isDarkTheme, setIsDarkTheme] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
+
+  // Wrapped magnet toggle: track only when turning ON
+  const toggleMagnet = useCallback(() => {
+    setMagnetMode(prev => {
+      const next = !prev;
+      if (next) trackFeatureUse('magnet_uses').catch(() => {});
+      return next;
+    });
+  }, [trackFeatureUse]);
+
+  // Wrapped interval setter: track every change to a different value
+  const handleSelectInterval = useCallback((value: string) => {
+    if (selectedInterval !== value) trackFeatureUse('timeframe_changes').catch(() => {});
+    setSelectedInterval(value);
+  }, [selectedInterval, setSelectedInterval, trackFeatureUse]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -122,10 +137,16 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
   };
 
   const {
-    drawingMode, setDrawingMode, drawingModeRef,
+    drawingMode, setDrawingMode: rawSetDrawingMode, drawingModeRef,
     drawings, addDrawing, removeDrawing, updateDrawing, commitDragUndo, clearAllDrawings, finishDrawing,
     undo, redo, canUndo, canRedo,
   } = useChartDrawings(selectedPair);
+
+  // Wrap drawing mode setter to track precision crosshair achievement
+  const setDrawingMode = useCallback((mode: any) => {
+    if (mode === 'cross_line') trackFeatureUse('crosshair_uses').catch(() => {});
+    rawSetDrawingMode(mode);
+  }, [rawSetDrawingMode, trackFeatureUse]);
 
   useEffect(() => {
     if (livePrice > 0) {
@@ -404,7 +425,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
               onRequestPermission={requestNotificationPermission}
             />
             <button
-              onClick={() => setMagnetMode(m => !m)}
+              onClick={toggleMagnet}
               className={`p-1 rounded transition-colors min-h-[26px] active:scale-95 ${
                 magnetMode ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-accent'
               }`}
@@ -416,7 +437,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
               {INTERVALS.map((i) => (
                 <button
                   key={i.value}
-                  onClick={() => setSelectedInterval(i.value)}
+                  onClick={() => handleSelectInterval(i.value)}
                   className={`px-1 py-0.5 text-[8px] font-mono rounded min-h-[26px] active:scale-95 ${
                     selectedInterval === i.value
                       ? 'bg-primary/20 text-primary font-semibold'
@@ -476,7 +497,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         alertsCount={alerts.length}
         onOpenAlerts={() => setAlertsOpen(true)}
         magnetMode={magnetMode}
-        onToggleMagnet={() => setMagnetMode(m => !m)}
+        onToggleMagnet={toggleMagnet}
         showPatterns={showPatterns}
         onTogglePatterns={() => setShowPatterns(p => !p)}
         bottomOffset={0}
@@ -555,7 +576,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         onRequestPermission={requestNotificationPermission}
       />
       <button
-        onClick={() => setMagnetMode(m => !m)}
+        onClick={toggleMagnet}
         className={`p-1.5 rounded transition-colors min-h-[32px] active:scale-95 ${
           magnetMode ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-accent'
         }`}
@@ -640,7 +661,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
                   onRequestPermission={requestNotificationPermission}
                 />
                 <button
-                  onClick={() => setMagnetMode(m => !m)}
+                  onClick={toggleMagnet}
                   className={`p-1.5 rounded transition-colors min-h-[32px] active:scale-95 ${
                     magnetMode ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-accent'
                   }`}
@@ -654,7 +675,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
               {INTERVALS.map((i) => (
                 <button
                   key={i.value}
-                  onClick={() => setSelectedInterval(i.value)}
+                  onClick={() => handleSelectInterval(i.value)}
                   className={`px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-mono rounded transition-colors min-h-[32px] whitespace-nowrap flex-shrink-0 active:scale-95 ${
                     selectedInterval === i.value
                       ? 'bg-primary/20 text-primary font-semibold'

@@ -88,6 +88,21 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   const { togglePin, isPinned } = usePinnedTools();
   const { trackFeatureUse } = useGamificationContext();
 
+  // Wrapped magnet toggle: track only when turning ON
+  const toggleMagnet = useCallback(() => {
+    setMagnetMode(prev => {
+      const next = !prev;
+      if (next) trackFeatureUse('magnet_uses').catch(() => {});
+      return next;
+    });
+  }, [trackFeatureUse]);
+
+  // Wrapped timeframe setter: track every change to a different value
+  const handleSelectTimeframe = useCallback((tf: string) => {
+    if (selectedTimeframe !== tf) trackFeatureUse('timeframe_changes').catch(() => {});
+    setSelectedTimeframe(tf);
+  }, [selectedTimeframe, setSelectedTimeframe, trackFeatureUse]);
+
   // Build a flat lookup of all tools for pinned rendering
   const allToolsMap = useCallback(() => {
     const map = new Map<string, { icon: any; label: string }>();
@@ -128,10 +143,16 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   };
 
   const {
-    drawingMode, setDrawingMode, drawingModeRef,
+    drawingMode, setDrawingMode: rawSetDrawingMode, drawingModeRef,
     drawings, addDrawing, removeDrawing, updateDrawing, commitDragUndo, clearAllDrawings, finishDrawing,
     undo, redo, canUndo, canRedo,
   } = useChartDrawings(selectedSymbol);
+
+  // Wrap drawing mode setter to track precision crosshair achievement
+  const setDrawingMode = useCallback((mode: any) => {
+    if (mode === 'cross_line') trackFeatureUse('crosshair_uses').catch(() => {});
+    rawSetDrawingMode(mode);
+  }, [rawSetDrawingMode, trackFeatureUse]);
 
   const { indicators, toggleIndicator, removeIndicator } = useChartIndicators();
   const { alerts, activeAlerts, triggeredAlerts, addAlert, removeAlert, clearTriggered, checkAlerts, requestNotificationPermission } = usePriceAlerts();
@@ -449,7 +470,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
               onRequestPermission={requestNotificationPermission}
             />
             <button
-              onClick={() => setMagnetMode(m => !m)}
+              onClick={toggleMagnet}
               className={`p-1 rounded transition-colors min-h-[26px] active:scale-95 ${
                 magnetMode ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-accent'
               }`}
@@ -461,7 +482,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
               {TIMEFRAMES.map(tf => (
                 <button
                   key={tf}
-                  onClick={() => setSelectedTimeframe(tf)}
+                  onClick={() => handleSelectTimeframe(tf)}
                   className={`px-1 py-0.5 text-[8px] font-mono rounded min-h-[26px] active:scale-95 ${
                     selectedTimeframe === tf
                       ? 'bg-primary text-primary-foreground'
@@ -523,7 +544,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         alertsCount={alerts.length}
         onOpenAlerts={() => setAlertsOpen(true)}
         magnetMode={magnetMode}
-        onToggleMagnet={() => setMagnetMode(m => !m)}
+        onToggleMagnet={toggleMagnet}
         showPatterns={showPatterns}
         onTogglePatterns={() => setShowPatterns(p => !p)}
         bottomOffset={0}
@@ -603,7 +624,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         onRequestPermission={requestNotificationPermission}
       />
       <button
-        onClick={() => setMagnetMode(m => !m)}
+        onClick={toggleMagnet}
         className={`p-1.5 rounded transition-colors min-h-[32px] active:scale-95 ${
           magnetMode ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-accent'
         }`}
@@ -679,7 +700,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
                   onRequestPermission={requestNotificationPermission}
                 />
                 <button
-                  onClick={() => setMagnetMode(m => !m)}
+                  onClick={toggleMagnet}
                   className={`p-1.5 rounded transition-colors min-h-[32px] active:scale-95 ${
                     magnetMode ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-accent'
                   }`}
@@ -693,7 +714,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
               {TIMEFRAMES.map(tf => (
                 <button
                   key={tf}
-                  onClick={() => setSelectedTimeframe(tf)}
+                  onClick={() => handleSelectTimeframe(tf)}
                   className={`px-1.5 sm:px-2 py-1 text-[10px] sm:text-xs font-mono rounded transition-colors min-h-[32px] whitespace-nowrap flex-shrink-0 active:scale-95 ${
                     selectedTimeframe === tf
                       ? 'bg-primary text-primary-foreground'

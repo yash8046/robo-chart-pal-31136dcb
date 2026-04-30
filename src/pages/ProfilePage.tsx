@@ -14,7 +14,7 @@ import { buildLearningStats, buildExtendedTrackingStats } from '@/lib/achievemen
 import AchievementIcon from '@/components/AchievementIcon';
 import DailyMissionsCard from '@/components/DailyMissionsCard';
 import AvatarPicker from '@/components/AvatarPicker';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSipTransactions } from '@/hooks/useSipData';
 
 const CATEGORY_META: Record<AchievementCategory, { label: string; iconName: string }> = {
@@ -28,7 +28,7 @@ export default function ProfilePage() {
   const { user } = useAuth();
   const {
     xp, level, tag, progress, xpToNext, xpInLevel,
-    unlockedAchievements, streak, missions,
+    unlockedAchievements, streak, missions, trackFeatureUse,
   } = useGamificationContext();
   const { trades, positions, watchlist } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
@@ -45,6 +45,11 @@ export default function ProfilePage() {
   const overallPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
   const toggleCat = (cat: string) => setExpandedCats(prev => ({ ...prev, [cat]: !prev[cat] }));
+
+  // Track profile visit once per session (counter only goes up once because rule is target=1)
+  useEffect(() => {
+    if (user) trackFeatureUse('profile_visits').catch(() => {});
+  }, [user, trackFeatureUse]);
 
   // ─── Compute live progress stats for achievements ───
   const stats: AchievementStats = useMemo(() => {

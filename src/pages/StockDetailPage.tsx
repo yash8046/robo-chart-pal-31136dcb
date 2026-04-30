@@ -402,7 +402,7 @@ export default function StockDetailPage() {
   const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
   const { user } = useAuth();
-  const { awardXP: awardPageXP, unlockAchievement } = useGamificationContext();
+  const { awardXP: awardPageXP, unlockAchievement, trackFeatureUse } = useGamificationContext();
   const viewTrackedRef = useRef(false);
   const fundamentalsTrackedRef = useRef(false);
   const { holdings: sipHoldings = [] } = useSipHoldingsLive();
@@ -681,9 +681,10 @@ export default function StockDetailPage() {
     return () => { viewTrackedRef.current = false; fundamentalsTrackedRef.current = false; };
   }, [symbol]);
   const handleTimeframeChange = useCallback((tf: string) => {
+    if (tf !== chartTf) trackFeatureUse('timeframe_changes').catch(() => {});
     setChartTf(tf);
     fetchData(tf);
-  }, [fetchData]);
+  }, [fetchData, chartTf, trackFeatureUse]);
 
   if (loading) {
     return (
