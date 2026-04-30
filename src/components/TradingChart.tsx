@@ -97,6 +97,15 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
     });
   }, [trackFeatureUse]);
 
+  // Wrapped patterns toggle: track only when turning ON (counts as a pattern inspection)
+  const togglePatterns = useCallback(() => {
+    setShowPatterns(prev => {
+      const next = !prev;
+      if (next) trackFeatureUse('pattern_views').catch(() => {});
+      return next;
+    });
+  }, [trackFeatureUse]);
+
   // Wrapped timeframe setter: track every change to a different value
   const handleSelectTimeframe = useCallback((tf: string) => {
     if (selectedTimeframe !== tf) trackFeatureUse('timeframe_changes').catch(() => {});
