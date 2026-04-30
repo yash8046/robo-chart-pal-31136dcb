@@ -173,7 +173,7 @@ export default function CryptoRecommendedForYou({ onSelect }: { onSelect: (symbo
   if (recommendations.length === 0) return null;
 
   const items = pricedItems.length > 0 ? pricedItems : recommendations;
-  const visibleItems = showAll ? items : items.slice(0, 3);
+  const visibleItems = items.slice(0, 3);
 
   return (
     <section className="space-y-3">
@@ -192,7 +192,7 @@ export default function CryptoRecommendedForYou({ onSelect }: { onSelect: (symbo
             onClick={() => onSelect(crypto.symbol)}
           />
         ))}
-        {!showAll && items.length > 3 && <ViewMoreCard items={items} visibleCount={3} onClick={() => setShowAll(true)} />}
+        {items.length > 3 && <ViewMoreCard items={items} visibleCount={3} onClick={() => navigate('/crypto-recommendations')} />}
       </div>
     </section>
   );
