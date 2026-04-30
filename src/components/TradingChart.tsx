@@ -360,24 +360,26 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
 
   const isDrawingActive = drawingMode !== 'none';
   const hasDrawings = drawings.length > 0;
-  const fullscreenToolbarInsetStyle = isAndroid && (fullscreen || landscapeFullscreen)
-    ? { paddingTop: 'max(env(safe-area-inset-top, 0px), 0.5rem)' }
-    : undefined;
+  const safeTopInset = 'var(--app-safe-area-inset-top, env(safe-area-inset-top, 0px))';
+  const safeRightInset = 'var(--app-safe-area-inset-right, env(safe-area-inset-right, 0px))';
+  const safeBottomInset = 'var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))';
+  const safeLeftInset = 'var(--app-safe-area-inset-left, env(safe-area-inset-left, 0px))';
+  const fullscreenSafeAreaStyle = {
+    paddingTop: safeTopInset,
+    paddingRight: safeRightInset,
+    paddingBottom: `max(16px, ${safeBottomInset})`,
+    paddingLeft: safeLeftInset,
+  };
 
   // Landscape fullscreen: minimal toolbar, chart fills entire screen
   if (landscapeFullscreen) {
     return (
       <div
-        className="fixed inset-0 z-[200] bg-background flex flex-col overflow-hidden"
-        style={{
-          paddingTop: 'env(safe-area-inset-top, 0px)',
-          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-          paddingLeft: 'env(safe-area-inset-left, 0px)',
-          paddingRight: 'env(safe-area-inset-right, 0px)',
-        }}
+        className="chart-safe-boundary-debug fixed inset-0 z-[200] bg-background flex flex-col overflow-hidden"
+        style={fullscreenSafeAreaStyle}
       >
         {/* Compact landscape toolbar */}
-        <div style={fullscreenToolbarInsetStyle} className="flex shrink-0 items-center justify-between px-1.5 py-0.5 bg-panel-header border-b border-border gap-1">
+        <div className="chart-top-toolbar-debug flex shrink-0 items-center justify-between px-1.5 py-0.5 bg-panel-header border-b border-border gap-1">
           <div className="flex items-center gap-1.5 min-w-0">
             <h2 className="font-mono text-[9px] font-semibold text-foreground truncate max-w-[80px]">
               {displayChartSymbol(selectedSymbol, marketRegion)}
@@ -460,7 +462,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
           </div>
         </div>
         {/* Chart fills remaining space */}
-        <div className="relative flex-1 min-h-0 overflow-hidden">
+        <div className="chart-container-debug relative flex-1 min-h-0 overflow-hidden">
           <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
           <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
             <ChartOverlay
@@ -598,7 +600,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
     <>
       {/* Header - only shown when NOT in toolbarLeft mode (ChartsPage owns the header) */}
       {!toolbarLeft && (
-        <div style={fullscreenToolbarInsetStyle} className="flex items-center justify-between px-2 sm:px-4 py-1.5 sm:py-2 bg-panel-header border-b border-border gap-2">
+        <div className="chart-top-toolbar-debug flex items-center justify-between px-2 sm:px-4 py-1.5 sm:py-2 bg-panel-header border-b border-border gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {!toolbarBottom && (
               <h2 className="font-mono text-xs sm:text-sm font-semibold text-foreground truncate">
@@ -720,13 +722,13 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
           to the left side, so reserve space here via paddingLeft on the flex row.
           Add safe-area-inset-left so the rail clears Android landscape gesture bars. */}
       <div
-        className="flex flex-1 min-h-0 overflow-hidden"
+        className="chart-container-debug flex flex-1 min-h-0 overflow-hidden"
         data-chart-area
         style={{
           paddingLeft: !minimal && toolbarLeft
-            ? 'calc(56px + env(safe-area-inset-left, 0px))'
-            : 'env(safe-area-inset-left, 0px)',
-          paddingRight: 'env(safe-area-inset-right, 0px)',
+            ? `calc(56px + ${safeLeftInset})`
+            : safeLeftInset,
+          paddingRight: safeRightInset,
         }}
       >
         <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
@@ -759,10 +761,8 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   if (fullscreen && !minimal) {
     return (
       <div
-        className="fixed inset-0 z-[200] bg-background flex flex-col overflow-hidden"
-        style={{
-          paddingTop: 'env(safe-area-inset-top, 0px)',
-        }}
+        className="chart-safe-boundary-debug fixed inset-0 z-[200] bg-background flex flex-col overflow-hidden"
+        style={fullscreenSafeAreaStyle}
       >
         {chartContent}
       </div>

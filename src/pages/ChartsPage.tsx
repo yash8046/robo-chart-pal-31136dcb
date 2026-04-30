@@ -171,13 +171,18 @@ export default function ChartsPage() {
     };
   }, []);
 
+  const safeTopInset = 'var(--app-safe-area-inset-top, env(safe-area-inset-top, 0px))';
+  const safeRightInset = 'var(--app-safe-area-inset-right, env(safe-area-inset-right, 0px))';
+  const safeLeftInset = 'var(--app-safe-area-inset-left, env(safe-area-inset-left, 0px))';
+
   return (
     <DesktopLayout hideSidebar>
     <div
-      className="flex flex-col h-[100dvh] overflow-hidden"
+      className="chart-safe-boundary-debug flex flex-col h-[100dvh] overflow-hidden"
       style={{
+        boxSizing: 'border-box',
         overscrollBehavior: 'contain',
-        paddingTop: fullscreen ? 0 : 'max(env(safe-area-inset-top), 0px)',
+        paddingTop: fullscreen && isLandscapeSmall ? safeTopInset : (!fullscreen ? safeTopInset : 0),
         // The in-chart dock owns the bottom space; adding page padding creates
         // a visible gap above the dock on Android WebViews with gesture insets.
         paddingBottom: 0,
@@ -187,10 +192,12 @@ export default function ChartsPage() {
       {/* TOP HEADER — 56px, solid dark, NOT floating */}
       {!fullscreen && (
         <div
-          className={`${isLandscapeSmall ? 'h-11' : 'h-14'} flex-shrink-0 flex items-center justify-between px-3 z-20 relative border-b`}
+          className={`${isLandscapeSmall ? 'h-11' : 'h-14'} chart-top-toolbar-debug flex-shrink-0 flex items-center justify-between px-3 z-20 relative border-b`}
           style={{
             background: 'hsl(var(--panel-header))',
             borderColor: 'hsl(var(--border-color))',
+            paddingLeft: `calc(0.75rem + ${safeLeftInset})`,
+            paddingRight: `calc(0.75rem + ${safeRightInset})`,
           }}
         >
           {/* LEFT: Symbol + dropdown */}
@@ -349,11 +356,13 @@ export default function ChartsPage() {
           we keep it visible so users can still switch timeframes. */}
       {!(fullscreen && isLandscapeSmall) && (
         <div
-          className={`${isLandscapeSmall ? 'h-9' : 'h-11'} flex-shrink-0 flex items-center px-2 gap-1 z-10 border-b overflow-x-auto scrollbar-thin`}
+          className={`${isLandscapeSmall ? 'h-9' : 'h-11'} chart-top-toolbar-debug flex-shrink-0 flex items-center px-2 gap-1 z-10 border-b overflow-x-auto scrollbar-thin`}
           style={{
             background: 'hsl(var(--background))',
             borderColor: 'rgba(255,255,255,0.05)',
-            ...(fullscreen ? { paddingTop: 'max(env(safe-area-inset-top), 0px)' } : null),
+            paddingLeft: `calc(0.5rem + ${safeLeftInset})`,
+            paddingRight: `calc(0.5rem + ${safeRightInset})`,
+            ...(fullscreen && !isLandscapeSmall ? { paddingTop: safeTopInset, height: `calc(${isLandscapeSmall ? '2.25rem' : '2.75rem'} + ${safeTopInset})` } : null),
           }}
         >
           {timeframes.map((tf) => {
@@ -385,7 +394,7 @@ export default function ChartsPage() {
           toolbar after the time axis in normal flow, then this page reserves
           the measured mobile nav height so the dock is never covered. */}
       <div
-        className="flex-1 min-h-0 overflow-hidden relative flex flex-col"
+        className="chart-container-debug flex-1 min-h-0 overflow-hidden relative flex flex-col"
         style={{
           overscrollBehavior: 'none',
           paddingBottom: 0,
@@ -402,8 +411,10 @@ export default function ChartsPage() {
         {fullscreen && (
           <button
             onClick={toggleFullscreen}
-            className="absolute top-3 right-3 z-50 w-9 h-9 rounded-lg flex items-center justify-center text-foreground transition-all active:scale-90"
+            className="absolute z-50 w-9 h-9 rounded-lg flex items-center justify-center text-foreground transition-all active:scale-90"
             style={{
+              top: `calc(${safeTopInset} + 0.75rem)`,
+              right: `calc(${safeRightInset} + 0.75rem)`,
               background: 'hsl(var(--card-bg) / 0.92)',
               border: '1px solid hsl(var(--border-color))',
               backdropFilter: 'blur(12px)',
