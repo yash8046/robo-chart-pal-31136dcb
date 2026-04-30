@@ -22,8 +22,27 @@ async function saveToken(userId: string, token: string, platform: Platform) {
  * Initialize push notifications for the signed-in user.
  * - Native (Capacitor Android/iOS): registers via @capacitor/push-notifications
  * - Web: registers Firebase web SDK + service worker
+ *
+ * Idempotent: safe to call multiple times. Listeners are only attached once
+ * per session to prevent DUPLICATE notifications/toasts.
  */
+let initializedForUser: string | null = null;
+let initInFlight: Promise<void> | null = null;
+
 export async function initPushNotifications(userId: string) {
+  if (!userId) return;
+  if (initializedForUser === userId) return;
+  if (initInFlight) return initInFlight;
+
+  initInFlight = (async () => {
+    await _initPushNotifications(userId);
+    initializedForUser = userId;
+  })().finally(() => { initInFlight = null; });
+
+  return initInFlight;
+}
+
+async function _initPushNotifications(userId: string) {
   if (!userId) return;
 
   if (Capacitor.isNativePlatform()) {
