@@ -69,3 +69,12 @@ export function incrementUserCounter(userId: string, key: TrackingKey): number {
   localStorage.setItem(scoped, String(next));
   return next;
 }
+
+/** Set a user-scoped counter to a specific value (no-op if equal or smaller). */
+export function setUserCounterMax(userId: string, key: TrackingKey, value: number): number {
+  const scoped = scopedKey(userId, key);
+  const prev = getUserCounter(userId, key);
+  if (value <= prev) return prev;
+  localStorage.setItem(scoped, String(value));
+  return value;
+}
