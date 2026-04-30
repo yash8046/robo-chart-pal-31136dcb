@@ -15,8 +15,14 @@ export interface AchievementStats {
   backtestUses: number;
   watchlistCount: number;
   loginStreak: number;
-  learningTermsMastered: number;
+  /** Distinct learning concepts the user has tapped at least once. */
+  learningConceptsViewed: number;
+  /** Total available learning concepts. */
   learningTermsTotal: number;
+  /** Max repeat count for any single concept (used for "re-read 3 times"). */
+  learningMaxRepeat: number;
+  /** Legacy — distinct concepts mastered (≥5 taps). Kept for backwards compatibility. */
+  learningTermsMastered: number;
   rsiTaps: number;
   adxTaps: number;
   longTrades: number;
@@ -31,6 +37,27 @@ export interface AchievementStats {
   explainChartUses: number;
   stocksViewed: number;
   missionsCompleted: number;
+  // ─── New tracking fields ───
+  level: number;
+  fundamentalsViews: number;
+  cryptoViews: number;
+  profileVisits: number;
+  avatarChanged: number;
+  notificationsOpened: number;
+  priceAlertTriggered: number;
+  limitOrdersPlaced: number;
+  moverTaps: number;
+  searchUses: number;
+  regionSwitched: number;
+  timeframeChanges: number;
+  magnetUses: number;
+  crosshairUses: number;
+  patternViews: number;
+  sipExecutedCount: number;
+  strategyInfoViews: number;
+  strategyInfoUniqueViews: number; // distinct strategies inspected
+  strategyInfoTotal: number;       // total preset strategies available
+  comebackTrigger: number;         // 1 once user recovered from a losing streak
 }
 
 export interface ProgressInfo {
@@ -48,56 +75,111 @@ const RULES: Record<string, (s: AchievementStats) => ProgressInfo> = {
   trades_100:       s => mk(s.totalTrades, 100),
   trades_250:       s => mk(s.totalTrades, 250),
   trades_500:       s => mk(s.totalTrades, 500),
+  trades_1000:      s => mk(s.totalTrades, 1000),
   profit_10k:       s => mk(s.totalProfit, 10_000, '₹'),
+  profit_50k:       s => mk(s.totalProfit, 50_000, '₹'),
   profit_1l:        s => mk(s.totalProfit, 100_000, '₹'),
+  profit_5l:        s => mk(s.totalProfit, 500_000, '₹'),
   profit_10l:       s => mk(s.totalProfit, 1_000_000, '₹'),
+  profit_1cr:       s => mk(s.totalProfit, 10_000_000, '₹'),
   win_streak_3:     s => mk(s.winningStreak, 3),
   win_streak_5:     s => mk(s.winningStreak, 5),
   win_streak_10:    s => mk(s.winningStreak, 10),
+  win_streak_15:    s => mk(s.winningStreak, 15),
   long_trade_10:    s => mk(s.longTrades, 10),
+  long_trade_50:    s => mk(s.longTrades, 50),
   short_trade_10:   s => mk(s.shortTrades, 10),
+  short_trade_50:   s => mk(s.shortTrades, 50),
+  comeback_kid:     s => mk(s.comebackTrigger, 1),
+  limit_order_first: s => mk(s.limitOrdersPlaced, 1),
+  limit_order_10:   s => mk(s.limitOrdersPlaced, 10),
 
   // ─── Market
   us_first_trade:   s => mk(s.usMarketTrades, 1),
   multi_market:     s => mk(s.marketsTraded, 2),
+  three_markets:    s => mk(s.marketsTraded, 3),
   crypto_trader:    s => mk(s.cryptoTrades, 1),
   crypto_10:        s => mk(s.cryptoTrades, 10),
+  crypto_50:        s => mk(s.cryptoTrades, 50),
   us_trade_10:      s => mk(s.usMarketTrades, 10),
+  us_trade_50:      s => mk(s.usMarketTrades, 50),
+  fundamentals_5:   s => mk(s.fundamentalsViews, 5),
+  fundamentals_25:  s => mk(s.fundamentalsViews, 25),
+  crypto_views_10:  s => mk(s.cryptoViews, 10),
+  mover_tap_5:      s => mk(s.moverTaps, 5),
+  region_switch:    s => mk(s.regionSwitched, 1),
+  search_pro:       s => mk(s.searchUses, 10),
 
   // ─── Learning
   learn_rsi:        s => mk(s.rsiTaps, 1),
   learn_ema:        s => mk(s.adxTaps, 1),
-  learn_5:          s => mk(s.learningTermsMastered, 5),
-  learn_10:         s => mk(s.learningTermsMastered, 10),
-  learn_all:        s => mk(s.learningTermsMastered, Math.max(s.learningTermsTotal, 1)),
+  learn_5:          s => mk(s.learningConceptsViewed, 5),
+  learn_10:         s => mk(s.learningConceptsViewed, 10),
+  learn_all:        s => mk(s.learningConceptsViewed, Math.max(s.learningTermsTotal, 1)),
+  concept_repeat:   s => mk(s.learningMaxRepeat, 3),
+  pattern_view_first: s => mk(s.patternViews, 1),
+  pattern_view_10:  s => mk(s.patternViews, 10),
+  strategy_info_3:  s => mk(s.strategyInfoUniqueViews, 3),
+  strategy_info_all: s => mk(s.strategyInfoUniqueViews, Math.max(s.strategyInfoTotal, 1)),
+  explain_chart_5:  s => mk(s.explainChartUses, 5),
+  explain_chart_25: s => mk(s.explainChartUses, 25),
 
   // ─── Features
   used_backtest:    s => mk(s.backtestUses, 1),
   backtest_5:       s => mk(s.backtestUses, 5),
   backtest_20:      s => mk(s.backtestUses, 20),
+  backtest_50:      s => mk(s.backtestUses, 50),
+  backtest_100:     s => mk(s.backtestUses, 100),
   ai_5:             s => mk(s.aiInsightUses, 5),
   ai_10:            s => mk(s.aiInsightUses, 10),
   ai_25:            s => mk(s.aiInsightUses, 25),
+  ai_50:            s => mk(s.aiInsightUses, 50),
+  ai_100:           s => mk(s.aiInsightUses, 100),
   watchlist_5:      s => mk(s.watchlistCount, 5),
   watchlist_15:     s => mk(s.watchlistCount, 15),
+  watchlist_30:     s => mk(s.watchlistCount, 30),
   streak_7:         s => mk(s.loginStreak, 7),
   streak_14:        s => mk(s.loginStreak, 14),
   streak_30:        s => mk(s.loginStreak, 30),
+  streak_60:        s => mk(s.loginStreak, 60),
+  streak_100:       s => mk(s.loginStreak, 100),
   used_drawing:     s => mk(s.drawingUses, 1),
   drawings_10:      s => mk(s.drawingUses, 10),
+  drawings_50:      s => mk(s.drawingUses, 50),
   used_indicator:   s => mk(s.indicatorUses, 1),
   indicators_5:     s => mk(s.indicatorUses, 5),
+  indicators_10:    s => mk(s.indicatorUses, 10),
   created_sip:      s => mk(s.sipCount, 1),
   sip_3:            s => mk(s.sipCount, 3),
+  sip_executed_first: s => mk(s.sipExecutedCount, 1),
+  sip_executed_10:  s => mk(s.sipExecutedCount, 10),
   used_strategy:    s => mk(s.strategyUses, 1),
+  strategy_3:       s => mk(s.strategyUses, 3),
   used_export:      s => mk(s.exportUses, 1),
+  export_5:         s => mk(s.exportUses, 5),
   used_price_alert: s => mk(s.priceAlertCount, 1),
   alerts_5:         s => mk(s.priceAlertCount, 5),
+  alerts_15:        s => mk(s.priceAlertCount, 15),
+  alert_triggered:  s => mk(s.priceAlertTriggered, 1),
   used_fullscreen:  s => mk(s.fullscreenUses, 1),
+  fullscreen_5:     s => mk(s.fullscreenUses, 5),
   explain_chart:    s => mk(s.explainChartUses, 1),
   viewed_50_stocks: s => mk(s.stocksViewed, 50),
+  viewed_100_stocks: s => mk(s.stocksViewed, 100),
   mission_complete_10: s => mk(s.missionsCompleted, 10),
-  trades_1000:      s => mk(s.totalTrades, 1000),
+  mission_complete_25: s => mk(s.missionsCompleted, 25),
+  mission_complete_50: s => mk(s.missionsCompleted, 50),
+  profile_visit:    s => mk(s.profileVisits, 1),
+  avatar_changed:   s => mk(s.avatarChanged, 1),
+  notifications_opened: s => mk(s.notificationsOpened, 1),
+  magnet_used:      s => mk(s.magnetUses, 1),
+  crosshair_used:   s => mk(s.crosshairUses, 1),
+  timeframe_explorer: s => mk(s.timeframeChanges, 10),
+  level_5:          s => mk(s.level, 5),
+  level_10:         s => mk(s.level, 10),
+  level_25:         s => mk(s.level, 25),
+  level_50:         s => mk(s.level, 50),
+  level_100:        s => mk(s.level, 100),
 };
 
 function mk(current: number, target: number, unit?: string): ProgressInfo {
