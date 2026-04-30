@@ -227,19 +227,22 @@ export function DailyRewardPopup() {
               <Gift className="h-8 w-8 text-primary-foreground" />
             </div>
             <h2 className="text-3xl font-black tracking-normal text-foreground">Daily Rewards</h2>
-            <p className="mt-1 text-sm font-semibold text-muted-foreground">Come back daily to earn more credits</p>
+            <p className="mt-1 text-sm font-semibold text-muted-foreground">Build your streak. Unlock bigger credit drops.</p>
 
-            <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-black text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--primary) / 0.24)' }}>
-              <Flame className="h-4 w-4 text-warning" />
-              {displayStreak} Day Streak
-              <CalendarCheck className="h-4 w-4 text-gain" />
+            <div className="mx-auto mt-4 flex flex-wrap items-center justify-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-black text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--warning) / 0.28)' }}>
+                <Flame className="h-4 w-4 text-warning" />
+                {displayStreak} Day Streak
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-black text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--primary) / 0.24)' }}>
+                <Gift className="h-4 w-4 text-primary" />
+                Next +{DAILY_REWARD_AMOUNTS[currentDayIndex]}
+              </span>
             </div>
           </div>
 
-          <div className="relative z-10 mt-5 overflow-x-auto pb-1 scrollbar-none">
-            <div className="min-w-[390px]">
-              <RewardStreakCards currentDayIndex={currentDayIndex} canClaimDaily={canClaimDaily} claimedDay={claimedDay} onClaim={handleClaim} claiming={claiming} />
-            </div>
+          <div className="relative z-10 mt-6">
+            <RewardStreakCards currentDayIndex={currentDayIndex} canClaimDaily={canClaimDaily} claimedDay={claimedDay} layout="popup" onClaim={handleClaim} claiming={claiming} />
           </div>
 
           <div className="relative z-10 mt-5 h-2 overflow-hidden rounded-full" style={{ background: 'hsl(var(--background) / 0.42)', boxShadow: 'inset 0 2px 5px hsl(var(--foreground) / 0.08)' }}>
@@ -255,8 +258,8 @@ export function DailyRewardPopup() {
             disabled={!canClaimDaily || claiming || claimedDay === currentDayIndex}
             className="reward-claim-button relative z-10 mt-5 flex min-h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-[18px] px-5 text-base font-black text-primary-foreground transition-all active:scale-[0.98] disabled:opacity-75"
           >
-            {claiming ? <Loader2 className="h-5 w-5 animate-spin" /> : canClaimDaily && claimedDay !== currentDayIndex ? <Zap className="h-5 w-5" /> : <Check className="h-5 w-5" />}
-            {claiming ? 'Claiming…' : canClaimDaily && claimedDay !== currentDayIndex ? 'Claim Reward' : 'Come back tomorrow'}
+            {claiming ? <Loader2 className="h-5 w-5 animate-spin" /> : canClaimDaily && claimedDay !== currentDayIndex ? <Zap className="h-5 w-5" /> : <Timer className="h-5 w-5" />}
+            {claiming ? 'Claiming…' : canClaimDaily && claimedDay !== currentDayIndex ? 'Claim Reward' : 'Next reward tomorrow'}
           </button>
         </section>
       </div>
