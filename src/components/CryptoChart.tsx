@@ -669,8 +669,13 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         </div>
       )}
 
-      {/* Chart area — dock decides whether pinned tools reserve left space or fill bottom toolbar */}
-      <div className="flex flex-1 min-h-0 overflow-hidden">
+      {/* Chart area — pinned tools rail (rendered by BottomToolDock) is fixed
+          to the left side, so reserve space here via paddingLeft on the flex row. */}
+      <div
+        className="flex flex-1 min-h-0 overflow-hidden"
+        data-chart-area
+        style={{ paddingLeft: !minimal && toolbarLeft ? (typeof window !== 'undefined' && window.innerWidth > window.innerHeight && window.innerHeight <= 560 ? 48 : 56) : 0 }}
+      >
         <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
           <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
           {!minimal && (
