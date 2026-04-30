@@ -321,13 +321,16 @@ export default function ChartsPage() {
         </div>
       )}
 
-      {/* TIMEFRAME BAR — 44px, docked directly below header, NOT floating */}
-      {!fullscreen && (
+      {/* TIMEFRAME BAR — 44px, docked directly below header.
+          Hidden only in landscape fullscreen (immersive). In portrait fullscreen
+          we keep it visible so users can still switch timeframes. */}
+      {!(fullscreen && isLandscapeSmall) && (
         <div
           className={`${isLandscapeSmall ? 'h-9' : 'h-11'} flex-shrink-0 flex items-center px-2 gap-1 z-10 border-b overflow-x-auto scrollbar-thin`}
           style={{
             background: 'hsl(var(--background))',
             borderColor: 'rgba(255,255,255,0.05)',
+            ...(fullscreen ? { paddingTop: 'max(env(safe-area-inset-top), 0px)' } : null),
           }}
         >
           {timeframes.map((tf) => {
