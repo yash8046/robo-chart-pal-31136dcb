@@ -448,7 +448,9 @@ export default function BottomToolDock({
           minHeight: isLandscapeSmall ? 'clamp(42px, 13dvh, 54px)' : 56,
           background: 'hsl(var(--background) / 0.98)',
           borderColor: 'hsl(var(--border) / 0.35)',
-          paddingBottom: 0,
+          // Respect Android gesture-nav / iOS home indicator so the dock
+          // (and the chart's X-axis above it) is never clipped.
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
           paddingRight: 'env(safe-area-inset-right, 0px)',
           paddingLeft: 'env(safe-area-inset-left, 0px)',
         }}
