@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { haptics } from '@/lib/haptics';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { supabase } from '@/integrations/supabase/client';
 
 export interface PriceAlert {
   id: string;
@@ -66,16 +67,46 @@ export function usePriceAlerts() {
           (alert.condition === 'below' && currentPrice <= alert.price);
         if (triggered) {
           changed = true;
-          // Haptic + browser notification
+          // Haptic feedback
           haptics.success();
-          try {
-            if ('Notification' in window && Notification.permission === 'granted') {
-              new Notification(`Price Alert: ${symbol}`, {
-                body: `${symbol} is now ${alert.condition === 'above' ? 'above' : 'below'} ${alert.price.toFixed(2)} (Current: ${currentPrice.toFixed(2)})`,
-                icon: '/favicon.ico',
-              });
+
+          // Deliver via FCM (push + in-app notification center) to the signed-in user.
+          // Falls back to a local browser Notification if not signed in.
+          const title = `Price Alert: ${symbol}`;
+          const body = `${symbol} is now ${alert.condition === 'above' ? 'above' : 'below'} ${alert.price.toFixed(2)} (Current: ${currentPrice.toFixed(2)})`;
+          (async () => {
+            try {
+              const { data: { user } } = await supabase.auth.getUser();
+              if (user?.id) {
+                await supabase.functions.invoke('send-push', {
+                  body: {
+                    user_ids: [user.id],
+                    title,
+                    body,
+                    category: 'price_alert',
+                    ignore_daily_cap: true,
+                    data: {
+                      symbol,
+                      condition: alert.condition,
+                      target_price: String(alert.price),
+                      current_price: String(currentPrice),
+                      dedupe_key: `price_alert:${alert.id}`,
+                      url: `/#/stocks/${encodeURIComponent(symbol)}`,
+                    },
+                  },
+                });
+                return;
+              }
+            } catch (e) {
+              console.warn('[price-alert] send-push failed, falling back to local', e);
             }
-          } catch {}
+            try {
+              if ('Notification' in window && Notification.permission === 'granted') {
+                new Notification(title, { body, icon: '/favicon.ico' });
+              }
+            } catch {}
+          })();
+
           return { ...alert, triggered: true };
         }
         return alert;
