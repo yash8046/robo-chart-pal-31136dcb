@@ -5,7 +5,7 @@ import TopBar from '@/components/TopBar';
 import { Button } from '@/components/ui/button';
 import SipCreateModal from '@/components/SipCreateModal';
 import SipReturnCalculator from '@/components/SipReturnCalculator';
-import { useSipPlans, useSipTransactions, useToggleSipStatus, useDeleteSip, type SipPlan } from '@/hooks/useSipData';
+import { useSipPlans, useSipTransactions, useToggleSipStatus, useDeleteSip, useSellSipUnits, type SipPlan } from '@/hooks/useSipData';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
@@ -145,8 +145,8 @@ function HoldingsSummary() {
 
       <div className="space-y-1.5">
         {holdings.map(h => (
-          <div key={h.id} className="flex items-center justify-between py-1.5 border-b border-border/10 last:border-0">
-            <div>
+          <div key={h.id} className="flex items-center justify-between gap-2 py-1.5 border-b border-border/10 last:border-0">
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-foreground">{displayStockSymbol(h.symbol)}</p>
               <p className="text-[9px] text-muted-foreground/50 font-mono">
                 {h.total_qty.toFixed(4)} units · Avg ₹{h.avg_price.toFixed(2)}
@@ -169,10 +169,47 @@ function HoldingsSummary() {
                 </>
               )}
             </div>
+            <SipSellInline holdingId={h.id} quantity={h.total_qty} price={h.currentPrice} />
           </div>
         ))}
       </div>
     </div>
+  );
+}
+
+function SipSellInline({ holdingId, quantity, price }: { holdingId: string; quantity: number; price: number }) {
+  const sellSipUnits = useSellSipUnits();
+  const [confirming, setConfirming] = useState(false);
+
+  if (!(quantity > 0)) return null;
+
+  if (confirming) {
+    return (
+      <div className="flex items-center gap-1">
+        <button
+          onClick={() => { sellSipUnits.mutate({ holdingId, quantity, price }); setConfirming(false); }}
+          disabled={sellSipUnits.isPending}
+          className="px-2 py-1 rounded-lg bg-loss/15 text-[9px] font-bold text-loss active:scale-90 transition-all"
+        >
+          {sellSipUnits.isPending ? 'Selling…' : 'Confirm'}
+        </button>
+        <button
+          onClick={() => setConfirming(false)}
+          className="px-2 py-1 rounded-lg bg-muted/30 text-[9px] font-bold text-muted-foreground active:scale-90 transition-all"
+        >
+          Cancel
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <button
+      onClick={() => setConfirming(true)}
+      className="px-2.5 py-1.5 rounded-lg bg-loss/10 active:bg-loss/20 active:scale-90 transition-all text-[10px] font-bold text-loss/80"
+    >
+      Sell All
+    </button>
   );
 }
 
