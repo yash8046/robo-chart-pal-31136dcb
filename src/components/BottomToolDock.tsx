@@ -108,8 +108,8 @@ export default function BottomToolDock({
       window.removeEventListener('resize', update);
     };
   }, []);
-  const bottomPinnedLayout = railInline && (isLargeViewport || isLandscapeSmall);
-  const inlineShortcutRail = railInline && bottomPinnedLayout;
+  const bottomPinnedLayout = false; // Always render pins on the LEFT side rail (previous behavior)
+  const inlineShortcutRail = railInline;
   const effectiveBottomOffset = isFullscreen ? 0 : bottomOffset;
   const fullscreenRailTopInset = isFullscreen
     ? 'max(env(safe-area-inset-top, 0px), 12px)'
@@ -128,6 +128,8 @@ export default function BottomToolDock({
   // where the dock is pushed up by MobileBottomNav).
   const dockRef = useRef<HTMLDivElement | null>(null);
   const [dockBottomInset, setDockBottomInset] = useState<number>(0);
+  const [dockHeightPx, setDockHeightPx] = useState<number>(56);
+  const [chartTopInset, setChartTopInset] = useState<number>(0);
   useEffect(() => {
     const el = dockRef.current;
     if (!el) return;
@@ -136,6 +138,21 @@ export default function BottomToolDock({
       const vh = window.visualViewport?.height ?? window.innerHeight;
       const inset = Math.max(0, Math.round(vh - rect.bottom));
       setDockBottomInset(inset);
+      setDockHeightPx(Math.max(0, Math.round(rect.height)));
+      // Find nearest chart container (TradingChart wraps chart in flex column)
+      // and use its top so the rail aligns with the chart, not above the header.
+      const chartArea = el.parentElement?.querySelector('[data-chart-area]') as HTMLElement | null;
+      if (chartArea) {
+        const cr = chartArea.getBoundingClientRect();
+        setChartTopInset(Math.max(0, Math.round(cr.top)));
+      } else {
+        // Fallback: align rail top with the dock's parent
+        const parent = el.parentElement;
+        if (parent) {
+          const pr = parent.getBoundingClientRect();
+          setChartTopInset(Math.max(0, Math.round(pr.top)));
+        }
+      }
     };
     update();
     const ro = new ResizeObserver(update);
@@ -259,16 +276,19 @@ export default function BottomToolDock({
   const renderShortcutRail = () => {
     const shortcutModes = pinnedTools.length > 0 ? pinnedTools : mostUsedTools;
 
+    const railWidth = isLandscapeSmall ? 48 : 56;
     return (
       <div
         data-bottom-dock
-        className={`${inlineShortcutRail ? 'relative h-full w-14 rounded-none border-y-0 border-l-0' : 'fixed left-2 z-[141] max-h-[46vh] rounded-2xl'} flex flex-col gap-1.5 overflow-y-auto border p-1.5 scrollbar-none`}
+        data-pinned-rail="true"
+        className={`${inlineShortcutRail ? 'fixed left-0 z-[141] rounded-none border-y-0 border-l-0' : 'fixed left-2 z-[141] max-h-[46vh] rounded-2xl'} flex flex-col gap-1.5 overflow-y-auto border p-1.5 scrollbar-none`}
         style={{
-          bottom: inlineShortcutRail ? undefined : `calc(${dockBottomInset}px + env(safe-area-inset-bottom, 0px) + 66px)`,
-          marginTop: inlineShortcutRail ? fullscreenRailTopInset : undefined,
-          height: inlineShortcutRail ? `calc(100% - ${fullscreenRailTopInset})` : undefined,
+          top: inlineShortcutRail ? `calc(${chartTopInset}px + ${fullscreenRailTopInset})` : undefined,
+          bottom: inlineShortcutRail
+            ? `calc(${dockBottomInset}px + ${dockHeightPx}px)`
+            : `calc(${dockBottomInset}px + env(safe-area-inset-bottom, 0px) + 66px)`,
           paddingLeft: 'max(0.375rem, env(safe-area-inset-left, 0px))',
-          width: inlineShortcutRail ? (isLandscapeSmall ? 48 : 56) : undefined,
+          width: inlineShortcutRail ? railWidth : undefined,
           background: 'hsl(var(--background) / 0.9)',
           borderColor: 'hsl(var(--border) / 0.28)',
           backdropFilter: 'blur(18px)',
