@@ -354,6 +354,18 @@ export default function CreditsPage() {
   const bonusCreditsRemaining = balance?.bonus ?? 0;
   const isLowCredits = totalCredits <= 2;
   const currentPlanLabel = planLimits.label === 'Free' ? 'Free Plan' : `${planLimits.label} Plan`;
+  const isPaidPlan = plan !== 'starter';
+  const billingEnd = subscription?.billing_cycle_end ? new Date(subscription.billing_cycle_end) : null;
+  const planExpiryInfo = isPaidPlan && billingEnd
+    ? (() => {
+        const msLeft = billingEnd.getTime() - Date.now();
+        const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
+        const dateStr = billingEnd.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        if (daysLeft <= 0) return { label: `Expired on ${dateStr}`, urgent: true, expired: true };
+        if (daysLeft <= 7) return { label: `Expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'} • ${dateStr}`, urgent: true, expired: false };
+        return { label: `Renews on ${dateStr} • ${daysLeft} days left`, urgent: false, expired: false };
+      })()
+    : null;
 
   const segments = [
     { key: 'daily', label: 'Daily', value: dailyCreditsRemaining, max: dailyMax, text: `${dailyCreditsRemaining}/${dailyMax}` },
