@@ -385,13 +385,18 @@ export default function Portfolio() {
                             </p>
                           </div>
                         </div>
-                        <div className="text-right">
-                          <p className={`font-mono text-[13px] font-bold ${holding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                            {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)}
-                          </p>
-                          <p className={`text-[10px] font-mono ${holding.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
-                            {holding.pnlPct >= 0 ? '+' : ''}{holding.pnlPct.toFixed(2)}%
-                          </p>
+                        <div className="flex items-center gap-2">
+                          <div className="text-right">
+                            <p className={`font-mono text-[13px] font-bold ${holding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                              {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)}
+                            </p>
+                            <p className={`text-[10px] font-mono ${holding.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
+                              {holding.pnlPct >= 0 ? '+' : ''}{holding.pnlPct.toFixed(2)}%
+                            </p>
+                          </div>
+                          <div onClick={(e) => e.stopPropagation()}>
+                            <SipSellButton holdingId={holding.id} quantity={holding.total_qty} price={holding.currentPrice} hasUnits={holding.total_qty > 0} />
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -508,8 +513,8 @@ export default function Portfolio() {
                 </div>
                 <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/30">
                   {sipPlans.filter(p => p.status === 'active').map(plan => {
-                    const holding = sipHoldings.find(h => h.symbol === plan.symbol);
-                    const hasUnits = holding && holding.total_qty > 0;
+                    const holding = sipHoldings.find(h => h.symbol === plan.symbol && h.asset_type === plan.asset_type);
+                    const hasUnits = !!(holding && holding.total_qty > 0);
                     return (
                       <div key={plan.id} className="px-4 py-3.5">
                         <div className="flex items-center justify-between">
