@@ -280,25 +280,30 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
               {/* Time-in-Force */}
               <div className="space-y-1.5">
-                <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Validity</label>
+                <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">How long should this order stay active?</label>
                 <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/10 p-1">
                   {([
-                    { v: 'DAY', label: 'DAY', hint: 'Auto-cancel at close' },
-                    { v: 'IOC', label: 'IOC', hint: 'Fill now or cancel' },
+                    { v: 'DAY', label: 'Day order', hint: 'Stays open until market close' },
+                    { v: 'IOC', label: 'Instant', hint: 'Fill immediately or cancel' },
                   ] as const).map((t) => (
                     <button
                       key={t.v}
                       type="button"
                       onClick={() => setTimeInForce(t.v)}
-                      className={`rounded-lg py-2 text-center transition-all ${
+                      className={`rounded-lg py-2 px-1 text-center transition-all ${
                         timeInForce === t.v ? 'bg-primary/15 text-primary' : 'text-muted-foreground/60 hover:bg-muted/20'
                       }`}
                     >
                       <div className="text-[11px] font-bold">{t.label}</div>
-                      <div className="text-[9px] opacity-70">{t.hint}</div>
+                      <div className="text-[9px] opacity-70 leading-tight">{t.hint}</div>
                     </button>
                   ))}
                 </div>
+                <p className="text-[9.5px] text-muted-foreground/55 leading-snug px-0.5">
+                  {timeInForce === 'DAY'
+                    ? 'Day order: waits for your limit price. If not filled by market close, it is automatically cancelled.'
+                    : 'Instant (IOC): tries to fill right away at your limit price. If it cannot, it is cancelled immediately — nothing stays pending.'}
+                </p>
               </div>
 
               {/* Market fallback toggle */}
@@ -309,11 +314,15 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                   allowMarketFallback ? 'border-warning/30 bg-warning/5' : 'border-border/20 bg-muted/10'
                 }`}
               >
-                <div className="text-left">
-                  <p className="text-[11px] font-bold text-foreground">Allow market fallback</p>
-                  <p className="text-[9.5px] text-muted-foreground/55">If unfilled after 10 min, fill at market price</p>
+                <div className="text-left pr-2">
+                  <p className="text-[11px] font-bold text-foreground">Fill at market if limit not hit</p>
+                  <p className="text-[9.5px] text-muted-foreground/55 leading-snug">
+                    {timeInForce === 'IOC'
+                      ? 'If ON: fills instantly at the current market price instead of cancelling.'
+                      : 'If ON: after 10 minutes of waiting, fills at the current market price instead of cancelling.'}
+                  </p>
                 </div>
-                <div className={`relative h-5 w-9 rounded-full transition-colors ${allowMarketFallback ? 'bg-warning/70' : 'bg-muted/40'}`}>
+                <div className={`relative h-5 w-9 rounded-full transition-colors flex-shrink-0 ${allowMarketFallback ? 'bg-warning/70' : 'bg-muted/40'}`}>
                   <div className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${allowMarketFallback ? 'translate-x-4' : 'translate-x-0.5'}`} />
                 </div>
               </button>
