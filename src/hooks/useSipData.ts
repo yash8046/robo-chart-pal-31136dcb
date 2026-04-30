@@ -196,3 +196,31 @@ export function useDeleteSip() {
     },
   });
 }
+
+export function useSellSipUnits() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ holdingId, quantity, price }: { holdingId: string; quantity: number; price: number }) => {
+      if (!user) throw new Error('Not authenticated');
+      const { data, error } = await supabase.rpc('sell_sip_units' as never, {
+        _user_id: user.id,
+        _holding_id: holdingId,
+        _quantity: quantity,
+        _price: price,
+      } as never);
+      if (error) throw error;
+      const result = data as { result?: string; reason?: string; proceeds?: number } | null;
+      if (result?.result !== 'success') throw new Error(result?.reason || 'Could not sell SIP units');
+      return result;
+    },
+    onSuccess: (result) => {
+      qc.invalidateQueries({ queryKey: ['sip-holdings'] });
+      qc.invalidateQueries({ queryKey: ['sip-transactions'] });
+      qc.invalidateQueries({ queryKey: ['portfolio-balance'] });
+      toast.success(`SIP units sold${result.proceeds ? ` · ₹${Number(result.proceeds).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : ''}`);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
