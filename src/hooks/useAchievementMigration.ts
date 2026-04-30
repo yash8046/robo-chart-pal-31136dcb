@@ -14,6 +14,7 @@ interface AchievementMigrationArgs {
   loading: boolean;
   unlockedAchievements: string[];
   unlockAchievement: (id: string) => Promise<void>;
+  level: number;
   streak: {
     currentStreak: number;
     longestStreak: number;
