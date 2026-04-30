@@ -149,8 +149,8 @@ export function useCreateSip() {
         }
       } catch (e) {
         console.warn('SIP confirmation email failed:', e);
-        toast.message('SIP created — email failed', {
-          description: 'We couldn’t send the confirmation email, but your SIP is active.',
+        toast.success('SIP created successfully', {
+          description: 'Confirmation email could not be sent, but your SIP is active.',
         });
       }
 
