@@ -60,6 +60,18 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const isLight = resolvedTheme === 'light';
   const planLabel = PLAN_LIMITS[plan]?.label || 'Free';
   const planBadgeClass = getPlanBadgeClass(plan);
+  const isPaidPlan = plan !== 'starter';
+  const billingEnd = subscription?.billing_cycle_end ? new Date(subscription.billing_cycle_end) : null;
+  const planExpiryLabel = isPaidPlan && billingEnd
+    ? (() => {
+        const daysLeft = Math.ceil((billingEnd.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+        const dateStr = billingEnd.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        if (daysLeft <= 0) return `Expired • ${dateStr}`;
+        if (daysLeft <= 7) return `Expires in ${daysLeft}d • ${dateStr}`;
+        return `Renews ${dateStr}`;
+      })()
+    : null;
+  const expiryIsUrgent = isPaidPlan && billingEnd && (billingEnd.getTime() - Date.now()) / (1000 * 60 * 60 * 24) <= 7;
 
   const go = (to: string) => { onClose(); navigate(to); };
 
