@@ -339,18 +339,6 @@ export default function ChartsPage() {
                 <RotateCw className="relative w-4 h-4 text-primary drop-shadow-[0_0_6px_hsl(var(--primary)/0.6)]" strokeWidth={2.4} />
               </button>
             )}
-            <button
-              onClick={toggleFullscreen}
-              className="w-9 h-9 rounded-lg flex items-center justify-center text-muted-foreground/80 hover:text-foreground transition-colors active:scale-90"
-              style={{
-                background: 'hsl(var(--card-bg))',
-                border: '1px solid hsl(var(--border-color))',
-              }}
-              title="Fullscreen"
-              aria-label="Toggle fullscreen"
-            >
-              <Maximize2 className="w-4 h-4" />
-            </button>
           </div>
         </div>
       )}
@@ -391,6 +379,22 @@ export default function ChartsPage() {
               </button>
             );
           })}
+          {/* Fullscreen toggle — pinned to the right of the timeframe bar so it
+              stays in the same place in normal and fullscreen modes. */}
+          <div className="ml-auto pl-2 flex-shrink-0 sticky right-0 flex items-center" style={{ background: 'hsl(var(--background))' }}>
+            <button
+              onClick={toggleFullscreen}
+              className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground transition-colors active:scale-90"
+              style={{
+                background: 'hsl(var(--card-bg))',
+                border: '1px solid hsl(var(--border-color))',
+              }}
+              title={fullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+              aria-label="Toggle fullscreen"
+            >
+              {fullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+          </div>
         </div>
       )}
 
@@ -411,8 +415,9 @@ export default function ChartsPage() {
           <div className="flex-shrink-0" style={{ height: mobileNavInset }} aria-hidden="true" />
         )}
 
-        {/* Fullscreen exit button — small floating top-right, only when fullscreen */}
-        {fullscreen && (
+        {/* Fullscreen exit — only floating in landscape fullscreen (timeframe bar hidden).
+            In portrait fullscreen, the toggle stays in the timeframe bar. */}
+        {fullscreen && isLandscapeSmall && (
           <button
             onClick={toggleFullscreen}
             className="absolute z-50 w-9 h-9 rounded-lg flex items-center justify-center text-foreground transition-all active:scale-90"
