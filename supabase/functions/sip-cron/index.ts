@@ -96,6 +96,44 @@ function isWeekendIst(date: Date): boolean {
   return weekday === 0 || weekday === 6;
 }
 
+// ---- Market-hours gate (mirrors src/lib/tradePriceSafety.ts) ----
+function zonedParts(timeZone: string, timestamp: number) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+    hour12: false, weekday: "short",
+  }).formatToParts(new Date(timestamp));
+  const get = (t: string) => parts.find((p) => p.type === t)?.value || "";
+  return {
+    hour: Number(get("hour")),
+    minute: Number(get("minute")),
+    weekday: get("weekday"),
+  };
+}
+
+function isStockMarketOpenAt(timestamp: number, region: "IN" | "US"): boolean {
+  const zone = region === "IN" ? "Asia/Kolkata" : "America/New_York";
+  const p = zonedParts(zone, timestamp);
+  if (p.weekday === "Sat" || p.weekday === "Sun") return false;
+  const minutes = p.hour * 60 + p.minute;
+  return region === "IN"
+    ? minutes >= 9 * 60 + 15 && minutes <= 15 * 60 + 30
+    : minutes >= 9 * 60 + 30 && minutes <= 16 * 60;
+}
+
+/** Find the next timestamp (UTC ms) when the given market is open. */
+function nextMarketOpen(from: number, region: "IN" | "US"): number {
+  const STEP_MS = 60_000;
+  const MAX_STEPS = 7 * 24 * 60; // up to 7 days ahead
+  let t = from;
+  for (let i = 0; i < MAX_STEPS; i++) {
+    t += STEP_MS;
+    if (isStockMarketOpenAt(t, region)) return t;
+  }
+  return from + 24 * 3600 * 1000;
+}
+
 function computeExecutionKey(planId: string, dueAt: string | null | undefined): string {
   const basis = dueAt || new Date().toISOString();
   return `${planId}:${basis.slice(0, 10)}`;
@@ -143,12 +181,21 @@ async function processSip(
     const dueAt = typeof plan.next_run_at === "string" ? plan.next_run_at : null;
     const executionKey = computeExecutionKey(planId, dueAt);
 
-    if (market === "stock" && isWeekendIst(new Date())) {
-      console.log(`[SIP ${planId}] skipped weekend; retrying next cron tick`);
-      return { result: "failed", reason: "Market closed: weekend" };
+    const sipMarket = getSipMarket(plan);
+
+    // Market-hours gate (stocks only — crypto is 24x7)
+    if (market === "stock") {
+      if (!isStockMarketOpenAt(Date.now(), sipMarket)) {
+        const reopenMs = nextMarketOpen(Date.now(), sipMarket);
+        const reopenIso = new Date(reopenMs).toISOString();
+        await supabase.from("sip_plans")
+          .update({ next_run_at: reopenIso })
+          .eq("id", planId);
+        console.log(`[SIP ${planId}] skipped — ${sipMarket} market closed; rescheduled to ${reopenIso}`);
+        return { result: "failed", reason: `Market closed (${sipMarket}). Will retry at next open: ${reopenIso}` };
+      }
     }
 
-    const sipMarket = getSipMarket(plan);
     const priceData = await fetchLivePrice(market === "stock" ? toYahooStockSymbol(symbol, sipMarket) : symbol, assetType, sipMarket);
     const price = priceData.price;
     if (!price || price <= 0 || (market === "stock" && !priceData.marketOpen)) {
