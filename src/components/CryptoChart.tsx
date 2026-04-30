@@ -69,6 +69,15 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
     });
   }, [trackFeatureUse]);
 
+  // Wrapped patterns toggle: track only when turning ON
+  const togglePatterns = useCallback(() => {
+    setShowPatterns(prev => {
+      const next = !prev;
+      if (next) trackFeatureUse('pattern_views').catch(() => {});
+      return next;
+    });
+  }, [trackFeatureUse]);
+
   // Wrapped interval setter: track every change to a different value
   const handleSelectInterval = useCallback((value: string) => {
     if (selectedInterval !== value) trackFeatureUse('timeframe_changes').catch(() => {});
