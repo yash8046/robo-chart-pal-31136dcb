@@ -402,8 +402,16 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const liveQuote = await fetchYahooFinanceData(fetchSymbol, 'SD_1D', false, state.marketRegion, true, !!asset?.yahooSymbol);
     const isUS = asset?.yahooSymbol ? !isIndianYahooSymbol(asset.yahooSymbol) : state.marketRegion === 'US';
 
+    // Resolve region from the actual symbol — NOT the UI's selected marketRegion.
+    // Otherwise a US trade placed while India region is active (or vice versa)
+    // gets evaluated against the wrong session and incorrectly queued.
+    const resolvedYahoo = asset?.yahooSymbol || liveQuote.symbol;
+    const resolvedRegion: 'IN' | 'US' | undefined = resolvedYahoo
+      ? undefined // let isStockMarketOpen infer from the yahoo suffix
+      : state.marketRegion;
+
     // After-hours: queue as a pending limit order at the last known close price.
-    if (!isStockMarketOpen(asset?.yahooSymbol || liveQuote.symbol, state.marketRegion)) {
+    if (!isStockMarketOpen(resolvedYahoo, resolvedRegion)) {
       const last = lastKnownStockPrice(liveQuote);
       if (!last) throw new Error('Last price unavailable. Please refresh and try again.');
       const lastInr = isUS ? last.price * latestUsdToInr : last.price;
@@ -415,7 +423,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       return get().placeLimitSellOrder(symbol, asset?.yahooSymbol, asset?.name || symbol, lastInr, quantity);
     }
 
-    const fresh = assertFreshStockQuote(liveQuote, asset?.yahooSymbol || liveQuote.symbol, state.marketRegion);
+    const fresh = assertFreshStockQuote(liveQuote, resolvedYahoo, resolvedRegion);
     price = isUS ? fresh.price * latestUsdToInr : fresh.price;
     logTradePrice({ market: 'stock', symbol, side, price, timestamp: fresh.timestamp, source: fresh.source });
     const total = price * quantity;
