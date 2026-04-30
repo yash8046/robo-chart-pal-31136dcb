@@ -88,37 +88,58 @@ Deno.serve(async (req) => {
 
     const html = `<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8"><title>SIP Created</title></head>
-<body style="margin:0;padding:0;background:#f4f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6fa;padding:40px 16px;">
+<head>
+<meta charset="UTF-8">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>SIP Created</title>
+<style>
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  @media (prefers-color-scheme: dark) {
+    .bg-page { background:#0b0f1a !important; }
+    .bg-card { background:#111827 !important; box-shadow:0 8px 32px rgba(0,0,0,0.5) !important; }
+    .bg-highlight { background:#0e2a33 !important; border-color:#155e75 !important; }
+    .text-primary { color:#f1f5f9 !important; }
+    .text-muted { color:#94a3b8 !important; }
+    .text-accent { color:#67e8f9 !important; }
+    .text-accent-strong { color:#cffafe !important; }
+    .border-soft { border-color:#1f2937 !important; }
+    .text-faint { color:#64748b !important; }
+  }
+  /* Gmail dark-mode hint */
+  u + .body .gmail-fix { display:none; }
+</style>
+</head>
+<body class="body bg-page" style="margin:0;padding:0;background:#f4f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" class="bg-page" style="background:#f4f6fa;padding:40px 16px;">
     <tr><td align="center">
-      <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.06);">
+      <table width="100%" cellpadding="0" cellspacing="0" class="bg-card" style="max-width:520px;background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.06);">
         <tr><td style="background:linear-gradient(135deg,#0891b2 0%,#06b6d4 100%);padding:36px 32px;text-align:center;">
           <div style="color:#ffffff;font-size:13px;font-weight:600;letter-spacing:2px;text-transform:uppercase;opacity:0.9;">Algo Insight</div>
           <h1 style="margin:12px 0 0;color:#ffffff;font-size:24px;font-weight:700;">SIP Created Successfully 🚀</h1>
         </td></tr>
         <tr><td style="padding:36px 32px 16px;">
-          <p style="margin:0 0 24px;color:#1a1f2e;font-size:16px;line-height:1.6;">Hi <strong>${userName}</strong>,</p>
-          <p style="margin:0 0 28px;color:#55606e;font-size:15px;line-height:1.6;">Your Systematic Investment Plan has been set up. Here are your details:</p>
-          <table width="100%" cellpadding="0" cellspacing="0" style="background:linear-gradient(135deg,#ecfeff 0%,#f0fdfa 100%);border:1px solid #a5f3fc;border-radius:16px;padding:24px;margin-bottom:24px;">
+          <p class="text-primary" style="margin:0 0 24px;color:#1a1f2e;font-size:16px;line-height:1.6;">Hi <strong>${userName}</strong>,</p>
+          <p class="text-muted" style="margin:0 0 28px;color:#55606e;font-size:15px;line-height:1.6;">Your Systematic Investment Plan has been set up. Here are your details:</p>
+          <table width="100%" cellpadding="0" cellspacing="0" class="bg-highlight" style="background:linear-gradient(135deg,#ecfeff 0%,#f0fdfa 100%);border:1px solid #a5f3fc;border-radius:16px;padding:24px;margin-bottom:24px;">
             <tr><td>
-              <div style="color:#0e7490;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;">Investment</div>
-              <div style="color:#0c4a6e;font-size:32px;font-weight:800;letter-spacing:-0.5px;">${formattedAmount}<span style="font-size:14px;font-weight:500;color:#0e7490;"> /month</span></div>
+              <div class="text-accent" style="color:#0e7490;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;">Investment</div>
+              <div class="text-accent-strong" style="color:#0c4a6e;font-size:32px;font-weight:800;letter-spacing:-0.5px;">${formattedAmount}<span class="text-accent" style="font-size:14px;font-weight:500;color:#0e7490;"> /month</span></div>
               <div style="height:1px;background:#a5f3fc;margin:18px 0;"></div>
-              <div style="color:#0e7490;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;">Asset</div>
-              <div style="color:#0c4a6e;font-size:22px;font-weight:700;">${assetSymbol}</div>
+              <div class="text-accent" style="color:#0e7490;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;">Asset</div>
+              <div class="text-accent-strong" style="color:#0c4a6e;font-size:22px;font-weight:700;">${assetSymbol}</div>
             </td></tr>
           </table>
           <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
-            <tr><td style="padding:12px 0;border-bottom:1px solid #eef0f4;">
-              <span style="color:#8a94a6;font-size:13px;">Start Date</span>
-              <span style="float:right;color:#1a1f2e;font-size:14px;font-weight:600;">${formattedDate}</span>
+            <tr><td class="border-soft" style="padding:12px 0;border-bottom:1px solid #eef0f4;">
+              <span class="text-muted" style="color:#8a94a6;font-size:13px;">Start Date</span>
+              <span class="text-primary" style="float:right;color:#1a1f2e;font-size:14px;font-weight:600;">${formattedDate}</span>
             </td></tr>
           </table>
-          <p style="margin:0 0 8px;color:#55606e;font-size:14px;line-height:1.6;">You can manage, pause, or stop this SIP anytime from your dashboard.</p>
+          <p class="text-muted" style="margin:0 0 8px;color:#55606e;font-size:14px;line-height:1.6;">You can manage, pause, or stop this SIP anytime from your dashboard.</p>
         </td></tr>
         <tr><td style="padding:0 32px 36px;text-align:center;">
-          <p style="margin:24px 0 0;color:#9ca3af;font-size:11px;line-height:1.5;">This is a paper-trading simulation for educational purposes only.<br/>Not investment advice. SEBI/SEC compliant non-advisory tool.</p>
+          <p class="text-faint" style="margin:24px 0 0;color:#9ca3af;font-size:11px;line-height:1.5;">This is a paper-trading simulation for educational purposes only.<br/>Not investment advice. SEBI/SEC compliant non-advisory tool.</p>
         </td></tr>
       </table>
     </td></tr>
