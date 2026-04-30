@@ -13,14 +13,21 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
+// IMPORTANT: Do NOT call showNotification() here when the FCM payload contains
+// a `notification` field — the browser auto-displays it, and calling
+// showNotification() again causes a DUPLICATE notification.
+// Only show manually for data-only payloads (no `notification` block).
 messaging.onBackgroundMessage((payload) => {
-  const title = payload?.notification?.title || payload?.data?.title || 'Algo Insight';
-  const body = payload?.notification?.body || payload?.data?.body || '';
+  if (payload?.notification) return; // browser already displays it
+
+  const title = payload?.data?.title || 'Algo Insight';
+  const body = payload?.data?.body || '';
   const url = payload?.data?.url || '/';
   self.registration.showNotification(title, {
     body,
     icon: '/favicon.ico',
     badge: '/favicon.ico',
+    tag: payload?.data?.tag || 'algo-insight-push', // dedupe same-tag notifications
     data: { url },
   });
 });
