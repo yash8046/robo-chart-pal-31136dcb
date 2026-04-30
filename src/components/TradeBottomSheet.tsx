@@ -281,7 +281,17 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
               {/* Time-in-Force */}
               <div className="space-y-1.5">
-                <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">How long should this order stay active?</label>
+                <div className="flex items-center justify-between">
+                  <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">How long should this order stay active?</label>
+                  <button
+                    type="button"
+                    onClick={() => setInfoOpen('validity')}
+                    className="w-5 h-5 rounded-full flex items-center justify-center text-muted-foreground/60 hover:text-primary hover:bg-primary/10 transition-colors"
+                    aria-label="What does this mean?"
+                  >
+                    <Info className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/10 p-1">
                   {([
                     { v: 'DAY', label: 'Day order', hint: 'Stays open until market close' },
@@ -300,33 +310,37 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                     </button>
                   ))}
                 </div>
-                <p className="text-[9.5px] text-muted-foreground/55 leading-snug px-0.5">
-                  {timeInForce === 'DAY'
-                    ? 'Day order: waits for your limit price. If not filled by market close, it is automatically cancelled.'
-                    : 'Instant (IOC): tries to fill right away at your limit price. If it cannot, it is cancelled immediately — nothing stays pending.'}
-                </p>
               </div>
 
               {/* Market fallback toggle */}
-              <button
-                type="button"
-                onClick={() => setAllowMarketFallback((v) => !v)}
-                className={`w-full flex items-center justify-between rounded-xl border px-3 py-2.5 transition-all ${
+              <div
+                className={`w-full rounded-xl border px-3 py-2.5 transition-all ${
                   allowMarketFallback ? 'border-warning/30 bg-warning/5' : 'border-border/20 bg-muted/10'
                 }`}
               >
-                <div className="text-left pr-2">
-                  <p className="text-[11px] font-bold text-foreground">Fill at market if limit not hit</p>
-                  <p className="text-[9.5px] text-muted-foreground/55 leading-snug">
-                    {timeInForce === 'IOC'
-                      ? 'If ON: fills instantly at the current market price instead of cancelling.'
-                      : 'If ON: after 10 minutes of waiting, fills at the current market price instead of cancelling.'}
-                  </p>
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAllowMarketFallback((v) => !v)}
+                    className="flex-1 flex items-center justify-between text-left"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-[11px] font-bold text-foreground">Fill at market if limit not hit</p>
+                    </div>
+                    <div className={`relative h-5 w-9 rounded-full transition-colors flex-shrink-0 ${allowMarketFallback ? 'bg-warning/70' : 'bg-muted/40'}`}>
+                      <div className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${allowMarketFallback ? 'translate-x-4' : 'translate-x-0.5'}`} />
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInfoOpen('fallback')}
+                    className="w-5 h-5 rounded-full flex items-center justify-center text-muted-foreground/60 hover:text-primary hover:bg-primary/10 transition-colors flex-shrink-0"
+                    aria-label="What does this mean?"
+                  >
+                    <Info className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-                <div className={`relative h-5 w-9 rounded-full transition-colors flex-shrink-0 ${allowMarketFallback ? 'bg-warning/70' : 'bg-muted/40'}`}>
-                  <div className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${allowMarketFallback ? 'translate-x-4' : 'translate-x-0.5'}`} />
-                </div>
-              </button>
+              </div>
             </div>
           )}
 
