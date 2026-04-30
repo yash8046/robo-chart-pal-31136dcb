@@ -48,15 +48,22 @@ export function StockCard({ stock, onClick }: { stock: StockGridItem; onClick: (
           <p className="truncate text-[10px] font-medium text-muted-foreground">{stock.name}</p>
         </div>
       </div>
-      <p className="truncate text-[16px] font-bold text-foreground">{formatPrice(stock)}</p>
-      <p className={`mt-1 truncate text-[12px] font-semibold ${stock.change >= 0 ? 'text-gain' : 'text-loss'}`}>
-        {stock.change >= 0 ? '+' : ''}{stock.change.toFixed(2)}%
-        {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
-          <span className="ml-1 text-[10px] font-bold opacity-80">
-            ({changeAmount >= 0 ? '+' : ''}{stock.currency || '₹'}{Math.abs(changeAmount).toLocaleString(stock.currency === '$' ? 'en-US' : 'en-IN', { maximumFractionDigits: 2 })})
-          </span>
+      <div className="flex items-end justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[16px] font-bold text-foreground">{formatPrice(stock)}</p>
+          <p className={`mt-1 truncate text-[12px] font-semibold ${stock.change >= 0 ? 'text-gain' : 'text-loss'}`}>
+            {stock.change >= 0 ? '+' : ''}{stock.change.toFixed(2)}%
+            {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
+              <span className="ml-1 text-[10px] font-bold opacity-80">
+                ({changeAmount >= 0 ? '+' : ''}{stock.currency || '₹'}{Math.abs(changeAmount).toLocaleString(stock.currency === '$' ? 'en-US' : 'en-IN', { maximumFractionDigits: 2 })})
+              </span>
+            )}
+          </p>
+        </div>
+        {stock.spark && stock.spark.length > 1 && (
+          <Sparkline data={stock.spark} positive={stock.change >= 0} width={56} height={24} className="shrink-0 opacity-90" />
         )}
-      </p>
+      </div>
     </button>
   );
 }
