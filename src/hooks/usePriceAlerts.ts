@@ -85,6 +85,7 @@ export function usePriceAlerts() {
                     body,
                     category: 'price_alert',
                     ignore_daily_cap: true,
+                    skip_center: true,
                     data: {
                       symbol,
                       condition: alert.condition,

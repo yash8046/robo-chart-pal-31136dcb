@@ -75,10 +75,8 @@ export default function PriceAlertPanel({
             onClick={() => setOpen(false)}
           />
           <div
-            className="fixed z-[9999] w-[88vw] max-w-[340px] max-h-[78dvh] overflow-y-auto scrollbar-thin rounded-2xl animate-in fade-in slide-in-from-top-2 duration-200"
+            className="fixed z-[9999] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[88vw] max-w-[360px] max-h-[82dvh] overflow-y-auto scrollbar-thin rounded-2xl animate-in fade-in zoom-in-95 duration-200"
             style={{
-              top: 'max(env(safe-area-inset-top, 8px), 56px)',
-              right: 12,
               background: 'linear-gradient(160deg, hsl(var(--card-bg) / 0.96), hsl(var(--background) / 0.98))',
               backdropFilter: 'blur(24px) saturate(140%)',
               WebkitBackdropFilter: 'blur(24px) saturate(140%)',
