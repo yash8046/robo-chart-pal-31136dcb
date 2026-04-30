@@ -394,14 +394,12 @@ export default function Portfolio() {
                               {holding.pnlPct >= 0 ? '+' : ''}{holding.pnlPct.toFixed(2)}%
                             </p>
                           </div>
-                          <div onClick={(e) => e.stopPropagation()}>
-                            <SipSellButton holdingId={holding.id} quantity={holding.total_qty} price={holding.currentPrice} hasUnits={holding.total_qty > 0} />
-                          </div>
                         </div>
                       </div>
                     </div>
                   ))}
                 </div>
+                <p className="text-[9px] text-muted-foreground/40 mt-1.5 px-1 italic">SIP units can only be sold from the SIP page</p>
               </div>
             )}
 
