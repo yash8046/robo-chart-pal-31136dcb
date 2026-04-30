@@ -199,7 +199,7 @@ function pickGradient(seed: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
-function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | null {
+function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | null {
   const sym = cleanSymbol(symbol);
   if (sym === 'AXISBANK') return 'axis';
   if (sym === 'RELIANCE' || sym === 'RIL') return 'reliance';
@@ -213,6 +213,7 @@ function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'sbi' | 'airtel' 
   if (sym === 'SENSEX' || sym === 'BSESN') return 'sensex';
   if (sym === 'AAPL' || sym === 'APPLE') return 'apple';
   if (sym === 'ZOMATO' || sym === 'ETERNAL') return 'zomato';
+  if (sym === 'LT' || sym === 'LARSENTOUBRO' || sym === 'L_T') return 'lt';
   return null;
 }
 
@@ -349,6 +350,28 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
           letterSpacing="0"
         >
           zomato
+        </text>
+      </svg>
+    );
+  }
+
+  if (kind === 'lt') {
+    // Larsen & Toubro — official wordmark style: white "LT" on signature L&T blue square.
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#0072BC" />
+        <text
+          x="32"
+          y="38"
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fill="#FFFFFF"
+          fontFamily="Inter, Arial, sans-serif"
+          fontSize="22"
+          fontWeight="900"
+          letterSpacing="-0.5"
+        >
+          L&amp;T
         </text>
       </svg>
     );

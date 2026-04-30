@@ -97,7 +97,8 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
         try {
           // 24 × 1h candles ≈ last 24 hours
           const klines = await fetchKlines(sym, '1h', 24);
-          const closes = (klines || []).map((k: any) => parseFloat(k[4])).filter((n: number) => Number.isFinite(n));
+          // fetchKlines returns objects ({ close, open, ... }), not raw arrays.
+          const closes = (klines || []).map((k) => k.close).filter((n) => Number.isFinite(n) && n > 0);
           if (closes.length > 1) {
             updates[sym] = closes;
             sparkCache[sym] = { data: closes, ts: Date.now() };

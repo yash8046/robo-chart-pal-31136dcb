@@ -11,9 +11,16 @@ type RecommendationGridStock = {
   price: number;
   change: number;
   currency: '₹';
+  spark?: number[];
 };
 
 const US_RECOMMENDATION_SYMBOLS = new Set(['AAPL', 'TSLA', 'NVDA']);
+
+function downsample(values: number[], maxPoints = 32): number[] {
+  if (values.length <= maxPoints) return values;
+  const step = Math.ceil(values.length / maxPoints);
+  return values.filter((_, i) => i % step === 0);
+}
 
 export default function RecommendedForYou() {
   const navigate = useNavigate();
@@ -40,12 +47,20 @@ export default function RecommendedForYou() {
       const previousClose = Number(data.previousClose || 0) * usdToInr;
       const change = previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : stock.changePercent;
 
+      // Sparkline shape only depends on relative movement, so the source-currency
+      // closes work as-is even though `price` is converted to INR.
+      const closes = (data.candles || [])
+        .map((c) => Number(c.close))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      const spark = closes.length > 1 ? downsample(closes, 32) : undefined;
+
       return {
         symbol: stock.symbol,
         name: stock.name,
         price,
         change,
         currency: '₹' as const,
+        spark,
       };
     })).then((results) => {
       if (!active) return;

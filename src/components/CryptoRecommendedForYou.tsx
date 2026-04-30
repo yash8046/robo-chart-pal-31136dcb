@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import CryptoLogo from '@/components/CryptoLogo';
+import Sparkline from '@/components/Sparkline';
 import { useCryptoPersonalization } from '@/hooks/useCryptoPersonalization';
-import { fetchAllTickers } from '@/lib/binanceApi';
+import { fetchAllTickers, fetchKlines } from '@/lib/binanceApi';
 import { useCryptoStore } from '@/stores/cryptoStore';
 
 type CryptoCardItem = {
@@ -20,7 +21,17 @@ const getChangeAmount = (price: number, changePercent: number) => {
   return price - previousPrice;
 };
 
-function CryptoCard({ crypto, onClick }: { crypto: CryptoCardItem; onClick: () => void }) {
+// Shared sparkline cache (5-minute TTL) — same key namespace as CryptoTopMovers
+// so both components benefit from each other's fetches.
+const SPARK_TTL = 5 * 60_000;
+const sparkCache: Record<string, { data: number[]; ts: number }> = (() => {
+  try { return JSON.parse(localStorage.getItem('crypto-spark-cache') || '{}'); } catch { return {}; }
+})();
+function persistSparkCache() {
+  try { localStorage.setItem('crypto-spark-cache', JSON.stringify(sparkCache)); } catch {}
+}
+
+function CryptoCard({ crypto, spark, onClick }: { crypto: CryptoCardItem; spark?: number[]; onClick: () => void }) {
   const changeAmount = getChangeAmount(crypto.price, crypto.changePercent);
 
   return (
@@ -36,15 +47,22 @@ function CryptoCard({ crypto, onClick }: { crypto: CryptoCardItem; onClick: () =
           <p className="truncate text-[10px] font-medium text-muted-foreground">{crypto.name}</p>
         </div>
       </div>
-      <p className="truncate text-[16px] font-bold text-foreground">{formatPrice(crypto.price)}</p>
-      <p className={`mt-1 truncate text-[12px] font-semibold ${crypto.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
-        {crypto.changePercent >= 0 ? '+' : ''}{crypto.changePercent.toFixed(2)}%
-        {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
-          <span className="ml-1 text-[10px] font-bold opacity-80">
-            ({changeAmount >= 0 ? '+' : ''}₹{Math.abs(changeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })})
-          </span>
+      <div className="flex items-end justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[16px] font-bold text-foreground">{formatPrice(crypto.price)}</p>
+          <p className={`mt-1 truncate text-[12px] font-semibold ${crypto.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
+            {crypto.changePercent >= 0 ? '+' : ''}{crypto.changePercent.toFixed(2)}%
+            {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
+              <span className="ml-1 text-[10px] font-bold opacity-80">
+                ({changeAmount >= 0 ? '+' : ''}₹{Math.abs(changeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })})
+              </span>
+            )}
+          </p>
+        </div>
+        {spark && spark.length > 1 && (
+          <Sparkline data={spark} positive={crypto.changePercent >= 0} width={56} height={24} className="shrink-0 opacity-90" />
         )}
-      </p>
+      </div>
     </button>
   );
 }
@@ -78,6 +96,11 @@ export default function CryptoRecommendedForYou({ onSelect }: { onSelect: (symbo
   const { recommendations } = useCryptoPersonalization();
   const { usdToInr } = useCryptoStore();
   const [pricedItems, setPricedItems] = useState<CryptoCardItem[]>([]);
+  const [sparks, setSparks] = useState<Record<string, number[]>>(() => {
+    const out: Record<string, number[]> = {};
+    for (const [k, v] of Object.entries(sparkCache)) out[k] = v.data;
+    return out;
+  });
   const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
@@ -117,6 +140,35 @@ export default function CryptoRecommendedForYou({ onSelect }: { onSelect: (symbo
     return () => { mounted = false; };
   }, [recommendations, usdToInr]);
 
+  // Lazy-load 24h sparkline klines for the recommendation symbols.
+  const symbolsKey = recommendations.map((c) => c.symbol).join('|');
+  useEffect(() => {
+    const symbols = recommendations.map((c) => c.symbol);
+    if (symbols.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      const updates: Record<string, number[]> = {};
+      await Promise.allSettled(symbols.map(async (sym) => {
+        const cached = sparkCache[sym];
+        if (cached && Date.now() - cached.ts < SPARK_TTL) return;
+        try {
+          const klines = await fetchKlines(sym, '1h', 24);
+          const closes = (klines || []).map((k) => k.close).filter((n) => Number.isFinite(n) && n > 0);
+          if (closes.length > 1) {
+            updates[sym] = closes;
+            sparkCache[sym] = { data: closes, ts: Date.now() };
+          }
+        } catch {}
+      }));
+      if (!cancelled && Object.keys(updates).length) {
+        persistSparkCache();
+        setSparks((prev) => ({ ...prev, ...updates }));
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [symbolsKey]);
+
   if (recommendations.length === 0) return null;
 
   const items = pricedItems.length > 0 ? pricedItems : recommendations;
@@ -132,7 +184,12 @@ export default function CryptoRecommendedForYou({ onSelect }: { onSelect: (symbo
       </div>
       <div className="grid grid-cols-2 gap-3">
         {visibleItems.map((crypto) => (
-          <CryptoCard key={crypto.symbol} crypto={crypto} onClick={() => onSelect(crypto.symbol)} />
+          <CryptoCard
+            key={crypto.symbol}
+            crypto={crypto}
+            spark={sparks[crypto.symbol]}
+            onClick={() => onSelect(crypto.symbol)}
+          />
         ))}
         {!showAll && items.length > 3 && <ViewMoreCard items={items} visibleCount={3} onClick={() => setShowAll(true)} />}
       </div>
