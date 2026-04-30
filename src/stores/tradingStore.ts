@@ -112,6 +112,13 @@ export interface LimitOrder {
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianYahooSymbol = (yahooSymbol?: string) =>
   !!yahooSymbol && (yahooSymbol.endsWith('.NS') || yahooSymbol.endsWith('.BO') || INDIAN_INDICES.includes(yahooSymbol));
+const inferYahooSymbol = (symbol: string, state: Pick<TradingState, 'watchlist' | 'positions' | 'marketRegion'>) => {
+  const exact = state.watchlist.find((item) => item.symbol === symbol)?.yahooSymbol
+    || state.positions.find((item) => item.symbol === symbol)?.yahooSymbol;
+  if (exact) return exact;
+  if (symbol.includes('.') || symbol.startsWith('^')) return symbol;
+  return state.marketRegion === 'US' ? symbol : `${symbol}.NS`;
+};
 const normalizeStoredStockPrice = (value: number, yahooSymbol?: string, referenceInrPrice?: number) => {
   if (!Number.isFinite(value) || value <= 0) return value;
   const isUSStock = !!yahooSymbol && !isIndianYahooSymbol(yahooSymbol);
@@ -398,14 +405,16 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
     const state = get();
     const asset = state.watchlist.find((item) => item.symbol === symbol);
-    const fetchSymbol = asset?.yahooSymbol || symbol;
-    const liveQuote = await fetchYahooFinanceData(fetchSymbol, 'SD_1D', false, state.marketRegion, true, !!asset?.yahooSymbol);
-    const isUS = asset?.yahooSymbol ? !isIndianYahooSymbol(asset.yahooSymbol) : state.marketRegion === 'US';
+    const inferredYahoo = inferYahooSymbol(symbol, state);
+    const fetchSymbol = asset?.yahooSymbol || inferredYahoo;
+    const isYahooSymbol = !!fetchSymbol && (fetchSymbol.includes('.') || fetchSymbol.startsWith('^') || state.marketRegion === 'US');
+    const liveQuote = await fetchYahooFinanceData(fetchSymbol, 'SD_1D', false, isIndianYahooSymbol(fetchSymbol) ? 'IN' : 'US', true, isYahooSymbol);
+    const isUS = !isIndianYahooSymbol(fetchSymbol);
 
     // Resolve region from the actual symbol — NOT the UI's selected marketRegion.
     // Otherwise a US trade placed while India region is active (or vice versa)
     // gets evaluated against the wrong session and incorrectly queued.
-    const resolvedYahoo = asset?.yahooSymbol || liveQuote.symbol;
+    const resolvedYahoo = fetchSymbol || liveQuote.symbol;
     const resolvedRegion: 'IN' | 'US' | undefined = resolvedYahoo
       ? undefined // let isStockMarketOpen infer from the yahoo suffix
       : state.marketRegion;
@@ -418,9 +427,9 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       // Note: the limit price stored is in the native quote currency for buys, INR for sells/buys via RPC.
       // place_limit_buy_order locks `_limit_price * _quantity` against INR balance, so pass INR price.
       if (side === 'buy') {
-        return get().placeLimitBuyOrder(symbol, asset?.yahooSymbol, asset?.name || symbol, lastInr, quantity);
+        return get().placeLimitBuyOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity);
       }
-      return get().placeLimitSellOrder(symbol, asset?.yahooSymbol, asset?.name || symbol, lastInr, quantity);
+      return get().placeLimitSellOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity);
     }
 
     const fresh = assertFreshStockQuote(liveQuote, resolvedYahoo, resolvedRegion);
