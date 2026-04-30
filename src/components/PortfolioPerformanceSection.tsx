@@ -12,6 +12,12 @@ type PerformancePoint = {
   investedAmount: number;
 };
 
+export type PerformanceBreakdownItem = {
+  label: string;
+  invested: number;
+  current: number;
+};
+
 type PortfolioPerformanceSectionProps = {
   title?: string;
   subtitle?: string;
@@ -24,6 +30,7 @@ type PortfolioPerformanceSectionProps = {
   mode?: 'stock' | 'crypto' | 'portfolio';
   seed?: string;
   className?: string;
+  breakdown?: PerformanceBreakdownItem[];
 };
 
 const RANGES: RangeKey[] = ['1W', '1M', '3M', '6M', '1Y', 'ALL'];
