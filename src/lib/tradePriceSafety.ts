@@ -67,6 +67,18 @@ export function assertFreshStockQuote(resp: YahooResponse, yahooSymbol?: string,
   return { price, timestamp, source: 'live-api' };
 }
 
+/**
+ * Returns the last known price from a Yahoo response without enforcing freshness or
+ * market-open checks. Used for after-hours order queuing where we accept the most
+ * recent close price and let a pending order execute when the market reopens.
+ */
+export function lastKnownStockPrice(resp: YahooResponse): FreshPrice | null {
+  const price = Number(resp.regularMarketPrice || 0);
+  if (!Number.isFinite(price) || price <= 0) return null;
+  const timestamp = Number(resp.regularMarketTime || 0) * 1000 || Date.now();
+  return { price, timestamp, source: 'cache' };
+}
+
 export function assertFreshCryptoTicker(ticker: any): FreshPrice {
   const price = Number(ticker?.lastPrice || 0);
   const timestamp = Number(ticker?.closeTime || Date.now());
