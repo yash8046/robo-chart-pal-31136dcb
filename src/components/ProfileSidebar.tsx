@@ -31,7 +31,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { totals: sipTotals } = useSipHoldingsLive();
   const { data: sipTransactions = [] } = useSipTransactions();
   const { credits } = useCredits();
-  const { plan } = useSubscription();
+  const { plan, subscription } = useSubscription();
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
 
