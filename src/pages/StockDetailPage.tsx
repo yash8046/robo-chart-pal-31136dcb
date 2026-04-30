@@ -1017,6 +1017,7 @@ export default function StockDetailPage() {
         onClose={() => setTradeSheet({ ...tradeSheet, open: false })}
         side={tradeSheet.side}
         symbol={data.symbol}
+        yahooSymbol={data.yahooSymbol}
         price={data.price}
         stockName={data.name}
       />
