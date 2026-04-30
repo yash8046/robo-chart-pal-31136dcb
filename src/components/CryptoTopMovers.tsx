@@ -3,7 +3,7 @@ import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { fetchAllTickers, fetchKlines } from '@/lib/binanceApi';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import CryptoLogo from './CryptoLogo';
-
+import Sparkline from './Sparkline';
 
 interface TickerInfo {
   symbol: string;
@@ -158,6 +158,9 @@ export default function CryptoTopMovers({ onSelect }: { onSelect?: (symbol: stri
               )}
             </div>
           </div>
+          {spark && spark.length > 1 && (
+            <Sparkline data={spark} positive={t.changePercent >= 0} width={56} height={24} className="hidden md:block shrink-0 opacity-90" />
+          )}
         </div>
       </button>
     );
