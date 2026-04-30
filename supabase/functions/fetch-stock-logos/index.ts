@@ -156,28 +156,10 @@ function dataUrlToBlob(dataUrl: string) {
 }
 
 async function convertToPng(blob: Blob) {
+  // AI image generation disabled to preserve credits.
+  // Only return blob if already PNG; otherwise skip conversion.
   if ((blob.type || '').includes('png')) return blob;
-  const key = Deno.env.get('LOVABLE_API_KEY');
-  if (!key) return null;
-  try {
-    const res = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'google/gemini-3.1-flash-image-preview',
-        messages: [{ role: 'user', content: [
-          { type: 'text', text: 'Convert this company logo into a clean 512x512 PNG. Preserve the exact logo design, colors, typography, and proportions. Use transparent background and do not redesign.' },
-          { type: 'image_url', image_url: { url: await blobToDataUrl(blob) } },
-        ] }],
-        modalities: ['image', 'text'],
-      }),
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const out = data?.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-    const png = out ? dataUrlToBlob(out) : null;
-    return png && png.size > MIN_BYTES ? png : null;
-  } catch { return null; }
+  return null;
 }
 
 async function fetchJson(url: string) {
