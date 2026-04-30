@@ -146,8 +146,8 @@ interface TradingState {
   setSelectedTimeframe: (tf: string) => void;
   setMarketRegion: (region: 'IN' | 'US') => void;
   executeTrade: (symbol: string, side: 'buy' | 'sell', price: number, quantity: number) => Promise<boolean>;
-  placeLimitBuyOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number) => Promise<boolean>;
-  placeLimitSellOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number) => Promise<boolean>;
+  placeLimitBuyOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean }) => Promise<boolean>;
+  placeLimitSellOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean }) => Promise<boolean>;
   cancelLimitOrder: (orderId: string) => Promise<boolean>;
   checkLimitOrders: () => Promise<void>;
   closePosition: (positionId: string) => Promise<boolean>;
