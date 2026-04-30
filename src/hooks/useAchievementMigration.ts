@@ -14,6 +14,7 @@ interface AchievementMigrationArgs {
   loading: boolean;
   unlockedAchievements: string[];
   unlockAchievement: (id: string) => Promise<void>;
+  level: number;
   streak: {
     currentStreak: number;
     longestStreak: number;
@@ -29,6 +30,7 @@ export function useAchievementMigration({
   loading,
   unlockedAchievements,
   unlockAchievement,
+  level,
   streak,
 }: AchievementMigrationArgs) {
   const { user } = useAuth();
@@ -111,11 +113,11 @@ export function useAchievementMigration({
       explainChartUses: gc('explain_chart_uses'),
       stocksViewed: gc('stocks_viewed_count'),
       missionsCompleted: gc('missions_completed'),
-      level: 0, // migration hook doesn't gate on level achievements; ProfilePage provides real value
+      level, // gates level_5/10/25/50/100 achievements
       ...buildLearningStats(),
       ...buildExtendedTrackingStats(user?.id),
     };
-  }, [trades, positions, cryptoTrades, cryptoPositions, watchlist, streak.longestStreak, user]);
+  }, [trades, positions, cryptoTrades, cryptoPositions, watchlist, streak.longestStreak, user, level]);
 
   useEffect(() => {
     if (!user || loading || syncingRef.current) return;
