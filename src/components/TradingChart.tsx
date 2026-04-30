@@ -375,16 +375,11 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   if (landscapeFullscreen) {
     return (
       <div
-        className="fixed inset-0 z-[200] bg-background flex flex-col overflow-hidden"
-        style={{
-          paddingTop: 'env(safe-area-inset-top, 0px)',
-          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-          paddingLeft: 'env(safe-area-inset-left, 0px)',
-          paddingRight: 'env(safe-area-inset-right, 0px)',
-        }}
+        className="chart-safe-boundary-debug fixed inset-0 z-[200] bg-background flex flex-col overflow-hidden"
+        style={fullscreenSafeAreaStyle}
       >
         {/* Compact landscape toolbar */}
-        <div style={fullscreenToolbarInsetStyle} className="flex shrink-0 items-center justify-between px-1.5 py-0.5 bg-panel-header border-b border-border gap-1">
+        <div className="chart-top-toolbar-debug flex shrink-0 items-center justify-between px-1.5 py-0.5 bg-panel-header border-b border-border gap-1">
           <div className="flex items-center gap-1.5 min-w-0">
             <h2 className="font-mono text-[9px] font-semibold text-foreground truncate max-w-[80px]">
               {displayChartSymbol(selectedSymbol, marketRegion)}
@@ -467,7 +462,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
           </div>
         </div>
         {/* Chart fills remaining space */}
-        <div className="relative flex-1 min-h-0 overflow-hidden">
+        <div className="chart-container-debug relative flex-1 min-h-0 overflow-hidden">
           <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
           <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
             <ChartOverlay
