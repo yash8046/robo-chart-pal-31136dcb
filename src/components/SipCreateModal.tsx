@@ -108,7 +108,6 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       start_date: buildStartDate(),
     }, {
       onSuccess: () => {
-        toast.success('SIP created successfully');
         onClose();
       },
       onError: (error: Error) => {
