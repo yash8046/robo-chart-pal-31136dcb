@@ -118,6 +118,35 @@ async function fetchJson(url: string) {
   return res.json().catch(() => null);
 }
 
+async function fetchYahooTimeseriesFundamentals(candidate: string): Promise<FundamentalResult | null> {
+  if (/\.NS$|\.BO$/i.test(candidate)) return null;
+  const cleanSymbol = candidate.replace(/\.us$/i, "");
+  if (!cleanSymbol || cleanSymbol.startsWith("^") || /[^A-Z0-9.-]/i.test(cleanSymbol)) return null;
+  const types = [
+    "trailingPeRatio", "trailingMarketCap", "quarterlyMarketCap", "annualMarketCap",
+    "trailingDilutedEPS", "trailingBasicEPS", "annualDilutedEPS",
+    "trailingTotalRevenue", "annualTotalRevenue", "quarterlyTotalRevenue", "trailingDividendYield",
+  ].join(",");
+  const period2 = Math.floor(Date.now() / 1000);
+  const period1 = period2 - 3 * 365 * 24 * 60 * 60;
+  const data = await fetchJson(`https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(cleanSymbol)}?type=${types}&merge=false&period1=${period1}&period2=${period2}`);
+  const result = data?.timeseries?.result;
+  if (!Array.isArray(result)) return null;
+  const latestRaw = (field: string) => {
+    const item = result.find((entry: any) => entry?.meta?.type?.includes(field) && Array.isArray(entry[field]));
+    const latest = item?.[field]?.filter((v: any) => typeof v?.reportedValue?.raw === "number").at(-1);
+    return latest?.reportedValue?.raw ?? null;
+  };
+  const out = {
+    peRatio: latestRaw("trailingPeRatio"),
+    marketCap: latestRaw("trailingMarketCap") ?? latestRaw("quarterlyMarketCap") ?? latestRaw("annualMarketCap"),
+    eps: latestRaw("trailingDilutedEPS") ?? latestRaw("trailingBasicEPS") ?? latestRaw("annualDilutedEPS"),
+    revenue: latestRaw("trailingTotalRevenue") ?? latestRaw("annualTotalRevenue") ?? latestRaw("quarterlyTotalRevenue"),
+    dividendYield: latestRaw("trailingDividendYield"),
+  };
+  return Object.values(out).some((v) => v != null) ? out : null;
+}
+
 async function fetchFundamentals(candidate: string): Promise<FundamentalResult | null> {
   const encoded = encodeURIComponent(candidate);
   const modules = "summaryDetail,defaultKeyStatistics,financialData";
@@ -176,6 +205,9 @@ async function fetchFundamentals(candidate: string): Promise<FundamentalResult |
   // returns 401 for these without a crumb cookie since 2024.
   const isIndian = /\.NS$|\.BO$/i.test(candidate);
   if (!isIndian) {
+    const timeseries = await fetchYahooTimeseriesFundamentals(candidate).catch(() => null);
+    if (timeseries && !missingFields(timeseries, false).length) return timeseries;
+
     const stooqBase = candidate.replace(/\./g, "-").toLowerCase();
     if (stooqBase && !/[^a-z0-9-]/.test(stooqBase)) {
       const url = `https://stooq.com/q/l/?s=${encodeURIComponent(stooqBase)}.us&f=sd2t2ohlcvpedym1&h&e=csv`;
