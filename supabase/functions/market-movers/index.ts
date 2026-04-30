@@ -166,14 +166,25 @@ async function fetchIndividual(symbols: string[], suffix: string, names: Record<
   for (const batch of batches) {
     await Promise.all(batch.map(async (sym) => {
     try {
-      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${sym}${suffix}?interval=1d&range=1d`;
+      // Use intraday range so we also get a sparkline series, not just the meta price.
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${sym}${suffix}?interval=5m&range=1d`;
       const resp = await fetchWithTimeout(url, 3000);
       if (!resp.ok) return;
       const data = await resp.json();
-      const meta = data?.chart?.result?.[0]?.meta;
+      const result = data?.chart?.result?.[0];
+      const meta = result?.meta;
       if (!meta) return;
       const price = meta.regularMarketPrice;
       const prevClose = meta.previousClose || meta.chartPreviousClose;
+
+      const closes: (number | null)[] = result?.indicators?.quote?.[0]?.close || [];
+      const cleanCloses = closes.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+      let spark: number[] = cleanCloses;
+      if (cleanCloses.length > 32) {
+        const step = Math.ceil(cleanCloses.length / 32);
+        spark = cleanCloses.filter((_, i) => i % step === 0);
+      }
+
       if (price && prevClose && prevClose > 0) {
         results.push({
           symbol: sym,
@@ -181,6 +192,7 @@ async function fetchIndividual(symbols: string[], suffix: string, names: Record<
           price,
           changeAmount: Math.round((price - prevClose) * 100) / 100,
           change: Math.round(((price - prevClose) / prevClose) * 10000) / 100,
+          spark,
         });
       }
     } catch {
