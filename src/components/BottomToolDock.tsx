@@ -108,8 +108,8 @@ export default function BottomToolDock({
       window.removeEventListener('resize', update);
     };
   }, []);
-  const bottomPinnedLayout = railInline && (isLargeViewport || isLandscapeSmall);
-  const inlineShortcutRail = railInline && bottomPinnedLayout;
+  const bottomPinnedLayout = false; // Always render pins on the LEFT side rail (previous behavior)
+  const inlineShortcutRail = railInline;
   const effectiveBottomOffset = isFullscreen ? 0 : bottomOffset;
   const fullscreenRailTopInset = isFullscreen
     ? 'max(env(safe-area-inset-top, 0px), 12px)'
