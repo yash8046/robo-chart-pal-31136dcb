@@ -40,48 +40,9 @@ function dataUrlToBlob(dataUrl: string): Blob | null {
   }
 }
 
-async function aiUpscale(blob: Blob): Promise<Blob | null> {
-  const key = Deno.env.get('LOVABLE_API_KEY');
-  if (!key) return null;
-  try {
-    const dataUrl = await blobToDataUrl(blob);
-    const res = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'google/gemini-2.5-flash-image',
-        messages: [
-          {
-            role: 'user',
-            content: [
-              {
-                type: 'text',
-                text: 'Upscale this company logo to a crisp, high-resolution 512x512 PNG. Preserve the EXACT original design, colors, typography and proportions — do not redesign, do not add or remove elements. Center it on a clean transparent background with subtle padding. Output only the upscaled logo image.',
-              },
-              { type: 'image_url', image_url: { url: dataUrl } },
-            ],
-          },
-        ],
-        modalities: ['image', 'text'],
-      }),
-    });
-    if (!res.ok) {
-      console.warn('AI upscale failed:', res.status, await res.text().catch(() => ''));
-      return null;
-    }
-    const data = await res.json();
-    const outUrl = data?.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-    if (!outUrl) return null;
-    const outBlob = dataUrlToBlob(outUrl);
-    if (!outBlob || outBlob.size < 1000) return null;
-    return outBlob;
-  } catch (e) {
-    console.warn('AI upscale error:', e instanceof Error ? e.message : e);
-    return null;
-  }
+async function aiUpscale(_blob: Blob): Promise<Blob | null> {
+  // AI image upscaling disabled to preserve credits.
+  return null;
 }
 
 interface SeedResult {
