@@ -367,7 +367,15 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   // Landscape fullscreen: minimal toolbar, chart fills entire screen
   if (landscapeFullscreen) {
     return (
-      <div className="fixed inset-0 z-[200] bg-background flex flex-col overflow-hidden">
+      <div
+        className="fixed inset-0 z-[200] bg-background flex flex-col overflow-hidden"
+        style={{
+          paddingTop: 'env(safe-area-inset-top, 0px)',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+          paddingLeft: 'env(safe-area-inset-left, 0px)',
+          paddingRight: 'env(safe-area-inset-right, 0px)',
+        }}
+      >
         {/* Compact landscape toolbar */}
         <div style={fullscreenToolbarInsetStyle} className="flex shrink-0 items-center justify-between px-1.5 py-0.5 bg-panel-header border-b border-border gap-1">
           <div className="flex items-center gap-1.5 min-w-0">
@@ -709,11 +717,17 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
       )}
 
       {/* Chart area — pinned tools rail (rendered by BottomToolDock) is fixed
-          to the left side, so reserve space here via paddingLeft on the flex row. */}
+          to the left side, so reserve space here via paddingLeft on the flex row.
+          Add safe-area-inset-left so the rail clears Android landscape gesture bars. */}
       <div
         className="flex flex-1 min-h-0 overflow-hidden"
         data-chart-area
-        style={{ paddingLeft: !minimal && toolbarLeft ? 56 : 0 }}
+        style={{
+          paddingLeft: !minimal && toolbarLeft
+            ? 'calc(56px + env(safe-area-inset-left, 0px))'
+            : 'env(safe-area-inset-left, 0px)',
+          paddingRight: 'env(safe-area-inset-right, 0px)',
+        }}
       >
         <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
           <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
@@ -744,7 +758,12 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
 
   if (fullscreen && !minimal) {
     return (
-      <div className="fixed inset-0 z-[200] bg-background flex flex-col overflow-hidden">
+      <div
+        className="fixed inset-0 z-[200] bg-background flex flex-col overflow-hidden"
+        style={{
+          paddingTop: 'env(safe-area-inset-top, 0px)',
+        }}
+      >
         {chartContent}
       </div>
     );
