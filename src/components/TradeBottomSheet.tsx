@@ -96,6 +96,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
   const [quantity, setQuantity] = useState('1');
   const [orderType, setOrderType] = useState<'market' | 'limit'>('market');
   const [limitPrice, setLimitPrice] = useState('');
+  const [timeInForce, setTimeInForce] = useState<'DAY' | 'IOC'>('DAY');
+  const [allowMarketFallback, setAllowMarketFallback] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
 
@@ -135,7 +137,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
     setProcessing(true);
     try {
       if (isBuy && orderType === 'limit') {
-        const placed = await placeLimitBuyOrder(symbol, undefined, stockName || symbol, limitPriceValue, qty);
+        const placed = await placeLimitBuyOrder(symbol, undefined, stockName || symbol, limitPriceValue, qty, { timeInForce, allowMarketFallback });
         if (!placed) {
           toast.error('Limit order was not placed. Please check balance or price.');
           setProcessing(false);
