@@ -46,6 +46,11 @@ export default function ProfilePage() {
 
   const toggleCat = (cat: string) => setExpandedCats(prev => ({ ...prev, [cat]: !prev[cat] }));
 
+  // Track profile visit once per session (counter only goes up once because rule is target=1)
+  useEffect(() => {
+    if (user) trackFeatureUse('profile_visits').catch(() => {});
+  }, [user, trackFeatureUse]);
+
   // ─── Compute live progress stats for achievements ───
   const stats: AchievementStats = useMemo(() => {
     const combinedTrades = [
