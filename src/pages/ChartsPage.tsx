@@ -173,7 +173,6 @@ export default function ChartsPage() {
 
   const safeTopInset = 'var(--app-safe-area-inset-top, env(safe-area-inset-top, 0px))';
   const safeRightInset = 'var(--app-safe-area-inset-right, env(safe-area-inset-right, 0px))';
-  const safeBottomInset = 'var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))';
   const safeLeftInset = 'var(--app-safe-area-inset-left, env(safe-area-inset-left, 0px))';
 
   return (
@@ -181,6 +180,7 @@ export default function ChartsPage() {
     <div
       className="chart-safe-boundary-debug flex flex-col h-[100dvh] overflow-hidden"
       style={{
+        boxSizing: 'border-box',
         overscrollBehavior: 'contain',
         paddingTop: fullscreen && isLandscapeSmall ? safeTopInset : (!fullscreen ? safeTopInset : 0),
         // The in-chart dock owns the bottom space; adding page padding creates
