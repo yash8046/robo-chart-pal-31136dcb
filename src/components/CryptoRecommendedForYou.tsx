@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import CryptoLogo from '@/components/CryptoLogo';
-import Sparkline from '@/components/Sparkline';
+
 import { useCryptoPersonalization } from '@/hooks/useCryptoPersonalization';
 import { fetchAllTickers, fetchKlines } from '@/lib/binanceApi';
 import { useCryptoStore } from '@/stores/cryptoStore';
@@ -59,9 +59,6 @@ function CryptoCard({ crypto, spark, onClick }: { crypto: CryptoCardItem; spark?
             )}
           </p>
         </div>
-        {spark && spark.length > 1 && (
-          <Sparkline data={spark} positive={crypto.changePercent >= 0} width={56} height={24} className="shrink-0 opacity-90" />
-        )}
       </div>
     </button>
   );
