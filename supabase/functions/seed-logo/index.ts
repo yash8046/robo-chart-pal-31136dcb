@@ -2,7 +2,7 @@
 // Pipeline: Firecrawl branding (best) -> Wikipedia REST -> fail
 // Raster results are AI-upscaled to crisp 512x512 PNGs via Lovable AI (Gemini image)
 // before being uploaded to the public 'stock-logos' bucket as {SYMBOL}.png|svg
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
