@@ -5,8 +5,7 @@ import TopBar from '@/components/TopBar';
 import { Button } from '@/components/ui/button';
 import SipCreateModal from '@/components/SipCreateModal';
 import SipReturnCalculator from '@/components/SipReturnCalculator';
-import { useSipPlans, useSipTransactions, useToggleSipStatus, useDeleteSip, useSellSipUnits, type SipPlan } from '@/hooks/useSipData';
-import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
+import { useSipPlans, useSipTransactions, useToggleSipStatus, useDeleteSip, type SipPlan } from '@/hooks/useSipData';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
 function formatCompact(n: number) {
@@ -21,7 +20,7 @@ const SIP_TYPE_META: Record<string, { icon: any; color: string; label: string }>
   dip: { icon: ArrowDownCircle, color: 'text-gain', label: 'Dip' },
 };
 
-function SipCard({ plan, units, onToggle, onDelete }: { plan: SipPlan; units?: number; onToggle: () => void; onDelete: () => void }) {
+function SipCard({ plan, onToggle, onDelete }: { plan: SipPlan; onToggle: () => void; onDelete: () => void }) {
   const meta = SIP_TYPE_META[plan.sip_type] || SIP_TYPE_META.fixed;
   const Icon = meta.icon;
   const isActive = plan.status === 'active';
@@ -60,16 +59,10 @@ function SipCard({ plan, units, onToggle, onDelete }: { plan: SipPlan; units?: n
         </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         <div>
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Budget/mo</p>
           <p className="font-mono text-xs font-bold text-foreground">{formatCompact(plan.monthly_budget)}</p>
-        </div>
-        <div>
-          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Units</p>
-          <p className="font-mono text-xs font-bold text-foreground">
-            {units && units > 0 ? units.toLocaleString('en-IN', { maximumFractionDigits: 4 }) : '—'}
-          </p>
         </div>
         <div>
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Status</p>
@@ -88,130 +81,6 @@ function SipCard({ plan, units, onToggle, onDelete }: { plan: SipPlan; units?: n
   );
 }
 
-function HoldingsSummary() {
-  const { holdings, totals } = useSipHoldingsLive();
-  const [view, setView] = useState<'value' | 'profit'>('value');
-
-  if (!holdings.length) return null;
-
-  const returnPct = totals.invested > 0 ? (totals.pnl / totals.invested) * 100 : 0;
-
-  return (
-    <div className="rounded-2xl bg-card/40 p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground/50 font-semibold">SIP Holdings</p>
-      </div>
-
-      {/* Aggregate */}
-      <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-xl bg-muted/20 p-2.5 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/40 uppercase">Invested</p>
-          <p className="font-mono text-sm font-bold text-foreground">{formatCompact(totals.invested)}</p>
-        </div>
-        <div className="rounded-xl bg-muted/20 p-2.5 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/40 uppercase">Current</p>
-          <p className="font-mono text-sm font-bold text-foreground">{formatCompact(totals.currentValue)}</p>
-        </div>
-        <div className="rounded-xl bg-muted/20 p-2.5 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/40 uppercase">P&L</p>
-          <p className={`font-mono text-sm font-bold ${totals.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-            {totals.pnl >= 0 ? '+' : ''}{formatCompact(totals.pnl)}
-          </p>
-          <p className={`text-[9px] font-mono ${returnPct >= 0 ? 'text-gain/70' : 'text-loss/70'}`}>
-            {returnPct >= 0 ? '+' : ''}{returnPct.toFixed(2)}%
-          </p>
-        </div>
-      </div>
-
-      {/* Toggle */}
-      <div className="flex gap-1 bg-background/40 rounded-lg p-0.5">
-        <button
-          onClick={() => setView('value')}
-          className={`flex-1 py-1.5 rounded-md text-[10px] font-semibold transition-all ${
-            view === 'value' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground/60'
-          }`}
-        >
-          Units & Value
-        </button>
-        <button
-          onClick={() => setView('profit')}
-          className={`flex-1 py-1.5 rounded-md text-[10px] font-semibold transition-all ${
-            view === 'profit' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground/60'
-          }`}
-        >
-          Profit / Loss
-        </button>
-      </div>
-
-      <div className="space-y-1.5">
-        {holdings.map(h => (
-          <div key={h.id} className="flex items-center justify-between gap-2 py-1.5 border-b border-border/10 last:border-0">
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-foreground">{displayStockSymbol(h.symbol)}</p>
-              <p className="text-[9px] text-muted-foreground/50 font-mono">
-                {h.total_qty.toFixed(4)} units · Avg ₹{h.avg_price.toFixed(2)}
-              </p>
-            </div>
-            <div className="text-right">
-              {view === 'value' ? (
-                <>
-                  <p className="text-xs font-mono font-bold text-foreground">{formatCompact(h.currentValue)}</p>
-                  <p className="text-[9px] text-muted-foreground/50 font-mono">Inv {formatCompact(h.total_invested)}</p>
-                </>
-              ) : (
-                <>
-                  <p className={`text-xs font-mono font-bold ${h.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                    {h.pnl >= 0 ? '+' : ''}{formatCompact(h.pnl)}
-                  </p>
-                  <p className={`text-[9px] font-mono ${h.pnlPct >= 0 ? 'text-gain/70' : 'text-loss/70'}`}>
-                    {h.pnlPct >= 0 ? '+' : ''}{h.pnlPct.toFixed(2)}%
-                  </p>
-                </>
-              )}
-            </div>
-            <SipSellInline holdingId={h.id} quantity={h.total_qty} price={h.currentPrice} />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function SipSellInline({ holdingId, quantity, price }: { holdingId: string; quantity: number; price: number }) {
-  const sellSipUnits = useSellSipUnits();
-  const [confirming, setConfirming] = useState(false);
-
-  if (!(quantity > 0)) return null;
-
-  if (confirming) {
-    return (
-      <div className="flex items-center gap-1">
-        <button
-          onClick={() => { sellSipUnits.mutate({ holdingId, quantity, price }); setConfirming(false); }}
-          disabled={sellSipUnits.isPending}
-          className="px-2 py-1 rounded-lg bg-loss/15 text-[9px] font-bold text-loss active:scale-90 transition-all"
-        >
-          {sellSipUnits.isPending ? 'Selling…' : 'Confirm'}
-        </button>
-        <button
-          onClick={() => setConfirming(false)}
-          className="px-2 py-1 rounded-lg bg-muted/30 text-[9px] font-bold text-muted-foreground active:scale-90 transition-all"
-        >
-          Cancel
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <button
-      onClick={() => setConfirming(true)}
-      className="px-2.5 py-1.5 rounded-lg bg-loss/10 active:bg-loss/20 active:scale-90 transition-all text-[10px] font-bold text-loss/80"
-    >
-      Sell All
-    </button>
-  );
-}
 
 function RecentTransactions() {
   const { data: txns } = useSipTransactions();
@@ -265,14 +134,8 @@ export default function SipPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [showCalc, setShowCalc] = useState(false);
   const { data: plans, isLoading } = useSipPlans();
-  const { holdings: sipHoldings = [] } = useSipHoldingsLive();
   const toggleStatus = useToggleSipStatus();
   const deleteSip = useDeleteSip();
-
-  const unitsBySymbol = sipHoldings.reduce<Record<string, number>>((acc, h) => {
-    acc[`${h.asset_type}:${h.symbol}`] = (acc[`${h.asset_type}:${h.symbol}`] || 0) + h.total_qty;
-    return acc;
-  }, {});
 
   const activePlans = plans?.filter(p => p.status === 'active') || [];
   const pausedPlans = plans?.filter(p => p.status !== 'active') || [];
@@ -320,7 +183,6 @@ export default function SipPage() {
               <SipCard
                 key={p.id}
                 plan={p}
-                units={unitsBySymbol[`${p.asset_type}:${p.symbol}`]}
                 onToggle={() => toggleStatus.mutate({ id: p.id, status: 'paused' })}
                 onDelete={() => deleteSip.mutate(p.id)}
               />
@@ -338,7 +200,6 @@ export default function SipPage() {
               <SipCard
                 key={p.id}
                 plan={p}
-                units={unitsBySymbol[`${p.asset_type}:${p.symbol}`]}
                 onToggle={() => toggleStatus.mutate({ id: p.id, status: 'active' })}
                 onDelete={() => deleteSip.mutate(p.id)}
               />
@@ -364,8 +225,6 @@ export default function SipPage() {
           </div>
         )}
 
-        {/* Holdings */}
-        <HoldingsSummary />
 
         {/* Transactions */}
         <RecentTransactions />
