@@ -45,6 +45,7 @@ export function RewardStreakCards({
   canClaimDaily,
   claimedDay,
   compact = false,
+  layout = 'scroll',
   onClaim,
   claiming = false,
 }: {
@@ -52,17 +53,24 @@ export function RewardStreakCards({
   canClaimDaily: boolean;
   claimedDay?: number | null;
   compact?: boolean;
+  layout?: 'scroll' | 'popup';
   onClaim?: () => void;
   claiming?: boolean;
 }) {
   return (
-    <div className={cn('grid grid-cols-7 gap-2', compact && 'gap-1.5')}>
+    <div className={cn(
+      layout === 'popup'
+        ? 'grid grid-cols-4 gap-2.5'
+        : 'flex gap-2 overflow-x-auto pb-1 scrollbar-none snap-x snap-mandatory',
+      compact && layout !== 'popup' && 'gap-2'
+    )}>
       {DAILY_REWARD_AMOUNTS.map((reward, i) => {
         const isToday = i === currentDayIndex;
         const isCurrent = isToday && canClaimDaily;
         const isClaimed = i < currentDayIndex || claimedDay === i || (isToday && !canClaimDaily);
         const isLocked = i > currentDayIndex;
         const isBonus = i === 6;
+        const Icon = isBonus ? Trophy : isLocked ? Gift : isClaimed && !isCurrent ? Check : i % 2 === 0 ? Zap : Gem;
 
         return (
           <button
@@ -71,11 +79,15 @@ export function RewardStreakCards({
             disabled={!isCurrent || claiming}
             onClick={isCurrent ? onClaim : undefined}
             className={cn(
-              'reward-card relative isolate flex min-w-0 flex-col items-center justify-between overflow-hidden rounded-[18px] border transition-all duration-300 active:scale-95',
-              compact ? 'min-h-[74px] px-1.5 py-2' : 'min-h-[112px] px-2 py-3',
+              'reward-card relative isolate flex flex-col items-center justify-between overflow-hidden rounded-[20px] border transition-all duration-300 active:scale-95 snap-start',
+              layout === 'popup'
+                ? cn('min-h-[108px] px-2.5 py-3', isBonus && 'col-span-2 min-h-[112px]')
+                : compact
+                  ? 'min-h-[92px] min-w-[78px] px-2.5 py-3'
+                  : 'min-h-[112px] min-w-[92px] px-2.5 py-3',
               isCurrent && 'reward-card-today',
               isClaimed && !isCurrent && 'reward-card-claimed',
-              isLocked && 'opacity-55',
+              isLocked && 'reward-card-locked',
               isBonus && 'reward-card-bonus'
             )}
           >
@@ -86,10 +98,10 @@ export function RewardStreakCards({
               </span>
             )}
 
-            <span className={cn('font-black text-muted-foreground', compact ? 'text-[8px]' : 'text-[10px]')}>Day {i + 1}</span>
+            <span className={cn('font-black uppercase tracking-wide text-muted-foreground', compact ? 'text-[8px]' : 'text-[10px]')}>Day {i + 1}</span>
 
             <span
-              className={cn('grid rounded-full place-items-center', compact ? 'h-7 w-7' : 'h-11 w-11')}
+              className={cn('grid rounded-full place-items-center transition-transform duration-300', isCurrent && 'scale-110', compact ? 'h-8 w-8' : 'h-11 w-11')}
               style={{
                 background: isLocked
                   ? 'hsl(var(--muted) / 0.58)'
@@ -98,21 +110,19 @@ export function RewardStreakCards({
                     : 'linear-gradient(135deg, hsl(var(--gain) / 0.24), hsl(var(--primary) / 0.18))',
               }}
             >
-              {isClaimed && !isCurrent ? (
-                <Check className={cn('text-gain', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
-              ) : isBonus ? (
-                <Trophy className={cn('text-warning', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
-              ) : isLocked ? (
-                <Gift className={cn('text-primary/70', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
-              ) : (
-                <Gem className={cn('text-primary', compact ? 'h-3.5 w-3.5' : 'h-5 w-5')} />
-              )}
+              <Icon className={cn(isClaimed && !isCurrent ? 'text-gain' : isBonus ? 'text-warning' : isLocked ? 'text-primary/60' : 'text-primary', compact ? 'h-4 w-4' : 'h-5 w-5')} />
             </span>
 
             <span className={cn('flex items-center gap-0.5 font-black text-foreground', compact ? 'text-[11px]' : 'text-sm')}>
               <Zap className={cn('text-primary', compact ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5')} />
               {reward}
             </span>
+
+            {layout === 'popup' && (
+              <span className={cn('rounded-full px-2 py-0.5 text-[8px] font-black uppercase', isCurrent ? 'text-primary' : isClaimed ? 'text-gain' : 'text-muted-foreground')} style={{ background: 'hsl(var(--background) / 0.34)' }}>
+                {isCurrent ? 'Today' : isClaimed ? 'Claimed' : 'Locked'}
+              </span>
+            )}
 
             {isCurrent && claiming && <Loader2 className="absolute -right-1 -top-1 h-4 w-4 animate-spin text-primary" />}
           </button>
@@ -217,19 +227,22 @@ export function DailyRewardPopup() {
               <Gift className="h-8 w-8 text-primary-foreground" />
             </div>
             <h2 className="text-3xl font-black tracking-normal text-foreground">Daily Rewards</h2>
-            <p className="mt-1 text-sm font-semibold text-muted-foreground">Come back daily to earn more credits</p>
+            <p className="mt-1 text-sm font-semibold text-muted-foreground">Build your streak. Unlock bigger credit drops.</p>
 
-            <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-black text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--primary) / 0.24)' }}>
-              <Flame className="h-4 w-4 text-warning" />
-              {displayStreak} Day Streak
-              <CalendarCheck className="h-4 w-4 text-gain" />
+            <div className="mx-auto mt-4 flex flex-wrap items-center justify-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-black text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--warning) / 0.28)' }}>
+                <Flame className="h-4 w-4 text-warning" />
+                {displayStreak} Day Streak
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-black text-foreground" style={{ background: 'hsl(var(--card) / 0.62)', borderColor: 'hsl(var(--primary) / 0.24)' }}>
+                <Gift className="h-4 w-4 text-primary" />
+                Next +{DAILY_REWARD_AMOUNTS[currentDayIndex]}
+              </span>
             </div>
           </div>
 
-          <div className="relative z-10 mt-5 overflow-x-auto pb-1 scrollbar-none">
-            <div className="min-w-[390px]">
-              <RewardStreakCards currentDayIndex={currentDayIndex} canClaimDaily={canClaimDaily} claimedDay={claimedDay} onClaim={handleClaim} claiming={claiming} />
-            </div>
+          <div className="relative z-10 mt-6">
+            <RewardStreakCards currentDayIndex={currentDayIndex} canClaimDaily={canClaimDaily} claimedDay={claimedDay} layout="popup" onClaim={handleClaim} claiming={claiming} />
           </div>
 
           <div className="relative z-10 mt-5 h-2 overflow-hidden rounded-full" style={{ background: 'hsl(var(--background) / 0.42)', boxShadow: 'inset 0 2px 5px hsl(var(--foreground) / 0.08)' }}>
@@ -245,8 +258,8 @@ export function DailyRewardPopup() {
             disabled={!canClaimDaily || claiming || claimedDay === currentDayIndex}
             className="reward-claim-button relative z-10 mt-5 flex min-h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-[18px] px-5 text-base font-black text-primary-foreground transition-all active:scale-[0.98] disabled:opacity-75"
           >
-            {claiming ? <Loader2 className="h-5 w-5 animate-spin" /> : canClaimDaily && claimedDay !== currentDayIndex ? <Zap className="h-5 w-5" /> : <Check className="h-5 w-5" />}
-            {claiming ? 'Claiming…' : canClaimDaily && claimedDay !== currentDayIndex ? 'Claim Reward' : 'Come back tomorrow'}
+            {claiming ? <Loader2 className="h-5 w-5 animate-spin" /> : canClaimDaily && claimedDay !== currentDayIndex ? <Zap className="h-5 w-5" /> : <Timer className="h-5 w-5" />}
+            {claiming ? 'Claiming…' : canClaimDaily && claimedDay !== currentDayIndex ? 'Claim Reward' : 'Next reward tomorrow'}
           </button>
         </section>
       </div>

@@ -389,18 +389,20 @@
 }
 .reward-popup { animation: reward-popup-in 360ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .reward-card {
-  background: hsl(var(--card) / 0.64);
+  background: linear-gradient(160deg, hsl(var(--card) / 0.76), hsl(var(--background) / 0.34));
   border-color: hsl(var(--border) / 0.52);
+  box-shadow: inset 0 1px 0 hsl(var(--background) / 0.32), 0 10px 24px hsl(var(--foreground) / 0.08);
 }
 .reward-card-today {
   background: linear-gradient(155deg, hsl(var(--gain) / 0.24), hsl(var(--primary) / 0.16), hsl(190 84% 62% / 0.16));
   border-color: hsl(var(--gain) / 0.48);
   animation: reward-glow-pulse 2.4s ease-in-out infinite;
 }
-.credits-page .reward-card-today { animation: none; }
+.credits-page .reward-card-today { animation: reward-glow-pulse 2.8s ease-in-out infinite; }
 .credits-page .reward-claim-button { animation: none; box-shadow: none; }
-.reward-card-claimed { filter: saturate(0.78); background: hsl(var(--gain) / 0.08); }
-.reward-card-bonus { border-color: hsl(var(--warning) / 0.40); }
+.reward-card-claimed { filter: saturate(0.92); background: linear-gradient(160deg, hsl(var(--gain) / 0.18), hsl(var(--card) / 0.56)); border-color: hsl(var(--gain) / 0.34); }
+.reward-card-locked { opacity: 0.58; filter: saturate(0.52); backdrop-filter: blur(3px); }
+.reward-card-bonus { border-color: hsl(var(--warning) / 0.44); background: linear-gradient(155deg, hsl(var(--warning) / 0.22), hsl(var(--gain) / 0.12), hsl(var(--card) / 0.64)); }
 .animate-reward-shimmer { animation: reward-shimmer 2.2s ease-in-out infinite; }
 .reward-claim-button {
   background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--gain)), hsl(190 84% 62%));
