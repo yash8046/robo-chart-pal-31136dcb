@@ -139,12 +139,12 @@ export function useCreateSip() {
           },
         });
         if (emailData?.skipped) {
-          toast.message('SIP created — email skipped', {
-            description: 'Email service is still being set up. Your SIP is active.',
+          toast.success('SIP created successfully', {
+            description: 'Email confirmation skipped — your SIP is active.',
           });
         } else {
-          toast.success('Confirmation email sent', {
-            description: 'Check your inbox for SIP details.',
+          toast.success('SIP created successfully', {
+            description: 'Confirmation email sent to your inbox.',
           });
         }
       } catch (e) {
