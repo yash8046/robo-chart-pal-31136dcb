@@ -62,6 +62,8 @@ export default function InfoButton({ term, size = 12, className = '', showLearni
     if (viewedCount >= 5) unlockAchievement('learn_5').catch(() => {});
     if (viewedCount >= 10) unlockAchievement('learn_10').catch(() => {});
     if (viewedCount >= Object.keys(TRADING_TERMS).length) unlockAchievement('learn_all').catch(() => {});
+    const maxRepeat = Object.keys(TRADING_TERMS).reduce((m, k) => Math.max(m, progress[k]?.taps || 0), 0);
+    if (maxRepeat >= 3) unlockAchievement('concept_repeat').catch(() => {});
     if (fundamentalKeys.includes(normalized) && fundamentalsViewed >= 5) unlockAchievement('fundamentals_info_5').catch(() => {});
     if (fundamentalKeys.includes(normalized) && fundamentalsViewed >= fundamentalKeys.length) unlockAchievement('fundamentals_info_all').catch(() => {});
     setShowHint(false);
