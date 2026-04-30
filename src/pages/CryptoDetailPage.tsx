@@ -12,7 +12,6 @@ import { formatINR } from '@/lib/exchangeRate';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import CryptoAISignals from '@/components/CryptoAISignals';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
-import PortfolioPerformanceSection from '@/components/PortfolioPerformanceSection';
 import SipCreateModal from '@/components/SipCreateModal';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -226,7 +225,7 @@ export default function CryptoDetailPage() {
   const { pair: routePair } = useParams<{ pair: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const { setSelectedPair, usdToInr, loadExchangeRate, positions } = useCryptoStore();
+  const { setSelectedPair, usdToInr, loadExchangeRate } = useCryptoStore();
   const [stats, setStats] = useState<Stats | null>(null);
   const [interval, setInterval] = useState('1m');
   const [sipOpen, setSipOpen] = useState(false);
@@ -237,10 +236,6 @@ export default function CryptoDetailPage() {
 
   const pair = routePair || 'BTCUSDT';
   const pairInfo = CRYPTO_PAIRS.find(p => p.symbol === pair);
-  const currentPosition = positions.find((p) => p.pair === pair);
-  const cryptoPerformanceInvested = currentPosition ? currentPosition.entryPrice * currentPosition.quantity : 0;
-  const cryptoPerformanceCurrent = currentPosition ? currentPosition.currentPrice * currentPosition.quantity : 0;
-
   useEffect(() => {
     setSelectedPair(pair);
     loadExchangeRate();
@@ -380,16 +375,22 @@ export default function CryptoDetailPage() {
         </div>
 
         <div className="px-4 pb-5">
-          <PortfolioPerformanceSection
-            title="Crypto Performance"
-            subtitle={`${pairInfo?.label || pair} active holding analytics`}
-            currentValue={cryptoPerformanceCurrent}
-            investedAmount={cryptoPerformanceInvested}
-            empty={cryptoPerformanceInvested <= 0}
-            emptyText="No active crypto holding yet. Start a simulated trade to track live performance."
-            mode="crypto"
-            seed={pair}
-          />
+          <button
+            type="button"
+            onClick={() => navigate('/portfolio/crypto/performance')}
+            className="flex min-h-14 w-full items-center justify-between rounded-2xl border border-border/50 bg-card/50 px-4 text-left active:scale-[0.98] transition-transform"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary/10">
+                <BarChart3 className="h-5 w-5 text-primary" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-black text-foreground">Crypto Performance</span>
+                <span className="block truncate text-[10px] font-semibold text-muted-foreground/60">Open crypto analytics, graph and insights</span>
+              </span>
+            </span>
+            <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+          </button>
         </div>
 
         {/* AI Insight */}

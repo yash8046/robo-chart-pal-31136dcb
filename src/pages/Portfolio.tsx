@@ -239,22 +239,31 @@ export default function Portfolio() {
         </div>
 
         <div className="px-4 pb-5">
-          <button
-            type="button"
-            onClick={() => navigate('/portfolio/performance')}
-            className="flex min-h-14 w-full items-center justify-between rounded-2xl border border-border/50 bg-card/50 px-4 text-left active:scale-[0.98] transition-transform"
-          >
-            <span className="flex min-w-0 items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary/10">
-                <BarChart3 className="h-5 w-5 text-primary" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-black text-foreground">Portfolio Performance</span>
-                <span className="block truncate text-[10px] font-semibold text-muted-foreground/60">Open analytics, graph and insights</span>
-              </span>
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
-          </button>
+          <div className="space-y-2">
+            {[
+              { title: 'Portfolio Performance', subtitle: 'All holdings, graph and insights', path: '/portfolio/performance', icon: BarChart3 },
+              { title: 'Stock Performance', subtitle: 'Stock holdings and stock SIP analytics', path: '/portfolio/stocks/performance', icon: TrendingUp },
+              { title: 'Crypto Performance', subtitle: 'Crypto holdings and crypto SIP analytics', path: '/portfolio/crypto/performance', icon: Bitcoin },
+            ].map((item) => (
+              <button
+                key={item.path}
+                type="button"
+                onClick={() => navigate(item.path)}
+                className="flex min-h-14 w-full items-center justify-between rounded-2xl border border-border/50 bg-card/50 px-4 text-left active:scale-[0.98] transition-transform"
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary/10">
+                    <item.icon className="h-5 w-5 text-primary" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-black text-foreground">{item.title}</span>
+                    <span className="block truncate text-[10px] font-semibold text-muted-foreground/60">{item.subtitle}</span>
+                  </span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* ─── Tab Toggle ─── */}

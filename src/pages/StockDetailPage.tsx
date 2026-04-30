@@ -17,7 +17,6 @@ import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import AISignals from '@/components/AISignals';
-import PortfolioPerformanceSection from '@/components/PortfolioPerformanceSection';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { addRecentlyViewedStock, updateRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 import { displayStockSymbol } from '@/lib/displaySymbols';
@@ -399,8 +398,6 @@ export default function StockDetailPage() {
   const { data: sipPlans } = useSipPlans();
   const currentHolding = sipHoldings.find(h => h.symbol === symbol || h.symbol === data?.symbol || h.symbol === data?.yahooSymbol);
   const currentPosition = positions.find(p => p.symbol === symbol || p.symbol === data?.symbol || p.symbol === data?.yahooSymbol);
-  const stockPerformanceInvested = (currentPosition ? currentPosition.entryPrice * currentPosition.quantity : 0) + (currentHolding?.total_invested ?? 0);
-  const stockPerformanceCurrent = (currentPosition ? currentPosition.currentPrice * currentPosition.quantity : 0) + (currentHolding?.currentValue ?? 0);
   const activeSipCount = sipPlans?.filter(p => p.symbol === symbol && p.status === 'active').length ?? 0;
   const fundamentalsRef = useRef<HTMLDivElement>(null);
 
@@ -903,16 +900,22 @@ export default function StockDetailPage() {
         </div>
 
         <div className="px-4 pb-5">
-          <PortfolioPerformanceSection
-            title="Stock Performance"
-            subtitle={`${displayStockSymbol(data.symbol)} active holding analytics`}
-            currentValue={stockPerformanceCurrent}
-            investedAmount={stockPerformanceInvested}
-            empty={stockPerformanceInvested <= 0}
-            emptyText="No active stock holding yet. Start a simulated trade or SIP to track performance."
-            mode="stock"
-            seed={data.symbol}
-          />
+          <button
+            type="button"
+            onClick={() => navigate('/portfolio/stocks/performance')}
+            className="flex min-h-14 w-full items-center justify-between rounded-2xl border border-border/50 bg-card/50 px-4 text-left active:scale-[0.98] transition-transform"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary/10">
+                <BarChart3 className="h-5 w-5 text-primary" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-black text-foreground">Stock Performance</span>
+                <span className="block truncate text-[10px] font-semibold text-muted-foreground/60">Open stock analytics, graph and insights</span>
+              </span>
+            </span>
+            <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+          </button>
         </div>
 
         {niftyConstituents.length > 0 && (
