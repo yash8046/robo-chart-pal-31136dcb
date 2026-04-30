@@ -9,6 +9,7 @@ import { TRADING_TERMS } from './tradingEducation';
 export function buildLearningStats() {
   const progress = getLearningProgress();
   const allKeys = Object.keys(TRADING_TERMS);
+  const fundamentalKeys = ['marketcap', 'peratio', 'eps', 'revenue', 'dividendyield', 'beta'];
   const viewed = allKeys.filter(k => (progress[k]?.taps || 0) >= 1);
   const maxRepeat = allKeys.reduce((m, k) => Math.max(m, progress[k]?.taps || 0), 0);
   return {
@@ -16,6 +17,8 @@ export function buildLearningStats() {
     learningTermsTotal: allKeys.length,
     learningMaxRepeat: maxRepeat,
     learningTermsMastered: allKeys.filter(k => (progress[k]?.taps || 0) >= 5).length,
+    fundamentalsInfoViews: fundamentalKeys.filter(k => (progress[k]?.taps || 0) >= 1).length,
+    fundamentalsInfoTotal: fundamentalKeys.length,
     rsiTaps: progress.rsi?.taps || 0,
     adxTaps: progress.adx?.taps || 0,
   };
