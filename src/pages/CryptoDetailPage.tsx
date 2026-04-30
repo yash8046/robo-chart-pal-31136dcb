@@ -287,6 +287,23 @@ export default function CryptoDetailPage() {
     return () => { mounted = false; window.clearInterval(id); };
   }, [pair, pairInfo, usdToInr]);
 
+  // 52-week high/low from weekly candles
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const weekly = await fetchKlines(pair, '1w', 52);
+        if (!mounted || !weekly.length) return;
+        const high = Math.max(...weekly.map((c) => c.high)) * usdToInr;
+        const low = Math.min(...weekly.map((c) => c.low)) * usdToInr;
+        setRange52w({ high, low });
+      } catch (e) {
+        console.warn('52w range fetch error:', e);
+      }
+    })();
+    return () => { mounted = false; };
+  }, [pair, usdToInr]);
+
   useEffect(() => {
     if (!stats || (location.state as { focus?: string } | null)?.focus !== 'fundamentals') return;
     window.requestAnimationFrame(() => {
