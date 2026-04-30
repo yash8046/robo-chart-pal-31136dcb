@@ -902,20 +902,16 @@ export default function StockDetailPage() {
         )}
 
         {/* Company Fundamentals */}
-        <div ref={fundamentalsRef} className="px-4 pb-5 scroll-mt-20">
-          <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Fundamentals</p>
-          {fundItems.length > 0 ? (
+        {fundItems.length > 0 && (
+          <div ref={fundamentalsRef} className="px-4 pb-5 scroll-mt-20">
+            <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Fundamentals</p>
             <div className="grid grid-cols-2 gap-2.5">
               {fundItems.map((item) => (
                 <FundCard key={item.label} icon={item.icon} label={item.label} value={item.value} infoTerm={item.infoTerm} />
               ))}
             </div>
-          ) : (
-            <div className="rounded-2xl bg-card/40 p-6 text-center">
-              <p className="text-xs text-muted-foreground/50">Data temporarily unavailable</p>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {niftyConstituents.length > 0 && (
           <div className="px-4 pb-5">
