@@ -60,16 +60,10 @@ function SipCard({ plan, units, onToggle, onDelete }: { plan: SipPlan; units?: n
         </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         <div>
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Budget/mo</p>
           <p className="font-mono text-xs font-bold text-foreground">{formatCompact(plan.monthly_budget)}</p>
-        </div>
-        <div>
-          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Units</p>
-          <p className="font-mono text-xs font-bold text-foreground">
-            {units && units > 0 ? units.toLocaleString('en-IN', { maximumFractionDigits: 4 }) : '—'}
-          </p>
         </div>
         <div>
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Status</p>
