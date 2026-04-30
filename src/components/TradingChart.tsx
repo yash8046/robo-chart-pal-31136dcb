@@ -88,6 +88,23 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   const { togglePin, isPinned } = usePinnedTools();
   const { trackFeatureUse } = useGamificationContext();
 
+  // Wrapped magnet toggle: track only when turning ON
+  const toggleMagnet = useCallback(() => {
+    setMagnetMode(prev => {
+      const next = !prev;
+      if (next) trackFeatureUse('magnet_uses').catch(() => {});
+      return next;
+    });
+  }, [trackFeatureUse]);
+
+  // Wrapped timeframe setter: track every change to a different value
+  const handleSelectTimeframe = useCallback((tf: string) => {
+    setSelectedTimeframe(prev => {
+      if (prev !== tf) trackFeatureUse('timeframe_changes').catch(() => {});
+      return tf;
+    });
+  }, [trackFeatureUse]);
+
   // Build a flat lookup of all tools for pinned rendering
   const allToolsMap = useCallback(() => {
     const map = new Map<string, { icon: any; label: string }>();
