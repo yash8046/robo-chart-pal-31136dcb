@@ -1,12 +1,13 @@
-import { useState, useEffect, useRef } from 'react';
-import { X, Minus, Plus, Calendar, Lock } from 'lucide-react';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { X, Minus, Plus, Calendar, Lock, Search, ArrowUpRight } from 'lucide-react';
 import { useCreateSip, useSipPlans } from '@/hooks/useSipData';
 import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { showAdBeforeAction } from '@/lib/adService';
-
-type SipMarket = 'IN' | 'US';
+import { STOCK_CANDIDATES } from '@/lib/recentlyViewedStocks';
+import StockLogo from '@/components/StockLogo';
 
 interface Props {
   open: boolean;
