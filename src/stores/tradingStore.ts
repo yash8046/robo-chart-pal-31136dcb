@@ -84,6 +84,8 @@ export interface WatchlistItem {
   yahooSymbol: string;
 }
 
+export type OrderStatus = 'pending' | 'open' | 'filled' | 'partially_filled' | 'cancelled' | 'rejected' | 'executed';
+
 export interface LimitOrder {
   id: string;
   symbol: string;
@@ -94,9 +96,18 @@ export interface LimitOrder {
   quantity: number;
   lockedAmount: number;
   executedPrice?: number;
-  status: 'pending' | 'executed' | 'cancelled';
+  avgFillPrice?: number;
+  filledQuantity: number;
+  remainingQuantity: number;
+  status: OrderStatus;
+  timeInForce: 'DAY' | 'IOC';
+  allowMarketFallback: boolean;
+  expiresAt?: number;
+  timeoutAt?: number;
+  lastStatusReason?: string;
   createdAt: number;
 }
+
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianYahooSymbol = (yahooSymbol?: string) =>
@@ -325,7 +336,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         .order('created_at', { ascending: false });
       if (orderData) {
         set({
-          limitOrders: (orderData as any[]).map((o: any) => ({
+          limitOrders: (orderData as any[]).map((o: any): LimitOrder => ({
             id: o.id,
             symbol: o.symbol,
             yahooSymbol: o.yahoo_symbol || undefined,
@@ -335,7 +346,15 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             quantity: Number(o.quantity),
             lockedAmount: Number(o.locked_amount),
             executedPrice: o.executed_price == null ? undefined : Number(o.executed_price),
-            status: o.status,
+            avgFillPrice: o.avg_fill_price == null ? undefined : Number(o.avg_fill_price),
+            filledQuantity: Number(o.filled_quantity ?? 0),
+            remainingQuantity: Number(o.remaining_quantity ?? o.quantity),
+            status: (o.status === 'executed' ? 'filled' : o.status) as OrderStatus,
+            timeInForce: (o.time_in_force === 'IOC' ? 'IOC' : 'DAY'),
+            allowMarketFallback: !!o.allow_market_fallback,
+            expiresAt: o.expires_at ? new Date(o.expires_at).getTime() : undefined,
+            timeoutAt: o.timeout_at ? new Date(o.timeout_at).getTime() : undefined,
+            lastStatusReason: o.last_status_reason || undefined,
             createdAt: new Date(o.created_at).getTime(),
           })),
         });

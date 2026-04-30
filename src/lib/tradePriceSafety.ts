@@ -33,15 +33,63 @@ export function isIndianYahooSymbol(yahooSymbol?: string) {
   return !!yahooSymbol && (yahooSymbol.endsWith('.NS') || yahooSymbol.endsWith('.BO') || INDIAN_INDICES.has(yahooSymbol));
 }
 
-export function isStockMarketOpen(yahooSymbol?: string, region?: 'IN' | 'US') {
+function isStockMarketOpenAt(timestamp: number, yahooSymbol?: string, region?: 'IN' | 'US') {
   const isIN = region === 'IN' || isIndianYahooSymbol(yahooSymbol);
   const zone = isIN ? 'Asia/Kolkata' : 'America/New_York';
-  const p = zonedParts(zone);
+  const p = zonedParts(zone, timestamp);
   if (p.weekday === 'Sat' || p.weekday === 'Sun') return false;
   const minutes = p.hour * 60 + p.minute;
   return isIN
     ? minutes >= 9 * 60 + 15 && minutes <= 15 * 60 + 30
     : minutes >= 9 * 60 + 30 && minutes <= 16 * 60;
+}
+
+export function isStockMarketOpen(yahooSymbol?: string, region?: 'IN' | 'US') {
+  return isStockMarketOpenAt(Date.now(), yahooSymbol, region);
+}
+
+/**
+ * Returns the next market-open and next market-close timestamps (UTC ms) for the
+ * given symbol/region. If the market is currently open, `nextOpen <= now` and
+ * `nextClose > now`. Used by the order engine to set DAY-order expiry and the
+ * post-open timeout window for fallback execution.
+ *
+ * 1-minute step is plenty given the watcher polls every 30s and we look up to
+ * 5 days ahead to cover weekends.
+ */
+export function getMarketSession(yahooSymbol?: string, region?: 'IN' | 'US'): {
+  isOpen: boolean;
+  nextOpen: number;
+  nextClose: number;
+} {
+  const STEP_MS = 60_000;
+  const MAX_STEPS = 5 * 24 * 60; // 5 days
+  const now = Date.now();
+  const isOpen = isStockMarketOpenAt(now, yahooSymbol, region);
+
+  let nextOpen = now;
+  let nextClose = now + 60_000;
+
+  if (isOpen) {
+    let t = now;
+    for (let i = 0; i < MAX_STEPS; i++) {
+      t += STEP_MS;
+      if (!isStockMarketOpenAt(t, yahooSymbol, region)) { nextClose = t; break; }
+    }
+  } else {
+    let t = now;
+    for (let i = 0; i < MAX_STEPS; i++) {
+      t += STEP_MS;
+      if (isStockMarketOpenAt(t, yahooSymbol, region)) { nextOpen = t; break; }
+    }
+    let c = nextOpen;
+    for (let i = 0; i < MAX_STEPS; i++) {
+      c += STEP_MS;
+      if (!isStockMarketOpenAt(c, yahooSymbol, region)) { nextClose = c; break; }
+    }
+  }
+
+  return { isOpen, nextOpen, nextClose };
 }
 
 export function assertFreshStockQuote(resp: YahooResponse, yahooSymbol?: string, region?: 'IN' | 'US'): FreshPrice {
