@@ -96,6 +96,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
   const [quantity, setQuantity] = useState('1');
   const [orderType, setOrderType] = useState<'market' | 'limit'>('market');
   const [limitPrice, setLimitPrice] = useState('');
+  const [timeInForce, setTimeInForce] = useState<'DAY' | 'IOC'>('DAY');
+  const [allowMarketFallback, setAllowMarketFallback] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
 
@@ -122,6 +124,10 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
   useEffect(() => {
     if (open) {
       setQuantity('1');
+      setOrderType('market');
+      setLimitPrice('');
+      setTimeInForce('DAY');
+      setAllowMarketFallback(false);
       setProcessing(false);
       setSuccess(false);
       loadFromDB();
@@ -135,7 +141,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
     setProcessing(true);
     try {
       if (isBuy && orderType === 'limit') {
-        const placed = await placeLimitBuyOrder(symbol, undefined, stockName || symbol, limitPriceValue, qty);
+        const placed = await placeLimitBuyOrder(symbol, undefined, stockName || symbol, limitPriceValue, qty, { timeInForce, allowMarketFallback });
         if (!placed) {
           toast.error('Limit order was not placed. Please check balance or price.');
           setProcessing(false);
@@ -247,17 +253,59 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
           )}
 
           {isBuy && orderType === 'limit' && (
-            <div className="space-y-2">
-              <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Limit Price</label>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={limitPrice}
-                onChange={e => setLimitPrice(e.target.value)}
-                placeholder="Buy only at or below"
-                className="w-full bg-muted/20 rounded-xl px-4 py-3 font-mono text-lg font-bold text-foreground border border-border/20 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
-              />
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Limit Price</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={limitPrice}
+                  onChange={e => setLimitPrice(e.target.value)}
+                  placeholder="Buy only at or below"
+                  className="w-full bg-muted/20 rounded-xl px-4 py-3 font-mono text-lg font-bold text-foreground border border-border/20 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+                />
+              </div>
+
+              {/* Time-in-Force */}
+              <div className="space-y-1.5">
+                <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Validity</label>
+                <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/10 p-1">
+                  {([
+                    { v: 'DAY', label: 'DAY', hint: 'Auto-cancel at close' },
+                    { v: 'IOC', label: 'IOC', hint: 'Fill now or cancel' },
+                  ] as const).map((t) => (
+                    <button
+                      key={t.v}
+                      type="button"
+                      onClick={() => setTimeInForce(t.v)}
+                      className={`rounded-lg py-2 text-center transition-all ${
+                        timeInForce === t.v ? 'bg-primary/15 text-primary' : 'text-muted-foreground/60 hover:bg-muted/20'
+                      }`}
+                    >
+                      <div className="text-[11px] font-bold">{t.label}</div>
+                      <div className="text-[9px] opacity-70">{t.hint}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Market fallback toggle */}
+              <button
+                type="button"
+                onClick={() => setAllowMarketFallback((v) => !v)}
+                className={`w-full flex items-center justify-between rounded-xl border px-3 py-2.5 transition-all ${
+                  allowMarketFallback ? 'border-warning/30 bg-warning/5' : 'border-border/20 bg-muted/10'
+                }`}
+              >
+                <div className="text-left">
+                  <p className="text-[11px] font-bold text-foreground">Allow market fallback</p>
+                  <p className="text-[9.5px] text-muted-foreground/55">If unfilled after 10 min, fill at market price</p>
+                </div>
+                <div className={`relative h-5 w-9 rounded-full transition-colors ${allowMarketFallback ? 'bg-warning/70' : 'bg-muted/40'}`}>
+                  <div className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${allowMarketFallback ? 'translate-x-4' : 'translate-x-0.5'}`} />
+                </div>
+              </button>
             </div>
           )}
 

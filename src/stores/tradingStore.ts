@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { assertFreshStockQuote, isStockMarketOpen, lastKnownStockPrice, logTradePrice } from '@/lib/tradePriceSafety';
+import { assertFreshStockQuote, isStockMarketOpen, lastKnownStockPrice, logTradePrice, getMarketSession } from '@/lib/tradePriceSafety';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
 const formatINR = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -146,8 +146,8 @@ interface TradingState {
   setSelectedTimeframe: (tf: string) => void;
   setMarketRegion: (region: 'IN' | 'US') => void;
   executeTrade: (symbol: string, side: 'buy' | 'sell', price: number, quantity: number) => Promise<boolean>;
-  placeLimitBuyOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number) => Promise<boolean>;
-  placeLimitSellOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number) => Promise<boolean>;
+  placeLimitBuyOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean }) => Promise<boolean>;
+  placeLimitSellOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean }) => Promise<boolean>;
   cancelLimitOrder: (orderId: string) => Promise<boolean>;
   checkLimitOrders: () => Promise<void>;
   closePosition: (positionId: string) => Promise<boolean>;
@@ -497,9 +497,15 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     }
   },
 
-  placeLimitBuyOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity) => {
+  placeLimitBuyOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity, options) => {
     const userId = await getUserId();
     if (!userId) return false;
+
+    const tif = options?.timeInForce || 'DAY';
+    const fallback = !!options?.allowMarketFallback;
+    const session = getMarketSession(yahooSymbol, get().marketRegion);
+    const timeoutAt = new Date((session.isOpen ? Date.now() : session.nextOpen) + 10 * 60_000).toISOString();
+    const expiresAt = tif === 'DAY' ? new Date(session.nextClose).toISOString() : null;
 
     const { data, error } = await (supabase as any).rpc('place_limit_buy_order', {
       _user_id: userId,
@@ -508,6 +514,10 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       _stock_name: stockName || symbol,
       _limit_price: limitPrice,
       _quantity: quantity,
+      _time_in_force: tif,
+      _allow_market_fallback: fallback,
+      _timeout_at: timeoutAt,
+      _expires_at: expiresAt,
     });
     if (error) throw error;
     if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
@@ -518,9 +528,15 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     return true;
   },
 
-  placeLimitSellOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity) => {
+  placeLimitSellOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity, options) => {
     const userId = await getUserId();
     if (!userId) return false;
+
+    const tif = options?.timeInForce || 'DAY';
+    const fallback = !!options?.allowMarketFallback;
+    const session = getMarketSession(yahooSymbol, get().marketRegion);
+    const timeoutAt = new Date((session.isOpen ? Date.now() : session.nextOpen) + 10 * 60_000).toISOString();
+    const expiresAt = tif === 'DAY' ? new Date(session.nextClose).toISOString() : null;
 
     const { data, error } = await (supabase as any).rpc('place_limit_sell_order', {
       _user_id: userId,
@@ -529,6 +545,10 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       _stock_name: stockName || symbol,
       _limit_price: limitPrice,
       _quantity: quantity,
+      _time_in_force: tif,
+      _allow_market_fallback: fallback,
+      _timeout_at: timeoutAt,
+      _expires_at: expiresAt,
     });
     if (error) throw error;
     if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
@@ -557,53 +577,88 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   checkLimitOrders: async () => {
     const userId = await getUserId();
     if (!userId) return;
-    const pending = get().limitOrders.filter((order) => order.status === 'pending');
+    const pending = get().limitOrders.filter((order) => order.status === 'pending' || order.status === 'open');
     if (pending.length === 0) return;
+
+    const now = Date.now();
+    const expireOrder = async (order: LimitOrder, reason: string, toastMsg?: string) => {
+      const { error } = await (supabase as any).rpc('expire_limit_order', {
+        _user_id: userId, _order_id: order.id, _reason: reason,
+      });
+      if (error) throw error;
+      if (toastMsg) {
+        try { toast.info(toastMsg, { description: `${displayStockSymbol(order.symbol)} · ${order.side === 'sell' ? 'SHORT' : 'LONG'} ${order.quantity}` }); } catch {}
+      }
+      return true;
+    };
 
     const results = await Promise.allSettled(pending.map(async (order) => {
       const fetchSymbol = order.yahooSymbol || order.symbol;
+      const marketOpen = isStockMarketOpen(order.yahooSymbol || fetchSymbol);
+
+      // Hard expiry (DAY past market close) — cancel regardless of market state.
+      if (order.expiresAt && now >= order.expiresAt) {
+        return expireOrder(order, 'expired_eod', 'Order cancelled — expired at market close');
+      }
+
+      // IOC: only valid during live market; otherwise cancel immediately.
+      if (order.timeInForce === 'IOC' && !marketOpen) {
+        return expireOrder(order, 'ioc_market_closed', 'IOC order cancelled — market not open');
+      }
+
+      // Market is closed and not yet expired → wait for next open.
+      if (!marketOpen) return false;
+
+      // Fetch live price.
       const data = await fetchYahooFinanceData(fetchSymbol, 'SD_1D', false, undefined, true, !!order.yahooSymbol);
-      // Only execute pending orders during live market hours.
       if (!isStockMarketOpen(order.yahooSymbol || data.symbol)) return false;
       const fresh = assertFreshStockQuote(data, order.yahooSymbol || data.symbol);
       const isUS = order.yahooSymbol ? !isIndianYahooSymbol(order.yahooSymbol) : false;
       const currentPriceInr = isUS ? fresh.price * latestUsdToInr : fresh.price;
       if (currentPriceInr <= 0) return false;
 
-      if (order.side === 'sell') {
-        // Sell when current price >= limit (sell at or above the asked price).
-        if (currentPriceInr < order.limitPrice) return false;
-        logTradePrice({ market: 'stock', symbol: order.symbol, side: 'sell', price: currentPriceInr, timestamp: fresh.timestamp, source: fresh.source });
-        const { data: result, error } = await (supabase as any).rpc('execute_limit_sell_order', {
-          _user_id: userId,
-          _order_id: order.id,
-          _current_price: currentPriceInr,
-        });
-        if (error) throw error;
-        const filled = result?.result === 'success';
-        if (filled) {
-          notifyLimitFill({
-            symbol: order.symbol, stockName: order.stockName, side: 'sell',
-            quantity: order.quantity, limitPrice: order.limitPrice,
-            fillPrice: currentPriceInr, orderId: order.id,
-          });
+      const limitTriggered = order.side === 'sell'
+        ? currentPriceInr >= order.limitPrice
+        : currentPriceInr <= order.limitPrice;
+
+      const timedOut = !!order.timeoutAt && now >= order.timeoutAt;
+      const isIOC = order.timeInForce === 'IOC';
+
+      // Decide if we should execute (limit hit, IOC immediate, or timeout w/ fallback).
+      const useFallback = !limitTriggered && (timedOut || isIOC) && order.allowMarketFallback;
+      const shouldExecute = limitTriggered || useFallback;
+
+      if (!shouldExecute) {
+        // IOC never waits — cancel right away if not triggered.
+        if (isIOC) {
+          return expireOrder(order, 'ioc_not_triggered', 'IOC order cancelled — limit not reached');
         }
-        return filled;
+        // DAY past timeout, no fallback → cancel with gap reason.
+        if (timedOut && !order.allowMarketFallback) {
+          const direction = order.side === 'buy' ? 'gap up' : 'gap down';
+          return expireOrder(order, 'timeout_no_fill', `Order cancelled — not executed due to ${direction}`);
+        }
+        return false;
       }
 
-      // Buy when current price <= limit.
-      if (currentPriceInr > order.limitPrice) return false;
-      logTradePrice({ market: 'stock', symbol: order.symbol, side: 'buy', price: currentPriceInr, timestamp: fresh.timestamp, source: fresh.source });
-      const { data: result, error } = await (supabase as any).rpc('execute_limit_buy_order', {
+      const reason = useFallback ? (timedOut ? 'timeout_market_fill' : 'market_fallback') : 'limit_triggered';
+      logTradePrice({ market: 'stock', symbol: order.symbol, side: order.side, price: currentPriceInr, timestamp: fresh.timestamp, source: fresh.source });
+
+      const rpcName = order.side === 'sell' ? 'execute_limit_sell_order' : 'execute_limit_buy_order';
+      const { data: result, error } = await (supabase as any).rpc(rpcName, {
         _user_id: userId,
         _order_id: order.id,
         _current_price: currentPriceInr,
+        _reason: reason,
       });
       if (error) throw error;
       const filled = result?.result === 'success';
       if (filled) {
+        if (useFallback) {
+          try { toast.success(`Order modified to market price`, { description: `${displayStockSymbol(order.symbol)} filled at ${formatINR(currentPriceInr)}` }); } catch {}
+        }
         notifyLimitFill({
-          symbol: order.symbol, stockName: order.stockName, side: 'buy',
+          symbol: order.symbol, stockName: order.stockName, side: order.side,
           quantity: order.quantity, limitPrice: order.limitPrice,
           fillPrice: currentPriceInr, orderId: order.id,
         });
