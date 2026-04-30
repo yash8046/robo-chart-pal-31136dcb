@@ -242,7 +242,6 @@ export default function Portfolio() {
           <div className="space-y-2">
             {[
               { title: 'Portfolio Performance', subtitle: 'All holdings, graph and insights', path: '/portfolio/performance', icon: BarChart3 },
-              { title: 'Stock Performance', subtitle: 'Stock holdings and stock SIP analytics', path: '/portfolio/stocks/performance', icon: TrendingUp },
             ].map((item) => (
               <button
                 key={item.path}
