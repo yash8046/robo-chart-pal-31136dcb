@@ -139,18 +139,18 @@ export function useCreateSip() {
           },
         });
         if (emailData?.skipped) {
-          toast.message('SIP created — email skipped', {
-            description: 'Email service is still being set up. Your SIP is active.',
+          toast.success('SIP created successfully', {
+            description: 'Email confirmation skipped — your SIP is active.',
           });
         } else {
-          toast.success('Confirmation email sent', {
-            description: 'Check your inbox for SIP details.',
+          toast.success('SIP created successfully', {
+            description: 'Confirmation email sent to your inbox.',
           });
         }
       } catch (e) {
         console.warn('SIP confirmation email failed:', e);
-        toast.message('SIP created — email failed', {
-          description: 'We couldn’t send the confirmation email, but your SIP is active.',
+        toast.success('SIP created successfully', {
+          description: 'Confirmation email could not be sent, but your SIP is active.',
         });
       }
 
