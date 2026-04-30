@@ -94,6 +94,7 @@ function ViewMoreCard({ items, visibleCount, onClick }: { items: CryptoCardItem[
 }
 
 export default function CryptoRecommendedForYou({ onSelect }: { onSelect: (symbol: string) => void }) {
+  const navigate = useNavigate();
   const { recommendations } = useCryptoPersonalization();
   const { usdToInr } = useCryptoStore();
   const [pricedItems, setPricedItems] = useState<CryptoCardItem[]>([]);
@@ -102,7 +103,6 @@ export default function CryptoRecommendedForYou({ onSelect }: { onSelect: (symbo
     for (const [k, v] of Object.entries(sparkCache)) out[k] = v.data;
     return out;
   });
-  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     let mounted = true;
