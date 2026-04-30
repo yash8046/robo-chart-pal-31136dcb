@@ -740,12 +740,12 @@ export default function StockDetailPage() {
   const isUp = data.change >= 0;
 
   const unavailable = 'Data temporarily unavailable';
-  const fundItems: { icon: any; label: string; value: string }[] = [
-    { icon: Building2, label: 'Market Cap', value: data.marketCap != null ? formatLargeNumber(data.marketCap) : unavailable },
-    { icon: BarChart3, label: 'P/E Ratio', value: data.peRatio != null ? data.peRatio.toFixed(2) : unavailable },
-    { icon: DollarSign, label: 'EPS', value: data.eps != null ? `₹${data.eps.toFixed(2)}` : unavailable },
-    { icon: Layers, label: 'Revenue', value: data.revenue != null ? formatLargeNumber(data.revenue) : unavailable },
-    { icon: Target, label: 'Div Yield', value: data.dividendYield != null && data.dividendYield > 0 ? `${(data.dividendYield * 100).toFixed(2)}%` : unavailable },
+  const fundItems: { icon: any; label: string; value: string; infoTerm?: string }[] = [
+    { icon: Building2, label: 'Market Cap', value: data.marketCap != null ? formatLargeNumber(data.marketCap) : unavailable, infoTerm: 'Market Cap' },
+    { icon: BarChart3, label: 'P/E Ratio', value: data.peRatio != null ? data.peRatio.toFixed(2) : unavailable, infoTerm: 'P/E Ratio' },
+    { icon: DollarSign, label: 'EPS', value: data.eps != null ? `₹${data.eps.toFixed(2)}` : unavailable, infoTerm: 'EPS' },
+    { icon: Layers, label: 'Revenue', value: data.revenue != null ? formatLargeNumber(data.revenue) : unavailable, infoTerm: 'Revenue' },
+    { icon: Target, label: 'Div Yield', value: data.dividendYield != null && data.dividendYield > 0 ? `${(data.dividendYield * 100).toFixed(2)}%` : unavailable, infoTerm: 'Dividend Yield' },
   ];
   if (data.volume != null) fundItems.push({ icon: Activity, label: 'Volume', value: data.volume.toLocaleString('en-IN') });
   if (data.avgVolume != null) fundItems.push({ icon: Layers, label: 'Avg Volume', value: data.avgVolume.toLocaleString('en-IN') });
@@ -908,7 +908,7 @@ export default function StockDetailPage() {
           {fundItems.length > 0 ? (
             <div className="grid grid-cols-2 gap-2.5">
               {fundItems.map((item) => (
-                <FundCard key={item.label} icon={item.icon} label={item.label} value={item.value} />
+                <FundCard key={item.label} icon={item.icon} label={item.label} value={item.value} infoTerm={item.infoTerm} />
               ))}
             </div>
           ) : (
