@@ -20,16 +20,19 @@ interface MarketMovers {
 }
 
 // Hydrate in-memory cache from localStorage on module load
+// v2 key: previous cache lacked `spark` arrays — bump to invalidate stale entries.
+const MOVERS_CACHE_KEY = 'explore-movers-cache-v2';
 const moversCache: Partial<Record<MarketKey, { data: MarketMovers; ts: number }>> = (() => {
   try {
-    const stored = localStorage.getItem('explore-movers-cache');
+    const stored = localStorage.getItem(MOVERS_CACHE_KEY);
     return stored ? JSON.parse(stored) : {};
   } catch { return {}; }
 })();
+try { localStorage.removeItem('explore-movers-cache'); } catch {}
 const CACHE_TTL = 3 * 60_000;
 
 function persistMoversCache() {
-  try { localStorage.setItem('explore-movers-cache', JSON.stringify(moversCache)); } catch {}
+  try { localStorage.setItem(MOVERS_CACHE_KEY, JSON.stringify(moversCache)); } catch {}
 }
 
 export default function ExploreStocks() {
