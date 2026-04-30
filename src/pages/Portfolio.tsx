@@ -508,8 +508,8 @@ export default function Portfolio() {
                 </div>
                 <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/30">
                   {sipPlans.filter(p => p.status === 'active').map(plan => {
-                    const holding = sipHoldings.find(h => h.symbol === plan.symbol);
-                    const hasUnits = holding && holding.total_qty > 0;
+                    const holding = sipHoldings.find(h => h.symbol === plan.symbol && h.asset_type === plan.asset_type);
+                    const hasUnits = !!(holding && holding.total_qty > 0);
                     return (
                       <div key={plan.id} className="px-4 py-3.5">
                         <div className="flex items-center justify-between">
