@@ -585,9 +585,6 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
   );
 
   const showHeaderTools = !minimal && !toolbarBottom && !toolbarLeft;
-  const chartBottomInset = toolbarLeft && !minimal
-    ? 'calc(56px + env(safe-area-inset-bottom, 0px))'
-    : 0;
 
   const chartContent = (
     <>
@@ -713,11 +710,10 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
 
       {/* Chart area — dock decides whether pinned tools reserve left space or fill bottom toolbar */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        {dockedToolbars}
         <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
-          <div ref={chartRef} className="absolute inset-x-0 top-0 bg-chart" style={{ zIndex: 1, bottom: chartBottomInset }} />
+          <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
           {!minimal && (
-            <div className="absolute inset-x-0 top-0" style={{ bottom: chartBottomInset, zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
+            <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
               <ChartOverlay
                 chart={chartApi}
                 series={seriesApi}
@@ -736,6 +732,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
           )}
         </div>
       </div>
+      {dockedToolbars}
       {toolbarBottom && drawingToolbar}
     </>
   );
