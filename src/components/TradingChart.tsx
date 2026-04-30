@@ -99,11 +99,9 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
 
   // Wrapped timeframe setter: track every change to a different value
   const handleSelectTimeframe = useCallback((tf: string) => {
-    setSelectedTimeframe(prev => {
-      if (prev !== tf) trackFeatureUse('timeframe_changes').catch(() => {});
-      return tf;
-    });
-  }, [trackFeatureUse]);
+    if (selectedTimeframe !== tf) trackFeatureUse('timeframe_changes').catch(() => {});
+    setSelectedTimeframe(tf);
+  }, [selectedTimeframe, setSelectedTimeframe, trackFeatureUse]);
 
   // Build a flat lookup of all tools for pinned rendering
   const allToolsMap = useCallback(() => {
