@@ -164,7 +164,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
         ? undefined
         : useTradingStore.getState().marketRegion;
       const marketClosed = !isStockMarketOpen(resolvedYahoo, resolvedRegion);
-      const executed = await executeTrade(symbol, side, price, qty);
+      const executed = await executeTrade(symbol, side, price, qty, resolvedYahoo);
       if (!executed) {
         toast.error('Order was not executed. Please check balance or quantity.');
         setProcessing(false);
