@@ -10,6 +10,7 @@ import { getAchievementProgress, formatProgressLabel, type AchievementStats } fr
 import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
 import { getUserCounter } from '@/lib/userLocalStorage';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
+import { buildLearningStats, buildExtendedTrackingStats } from '@/lib/achievementStatsBuilder';
 import AchievementIcon from '@/components/AchievementIcon';
 import DailyMissionsCard from '@/components/DailyMissionsCard';
 import AvatarPicker from '@/components/AvatarPicker';
@@ -107,8 +108,11 @@ export default function ProfilePage() {
       explainChartUses: user ? getUserCounter(user.id, 'explain_chart_uses') : 0,
       stocksViewed: user ? getUserCounter(user.id, 'stocks_viewed_count') : 0,
       missionsCompleted: user ? getUserCounter(user.id, 'missions_completed') : 0,
+      level,
+      ...buildLearningStats(),
+      ...buildExtendedTrackingStats(user?.id),
     };
-  }, [trades, positions, cryptoTrades, cryptoPositions, sipTransactions, watchlist, streak.currentStreak]);
+  }, [trades, positions, cryptoTrades, cryptoPositions, sipTransactions, watchlist, streak.currentStreak, user, level]);
 
   const categories = useMemo(() => {
     return (['trading', 'market', 'learning', 'features'] as AchievementCategory[]).map(cat => {

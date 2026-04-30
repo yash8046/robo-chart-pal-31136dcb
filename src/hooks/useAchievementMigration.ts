@@ -7,6 +7,7 @@ import { getAchievementProgress, type AchievementStats } from '@/lib/achievement
 import { getUserCounter } from '@/lib/userLocalStorage';
 import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
+import { buildLearningStats, buildExtendedTrackingStats } from '@/lib/achievementStatsBuilder';
 import type { TrackingKey } from '@/lib/userLocalStorage';
 
 interface AchievementMigrationArgs {
@@ -110,6 +111,9 @@ export function useAchievementMigration({
       explainChartUses: gc('explain_chart_uses'),
       stocksViewed: gc('stocks_viewed_count'),
       missionsCompleted: gc('missions_completed'),
+      level: 0, // migration hook doesn't gate on level achievements; ProfilePage provides real value
+      ...buildLearningStats(),
+      ...buildExtendedTrackingStats(user?.id),
     };
   }, [trades, positions, cryptoTrades, cryptoPositions, watchlist, streak.longestStreak, user]);
 
