@@ -464,7 +464,7 @@ export default function Portfolio() {
         {/* ─── SIPs Tab ─── */}
         {activeTab === 'sips' && (
           <div className="px-4 pb-5 space-y-3">
-            {sipPlans && sipPlans.filter(p => p.status === 'active').length > 0 ? (
+            {(sipHoldings.length > 0 || (sipPlans && sipPlans.filter(p => p.status === 'active').length > 0)) ? (
               <>
                 {/* SIP totals + value/profit toggle */}
                 <div className="rounded-2xl bg-card/50 p-4 space-y-3">
@@ -506,21 +506,21 @@ export default function Portfolio() {
                 <div className="flex items-center justify-between mb-1 px-1 pt-1">
                   <div className="flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-primary/60" />
-                    <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Active SIPs</span>
+                    <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">SIP Holdings</span>
                   </div>
                 </div>
                 <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/30">
-                  {sipPlans.filter(p => p.status === 'active').map(plan => {
-                    const holding = sipHoldings.find(h => h.symbol === plan.symbol && h.asset_type === plan.asset_type);
-                    const hasUnits = !!(holding && holding.total_qty > 0);
+                  {sipHoldings.map(holding => {
+                    const plan = sipPlans?.find(p => p.symbol === holding.symbol && p.asset_type === holding.asset_type && p.status === 'active');
+                    const hasUnits = holding.total_qty > 0;
                     return (
-                      <div key={plan.id} className="px-4 py-3.5">
+                      <div key={holding.id} className="px-4 py-3.5">
                         <div className="flex items-center justify-between">
                           <div className="min-w-0 flex-1">
-                            <p className="font-mono text-[13px] font-semibold text-foreground/90">{displayStockSymbol(plan.symbol)}</p>
+                            <p className="font-mono text-[13px] font-semibold text-foreground/90">{displayStockSymbol(holding.symbol)}</p>
                             <p className="text-[10px] text-muted-foreground/40 mt-0.5">
-                              ₹{plan.monthly_budget.toLocaleString('en-IN')}/mo
-                              {hasUnits && ` · ${holding!.total_qty.toFixed(4)} units`}
+                              {plan ? `₹${plan.monthly_budget.toLocaleString('en-IN')}/mo` : 'Plan ended'}
+                              {hasUnits && ` · ${holding.total_qty.toFixed(4)} units`}
                             </p>
                           </div>
                           <div className="flex items-center gap-2">
@@ -532,30 +532,45 @@ export default function Portfolio() {
                                 </>
                               ) : sipView === 'value' ? (
                                 <>
-                                  <p className="font-mono text-[13px] font-bold text-foreground">{formatCompact(holding!.currentValue)}</p>
+                                  <p className="font-mono text-[13px] font-bold text-foreground">{formatCompact(holding.currentValue)}</p>
                                   <p className="text-[10px] text-muted-foreground/40 font-mono">
-                                    Invested {formatCompact(holding!.total_invested)}
+                                    Invested {formatCompact(holding.total_invested)}
                                   </p>
                                 </>
                               ) : (
                                 <>
-                                  <p className={`font-mono text-[13px] font-bold ${holding!.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                                    {holding!.pnl >= 0 ? '+' : ''}{formatCompact(holding!.pnl)}
+                                  <p className={`font-mono text-[13px] font-bold ${holding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                                    {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)}
                                   </p>
-                                  <p className={`text-[10px] font-mono ${holding!.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
-                                    {holding!.pnlPct >= 0 ? '+' : ''}{holding!.pnlPct.toFixed(2)}%
+                                  <p className={`text-[10px] font-mono ${holding.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
+                                    {holding.pnlPct >= 0 ? '+' : ''}{holding.pnlPct.toFixed(2)}%
                                   </p>
                                 </>
                               )}
                             </div>
-                            {holding && (
-                              <SipSellButton holdingId={holding.id} quantity={holding.total_qty} price={holding.currentPrice} hasUnits={!!hasUnits} />
-                            )}
+                            <SipSellButton holdingId={holding.id} quantity={holding.total_qty} price={holding.currentPrice} hasUnits={hasUnits} />
                           </div>
                         </div>
                       </div>
                     );
                   })}
+                  {/* Active plans without any holdings yet */}
+                  {sipPlans?.filter(p => p.status === 'active' && !sipHoldings.find(h => h.symbol === p.symbol && h.asset_type === p.asset_type)).map(plan => (
+                    <div key={plan.id} className="px-4 py-3.5">
+                      <div className="flex items-center justify-between">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-mono text-[13px] font-semibold text-foreground/90">{displayStockSymbol(plan.symbol)}</p>
+                          <p className="text-[10px] text-muted-foreground/40 mt-0.5">
+                            ₹{plan.monthly_budget.toLocaleString('en-IN')}/mo
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-mono text-[13px] font-bold text-muted-foreground/60">₹0</p>
+                          <p className="text-[10px] text-muted-foreground/40 font-mono">No buys yet</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </>
             ) : (
