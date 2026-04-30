@@ -420,6 +420,7 @@ export default function BottomToolDock({
       <>
       {!bottomPinnedLayout && renderShortcutRail()}
       <div
+        ref={dockRef}
         data-bottom-dock
         data-compact="false"
         className="relative left-0 right-0 z-[140] flex flex-col border-t flex-shrink-0"
