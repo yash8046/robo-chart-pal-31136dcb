@@ -370,6 +370,61 @@ export default function CryptoDetailPage() {
           onOpenFullChart={() => navigate('/charts', { state: { mode: 'crypto', symbol: pair } })}
         />
 
+        {/* 24h Range Bar */}
+        {stats && stats.high > stats.low && (
+          <div className="px-4 pt-3 pb-2">
+            <div className="rounded-2xl bg-card/40 p-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">24h Range</p>
+                <span className="text-[10px] font-mono text-muted-foreground/60">
+                  {(((stats.high - stats.low) / stats.low) * 100).toFixed(2)}%
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-[10px] font-mono">
+                  <span className="text-loss">{formatINR(stats.low)}</span>
+                  <span className="text-gain">{formatINR(stats.high)}</span>
+                </div>
+                <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
+                  <div
+                    className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
+                    style={{ width: `${Math.min(100, Math.max(0, ((stats.lastPrice - stats.low) / (stats.high - stats.low)) * 100))}%` }}
+                  />
+                  <div
+                    className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
+                    style={{ left: `${Math.min(97, Math.max(3, ((stats.lastPrice - stats.low) / (stats.high - stats.low)) * 100))}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 52-Week Range Bar */}
+        {stats && range52w && range52w.high > range52w.low && (
+          <div className="px-4 pb-3">
+            <div className="rounded-2xl bg-card/40 p-4 space-y-2.5">
+              <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">52-Week Range</p>
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-[10px] font-mono text-muted-foreground/60">
+                  <span>{formatINR(range52w.low)}</span>
+                  <span>{formatINR(range52w.high)}</span>
+                </div>
+                <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
+                  <div
+                    className="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-loss/60 via-warning/60 to-gain/60"
+                    style={{ width: `${Math.min(100, Math.max(0, ((stats.lastPrice - range52w.low) / (range52w.high - range52w.low)) * 100))}%` }}
+                  />
+                  <div
+                    className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-foreground border-2 border-background shadow-md"
+                    style={{ left: `${Math.min(97, Math.max(3, ((stats.lastPrice - range52w.low) / (range52w.high - range52w.low)) * 100))}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Fundamentals */}
         <div ref={fundamentalsRef} className="px-4 pb-5 scroll-mt-20">
           <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">Market Stats</p>
