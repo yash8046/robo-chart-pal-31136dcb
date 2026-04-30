@@ -358,12 +358,17 @@ export default function ChartsPage() {
         </div>
       )}
 
-      {/* CHART AREA — fills all remaining space, edge-to-edge */}
+      {/* CHART AREA — fills remaining space. Reserve room at the bottom so the
+          chart's time axis isn't hidden behind the absolute-positioned BottomToolDock.
+          Fullscreen / landscape: dock sits flush at viewport bottom (56px).
+          Portrait non-fullscreen: dock is lifted ~76px above to clear MobileBottomNav. */}
       <div
         className="flex-1 min-h-0 overflow-hidden relative"
         style={{
           overscrollBehavior: 'none',
-          paddingBottom: 0,
+          paddingBottom: fullscreen || isLandscapeSmall
+            ? 56
+            : 'calc(env(safe-area-inset-bottom, 0px) + 76px + 56px)',
         }}
       >
         <div className="h-full w-full min-w-0 min-h-0 relative" style={{ touchAction: 'none' }}>
