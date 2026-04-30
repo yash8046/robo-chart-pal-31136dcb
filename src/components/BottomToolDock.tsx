@@ -259,16 +259,19 @@ export default function BottomToolDock({
   const renderShortcutRail = () => {
     const shortcutModes = pinnedTools.length > 0 ? pinnedTools : mostUsedTools;
 
+    const railWidth = isLandscapeSmall ? 48 : 56;
     return (
       <div
         data-bottom-dock
-        className={`${inlineShortcutRail ? 'relative h-full w-14 rounded-none border-y-0 border-l-0' : 'fixed left-2 z-[141] max-h-[46vh] rounded-2xl'} flex flex-col gap-1.5 overflow-y-auto border p-1.5 scrollbar-none`}
+        data-pinned-rail="true"
+        className={`${inlineShortcutRail ? 'fixed left-0 z-[141] rounded-none border-y-0 border-l-0' : 'fixed left-2 z-[141] max-h-[46vh] rounded-2xl'} flex flex-col gap-1.5 overflow-y-auto border p-1.5 scrollbar-none`}
         style={{
-          bottom: inlineShortcutRail ? undefined : `calc(${dockBottomInset}px + env(safe-area-inset-bottom, 0px) + 66px)`,
-          marginTop: inlineShortcutRail ? fullscreenRailTopInset : undefined,
-          height: inlineShortcutRail ? `calc(100% - ${fullscreenRailTopInset})` : undefined,
+          top: inlineShortcutRail ? `calc(${chartTopInset}px + ${fullscreenRailTopInset})` : undefined,
+          bottom: inlineShortcutRail
+            ? `calc(${dockBottomInset}px + ${dockHeightPx}px)`
+            : `calc(${dockBottomInset}px + env(safe-area-inset-bottom, 0px) + 66px)`,
           paddingLeft: 'max(0.375rem, env(safe-area-inset-left, 0px))',
-          width: inlineShortcutRail ? (isLandscapeSmall ? 48 : 56) : undefined,
+          width: inlineShortcutRail ? railWidth : undefined,
           background: 'hsl(var(--background) / 0.9)',
           borderColor: 'hsl(var(--border) / 0.28)',
           backdropFilter: 'blur(18px)',
