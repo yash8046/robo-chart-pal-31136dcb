@@ -38,6 +38,7 @@ export default function ChartsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
   const [masterStocks, setMasterStocks] = useState<MasterStock[]>([]);
+  const [mobileNavInset, setMobileNavInset] = useState(0);
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 
   // Load full master stock list (NSE + US) when search opens
@@ -90,6 +91,28 @@ export default function ChartsPage() {
       else if (navState.mode === 'crypto') setSelectedPair(navState.symbol);
     }
   }, [navState]);
+
+  useEffect(() => {
+    const nav = document.querySelector<HTMLElement>('[data-mobile-bottom-nav]');
+    if (!nav) {
+      setMobileNavInset(0);
+      return;
+    }
+
+    const update = () => setMobileNavInset(nav.getBoundingClientRect().height);
+    update();
+
+    const observer = new ResizeObserver(update);
+    observer.observe(nav);
+    window.visualViewport?.addEventListener('resize', update);
+    window.addEventListener('resize', update);
+
+    return () => {
+      observer.disconnect();
+      window.visualViewport?.removeEventListener('resize', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [fullscreen]);
 
   // Cleanup body class on unmount
   useEffect(() => {
@@ -359,12 +382,13 @@ export default function ChartsPage() {
       )}
 
       {/* CHART AREA — fills remaining space. The chart component renders its
-          toolbar after the time axis in normal flow, so they never overlap. */}
+          toolbar after the time axis in normal flow, then this page reserves
+          the measured mobile nav height so the dock is never covered. */}
       <div
         className="flex-1 min-h-0 overflow-hidden relative"
         style={{
           overscrollBehavior: 'none',
-          paddingBottom: 0,
+          paddingBottom: fullscreen || isLandscapeSmall ? 0 : mobileNavInset,
         }}
       >
         <div className="h-full w-full min-w-0 min-h-0 relative" style={{ touchAction: 'none' }}>
