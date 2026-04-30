@@ -17,7 +17,10 @@ import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import AISignals from '@/components/AISignals';
+import InfoButton from '@/components/InfoButton';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { incrementUserCounter } from '@/lib/userLocalStorage';
 import { addRecentlyViewedStock, updateRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
@@ -398,8 +401,10 @@ export default function StockDetailPage() {
   const { marketRegion, setSelectedSymbol, setSelectedTimeframe, watchlist, loadUserWatchlist, positions } = useTradingStore();
   const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
+  const { user } = useAuth();
   const { awardXP: awardPageXP, unlockAchievement } = useGamificationContext();
   const viewTrackedRef = useRef(false);
+  const fundamentalsTrackedRef = useRef(false);
   const { holdings: sipHoldings = [] } = useSipHoldingsLive();
   const { data: sipPlans } = useSipPlans();
   const currentHolding = sipHoldings.find(h => h.symbol === symbol || h.symbol === data?.symbol || h.symbol === data?.yahooSymbol);
