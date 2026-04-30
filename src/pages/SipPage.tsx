@@ -21,7 +21,7 @@ const SIP_TYPE_META: Record<string, { icon: any; color: string; label: string }>
   dip: { icon: ArrowDownCircle, color: 'text-gain', label: 'Dip' },
 };
 
-function SipCard({ plan, onToggle, onDelete }: { plan: SipPlan; onToggle: () => void; onDelete: () => void }) {
+function SipCard({ plan, units, onToggle, onDelete }: { plan: SipPlan; units?: number; onToggle: () => void; onDelete: () => void }) {
   const meta = SIP_TYPE_META[plan.sip_type] || SIP_TYPE_META.fixed;
   const Icon = meta.icon;
   const isActive = plan.status === 'active';
@@ -60,10 +60,16 @@ function SipCard({ plan, onToggle, onDelete }: { plan: SipPlan; onToggle: () => 
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-4 gap-2">
         <div>
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Budget/mo</p>
           <p className="font-mono text-xs font-bold text-foreground">{formatCompact(plan.monthly_budget)}</p>
+        </div>
+        <div>
+          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Units</p>
+          <p className="font-mono text-xs font-bold text-foreground">
+            {units && units > 0 ? units.toLocaleString('en-IN', { maximumFractionDigits: 4 }) : '—'}
+          </p>
         </div>
         <div>
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Status</p>
@@ -222,8 +228,14 @@ export default function SipPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [showCalc, setShowCalc] = useState(false);
   const { data: plans, isLoading } = useSipPlans();
+  const { holdings: sipHoldings = [] } = useSipHoldingsLive();
   const toggleStatus = useToggleSipStatus();
   const deleteSip = useDeleteSip();
+
+  const unitsBySymbol = sipHoldings.reduce<Record<string, number>>((acc, h) => {
+    acc[`${h.asset_type}:${h.symbol}`] = (acc[`${h.asset_type}:${h.symbol}`] || 0) + h.total_qty;
+    return acc;
+  }, {});
 
   const activePlans = plans?.filter(p => p.status === 'active') || [];
   const pausedPlans = plans?.filter(p => p.status !== 'active') || [];
@@ -271,6 +283,7 @@ export default function SipPage() {
               <SipCard
                 key={p.id}
                 plan={p}
+                units={unitsBySymbol[`${p.asset_type}:${p.symbol}`]}
                 onToggle={() => toggleStatus.mutate({ id: p.id, status: 'paused' })}
                 onDelete={() => deleteSip.mutate(p.id)}
               />
@@ -288,6 +301,7 @@ export default function SipPage() {
               <SipCard
                 key={p.id}
                 plan={p}
+                units={unitsBySymbol[`${p.asset_type}:${p.symbol}`]}
                 onToggle={() => toggleStatus.mutate({ id: p.id, status: 'active' })}
                 onDelete={() => deleteSip.mutate(p.id)}
               />
