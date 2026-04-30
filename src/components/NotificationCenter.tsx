@@ -5,6 +5,7 @@ import { useNotifications, type NotificationRow } from '@/hooks/useNotifications
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 import { exitFullscreenStatusBar } from '@/lib/statusBarHelper';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 
 const CATEGORY_META: Record<string, { icon: any; color: string; label: string; glow: string }> = {
   market_insight: { icon: TrendingUp, color: 'text-primary', label: 'Market', glow: 'bg-primary/10 border-primary/20' },
