@@ -138,10 +138,6 @@ export default function CreditsPage() {
   const { credits, balance, loading, addCredits, addLocalCredits, fetchCredits } = useCredits();
   const {
     plan,
-    ...restSub
-  } = useSubscription();
-  const subscription = (restSub as any).subscription ?? null;
-  const planLimits = PLAN_LIMITS[plan];
     subscription,
     canClaimDaily,
     loading: subLoading,
