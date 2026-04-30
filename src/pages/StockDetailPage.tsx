@@ -902,6 +902,19 @@ export default function StockDetailPage() {
           )}
         </div>
 
+        <div className="px-4 pb-5">
+          <PortfolioPerformanceSection
+            title="Stock Performance"
+            subtitle={`${displayStockSymbol(data.symbol)} active holding analytics`}
+            currentValue={stockPerformanceCurrent}
+            investedAmount={stockPerformanceInvested}
+            empty={stockPerformanceInvested <= 0}
+            emptyText="No active stock holding yet. Start a simulated trade or SIP to track performance."
+            mode="stock"
+            seed={data.symbol}
+          />
+        </div>
+
         {niftyConstituents.length > 0 && (
           <div className="px-4 pb-5">
             <p className="text-xs font-bold text-foreground/70 uppercase tracking-wider mb-3 px-1">NIFTY 50 Companies</p>
