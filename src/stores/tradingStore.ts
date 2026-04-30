@@ -453,6 +453,26 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     return true;
   },
 
+  placeLimitSellOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity) => {
+    const userId = await getUserId();
+    if (!userId) return false;
+
+    const { data, error } = await (supabase as any).rpc('place_limit_sell_order', {
+      _user_id: userId,
+      _symbol: symbol,
+      _yahoo_symbol: yahooSymbol || '',
+      _stock_name: stockName || symbol,
+      _limit_price: limitPrice,
+      _quantity: quantity,
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
+
+    await get().loadFromDB();
+    await get().checkLimitOrders();
+    return true;
+  },
+
   cancelLimitOrder: async (orderId) => {
     const userId = await getUserId();
     if (!userId) return false;
@@ -478,15 +498,33 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const results = await Promise.allSettled(pending.map(async (order) => {
       const fetchSymbol = order.yahooSymbol || order.symbol;
       const data = await fetchYahooFinanceData(fetchSymbol, 'SD_1D', false, undefined, true, !!order.yahooSymbol);
+      // Only execute pending orders during live market hours.
+      if (!isStockMarketOpen(order.yahooSymbol || data.symbol)) return false;
       const fresh = assertFreshStockQuote(data, order.yahooSymbol || data.symbol);
-      const currentPrice = Number(fresh.price || 0);
-      if (currentPrice <= 0 || currentPrice > order.limitPrice) return false;
-      logTradePrice({ market: 'stock', symbol: order.symbol, side: 'buy', price: currentPrice, timestamp: fresh.timestamp, source: fresh.source });
+      const isUS = order.yahooSymbol ? !isIndianYahooSymbol(order.yahooSymbol) : false;
+      const currentPriceInr = isUS ? fresh.price * latestUsdToInr : fresh.price;
+      if (currentPriceInr <= 0) return false;
 
+      if (order.side === 'sell') {
+        // Sell when current price >= limit (sell at or above the asked price).
+        if (currentPriceInr < order.limitPrice) return false;
+        logTradePrice({ market: 'stock', symbol: order.symbol, side: 'sell', price: currentPriceInr, timestamp: fresh.timestamp, source: fresh.source });
+        const { data: result, error } = await (supabase as any).rpc('execute_limit_sell_order', {
+          _user_id: userId,
+          _order_id: order.id,
+          _current_price: currentPriceInr,
+        });
+        if (error) throw error;
+        return result?.result === 'success';
+      }
+
+      // Buy when current price <= limit.
+      if (currentPriceInr > order.limitPrice) return false;
+      logTradePrice({ market: 'stock', symbol: order.symbol, side: 'buy', price: currentPriceInr, timestamp: fresh.timestamp, source: fresh.source });
       const { data: result, error } = await (supabase as any).rpc('execute_limit_buy_order', {
         _user_id: userId,
         _order_id: order.id,
-        _current_price: currentPrice,
+        _current_price: currentPriceInr,
       });
       if (error) throw error;
       return result?.result === 'success';
