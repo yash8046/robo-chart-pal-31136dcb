@@ -108,7 +108,9 @@ export default function BottomToolDock({
       window.removeEventListener('resize', update);
     };
   }, []);
-  const bottomPinnedLayout = false; // Always render pins on the LEFT side rail (previous behavior)
+  // On landscape phones (small height), move pinned tools INTO the bottom toolbar
+  // (matches behavior on larger screens). Otherwise keep the left-side rail.
+  const bottomPinnedLayout = isLandscapeSmall || isLargeViewport;
   const inlineShortcutRail = railInline;
   const effectiveBottomOffset = isFullscreen ? 0 : bottomOffset;
   const safeTopInset = 'var(--app-safe-area-inset-top, env(safe-area-inset-top, 0px))';
