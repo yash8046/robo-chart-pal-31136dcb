@@ -89,7 +89,7 @@ async function triggerHaptic() {
 }
 
 export default function TradeBottomSheet({ open, onClose, side, symbol, price, stockName }: Props) {
-  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, loadFromDB, trades } = useTradingStore();
+  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, loadFromDB, trades, watchlist } = useTradingStore();
   const { trades: cryptoTrades } = useCryptoStore();
   const { awardXP, unlockAchievement } = useGamificationContext();
   const { data: sipTransactions = [] } = useSipTransactions();
@@ -152,7 +152,16 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, price, s
         return;
       }
       await showTradeAdBeforeExecution();
-      const marketClosed = !isStockMarketOpen(undefined, useTradingStore.getState().marketRegion);
+      // Resolve the actual yahooSymbol for THIS stock (don't rely on the
+      // globally selected marketRegion — a user can hold US stocks while
+      // browsing the India region, and vice versa). The yahooSymbol suffix
+      // (.NS / .BO) drives correct timezone-aware market-hours checks.
+      const wlItem = watchlist.find(w => w.symbol === symbol);
+      const resolvedYahoo = wlItem?.yahooSymbol;
+      const resolvedRegion: 'IN' | 'US' | undefined = resolvedYahoo
+        ? undefined
+        : useTradingStore.getState().marketRegion;
+      const marketClosed = !isStockMarketOpen(resolvedYahoo, resolvedRegion);
       const executed = await executeTrade(symbol, side, price, qty);
       if (!executed) {
         toast.error('Order was not executed. Please check balance or quantity.');
