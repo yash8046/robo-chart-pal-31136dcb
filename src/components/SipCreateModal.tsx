@@ -44,7 +44,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   const [showDayPicker, setShowDayPicker] = useState(false);
   const [symbolInput, setSymbolInput] = useState(defaultSymbol);
   const [assetType, setAssetType] = useState<'stock' | 'crypto'>(defaultAssetType);
-  const [sipMarket, setSipMarket] = useState<SipMarket>('IN');
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (open) {
@@ -53,10 +53,20 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       setShowDayPicker(false);
       setSymbolInput(defaultSymbol);
       setAssetType(defaultAssetType);
-      setSipMarket('IN');
       setTimeout(() => amountRef.current?.focus(), 350);
     }
   }, [open, defaultSymbol, defaultAssetType]);
+
+  // Search results from curated list
+  const searchResults = useMemo(() => {
+    if (!allowSymbolInput) return [];
+    const q = symbolInput.trim().toUpperCase();
+    if (!q) return [];
+    const filtered = STOCK_CANDIDATES.filter(s =>
+      s.symbol.includes(q) || s.name.toUpperCase().includes(q)
+    ).slice(0, 6);
+    return filtered;
+  }, [symbolInput, allowSymbolInput]);
 
   const adjustBudget = (delta: number) => {
     const current = Number(budget) || 0;
