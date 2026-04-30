@@ -10,6 +10,26 @@ const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 
+async function fetchUsdToInr(): Promise<number> {
+  try {
+    const r = await fetch("https://open.er-api.com/v6/latest/USD");
+    if (r.ok) {
+      const d = await r.json();
+      const rate = Number(d?.rates?.INR);
+      if (rate > 50 && rate < 200) return rate;
+    }
+  } catch (e) { console.error("FX fetch failed:", e); }
+  try {
+    const r = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=tether&vs_currencies=inr");
+    if (r.ok) {
+      const d = await r.json();
+      const rate = Number(d?.tether?.inr);
+      if (rate > 50 && rate < 200) return rate;
+    }
+  } catch (e) { console.error("FX fallback failed:", e); }
+  return 85.5;
+}
+
 async function fetchLivePrice(symbol: string, assetType: string, stockMarket: "IN" | "US" = "IN"): Promise<{ price: number; marketOpen: boolean; source: string }> {
   try {
     if (assetType === "crypto") {
@@ -17,7 +37,11 @@ async function fetchLivePrice(symbol: string, assetType: string, stockMarket: "I
       const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${pair}`);
       if (r.ok) {
         const d = await r.json();
-        return { price: Number(d.price) || 0, marketOpen: true, source: "binance" };
+        const usdPrice = Number(d.price) || 0;
+        if (usdPrice <= 0) return { price: 0, marketOpen: false, source: "binance" };
+        // Convert USD → INR so quantity matches the INR monthly_budget
+        const fx = await fetchUsdToInr();
+        return { price: usdPrice * fx, marketOpen: true, source: `binance@${fx.toFixed(2)}` };
       }
     } else {
       const ySymbol = symbol.includes(".") || symbol.startsWith("^") ? symbol : (stockMarket === "US" ? symbol : `${symbol}.NS`);
