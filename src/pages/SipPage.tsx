@@ -1,5 +1,15 @@
 import { useState } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Plus, TrendingUp, Zap, ArrowDownCircle, Pause, Play, Trash2, ChevronDown, ChevronUp, Calculator } from 'lucide-react';
 import TopBar from '@/components/TopBar';
 import { Button } from '@/components/ui/button';
@@ -139,6 +149,7 @@ export default function SipPage() {
 
   const activePlans = plans?.filter(p => p.status === 'active') || [];
   const pausedPlans = plans?.filter(p => p.status !== 'active') || [];
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   return (
     <DesktopLayout>
@@ -184,7 +195,7 @@ export default function SipPage() {
                 key={p.id}
                 plan={p}
                 onToggle={() => toggleStatus.mutate({ id: p.id, status: 'paused' })}
-                onDelete={() => deleteSip.mutate(p.id)}
+                onDelete={() => setConfirmDeleteId(p.id)}
               />
             ))}
           </div>
@@ -201,7 +212,7 @@ export default function SipPage() {
                 key={p.id}
                 plan={p}
                 onToggle={() => toggleStatus.mutate({ id: p.id, status: 'active' })}
-                onDelete={() => deleteSip.mutate(p.id)}
+                onDelete={() => setConfirmDeleteId(p.id)}
               />
             ))}
           </div>
@@ -236,6 +247,30 @@ export default function SipPage() {
       </div>
 
       <SipCreateModal open={createOpen} onClose={() => setCreateOpen(false)} allowSymbolInput />
+
+      <AlertDialog open={!!confirmDeleteId} onOpenChange={(o) => !o && setConfirmDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this SIP plan?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Deleting only stops future investments. The units already bought through this SIP stay in your portfolio — your invested money is <span className="font-semibold text-foreground">not refunded automatically</span>.
+              <br /><br />
+              To get cash back, go to <span className="font-semibold text-foreground">Portfolio → SIP Holdings</span> and sell those units at the current market price.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (confirmDeleteId) deleteSip.mutate(confirmDeleteId);
+                setConfirmDeleteId(null);
+              }}
+            >
+              Delete plan
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
     </DesktopLayout>
   );
