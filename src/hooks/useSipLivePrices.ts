@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSipHoldings, type SipHolding } from '@/hooks/useSipData';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { supabase } from '@/integrations/supabase/client';
 
 export interface SipHoldingEnriched extends SipHolding {
@@ -27,7 +28,9 @@ async function fetchPrice(symbol: string, assetType: string): Promise<number> {
       const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${pair}`);
       if (r.ok) {
         const d = await r.json();
-        return Number(d.price) || 0;
+        const usdPrice = Number(d.price) || 0;
+        const usdToInr = await getUsdToInrRate();
+        return usdPrice * usdToInr;
       }
     } else {
       const yahooSymbol = await resolveYahooSymbol(symbol);
