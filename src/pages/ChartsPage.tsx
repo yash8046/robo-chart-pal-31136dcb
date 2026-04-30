@@ -358,16 +358,13 @@ export default function ChartsPage() {
         </div>
       )}
 
-      {/* CHART AREA — fills remaining space. Reserve room at the bottom equal
-          to the floating MobileBottomNav so the in-flow BottomToolDock (which
-          renders inside TradingChart's flex column) clears the nav pill. */}
+      {/* CHART AREA — fills remaining space. The chart component renders its
+          toolbar after the time axis in normal flow, so they never overlap. */}
       <div
         className="flex-1 min-h-0 overflow-hidden relative"
         style={{
           overscrollBehavior: 'none',
-          paddingBottom: fullscreen || isLandscapeSmall
-            ? 0
-            : 'calc(env(safe-area-inset-bottom, 0px) + 76px)',
+          paddingBottom: 0,
         }}
       >
         <div className="h-full w-full min-w-0 min-h-0 relative" style={{ touchAction: 'none' }}>
