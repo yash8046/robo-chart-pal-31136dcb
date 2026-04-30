@@ -234,8 +234,6 @@ export default function SipPage() {
           </div>
         )}
 
-        {/* Holdings */}
-        <HoldingsSummary />
 
         {/* Transactions */}
         <RecentTransactions />
