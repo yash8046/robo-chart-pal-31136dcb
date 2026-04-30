@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
 </body>
 </html>`;
 
-    const FROM_ADDRESS = Deno.env.get("RESEND_FROM_ADDRESS") || "AlgoInsight <noreply@algoinsight.in>";
+    const FROM_ADDRESS = Deno.env.get("RESEND_FROM_ADDRESS") || "AlgoInsight <alerts@algoinsight.in>";
 
     const resp = await fetch("https://api.resend.com/emails", {
       method: "POST",
