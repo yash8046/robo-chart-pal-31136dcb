@@ -362,8 +362,23 @@ function BacktestExplainer({ onClose }: { onClose: () => void }) {
 }
 
 function StrategyInfoButton({ title, description, about, works, bestFor }: { title: string; description: string; about?: string; works?: string; bestFor?: string }) {
+  const { trackFeatureUse, unlockAchievement } = useGamificationContext();
+  const handleOpenChange = (open: boolean) => {
+    if (!open) return;
+    try {
+      const KEY = 'strategy_info_seen_titles';
+      const seen: string[] = JSON.parse(localStorage.getItem(KEY) || '[]');
+      if (!seen.includes(title)) {
+        seen.push(title);
+        localStorage.setItem(KEY, JSON.stringify(seen));
+        trackFeatureUse('strategy_info_views').catch(() => {});
+        if (seen.length >= 3) unlockAchievement('strategy_info_3').catch(() => {});
+        if (seen.length >= 7) unlockAchievement('strategy_info_all').catch(() => {});
+      }
+    } catch {}
+  };
   return (
-    <Popover>
+    <Popover onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <button
           type="button"

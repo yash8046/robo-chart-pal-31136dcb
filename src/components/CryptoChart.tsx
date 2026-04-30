@@ -69,6 +69,15 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
     });
   }, [trackFeatureUse]);
 
+  // Wrapped patterns toggle: track only when turning ON
+  const togglePatterns = useCallback(() => {
+    setShowPatterns(prev => {
+      const next = !prev;
+      if (next) trackFeatureUse('pattern_views').catch(() => {});
+      return next;
+    });
+  }, [trackFeatureUse]);
+
   // Wrapped interval setter: track every change to a different value
   const handleSelectInterval = useCallback((value: string) => {
     if (selectedInterval !== value) trackFeatureUse('timeframe_changes').catch(() => {});
@@ -401,7 +410,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
               canUndo={canUndo}
               canRedo={canRedo}
               showPatterns={showPatterns}
-              onTogglePatterns={() => setShowPatterns(p => !p)}
+              onTogglePatterns={togglePatterns}
               onPinTool={togglePin}
               isPinned={isPinned}
             />
@@ -507,7 +516,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         magnetMode={magnetMode}
         onToggleMagnet={toggleMagnet}
         showPatterns={showPatterns}
-        onTogglePatterns={() => setShowPatterns(p => !p)}
+        onTogglePatterns={togglePatterns}
         bottomOffset={0}
         railInline
       />
@@ -548,7 +557,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
         canUndo={canUndo}
         canRedo={canRedo}
         showPatterns={showPatterns}
-        onTogglePatterns={() => setShowPatterns(p => !p)}
+        onTogglePatterns={togglePatterns}
       />
       <button
         onClick={() => setIndicatorModalOpen(true)}
@@ -633,7 +642,7 @@ export default function CryptoChart({ minimal = false, toolbarBottom = false, to
                   canUndo={canUndo}
                   canRedo={canRedo}
                   showPatterns={showPatterns}
-                  onTogglePatterns={() => setShowPatterns(p => !p)}
+                  onTogglePatterns={togglePatterns}
                 />
                 <button
                   onClick={() => setIndicatorModalOpen(true)}
