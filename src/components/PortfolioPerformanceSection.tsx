@@ -187,13 +187,17 @@ export default function PortfolioPerformanceSection({
               <YAxis hide domain={['dataMin', 'dataMax']} />
               <Tooltip
                 cursor={{ stroke: 'hsl(var(--primary) / 0.28)', strokeWidth: 1 }}
-                content={({ active, payload, label }) => active && payload?.length ? (
-                  <div className="rounded-2xl border p-3 shadow-xl" style={{ background: 'hsl(0 0% 100%)', borderColor: 'hsl(220 16% 90%)' }}>
-                    <p className="mb-1 text-[10px] font-black uppercase tracking-wide" style={{ color: 'hsl(220 9% 46%)' }}>{label}</p>
-                    <p className="text-xs font-black text-loss">Current: {formatMoney(Number(payload[0]?.value ?? 0), currency)}</p>
-                    <p className="text-xs font-black text-gain">Invested: {formatMoney(Number(payload[1]?.value ?? 0), currency)}</p>
-                  </div>
-                ) : null}
+                content={({ active, payload, label }) => {
+                  const currentPayload = payload?.find((item) => item.dataKey === 'currentValue');
+                  const investedPayload = payload?.find((item) => item.dataKey === 'investedAmount');
+                  return active && payload?.length ? (
+                    <div className="rounded-2xl border p-3 shadow-xl" style={{ background: 'hsl(0 0% 100%)', borderColor: 'hsl(220 16% 90%)' }}>
+                      <p className="mb-1 text-[10px] font-black uppercase tracking-wide" style={{ color: 'hsl(220 9% 46%)' }}>{label}</p>
+                      <p className="text-xs font-black text-loss">Current: {formatMoney(Number(currentPayload?.value ?? 0), currency)}</p>
+                      <p className="text-xs font-black text-gain">Invested: {formatMoney(Number(investedPayload?.value ?? 0), currency)}</p>
+                    </div>
+                  ) : null;
+                }}
               />
               <Area type="monotone" dataKey="currentValue" stroke="none" fill="hsl(var(--loss) / 0.06)" isAnimationActive animationDuration={700} />
               <Line type="monotone" dataKey="currentValue" stroke="hsl(var(--loss))" strokeWidth={3} dot={false} activeDot={{ r: 4 }} isAnimationActive animationDuration={850} />
