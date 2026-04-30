@@ -54,6 +54,8 @@ const lazyWithRetry = <T extends React.ComponentType<any>>(
 const Index = lazyWithRetry(() => import("./pages/Index.tsx"));
 const Portfolio = lazyWithRetry(() => import("./pages/Portfolio.tsx"));
 const PortfolioPerformancePage = lazyWithRetry(() => import("./pages/PortfolioPerformancePage.tsx"));
+const StockPerformancePage = lazyWithRetry(() => import("./pages/StockPerformancePage.tsx"));
+const CryptoPerformancePage = lazyWithRetry(() => import("./pages/CryptoPerformancePage.tsx"));
 const CryptoPage = lazyWithRetry(() => import("./pages/CryptoPage.tsx"));
 const ChartsPage = lazyWithRetry(() => import("./pages/ChartsPage.tsx"));
 const BacktestPage = lazyWithRetry(() => import("./pages/BacktestPage.tsx"));
@@ -173,6 +175,8 @@ const App = () => {
               <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
               <Route path="/portfolio" element={<ProtectedRoute><Portfolio /></ProtectedRoute>} />
               <Route path="/portfolio/performance" element={<ProtectedRoute><PortfolioPerformancePage /></ProtectedRoute>} />
+              <Route path="/portfolio/stocks/performance" element={<ProtectedRoute><StockPerformancePage /></ProtectedRoute>} />
+              <Route path="/portfolio/crypto/performance" element={<ProtectedRoute><CryptoPerformancePage /></ProtectedRoute>} />
               <Route path="/crypto" element={<ProtectedRoute><CryptoPage /></ProtectedRoute>} />
               <Route path="/charts" element={<ProtectedRoute><ChartsPage /></ProtectedRoute>} />
               <Route path="/backtest" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />
