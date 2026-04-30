@@ -264,7 +264,7 @@ export default function BottomToolDock({
         data-bottom-dock
         className={`${inlineShortcutRail ? 'relative h-full w-14 rounded-none border-y-0 border-l-0' : 'fixed left-2 z-[141] max-h-[46vh] rounded-2xl'} flex flex-col gap-1.5 overflow-y-auto border p-1.5 scrollbar-none`}
         style={{
-          bottom: inlineShortcutRail ? undefined : `calc(${effectiveBottomOffset}px + env(safe-area-inset-bottom, 0px) + 66px)`,
+          bottom: inlineShortcutRail ? undefined : `calc(${dockBottomInset}px + env(safe-area-inset-bottom, 0px) + 66px)`,
           marginTop: inlineShortcutRail ? fullscreenRailTopInset : undefined,
           height: inlineShortcutRail ? `calc(100% - ${fullscreenRailTopInset})` : undefined,
           paddingLeft: 'max(0.375rem, env(safe-area-inset-left, 0px))',
