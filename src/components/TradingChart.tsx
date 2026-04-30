@@ -457,7 +457,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
               canUndo={canUndo}
               canRedo={canRedo}
               showPatterns={showPatterns}
-              onTogglePatterns={() => setShowPatterns(p => !p)}
+              onTogglePatterns={togglePatterns}
               onPinTool={togglePin}
               isPinned={isPinned}
             />
@@ -565,7 +565,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         magnetMode={magnetMode}
         onToggleMagnet={toggleMagnet}
         showPatterns={showPatterns}
-        onTogglePatterns={() => setShowPatterns(p => !p)}
+        onTogglePatterns={togglePatterns}
         bottomOffset={0}
         railInline
       />
@@ -607,7 +607,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         canUndo={canUndo}
         canRedo={canRedo}
         showPatterns={showPatterns}
-        onTogglePatterns={() => setShowPatterns(p => !p)}
+        onTogglePatterns={togglePatterns}
       />
       <button
         onClick={() => setIndicatorModalOpen(true)}
@@ -683,7 +683,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
                   canUndo={canUndo}
                   canRedo={canRedo}
                   showPatterns={showPatterns}
-                  onTogglePatterns={() => setShowPatterns(p => !p)}
+                  onTogglePatterns={togglePatterns}
                 />
                 <button
                   onClick={() => setIndicatorModalOpen(true)}
