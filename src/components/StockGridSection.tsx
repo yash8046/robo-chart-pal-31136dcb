@@ -1,6 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import StockLogo from '@/components/StockLogo';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import Sparkline from '@/components/Sparkline';
 
 export interface StockGridItem {
   symbol: string;
@@ -9,6 +10,7 @@ export interface StockGridItem {
   change: number;
   changeAmount?: number;
   currency?: '₹' | '$';
+  spark?: number[];
 }
 
 interface StockGridSectionProps {
