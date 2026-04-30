@@ -415,8 +415,9 @@ export default function ChartsPage() {
           <div className="flex-shrink-0" style={{ height: mobileNavInset }} aria-hidden="true" />
         )}
 
-        {/* Fullscreen exit button — small floating top-right, only when fullscreen */}
-        {fullscreen && (
+        {/* Fullscreen exit — only floating in landscape fullscreen (timeframe bar hidden).
+            In portrait fullscreen, the toggle stays in the timeframe bar. */}
+        {fullscreen && isLandscapeSmall && (
           <button
             onClick={toggleFullscreen}
             className="absolute z-50 w-9 h-9 rounded-lg flex items-center justify-center text-foreground transition-all active:scale-90"
