@@ -30,6 +30,7 @@ export function useAchievementMigration({
   loading,
   unlockedAchievements,
   unlockAchievement,
+  level,
   streak,
 }: AchievementMigrationArgs) {
   const { user } = useAuth();
