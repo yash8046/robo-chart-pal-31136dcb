@@ -57,6 +57,8 @@ export interface AchievementStats {
   strategyInfoViews: number;
   strategyInfoUniqueViews: number; // distinct strategies inspected
   strategyInfoTotal: number;       // total preset strategies available
+  fundamentalsInfoViews: number;
+  fundamentalsInfoTotal: number;
   comebackTrigger: number;         // 1 once user recovered from a losing streak
 }
 
@@ -105,6 +107,8 @@ const RULES: Record<string, (s: AchievementStats) => ProgressInfo> = {
   us_trade_50:      s => mk(s.usMarketTrades, 50),
   fundamentals_5:   s => mk(s.fundamentalsViews, 5),
   fundamentals_25:  s => mk(s.fundamentalsViews, 25),
+  fundamentals_info_5: s => mk(s.fundamentalsInfoViews, 5),
+  fundamentals_info_all: s => mk(s.fundamentalsInfoViews, Math.max(s.fundamentalsInfoTotal, 1)),
   crypto_views_10:  s => mk(s.cryptoViews, 10),
   mover_tap_5:      s => mk(s.moverTaps, 5),
   region_switch:    s => mk(s.regionSwitched, 1),
