@@ -352,8 +352,8 @@ export default function BottomToolDock({
         className="fixed z-[150] flex flex-col items-end gap-2 pointer-events-none"
         style={{
           right: 12,
-          bottom: `calc(${effectiveBottomOffset}px + env(safe-area-inset-bottom, 0px) + 12px)`,
-          paddingRight: 'env(safe-area-inset-right, 0px)',
+          bottom: `calc(${effectiveBottomOffset}px + ${safeBottomInset} + 12px)`,
+          paddingRight: safeRightInset,
         }}
       >
         {fabOpen && (
