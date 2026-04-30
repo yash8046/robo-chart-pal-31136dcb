@@ -126,7 +126,12 @@ export function useCreateSip() {
         toast.error('SIP created, but first investment failed. Will retry next cycle.');
       } else if (execData?.result === 'failed') {
         console.warn('SIP first execution failed:', execData);
-        toast.warning(`SIP created, first buy failed: ${execData.reason || 'Unknown error'}`);
+        const reason = execData.reason || 'Unknown error';
+        if (reason.toLowerCase().includes('market closed')) {
+          toast.info('SIP scheduled — first buy will run when the market opens.');
+        } else {
+          toast.warning(`SIP created, first buy failed: ${reason}`);
+        }
       }
 
       // Send "SIP created" confirmation email and surface the outcome to the user.
