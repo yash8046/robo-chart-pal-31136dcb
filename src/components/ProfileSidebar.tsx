@@ -132,6 +132,11 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                   </span>
                 </div>
                 <p className="text-[10px] text-muted-foreground/50 truncate">{userEmail}</p>
+                {planExpiryLabel && (
+                  <p className={`mt-0.5 text-[9px] font-semibold truncate ${expiryIsUrgent ? 'text-warning' : 'text-muted-foreground/70'}`}>
+                    {planExpiryLabel}
+                  </p>
+                )}
                 <div className="flex items-center gap-1.5 mt-1">
                   <span className="px-1.5 py-0.5 rounded-full bg-primary/12 text-primary text-[8px] font-bold">
                     Level {level}
