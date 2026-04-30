@@ -388,18 +388,12 @@ export default function BottomToolDock({
       <div
         data-bottom-dock
         data-compact="false"
-        className="absolute left-0 right-0 z-[140] flex flex-col border-t"
+        className="relative left-0 right-0 z-[140] flex flex-col border-t flex-shrink-0"
         style={{
-          // In fullscreen the dock sits flush at viewport bottom. In normal
-          // (non-fullscreen) portrait the floating MobileBottomNav (~68px tall +
-          // safe-area inset) covers the bottom edge, so we lift the dock above it.
-          bottom: isFullscreen || isLandscapeSmall
-            ? 0
-            : 'calc(env(safe-area-inset-bottom, 0px) + 76px)',
           minHeight: isLandscapeSmall ? 'clamp(42px, 13dvh, 54px)' : 56,
           background: 'hsl(var(--background) / 0.98)',
           borderColor: 'hsl(var(--border) / 0.35)',
-          paddingBottom: isFullscreen ? 0 : 0,
+          paddingBottom: 0,
           paddingRight: 'env(safe-area-inset-right, 0px)',
           paddingLeft: 'env(safe-area-inset-left, 0px)',
         }}
