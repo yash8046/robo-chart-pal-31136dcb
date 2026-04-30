@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'; // rebuild
 import { Capacitor } from '@capacitor/core';
 import { Link, useNavigate } from 'react-router-dom';
-import { Star, Briefcase, Compass, Search, Zap, X, Bitcoin } from 'lucide-react';
+import { Star, Briefcase, Compass, Search, Zap, X, Bitcoin, BarChart3, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import TopBar from '@/components/TopBar';
 import CryptoPositions from '@/components/CryptoPositions';
@@ -381,6 +381,22 @@ export default function CryptoPage() {
             {activeTab === 'holdings' && (
               <div className="space-y-5">
                 <CryptoSummary />
+                <button
+                  type="button"
+                  onClick={() => navigate('/portfolio/crypto/performance')}
+                  className="flex min-h-14 w-full items-center justify-between rounded-2xl border border-border/50 bg-card/50 px-4 text-left active:scale-[0.98] transition-transform"
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary/10">
+                      <BarChart3 className="h-5 w-5 text-primary" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-black text-foreground">Crypto Performance</span>
+                      <span className="block truncate text-[10px] font-semibold text-muted-foreground/60">Crypto holdings and crypto SIP analytics</span>
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+                </button>
                 <CryptoPositions />
                 <CryptoTradeHistory />
               </div>
