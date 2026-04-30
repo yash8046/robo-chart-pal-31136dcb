@@ -47,7 +47,23 @@ export async function initPushNotifications(userId: string) {
         console.warn('[fcm] native registration error', err);
       });
 
+      // Dedup: Android can deliver the same push twice (system tray + foreground listener),
+      // and Capacitor occasionally double-fires this event. Track recent IDs/bodies briefly.
+      const recentPushes = new Map<string, number>();
+      const DEDUP_WINDOW_MS = 5000;
+
       PushNotifications.addListener('pushNotificationReceived', (notification) => {
+        const key =
+          (notification as any).id ||
+          `${notification.title || ''}|${notification.body || ''}`;
+        const now = Date.now();
+        const last = recentPushes.get(key);
+        if (last && now - last < DEDUP_WINDOW_MS) return; // duplicate, skip
+        recentPushes.set(key, now);
+        // Garbage-collect old entries
+        for (const [k, t] of recentPushes) {
+          if (now - t > DEDUP_WINDOW_MS) recentPushes.delete(k);
+        }
         toast.message(notification.title || 'Notification', { description: notification.body });
       });
     } catch (e) {
