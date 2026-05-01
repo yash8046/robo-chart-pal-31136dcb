@@ -87,7 +87,7 @@ function badgeFor(state: OrderUiState): BadgeSpec {
 }
 
 const TONE_CLASSES: Record<BadgeSpec['tone'], string> = {
-  queued: 'bg-info/10 text-info/90',
+  queued: 'bg-primary/10 text-primary/90',
   pending: 'bg-muted/30 text-muted-foreground/80',
   warning: 'bg-warning/15 text-warning/90',
   danger: 'bg-loss/15 text-loss/90',
