@@ -268,45 +268,6 @@ export function DailyRewardPopup() {
   );
 }
 
-export function CreditsRewardHistory() {
-  const { user } = useAuth();
-  const [items, setItems] = useState<Array<{ id: string; amount: number; source: string; created_at: string }>>([]);
-
-  useEffect(() => {
-    if (!user) return;
-    supabase
-      .from('credit_ledger')
-      .select('id, amount, source, created_at')
-      .eq('user_id', user.id)
-      .eq('type', 'grant')
-      .order('created_at', { ascending: false })
-      .limit(8)
-      .then(({ data }) => setItems((data ?? []) as Array<{ id: string; amount: number; source: string; created_at: string }>));
-  }, [user]);
-
-  const rows = items.filter((item) => item.amount > 0);
-
-  return (
-    <div className="space-y-2">
-      {rows.length === 0 ? (
-        <div className="rounded-2xl border px-3 py-4 text-center text-[11px] font-semibold text-muted-foreground" style={{ background: 'hsl(var(--background) / 0.38)', borderColor: 'hsl(var(--border) / 0.48)' }}>
-          Claim rewards to build your credit history.
-        </div>
-      ) : rows.map((item) => (
-        <div key={item.id} className="flex items-center gap-3 rounded-2xl border px-3 py-2.5" style={{ background: 'hsl(var(--background) / 0.38)', borderColor: 'hsl(var(--border) / 0.48)' }}>
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl" style={{ background: 'hsl(var(--gain) / 0.13)' }}>
-            <Coins className="h-4 w-4 text-gain" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-black text-foreground">{item.source === 'daily_login_reward' ? 'Daily reward claimed' : item.source.replace(/_/g, ' ')}</span>
-            <span className="block text-[10px] font-semibold text-muted-foreground">{formatLedgerDate(item.created_at)}</span>
-          </span>
-          <span className="flex items-center gap-1 font-black text-gain"><Zap className="h-3.5 w-3.5" />+{item.amount}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export function CreditsHeaderTotal({ totalCredits, loading, planLabel }: { totalCredits: number; loading: boolean; planLabel: string }) {
   return (
