@@ -45,19 +45,11 @@ function scopedKey(userId: string, key: string): string {
   return `u:${userId}:${key}`;
 }
 
-/** Read a user-scoped counter. Falls back to legacy (unscoped) key on first read and migrates it. */
+/** Read a user-scoped counter. */
 export function getUserCounter(userId: string, key: TrackingKey): number {
   const scoped = scopedKey(userId, key);
   const val = localStorage.getItem(scoped);
   if (val !== null) return Number(val);
-
-  // Migrate legacy unscoped value
-  const legacy = localStorage.getItem(key);
-  if (legacy !== null) {
-    localStorage.setItem(scoped, legacy);
-    // Don't remove legacy — other accounts might still need migration
-    return Number(legacy);
-  }
   return 0;
 }
 
