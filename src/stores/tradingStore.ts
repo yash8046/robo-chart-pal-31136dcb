@@ -190,6 +190,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   currentChartPrice: 0,
   currentChartPriceUpdatedAt: 0,
   marketRegion: 'IN',
+  lastTradeOutcome: null,
 
   setSelectedSymbol: (symbol) => set({ selectedSymbol: symbol, currentChartPrice: 0, currentChartPriceUpdatedAt: 0 }),
   setSelectedTimeframe: (tf) => set({ selectedTimeframe: tf }),
