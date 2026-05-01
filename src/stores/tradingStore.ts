@@ -633,6 +633,10 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       // Fetch live price.
       const data = await fetchYahooFinanceData(fetchSymbol, 'SD_1D', false, undefined, true, !!order.yahooSymbol);
       if (!isStockMarketOpen(order.yahooSymbol || data.symbol)) return false;
+      // Holiday guard: weekday/hours say "open" but Yahoo's latest tick is from
+      // a previous session (e.g. NSE closed for Maharashtra Day). Skip — wait
+      // for next session instead of executing against a stale close price.
+      if (isLikelyMarketHoliday(data, order.yahooSymbol || data.symbol)) return false;
       const fresh = assertFreshStockQuote(data, order.yahooSymbol || data.symbol);
       const isUS = order.yahooSymbol ? !isIndianYahooSymbol(order.yahooSymbol) : false;
       const currentPriceInr = isUS ? fresh.price * latestUsdToInr : fresh.price;
@@ -701,7 +705,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const pos = state.positions.find(p => p.id === positionId);
     if (!pos) return false;
     const data = await fetchYahooFinanceData(pos.yahooSymbol || pos.symbol, 'SD_1D', false, undefined, true, !!pos.yahooSymbol);
-    if (!isStockMarketOpen(pos.yahooSymbol || data.symbol)) {
+    const isHoliday = isLikelyMarketHoliday(data, pos.yahooSymbol || data.symbol);
+    if (!isStockMarketOpen(pos.yahooSymbol || data.symbol) || isHoliday) {
       const last = lastKnownStockPrice(data);
       if (!last) throw new Error('Last price unavailable. Please refresh and try again.');
       const isUS = pos.yahooSymbol ? !isIndianYahooSymbol(pos.yahooSymbol) : false;
