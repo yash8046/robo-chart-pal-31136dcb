@@ -533,6 +533,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
       }
       await get().loadFromDB();
+      set({ lastTradeOutcome: { ok: true, queued: false } });
       return true;
     }
   },
