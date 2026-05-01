@@ -8,6 +8,7 @@ import {
   Container,
   Head,
   Heading,
+  Hr,
   Html,
   Link,
   Preview,
@@ -41,6 +42,13 @@ export const SignupEmail = ({
         <Button style={button} href={confirmationUrl}>
           Get Started
         </Button>
+        <Hr style={divider} />
+        <Text style={helpText}>
+          Forgot your password?{' '}
+          <Link href={`${siteUrl}/#/reset-password`} style={link}>
+            Reset it here
+          </Link>
+        </Text>
         <Text style={footer}>
           If you didn't create an account, you can safely ignore this email.
         </Text>
@@ -57,4 +65,6 @@ const h1 = { fontSize: '22px', fontWeight: 'bold' as const, color: '#1a1a2e', ma
 const text = { fontSize: '14px', color: '#6b7280', lineHeight: '1.5', margin: '0 0 25px' }
 const link = { color: '#2bb5a0', textDecoration: 'underline' }
 const button = { backgroundColor: '#2bb5a0', color: '#0b1120', fontSize: '14px', fontWeight: 'bold' as const, borderRadius: '8px', padding: '12px 24px', textDecoration: 'none' }
-const footer = { fontSize: '12px', color: '#999999', margin: '30px 0 0' }
+const divider = { borderColor: '#e5e7eb', margin: '24px 0' }
+const helpText = { fontSize: '13px', color: '#6b7280', lineHeight: '1.5', margin: '0 0 12px' }
+const footer = { fontSize: '12px', color: '#999999', margin: '16px 0 0' }
