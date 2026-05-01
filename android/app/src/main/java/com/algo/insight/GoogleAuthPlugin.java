@@ -87,7 +87,13 @@ public class GoogleAuthPlugin extends Plugin {
                         public void onError(@NonNull GetCredentialException e) {
                             Log.w(TAG, "Credential Manager failed: " + e.getClass().getSimpleName()
                                     + " — " + e.getMessage());
-                            // Silently fall back to legacy
+                            // User cancelled — don't fall back, just reject
+                            if (e instanceof GetCredentialCancellationException) {
+                                Log.d(TAG, "User cancelled Credential Manager picker");
+                                call.reject("Sign-in cancelled", "CANCELLED");
+                                return;
+                            }
+                            // Actual error — fall back to legacy
                             tryLegacyGoogleSignIn(call);
                         }
                     }
