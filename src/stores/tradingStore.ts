@@ -489,6 +489,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       if (failed?.error) throw failed.error;
       window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
       await get().loadFromDB();
+      set({ lastTradeOutcome: { ok: true, queued: false } });
       return true;
     } else {
       const pos = state.positions.find(p => p.symbol === symbol);
