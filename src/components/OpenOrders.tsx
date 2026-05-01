@@ -31,6 +31,15 @@ export default function OpenOrders() {
   const { limitOrders, cancelLimitOrder } = useTradingStore();
   const openOrders = limitOrders.filter((order) => order.status === 'pending' || order.status === 'open');
 
+  // Re-render every second so the countdowns tick down live.
+  // Hook must run unconditionally before any early-return for valid Rules-of-Hooks behavior.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (openOrders.length === 0) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [openOrders.length]);
+
   if (openOrders.length === 0) return null;
 
   const handleCancel = async (orderId: string) => {
@@ -41,8 +50,6 @@ export default function OpenOrders() {
       toast.error(err?.message || 'Could not cancel order');
     }
   };
-
-  const now = Date.now();
 
   return (
     <section className="space-y-2">
