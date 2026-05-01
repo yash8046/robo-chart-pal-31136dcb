@@ -144,29 +144,17 @@ export default function AuthPage() {
                   <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)}
                     className="w-full pl-10 pr-4 py-2.5 bg-secondary border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" required minLength={6} />
                 </div>
-                {isLogin && (
-                  <div className="flex justify-end -mt-1">
-                    <button
-                      type="button"
-                      onClick={() => setIsForgotPassword(true)}
-                      className="min-h-11 px-1 text-sm font-semibold text-primary hover:text-primary/80 transition-colors"
-                    >
-                      Forgot password?
-                    </button>
-                  </div>
-                )}
                 <button type="submit" disabled={loading}
                   className="w-full py-2.5 bg-primary text-primary-foreground font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2 text-sm">
                   {loading ? 'Please wait...' : (<>{isLogin ? 'Sign In' : 'Create Account'}<ArrowRight className="w-4 h-4" /></>)}
                 </button>
               </form>
             </>
-          )}
 
           <div className="mt-6 text-center">
-            <button onClick={() => { if (isForgotPassword) { setIsForgotPassword(false); } else { setIsLogin(!isLogin); } }}
+            <button onClick={() => setIsLogin(!isLogin)}
               className="text-sm text-muted-foreground hover:text-primary transition-colors">
-              {isForgotPassword ? 'Back to Sign In' : isLogin ? "Don't have an account? Sign up" : 'Already have an account? Sign in'}
+              {isLogin ? "Don't have an account? Sign up" : 'Already have an account? Sign in'}
             </button>
           </div>
         </div>
