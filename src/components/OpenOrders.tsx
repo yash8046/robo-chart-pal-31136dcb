@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Clock3, XCircle, Zap, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 import StockLogo from '@/components/StockLogo';
