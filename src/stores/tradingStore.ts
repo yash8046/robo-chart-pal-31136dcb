@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { assertFreshStockQuote, isStockMarketOpen, lastKnownStockPrice, logTradePrice, getMarketSession } from '@/lib/tradePriceSafety';
+import { assertFreshStockQuote, isStockMarketOpen, isLikelyMarketHoliday, lastKnownStockPrice, logTradePrice, getMarketSession } from '@/lib/tradePriceSafety';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
 const formatINR = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -419,8 +419,10 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       ? undefined // let isStockMarketOpen infer from the yahoo suffix
       : state.marketRegion;
 
-    // After-hours: queue as a pending limit order at the last known close price.
-    if (!isStockMarketOpen(resolvedYahoo, resolvedRegion)) {
+    // After-hours OR market holiday: queue as a pending limit order at the last known close price.
+    // Holiday detection: weekday/hours say "open" but Yahoo's latest tick is from a previous session.
+    const marketClosed = !isStockMarketOpen(resolvedYahoo, resolvedRegion) || isLikelyMarketHoliday(liveQuote, resolvedYahoo, resolvedRegion);
+    if (marketClosed) {
       const last = lastKnownStockPrice(liveQuote);
       if (!last) throw new Error('Last price unavailable. Please refresh and try again.');
       const lastInr = isUS ? last.price * latestUsdToInr : last.price;
