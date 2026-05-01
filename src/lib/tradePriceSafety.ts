@@ -92,6 +92,22 @@ export function getMarketSession(yahooSymbol?: string, region?: 'IN' | 'US'): {
   return { isOpen, nextOpen, nextClose };
 }
 
+/**
+ * Returns true when the live Yahoo quote is from a previous trading day even
+ * though our weekday/hour heuristic says the market should be open. This is the
+ * signature of a public holiday (e.g. Maharashtra Day on the NSE) — Yahoo only
+ * publishes the prior session's close. Treat such days as market-closed so the
+ * order engine queues the order instead of rejecting it as "stale".
+ */
+export function isLikelyMarketHoliday(resp: YahooResponse, yahooSymbol?: string, region?: 'IN' | 'US'): boolean {
+  const timestamp = Number(resp.regularMarketTime || 0) * 1000;
+  if (!timestamp) return false;
+  const zone = isIndianYahooSymbol(yahooSymbol || resp.symbol) || region === 'IN' ? 'Asia/Kolkata' : 'America/New_York';
+  const quoteDate = zonedParts(zone, timestamp).dateKey;
+  const currentDate = zonedParts(zone).dateKey;
+  return quoteDate !== currentDate;
+}
+
 export function assertFreshStockQuote(resp: YahooResponse, yahooSymbol?: string, region?: 'IN' | 'US'): FreshPrice {
   if (!isStockMarketOpen(yahooSymbol || resp.symbol, region)) {
     throw new Error('Market is closed. Market orders are blocked until the next session opens.');
@@ -108,7 +124,10 @@ export function assertFreshStockQuote(resp: YahooResponse, yahooSymbol?: string,
   const currentDate = zonedParts(zone).dateKey;
   const ageMs = Date.now() - timestamp;
 
-  if (quoteDate !== currentDate || ageMs < -60_000 || ageMs > 15 * 60_000) {
+  if (quoteDate !== currentDate) {
+    throw new Error('Market appears closed today (likely a holiday). Orders will be queued for the next session.');
+  }
+  if (ageMs < -60_000 || ageMs > 15 * 60_000) {
     throw new Error('Stale market price detected. Please wait for a fresh live tick.');
   }
 
