@@ -7,7 +7,7 @@ import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { showTradeAdBeforeExecution } from '@/lib/adService';
-import { isStockMarketOpen } from '@/lib/tradePriceSafety';
+
 
 interface Props {
   open: boolean;
