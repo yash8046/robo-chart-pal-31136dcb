@@ -199,7 +199,11 @@ export async function fetchYahooFinanceData(
         if (widened.candles && widened.candles.length > 0) {
           result = {
             ...widened,
+            // Preserve the original live-quote metadata so downstream
+            // freshness/holiday checks still see the true last-tick time.
             regularMarketPrice: result.regularMarketPrice || widened.regularMarketPrice,
+            regularMarketTime: result.regularMarketTime || widened.regularMarketTime,
+            marketState: result.marketState || widened.marketState,
             previousClose: result.previousClose || widened.previousClose,
           };
           break;
