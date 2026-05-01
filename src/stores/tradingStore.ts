@@ -149,6 +149,11 @@ interface TradingState {
   currentChartPrice: number;
   currentChartPriceUpdatedAt: number;
   marketRegion: 'IN' | 'US';
+  /** Outcome of the most recent executeTrade / closePosition call. UI reads this
+   * to differentiate between an immediate fill and a queued-for-next-session
+   * order (e.g. weekend, after-hours, public holiday). Cleared at the start of
+   * every trade attempt. */
+  lastTradeOutcome: null | { ok: boolean; queued: boolean; reason?: 'closed' | 'holiday' | 'weekend' };
   setSelectedSymbol: (symbol: string) => void;
   setSelectedTimeframe: (tf: string) => void;
   setMarketRegion: (region: 'IN' | 'US') => void;
