@@ -1583,6 +1583,15 @@ export type Database = {
         }
         Returns: Json
       }
+      reschedule_limit_order: {
+        Args: {
+          _expires_at: string
+          _order_id: string
+          _timeout_at: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       sell_sip_units: {
         Args: {
           _holding_id: string
