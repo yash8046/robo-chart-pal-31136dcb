@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -8,43 +8,91 @@ const CALLBACK_PATH = 'auth/callback';
 /** Whether the app is running inside a native Capacitor shell */
 export const isNative = () => Capacitor.isNativePlatform();
 
+// ── Custom native plugin interface ──────────────────────────────────────
+interface GoogleAuthPlugin {
+  signIn(): Promise<{ idToken: string; method: string }>;
+}
+
+const GoogleAuth = registerPlugin<GoogleAuthPlugin>('GoogleAuth');
+
 /**
- * Initiate Google OAuth inside Capacitor using Firebase Authentication plugin.
+ * Initiate Google Sign-In on native Android.
  *
- * Flow:
- * 1. Opens native Google account selector on Android
- * 2. User picks account & consents
- * 3. Plugin returns idToken
- * 4. We call supabase.auth.signInWithIdToken() to create/login session
- * 5. AuthContext detects session → user is logged in
+ * Cascade:
+ *  1. Custom GoogleAuth plugin (Credential Manager → legacy GoogleSignInClient)
+ *  2. Firebase Authentication plugin (fallback)
+ *  3. Web OAuth redirect (last resort)
  *
- * No browser, no redirects, no relay page needed.
+ * The user should never see a raw error — every failure silently cascades.
  */
 export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
+  // ── Attempt 1: Custom native plugin (Credential Manager + legacy fallback) ──
   try {
-    // Dynamic import so web builds don't pull in the native plugin
+    console.log('[CapacitorAuth] Trying custom GoogleAuth plugin...');
+    const result = await GoogleAuth.signIn();
+    const idToken = result?.idToken;
+
+    if (idToken) {
+      console.log('[CapacitorAuth] GoogleAuth plugin success via:', result.method);
+      const { error } = await supabase.auth.signInWithIdToken({
+        provider: 'google',
+        token: idToken,
+      });
+      if (error) throw error;
+      console.log('[CapacitorAuth] Supabase session created via custom plugin');
+      return {};
+    }
+  } catch (e: any) {
+    const msg = e?.message || String(e);
+    // User cancelled — propagate so UI can handle silently
+    if (msg.includes('CANCELLED') || msg.includes('cancelled')) {
+      console.log('[CapacitorAuth] User cancelled sign-in');
+      return { error: new Error('Sign-in cancelled') };
+    }
+    console.warn('[CapacitorAuth] Custom plugin failed, trying Firebase fallback:', msg);
+  }
+
+  // ── Attempt 2: Firebase Authentication plugin ──
+  try {
+    console.log('[CapacitorAuth] Trying Firebase Authentication plugin...');
     const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
-
     const result = await FirebaseAuthentication.signInWithGoogle();
-
     const idToken = result.credential?.idToken;
+
     if (!idToken) {
-      throw new Error('No ID token returned from Google Sign-In');
+      throw new Error('No ID token from Firebase plugin');
     }
 
-    // Exchange the Google ID token for a Supabase session
     const { error } = await supabase.auth.signInWithIdToken({
       provider: 'google',
       token: idToken,
     });
-
     if (error) throw error;
+    console.log('[CapacitorAuth] Supabase session created via Firebase plugin');
+    return {};
+  } catch (e: any) {
+    const msg = e?.message || String(e);
+    if (msg.includes('cancelled') || msg.includes('CANCELLED')) {
+      return { error: new Error('Sign-in cancelled') };
+    }
+    console.warn('[CapacitorAuth] Firebase plugin failed, trying web OAuth:', msg);
+  }
 
-    console.log('[CapacitorAuth] Native Google sign-in successful');
+  // ── Attempt 3: Web OAuth redirect (last resort) ──
+  try {
+    console.log('[CapacitorAuth] Falling back to web OAuth...');
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback?native=1`,
+      },
+    });
+    if (error) throw error;
+    // Browser will redirect — return empty (session will be picked up on return)
     return {};
   } catch (e) {
-    console.error('[CapacitorAuth] Native Google sign-in error:', e);
-    return { error: e instanceof Error ? e : new Error(String(e)) };
+    console.error('[CapacitorAuth] All sign-in methods failed:', e);
+    return { error: e instanceof Error ? e : new Error('Google Sign-In failed. Please try again.') };
   }
 }
 
@@ -57,7 +105,6 @@ export async function initNativeGoogleAuth() {
 
   try {
     const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
-    // No explicit init needed — plugin auto-configures from google-services.json
     console.log('[CapacitorAuth] FirebaseAuthentication ready');
   } catch (e) {
     console.warn('[CapacitorAuth] FirebaseAuthentication init failed (expected on web):', e);
@@ -71,13 +118,11 @@ export async function initNativeGoogleAuth() {
 export function setupDeepLinkListener(onAuthenticated?: () => void) {
   if (!isNative()) return;
 
-  // Listen for deep link callbacks (fallback for other auth flows)
   App.addListener('appUrlOpen', async ({ url }) => {
     console.log('[CapacitorAuth] appUrlOpen:', url);
 
     if (!url.startsWith(`${CUSTOM_SCHEME}://${CALLBACK_PATH}`)) return;
 
-    // Extract tokens from fragment or query
     let accessToken: string | null = null;
     let refreshToken: string | null = null;
 
@@ -111,7 +156,6 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
     }
   });
 
-  // Refresh session when app resumes
   App.addListener('resume', async () => {
     try {
       const { data } = await supabase.auth.getSession();
