@@ -81,6 +81,14 @@ dependencies {
     // Google Play Billing
     implementation 'com.android.billingclient:billing:7.1.1'
 
+    // Credential Manager for modern Google Sign-In
+    implementation 'androidx.credentials:credentials:1.3.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+
+    // Legacy Google Sign-In (fallback)
+    implementation 'com.google.android.gms:play-services-auth:21.3.0'
+
     // Google Mobile Ads SDK (for App Open Ads + mediation)
     implementation 'com.google.android.gms:play-services-ads:23.6.0'
 

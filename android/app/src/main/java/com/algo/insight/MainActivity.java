@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
         // Register custom plugins before super.onCreate
         registerPlugin(BillingPlugin.class);
         registerPlugin(AppOpenAdPlugin.class);
+        registerPlugin(GoogleAuthPlugin.class);
         EdgeToEdge.enable(
             this,
             SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
