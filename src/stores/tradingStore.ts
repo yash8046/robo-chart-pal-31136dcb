@@ -720,6 +720,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   },
 
   closePosition: async (positionId) => {
+    set({ lastTradeOutcome: null });
     const userId = await getUserId();
     if (!userId) return false;
 
@@ -727,13 +728,22 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const pos = state.positions.find(p => p.id === positionId);
     if (!pos) return false;
     const data = await fetchYahooFinanceData(pos.yahooSymbol || pos.symbol, 'SD_1D', false, undefined, true, !!pos.yahooSymbol);
-    const isHoliday = isLikelyMarketHoliday(data, pos.yahooSymbol || data.symbol);
-    if (!isStockMarketOpen(pos.yahooSymbol || data.symbol) || isHoliday) {
+    const sessionOpen = isStockMarketOpen(pos.yahooSymbol || data.symbol);
+    const isHoliday = sessionOpen && isLikelyMarketHoliday(data, pos.yahooSymbol || data.symbol);
+    if (!sessionOpen || isHoliday) {
       const last = lastKnownStockPrice(data);
       if (!last) throw new Error('Last price unavailable. Please refresh and try again.');
       const isUS = pos.yahooSymbol ? !isIndianYahooSymbol(pos.yahooSymbol) : false;
       const lastInr = isUS ? last.price * latestUsdToInr : last.price;
-      return get().placeLimitSellOrder(pos.symbol, pos.yahooSymbol, pos.symbol, lastInr, pos.quantity);
+      const placed = await get().placeLimitSellOrder(pos.symbol, pos.yahooSymbol, pos.symbol, lastInr, pos.quantity);
+      const reason: 'holiday' | 'weekend' | 'closed' = isHoliday
+        ? 'holiday'
+        : (() => {
+            const wk = new Date().toLocaleString('en-US', { weekday: 'short', timeZone: isIndianYahooSymbol(pos.yahooSymbol) ? 'Asia/Kolkata' : 'America/New_York' });
+            return (wk === 'Sat' || wk === 'Sun') ? 'weekend' : 'closed';
+          })();
+      set({ lastTradeOutcome: { ok: placed, queued: placed, reason } });
+      return placed;
     }
     const fresh = assertFreshStockQuote(data, pos.yahooSymbol || data.symbol);
     const exitPrice = pos.yahooSymbol && !isIndianYahooSymbol(pos.yahooSymbol) ? fresh.price * latestUsdToInr : fresh.price;
