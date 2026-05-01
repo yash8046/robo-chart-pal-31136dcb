@@ -161,10 +161,6 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       // globally selected marketRegion — a user can hold US stocks while
       // browsing the India region, and vice versa). The yahooSymbol suffix
       // (.NS / .BO) drives correct timezone-aware market-hours checks.
-      const resolvedRegion: 'IN' | 'US' | undefined = resolvedYahoo
-        ? undefined
-        : useTradingStore.getState().marketRegion;
-      const marketClosed = !isStockMarketOpen(resolvedYahoo, resolvedRegion);
       const executed = await executeTrade(symbol, side, price, qty, resolvedYahoo);
       if (!executed) {
         toast.error('Order was not executed. Please check balance or quantity.');
@@ -173,8 +169,18 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       }
       setSuccess(true);
       triggerHaptic();
-      if (marketClosed) {
-        toast.success(`${isBuy ? 'Buy' : 'Sell'} order queued — will execute when market opens`);
+      // Read the authoritative outcome set by the store. This correctly
+      // distinguishes immediate fills from queued orders (after-hours, weekend,
+      // public holiday) — the store knows about holidays via Yahoo metadata.
+      const outcome = useTradingStore.getState().lastTradeOutcome;
+      if (outcome?.queued) {
+        const verb = isBuy ? 'Buy' : 'Sell';
+        const msg = outcome.reason === 'holiday'
+          ? `${verb} order queued — market closed for holiday. Will execute on next trading day.`
+          : outcome.reason === 'weekend'
+            ? `${verb} order queued — markets closed for the weekend. Will execute when they reopen.`
+            : `${verb} order queued — will execute when market opens.`;
+        toast.success(msg);
       } else {
         toast.success(`${isBuy ? 'Buy' : 'Sell'} order executed`);
       }
