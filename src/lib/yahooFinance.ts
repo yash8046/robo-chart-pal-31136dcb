@@ -171,25 +171,42 @@ export async function fetchYahooFinanceData(
     );
   }
 
-  // Holiday/weekend fallback: intraday timeframes return 0 candles when the
-  // exchange is closed for the whole day. Widen the range so the chart still
-  // renders historical data instead of showing a blank canvas.
-  const isIntradayTimeframe = ['1m', '5m', '15m', '1H', '4H', 'SD_1D', 'SD_1W'].includes(timeframe);
-  if (isIntradayTimeframe && (!result.candles || result.candles.length === 0)) {
-    const fallback = backtest ? BACKTEST_INTERVAL_MAP['1D'] : INTERVAL_MAP['1D'];
-    try {
-      const widened = await invokeYahoo(
-        result.symbol || normalizedSymbol,
-        fallback.interval,
-        fallback.range,
-        inferredRegion,
-        true,
-      );
-      if (widened.candles && widened.candles.length > 0) {
-        result = { ...widened, regularMarketPrice: result.regularMarketPrice || widened.regularMarketPrice };
+  // Holiday / empty-data fallback: when the exchange is closed for the whole
+  // day (e.g. Maharashtra Day on NSE), Yahoo returns 0 candles for intraday
+  // ranges. Walk down a chain of progressively wider/coarser ranges so the
+  // chart always renders the most recent available candles instead of a blank
+  // canvas. Tries to preserve granularity when possible.
+  const FALLBACK_CHAIN: Array<{ interval: string; range: string }> = [
+    { interval: '5m', range: '5d' },
+    { interval: '15m', range: '1mo' },
+    { interval: '1h', range: '3mo' },
+    { interval: '1d', range: '6mo' },
+    { interval: '1wk', range: '2y' },
+  ];
+
+  if (!result.candles || result.candles.length === 0) {
+    for (const fb of FALLBACK_CHAIN) {
+      // Skip fallbacks that aren't strictly wider than what we already tried.
+      if (fb.interval === params.interval && fb.range === params.range) continue;
+      try {
+        const widened = await invokeYahoo(
+          result.symbol || normalizedSymbol,
+          fb.interval,
+          fb.range,
+          inferredRegion,
+          true,
+        );
+        if (widened.candles && widened.candles.length > 0) {
+          result = {
+            ...widened,
+            regularMarketPrice: result.regularMarketPrice || widened.regularMarketPrice,
+            previousClose: result.previousClose || widened.previousClose,
+          };
+          break;
+        }
+      } catch {
+        // try the next fallback
       }
-    } catch {
-      // ignore — return original empty result
     }
   }
 
