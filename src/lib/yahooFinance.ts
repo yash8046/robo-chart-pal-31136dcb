@@ -171,6 +171,28 @@ export async function fetchYahooFinanceData(
     );
   }
 
+  // Holiday/weekend fallback: intraday timeframes return 0 candles when the
+  // exchange is closed for the whole day. Widen the range so the chart still
+  // renders historical data instead of showing a blank canvas.
+  const isIntradayTimeframe = ['1m', '5m', '15m', '1H', '4H', 'SD_1D', 'SD_1W'].includes(timeframe);
+  if (isIntradayTimeframe && (!result.candles || result.candles.length === 0)) {
+    const fallback = backtest ? BACKTEST_INTERVAL_MAP['1D'] : INTERVAL_MAP['1D'];
+    try {
+      const widened = await invokeYahoo(
+        result.symbol || normalizedSymbol,
+        fallback.interval,
+        fallback.range,
+        inferredRegion,
+        true,
+      );
+      if (widened.candles && widened.candles.length > 0) {
+        result = { ...widened, regularMarketPrice: result.regularMarketPrice || widened.regularMarketPrice };
+      }
+    } catch {
+      // ignore — return original empty result
+    }
+  }
+
   dataCache.set(cacheKey, { data: result, ts: Date.now() });
   return result;
 }
