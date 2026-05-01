@@ -44,42 +44,6 @@ export type Database = {
         }
         Relationships: []
       }
-      credit_ledger: {
-        Row: {
-          amount: number
-          bucket: string
-          created_at: string
-          id: string
-          metadata: Json
-          reference_id: string
-          source: string
-          type: string
-          user_id: string
-        }
-        Insert: {
-          amount: number
-          bucket: string
-          created_at?: string
-          id?: string
-          metadata?: Json
-          reference_id: string
-          source: string
-          type: string
-          user_id: string
-        }
-        Update: {
-          amount?: number
-          bucket?: string
-          created_at?: string
-          id?: string
-          metadata?: Json
-          reference_id?: string
-          source?: string
-          type?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       daily_missions: {
         Row: {
           completed: boolean
