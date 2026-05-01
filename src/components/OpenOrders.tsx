@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Clock3, XCircle, Zap, Shield } from 'lucide-react';
+import { Clock3, XCircle, Zap, Shield, Hourglass, AlertTriangle, CalendarClock } from 'lucide-react';
 import { toast } from 'sonner';
 import StockLogo from '@/components/StockLogo';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -7,6 +7,8 @@ import { displayStockSymbol } from '@/lib/displaySymbols';
 
 const formatINR = (value: number) => `₹${value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+// Reasons surfaced AFTER the order leaves the open queue (rendered as a small
+// note under the row before it disappears on the next loadFromDB tick).
 const REASON_LABEL: Record<string, string> = {
   expired_eod: 'Expired at market close',
   ioc_market_closed: 'IOC cancelled — market closed',
@@ -26,6 +28,70 @@ function formatRemaining(ms: number): string {
   if (m > 0) return `${m}m ${s}s`;
   return `${s}s`;
 }
+
+/**
+ * Distinct lifecycle states a still-open limit order can be in. Unified across
+ * BUY and SELL so the user sees consistent language regardless of side.
+ *
+ * Precedence (highest first):
+ *   expired       → expiresAt has passed, watcher hasn't reaped it yet
+ *   auto_cancel   → timeoutAt has passed, no market fallback configured
+ *   queued        → no timeoutAt and no expiresAt (placed during holiday/weekend)
+ *   fallback_soon → timeout countdown active and market fallback enabled
+ *   pending       → normal "waiting for limit price" state with optional countdowns
+ */
+type OrderUiState =
+  | { kind: 'expired' }
+  | { kind: 'auto_cancel' }
+  | { kind: 'queued' }
+  | { kind: 'fallback_soon'; msLeft: number; expiryMs: number | null }
+  | { kind: 'pending'; timeoutMs: number | null; expiryMs: number | null };
+
+function classifyOrder(
+  order: { timeoutAt?: number | null; expiresAt?: number | null; allowMarketFallback?: boolean },
+  now: number,
+): OrderUiState {
+  const timeoutMs = order.timeoutAt ? order.timeoutAt - now : null;
+  const expiryMs = order.expiresAt ? order.expiresAt - now : null;
+
+  if (expiryMs !== null && expiryMs <= 0) return { kind: 'expired' };
+  if (timeoutMs !== null && timeoutMs <= 0 && !order.allowMarketFallback) {
+    return { kind: 'auto_cancel' };
+  }
+  if (order.timeoutAt == null && order.expiresAt == null) return { kind: 'queued' };
+  if (timeoutMs !== null && timeoutMs > 0 && order.allowMarketFallback) {
+    return { kind: 'fallback_soon', msLeft: timeoutMs, expiryMs };
+  }
+  return { kind: 'pending', timeoutMs, expiryMs };
+}
+
+interface BadgeSpec {
+  label: string;
+  tone: 'queued' | 'pending' | 'warning' | 'danger';
+  Icon: typeof Hourglass;
+}
+
+function badgeFor(state: OrderUiState): BadgeSpec {
+  switch (state.kind) {
+    case 'expired':
+      return { label: 'Expired', tone: 'danger', Icon: AlertTriangle };
+    case 'auto_cancel':
+      return { label: 'Auto-cancel pending', tone: 'warning', Icon: AlertTriangle };
+    case 'queued':
+      return { label: 'Queued for next trading day', tone: 'queued', Icon: CalendarClock };
+    case 'fallback_soon':
+      return { label: 'Fallback armed', tone: 'warning', Icon: Zap };
+    case 'pending':
+      return { label: 'Working', tone: 'pending', Icon: Hourglass };
+  }
+}
+
+const TONE_CLASSES: Record<BadgeSpec['tone'], string> = {
+  queued: 'bg-primary/10 text-primary/90',
+  pending: 'bg-muted/30 text-muted-foreground/80',
+  warning: 'bg-warning/15 text-warning/90',
+  danger: 'bg-loss/15 text-loss/90',
+};
 
 export default function OpenOrders() {
   const { limitOrders, cancelLimitOrder } = useTradingStore();
@@ -63,12 +129,68 @@ export default function OpenOrders() {
 
       <div className="space-y-2">
         {openOrders.map((order) => {
-          const timeoutLeft = order.timeoutAt ? order.timeoutAt - now : null;
-          const expiryLeft = order.expiresAt ? order.expiresAt - now : null;
+          const state = classifyOrder(order, now);
+          const badge = badgeFor(state);
+          const BadgeIcon = badge.Icon;
+
+          // Helper text below the metric grid — always uses the SAME phrasing
+          // for buys and sells so the user sees consistent language.
+          const renderStatusDetail = () => {
+            switch (state.kind) {
+              case 'expired':
+                return (
+                  <span className="flex items-center gap-1">
+                    <AlertTriangle className="h-2.5 w-2.5" />
+                    Expired — will be cleared from queue shortly
+                  </span>
+                );
+              case 'auto_cancel':
+                return (
+                  <span className="flex items-center gap-1">
+                    <AlertTriangle className="h-2.5 w-2.5" />
+                    Limit not reached — auto-cancelling momentarily
+                  </span>
+                );
+              case 'queued':
+                return (
+                  <span className="flex items-center gap-1">
+                    <CalendarClock className="h-2.5 w-2.5" />
+                    Will execute on next trading day
+                  </span>
+                );
+              case 'fallback_soon':
+                return (
+                  <>
+                    <span className="flex items-center gap-1">
+                      <Zap className="h-2.5 w-2.5" />
+                      Market fallback in {formatRemaining(state.msLeft)}
+                    </span>
+                    {state.expiryMs !== null && state.expiryMs > 0 && (
+                      <span className="font-mono">Expires {formatRemaining(state.expiryMs)}</span>
+                    )}
+                  </>
+                );
+              case 'pending':
+                if ((state.timeoutMs ?? 0) <= 0 && (state.expiryMs ?? 0) <= 0) return null;
+                return (
+                  <>
+                    {state.timeoutMs !== null && state.timeoutMs > 0 && (
+                      <span className="flex items-center gap-1">
+                        <Shield className="h-2.5 w-2.5" />
+                        Auto-cancel in {formatRemaining(state.timeoutMs)} if not filled
+                      </span>
+                    )}
+                    {state.expiryMs !== null && state.expiryMs > 0 && (
+                      <span className="font-mono">Expires {formatRemaining(state.expiryMs)}</span>
+                    )}
+                  </>
+                );
+            }
+          };
 
           return (
             <div key={order.id} className="glass-surface rounded-2xl p-3">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <StockLogo symbol={order.symbol} name={order.stockName} size="sm" />
                   <div className="min-w-0">
@@ -90,14 +212,23 @@ export default function OpenOrders() {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleCancel(order.id)}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-loss/10 text-loss/80 active:scale-95"
-                  aria-label="Cancel limit order"
-                >
-                  <XCircle className="h-4 w-4" />
-                </button>
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  <span
+                    className={`flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${TONE_CLASSES[badge.tone]}`}
+                    aria-label={`Order status: ${badge.label}`}
+                  >
+                    <BadgeIcon className="h-2.5 w-2.5" />
+                    {badge.label}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleCancel(order.id)}
+                    className="flex h-8 w-8 items-center justify-center rounded-xl bg-loss/10 text-loss/80 active:scale-95"
+                    aria-label="Cancel limit order"
+                  >
+                    <XCircle className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
 
               <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/15 pt-3">
@@ -118,35 +249,11 @@ export default function OpenOrders() {
               </div>
 
               {(() => {
-                // No timeout AND no expiry → this is a queued-for-next-session order
-                // (e.g. placed during a public holiday or weekend). Show a friendly
-                // "waiting for market" label instead of any timeout/auto-cancel text.
-                const isQueuedNextSession = order.timeoutAt == null && order.expiresAt == null;
-                if (isQueuedNextSession) {
-                  return (
-                    <div className="mt-2 flex items-center gap-1 border-t border-border/10 pt-2 text-[9.5px] text-muted-foreground/55">
-                      <Clock3 className="h-2.5 w-2.5" />
-                      <span>Waiting — will execute on next trading day</span>
-                    </div>
-                  );
-                }
-                if (timeoutLeft === null && expiryLeft === null) return null;
-                const showTimeout = timeoutLeft !== null && timeoutLeft > 0;
-                const showExpiry = expiryLeft !== null && expiryLeft > 0;
-                if (!showTimeout && !showExpiry) return null;
+                const detail = renderStatusDetail();
+                if (!detail) return null;
                 return (
-                  <div className="mt-2 flex items-center justify-between border-t border-border/10 pt-2 text-[9.5px] text-muted-foreground/55">
-                    {showTimeout && (
-                      <span className="flex items-center gap-1">
-                        <Shield className="h-2.5 w-2.5" />
-                        {order.allowMarketFallback
-                          ? `Market fallback in ${formatRemaining(timeoutLeft!)}`
-                          : `Auto-cancel in ${formatRemaining(timeoutLeft!)} if not filled`}
-                      </span>
-                    )}
-                    {showExpiry && (
-                      <span className="font-mono">Expires {formatRemaining(expiryLeft!)}</span>
-                    )}
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border/10 pt-2 text-[9.5px] text-muted-foreground/55">
+                    {detail}
                   </div>
                 );
               })()}
