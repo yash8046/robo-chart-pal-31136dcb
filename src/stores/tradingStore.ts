@@ -547,7 +547,9 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     // Resolve session from the asset's yahoo suffix, not the UI region.
     const session = getMarketSession(yahooSymbol, yahooSymbol ? undefined : get().marketRegion);
     const timeoutAt = new Date((session.isOpen ? Date.now() : session.nextOpen) + 10 * 60_000).toISOString();
-    const expiresAt = tif === 'DAY' ? new Date(session.nextClose).toISOString() : null;
+    const expiresAt = options?.expiresAtOverride !== undefined
+      ? options.expiresAtOverride
+      : (tif === 'DAY' ? new Date(session.nextClose).toISOString() : null);
 
     const { data, error } = await (supabase as any).rpc('place_limit_buy_order', {
       _user_id: userId,
