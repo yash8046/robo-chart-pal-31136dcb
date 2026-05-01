@@ -7,7 +7,7 @@ import { completeGoogleWebRedirectSignIn, signInWithGoogleWeb } from '@/lib/fire
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
-  const [isForgotPassword, setIsForgotPassword] = useState(false);
+  
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
