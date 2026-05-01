@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Clock3, XCircle, Zap, Shield } from 'lucide-react';
+import { Clock3, XCircle, Zap, Shield, Hourglass, AlertTriangle, CalendarClock } from 'lucide-react';
 import { toast } from 'sonner';
 import StockLogo from '@/components/StockLogo';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -7,6 +7,8 @@ import { displayStockSymbol } from '@/lib/displaySymbols';
 
 const formatINR = (value: number) => `₹${value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+// Reasons surfaced AFTER the order leaves the open queue (rendered as a small
+// note under the row before it disappears on the next loadFromDB tick).
 const REASON_LABEL: Record<string, string> = {
   expired_eod: 'Expired at market close',
   ioc_market_closed: 'IOC cancelled — market closed',
@@ -26,6 +28,70 @@ function formatRemaining(ms: number): string {
   if (m > 0) return `${m}m ${s}s`;
   return `${s}s`;
 }
+
+/**
+ * Distinct lifecycle states a still-open limit order can be in. Unified across
+ * BUY and SELL so the user sees consistent language regardless of side.
+ *
+ * Precedence (highest first):
+ *   expired       → expiresAt has passed, watcher hasn't reaped it yet
+ *   auto_cancel   → timeoutAt has passed, no market fallback configured
+ *   queued        → no timeoutAt and no expiresAt (placed during holiday/weekend)
+ *   fallback_soon → timeout countdown active and market fallback enabled
+ *   pending       → normal "waiting for limit price" state with optional countdowns
+ */
+type OrderUiState =
+  | { kind: 'expired' }
+  | { kind: 'auto_cancel' }
+  | { kind: 'queued' }
+  | { kind: 'fallback_soon'; msLeft: number; expiryMs: number | null }
+  | { kind: 'pending'; timeoutMs: number | null; expiryMs: number | null };
+
+function classifyOrder(
+  order: { timeoutAt?: number | null; expiresAt?: number | null; allowMarketFallback?: boolean },
+  now: number,
+): OrderUiState {
+  const timeoutMs = order.timeoutAt ? order.timeoutAt - now : null;
+  const expiryMs = order.expiresAt ? order.expiresAt - now : null;
+
+  if (expiryMs !== null && expiryMs <= 0) return { kind: 'expired' };
+  if (timeoutMs !== null && timeoutMs <= 0 && !order.allowMarketFallback) {
+    return { kind: 'auto_cancel' };
+  }
+  if (order.timeoutAt == null && order.expiresAt == null) return { kind: 'queued' };
+  if (timeoutMs !== null && timeoutMs > 0 && order.allowMarketFallback) {
+    return { kind: 'fallback_soon', msLeft: timeoutMs, expiryMs };
+  }
+  return { kind: 'pending', timeoutMs, expiryMs };
+}
+
+interface BadgeSpec {
+  label: string;
+  tone: 'queued' | 'pending' | 'warning' | 'danger';
+  Icon: typeof Hourglass;
+}
+
+function badgeFor(state: OrderUiState): BadgeSpec {
+  switch (state.kind) {
+    case 'expired':
+      return { label: 'Expired', tone: 'danger', Icon: AlertTriangle };
+    case 'auto_cancel':
+      return { label: 'Auto-cancel pending', tone: 'warning', Icon: AlertTriangle };
+    case 'queued':
+      return { label: 'Queued for next trading day', tone: 'queued', Icon: CalendarClock };
+    case 'fallback_soon':
+      return { label: 'Fallback armed', tone: 'warning', Icon: Zap };
+    case 'pending':
+      return { label: 'Working', tone: 'pending', Icon: Hourglass };
+  }
+}
+
+const TONE_CLASSES: Record<BadgeSpec['tone'], string> = {
+  queued: 'bg-info/10 text-info/90',
+  pending: 'bg-muted/30 text-muted-foreground/80',
+  warning: 'bg-warning/15 text-warning/90',
+  danger: 'bg-loss/15 text-loss/90',
+};
 
 export default function OpenOrders() {
   const { limitOrders, cancelLimitOrder } = useTradingStore();
