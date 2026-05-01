@@ -102,10 +102,10 @@ export default function AuthPage() {
 
         <div className="bg-card border border-border rounded-xl p-8">
           <h2 className="text-xl font-bold text-foreground text-center mb-1">
-            {isForgotPassword ? 'Forgot Password' : isLogin ? 'Welcome Back' : 'Create Account'}
+            {isLogin ? 'Welcome Back' : 'Create Account'}
           </h2>
           <p className="text-sm text-muted-foreground text-center mb-6">
-            {isForgotPassword ? 'Enter your email to receive a reset link' : isLogin ? 'Sign in to access your portfolio' : 'Start paper trading with ₹10,00,000'}
+            {isLogin ? 'Sign in to access your portfolio' : 'Start paper trading with ₹10,00,000'}
           </p>
 
           {isForgotPassword ? (
