@@ -643,18 +643,68 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       return true;
     };
 
+    // Real brokerages keep DAY orders alive across non-trading days (holidays
+    // and unscheduled closures) by deferring the EOD reaper. We mirror that by
+    // clearing both deadlines on the order — the watcher will pick it up again
+    // on the next real trading session and either fill it or set fresh
+    // deadlines via a re-place flow.
+    const rescheduleToNextSession = async (order: LimitOrder, reason: 'holiday') => {
+      const { error } = await (supabase as any).rpc('reschedule_limit_order', {
+        _user_id: userId,
+        _order_id: order.id,
+        _expires_at: null,
+        _timeout_at: null,
+      });
+      if (error) {
+        console.warn('[checkLimitOrders] reschedule failed', { orderId: order.id, error });
+        return false;
+      }
+      try {
+        toast.info('Order kept open — market closed today', {
+          description: `${displayStockSymbol(order.symbol)} · ${order.side === 'sell' ? 'SHORT' : 'LONG'} ${order.quantity} — will execute on next trading day (${reason})`,
+        });
+      } catch {}
+      return true;
+    };
+
     const results = await Promise.allSettled(pending.map(async (order) => {
       const fetchSymbol = order.yahooSymbol || order.symbol;
       const marketOpen = isStockMarketOpen(order.yahooSymbol || fetchSymbol);
 
-      // Hard expiry (DAY past market close) — cancel regardless of market state.
-      if (order.expiresAt && now >= order.expiresAt) {
-        return expireOrder(order, 'expired_eod', 'Order cancelled — expired at market close');
-      }
-
       // IOC: only valid during live market; otherwise cancel immediately.
+      // (IOC has no holiday grace — it's a same-instant-or-cancel order.)
       if (order.timeInForce === 'IOC' && !marketOpen) {
         return expireOrder(order, 'ioc_market_closed', 'IOC order cancelled — market not open');
+      }
+
+      // Hard expiry handling. Critical edge case: an order placed Wed evening
+      // when Thursday turns out to be a holiday will have expiresAt = Thu close.
+      // Without this guard the watcher would cancel it Thursday EOD without any
+      // chance to fill. So before reaping, peek at the live quote — if today is
+      // a holiday, defer the deadline to the next session instead of cancelling.
+      if (order.expiresAt && now >= order.expiresAt) {
+        if (marketOpen) {
+          // Inside theoretical market hours but past expiry: this is the normal
+          // EOD case → cancel with the standard reason.
+          return expireOrder(order, 'expired_eod', 'Order cancelled — expired at market close');
+        }
+        // Market currently closed (weekend / after-hours / holiday). Probe the
+        // live quote to distinguish "expired during a real trading session that
+        // we missed" from "expired during a non-trading day".
+        try {
+          const probe = await fetchYahooFinanceData(fetchSymbol, 'SD_1D', false, undefined, true, !!order.yahooSymbol);
+          if (isLikelyMarketHoliday(probe, order.yahooSymbol || probe.symbol)) {
+            // Today was a non-trading day → keep the order alive for the next session.
+            return rescheduleToNextSession(order, 'holiday');
+          }
+        } catch (err) {
+          // If the probe fails (network down, etc.) prefer NOT to cancel — the
+          // watcher will retry shortly. Better to leave funds locked than to
+          // wrongly cancel a legitimate order.
+          console.warn('[checkLimitOrders] expiry probe failed; deferring', { orderId: order.id, err });
+          return false;
+        }
+        return expireOrder(order, 'expired_eod', 'Order cancelled — expired at market close');
       }
 
       // Market is closed and not yet expired → wait for next open.
@@ -664,9 +714,17 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       const data = await fetchYahooFinanceData(fetchSymbol, 'SD_1D', false, undefined, true, !!order.yahooSymbol);
       if (!isStockMarketOpen(order.yahooSymbol || data.symbol)) return false;
       // Holiday guard: weekday/hours say "open" but Yahoo's latest tick is from
-      // a previous session (e.g. NSE closed for Maharashtra Day). Skip — wait
-      // for next session instead of executing against a stale close price.
-      if (isLikelyMarketHoliday(data, order.yahooSymbol || data.symbol)) return false;
+      // a previous session (e.g. NSE closed for Maharashtra Day). Roll the
+      // deadlines forward so the watcher doesn't cancel later today, and skip
+      // execution — wait for next real session.
+      if (isLikelyMarketHoliday(data, order.yahooSymbol || data.symbol)) {
+        // Only reschedule if we still have a same-day deadline that would
+        // otherwise reap us. Avoid unnecessary writes if already null.
+        if (order.expiresAt != null || order.timeoutAt != null) {
+          await rescheduleToNextSession(order, 'holiday');
+        }
+        return false;
+      }
       const fresh = assertFreshStockQuote(data, order.yahooSymbol || data.symbol);
       const isUS = order.yahooSymbol ? !isIndianYahooSymbol(order.yahooSymbol) : false;
       const currentPriceInr = isUS ? fresh.price * latestUsdToInr : fresh.price;
