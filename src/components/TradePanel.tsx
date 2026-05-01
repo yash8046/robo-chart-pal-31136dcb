@@ -73,7 +73,19 @@ export default function TradePanel() {
       const executed = await executeTrade(selectedSymbol, side, price, Number(quantity), resolvedYahooSymbol);
       if (!executed) return;
       setQuantity('1');
-      toast.success(`${side === 'buy' ? 'Long' : 'Short'} simulated`);
+      // Read store outcome to differentiate immediate fill vs queued (holiday/after-hours/weekend).
+      const outcome = useTradingStore.getState().lastTradeOutcome;
+      if (outcome?.queued) {
+        const verb = side === 'buy' ? 'Long' : 'Short';
+        const msg = outcome.reason === 'holiday'
+          ? `${verb} order queued — market closed for holiday. Will execute on next trading day.`
+          : outcome.reason === 'weekend'
+            ? `${verb} order queued — markets closed for the weekend. Will execute when they reopen.`
+            : `${verb} order queued — will execute when market opens.`;
+        toast.success(msg);
+      } else {
+        toast.success(`${side === 'buy' ? 'Long' : 'Short'} simulated`);
+      }
     } catch (err: any) {
       toast.error(err?.message || 'Trade failed. Please try again.');
     }

@@ -149,12 +149,17 @@ interface TradingState {
   currentChartPrice: number;
   currentChartPriceUpdatedAt: number;
   marketRegion: 'IN' | 'US';
+  /** Outcome of the most recent executeTrade / closePosition call. UI reads this
+   * to differentiate between an immediate fill and a queued-for-next-session
+   * order (e.g. weekend, after-hours, public holiday). Cleared at the start of
+   * every trade attempt. */
+  lastTradeOutcome: null | { ok: boolean; queued: boolean; reason?: 'closed' | 'holiday' | 'weekend' };
   setSelectedSymbol: (symbol: string) => void;
   setSelectedTimeframe: (tf: string) => void;
   setMarketRegion: (region: 'IN' | 'US') => void;
   executeTrade: (symbol: string, side: 'buy' | 'sell', price: number, quantity: number, yahooSymbol?: string) => Promise<boolean>;
-  placeLimitBuyOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean }) => Promise<boolean>;
-  placeLimitSellOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean }) => Promise<boolean>;
+  placeLimitBuyOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean; expiresAtOverride?: string | null }) => Promise<boolean>;
+  placeLimitSellOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean; expiresAtOverride?: string | null }) => Promise<boolean>;
   cancelLimitOrder: (orderId: string) => Promise<boolean>;
   checkLimitOrders: () => Promise<void>;
   closePosition: (positionId: string) => Promise<boolean>;
@@ -185,6 +190,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   currentChartPrice: 0,
   currentChartPriceUpdatedAt: 0,
   marketRegion: 'IN',
+  lastTradeOutcome: null,
 
   setSelectedSymbol: (symbol) => set({ selectedSymbol: symbol, currentChartPrice: 0, currentChartPriceUpdatedAt: 0 }),
   setSelectedTimeframe: (tf) => set({ selectedTimeframe: tf }),
@@ -400,6 +406,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   },
 
   executeTrade: async (symbol, side, price, quantity, yahooSymbol) => {
+    // Reset outcome tracker so UI can read the result of THIS attempt.
+    set({ lastTradeOutcome: null });
     const userId = await getUserId();
     if (!userId) return false;
 
@@ -421,17 +429,29 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
     // After-hours OR market holiday: queue as a pending limit order at the last known close price.
     // Holiday detection: weekday/hours say "open" but Yahoo's latest tick is from a previous session.
-    const marketClosed = !isStockMarketOpen(resolvedYahoo, resolvedRegion) || isLikelyMarketHoliday(liveQuote, resolvedYahoo, resolvedRegion);
+    const sessionOpen = isStockMarketOpen(resolvedYahoo, resolvedRegion);
+    const isHoliday = sessionOpen && isLikelyMarketHoliday(liveQuote, resolvedYahoo, resolvedRegion);
+    const marketClosed = !sessionOpen || isHoliday;
     if (marketClosed) {
       const last = lastKnownStockPrice(liveQuote);
       if (!last) throw new Error('Last price unavailable. Please refresh and try again.');
       const lastInr = isUS ? last.price * latestUsdToInr : last.price;
       // Note: the limit price stored is in the native quote currency for buys, INR for sells/buys via RPC.
       // place_limit_buy_order locks `_limit_price * _quantity` against INR balance, so pass INR price.
-      if (side === 'buy') {
-        return get().placeLimitBuyOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity);
-      }
-      return get().placeLimitSellOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity);
+      const placed = side === 'buy'
+        ? await get().placeLimitBuyOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity, { expiresAtOverride: null })
+        : await get().placeLimitSellOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity, { expiresAtOverride: null });
+      // Tell the UI this was queued (and why) instead of executed.
+      const reason: 'holiday' | 'weekend' | 'closed' = isHoliday
+        ? 'holiday'
+        : (() => {
+            // Distinguish weekend vs after-hours so toasts can be specific.
+            const d = new Date();
+            const wk = d.toLocaleString('en-US', { weekday: 'short', timeZone: isIndianYahooSymbol(resolvedYahoo) ? 'Asia/Kolkata' : 'America/New_York' });
+            return (wk === 'Sat' || wk === 'Sun') ? 'weekend' : 'closed';
+          })();
+      set({ lastTradeOutcome: { ok: placed, queued: placed, reason } });
+      return placed;
     }
 
     const fresh = assertFreshStockQuote(liveQuote, resolvedYahoo, resolvedRegion);
@@ -469,6 +489,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       if (failed?.error) throw failed.error;
       window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
       await get().loadFromDB();
+      set({ lastTradeOutcome: { ok: true, queued: false } });
       return true;
     } else {
       const pos = state.positions.find(p => p.symbol === symbol);
@@ -512,6 +533,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
       }
       await get().loadFromDB();
+      set({ lastTradeOutcome: { ok: true, queued: false } });
       return true;
     }
   },
@@ -525,7 +547,9 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     // Resolve session from the asset's yahoo suffix, not the UI region.
     const session = getMarketSession(yahooSymbol, yahooSymbol ? undefined : get().marketRegion);
     const timeoutAt = new Date((session.isOpen ? Date.now() : session.nextOpen) + 10 * 60_000).toISOString();
-    const expiresAt = tif === 'DAY' ? new Date(session.nextClose).toISOString() : null;
+    const expiresAt = options?.expiresAtOverride !== undefined
+      ? options.expiresAtOverride
+      : (tif === 'DAY' ? new Date(session.nextClose).toISOString() : null);
 
     const { data, error } = await (supabase as any).rpc('place_limit_buy_order', {
       _user_id: userId,
@@ -557,7 +581,9 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     // Resolve session from the asset's yahoo suffix, not the UI region.
     const session = getMarketSession(yahooSymbol, yahooSymbol ? undefined : get().marketRegion);
     const timeoutAt = new Date((session.isOpen ? Date.now() : session.nextOpen) + 10 * 60_000).toISOString();
-    const expiresAt = tif === 'DAY' ? new Date(session.nextClose).toISOString() : null;
+    const expiresAt = options?.expiresAtOverride !== undefined
+      ? options.expiresAtOverride
+      : (tif === 'DAY' ? new Date(session.nextClose).toISOString() : null);
 
     const { data, error } = await (supabase as any).rpc('place_limit_sell_order', {
       _user_id: userId,
@@ -698,6 +724,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   },
 
   closePosition: async (positionId) => {
+    set({ lastTradeOutcome: null });
     const userId = await getUserId();
     if (!userId) return false;
 
@@ -705,13 +732,22 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const pos = state.positions.find(p => p.id === positionId);
     if (!pos) return false;
     const data = await fetchYahooFinanceData(pos.yahooSymbol || pos.symbol, 'SD_1D', false, undefined, true, !!pos.yahooSymbol);
-    const isHoliday = isLikelyMarketHoliday(data, pos.yahooSymbol || data.symbol);
-    if (!isStockMarketOpen(pos.yahooSymbol || data.symbol) || isHoliday) {
+    const sessionOpen = isStockMarketOpen(pos.yahooSymbol || data.symbol);
+    const isHoliday = sessionOpen && isLikelyMarketHoliday(data, pos.yahooSymbol || data.symbol);
+    if (!sessionOpen || isHoliday) {
       const last = lastKnownStockPrice(data);
       if (!last) throw new Error('Last price unavailable. Please refresh and try again.');
       const isUS = pos.yahooSymbol ? !isIndianYahooSymbol(pos.yahooSymbol) : false;
       const lastInr = isUS ? last.price * latestUsdToInr : last.price;
-      return get().placeLimitSellOrder(pos.symbol, pos.yahooSymbol, pos.symbol, lastInr, pos.quantity);
+      const placed = await get().placeLimitSellOrder(pos.symbol, pos.yahooSymbol, pos.symbol, lastInr, pos.quantity, { expiresAtOverride: null });
+      const reason: 'holiday' | 'weekend' | 'closed' = isHoliday
+        ? 'holiday'
+        : (() => {
+            const wk = new Date().toLocaleString('en-US', { weekday: 'short', timeZone: isIndianYahooSymbol(pos.yahooSymbol) ? 'Asia/Kolkata' : 'America/New_York' });
+            return (wk === 'Sat' || wk === 'Sun') ? 'weekend' : 'closed';
+          })();
+      set({ lastTradeOutcome: { ok: placed, queued: placed, reason } });
+      return placed;
     }
     const fresh = assertFreshStockQuote(data, pos.yahooSymbol || data.symbol);
     const exitPrice = pos.yahooSymbol && !isIndianYahooSymbol(pos.yahooSymbol) ? fresh.price * latestUsdToInr : fresh.price;
@@ -740,6 +776,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     if (failed?.error) throw failed.error;
     window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
     await get().loadFromDB();
+    set({ lastTradeOutcome: { ok: true, queued: false } });
     return true;
   },
 }), {
