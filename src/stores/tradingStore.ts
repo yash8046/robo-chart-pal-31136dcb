@@ -439,8 +439,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       // Note: the limit price stored is in the native quote currency for buys, INR for sells/buys via RPC.
       // place_limit_buy_order locks `_limit_price * _quantity` against INR balance, so pass INR price.
       const placed = side === 'buy'
-        ? await get().placeLimitBuyOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity)
-        : await get().placeLimitSellOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity);
+        ? await get().placeLimitBuyOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity, { expiresAtOverride: null })
+        : await get().placeLimitSellOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity, { expiresAtOverride: null });
       // Tell the UI this was queued (and why) instead of executed.
       const reason: 'holiday' | 'weekend' | 'closed' = isHoliday
         ? 'holiday'
