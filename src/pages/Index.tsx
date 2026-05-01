@@ -341,6 +341,7 @@ const Index = () => {
           </div>
         </div>
         <GuidedTour />
+        <MarketClosedBanner />
       </div>
     );
   }
@@ -510,6 +511,7 @@ const Index = () => {
       </PullToRefresh>
 
       <GuidedTour />
+      <MarketClosedBanner />
       <ProfileSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
     </div>
   );
