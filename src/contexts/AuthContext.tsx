@@ -29,6 +29,25 @@ function resetUserScopedState() {
     // Clear persisted zustand stores
     localStorage.removeItem('trading-store');
     localStorage.removeItem('crypto-store');
+
+    // Clear legacy unscoped tracking keys that cause cross-account data leakage
+    const legacyTrackingKeys = [
+      'ai_insight_uses', 'backtest_uses', 'watchlist_count', 'drawing_uses',
+      'indicator_uses', 'sip_count', 'strategy_uses', 'export_uses',
+      'price_alert_count', 'fullscreen_uses', 'explain_chart_uses',
+      'stocks_viewed_count', 'missions_completed', 'strategy_info_views',
+      'fundamentals_views', 'crypto_views', 'profile_visits', 'avatar_changed',
+      'theme_toggled', 'notifications_opened', 'price_alert_triggered',
+      'limit_orders_placed', 'mover_taps', 'search_uses', 'region_switched',
+      'timeframe_changes', 'magnet_uses', 'crosshair_uses', 'pattern_views',
+      'ai_explain_uses', 'sip_executed_count', 'concept_views_unique',
+    ];
+    for (const key of legacyTrackingKeys) {
+      localStorage.removeItem(key);
+    }
+
+    // Clear unscoped learning progress
+    localStorage.removeItem('algoinsight_learning_progress');
   } catch {}
 
   // Reset in-memory zustand state to defaults
