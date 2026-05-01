@@ -7,6 +7,17 @@ type Platform = 'android' | 'ios' | 'web';
 
 async function saveToken(userId: string, token: string, platform: Platform) {
   try {
+    // Purge any OTHER tokens this user has on the same platform. FCM rotates
+    // tokens on reinstall / clear-data / app-update, leaving stale rows that
+    // cause the user to receive the SAME push 2-3 times on a single device.
+    // Keeping one token per (user, platform) guarantees one push per device.
+    await supabase
+      .from('device_tokens')
+      .delete()
+      .eq('user_id', userId)
+      .eq('platform', platform)
+      .neq('token', token);
+
     await supabase
       .from('device_tokens')
       .upsert(
