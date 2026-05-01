@@ -739,7 +739,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       if (!last) throw new Error('Last price unavailable. Please refresh and try again.');
       const isUS = pos.yahooSymbol ? !isIndianYahooSymbol(pos.yahooSymbol) : false;
       const lastInr = isUS ? last.price * latestUsdToInr : last.price;
-      const placed = await get().placeLimitSellOrder(pos.symbol, pos.yahooSymbol, pos.symbol, lastInr, pos.quantity);
+      const placed = await get().placeLimitSellOrder(pos.symbol, pos.yahooSymbol, pos.symbol, lastInr, pos.quantity, { expiresAtOverride: null });
       const reason: 'holiday' | 'weekend' | 'closed' = isHoliday
         ? 'holiday'
         : (() => {
