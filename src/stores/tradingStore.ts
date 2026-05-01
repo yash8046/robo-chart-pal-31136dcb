@@ -158,8 +158,8 @@ interface TradingState {
   setSelectedTimeframe: (tf: string) => void;
   setMarketRegion: (region: 'IN' | 'US') => void;
   executeTrade: (symbol: string, side: 'buy' | 'sell', price: number, quantity: number, yahooSymbol?: string) => Promise<boolean>;
-  placeLimitBuyOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean; expiresAtOverride?: string | null }) => Promise<boolean>;
-  placeLimitSellOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean; expiresAtOverride?: string | null }) => Promise<boolean>;
+  placeLimitBuyOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean; expiresAtOverride?: string | null; timeoutAtOverride?: string | null }) => Promise<boolean>;
+  placeLimitSellOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean; expiresAtOverride?: string | null; timeoutAtOverride?: string | null }) => Promise<boolean>;
   cancelLimitOrder: (orderId: string) => Promise<boolean>;
   checkLimitOrders: () => Promise<void>;
   closePosition: (positionId: string) => Promise<boolean>;
@@ -439,8 +439,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       // Note: the limit price stored is in the native quote currency for buys, INR for sells/buys via RPC.
       // place_limit_buy_order locks `_limit_price * _quantity` against INR balance, so pass INR price.
       const placed = side === 'buy'
-        ? await get().placeLimitBuyOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity, { expiresAtOverride: null })
-        : await get().placeLimitSellOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity, { expiresAtOverride: null });
+        ? await get().placeLimitBuyOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity, { expiresAtOverride: null, timeoutAtOverride: null })
+        : await get().placeLimitSellOrder(symbol, fetchSymbol, asset?.name || symbol, lastInr, quantity, { expiresAtOverride: null, timeoutAtOverride: null });
       // Tell the UI this was queued (and why) instead of executed.
       const reason: 'holiday' | 'weekend' | 'closed' = isHoliday
         ? 'holiday'
@@ -546,7 +546,9 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const fallback = !!options?.allowMarketFallback;
     // Resolve session from the asset's yahoo suffix, not the UI region.
     const session = getMarketSession(yahooSymbol, yahooSymbol ? undefined : get().marketRegion);
-    const timeoutAt = new Date((session.isOpen ? Date.now() : session.nextOpen) + 10 * 60_000).toISOString();
+    const timeoutAt = options?.timeoutAtOverride !== undefined
+      ? options.timeoutAtOverride
+      : new Date((session.isOpen ? Date.now() : session.nextOpen) + 10 * 60_000).toISOString();
     const expiresAt = options?.expiresAtOverride !== undefined
       ? options.expiresAtOverride
       : (tif === 'DAY' ? new Date(session.nextClose).toISOString() : null);
@@ -580,7 +582,9 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const fallback = !!options?.allowMarketFallback;
     // Resolve session from the asset's yahoo suffix, not the UI region.
     const session = getMarketSession(yahooSymbol, yahooSymbol ? undefined : get().marketRegion);
-    const timeoutAt = new Date((session.isOpen ? Date.now() : session.nextOpen) + 10 * 60_000).toISOString();
+    const timeoutAt = options?.timeoutAtOverride !== undefined
+      ? options.timeoutAtOverride
+      : new Date((session.isOpen ? Date.now() : session.nextOpen) + 10 * 60_000).toISOString();
     const expiresAt = options?.expiresAtOverride !== undefined
       ? options.expiresAtOverride
       : (tif === 'DAY' ? new Date(session.nextClose).toISOString() : null);
@@ -739,7 +743,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       if (!last) throw new Error('Last price unavailable. Please refresh and try again.');
       const isUS = pos.yahooSymbol ? !isIndianYahooSymbol(pos.yahooSymbol) : false;
       const lastInr = isUS ? last.price * latestUsdToInr : last.price;
-      const placed = await get().placeLimitSellOrder(pos.symbol, pos.yahooSymbol, pos.symbol, lastInr, pos.quantity, { expiresAtOverride: null });
+      const placed = await get().placeLimitSellOrder(pos.symbol, pos.yahooSymbol, pos.symbol, lastInr, pos.quantity, { expiresAtOverride: null, timeoutAtOverride: null });
       const reason: 'holiday' | 'weekend' | 'closed' = isHoliday
         ? 'holiday'
         : (() => {

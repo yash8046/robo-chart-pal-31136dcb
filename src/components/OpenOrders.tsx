@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Clock3, XCircle, Zap, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 import StockLogo from '@/components/StockLogo';
@@ -30,6 +31,15 @@ export default function OpenOrders() {
   const { limitOrders, cancelLimitOrder } = useTradingStore();
   const openOrders = limitOrders.filter((order) => order.status === 'pending' || order.status === 'open');
 
+  // Re-render every second so the countdowns tick down live.
+  // Hook must run unconditionally before any early-return for valid Rules-of-Hooks behavior.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (openOrders.length === 0) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [openOrders.length]);
+
   if (openOrders.length === 0) return null;
 
   const handleCancel = async (orderId: string) => {
@@ -40,8 +50,6 @@ export default function OpenOrders() {
       toast.error(err?.message || 'Could not cancel order');
     }
   };
-
-  const now = Date.now();
 
   return (
     <section className="space-y-2">
@@ -109,20 +117,39 @@ export default function OpenOrders() {
                 </div>
               </div>
 
-              {(timeoutLeft !== null || expiryLeft !== null) && (
-                <div className="mt-2 flex items-center justify-between border-t border-border/10 pt-2 text-[9.5px] text-muted-foreground/55">
-                  {timeoutLeft !== null && timeoutLeft > 0 && (
-                    <span className="flex items-center gap-1">
-                      <Shield className="h-2.5 w-2.5" />
-                      Timeout in {formatRemaining(timeoutLeft)}
-                      {!order.allowMarketFallback && ' (auto-cancel)'}
-                    </span>
-                  )}
-                  {expiryLeft !== null && expiryLeft > 0 && (
-                    <span className="font-mono">Expires {formatRemaining(expiryLeft)}</span>
-                  )}
-                </div>
-              )}
+              {(() => {
+                // No timeout AND no expiry → this is a queued-for-next-session order
+                // (e.g. placed during a public holiday or weekend). Show a friendly
+                // "waiting for market" label instead of any timeout/auto-cancel text.
+                const isQueuedNextSession = order.timeoutAt == null && order.expiresAt == null;
+                if (isQueuedNextSession) {
+                  return (
+                    <div className="mt-2 flex items-center gap-1 border-t border-border/10 pt-2 text-[9.5px] text-muted-foreground/55">
+                      <Clock3 className="h-2.5 w-2.5" />
+                      <span>Waiting — will execute on next trading day</span>
+                    </div>
+                  );
+                }
+                if (timeoutLeft === null && expiryLeft === null) return null;
+                const showTimeout = timeoutLeft !== null && timeoutLeft > 0;
+                const showExpiry = expiryLeft !== null && expiryLeft > 0;
+                if (!showTimeout && !showExpiry) return null;
+                return (
+                  <div className="mt-2 flex items-center justify-between border-t border-border/10 pt-2 text-[9.5px] text-muted-foreground/55">
+                    {showTimeout && (
+                      <span className="flex items-center gap-1">
+                        <Shield className="h-2.5 w-2.5" />
+                        {order.allowMarketFallback
+                          ? `Market fallback in ${formatRemaining(timeoutLeft!)}`
+                          : `Auto-cancel in ${formatRemaining(timeoutLeft!)} if not filled`}
+                      </span>
+                    )}
+                    {showExpiry && (
+                      <span className="font-mono">Expires {formatRemaining(expiryLeft!)}</span>
+                    )}
+                  </div>
+                );
+              })()}
 
               {order.lastStatusReason && REASON_LABEL[order.lastStatusReason] && (
                 <p className="mt-1.5 text-[9.5px] text-muted-foreground/60">
