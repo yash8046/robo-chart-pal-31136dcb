@@ -6,7 +6,7 @@ import {
   RewardAdOptions,
   RewardAdPluginEvents,
 } from '@capacitor-community/admob';
-import { isAdFreeCached } from '@/lib/billingService';
+import { isAdFreeCached, isAdFreeUser } from '@/lib/billingService';
 
 export interface AdResult {
   granted: boolean;
