@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { showRewardedAd, showAdAfterAction, showAdBeforeAction } from '@/lib/adService';
+import { showRewardedAd, showAdAfterAction } from '@/lib/adService';
 import { useCredits } from '@/hooks/useCredits';
 import { toast } from 'sonner';
 
