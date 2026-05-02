@@ -1549,9 +1549,9 @@ export type Database = {
       }
       reschedule_limit_order: {
         Args: {
-          _expires_at: string
+          _expires_at?: string
           _order_id: string
-          _timeout_at: string
+          _timeout_at?: string
           _user_id: string
         }
         Returns: Json
