@@ -26,9 +26,9 @@ let adSuppressedUntil = 0;
 let sessionAdCount = 0;
 let lastAdShownAt = 0;
 
-const MAX_ADS_PER_SESSION = 8;          // hard cap per app open
-const GLOBAL_COOLDOWN_MS = 90_000;       // 90s minimum between any two interstitials
-const RESUME_MIN_AWAY_MS = 30_000;       // user must be away ≥30s before resume ad
+const MAX_ADS_PER_SESSION = 25;          // generous cap per app open
+const GLOBAL_COOLDOWN_MS = 30_000;       // 30s minimum between any two interstitials
+const RESUME_MIN_AWAY_MS = 10_000;       // user must be away ≥10s before resume ad
 
 /** Suppress all interstitial/startup/resume ads for a duration (e.g. after login). */
 export function suppressAdsFor(ms: number) {
