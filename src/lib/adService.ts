@@ -20,6 +20,16 @@ let interstitialLoaded = false;
 let rewardedAdLoaded = false;
 let isAnyAdShowing = false;
 let lastFullscreenAdEndedAt = 0;
+let adSuppressedUntil = 0;
+
+/** Suppress all interstitial/startup/resume ads for a duration (e.g. after login). */
+export function suppressAdsFor(ms: number) {
+  adSuppressedUntil = Date.now() + ms;
+}
+
+function isAdSuppressed(): boolean {
+  return Date.now() < adSuppressedUntil;
+}
 
 const USE_TEST_ADS = false; // Production ads enabled for live release
 const STARTUP_DELAY_MS = 5500;
