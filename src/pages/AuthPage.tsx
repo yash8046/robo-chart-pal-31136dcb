@@ -4,6 +4,7 @@ import { Zap, Mail, Lock, User, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { isNative, nativeGoogleSignIn } from '@/lib/capacitorAuth';
 import { completeGoogleWebRedirectSignIn, signInWithGoogleWeb } from '@/lib/firebaseClient';
+import { suppressAdsFor } from '@/lib/adService';
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -42,6 +43,8 @@ export default function AuthPage() {
 
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
+    // Suppress ads for 60s during Google account picker flow (app goes to bg and back)
+    suppressAdsFor(60_000);
     try {
       if (isNative()) {
         // Native: uses Capacitor Google Auth plugin (native account selector)
