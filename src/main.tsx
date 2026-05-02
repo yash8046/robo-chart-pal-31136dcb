@@ -34,7 +34,11 @@ if (Capacitor.isNativePlatform()) {
     try {
       await initBilling();
       await initAdMob();
-      showStartupInterstitialAd().catch(() => {});
+      // Skip startup ad on auth/login pages
+      const hash = window.location.hash || '';
+      if (!/\/(auth|login|signup|reset-password)/i.test(hash)) {
+        showStartupInterstitialAd().catch(() => {});
+      }
     } catch (e) {
       console.warn('Monetization init error (ignored):', e);
     }
@@ -47,7 +51,11 @@ if (Capacitor.isNativePlatform()) {
     CapApp.addListener("appStateChange", ({ isActive }) => {
       if (isActive) {
         recoverPendingPurchases().catch(() => {});
-        showResumeInterstitialAd().catch(() => {});
+        // Skip resume ad on auth/login pages
+        const hash = window.location.hash || '';
+        if (!/\/(auth|login|signup|reset-password)/i.test(hash)) {
+          showResumeInterstitialAd().catch(() => {});
+        }
       }
     });
   }).catch(() => {});
