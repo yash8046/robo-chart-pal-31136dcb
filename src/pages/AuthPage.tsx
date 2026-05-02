@@ -4,6 +4,7 @@ import { Zap, Mail, Lock, User, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { isNative, nativeGoogleSignIn } from '@/lib/capacitorAuth';
 import { completeGoogleWebRedirectSignIn, signInWithGoogleWeb } from '@/lib/firebaseClient';
+import { suppressAdsFor } from '@/lib/adService';
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
