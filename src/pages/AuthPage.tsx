@@ -43,6 +43,8 @@ export default function AuthPage() {
 
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
+    // Suppress ads for 60s during Google account picker flow (app goes to bg and back)
+    suppressAdsFor(60_000);
     try {
       if (isNative()) {
         // Native: uses Capacitor Google Auth plugin (native account selector)
