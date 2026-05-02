@@ -26,9 +26,9 @@ const GoogleAuth = registerPlugin<GoogleAuthPlugin>('GoogleAuth');
  * The user should never see a raw error — every failure silently cascades.
  */
 export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
-  // ── Attempt 1: Custom native plugin (Credential Manager + legacy fallback) ──
+  // ── Attempt 1: Custom native plugin (strict CM vs legacy — decided in Java) ──
   try {
-    console.log('[CapacitorAuth] Trying custom GoogleAuth plugin...');
+    console.log('[CapacitorAuth] Trying custom GoogleAuth plugin (auto-selects CM or legacy)...');
     const result = await GoogleAuth.signIn();
     const idToken = result?.idToken;
 
@@ -39,18 +39,20 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
         token: idToken,
       });
       if (error) throw error;
-      console.log('[CapacitorAuth] Supabase session created via custom plugin');
+      console.log('[CapacitorAuth] Supabase session created via native plugin (' + result.method + ')');
       return {};
     }
   } catch (e: any) {
     const msg = e?.message || String(e);
-    // User cancelled — propagate so UI can handle silently
-    if (msg.includes('CANCELLED') || msg.includes('cancelled')) {
+    if (/CANCELLED|cancelled/i.test(msg)) {
       console.log('[CapacitorAuth] User cancelled sign-in');
       return { error: new Error('Sign-in cancelled') };
     }
-    console.warn('[CapacitorAuth] Custom plugin failed, trying Firebase fallback:', msg);
-    // Don't propagate device-compat errors — silently cascade
+    if (/credential|not.?supported|PLAY_SERVICES/i.test(msg)) {
+      console.log('[CapacitorAuth] Native plugin unavailable, cascading to web OAuth');
+    } else {
+      console.warn('[CapacitorAuth] Native plugin error, cascading:', msg);
+    }
   }
 
   // ── Attempt 2: Firebase Authentication plugin ──

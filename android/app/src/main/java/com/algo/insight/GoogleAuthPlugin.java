@@ -2,16 +2,16 @@ package com.algo.insight;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.os.Build;
 import android.util.Log;
 
 import androidx.activity.result.ActivityResult;
 import androidx.annotation.NonNull;
-import androidx.credentials.ClearCredentialStateRequest;
-import androidx.credentials.Credential;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
 import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.Credential;
 import androidx.credentials.exceptions.GetCredentialCancellationException;
 import androidx.credentials.exceptions.GetCredentialException;
 
@@ -37,35 +37,93 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import java.util.concurrent.Executors;
 
 /**
- * Capacitor plugin that attempts Google Sign-In via Credential Manager first,
- * then falls back to legacy GoogleSignInClient if the device doesn't support it.
+ * Capacitor plugin with STRICT separation between Credential Manager and
+ * legacy GoogleSignInClient. Device support is checked ONCE up front —
+ * unsupported devices NEVER touch Credential Manager APIs.
  */
 @CapacitorPlugin(name = "GoogleAuth")
 public class GoogleAuthPlugin extends Plugin {
 
     private static final String TAG = "GoogleAuthPlugin";
 
-    // Web client ID from Firebase / Google Cloud console
     private static final String WEB_CLIENT_ID =
             "824601819203-tjv0qh87k7np2s1ad93kgddgn6co8smp.apps.googleusercontent.com";
 
+    /**
+     * Cached result of the one-time support probe so we never re-check.
+     * null = not yet checked, true = supported, false = not supported.
+     */
+    private static Boolean credentialManagerSupported = null;
+
+    // ─── Entry point ─────────────────────────────────────────────────────
+
     @PluginMethod
     public void signIn(PluginCall call) {
-        Log.d(TAG, "signIn called — trying Credential Manager first");
-        tryCredentialManager(call);
+        boolean supported = isCredentialManagerSupported();
+        Log.d(TAG, "signIn — credentialManagerSupported=" + supported
+                + "  SDK=" + Build.VERSION.SDK_INT);
+
+        if (supported) {
+            Log.d(TAG, "FLOW A → Credential Manager");
+            useCredentialManager(call);
+        } else {
+            Log.d(TAG, "FLOW B → Legacy GoogleSignInClient");
+            useLegacyGoogleSignIn(call);
+        }
     }
 
-    // ─── Credential Manager (modern, Android 14+) ────────────────────────
+    // ─── Device support check (strict, cached) ──────────────────────────
 
-    private void tryCredentialManager(PluginCall call) {
+    private boolean isCredentialManagerSupported() {
+        if (credentialManagerSupported != null) {
+            return credentialManagerSupported;
+        }
+
+        // Hard gate: Credential Manager requires Android 9+ (API 28) and
+        // a recent-enough Google Play Services. On older devices or devices
+        // without GMS the create() call itself can throw.
+        if (Build.VERSION.SDK_INT < 28) {
+            Log.d(TAG, "Device check: SDK " + Build.VERSION.SDK_INT + " < 28 → NOT supported");
+            credentialManagerSupported = false;
+            return false;
+        }
+
+        // Check Google Play Services version — Credential Manager needs >= 23.x
+        Activity activity = getActivity();
+        GoogleApiAvailability apiAvail = GoogleApiAvailability.getInstance();
+        int gpsStatus = apiAvail.isGooglePlayServicesAvailable(activity);
+        if (gpsStatus != ConnectionResult.SUCCESS) {
+            Log.d(TAG, "Device check: Play Services unavailable (status=" + gpsStatus + ") → NOT supported");
+            credentialManagerSupported = false;
+            return false;
+        }
+
+        // Safe probe: try to instantiate CredentialManager
+        try {
+            CredentialManager.create(activity);
+            Log.d(TAG, "Device check: CredentialManager.create() OK → supported");
+            credentialManagerSupported = true;
+        } catch (Exception e) {
+            Log.w(TAG, "Device check: CredentialManager.create() threw " + e.getMessage() + " → NOT supported");
+            credentialManagerSupported = false;
+        }
+
+        return credentialManagerSupported;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    // FLOW A — Credential Manager (modern devices only)
+    // ═══════════════════════════════════════════════════════════════════
+
+    private void useCredentialManager(PluginCall call) {
         try {
             Activity activity = getActivity();
             CredentialManager credentialManager = CredentialManager.create(activity);
 
             GetGoogleIdOption googleIdOption = new GetGoogleIdOption.Builder()
-                    .setFilterByAuthorizedAccounts(false)   // show ALL accounts
+                    .setFilterByAuthorizedAccounts(false)
                     .setServerClientId(WEB_CLIENT_ID)
-                    .setAutoSelectEnabled(false)            // always show picker
+                    .setAutoSelectEnabled(false)
                     .build();
 
             GetCredentialRequest request = new GetCredentialRequest.Builder()
@@ -75,7 +133,7 @@ public class GoogleAuthPlugin extends Plugin {
             credentialManager.getCredentialAsync(
                     activity,
                     request,
-                    null, // CancellationSignal
+                    null,
                     Executors.newSingleThreadExecutor(),
                     new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
                         @Override
@@ -85,22 +143,26 @@ public class GoogleAuthPlugin extends Plugin {
 
                         @Override
                         public void onError(@NonNull GetCredentialException e) {
-                            Log.w(TAG, "Credential Manager failed: " + e.getClass().getSimpleName()
+                            Log.w(TAG, "Credential Manager error: " + e.getClass().getSimpleName()
                                     + " — " + e.getMessage());
-                            // User cancelled — don't fall back, just reject
+
                             if (e instanceof GetCredentialCancellationException) {
-                                Log.d(TAG, "User cancelled Credential Manager picker");
                                 call.reject("Sign-in cancelled", "CANCELLED");
                                 return;
                             }
-                            // Actual error — fall back to legacy
-                            tryLegacyGoogleSignIn(call);
+
+                            // Mark as unsupported so future calls go straight to legacy
+                            Log.d(TAG, "FLOW A failed at runtime → switching to FLOW B and retrying");
+                            credentialManagerSupported = false;
+                            useLegacyGoogleSignIn(call);
                         }
                     }
             );
         } catch (Exception e) {
             Log.w(TAG, "Credential Manager init error: " + e.getMessage());
-            tryLegacyGoogleSignIn(call);
+            // Permanent switch to legacy
+            credentialManagerSupported = false;
+            useLegacyGoogleSignIn(call);
         }
     }
 
@@ -111,37 +173,39 @@ public class GoogleAuthPlugin extends Plugin {
                 GoogleIdTokenCredential googleCred =
                         GoogleIdTokenCredential.createFrom(credential.getData());
                 String idToken = googleCred.getIdToken();
-                Log.d(TAG, "Credential Manager success");
+                Log.d(TAG, "Credential Manager → success");
                 JSObject result = new JSObject();
                 result.put("idToken", idToken);
                 result.put("method", "credential_manager");
                 call.resolve(result);
             } else {
                 Log.w(TAG, "Unexpected credential type: " + credential.getType());
-                tryLegacyGoogleSignIn(call);
+                credentialManagerSupported = false;
+                useLegacyGoogleSignIn(call);
             }
         } catch (Exception e) {
             Log.w(TAG, "Credential Manager parse error: " + e.getMessage());
-            tryLegacyGoogleSignIn(call);
+            credentialManagerSupported = false;
+            useLegacyGoogleSignIn(call);
         }
     }
 
-    // ─── Legacy GoogleSignInClient (fallback for older devices) ──────────
+    // ═══════════════════════════════════════════════════════════════════
+    // FLOW B — Legacy GoogleSignInClient (older/unsupported devices)
+    // ═══════════════════════════════════════════════════════════════════
 
-    private void tryLegacyGoogleSignIn(PluginCall call) {
+    private void useLegacyGoogleSignIn(PluginCall call) {
         Activity activity = getActivity();
 
-        // Check Google Play Services availability
         GoogleApiAvailability apiAvail = GoogleApiAvailability.getInstance();
         int status = apiAvail.isGooglePlayServicesAvailable(activity);
         if (status != ConnectionResult.SUCCESS) {
-            Log.e(TAG, "Google Play Services not available, status=" + status);
-            // Don't show system dialog — let JS cascade to web OAuth
+            Log.e(TAG, "Play Services unavailable (status=" + status + ") — cannot sign in");
             call.reject("PLAY_SERVICES_UNAVAILABLE", "PLAY_SERVICES_UNAVAILABLE");
             return;
         }
 
-        Log.d(TAG, "Falling back to legacy GoogleSignInClient");
+        Log.d(TAG, "Legacy GoogleSignInClient → starting");
 
         GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
                 .requestIdToken(WEB_CLIENT_ID)
@@ -150,7 +214,7 @@ public class GoogleAuthPlugin extends Plugin {
 
         GoogleSignInClient client = GoogleSignIn.getClient(activity, gso);
 
-        // Sign out first so the account picker always shows
+        // Sign out first so account picker always shows
         client.signOut().addOnCompleteListener(task -> {
             Intent signInIntent = client.getSignInIntent();
             startActivityForResult(call, signInIntent, "handleLegacySignInResult");
@@ -172,7 +236,7 @@ public class GoogleAuthPlugin extends Plugin {
                 return;
             }
 
-            Log.d(TAG, "Legacy GoogleSignIn success");
+            Log.d(TAG, "Legacy GoogleSignIn → success");
             JSObject result = new JSObject();
             result.put("idToken", idToken);
             result.put("method", "legacy_google_sign_in");
@@ -180,7 +244,6 @@ public class GoogleAuthPlugin extends Plugin {
         } catch (ApiException e) {
             Log.e(TAG, "Legacy GoogleSignIn failed: statusCode=" + e.getStatusCode(), e);
             if (e.getStatusCode() == 12501) {
-                // User cancelled — don't show error
                 call.reject("Sign-in cancelled", "CANCELLED");
             } else {
                 call.reject("Google Sign-In failed. Please try again.");
