@@ -30,15 +30,17 @@ configureStatusBar();
 
 // Initialize billing FIRST (to detect ad-free status), then AdMob
 if (Capacitor.isNativePlatform()) {
+  // If app opens on auth page, suppress ads for 20s (covers login flow)
+  const hash = window.location.hash || '';
+  if (/\/(auth|login|signup|reset-password)/i.test(hash)) {
+    suppressAdsFor(20_000);
+  }
+
   setTimeout(async () => {
     try {
       await initBilling();
       await initAdMob();
-      // Skip startup ad on auth/login pages
-      const hash = window.location.hash || '';
-      if (!/\/(auth|login|signup|reset-password)/i.test(hash)) {
-        showStartupInterstitialAd().catch(() => {});
-      }
+      showStartupInterstitialAd().catch(() => {});
     } catch (e) {
       console.warn('Monetization init error (ignored):', e);
     }
