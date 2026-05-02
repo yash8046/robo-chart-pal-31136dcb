@@ -136,11 +136,8 @@ public class GoogleAuthPlugin extends Plugin {
         int status = apiAvail.isGooglePlayServicesAvailable(activity);
         if (status != ConnectionResult.SUCCESS) {
             Log.e(TAG, "Google Play Services not available, status=" + status);
-            if (apiAvail.isUserResolvableError(status)) {
-                // This shows the "Update Google Play Services" dialog
-                apiAvail.getErrorDialog(activity, status, 9001).show();
-            }
-            call.reject("Google Play Services unavailable. Please update Google Play Services to continue.");
+            // Don't show system dialog — let JS cascade to web OAuth
+            call.reject("PLAY_SERVICES_UNAVAILABLE", "PLAY_SERVICES_UNAVAILABLE");
             return;
         }
 

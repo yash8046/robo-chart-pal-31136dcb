@@ -56,7 +56,15 @@ export default function AuthPage() {
         }
       }
     } catch (error: any) {
-      toast.error(error.message || 'Google sign-in failed');
+      const msg = error?.message || 'Google sign-in failed';
+      // Suppress device-compat / cancelled errors — don't alarm the user
+      if (/cancelled|cancel/i.test(msg)) {
+        // User cancelled — no toast needed
+      } else if (/credential|play.?services|unavailable|not.?supported/i.test(msg)) {
+        toast.error('Google Sign-In is not available on this device. Please use email/password instead.');
+      } else {
+        toast.error(msg);
+      }
     } finally {
       setGoogleLoading(false);
     }
