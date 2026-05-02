@@ -53,11 +53,7 @@ if (Capacitor.isNativePlatform()) {
     CapApp.addListener("appStateChange", ({ isActive }) => {
       if (isActive) {
         recoverPendingPurchases().catch(() => {});
-        // Skip resume ad on auth/login pages
-        const hash = window.location.hash || '';
-        if (!/\/(auth|login|signup|reset-password)/i.test(hash)) {
-          showResumeInterstitialAd().catch(() => {});
-        }
+        showResumeInterstitialAd().catch(() => {});
       }
     });
   }).catch(() => {});
