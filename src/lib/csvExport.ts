@@ -27,13 +27,44 @@ function buildCSV(trades: Trade[]): string {
   return '\uFEFF' + [headers.join(','), ...rows].join('\n');
 }
 
+/**
+ * Save on native Android/iOS using Cache directory (no permissions needed)
+ * then share via the system share sheet so the user can save/send anywhere.
+ */
 async function saveNative(csv: string, filename: string): Promise<string> {
+  // Write to Cache directory first (always writable, no permissions)
   const result = await Filesystem.writeFile({
     path: filename,
     data: csv,
-    directory: Directory.Documents,
+    directory: Directory.Cache,
     encoding: Encoding.UTF8,
   });
+
+  // Try to share the file so user can save to Downloads/Drive/etc.
+  try {
+    const { Share } = await import('@capacitor/share');
+    await Share.share({
+      title: filename,
+      text: 'Trade history export',
+      url: result.uri,
+      dialogTitle: 'Save trade history',
+    });
+  } catch {
+    // Share not available or dismissed — try ExternalStorage as fallback
+    try {
+      const extResult = await Filesystem.writeFile({
+        path: `Download/${filename}`,
+        data: csv,
+        directory: Directory.ExternalStorage,
+        encoding: Encoding.UTF8,
+        recursive: true,
+      });
+      return extResult.uri;
+    } catch {
+      // If ExternalStorage also fails, the Cache write already succeeded
+    }
+  }
+
   return result.uri;
 }
 
