@@ -6,7 +6,7 @@ import { useSipTransactions } from '@/hooks/useSipData';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import { showTradeAdBeforeExecution } from '@/lib/adService';
+import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
 
 
 interface Props {
