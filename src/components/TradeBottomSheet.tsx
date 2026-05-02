@@ -6,7 +6,7 @@ import { useSipTransactions } from '@/hooks/useSipData';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import { showTradeAdBeforeExecution } from '@/lib/adService';
+import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
 
 
 interface Props {
@@ -156,7 +156,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
         setTimeout(() => { onClose(); }, 500);
         return;
       }
-      await showTradeAdBeforeExecution();
+      
       // Resolve the actual yahooSymbol for THIS stock (don't rely on the
       // globally selected marketRegion — a user can hold US stocks while
       // browsing the India region, and vice versa). The yahooSymbol suffix
@@ -193,6 +193,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       if (tradeCount >= 50) unlockAchievement('trades_50');
       if (tradeCount >= 100) unlockAchievement('trades_100');
 
+      // Show ad after trade confirmation (non-blocking, delayed)
+      showRewardedInterstitialAfterExecution(2500).catch(() => {});
       setTimeout(() => { onClose(); }, 1800);
     } catch (err: any) {
       toast.error(err?.message || 'Order failed. Try again.');

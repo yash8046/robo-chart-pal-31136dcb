@@ -7,7 +7,7 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { formatINR } from '@/lib/exchangeRate';
-import { showTradeAdBeforeExecution } from '@/lib/adService';
+import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
 
 interface Props {
   open: boolean;
@@ -144,7 +144,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
           return;
         }
       }
-      await showTradeAdBeforeExecution();
+      
       const executed = await executeTrade(pair, side, priceUsd, qty);
       if (!executed) {
         toast.error('Order was not executed. Please check balance or quantity.');
@@ -163,6 +163,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
       if (tradeCount >= 100) unlockAchievement('trades_100');
       unlockAchievement('crypto_trader');
 
+      showRewardedInterstitialAfterExecution(2500).catch(() => {});
       setTimeout(() => { onClose(); }, 1800);
     } catch (err: any) {
       toast.error(err?.message || 'Order failed. Try again.');
