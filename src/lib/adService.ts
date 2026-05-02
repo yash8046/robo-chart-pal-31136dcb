@@ -22,6 +22,14 @@ let isAnyAdShowing = false;
 let lastFullscreenAdEndedAt = 0;
 let adSuppressedUntil = 0;
 
+// ─── Frequency‑cap state ───
+let sessionAdCount = 0;
+let lastAdShownAt = 0;
+
+const MAX_ADS_PER_SESSION = 8;          // hard cap per app open
+const GLOBAL_COOLDOWN_MS = 90_000;       // 90s minimum between any two interstitials
+const RESUME_MIN_AWAY_MS = 30_000;       // user must be away ≥30s before resume ad
+
 /** Suppress all interstitial/startup/resume ads for a duration (e.g. after login). */
 export function suppressAdsFor(ms: number) {
   adSuppressedUntil = Date.now() + ms;
@@ -32,7 +40,7 @@ function isAdSuppressed(): boolean {
 }
 
 const USE_TEST_ADS = false; // Production ads enabled for live release
-const STARTUP_DELAY_MS = 5500;
+const STARTUP_DELAY_MS = 8000; // give user 8s to settle in
 const RESUME_SUPPRESSION_MS = 3000;
 
 const PRODUCTION_AD_UNITS = {
@@ -59,6 +67,18 @@ function canUseAds(): boolean {
   return isNative() && isInitialized && !shouldSuppressAds();
 }
 
+/** Check session-level frequency cap + global cooldown. */
+function isFrequencyCapped(): boolean {
+  if (sessionAdCount >= MAX_ADS_PER_SESSION) return true;
+  if (lastAdShownAt > 0 && Date.now() - lastAdShownAt < GLOBAL_COOLDOWN_MS) return true;
+  return false;
+}
+
+function recordAdImpression() {
+  sessionAdCount++;
+  lastAdShownAt = Date.now();
+}
+
 function onFullscreenAdClosed() {
   isAnyAdShowing = false;
   lastFullscreenAdEndedAt = Date.now();
@@ -82,6 +102,7 @@ function registerListeners() {
   });
   AdMob.addListener(InterstitialAdPluginEvents.Showed, () => {
     isAnyAdShowing = true;
+    recordAdImpression();
   });
   AdMob.addListener(InterstitialAdPluginEvents.Dismissed, () => {
     interstitialLoaded = false;
@@ -102,6 +123,7 @@ function registerListeners() {
   });
   AdMob.addListener(RewardAdPluginEvents.Showed, () => {
     isAnyAdShowing = true;
+    // Rewarded ads are user-initiated, don't count toward frequency cap
   });
   AdMob.addListener(RewardAdPluginEvents.Dismissed, () => {
     rewardedAdLoaded = false;
@@ -174,6 +196,7 @@ export async function showInterstitialAd(): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
   if (isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
+  if (isFrequencyCapped()) return { granted: true, adShown: false, message: 'frequency-capped' };
 
   try {
     if (!interstitialLoaded) {
@@ -195,6 +218,7 @@ export async function showInterstitialAd(): Promise<AdResult> {
   }
 }
 
+/** Rewarded ads bypass frequency cap (user-initiated). */
 export async function showRewardedAd(_feature = 'Feature'): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
@@ -219,14 +243,17 @@ export async function showRewardedAd(_feature = 'Feature'): Promise<AdResult> {
   }
 }
 
-export async function showAdAfterAction(delayMs = 1000): Promise<AdResult> {
+/** Show an interstitial AFTER a completed action (post-trade, post-backtest). */
+export async function showAdAfterAction(delayMs = 2500): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   await new Promise((resolve) => setTimeout(resolve, delayMs));
   return showInterstitialAd();
 }
 
+/** @deprecated — Use showAdAfterAction instead. Kept for backward compat. */
 export async function showAdBeforeAction(): Promise<AdResult> {
-  return showInterstitialAd();
+  // Converted to post-action: just show with a short delay instead of blocking
+  return showAdAfterAction(500);
 }
 
 export async function showRewardedInterstitialAfterExecution(delayMs = 5000): Promise<AdResult> {
@@ -234,7 +261,8 @@ export async function showRewardedInterstitialAfterExecution(delayMs = 5000): Pr
 }
 
 export async function showTradeAdBeforeExecution(): Promise<AdResult> {
-  return showInterstitialAd();
+  // No longer blocks trade — fires after with delay
+  return showAdAfterAction(2500);
 }
 
 export async function showStartupInterstitialAd(): Promise<AdResult> {
@@ -244,11 +272,21 @@ export async function showStartupInterstitialAd(): Promise<AdResult> {
   return showInterstitialAd();
 }
 
+// Track when app went to background for resume ad logic
+let lastBackgroundedAt = 0;
+export function recordAppBackgrounded() {
+  lastBackgroundedAt = Date.now();
+}
+
 export async function showResumeInterstitialAd(): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
   if (Date.now() - lastFullscreenAdEndedAt < RESUME_SUPPRESSION_MS) {
     return { granted: true, adShown: false, message: 'resume-suppressed' };
+  }
+  // Only show resume ad if user was away for ≥30s (not quick app switches)
+  if (lastBackgroundedAt > 0 && Date.now() - lastBackgroundedAt < RESUME_MIN_AWAY_MS) {
+    return { granted: true, adShown: false, message: 'quick-switch-suppressed' };
   }
   return showInterstitialAd();
 }
