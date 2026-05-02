@@ -50,6 +50,7 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
       return { error: new Error('Sign-in cancelled') };
     }
     console.warn('[CapacitorAuth] Custom plugin failed, trying Firebase fallback:', msg);
+    // Don't propagate device-compat errors — silently cascade
   }
 
   // ── Attempt 2: Firebase Authentication plugin ──
