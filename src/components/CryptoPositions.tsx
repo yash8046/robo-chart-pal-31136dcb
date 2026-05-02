@@ -1,10 +1,11 @@
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { ArrowUpRight, ArrowDownRight, FlaskConical } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2 } from 'lucide-react';
 import { formatINR } from '@/lib/exchangeRate';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
+import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 
 function formatCompact(val: number) {
   const abs = Math.abs(val);
@@ -17,28 +18,142 @@ function formatCompact(val: number) {
 
 export default function CryptoPositions() {
   const { positions, usdToInr } = useCryptoStore();
+  const { holdings: sipHoldings = [] } = useSipHoldingsLive();
+  const [view, setView] = useState<'simulated' | 'sip'>('simulated');
   const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell'; pair: string; priceUsd: number; cryptoName: string; baseAsset: string }>({ open: false, side: 'buy', pair: '', priceUsd: 0, cryptoName: '', baseAsset: '' });
   const navigate = useNavigate();
 
+  const cryptoSipHoldings = sipHoldings.filter((h) => h.asset_type === 'crypto');
+  const showingSip = view === 'sip';
+  const activeCount = showingSip ? cryptoSipHoldings.length : positions.length;
+
   return (
     <div className="space-y-3">
-      {/* Positions */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-1.5">
-            <FlaskConical className="w-3 h-3 text-warning/60" />
-            <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Positions</span>
-          </div>
-          <span className="text-[10px] text-muted-foreground/40 font-mono">{positions.length} open</span>
+      {/* Header */}
+      <div className="flex items-center justify-between px-1">
+        <div className="flex items-center gap-1.5">
+          {showingSip ? <PiggyBank className="w-3 h-3 text-primary/70" /> : <FlaskConical className="w-3 h-3 text-warning/60" />}
+          <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">
+            {showingSip ? 'SIP Holdings' : 'Positions'}
+          </span>
         </div>
+        <span className="text-[10px] text-muted-foreground/40 font-mono">{activeCount} {showingSip ? 'active' : 'open'}</span>
+      </div>
 
-        {positions.length === 0 ? (
+      {/* Toggle */}
+      <div className="flex items-center gap-2 rounded-2xl border border-border/20 bg-card/30 p-1">
+        <button
+          onClick={() => setView('simulated')}
+          className={`flex-1 rounded-xl px-3 py-2 text-[11px] font-bold transition-all ${!showingSip ? 'bg-primary/15 text-primary shadow-[0_0_12px_hsl(var(--primary)/0.12)]' : 'text-muted-foreground hover:text-foreground'}`}
+        >
+          Sim Holdings
+        </button>
+        <button
+          onClick={() => setView('sip')}
+          className={`flex-1 rounded-xl px-3 py-2 text-[11px] font-bold transition-all ${showingSip ? 'bg-primary/15 text-primary shadow-[0_0_12px_hsl(var(--primary)/0.12)]' : 'text-muted-foreground hover:text-foreground'}`}
+        >
+          SIP Holdings
+        </button>
+        <button
+          onClick={() => navigate('/sip')}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-secondary/70 text-primary active:scale-95 transition-transform"
+          aria-label="Manage SIP"
+        >
+          <Settings2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {showingSip ? (
+        /* ── SIP Holdings ── */
+        cryptoSipHoldings.length === 0 ? (
           <div className="rounded-2xl bg-card/30 p-6 text-center">
-            <p className="text-[12px] text-muted-foreground/40">No simulated positions</p>
+            <p className="text-[12px] text-muted-foreground/40">No crypto SIP holdings yet</p>
+            <button onClick={() => navigate('/sip')} className="mt-3 rounded-xl bg-primary/15 px-4 py-2 text-[11px] font-bold text-primary active:scale-95 transition-transform">
+              Manage SIP
+            </button>
           </div>
         ) : (
           <div className="space-y-2">
-            {positions.map((pos) => {
+            {cryptoSipHoldings.map((holding) => {
+              const pnlPerUnit = holding.total_qty > 0 ? holding.pnl / holding.total_qty : 0;
+              const baseAsset = holding.symbol.replace('USDT', '');
+              return (
+                <div
+                  key={holding.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => navigate(`/crypto/${encodeURIComponent(holding.symbol.endsWith('USDT') ? holding.symbol : holding.symbol + 'USDT')}`, { state: { focus: 'fundamentals' } })}
+                  onKeyDown={(e) => e.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(holding.symbol.endsWith('USDT') ? holding.symbol : holding.symbol + 'USDT')}`, { state: { focus: 'fundamentals' } })}
+                  className="rounded-2xl bg-card/40 p-4 active:bg-card/60 transition-colors duration-150 cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <CryptoLogo baseAsset={baseAsset} size={32} />
+                      <div className="min-w-0">
+                        <p className="font-mono text-[14px] font-bold text-foreground/90 truncate">{baseAsset}</p>
+                        <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">
+                          {holding.total_qty.toLocaleString('en-IN', { maximumFractionDigits: 6 })} units
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="font-mono text-[16px] font-bold text-primary">{formatCompact(holding.total_invested)}</p>
+                      <p className="text-[10px] font-mono text-muted-foreground/55">invested</p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 mt-2.5 pt-2.5 border-t border-border/15">
+                    <div>
+                      <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Avg Price</p>
+                      <p className="font-mono text-[11px] text-foreground/70 font-medium">{formatINR(holding.avg_price)}</p>
+                    </div>
+                    <div>
+                      <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">P&L</p>
+                      <p className={`font-mono text-[11px] font-medium flex items-center gap-0.5 ${holding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                        {holding.pnl >= 0 ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+                        {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)}
+                        <span className="text-muted-foreground/40 ml-1">·</span>
+                        <span>{pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)}/u</span>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault(); e.stopPropagation();
+                        const pair = holding.symbol.endsWith('USDT') ? holding.symbol : holding.symbol + 'USDT';
+                        setTradeSheet({ open: true, side: 'buy', pair, priceUsd: usdToInr > 0 ? holding.currentPrice / usdToInr : 0, cryptoName: baseAsset, baseAsset });
+                      }}
+                      className="min-h-11 rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform"
+                    >
+                      Buy more
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault(); e.stopPropagation();
+                        const pair = holding.symbol.endsWith('USDT') ? holding.symbol : holding.symbol + 'USDT';
+                        setTradeSheet({ open: true, side: 'sell', pair, priceUsd: usdToInr > 0 ? holding.currentPrice / usdToInr : 0, cryptoName: baseAsset, baseAsset });
+                      }}
+                      className="min-h-11 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform"
+                    >
+                      Sell
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )
+      ) : (
+        /* ── Simulated Positions ── */
+        <div className="space-y-2">
+          {positions.length === 0 ? (
+            <div className="rounded-2xl bg-card/30 p-6 text-center">
+              <p className="text-[12px] text-muted-foreground/40">No simulated positions</p>
+            </div>
+          ) : (
+            positions.map((pos) => {
               const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
               const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
               const pnlPerUnit = pos.currentPrice - pos.entryPrice;
@@ -92,10 +207,11 @@ export default function CryptoPositions() {
                   </div>
                 </div>
               );
-            })}
-          </div>
-        )}
-      </div>
+            })
+          )}
+        </div>
+      )}
+
       <CryptoTradeBottomSheet
         open={tradeSheet.open}
         onClose={() => setTradeSheet((prev) => ({ ...prev, open: false }))}
@@ -105,7 +221,6 @@ export default function CryptoPositions() {
         cryptoName={tradeSheet.cryptoName}
         baseAsset={tradeSheet.baseAsset}
       />
-
     </div>
   );
 }
