@@ -164,7 +164,7 @@ const App = () => {
         <Sonner />
         <AuthProvider>
           <GamificationProvider>
-        <FirstUseDisclaimer />
+        
         <LimitOrderWatcher />
         {!standaloneRoute && <DailyRewardPopup />}
         {standaloneRoute ? (
