@@ -193,6 +193,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       if (tradeCount >= 50) unlockAchievement('trades_50');
       if (tradeCount >= 100) unlockAchievement('trades_100');
 
+      // Show ad after trade confirmation (non-blocking, delayed)
+      showRewardedInterstitialAfterExecution(2500).catch(() => {});
       setTimeout(() => { onClose(); }, 1800);
     } catch (err: any) {
       toast.error(err?.message || 'Order failed. Try again.');
