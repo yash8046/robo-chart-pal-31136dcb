@@ -266,8 +266,15 @@ export async function showTradeAdBeforeExecution(): Promise<AdResult> {
 }
 
 export async function showStartupInterstitialAd(): Promise<AdResult> {
-  if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
+  if (!isNative() || !isInitialized) return { granted: true, adShown: false, message: 'disabled' };
   await new Promise((resolve) => setTimeout(resolve, STARTUP_DELAY_MS));
+
+  // Fresh async ad-free check — billing may have resolved during the delay
+  try {
+    const adFree = await isAdFreeUser();
+    if (adFree) return { granted: true, adShown: false, message: 'pro-user' };
+  } catch {}
+
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
   return showInterstitialAd();
 }
