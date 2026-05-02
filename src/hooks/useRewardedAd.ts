@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { showRewardedAd, showAdAfterAction, showAdBeforeAction } from '@/lib/adService';
+import { showRewardedAd, showAdAfterAction } from '@/lib/adService';
 import { useCredits } from '@/hooks/useCredits';
 import { toast } from 'sonner';
 
@@ -38,12 +38,13 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
 
     pendingRef.current = true;
     try {
-      await showAdBeforeAction();
       const completed = await Promise.resolve(cb());
       if (completed !== false) {
         const success = await deductCredits(creditCost, featureName);
         if (!success) toast.error('Credit deduction failed. Please try again.');
       }
+      // Show ad AFTER the action completes — never blocks the feature
+      showAdAfterAction(2000).catch(() => {});
     } finally {
       pendingRef.current = false;
     }
