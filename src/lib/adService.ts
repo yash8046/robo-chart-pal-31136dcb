@@ -279,7 +279,14 @@ export function recordAppBackgrounded() {
 }
 
 export async function showResumeInterstitialAd(): Promise<AdResult> {
-  if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
+  if (!isNative() || !isInitialized) return { granted: true, adShown: false, message: 'disabled' };
+
+  // Fresh async ad-free check on resume — cached state may be stale
+  try {
+    const adFree = await isAdFreeUser();
+    if (adFree) return { granted: true, adShown: false, message: 'pro-user' };
+  } catch {}
+
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
   if (Date.now() - lastFullscreenAdEndedAt < RESUME_SUPPRESSION_MS) {
     return { granted: true, adShown: false, message: 'resume-suppressed' };
@@ -288,6 +295,7 @@ export async function showResumeInterstitialAd(): Promise<AdResult> {
   if (lastBackgroundedAt > 0 && Date.now() - lastBackgroundedAt < RESUME_MIN_AWAY_MS) {
     return { granted: true, adShown: false, message: 'quick-switch-suppressed' };
   }
+  if (isFrequencyCapped()) return { granted: true, adShown: false, message: 'frequency-capped' };
   return showInterstitialAd();
 }
 
