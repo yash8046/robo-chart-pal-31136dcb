@@ -93,7 +93,7 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
     return {};
   } catch (e) {
     console.error('[CapacitorAuth] All sign-in methods failed:', e);
-    return { error: e instanceof Error ? e : new Error('Google Sign-In failed. Please try again.') };
+    return { error: new Error('Google Sign-In is not available on this device. Please use email/password instead.') };
   }
 }
 
