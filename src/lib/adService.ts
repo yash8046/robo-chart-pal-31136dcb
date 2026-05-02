@@ -35,8 +35,13 @@ export function suppressAdsFor(ms: number) {
   adSuppressedUntil = Date.now() + ms;
 }
 
+/** Returns true if ads must NOT show right now (auth pages or timed suppression). */
 function isAdSuppressed(): boolean {
-  return Date.now() < adSuppressedUntil;
+  if (Date.now() < adSuppressedUntil) return true;
+  // STRICT: Never show ads on auth/login/signup pages
+  const hash = (typeof window !== 'undefined' && window.location.hash) || '';
+  if (/\/(auth|login|signup|reset-password)/i.test(hash)) return true;
+  return false;
 }
 
 const USE_TEST_ADS = false; // Production ads enabled for live release
