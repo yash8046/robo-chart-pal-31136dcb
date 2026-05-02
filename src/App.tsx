@@ -9,7 +9,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { GamificationProvider } from "@/contexts/GamificationContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AppSkeleton from "@/components/AppSkeleton";
-import { DisclaimerBanner, FirstUseDisclaimer } from "@/components/DisclaimerBanner";
+
 import LimitOrderWatcher from "@/components/LimitOrderWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
 import { DailyRewardPopup } from "@/components/DailyRewardSystem";
