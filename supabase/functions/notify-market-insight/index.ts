@@ -1,4 +1,5 @@
 // Generates opening and closing bell market notifications and broadcasts via send-push.
+// On closed days (weekends, holidays) sends engagement notifications instead.
 // Phases: open / close. Region: IN (default) or US.
 //
 // Body: { phase?: 'open'|'close', region?: 'IN'|'US' }
@@ -40,6 +41,119 @@ const US_NAMES: Record<string, string> = {
   BAC:'Bank of America',WMT:'Walmart',KO:'Coca-Cola',PEP:'PepsiCo',MRK:'Merck',
   ADBE:'Adobe',CRM:'Salesforce',NFLX:'Netflix',AMD:'AMD',PFE:'Pfizer',
 };
+
+// ─── US market holidays (NYSE/NASDAQ) – fixed dates + observed rules ───
+// Returns true if the given date (ET timezone) is a US market holiday
+function isUSMarketHoliday(date: Date): boolean {
+  const etMs = date.getTime() + (-5 * 60 * 60_000); // approximate ET
+  const et = new Date(etMs);
+  const month = et.getUTCMonth(); // 0-indexed
+  const day = et.getUTCDate();
+  const dow = et.getUTCDay(); // 0=Sun
+
+  // New Year's Day (Jan 1, observed)
+  if (month === 0 && day === 1) return true;
+  if (month === 0 && day === 2 && dow === 1) return true; // observed Mon
+
+  // MLK Day (3rd Mon Jan)
+  if (month === 0 && dow === 1 && day >= 15 && day <= 21) return true;
+
+  // Presidents Day (3rd Mon Feb)
+  if (month === 1 && dow === 1 && day >= 15 && day <= 21) return true;
+
+  // Good Friday — approximate (varies by year)
+  // We'll skip complex Easter calc; the function will still catch weekends
+
+  // Memorial Day (last Mon May)
+  if (month === 4 && dow === 1 && day >= 25) return true;
+
+  // Juneteenth (Jun 19, observed)
+  if (month === 5 && day === 19) return true;
+  if (month === 5 && day === 20 && dow === 1) return true;
+  if (month === 5 && day === 18 && dow === 5) return true;
+
+  // Independence Day (Jul 4, observed)
+  if (month === 6 && day === 4) return true;
+  if (month === 6 && day === 5 && dow === 1) return true;
+  if (month === 6 && day === 3 && dow === 5) return true;
+
+  // Labor Day (1st Mon Sep)
+  if (month === 8 && dow === 1 && day <= 7) return true;
+
+  // Thanksgiving (4th Thu Nov)
+  if (month === 10 && dow === 4 && day >= 22 && day <= 28) return true;
+
+  // Christmas (Dec 25, observed)
+  if (month === 11 && day === 25) return true;
+  if (month === 11 && day === 26 && dow === 1) return true;
+  if (month === 11 && day === 24 && dow === 5) return true;
+
+  return false;
+}
+
+// ─── Indian market holidays (NSE/BSE) – major ones ───
+function isIndianMarketHoliday(date: Date): boolean {
+  const istMs = date.getTime() + (5.5 * 60 * 60_000);
+  const ist = new Date(istMs);
+  const month = ist.getUTCMonth();
+  const day = ist.getUTCDate();
+
+  // Republic Day
+  if (month === 0 && day === 26) return true;
+  // Independence Day
+  if (month === 7 && day === 15) return true;
+  // Gandhi Jayanti
+  if (month === 9 && day === 2) return true;
+  // Christmas
+  if (month === 11 && day === 25) return true;
+
+  return false;
+}
+
+function isMarketClosed(region: Region, now: Date): { closed: boolean; reason: 'weekend' | 'holiday' | null } {
+  if (region === 'US') {
+    const etMs = now.getTime() + (-5 * 60 * 60_000);
+    const etDay = new Date(etMs).getUTCDay();
+    if (etDay === 0 || etDay === 6) return { closed: true, reason: 'weekend' };
+    if (isUSMarketHoliday(now)) return { closed: true, reason: 'holiday' };
+  } else {
+    const istMs = now.getTime() + (5.5 * 60 * 60_000);
+    const istDay = new Date(istMs).getUTCDay();
+    if (istDay === 0 || istDay === 6) return { closed: true, reason: 'weekend' };
+    if (isIndianMarketHoliday(now)) return { closed: true, reason: 'holiday' };
+  }
+  return { closed: false, reason: null };
+}
+
+// ─── Engagement tips for closed days ───
+const CLOSED_DAY_TIPS: { title: string; body: string; cta: string }[] = [
+  { title: '📊 Markets closed — time to review!', body: 'Use the weekend to analyze your portfolio, review trades, and plan your next moves.', cta: 'Review Portfolio' },
+  { title: '🧠 Sharpen your edge while markets rest', body: 'Explore chart patterns, backtest strategies, and learn new indicators in Algo Insight.', cta: 'Explore Charts' },
+  { title: '📈 Weekend prep: set your watchlist', body: 'Add stocks you want to track next week. Be ready when the bell rings!', cta: 'Update Watchlist' },
+  { title: '🔍 Did you check your P&L this week?', body: 'Review your simulated trades — what worked, what didn\'t? Journaling builds discipline.', cta: 'View Trade History' },
+  { title: '🎯 Practice makes profit (virtual!)', body: 'Backtest a new strategy while the markets are quiet. No risk, all learning.', cta: 'Run Backtest' },
+  { title: '💡 AI Insights are always available', body: 'Markets may be closed but AI analysis never sleeps. Check signals for next week.', cta: 'View AI Insights' },
+  { title: '🏆 Check your achievements & level up', body: 'Have you unlocked new achievements? Complete daily missions to earn bonus XP.', cta: 'View Profile' },
+  { title: '📱 Set price alerts for Monday', body: 'Don\'t miss key levels — set alerts now and get notified when markets open.', cta: 'Set Alerts' },
+];
+
+function getClosedDayTip(region: Region, reason: string): { title: string; body: string; cta: string } {
+  const now = new Date();
+  const seed = now.getUTCFullYear() * 366 + Math.floor((now.getTime() - Date.UTC(now.getUTCFullYear(), 0, 0)) / 86_400_000);
+  const regionOffset = region === 'US' ? 3 : 0;
+  const idx = (seed + regionOffset) % CLOSED_DAY_TIPS.length;
+  const tip = CLOSED_DAY_TIPS[idx];
+
+  const flag = region === 'US' ? '🇺🇸' : '🇮🇳';
+  const marketName = region === 'US' ? 'US' : 'Indian';
+  const closedReason = reason === 'holiday' ? 'holiday' : 'the weekend';
+
+  return {
+    title: `${flag} ${tip.title}`,
+    body: `${marketName} markets closed for ${closedReason}. ${tip.body}`,
+    cta: tip.cta,
+  };
+}
 
 function sparkline(seed: number, up = true) {
   return Array.from({ length: 7 }, (_, i) => Math.round((seed + i * (up ? 1.3 : -0.9) + Math.sin(i + seed) * 1.8) * 10) / 10);
@@ -105,7 +219,6 @@ async function aiSummary(phase: Phase, region: Region, movers: any) {
   const flag = region === 'US' ? '🇺🇸' : '🇮🇳';
   const idx1Name = region === 'US' ? 'S&P 500' : 'NIFTY';
   const idx2Name = region === 'US' ? 'NASDAQ' : 'SENSEX';
-  const currency = region === 'US' ? '$' : '';
   const fmtIdx = (v: number | null) => typeof v === 'number'
     ? (region === 'US' ? v.toLocaleString('en-US', { maximumFractionDigits: 0 }) : Math.round(v).toLocaleString('en-IN'))
     : 'unavailable';
@@ -191,8 +304,49 @@ Deno.serve(async (req) => {
       if (b?.region && ['IN', 'US'].includes(b.region)) region = b.region;
     } catch {}
 
-    console.log(`[notify-market-insight] region=${region} phase=${phase} ts=${new Date().toISOString()}`);
+    const now = new Date();
+    const closedStatus = isMarketClosed(region, now);
 
+    console.log(`[notify-market-insight] region=${region} phase=${phase} closed=${closedStatus.closed} reason=${closedStatus.reason} ts=${now.toISOString()}`);
+
+    // ─── Closed day: send engagement notification instead ───
+    if (closedStatus.closed) {
+      const tip = getClosedDayTip(region, closedStatus.reason!);
+      const dedupe_key = `${region}:closed:${closedStatus.reason}`;
+
+      const r = await fetch(`${SUPABASE_URL}/functions/v1/send-push`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_ROLE}` },
+        body: JSON.stringify({
+          all_users: true,
+          title: tip.title,
+          body: tip.body,
+          category: 'market_insight',
+          phase: `${region.toLowerCase()}_closed_${closedStatus.reason}`,
+          ignore_daily_cap: true,
+          dedupe_window_minutes: 720, // 12h window to avoid double on same day
+          data: {
+            region, phase: `${region.toLowerCase()}_closed`,
+            url: '/',
+            badge: closedStatus.reason === 'holiday' ? 'Holiday' : 'Weekend',
+            importance: 50,
+            change: null,
+            symbols: [],
+            dedupe_key,
+            cta: tip.cta,
+            type: 'insight',
+          },
+        }),
+      });
+      const result = await r.json();
+      console.log(`[notify-market-insight] CLOSED DAY ${region} result=${JSON.stringify(result)}`);
+
+      return new Response(JSON.stringify({ region, phase, closed: true, reason: closedStatus.reason, push: result }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // ─── Normal trading day: send bell notification ───
     const movers = await fetchMovers(region);
     const insight = await aiSummary(phase, region, movers);
 

@@ -68,9 +68,14 @@ export function useNotifications() {
       .channel(`notifications-${user.id}`)
       .on('postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
-        (payload) => setItems((prev) => [payload.new as NotificationRow, ...prev]
-          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-          .slice(0, 50))
+        (payload) => setItems((prev) => {
+          const incoming = payload.new as NotificationRow;
+          // Deduplicate: skip if already in state
+          if (prev.some((n) => n.id === incoming.id)) return prev;
+          return [incoming, ...prev]
+            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+            .slice(0, 50);
+        })
       )
       .subscribe();
 
