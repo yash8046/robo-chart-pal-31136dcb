@@ -87,6 +87,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Init push notifications on sign-in (deferred to avoid auth deadlocks)
       if (event === 'SIGNED_IN' && newUserId) {
+        // Suppress ads for 15s after login to avoid back-to-back interstitials
+        import('@/lib/adService').then(m => m.suppressAdsFor(15_000)).catch(() => {});
         setTimeout(() => {
           import('@/lib/pushNotifications').then(m => m.initPushNotifications(newUserId)).catch(() => {});
           import('@/lib/analytics').then(m => m.setAnalyticsUserId(newUserId)).catch(() => {});

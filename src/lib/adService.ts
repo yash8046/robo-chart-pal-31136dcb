@@ -20,6 +20,16 @@ let interstitialLoaded = false;
 let rewardedAdLoaded = false;
 let isAnyAdShowing = false;
 let lastFullscreenAdEndedAt = 0;
+let adSuppressedUntil = 0;
+
+/** Suppress all interstitial/startup/resume ads for a duration (e.g. after login). */
+export function suppressAdsFor(ms: number) {
+  adSuppressedUntil = Date.now() + ms;
+}
+
+function isAdSuppressed(): boolean {
+  return Date.now() < adSuppressedUntil;
+}
 
 const USE_TEST_ADS = false; // Production ads enabled for live release
 const STARTUP_DELAY_MS = 5500;
@@ -163,6 +173,7 @@ async function loadRewardedAd(): Promise<void> {
 export async function showInterstitialAd(): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
+  if (isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
 
   try {
     if (!interstitialLoaded) {
