@@ -52,7 +52,8 @@ Deno.serve(async (req) => {
         category: 'education',
         phase: 'education_daily',
         ignore_daily_cap: true,
-        data: { phase: 'education_daily', url: '/' },
+        dedupe_window_minutes: 720,
+        data: { phase: 'education_daily', url: '/', dedupe_key: `education:daily:${dayOfYear}` },
       }),
     });
     const result = await r.json();
