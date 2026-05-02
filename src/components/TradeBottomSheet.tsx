@@ -156,7 +156,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
         setTimeout(() => { onClose(); }, 500);
         return;
       }
-      await showTradeAdBeforeExecution();
+      
       // Resolve the actual yahooSymbol for THIS stock (don't rely on the
       // globally selected marketRegion — a user can hold US stocks while
       // browsing the India region, and vice versa). The yahooSymbol suffix
