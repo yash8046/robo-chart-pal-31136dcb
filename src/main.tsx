@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
-import { initAdMob, showResumeInterstitialAd, showStartupInterstitialAd, suppressAdsFor } from "./lib/adService";
+import { initAdMob, showResumeInterstitialAd, showStartupInterstitialAd, suppressAdsFor, recordAppBackgrounded } from "./lib/adService";
 import { initBilling, recoverPendingPurchases } from "./lib/billingService";
 import { Capacitor } from "@capacitor/core";
 
