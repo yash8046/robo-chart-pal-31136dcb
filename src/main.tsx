@@ -30,10 +30,10 @@ configureStatusBar();
 
 // Initialize billing FIRST (to detect ad-free status), then AdMob
 if (Capacitor.isNativePlatform()) {
-  // If app opens on auth page, suppress ads for 20s (covers login flow)
+  // If app opens on auth page, suppress ads for 60s (covers entire login/signup flow)
   const hash = window.location.hash || '';
   if (/\/(auth|login|signup|reset-password)/i.test(hash)) {
-    suppressAdsFor(20_000);
+    suppressAdsFor(60_000);
   }
 
   setTimeout(async () => {
