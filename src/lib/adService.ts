@@ -173,6 +173,7 @@ async function loadRewardedAd(): Promise<void> {
 export async function showInterstitialAd(): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
+  if (isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
 
   try {
     if (!interstitialLoaded) {
