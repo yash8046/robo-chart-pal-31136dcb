@@ -54,6 +54,8 @@ if (Capacitor.isNativePlatform()) {
       if (isActive) {
         recoverPendingPurchases().catch(() => {});
         showResumeInterstitialAd().catch(() => {});
+      } else {
+        recordAppBackgrounded();
       }
     });
   }).catch(() => {});
