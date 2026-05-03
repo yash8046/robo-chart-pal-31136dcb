@@ -48,6 +48,10 @@ function resetUserScopedState() {
 
     // Clear unscoped learning progress
     localStorage.removeItem('algoinsight_learning_progress');
+
+    // Clear ad-free entitlement cache so next account gets fresh ad state
+    localStorage.removeItem('__backend_ad_free_entitlement');
+    localStorage.removeItem('__billing_subs');
   } catch {}
 
   // Reset in-memory zustand state to defaults

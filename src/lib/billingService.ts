@@ -149,8 +149,21 @@ function isBackendAdFreeCached(): boolean {
   try {
     const raw = localStorage.getItem(BACKEND_AD_FREE_KEY);
     if (!raw) return false;
-    const { adFree, ts } = JSON.parse(raw);
-    return Boolean(adFree) && Date.now() - ts < 24 * 60 * 60 * 1000;
+    const { adFree, userId, ts } = JSON.parse(raw);
+    if (!Boolean(adFree) || Date.now() - ts > 24 * 60 * 60 * 1000) return false;
+    // If a userId was stored, verify it matches the current session to prevent
+    // a pro user's cached ad-free status leaking to another account.
+    if (userId) {
+      const sessionStr = localStorage.getItem('sb-wfqgedgfwyfnqporblww-auth-token');
+      if (sessionStr) {
+        try {
+          const session = JSON.parse(sessionStr);
+          const currentUserId = session?.user?.id;
+          if (currentUserId && currentUserId !== userId) return false;
+        } catch {}
+      }
+    }
+    return true;
   } catch {
     return false;
   }
