@@ -108,6 +108,14 @@ function StatusBarGuard() {
     loadCryptoDB();
   }, [loadCryptoDB, loadStockDB]);
 
+  // Show interstitial ad every 3rd route change
+  useEffect(() => {
+    if (location.pathname !== prevPathRef.current) {
+      prevPathRef.current = location.pathname;
+      trackNavigationForAd();
+    }
+  }, [location.pathname]);
+
   useEffect(() => {
     const channel = supabase
       .channel('global-paper-trades-sync')
