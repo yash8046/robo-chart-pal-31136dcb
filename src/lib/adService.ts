@@ -25,6 +25,7 @@ let rewardedAdLoaded = false;
 let isAnyAdShowing = false;
 let lastFullscreenAdEndedAt = 0;
 let adSuppressedUntil = 0;
+let skipStartupAdsUntil = 0;
 
 // ─── Frequency‑cap state ───
 let sessionAdCount = 0;
@@ -37,6 +38,10 @@ const RESUME_MIN_AWAY_MS = 10_000;       // user must be away ≥10s before resu
 /** Suppress all interstitial/startup/resume ads for a duration (e.g. after login). */
 export function suppressAdsFor(ms: number) {
   adSuppressedUntil = Date.now() + ms;
+}
+
+export function skipStartupAdsFor(ms: number) {
+  skipStartupAdsUntil = Date.now() + ms;
 }
 
 /** Returns true if ads must NOT show right now (auth pages or timed suppression). */
@@ -284,7 +289,9 @@ export async function showTradeAdBeforeExecution(): Promise<AdResult> {
 
 export async function showStartupInterstitialAd(options: StartupAdOptions = {}): Promise<AdResult> {
   if (!isNative() || !isInitialized) return { granted: true, adShown: false, message: 'disabled' };
+  if (Date.now() < skipStartupAdsUntil) return { granted: true, adShown: false, message: 'fresh-login-skip' };
   await new Promise((resolve) => setTimeout(resolve, STARTUP_DELAY_MS));
+  if (Date.now() < skipStartupAdsUntil) return { granted: true, adShown: false, message: 'fresh-login-skip' };
 
   // Fresh async ad-free check — billing may have resolved during the delay
   try {
