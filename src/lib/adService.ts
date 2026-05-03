@@ -21,6 +21,7 @@ let rewardedAdLoaded = false;
 let isAnyAdShowing = false;
 let lastFullscreenAdEndedAt = 0;
 let adSuppressedUntil = 0;
+let startupAdShownThisSession = false;
 
 // ─── Frequency‑cap state ───
 let sessionAdCount = 0;
@@ -47,6 +48,7 @@ function isAdSuppressed(): boolean {
 const USE_TEST_ADS = false; // Production ads enabled for live release
 const STARTUP_DELAY_MS = 8000; // give user 8s to settle in
 const RESUME_SUPPRESSION_MS = 3000;
+const NAV_AD_COOLDOWN_MS = 5_000;
 
 const PRODUCTION_AD_UNITS = {
   interstitial: 'ca-app-pub-8367984144739081/7653194773',
@@ -167,6 +169,11 @@ export function preloadAds(): void {
   loadRewardedAd().catch(() => {});
 }
 
+export async function refreshAdsForCurrentUser(): Promise<void> {
+  await initAdMob();
+  preloadAds();
+}
+
 async function loadInterstitialAd(): Promise<void> {
   if (!canUseAds() || interstitialLoaded) return;
 
@@ -274,6 +281,7 @@ export async function showTradeAdBeforeExecution(): Promise<AdResult> {
 
 export async function showStartupInterstitialAd(): Promise<AdResult> {
   if (!isNative() || !isInitialized) return { granted: true, adShown: false, message: 'disabled' };
+  if (startupAdShownThisSession) return { granted: true, adShown: false, message: 'startup-already-handled' };
   await new Promise((resolve) => setTimeout(resolve, STARTUP_DELAY_MS));
 
   // Fresh async ad-free check — billing may have resolved during the delay
@@ -283,7 +291,9 @@ export async function showStartupInterstitialAd(): Promise<AdResult> {
   } catch {}
 
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
-  return showInterstitialAd();
+  const result = await showInterstitialAd();
+  if (result.adShown || result.message !== 'not-ready') startupAdShownThisSession = true;
+  return result;
 }
 
 // Track when app went to background for resume ad logic
@@ -330,18 +340,49 @@ export function createAdGate(feature: string) {
 
 // ─── Navigation‑based interstitial ───
 let navCount = 0;
+let lastNavAdShownAt = 0;
 const NAV_AD_INTERVAL = 3; // show ad every N route changes
 
 /**
  * Call on every route change. Shows an interstitial every 3rd navigation.
  */
 export async function trackNavigationForAd(): Promise<void> {
-  navCount++;
-  if (navCount % NAV_AD_INTERVAL !== 0) return;
   if (!canUseAds()) return;
   if (isAdSuppressed()) return;
-  if (isFrequencyCapped()) return;
   if (isAnyAdShowing) return;
-  // Fire-and-forget — never block navigation
-  showInterstitialAd().catch(() => {});
+
+  navCount++;
+  if (navCount < NAV_AD_INTERVAL) return;
+  if (sessionAdCount >= MAX_ADS_PER_SESSION) return;
+  if (lastNavAdShownAt > 0 && Date.now() - lastNavAdShownAt < NAV_AD_COOLDOWN_MS) return;
+
+  navCount = 0;
+  lastNavAdShownAt = Date.now();
+  showNavigationInterstitialAd().catch(() => {});
+}
+
+async function showNavigationInterstitialAd(): Promise<AdResult> {
+  if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
+  if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
+  if (isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
+  if (sessionAdCount >= MAX_ADS_PER_SESSION) return { granted: true, adShown: false, message: 'session-capped' };
+
+  try {
+    if (!interstitialLoaded) {
+      await loadInterstitialAd().catch(() => {});
+      const ready = await waitFor(() => interstitialLoaded, 5000);
+      if (!ready) return { granted: true, adShown: false, message: 'not-ready' };
+    }
+
+    isAnyAdShowing = true;
+    await AdMob.showInterstitial();
+    interstitialLoaded = false;
+    return { granted: true, adShown: true };
+  } catch (err: any) {
+    interstitialLoaded = false;
+    onFullscreenAdClosed();
+    console.warn('Navigation interstitial show failed:', err?.message);
+    loadInterstitialAd().catch(() => {});
+    return { granted: true, adShown: false };
+  }
 }
