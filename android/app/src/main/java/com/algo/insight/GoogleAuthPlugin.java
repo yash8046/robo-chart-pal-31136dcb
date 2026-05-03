@@ -147,7 +147,9 @@ public class GoogleAuthPlugin extends Plugin {
                                     + " — " + e.getMessage());
 
                             if (e instanceof GetCredentialCancellationException) {
-                                call.reject("Sign-in cancelled", "CANCELLED");
+                                // User dismissed Credential Manager — show legacy account picker instead
+                                Log.d(TAG, "Credential Manager cancelled → falling through to legacy picker");
+                                useLegacyGoogleSignIn(call);
                                 return;
                             }
 
