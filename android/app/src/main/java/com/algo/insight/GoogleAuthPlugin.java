@@ -242,23 +242,15 @@ public class GoogleAuthPlugin extends Plugin {
         Log.w(TAG, "CM: Error [" + errorType + "]: " + errorMsg);
 
         if (e instanceof GetCredentialCancellationException) {
-            // ┌─────────────────────────────────────────────────────────┐
-            // │ User dismissed the Credential Manager bottom sheet.    │
-            // │ Instead of reporting cancel, show legacy picker.       │
-            // │ This gives older-phone users a familiar experience.    │
-            // └─────────────────────────────────────────────────────────┘
-            Log.d(TAG, "CM: User cancelled → showing legacy account picker instead");
-            fellThroughFromCM = true;
-            signInWithLegacyGoogle(call);
+            // User dismissed the picker — STOP. No fallback. Clean exit.
+            Log.d(TAG, "CM: User cancelled sign-in → flow ends (no fallback)");
+            call.reject("Sign-in cancelled", "CANCELLED");
             return;
         }
 
         if (e instanceof NoCredentialException) {
-            // ┌─────────────────────────────────────────────────────────┐
-            // │ No Google accounts on device, or no credentials match. │
-            // │ Legacy picker may still work (shows "Add account").    │
-            // └─────────────────────────────────────────────────────────┘
-            Log.d(TAG, "CM: No credentials available → showing legacy picker (may show Add Account)");
+            // No accounts / no matching credentials — technical failure → fallback
+            Log.d(TAG, "CM: NoCredentialException → fallback to legacy picker");
             fellThroughFromCM = true;
             signInWithLegacyGoogle(call);
             return;
