@@ -147,7 +147,9 @@ function registerListeners() {
 
 export async function initAdMob(): Promise<void> {
   if (!isNative() || isInitialized) return;
-  if (shouldSuppressAds()) return;
+  // Don't gate init on ad-free status — always initialise so ads work
+  // immediately when a non-pro user signs in after a pro user.
+  // Per-show checks in canUseAds() still respect ad-free entitlement.
 
   try {
     await AdMob.initialize({ initializeForTesting: USE_TEST_ADS });
