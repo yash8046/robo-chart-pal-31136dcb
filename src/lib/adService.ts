@@ -14,6 +14,10 @@ export interface AdResult {
   message?: string;
 }
 
+export interface StartupAdOptions {
+  ignoreTimedSuppression?: boolean;
+}
+
 let isInitialized = false;
 let listenersRegistered = false;
 let interstitialLoaded = false;
@@ -278,7 +282,7 @@ export async function showTradeAdBeforeExecution(): Promise<AdResult> {
   return showAdAfterAction(2500);
 }
 
-export async function showStartupInterstitialAd(): Promise<AdResult> {
+export async function showStartupInterstitialAd(options: StartupAdOptions = {}): Promise<AdResult> {
   if (!isNative() || !isInitialized) return { granted: true, adShown: false, message: 'disabled' };
   await new Promise((resolve) => setTimeout(resolve, STARTUP_DELAY_MS));
 
@@ -289,6 +293,9 @@ export async function showStartupInterstitialAd(): Promise<AdResult> {
   } catch {}
 
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
+  if (options.ignoreTimedSuppression && Date.now() >= adSuppressedUntil) {
+    adSuppressedUntil = 0;
+  }
   return showInterstitialAd();
 }
 
