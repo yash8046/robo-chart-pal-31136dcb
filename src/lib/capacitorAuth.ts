@@ -26,11 +26,9 @@ const GoogleAuth = registerPlugin<GoogleAuthPlugin>('GoogleAuth');
  * The user should never see a raw error — every failure silently cascades.
  */
 export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
-  let credentialManagerCancelled = false;
-
-  // ── Attempt 1: Custom native plugin (Credential Manager — new Android UI) ──
+  // ── Attempt 1: Custom native plugin (Credential Manager → auto-fallback to legacy picker) ──
   try {
-    console.log('[CapacitorAuth] Trying custom GoogleAuth plugin (Credential Manager)...');
+    console.log('[CapacitorAuth] Trying custom GoogleAuth plugin (CM → legacy cascade handled natively)...');
     const result = await GoogleAuth.signIn();
     const idToken = result?.idToken;
 
@@ -47,13 +45,14 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
   } catch (e: any) {
     const msg = e?.message || String(e);
     if (/CANCELLED|cancelled|dismissed/i.test(msg)) {
-      // User dismissed Credential Manager — don't return yet, try legacy picker
-      console.log('[CapacitorAuth] Credential Manager cancelled, falling through to legacy GoogleSignIn...');
-      credentialManagerCancelled = true;
-    } else if (/credential|not.?supported|PLAY_SERVICES/i.test(msg)) {
-      console.log('[CapacitorAuth] Credential Manager unavailable, cascading to legacy...');
+      // User cancelled both Credential Manager AND legacy picker — real cancellation
+      console.log('[CapacitorAuth] User cancelled sign-in (both native pickers dismissed)');
+      return { error: new Error('Sign-in cancelled') };
+    }
+    if (/credential|not.?supported|PLAY_SERVICES/i.test(msg)) {
+      console.log('[CapacitorAuth] Native plugin unavailable, cascading to Firebase plugin...');
     } else {
-      console.warn('[CapacitorAuth] Native plugin error, cascading to legacy:', msg);
+      console.warn('[CapacitorAuth] Native plugin error, cascading:', msg);
     }
   }
 
