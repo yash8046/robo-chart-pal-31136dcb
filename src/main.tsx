@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
-import { initAdMob, showResumeInterstitialAd, showStartupInterstitialAd, suppressAdsFor, recordAppBackgrounded } from "./lib/adService";
+import { initAdMob, showResumeInterstitialAd, suppressAdsFor, recordAppBackgrounded } from "./lib/adService";
 import { initBilling, recoverPendingPurchases } from "./lib/billingService";
 import { Capacitor } from "@capacitor/core";
 
@@ -40,7 +40,6 @@ if (Capacitor.isNativePlatform()) {
     try {
       await initBilling();
       await initAdMob();
-      showStartupInterstitialAd().catch(() => {});
     } catch (e) {
       console.warn('Monetization init error (ignored):', e);
     }
