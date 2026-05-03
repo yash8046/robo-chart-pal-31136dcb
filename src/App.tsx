@@ -98,6 +98,8 @@ const standaloneRouteMap = {
 function StatusBarGuard() {
   useAndroidStatusBar(false);
   useAnalyticsPageViews();
+  const location = useLocation();
+  const prevPathRef = useRef(location.pathname);
   const loadStockDB = useTradingStore((state) => state.loadFromDB);
   const loadCryptoDB = useCryptoStore((state) => state.loadFromDB);
 
