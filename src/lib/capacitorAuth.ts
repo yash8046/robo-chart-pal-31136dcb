@@ -26,9 +26,11 @@ const GoogleAuth = registerPlugin<GoogleAuthPlugin>('GoogleAuth');
  * The user should never see a raw error — every failure silently cascades.
  */
 export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
-  // ── Attempt 1: Custom native plugin (strict CM vs legacy — decided in Java) ──
+  let credentialManagerCancelled = false;
+
+  // ── Attempt 1: Custom native plugin (Credential Manager — new Android UI) ──
   try {
-    console.log('[CapacitorAuth] Trying custom GoogleAuth plugin (auto-selects CM or legacy)...');
+    console.log('[CapacitorAuth] Trying custom GoogleAuth plugin (Credential Manager)...');
     const result = await GoogleAuth.signIn();
     const idToken = result?.idToken;
 
@@ -44,20 +46,20 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
     }
   } catch (e: any) {
     const msg = e?.message || String(e);
-    if (/CANCELLED|cancelled/i.test(msg)) {
-      console.log('[CapacitorAuth] User cancelled sign-in');
-      return { error: new Error('Sign-in cancelled') };
-    }
-    if (/credential|not.?supported|PLAY_SERVICES/i.test(msg)) {
-      console.log('[CapacitorAuth] Native plugin unavailable, cascading to web OAuth');
+    if (/CANCELLED|cancelled|dismissed/i.test(msg)) {
+      // User dismissed Credential Manager — don't return yet, try legacy picker
+      console.log('[CapacitorAuth] Credential Manager cancelled, falling through to legacy GoogleSignIn...');
+      credentialManagerCancelled = true;
+    } else if (/credential|not.?supported|PLAY_SERVICES/i.test(msg)) {
+      console.log('[CapacitorAuth] Credential Manager unavailable, cascading to legacy...');
     } else {
-      console.warn('[CapacitorAuth] Native plugin error, cascading:', msg);
+      console.warn('[CapacitorAuth] Native plugin error, cascading to legacy:', msg);
     }
   }
 
-  // ── Attempt 2: Firebase Authentication plugin ──
+  // ── Attempt 2: Firebase Authentication plugin (legacy GoogleSignIn account picker — native) ──
   try {
-    console.log('[CapacitorAuth] Trying Firebase Authentication plugin...');
+    console.log('[CapacitorAuth] Trying Firebase Authentication plugin (legacy native picker)...');
     const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
     const result = await FirebaseAuthentication.signInWithGoogle();
     const idToken = result.credential?.idToken;
@@ -71,32 +73,22 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
       token: idToken,
     });
     if (error) throw error;
-    console.log('[CapacitorAuth] Supabase session created via Firebase plugin');
+    console.log('[CapacitorAuth] Supabase session created via Firebase plugin (legacy picker)');
     return {};
   } catch (e: any) {
     const msg = e?.message || String(e);
-    if (msg.includes('cancelled') || msg.includes('CANCELLED')) {
+    if (/cancelled|CANCELLED|dismissed/i.test(msg)) {
+      // User cancelled both pickers — that's a real cancellation
+      console.log('[CapacitorAuth] User cancelled legacy picker too');
       return { error: new Error('Sign-in cancelled') };
     }
-    console.warn('[CapacitorAuth] Firebase plugin failed, trying web OAuth:', msg);
+    console.warn('[CapacitorAuth] Firebase plugin failed:', msg);
   }
 
-  // ── Attempt 3: Web OAuth redirect (last resort) ──
-  try {
-    console.log('[CapacitorAuth] Falling back to web OAuth...');
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?native=1`,
-      },
-    });
-    if (error) throw error;
-    // Browser will redirect — return empty (session will be picked up on return)
-    return {};
-  } catch (e) {
-    console.error('[CapacitorAuth] All sign-in methods failed:', e);
-    return { error: new Error('Google Sign-In is not available on this device. Please use email/password instead.') };
-  }
+  // ── NO web OAuth fallback on native — stay fully native ──
+  // If both native methods failed for non-cancel reasons, inform the user.
+  console.error('[CapacitorAuth] All native sign-in methods failed');
+  return { error: new Error('Google Sign-In is not available on this device. Please use email/password instead.') };
 }
 
 /**
