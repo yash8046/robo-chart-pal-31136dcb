@@ -135,8 +135,10 @@ export async function fetchActiveSubscriptions(force = false): Promise<ActiveSub
  * Check if user has an ad-free subscription (₹499 Pro plan).
  */
 export async function isAdFreeUser(): Promise<boolean> {
-  const subs = await fetchActiveSubscriptions();
-  return subs.some(s => AD_FREE_PRODUCT_IDS.includes(s.productId)) || await refreshAdFreeEntitlementFromBackend();
+  // Ad-free status must be tied to the signed-in app user. Do not use raw
+  // Google Play subscriptions here, because they are device/Play-account scoped
+  // and can leak a Pro user's entitlement into a normal app account.
+  return await refreshAdFreeEntitlementFromBackend();
 }
 
 export function setBackendAdFreeCached(adFree: boolean, userId?: string): void {
@@ -206,25 +208,7 @@ export async function refreshAdFreeEntitlementFromBackend(): Promise<boolean> {
  * Quick synchronous check using cached state. Use after initial fetch.
  */
 export function isAdFreeCached(): boolean {
-  if (isBackendAdFreeCached()) return true;
-
-  // Check memory cache first
-  if (cachedSubscriptions.some(s => AD_FREE_PRODUCT_IDS.includes(s.productId))) {
-    return true;
-  }
-
-  // Check localStorage fallback
-  try {
-    const raw = localStorage.getItem('__billing_subs');
-    if (raw) {
-      const { subs, ts } = JSON.parse(raw);
-      if (Date.now() - ts < 24 * 60 * 60 * 1000) {
-        return subs.some((s: ActiveSubscription) => AD_FREE_PRODUCT_IDS.includes(s.productId));
-      }
-    }
-  } catch {}
-
-  return false;
+  return isBackendAdFreeCached();
 }
 
 /**
@@ -540,7 +524,4 @@ export async function initBilling(): Promise<void> {
   const subs = await fetchActiveSubscriptions(true);
   for (const sub of subs) queuePendingPurchase(sub, 'subs');
   startPurchaseRecovery();
-  if (subs.some(s => AD_FREE_PRODUCT_IDS.includes(s.productId))) {
-    setBackendAdFreeCached(true);
-  }
 }
