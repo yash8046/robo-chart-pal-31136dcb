@@ -21,7 +21,6 @@ let rewardedAdLoaded = false;
 let isAnyAdShowing = false;
 let lastFullscreenAdEndedAt = 0;
 let adSuppressedUntil = 0;
-let startupAdShownThisSession = false;
 
 // ─── Frequency‑cap state ───
 let sessionAdCount = 0;
@@ -281,7 +280,6 @@ export async function showTradeAdBeforeExecution(): Promise<AdResult> {
 
 export async function showStartupInterstitialAd(): Promise<AdResult> {
   if (!isNative() || !isInitialized) return { granted: true, adShown: false, message: 'disabled' };
-  if (startupAdShownThisSession) return { granted: true, adShown: false, message: 'startup-already-handled' };
   await new Promise((resolve) => setTimeout(resolve, STARTUP_DELAY_MS));
 
   // Fresh async ad-free check — billing may have resolved during the delay
@@ -291,9 +289,7 @@ export async function showStartupInterstitialAd(): Promise<AdResult> {
   } catch {}
 
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
-  const result = await showInterstitialAd();
-  if (result.adShown || result.message !== 'not-ready') startupAdShownThisSession = true;
-  return result;
+  return showInterstitialAd();
 }
 
 // Track when app went to background for resume ad logic
