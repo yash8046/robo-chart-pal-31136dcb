@@ -18,47 +18,70 @@ const GoogleAuth = registerPlugin<GoogleAuthPlugin>('GoogleAuth');
 /**
  * Initiate Google Sign-In on native Android.
  *
- * Cascade:
- *  1. Custom GoogleAuth plugin (Credential Manager → legacy GoogleSignInClient)
- *  2. Firebase Authentication plugin (fallback)
- *  3. Web OAuth redirect (last resort)
+ * The native plugin handles the full cascade internally:
+ *   Credential Manager → (cancel/no-cred) → Legacy GoogleSignInClient
  *
- * The user should never see a raw error — every failure silently cascades.
+ * If the native plugin isn't available at all (e.g. iOS, missing plugin),
+ * we fall back to Firebase Authentication plugin as a safety net.
+ *
+ * NO web OAuth redirect ever happens on native — everything stays native.
  */
 export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
-  // ── Attempt 1: Custom native plugin (Credential Manager → auto-fallback to legacy picker) ──
+  // ── Attempt 1: Custom native plugin (CM → Legacy cascade handled in Java) ──
   try {
-    console.log('[CapacitorAuth] Trying custom GoogleAuth plugin (CM → legacy cascade handled natively)...');
+    console.log('[CapacitorAuth] Trying GoogleAuth native plugin...');
     const result = await GoogleAuth.signIn();
     const idToken = result?.idToken;
 
     if (idToken) {
-      console.log('[CapacitorAuth] GoogleAuth plugin success via:', result.method);
+      console.log('[CapacitorAuth] Native plugin success via:', result.method);
       const { error } = await supabase.auth.signInWithIdToken({
         provider: 'google',
         token: idToken,
       });
       if (error) throw error;
-      console.log('[CapacitorAuth] Supabase session created via native plugin (' + result.method + ')');
+      console.log('[CapacitorAuth] Supabase session created (' + result.method + ')');
       return {};
     }
   } catch (e: any) {
     const msg = e?.message || String(e);
-    if (/CANCELLED|cancelled|dismissed/i.test(msg)) {
-      // User cancelled both Credential Manager AND legacy picker — real cancellation
-      console.log('[CapacitorAuth] User cancelled sign-in (both native pickers dismissed)');
+    const code = e?.code || '';
+
+    // User cancelled both pickers — genuine cancellation
+    if (/CANCELLED|cancelled/i.test(msg) || code === 'CANCELLED') {
+      console.log('[CapacitorAuth] User cancelled sign-in');
       return { error: new Error('Sign-in cancelled') };
     }
-    if (/credential|not.?supported|PLAY_SERVICES/i.test(msg)) {
-      console.log('[CapacitorAuth] Native plugin unavailable, cascading to Firebase plugin...');
+
+    // Network error — tell the user
+    if (/NETWORK_ERROR/i.test(code) || /network/i.test(msg)) {
+      console.warn('[CapacitorAuth] Network error during sign-in');
+      return { error: new Error('Network error. Please check your connection and try again.') };
+    }
+
+    // No Google accounts on device
+    if (/NO_ACCOUNTS/i.test(code)) {
+      console.warn('[CapacitorAuth] No Google accounts on device');
+      return { error: new Error('No Google account found. Please add one in Settings.') };
+    }
+
+    // Play Services unavailable
+    if (/PLAY_SERVICES/i.test(code) || /play.?services/i.test(msg)) {
+      console.warn('[CapacitorAuth] Play Services unavailable');
+      return { error: new Error('Google Play Services is unavailable. Please update it and try again.') };
+    }
+
+    // Plugin not available (e.g. iOS) — cascade to Firebase plugin
+    if (/not.?implemented|not.?available|plugin/i.test(msg)) {
+      console.log('[CapacitorAuth] Native plugin not available, cascading to Firebase plugin...');
     } else {
-      console.warn('[CapacitorAuth] Native plugin error, cascading:', msg);
+      console.warn('[CapacitorAuth] Native plugin error, cascading to Firebase:', msg);
     }
   }
 
-  // ── Attempt 2: Firebase Authentication plugin (legacy GoogleSignIn account picker — native) ──
+  // ── Attempt 2: Firebase Authentication plugin (safety net) ──
   try {
-    console.log('[CapacitorAuth] Trying Firebase Authentication plugin (legacy native picker)...');
+    console.log('[CapacitorAuth] Trying Firebase Authentication plugin...');
     const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
     const result = await FirebaseAuthentication.signInWithGoogle();
     const idToken = result.credential?.idToken;
@@ -72,20 +95,18 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
       token: idToken,
     });
     if (error) throw error;
-    console.log('[CapacitorAuth] Supabase session created via Firebase plugin (legacy picker)');
+    console.log('[CapacitorAuth] Supabase session created via Firebase plugin');
     return {};
   } catch (e: any) {
     const msg = e?.message || String(e);
-    if (/cancelled|CANCELLED|dismissed/i.test(msg)) {
-      // User cancelled both pickers — that's a real cancellation
-      console.log('[CapacitorAuth] User cancelled legacy picker too');
+    if (/cancelled|CANCELLED/i.test(msg)) {
+      console.log('[CapacitorAuth] User cancelled Firebase sign-in');
       return { error: new Error('Sign-in cancelled') };
     }
-    console.warn('[CapacitorAuth] Firebase plugin failed:', msg);
+    console.warn('[CapacitorAuth] Firebase plugin also failed:', msg);
   }
 
-  // ── NO web OAuth fallback on native — stay fully native ──
-  // If both native methods failed for non-cancel reasons, inform the user.
+  // ── All native methods exhausted — no web redirect, show clear error ──
   console.error('[CapacitorAuth] All native sign-in methods failed');
   return { error: new Error('Google Sign-In is not available on this device. Please use email/password instead.') };
 }
