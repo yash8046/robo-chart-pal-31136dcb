@@ -5,7 +5,7 @@ import { ThemeProvider } from "next-themes";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { GamificationProvider } from "@/contexts/GamificationContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AppSkeleton from "@/components/AppSkeleton";
@@ -15,7 +15,7 @@ import MobileBottomNav from "./components/MobileBottomNav";
 import { DailyRewardPopup } from "@/components/DailyRewardSystem";
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
 import { setupDeepLinkListener, initNativeGoogleAuth } from "@/lib/capacitorAuth";
-import { trackNavigationForAd } from "@/lib/adService";
+import { refreshAdsForCurrentUser, showStartupInterstitialAd, trackNavigationForAd } from "@/lib/adService";
 import { useAnalyticsPageViews } from "@/hooks/useAnalyticsPageViews";
 import { useTradingStore } from "@/stores/tradingStore";
 import { useCryptoStore } from "@/stores/cryptoStore";
@@ -100,21 +100,34 @@ function StatusBarGuard() {
   useAnalyticsPageViews();
   const location = useLocation();
   const prevPathRef = useRef(location.pathname);
+  const startupAdScheduledForUserRef = useRef<string | null>(null);
   const loadStockDB = useTradingStore((state) => state.loadFromDB);
   const loadCryptoDB = useCryptoStore((state) => state.loadFromDB);
+  const { user, loading } = useAuth();
 
   useEffect(() => {
     loadStockDB();
     loadCryptoDB();
   }, [loadCryptoDB, loadStockDB]);
 
-  // Show interstitial ad every 3rd route change
+  // Show one startup ad only after the authenticated dashboard is actually loaded.
   useEffect(() => {
-    if (location.pathname !== prevPathRef.current) {
+    if (loading || !user || location.pathname !== '/') return;
+    if (startupAdScheduledForUserRef.current === user.id) return;
+    startupAdScheduledForUserRef.current = user.id;
+
+    refreshAdsForCurrentUser()
+      .then(() => showStartupInterstitialAd())
+      .catch(() => {});
+  }, [loading, location.pathname, user]);
+
+  // Show interstitial ad every 3rd authenticated route change
+  useEffect(() => {
+    if (!loading && user && location.pathname !== prevPathRef.current) {
       prevPathRef.current = location.pathname;
       trackNavigationForAd();
     }
-  }, [location.pathname]);
+  }, [loading, location.pathname, user]);
 
   useEffect(() => {
     const channel = supabase
