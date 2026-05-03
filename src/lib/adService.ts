@@ -147,7 +147,9 @@ function registerListeners() {
 
 export async function initAdMob(): Promise<void> {
   if (!isNative() || isInitialized) return;
-  if (shouldSuppressAds()) return;
+  // Don't gate init on ad-free status — always initialise so ads work
+  // immediately when a non-pro user signs in after a pro user.
+  // Per-show checks in canUseAds() still respect ad-free entitlement.
 
   try {
     await AdMob.initialize({ initializeForTesting: USE_TEST_ADS });
@@ -324,4 +326,22 @@ export function createAdGate(feature: string) {
     await showRewardedAd(feature);
     cb();
   };
+}
+
+// ─── Navigation‑based interstitial ───
+let navCount = 0;
+const NAV_AD_INTERVAL = 3; // show ad every N route changes
+
+/**
+ * Call on every route change. Shows an interstitial every 3rd navigation.
+ */
+export async function trackNavigationForAd(): Promise<void> {
+  navCount++;
+  if (navCount % NAV_AD_INTERVAL !== 0) return;
+  if (!canUseAds()) return;
+  if (isAdSuppressed()) return;
+  if (isFrequencyCapped()) return;
+  if (isAnyAdShowing) return;
+  // Fire-and-forget — never block navigation
+  showInterstitialAd().catch(() => {});
 }

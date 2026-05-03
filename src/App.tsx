@@ -1,6 +1,6 @@
-import { useEffect, lazy, Suspense } from "react";
+import { useEffect, useRef, lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { HashRouter, Route, Routes } from "react-router-dom";
+import { HashRouter, Route, Routes, useLocation } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -15,6 +15,7 @@ import MobileBottomNav from "./components/MobileBottomNav";
 import { DailyRewardPopup } from "@/components/DailyRewardSystem";
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
 import { setupDeepLinkListener, initNativeGoogleAuth } from "@/lib/capacitorAuth";
+import { trackNavigationForAd } from "@/lib/adService";
 import { useAnalyticsPageViews } from "@/hooks/useAnalyticsPageViews";
 import { useTradingStore } from "@/stores/tradingStore";
 import { useCryptoStore } from "@/stores/cryptoStore";
@@ -97,6 +98,8 @@ const standaloneRouteMap = {
 function StatusBarGuard() {
   useAndroidStatusBar(false);
   useAnalyticsPageViews();
+  const location = useLocation();
+  const prevPathRef = useRef(location.pathname);
   const loadStockDB = useTradingStore((state) => state.loadFromDB);
   const loadCryptoDB = useCryptoStore((state) => state.loadFromDB);
 
@@ -104,6 +107,14 @@ function StatusBarGuard() {
     loadStockDB();
     loadCryptoDB();
   }, [loadCryptoDB, loadStockDB]);
+
+  // Show interstitial ad every 3rd route change
+  useEffect(() => {
+    if (location.pathname !== prevPathRef.current) {
+      prevPathRef.current = location.pathname;
+      trackNavigationForAd();
+    }
+  }, [location.pathname]);
 
   useEffect(() => {
     const channel = supabase
