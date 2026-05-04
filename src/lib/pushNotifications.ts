@@ -24,6 +24,15 @@ async function saveToken(userId: string, token: string, platform: Platform) {
         { user_id: userId, token, platform, last_seen_at: new Date().toISOString() },
         { onConflict: 'user_id,token' }
       );
+
+    // Ensure user has a notification_preferences row so broadcast notifications
+    // include them. Uses insert-ignore (onConflict) to avoid overwriting existing prefs.
+    await supabase
+      .from('notification_preferences')
+      .upsert(
+        { user_id: userId },
+        { onConflict: 'user_id', ignoreDuplicates: true }
+      );
   } catch (e) {
     console.warn('[fcm] failed to save token', e);
   }

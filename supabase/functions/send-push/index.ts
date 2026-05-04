@@ -193,8 +193,16 @@ Deno.serve(async (req) => {
     // ─── Resolve target user IDs ───
     let targetUserIds: string[] = [];
     if (all_users) {
-      const { data: prefRows } = await admin.from('notification_preferences').select('user_id');
-      targetUserIds = Array.from(new Set((prefRows || []).map((r: any) => r.user_id)));
+      // Include users from BOTH notification_preferences AND device_tokens
+      // so users without explicit preferences still receive notifications (with defaults).
+      const [{ data: prefRows }, { data: tokenRows }] = await Promise.all([
+        admin.from('notification_preferences').select('user_id'),
+        admin.from('device_tokens').select('user_id'),
+      ]);
+      const idSet = new Set<string>();
+      for (const r of prefRows || []) idSet.add(r.user_id);
+      for (const r of tokenRows || []) idSet.add(r.user_id);
+      targetUserIds = Array.from(idSet);
     } else if (Array.isArray(user_ids) && user_ids.length) {
       targetUserIds = user_ids;
     }
