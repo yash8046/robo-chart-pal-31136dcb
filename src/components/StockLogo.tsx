@@ -109,8 +109,8 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   CMCSA: 'comcast.com', AMAT: 'appliedmaterials.com', SOFI: 'sofi.com', RIVN: 'rivian.com', LCID: 'lucidmotors.com', HOOD: 'robinhood.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v9';
-const STORAGE_ASSET_VERSION = '20260504-batch2';
+const STORAGE_KEY = 'stock-logo-resolved-v10';
+const STORAGE_ASSET_VERSION = '20260504-batch3';
 const BUCKET = 'stock-logos';
 
 // In-memory + persisted resolution map: symbol → final working URL (or "fallback")
@@ -167,7 +167,7 @@ const STORAGE_STAGE_COUNT = 8;
 // Track in-flight on-demand server seeds (Firecrawl + Wikipedia)
 const serverSeedRequested = new Set<string>();
 
-const MANUAL_LOGO_SYMBOLS = new Set(['NVDA', 'AMZN', 'BHARTIARTL', 'RELIANCE', 'TCS', 'INFY', 'TATAMOTORS']);
+const MANUAL_LOGO_SYMBOLS = new Set(['NVDA', 'AMZN', 'BHARTIARTL', 'RELIANCE', 'TCS', 'INFY', 'TATAMOTORS', 'KOTAKBANK', 'NTPC', 'TITAN']);
 
 async function requestServerSeed(sym: string, domain: string | null, name?: string) {
   if (MANUAL_LOGO_SYMBOLS.has(sym)) return;
