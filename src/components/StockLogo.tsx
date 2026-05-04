@@ -214,7 +214,7 @@ function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'sbi' | 'airtel' 
   if (sym === 'BOSCHLTD' || sym === 'BOSCH') return 'bosch';
   if (sym === 'DRREDDY' || sym === 'DRREDDYS') return 'drreddy';
   if (sym === 'ONGC') return 'ongc';
-  if (sym === 'INFY' || sym === 'INFOSYS') return 'infy';
+  // INFY now uses storage logo
   if (sym === 'ICICIBANK' || sym === 'ICICI') return 'icici';
   if (sym === 'SENSEX' || sym === 'BSESN') return 'sensex';
   if (sym === 'AAPL' || sym === 'APPLE') return 'apple';
