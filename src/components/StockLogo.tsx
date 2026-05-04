@@ -109,8 +109,8 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   CMCSA: 'comcast.com', AMAT: 'appliedmaterials.com', SOFI: 'sofi.com', RIVN: 'rivian.com', LCID: 'lucidmotors.com', HOOD: 'robinhood.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v8';
-const STORAGE_ASSET_VERSION = '20260504-nvda-visible';
+const STORAGE_KEY = 'stock-logo-resolved-v9';
+const STORAGE_ASSET_VERSION = '20260504-batch2';
 const BUCKET = 'stock-logos';
 
 // In-memory + persisted resolution map: symbol → final working URL (or "fallback")
@@ -167,8 +167,10 @@ const STORAGE_STAGE_COUNT = 8;
 // Track in-flight on-demand server seeds (Firecrawl + Wikipedia)
 const serverSeedRequested = new Set<string>();
 
+const MANUAL_LOGO_SYMBOLS = new Set(['NVDA', 'AMZN', 'BHARTIARTL', 'RELIANCE', 'TCS', 'INFY', 'TATAMOTORS']);
+
 async function requestServerSeed(sym: string, domain: string | null, name?: string) {
-  if (sym === 'NVDA') return;
+  if (MANUAL_LOGO_SYMBOLS.has(sym)) return;
   if (serverSeedRequested.has(sym)) return;
   serverSeedRequested.add(sym);
   try {
@@ -208,13 +210,11 @@ function pickGradient(seed: string) {
 function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | null {
   const sym = cleanSymbol(symbol);
   if (sym === 'AXISBANK') return 'axis';
-  if (sym === 'RELIANCE' || sym === 'RIL') return 'reliance';
   if (sym === 'SBIN' || sym === 'SBI') return 'sbi';
-  if (sym === 'BHARTIARTL' || sym === 'AIRTEL') return 'airtel';
   if (sym === 'BOSCHLTD' || sym === 'BOSCH') return 'bosch';
   if (sym === 'DRREDDY' || sym === 'DRREDDYS') return 'drreddy';
   if (sym === 'ONGC') return 'ongc';
-  if (sym === 'INFY' || sym === 'INFOSYS') return 'infy';
+  // INFY now uses storage logo
   if (sym === 'ICICIBANK' || sym === 'ICICI') return 'icici';
   if (sym === 'SENSEX' || sym === 'BSESN') return 'sensex';
   if (sym === 'AAPL' || sym === 'APPLE') return 'apple';
