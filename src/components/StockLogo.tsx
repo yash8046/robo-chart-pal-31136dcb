@@ -109,7 +109,8 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   CMCSA: 'comcast.com', AMAT: 'appliedmaterials.com', SOFI: 'sofi.com', RIVN: 'rivian.com', LCID: 'lucidmotors.com', HOOD: 'robinhood.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v7';
+const STORAGE_KEY = 'stock-logo-resolved-v8';
+const STORAGE_ASSET_VERSION = '20260504-nvda-visible';
 const BUCKET = 'stock-logos';
 
 // In-memory + persisted resolution map: symbol → final working URL (or "fallback")
@@ -147,14 +148,18 @@ function getInitials(symbol: string, name?: string): string {
 }
 
 // Public URLs for a symbol — Storage may host any of svg/png/jpg/webp depending on source
+function versionStorageUrl(url: string, sym: string): string {
+  return `${url}?v=${encodeURIComponent(`${STORAGE_ASSET_VERSION}-${sym}`)}`;
+}
+
 function storageUrlsFor(sym: string): string[] {
   return [`logos/${sym}.png`, `logos/${sym}.svg`, `logos/${sym}.jpg`, `logos/${sym}.webp`, `${sym}.png`, `${sym}.svg`, `${sym}.jpg`, `${sym}.webp`].map(
-    path => supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+    path => versionStorageUrl(supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, sym)
   );
 }
 function legacyStorageUrlsFor(sym: string): string[] {
   return ['svg', 'png', 'jpg', 'webp'].map(
-    ext => supabase.storage.from(BUCKET).getPublicUrl(`${sym}.${ext}`).data.publicUrl
+    ext => versionStorageUrl(supabase.storage.from(BUCKET).getPublicUrl(`${sym}.${ext}`).data.publicUrl, sym)
   );
 }
 const STORAGE_STAGE_COUNT = 8;
@@ -163,6 +168,7 @@ const STORAGE_STAGE_COUNT = 8;
 const serverSeedRequested = new Set<string>();
 
 async function requestServerSeed(sym: string, domain: string | null, name?: string) {
+  if (sym === 'NVDA') return;
   if (serverSeedRequested.has(sym)) return;
   serverSeedRequested.add(sym);
   try {
