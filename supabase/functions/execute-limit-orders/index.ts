@@ -64,6 +64,15 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Early exit if no market is open — saves compute on nights/weekends
+  const indianOpen = isIndianMarketOpen();
+  const usOpen = isUSMarketOpen();
+  if (!indianOpen && !usOpen) {
+    return new Response(JSON.stringify({ message: "All markets closed, skipping", results: [] }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
   const results: string[] = [];
 
