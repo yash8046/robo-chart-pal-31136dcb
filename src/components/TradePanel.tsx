@@ -74,8 +74,9 @@ export default function TradePanel() {
   // Auto-suggest SL/TP when switching to bracket
   useEffect(() => {
     if (orderType === 'bracket' && price > 0) {
-      if (!stopLossPrice) setStopLossPrice((price * 0.97).toFixed(2));
-      if (!targetPrice) setTargetPrice((price * 1.05).toFixed(2));
+      // Sell (short): SL above, TP below
+      if (!stopLossPrice) setStopLossPrice((price * 1.03).toFixed(2));
+      if (!targetPrice) setTargetPrice((price * 0.95).toFixed(2));
     }
   }, [orderType, price]);
 
