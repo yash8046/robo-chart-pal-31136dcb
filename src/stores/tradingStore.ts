@@ -169,6 +169,8 @@ interface TradingState {
   cancelLimitOrder: (orderId: string) => Promise<boolean>;
   checkLimitOrders: () => Promise<void>;
   closePosition: (positionId: string) => Promise<boolean>;
+  placeBracketOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, entryPrice: number, quantity: number, stopLossPrice: number, targetPrice: number) => Promise<boolean>;
+  modifySlTp: (orderId: string, newPrice: number) => Promise<boolean>;
   updatePrice: (symbol: string, price: number, prevClose: number) => void;
   loadWatchlistFromDB: () => Promise<void>;
   loadUserWatchlist: () => Promise<void>;
