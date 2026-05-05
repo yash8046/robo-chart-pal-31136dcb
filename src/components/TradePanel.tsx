@@ -80,9 +80,9 @@ export default function TradePanel() {
     }
   }, [orderType, price]);
 
-  // P&L preview for bracket
-  const slPnl = orderType === 'bracket' && slValue > 0 && price > 0 ? (slValue - price) * Number(quantity || 0) : 0;
-  const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? (tpValue - price) * Number(quantity || 0) : 0;
+  // P&L preview for bracket (sell/short: profit when price drops)
+  const slPnl = orderType === 'bracket' && slValue > 0 && price > 0 ? (price - slValue) * Number(quantity || 0) : 0;
+  const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? (price - tpValue) * Number(quantity || 0) : 0;
   const riskReward = slPnl !== 0 ? Math.abs(tpPnl / slPnl) : 0;
 
   // Available order types based on side
