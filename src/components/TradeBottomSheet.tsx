@@ -172,7 +172,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
     } finally {
       setAiSuggesting(false);
     }
-  }, [symbol, price, marketRegion, aiSuggesting]);
+  }, [symbol, price, marketRegion, aiSuggesting, side]);
   const qty = Number(quantity) || 0;
   const isBuy = side === 'buy';
   const limitPriceValue = Number(limitPrice) || 0;
