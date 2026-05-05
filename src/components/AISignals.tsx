@@ -407,10 +407,12 @@ export default function AISignals() {
   const { result, loading, error, refresh } = useStockAIAnalysis(selectedSymbol, selectedTimeframe, marketRegion);
 
   // For US stocks, AI returns levels in USD but app displays in INR
-  const [usdToInr, setUsdToInr] = useState(1);
+  const [usdToInr, setUsdToInr] = useState(() => marketRegion === 'US' ? 85.5 : 1);
   useEffect(() => {
     if (marketRegion === 'US') {
-      getUsdToInrRate().then(rate => setUsdToInr(rate)).catch(() => setUsdToInr(84.5));
+      getUsdToInrRate().then(rate => setUsdToInr(rate)).catch(() => setUsdToInr(85.5));
+      const unsub = subscribeToRate((rate) => setUsdToInr(rate));
+      return unsub;
     } else {
       setUsdToInr(1);
     }
