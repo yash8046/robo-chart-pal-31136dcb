@@ -559,8 +559,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 {orderType === 'bracket'
                   ? <><Shield className="w-4 h-4" /> Place Bracket Order</>
                   : isBuy
-                    ? <><TrendingUp className="w-4 h-4" /> {orderType === 'limit' ? 'Place Limit Order' : 'Confirm Buy'}</>
-                    : <><TrendingDown className="w-4 h-4" /> Confirm Sell</>}
+                     ? <><TrendingUp className="w-4 h-4" /> {orderType === 'limit' ? 'Place Limit Order' : 'Confirm Buy'}</>
+                     : <><TrendingDown className="w-4 h-4" /> {orderType === 'limit' ? 'Place Limit Order' : 'Confirm Sell'}</>}
               </>
             )}
           </button>
