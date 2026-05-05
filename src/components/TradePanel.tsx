@@ -359,22 +359,22 @@ export default function TradePanel() {
 
         {/* Action buttons */}
         {orderType === 'bracket' ? (
-          <button onClick={() => handleTrade('buy')} disabled={!canBracket}
-            className="w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gradient-to-r from-gain to-primary text-primary-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
+          <button onClick={() => handleTrade('sell')} disabled={!canSell || !bracketValid}
+            className="w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gradient-to-r from-loss to-warning text-primary-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
             <Shield className="w-3.5 h-3.5" />
-            PLACE BRACKET ORDER
+            SET SL + TP
           </button>
         ) : (
           <div className="flex gap-2">
             <button onClick={() => handleTrade('buy')} disabled={!canBuy}
               className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gain text-primary-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
               <TrendingUp className="w-3.5 h-3.5" />
-              {orderType === 'limit' ? 'PLACE LIMIT' : 'LONG'}
+              {orderType === 'limit' ? 'LIMIT BUY' : 'LONG'}
             </button>
-            <button onClick={() => handleTrade('sell')} disabled={orderType === 'limit' || !canSell}
+            <button onClick={() => handleTrade('sell')} disabled={!canSell}
               className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-loss text-destructive-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
               <TrendingDown className="w-3.5 h-3.5" />
-              SHORT
+              {orderType === 'limit' ? 'LIMIT SELL' : 'SHORT'}
             </button>
           </div>
         )}
