@@ -91,7 +91,7 @@ function ConfettiCanvas({ active }: { active: boolean }) {
 type OrderMode = 'market' | 'limit' | 'bracket';
 
 export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSymbol, price, stockName }: Props) {
-  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, placeLimitSellOrder, placeBracketOrder, loadFromDB, trades, watchlist } = useTradingStore();
+  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, placeLimitSellOrder, placeBracketOrder, loadFromDB, trades, watchlist, marketRegion } = useTradingStore();
   const { trades: cryptoTrades } = useCryptoStore();
   const { awardXP, unlockAchievement } = useGamificationContext();
   const { data: sipTransactions = [] } = useSipTransactions();
@@ -105,9 +105,74 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const [infoOpen, setInfoOpen] = useState<null | 'validity' | 'fallback' | 'bracket'>(null);
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [aiSuggesting, setAiSuggesting] = useState(false);
 
   const position = positions.find(p => p.symbol === symbol);
   const heldQty = position?.quantity || 0;
+
+  const handleAiSuggest = useCallback(async () => {
+    if (aiSuggesting || !price) return;
+    setAiSuggesting(true);
+    haptics.light();
+    try {
+      const pairLabel = marketRegion === 'US' ? symbol : `${symbol}.NS`;
+      const data = await fetchYahooFinanceData(symbol, '1d', false, marketRegion);
+      if (!data.candles || data.candles.length < 30) throw new Error('Insufficient data');
+      const candles: OHLCV[] = data.candles.map(c => ({
+        time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
+      }));
+      const ruleSignal = generateRuleBasedSignal(candles);
+
+      const { data: aiData, error: fnError } = await supabase.functions.invoke('ai-analysis', {
+        body: {
+          indicators: ruleSignal.indicators,
+          pair: pairLabel,
+          timeframe: '1d',
+          ruleSignal: { signal: ruleSignal.signal, confidence: ruleSignal.confidence, reasons: ruleSignal.reasons },
+        },
+      });
+      if (fnError) throw fnError;
+
+      // AI returns levels in original currency; price prop is already in INR
+      // So if US stock, we need to convert AI levels to INR
+      const aiSupport = aiData?.aiSignal?.stopLoss;
+      const aiResistance = aiData?.aiSignal?.targetPrice;
+      const riskMetrics = ruleSignal.riskMetrics;
+
+      // Use AI levels if available, otherwise use rule-based risk metrics
+      let sl = aiSupport || riskMetrics?.suggestedStopLoss || 0;
+      let tp = aiResistance || riskMetrics?.suggestedTakeProfit || 0;
+
+      // If US stock, AI levels are in USD but our price is in INR - convert
+      if (marketRegion === 'US' && sl > 0 && price > 0) {
+        const rawUsdPrice = ruleSignal.indicators.price;
+        if (rawUsdPrice > 0) {
+          const conversionRate = price / rawUsdPrice;
+          sl = sl * conversionRate;
+          tp = tp * conversionRate;
+        }
+      }
+
+      if (sl > 0) setStopLossPrice(sl.toFixed(2));
+      if (tp > 0) setTargetPrice(tp.toFixed(2));
+
+      haptics.success();
+      toast.success('AI suggested SL & TP levels');
+    } catch (e: any) {
+      console.error('AI SL/TP suggestion error:', e);
+      // Fallback: use simple percentage-based levels
+      if (isBuy) {
+        setStopLossPrice((price * 0.97).toFixed(2));
+        setTargetPrice((price * 1.05).toFixed(2));
+      } else {
+        setStopLossPrice((price * 1.03).toFixed(2));
+        setTargetPrice((price * 0.95).toFixed(2));
+      }
+      toast.info('Using default SL/TP levels');
+    } finally {
+      setAiSuggesting(false);
+    }
+  }, [symbol, price, marketRegion, aiSuggesting]);
   const qty = Number(quantity) || 0;
   const isBuy = side === 'buy';
   const limitPriceValue = Number(limitPrice) || 0;
