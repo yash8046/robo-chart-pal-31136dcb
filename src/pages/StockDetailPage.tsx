@@ -360,7 +360,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart }: 
       {/* Chart canvas */}
       <div
         ref={chartContainerRef}
-        className="w-full touch-pan-x"
+        className="w-full touch-pan-x [&_a]:!hidden"
         style={{ height: 280, overscrollBehavior: 'contain' }}
       />
 
