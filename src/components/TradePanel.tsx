@@ -105,7 +105,7 @@ export default function TradePanel() {
         haptics.heavy();
         const placed = await placeBracketOrder(
           selectedSymbol, resolvedYahooSymbol, currentAsset?.name || selectedSymbol,
-          price, Number(quantity), slValue, tpValue
+          price, Number(quantity), slValue, tpValue, side
         );
         if (!placed) return;
         setQuantity('1');
