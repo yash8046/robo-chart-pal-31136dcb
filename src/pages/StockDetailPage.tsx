@@ -156,23 +156,34 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart }: 
 
     chartApiRef.current = chart;
 
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: 'hsl(142, 71%, 45%)',
-      downColor: 'hsl(0, 84%, 60%)',
-      borderUpColor: 'hsl(142, 71%, 45%)',
-      borderDownColor: 'hsl(0, 84%, 60%)',
-      wickUpColor: 'hsl(142, 71%, 45%)',
-      wickDownColor: 'hsl(0, 84%, 60%)',
-    });
-
-    const chartData = candles.map(c => ({
-      time: c.time as any,
-      open: c.open,
-      high: c.high,
-      low: c.low,
-      close: c.close,
-    }));
-    candleSeries.setData(chartData);
+    if (chartMode === 'candle') {
+      const candleSeries = chart.addSeries(CandlestickSeries, {
+        upColor: 'hsl(142, 71%, 45%)',
+        downColor: 'hsl(0, 84%, 60%)',
+        borderUpColor: 'hsl(142, 71%, 45%)',
+        borderDownColor: 'hsl(0, 84%, 60%)',
+        wickUpColor: 'hsl(142, 71%, 45%)',
+        wickDownColor: 'hsl(0, 84%, 60%)',
+      });
+      candleSeries.setData(candles.map(c => ({
+        time: c.time as any,
+        open: c.open,
+        high: c.high,
+        low: c.low,
+        close: c.close,
+      })));
+    } else {
+      const areaSeries = chart.addSeries(AreaSeries, {
+        lineColor: 'hsl(217, 91%, 60%)',
+        topColor: 'rgba(59, 130, 246, 0.28)',
+        bottomColor: 'rgba(59, 130, 246, 0.02)',
+        lineWidth: 2,
+      });
+      areaSeries.setData(candles.map(c => ({
+        time: c.time as any,
+        value: c.close,
+      })));
+    }
 
     // Volume
     const volSeries = chart.addSeries(HistogramSeries, {
