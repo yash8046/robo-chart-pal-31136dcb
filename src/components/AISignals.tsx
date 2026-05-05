@@ -525,7 +525,7 @@ export default function AISignals() {
           {result.sentiment && <SentimentPanel sentiment={result.sentiment} />}
 
           {/* Support / Resistance */}
-          <SupportResistancePanel result={result} currencySymbol={currencySymbol} />
+          <SupportResistancePanel result={result} currencySymbol={currencySymbol} conversionRate={usdToInr} />
 
           {/* Factors */}
           <FactorsList positive={result.positiveFactors} negative={result.negativeFactors} />
