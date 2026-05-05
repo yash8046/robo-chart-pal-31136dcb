@@ -231,7 +231,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
   const errorMsg = qty > 0 ? (
     orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0
-      ? 'SL must be below entry, TP must be above'
+      ? (isBuy ? 'SL must be below entry, TP must be above' : 'SL must be above entry, TP must be below')
       : orderType === 'bracket' && bracketTotal > balance ? 'Insufficient balance'
       : orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price'
       : isBuy && total > balance ? 'Insufficient balance'
