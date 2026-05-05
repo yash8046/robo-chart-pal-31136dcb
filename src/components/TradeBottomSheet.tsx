@@ -11,6 +11,17 @@ import { haptics } from '@/lib/haptics';
 import { supabase } from '@/integrations/supabase/client';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateRuleBasedSignal, type OHLCV } from '@/lib/technicalIndicators';
+import { useRewardedAd } from '@/hooks/useRewardedAd';
+import CreditConfirmPopup from '@/components/CreditConfirmPopup';
+import LowCreditsPopup from '@/components/LowCreditsPopup';
+
+interface AiSlTpSuggestion {
+  sl: number;
+  tp: number;
+  reasoning: string;
+  signal: string;
+  confidence: number;
+}
 
 
 interface Props {
