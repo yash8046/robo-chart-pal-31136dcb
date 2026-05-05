@@ -64,7 +64,8 @@ export default function TradePanel() {
   const bracketValid = useMemo(() => {
     if (orderType !== 'bracket') return true;
     if (!price || price <= 0 || !slValue || !tpValue) return false;
-    return slValue < price && tpValue > price;
+    // Sell (short): SL above entry, TP below
+    return slValue > price && tpValue < price;
   }, [orderType, price, slValue, tpValue]);
 
   const bracketTotal = price * Number(quantity || 0);
