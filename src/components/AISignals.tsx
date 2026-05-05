@@ -217,7 +217,7 @@ function SupportResistancePanel({ result, currencySymbol, conversionRate = 1 }: 
         <div className="pt-2 border-t border-foreground/[0.06] flex justify-between items-center">
           <span className="text-[10px] text-muted-foreground/70">Volatility Range</span>
           <span className="font-mono text-[10px] text-foreground/80">
-            {currencySymbol}{result.priceRange.low.toFixed(2)} – {currencySymbol}{result.priceRange.high.toFixed(2)}
+            {currencySymbol}{(result.priceRange.low * conversionRate).toFixed(2)} – {currencySymbol}{(result.priceRange.high * conversionRate).toFixed(2)}
           </span>
         </div>
       )}
