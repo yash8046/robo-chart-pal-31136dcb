@@ -377,6 +377,11 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             timeoutAt: o.timeout_at ? new Date(o.timeout_at).getTime() : undefined,
             lastStatusReason: o.last_status_reason || undefined,
             createdAt: new Date(o.created_at).getTime(),
+            orderCategory: o.order_category || 'limit',
+            stopLossPrice: o.stop_loss_price == null ? undefined : Number(o.stop_loss_price),
+            targetPrice: o.target_price == null ? undefined : Number(o.target_price),
+            parentOrderId: o.parent_order_id || undefined,
+            bracketGroupId: o.bracket_group_id || undefined,
           })),
         });
       }
