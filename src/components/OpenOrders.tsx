@@ -143,7 +143,7 @@ export default function OpenOrders() {
           <Clock3 className="h-3 w-3 text-warning/70" />
           <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">Open Orders</h2>
         </div>
-        <span className="font-mono text-[10px] text-muted-foreground/40">{openOrders.length} pending</span>
+        <span className="font-mono text-[10px] text-muted-foreground/40">{openOrders.length + bracketGroups.length} active</span>
       </div>
 
       <div className="space-y-2">
