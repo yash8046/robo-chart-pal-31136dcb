@@ -39,8 +39,10 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
-    const isCrypto = !pair.endsWith('.NS') && !pair.includes('/');
+    const isIndian = pair.endsWith('.NS');
+    const isCrypto = !isIndian && !pair.includes('/');
     const assetType = isCrypto ? 'crypto' : 'stock';
+    const currencyLabel = isIndian ? 'INR (₹)' : 'USD ($)';
 
     const systemPrompt = `You are a financial market data analyst that provides PURELY OBSERVATIONAL and DESCRIPTIVE analysis. You do NOT provide financial advice, predictions, or recommendations.
 
