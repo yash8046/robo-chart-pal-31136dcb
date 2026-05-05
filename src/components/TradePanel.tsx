@@ -19,7 +19,7 @@ const formatPrice = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFrac
 type OrderMode = 'market' | 'limit' | 'bracket';
 
 export default function TradePanel() {
-  const { selectedSymbol, watchlist, executeTrade, placeLimitBuyOrder, placeBracketOrder, balance, lockedBalance, positions, loadUserWatchlist, currentChartPrice, marketRegion } = useTradingStore();
+  const { selectedSymbol, watchlist, executeTrade, placeLimitBuyOrder, placeLimitSellOrder, placeBracketOrder, balance, lockedBalance, positions, loadUserWatchlist, currentChartPrice, marketRegion } = useTradingStore();
   const [quantity, setQuantity] = useState('1');
   const [orderType, setOrderType] = useState<OrderMode>('market');
   const [limitPrice, setLimitPrice] = useState('');
