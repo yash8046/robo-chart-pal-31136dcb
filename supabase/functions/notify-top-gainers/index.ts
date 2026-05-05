@@ -8,14 +8,14 @@ const corsHeaders = {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-interface Gainer {
+interface Mover {
   symbol: string;
   name: string;
   change: number;
   price: number;
 }
 
-async function fetchTopGainers(region: "IN" | "US"): Promise<Gainer[]> {
+async function fetchTopMovers(region: "IN" | "US", type: "gainers" | "losers"): Promise<Mover[]> {
   try {
     const url = `${SUPABASE_URL}/functions/v1/market-movers?region=${region}&count=3`;
     const res = await fetch(url, {
@@ -26,8 +26,8 @@ async function fetchTopGainers(region: "IN" | "US"): Promise<Gainer[]> {
     });
     if (!res.ok) return [];
     const data = await res.json();
-    const gainers = data?.gainers || [];
-    return gainers.slice(0, 3).map((g: any) => ({
+    const list = data?.[type] || [];
+    return list.slice(0, 3).map((g: any) => ({
       symbol: g.symbol || g.ticker,
       name: g.name || g.symbol,
       change: g.changePercent ?? g.change_percent ?? 0,
@@ -38,9 +38,10 @@ async function fetchTopGainers(region: "IN" | "US"): Promise<Gainer[]> {
   }
 }
 
-function formatGainersList(gainers: Gainer[], currency: string): string {
-  return gainers
-    .map((g, i) => `${i + 1}. ${g.name} ${currency}${g.price.toFixed(2)} (+${g.change.toFixed(2)}%)`)
+function formatMoversList(movers: Mover[], currency: string, type: "gainers" | "losers"): string {
+  const sign = type === "gainers" ? "+" : "";
+  return movers
+    .map((g, i) => `${i + 1}. ${g.name} ${currency}${g.price.toFixed(2)} (${sign}${g.change.toFixed(2)}%)`)
     .join("\n");
 }
 
@@ -54,51 +55,54 @@ Deno.serve(async (req) => {
   let body: any = {};
   try { body = await req.json(); } catch {}
   const region: "IN" | "US" = body.region || "IN";
+  const type: "gainers" | "losers" = body.type || "gainers";
 
   try {
-    // Block US top-gainers notifications after 11:30 PM IST
+    // Block US notifications after 11:30 PM IST
     if (region === "US") {
       const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
       const istMins = ist.getHours() * 60 + ist.getMinutes();
       if (istMins > 1410) {
-        return new Response(JSON.stringify({ message: "US top gainers silenced after 11:30 PM IST", region }), {
+        return new Response(JSON.stringify({ message: "US movers silenced after 11:30 PM IST", region }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
     }
 
-    const gainers = await fetchTopGainers(region);
-    if (gainers.length === 0) {
-      return new Response(JSON.stringify({ message: "No gainers data", region }), {
+    const movers = await fetchTopMovers(region, type);
+    if (movers.length === 0) {
+      return new Response(JSON.stringify({ message: `No ${type} data`, region }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     const currency = region === "IN" ? "₹" : "$";
     const market = region === "IN" ? "Indian" : "US";
-    const title = `🔥 Top ${market} Gainers`;
-    const bodyText = formatGainersList(gainers, currency);
+    const emoji = type === "gainers" ? "🔥" : "📉";
+    const label = type === "gainers" ? "Gainers" : "Losers";
+    const title = `${emoji} Top ${market} ${label}`;
+    const bodyText = formatMoversList(movers, currency, type);
 
-    // Send to all users who have device tokens
     const { data: result, error } = await supabase.functions.invoke("send-push", {
       body: {
         all_users: true,
         title,
         body: bodyText,
         category: "market_insight",
-        phase: `top_gainers_${region.toLowerCase()}`,
+        phase: `top_${type}_${region.toLowerCase()}`,
         data: {
-          type: "top_gainers",
+          type: `top_${type}`,
           region,
-          dedupe_key: `top_gainers:${region}:${new Date().toISOString().slice(0, 13)}`,
+          dedupe_key: `top_${type}:${region}:${new Date().toISOString().slice(0, 13)}`,
         },
       },
     });
 
     return new Response(JSON.stringify({
-      message: "Sent top gainers notification",
+      message: `Sent top ${type} notification`,
       region,
-      gainers: gainers.length,
+      type,
+      movers: movers.length,
       pushResult: result,
       error: error?.message,
     }), {
