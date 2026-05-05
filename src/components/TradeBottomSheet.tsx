@@ -345,7 +345,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
           </div>
 
           {/* Limit price (limit mode) */}
-          {isBuy && orderType === 'limit' && (
+          {orderType === 'limit' && (
             <div className="space-y-3">
               <div className="space-y-2">
                 <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Limit Price</label>
