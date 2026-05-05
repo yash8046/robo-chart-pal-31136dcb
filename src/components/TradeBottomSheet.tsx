@@ -118,7 +118,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const [success, setSuccess] = useState(false);
   const [aiSuggesting, setAiSuggesting] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<AiSlTpSuggestion | null>(null);
-  const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI SL/TP Suggest', 2);
+  const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm: handleCreditConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI SL/TP Suggest', 2);
 
   const position = positions.find(p => p.symbol === symbol);
   const heldQty = position?.quantity || 0;
