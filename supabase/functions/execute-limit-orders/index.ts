@@ -19,9 +19,14 @@ function isIndianMarketOpen(): boolean {
   return mins >= 555 && mins <= 930;
 }
 
-/** US market: Mon-Fri 9:30 – 16:00 ET */
+/** US market: Mon-Fri 9:30 – 16:00 ET, but capped at 23:30 IST */
 function isUSMarketOpen(): boolean {
   const now = new Date();
+  // Hard IST cutoff — no US updates after 11:30 PM IST
+  const ist = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  const istMins = ist.getHours() * 60 + ist.getMinutes();
+  if (istMins > 1410) return false; // 23:30 IST
+
   const et = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
   const day = et.getDay();
   if (day === 0 || day === 6) return false;
