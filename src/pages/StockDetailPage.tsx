@@ -4,7 +4,7 @@ import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, B
 import { useIsMobile } from '@/hooks/use-mobile';
 import DesktopLayout from '@/components/DesktopLayout';
 import { toast } from 'sonner';
-import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries } from 'lightweight-charts';
+import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries, AreaSeries } from 'lightweight-charts';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData, YahooCandle } from '@/lib/yahooFinance';
 import { supabase } from '@/integrations/supabase/client';
@@ -101,6 +101,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart }: 
   const chartApiRef = useRef<IChartApi | null>(null);
   const [activeIndicators, setActiveIndicators] = useState<Set<IndicatorKey>>(new Set());
   const [showIndicatorMenu, setShowIndicatorMenu] = useState(false);
+  const [chartMode, setChartMode] = useState<'candle' | 'line'>('candle');
   const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
   const { awardXP } = useGamificationContext();
 
@@ -155,23 +156,34 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart }: 
 
     chartApiRef.current = chart;
 
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: 'hsl(142, 71%, 45%)',
-      downColor: 'hsl(0, 84%, 60%)',
-      borderUpColor: 'hsl(142, 71%, 45%)',
-      borderDownColor: 'hsl(0, 84%, 60%)',
-      wickUpColor: 'hsl(142, 71%, 45%)',
-      wickDownColor: 'hsl(0, 84%, 60%)',
-    });
-
-    const chartData = candles.map(c => ({
-      time: c.time as any,
-      open: c.open,
-      high: c.high,
-      low: c.low,
-      close: c.close,
-    }));
-    candleSeries.setData(chartData);
+    if (chartMode === 'candle') {
+      const candleSeries = chart.addSeries(CandlestickSeries, {
+        upColor: 'hsl(142, 71%, 45%)',
+        downColor: 'hsl(0, 84%, 60%)',
+        borderUpColor: 'hsl(142, 71%, 45%)',
+        borderDownColor: 'hsl(0, 84%, 60%)',
+        wickUpColor: 'hsl(142, 71%, 45%)',
+        wickDownColor: 'hsl(0, 84%, 60%)',
+      });
+      candleSeries.setData(candles.map(c => ({
+        time: c.time as any,
+        open: c.open,
+        high: c.high,
+        low: c.low,
+        close: c.close,
+      })));
+    } else {
+      const areaSeries = chart.addSeries(AreaSeries, {
+        lineColor: 'hsl(217, 91%, 60%)',
+        topColor: 'rgba(59, 130, 246, 0.28)',
+        bottomColor: 'rgba(59, 130, 246, 0.02)',
+        lineWidth: 2,
+      });
+      areaSeries.setData(candles.map(c => ({
+        time: c.time as any,
+        value: c.close,
+      })));
+    }
 
     // Volume
     const volSeries = chart.addSeries(HistogramSeries, {
@@ -241,7 +253,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart }: 
       chartApiRef.current = null;
       indicatorSeriesRef.current.clear();
     };
-  }, [candles, activeIndicators]);
+  }, [candles, activeIndicators, chartMode]);
 
   // RSI + MACD panels
   const closes = candles.map(c => c.close);
@@ -277,6 +289,27 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart }: 
           ))}
         </div>
         <div className="flex items-center gap-1">
+          {/* Chart type toggle */}
+          <div className="flex bg-muted/20 rounded-lg p-0.5">
+            <button
+              onClick={() => setChartMode('line')}
+              className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all ${
+                chartMode === 'line' ? 'bg-primary/15 text-primary' : 'text-muted-foreground/50 hover:text-foreground/70'
+              }`}
+              aria-label="Line chart"
+            >
+              <Activity className="w-3 h-3" />
+            </button>
+            <button
+              onClick={() => setChartMode('candle')}
+              className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all ${
+                chartMode === 'candle' ? 'bg-primary/15 text-primary' : 'text-muted-foreground/50 hover:text-foreground/70'
+              }`}
+              aria-label="Candlestick chart"
+            >
+              <CandlestickChart className="w-3 h-3" />
+            </button>
+          </div>
           <button
             onClick={() => setShowIndicatorMenu(!showIndicatorMenu)}
             className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${
