@@ -102,7 +102,7 @@ function ConfettiCanvas({ active }: { active: boolean }) {
 type OrderMode = 'market' | 'limit' | 'bracket';
 
 export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSymbol, price, stockName }: Props) {
-  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, placeLimitSellOrder, placeBracketOrder, loadFromDB, trades, watchlist, marketRegion } = useTradingStore();
+  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, placeBracketOrder, loadFromDB, trades, watchlist, marketRegion } = useTradingStore();
   const { trades: cryptoTrades } = useCryptoStore();
   const { awardXP, unlockAchievement } = useGamificationContext();
   const { data: sipTransactions = [] } = useSipTransactions();
