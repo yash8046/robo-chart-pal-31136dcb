@@ -56,6 +56,17 @@ Deno.serve(async (req) => {
   const region: "IN" | "US" = body.region || "IN";
 
   try {
+    // Block US top-gainers notifications after 11:30 PM IST
+    if (region === "US") {
+      const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+      const istMins = ist.getHours() * 60 + ist.getMinutes();
+      if (istMins > 1410) {
+        return new Response(JSON.stringify({ message: "US top gainers silenced after 11:30 PM IST", region }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
     const gainers = await fetchTopGainers(region);
     if (gainers.length === 0) {
       return new Response(JSON.stringify({ message: "No gainers data", region }), {
