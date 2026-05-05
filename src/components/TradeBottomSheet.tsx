@@ -475,15 +475,26 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
           {/* SL/TP inputs (bracket mode) */}
           {orderType === 'bracket' && (
             <div className="space-y-3">
-              {/* Info button */}
+              {/* Header with AI button */}
               <div className="flex items-center justify-between">
                 <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">
                   Stop Loss & Target Profit
                 </span>
-                <button type="button" onClick={() => setInfoOpen('bracket')}
-                  className="w-5 h-5 rounded-full flex items-center justify-center text-muted-foreground/60 hover:text-primary hover:bg-primary/10 transition-colors">
-                  <Info className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleAiSuggest}
+                    disabled={aiSuggesting}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-primary/10 text-primary hover:bg-primary/20 active:scale-95 transition-all disabled:opacity-50"
+                  >
+                    {aiSuggesting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Brain className="w-3 h-3" />}
+                    AI Suggest
+                  </button>
+                  <button type="button" onClick={() => setInfoOpen('bracket')}
+                    className="w-5 h-5 rounded-full flex items-center justify-center text-muted-foreground/60 hover:text-primary hover:bg-primary/10 transition-colors">
+                    <Info className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
 
               {/* Stop Loss */}
