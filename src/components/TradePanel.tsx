@@ -19,7 +19,7 @@ const formatPrice = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFrac
 type OrderMode = 'market' | 'limit' | 'bracket';
 
 export default function TradePanel() {
-  const { selectedSymbol, watchlist, executeTrade, placeLimitBuyOrder, placeBracketOrder, balance, lockedBalance, positions, loadUserWatchlist, currentChartPrice, marketRegion } = useTradingStore();
+  const { selectedSymbol, watchlist, executeTrade, placeLimitBuyOrder, placeLimitSellOrder, placeBracketOrder, balance, lockedBalance, positions, loadUserWatchlist, currentChartPrice, marketRegion } = useTradingStore();
   const [quantity, setQuantity] = useState('1');
   const [orderType, setOrderType] = useState<OrderMode>('market');
   const [limitPrice, setLimitPrice] = useState('');
@@ -77,11 +77,14 @@ export default function TradePanel() {
   const handleTrade = async (side: 'buy' | 'sell') => {
     if (Number(quantity) <= 0 || price <= 0) return;
 
-    // Bracket order
+    // Bracket order (sell/close only — sets SL & TP on existing position)
     if (orderType === 'bracket') {
-      if (!canBracket) {
-        if (!bracketValid) toast.error('SL must be below entry price and TP must be above');
-        else if (bracketTotal > balance) toast.error('Insufficient balance');
+      if (!canSell) {
+        toast.error(heldQty === 0 ? `No ${displayStockSymbol(selectedSymbol)} shares to set SL/TP on` : `Max quantity: ${heldQty}`);
+        return;
+      }
+      if (!bracketValid) {
+        toast.error('SL must be below current price and TP must be above');
         return;
       }
       try {
@@ -102,22 +105,27 @@ export default function TradePanel() {
       return;
     }
 
-    // Limit order
-    if (orderType === 'limit' && side === 'sell') {
-      toast.error('Limit orders currently support LONG only');
-      return;
-    }
+    // Limit order (buy and sell)
     if (orderType === 'limit') {
-      if (!canBuy) {
+      if (side === 'buy' && !canBuy) {
         toast.error(total > balance ? 'Insufficient available balance' : 'Enter a valid limit price');
         return;
       }
+      if (side === 'sell' && !canSell) {
+        toast.error(heldQty === 0 ? `No ${displayStockSymbol(selectedSymbol)} shares to sell` : `Max sell quantity: ${heldQty}`);
+        return;
+      }
+      if (limitPriceValue <= 0) {
+        toast.error('Enter a valid limit price');
+        return;
+      }
       try {
-        const placed = await placeLimitBuyOrder(selectedSymbol, resolvedYahooSymbol, currentAsset?.name || selectedSymbol, limitPriceValue, Number(quantity));
+        const placeFn = side === 'buy' ? placeLimitBuyOrder : placeLimitSellOrder;
+        const placed = await placeFn(selectedSymbol, resolvedYahooSymbol, currentAsset?.name || selectedSymbol, limitPriceValue, Number(quantity));
         if (!placed) return;
         setQuantity('1');
         setLimitPrice('');
-        toast.success('Limit order placed. Funds locked until execution or cancellation.');
+        toast.success(`Limit ${side} order placed.`);
       } catch (err: any) {
         toast.error(err?.message || 'Limit order failed');
       }
@@ -351,22 +359,22 @@ export default function TradePanel() {
 
         {/* Action buttons */}
         {orderType === 'bracket' ? (
-          <button onClick={() => handleTrade('buy')} disabled={!canBracket}
-            className="w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gradient-to-r from-gain to-primary text-primary-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
+          <button onClick={() => handleTrade('sell')} disabled={!canSell || !bracketValid}
+            className="w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gradient-to-r from-loss to-warning text-primary-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
             <Shield className="w-3.5 h-3.5" />
-            PLACE BRACKET ORDER
+            SET SL + TP
           </button>
         ) : (
           <div className="flex gap-2">
             <button onClick={() => handleTrade('buy')} disabled={!canBuy}
               className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gain text-primary-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
               <TrendingUp className="w-3.5 h-3.5" />
-              {orderType === 'limit' ? 'PLACE LIMIT' : 'LONG'}
+              {orderType === 'limit' ? 'LIMIT BUY' : 'LONG'}
             </button>
-            <button onClick={() => handleTrade('sell')} disabled={orderType === 'limit' || !canSell}
+            <button onClick={() => handleTrade('sell')} disabled={!canSell}
               className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-loss text-destructive-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
               <TrendingDown className="w-3.5 h-3.5" />
-              SHORT
+              {orderType === 'limit' ? 'LIMIT SELL' : 'SHORT'}
             </button>
           </div>
         )}
