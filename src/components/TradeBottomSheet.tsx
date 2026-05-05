@@ -208,18 +208,19 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
         return;
       }
 
-      // Limit buy
-      if (isBuy && orderType === 'limit') {
-        const placed = await placeLimitBuyOrder(symbol, resolvedYahoo, stockName || symbol, limitPriceValue, qty, { timeInForce, allowMarketFallback });
-        if (!placed) {
-          toast.error('Limit order was not placed. Please check balance or price.');
-          setProcessing(false);
-          return;
-        }
-        toast.success('Limit order placed. Funds locked until execution or cancellation.');
-        setTimeout(() => { onClose(); }, 500);
-        return;
-      }
+       // Limit order
+       if (orderType === 'limit') {
+         const placeFn = isBuy ? placeLimitBuyOrder : placeLimitSellOrder;
+         const placed = await placeFn(symbol, resolvedYahoo, stockName || symbol, limitPriceValue, qty, { timeInForce, allowMarketFallback });
+         if (!placed) {
+           toast.error('Limit order was not placed. Please check balance or price.');
+           setProcessing(false);
+           return;
+         }
+         toast.success('Limit order placed successfully.');
+         setTimeout(() => { onClose(); }, 500);
+         return;
+       }
       
       // Market order
       const executed = await executeTrade(symbol, side, price, qty, resolvedYahoo);
