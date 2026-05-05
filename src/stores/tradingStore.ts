@@ -106,6 +106,12 @@ export interface LimitOrder {
   timeoutAt?: number;
   lastStatusReason?: string;
   createdAt: number;
+  // Bracket order fields
+  orderCategory?: 'limit' | 'market' | 'stop_loss' | 'target' | 'bracket';
+  stopLossPrice?: number;
+  targetPrice?: number;
+  parentOrderId?: string;
+  bracketGroupId?: string;
 }
 
 
