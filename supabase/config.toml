@@ -33,3 +33,5 @@ project_id = "wfqgedgfwyfnqporblww"
     verify_jwt = false
   [functions.send-sip-failure]
     verify_jwt = false
+  [functions.execute-limit-orders]
+    verify_jwt = false
