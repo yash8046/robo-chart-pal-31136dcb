@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
     for (const order of orders) {
       const fetchSymbol = order.yahoo_symbol || order.symbol;
       const isIndian = isIndianSymbol(fetchSymbol);
-      const marketOpen = isIndian ? isIndianMarketOpen() : isUSMarketOpen();
+      const marketOpen = force || (isIndian ? isIndianMarketOpen() : isUSMarketOpen());
 
       // ── Bracket SL/TP leg handling ──
       if (order.order_category === "stop_loss" || order.order_category === "target") {
