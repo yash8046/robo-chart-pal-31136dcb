@@ -1339,7 +1339,7 @@ export type Database = {
         Args: {
           _current_price: number
           _order_id: string
-          _reason?: string
+          _reason: string
           _user_id: string
         }
         Returns: Json
