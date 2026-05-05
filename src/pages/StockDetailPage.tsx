@@ -185,19 +185,21 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart }: 
       })));
     }
 
-    // Volume
-    const volSeries = chart.addSeries(HistogramSeries, {
-      priceFormat: { type: 'volume' },
-      priceScaleId: 'vol',
-    });
-    chart.priceScale('vol').applyOptions({
-      scaleMargins: { top: 0.85, bottom: 0 },
-    });
-    volSeries.setData(candles.map(c => ({
-      time: c.time as any,
-      value: c.volume,
-      color: c.close >= c.open ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
-    })));
+    // Volume — only show in candle mode
+    if (chartMode === 'candle') {
+      const volSeries = chart.addSeries(HistogramSeries, {
+        priceFormat: { type: 'volume' },
+        priceScaleId: 'vol',
+      });
+      chart.priceScale('vol').applyOptions({
+        scaleMargins: { top: 0.85, bottom: 0 },
+      });
+      volSeries.setData(candles.map(c => ({
+        time: c.time as any,
+        value: c.volume,
+        color: c.close >= c.open ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
+      })));
+    }
 
     // Indicators
     const closes = candles.map(c => c.close);
