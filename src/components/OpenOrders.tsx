@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Clock3, XCircle, Zap, Shield, Hourglass, AlertTriangle, CalendarClock } from 'lucide-react';
+import { Clock3, XCircle, Zap, Shield, Hourglass, AlertTriangle, CalendarClock, Target, Pencil, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import StockLogo from '@/components/StockLogo';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -94,19 +94,38 @@ const TONE_CLASSES: Record<BadgeSpec['tone'], string> = {
 };
 
 export default function OpenOrders() {
-  const { limitOrders, cancelLimitOrder } = useTradingStore();
-  const openOrders = limitOrders.filter((order) => order.status === 'pending' || order.status === 'open');
+  const { limitOrders, cancelLimitOrder, modifySlTp } = useTradingStore();
+  const openOrders = limitOrders.filter((order) =>
+    (order.status === 'pending' || order.status === 'open') &&
+    order.orderCategory !== 'stop_loss' && order.orderCategory !== 'target'
+  );
+
+  // Bracket groups: find active SL/TP pairs
+  const bracketGroups = (() => {
+    const groups = new Map<string, { sl?: typeof limitOrders[0]; tp?: typeof limitOrders[0]; parent?: typeof limitOrders[0] }>();
+    limitOrders.forEach((o) => {
+      if (!o.bracketGroupId) return;
+      if (!groups.has(o.bracketGroupId)) groups.set(o.bracketGroupId, {});
+      const g = groups.get(o.bracketGroupId)!;
+      if (o.orderCategory === 'stop_loss' && (o.status === 'open' || o.status === 'pending')) g.sl = o;
+      else if (o.orderCategory === 'target' && (o.status === 'open' || o.status === 'pending')) g.tp = o;
+      else if (o.orderCategory === 'bracket') g.parent = o;
+    });
+    return Array.from(groups.entries()).filter(([, g]) => g.sl || g.tp);
+  })();
 
   // Re-render every second so the countdowns tick down live.
   // Hook must run unconditionally before any early-return for valid Rules-of-Hooks behavior.
   const [now, setNow] = useState(() => Date.now());
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editPrice, setEditPrice] = useState('');
   useEffect(() => {
-    if (openOrders.length === 0) return;
+    if (openOrders.length === 0 && bracketGroups.length === 0) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [openOrders.length]);
+  }, [openOrders.length, bracketGroups.length]);
 
-  if (openOrders.length === 0) return null;
+  if (openOrders.length === 0 && bracketGroups.length === 0) return null;
 
   const handleCancel = async (orderId: string) => {
     try {
@@ -124,7 +143,7 @@ export default function OpenOrders() {
           <Clock3 className="h-3 w-3 text-warning/70" />
           <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">Open Orders</h2>
         </div>
-        <span className="font-mono text-[10px] text-muted-foreground/40">{openOrders.length} pending</span>
+        <span className="font-mono text-[10px] text-muted-foreground/40">{openOrders.length + bracketGroups.length} active</span>
       </div>
 
       <div className="space-y-2">
@@ -262,6 +281,154 @@ export default function OpenOrders() {
                 <p className="mt-1.5 text-[9.5px] text-muted-foreground/60">
                   {REASON_LABEL[order.lastStatusReason]}
                 </p>
+              )}
+            </div>
+          );
+        })}
+
+        {/* Bracket orders (SL + TP) */}
+        {bracketGroups.map(([groupId, group]) => {
+          const parent = group.parent;
+          const sym = parent?.symbol || group.sl?.symbol || group.tp?.symbol || '';
+          const name = parent?.stockName || group.sl?.stockName || '';
+          const entryPrice = parent?.executedPrice;
+
+          const handleModify = async (orderId: string) => {
+            const val = Number(editPrice);
+            if (!val || val <= 0) { toast.error('Enter a valid price'); return; }
+            try {
+              await modifySlTp(orderId, val);
+              toast.success('SL/TP updated');
+              setEditingId(null);
+              setEditPrice('');
+            } catch (err: any) {
+              toast.error(err?.message || 'Failed to modify');
+            }
+          };
+
+          const handleCancelBracket = async () => {
+            const ids = [group.sl?.id, group.tp?.id].filter(Boolean) as string[];
+            for (const id of ids) {
+              try { await cancelLimitOrder(id); } catch {}
+            }
+            toast.success('Bracket order cancelled');
+          };
+
+          return (
+            <div key={groupId} className="glass-surface rounded-2xl p-3 border border-accent/10">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <StockLogo symbol={sym} name={name} size="sm" />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="truncate text-[13px] font-bold text-foreground">{displayStockSymbol(sym)}</p>
+                      <span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-accent-foreground">
+                        BRACKET
+                      </span>
+                    </div>
+                    <p className="truncate text-[10px] font-medium text-muted-foreground/50">{name}</p>
+                  </div>
+                </div>
+                <button onClick={handleCancelBracket}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-loss/10 text-loss/80 active:scale-95"
+                  aria-label="Cancel bracket order">
+                  <XCircle className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/15 pt-3">
+                {entryPrice != null && (
+                  <div>
+                    <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Entry</p>
+                    <p className="font-mono text-[11px] font-bold text-primary/80">{formatINR(entryPrice)}</p>
+                  </div>
+                )}
+                <div>
+                  <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Qty</p>
+                  <p className="font-mono text-[11px] font-bold text-foreground/80">{group.sl?.quantity || group.tp?.quantity}</p>
+                </div>
+                {parent?.lockedAmount != null && (
+                  <div>
+                    <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Locked</p>
+                    <p className="font-mono text-[11px] font-bold text-warning/80">{formatINR(parent.lockedAmount)}</p>
+                  </div>
+                )}
+              </div>
+
+              {/* SL row */}
+              {group.sl && (
+                <div className="mt-2 flex items-center justify-between rounded-lg bg-loss/5 px-2.5 py-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <Shield className="h-3 w-3 text-loss/70" />
+                    <span className="text-[10px] font-semibold text-loss/80">Stop Loss</span>
+                  </div>
+                  {editingId === group.sl.id ? (
+                    <div className="flex items-center gap-1">
+                      <input type="number" step="0.01" value={editPrice}
+                        onChange={e => setEditPrice(e.target.value)}
+                        className="w-20 bg-card/50 rounded px-1.5 py-0.5 font-mono text-[11px] text-foreground border-0 focus:ring-1 focus:ring-loss/30"
+                        autoFocus />
+                      <button onClick={() => handleModify(group.sl!.id)} className="text-gain"><Check className="h-3.5 w-3.5" /></button>
+                      <button onClick={() => { setEditingId(null); setEditPrice(''); }} className="text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-[11px] font-bold text-loss">{formatINR(group.sl.limitPrice)}</span>
+                      <button onClick={() => { setEditingId(group.sl!.id); setEditPrice(String(group.sl!.limitPrice)); }}
+                        className="text-muted-foreground/50 hover:text-foreground">
+                        <Pencil className="h-3 w-3" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* TP row */}
+              {group.tp && (
+                <div className="mt-1.5 flex items-center justify-between rounded-lg bg-gain/5 px-2.5 py-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <Target className="h-3 w-3 text-gain/70" />
+                    <span className="text-[10px] font-semibold text-gain/80">Target Profit</span>
+                  </div>
+                  {editingId === group.tp.id ? (
+                    <div className="flex items-center gap-1">
+                      <input type="number" step="0.01" value={editPrice}
+                        onChange={e => setEditPrice(e.target.value)}
+                        className="w-20 bg-card/50 rounded px-1.5 py-0.5 font-mono text-[11px] text-foreground border-0 focus:ring-1 focus:ring-gain/30"
+                        autoFocus />
+                      <button onClick={() => handleModify(group.tp!.id)} className="text-gain"><Check className="h-3.5 w-3.5" /></button>
+                      <button onClick={() => { setEditingId(null); setEditPrice(''); }} className="text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-[11px] font-bold text-gain">{formatINR(group.tp.limitPrice)}</span>
+                      <button onClick={() => { setEditingId(group.tp!.id); setEditPrice(String(group.tp!.limitPrice)); }}
+                        className="text-muted-foreground/50 hover:text-foreground">
+                        <Pencil className="h-3 w-3" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Real-time P&L preview */}
+              {entryPrice != null && entryPrice > 0 && (
+                <div className="mt-2 border-t border-border/10 pt-2">
+                  <div className="flex items-center justify-between text-[9px]">
+                    <span className="text-muted-foreground/40">If SL hits</span>
+                    <span className="font-mono font-bold text-loss">
+                      {formatINR((group.sl?.limitPrice || 0) - entryPrice) + ' × ' + (group.sl?.quantity || 0)}
+                      {' = '}
+                      {formatINR(((group.sl?.limitPrice || 0) - entryPrice) * (group.sl?.quantity || 0))}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[9px] mt-0.5">
+                    <span className="text-muted-foreground/40">If TP hits</span>
+                    <span className="font-mono font-bold text-gain">
+                      +{formatINR(((group.tp?.limitPrice || 0) - entryPrice) * (group.tp?.quantity || 0))}
+                    </span>
+                  </div>
+                </div>
               )}
             </div>
           );

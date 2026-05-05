@@ -13,10 +13,10 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 function isIndianMarketOpen(): boolean {
   const now = new Date();
   const ist = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
-  const day = ist.getDay(); // 0=Sun 6=Sat
+  const day = ist.getDay();
   if (day === 0 || day === 6) return false;
   const mins = ist.getHours() * 60 + ist.getMinutes();
-  return mins >= 555 && mins <= 930; // 9:15 – 15:30
+  return mins >= 555 && mins <= 930;
 }
 
 /** US market: Mon-Fri 9:30 – 16:00 ET */
@@ -26,7 +26,7 @@ function isUSMarketOpen(): boolean {
   const day = et.getDay();
   if (day === 0 || day === 6) return false;
   const mins = et.getHours() * 60 + et.getMinutes();
-  return mins >= 570 && mins <= 960; // 9:30 – 16:00
+  return mins >= 570 && mins <= 960;
 }
 
 function isIndianSymbol(yahooSymbol: string): boolean {
@@ -64,7 +64,6 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  // Early exit if no market is open — saves compute on nights/weekends
   const indianOpen = isIndianMarketOpen();
   const usOpen = isUSMarketOpen();
   if (!indianOpen && !usOpen) {
@@ -77,7 +76,7 @@ Deno.serve(async (req) => {
   const results: string[] = [];
 
   try {
-    // 1. Get all pending/open limit orders
+    // 1. Get all pending/open limit orders (including bracket SL/TP legs)
     const { data: orders, error: fetchErr } = await supabase
       .from("limit_orders")
       .select("*")
@@ -92,16 +91,125 @@ Deno.serve(async (req) => {
 
     results.push(`Found ${orders.length} pending order(s)`);
 
-    // Pre-fetch USD/INR rate
     const usdToInr = await fetchUsdToInr();
     results.push(`USD/INR rate: ${usdToInr}`);
 
     const now = Date.now();
 
+    // Cache prices to avoid duplicate Yahoo calls for same symbol
+    const priceCache = new Map<string, number | null>();
+    const getPrice = async (symbol: string): Promise<number | null> => {
+      if (priceCache.has(symbol)) return priceCache.get(symbol)!;
+      const p = await fetchYahooPrice(symbol);
+      priceCache.set(symbol, p);
+      return p;
+    };
+
     for (const order of orders) {
       const fetchSymbol = order.yahoo_symbol || order.symbol;
       const isIndian = isIndianSymbol(fetchSymbol);
       const marketOpen = isIndian ? isIndianMarketOpen() : isUSMarketOpen();
+
+      // ── Bracket SL/TP leg handling ──
+      if (order.order_category === "stop_loss" || order.order_category === "target") {
+        if (!marketOpen) {
+          results.push(`${order.symbol}: bracket ${order.order_category} — market closed, skipping`);
+          continue;
+        }
+
+        const price = await getPrice(fetchSymbol);
+        if (!price || price <= 0) {
+          results.push(`${order.symbol}: bracket ${order.order_category} — no price data`);
+          continue;
+        }
+
+        const currentPriceInr = isIndian ? price : price * usdToInr;
+        let triggered = false;
+
+        if (order.order_category === "stop_loss") {
+          // For buy entry (long position): SL triggers when price <= SL price
+          // For sell entry (short position): SL triggers when price >= SL price
+          // The SL order side is opposite to entry: if entry was buy, SL side = sell
+          if (order.side === "sell") {
+            // Long position SL: price drops to or below SL
+            triggered = currentPriceInr <= order.limit_price;
+          } else {
+            // Short position SL: price rises to or above SL
+            triggered = currentPriceInr >= order.limit_price;
+          }
+        } else if (order.order_category === "target") {
+          // Target profit: opposite of SL direction
+          if (order.side === "sell") {
+            // Long position TP: price rises to or above target
+            triggered = currentPriceInr >= order.limit_price;
+          } else {
+            // Short position TP: price drops to or below target
+            triggered = currentPriceInr <= order.limit_price;
+          }
+        }
+
+        if (!triggered) {
+          results.push(`${order.symbol}: ${order.order_category} ₹${order.limit_price} vs ₹${currentPriceInr.toFixed(2)} — not triggered`);
+          continue;
+        }
+
+        // Execute bracket leg — this auto-cancels the sibling
+        const { data: result, error } = await supabase.rpc("execute_bracket_leg", {
+          _user_id: order.user_id,
+          _order_id: order.id,
+          _current_price: currentPriceInr,
+          _reason: `${order.order_category}_triggered`,
+        });
+
+        const filled = result?.result === "success";
+        results.push(`${order.symbol}: ${order.order_category} @ ₹${currentPriceInr.toFixed(2)} → ${filled ? "FILLED" : "FAILED"} ${error ? `ERR: ${error.message}` : ""}`);
+
+        // Send notification for bracket fills
+        if (filled) {
+          try {
+            const pnlStr = result?.pnl != null ? ` | P&L: ₹${Number(result.pnl).toFixed(2)}` : "";
+            const catLabel = order.order_category === "stop_loss" ? "Stop Loss" : "Target Profit";
+            await supabase.from("notifications").insert({
+              user_id: order.user_id,
+              category: "price_alerts",
+              title: `${catLabel} Hit: ${order.stock_name || order.symbol}`,
+              body: `${catLabel} triggered at ₹${currentPriceInr.toFixed(2)} for ${order.quantity} units${pnlStr}`,
+              data: { orderId: order.id, symbol: order.symbol, price: currentPriceInr, category: order.order_category },
+            });
+
+            // Push notification
+            const { data: tokens } = await supabase
+              .from("device_tokens")
+              .select("token")
+              .eq("user_id", order.user_id);
+
+            if (tokens && tokens.length > 0) {
+              await supabase.functions.invoke("send-push", {
+                body: {
+                  user_ids: [order.user_id],
+                  title: `${catLabel} Hit: ${order.stock_name || order.symbol}`,
+                  body: `${order.quantity} units @ ₹${currentPriceInr.toFixed(2)}${pnlStr}`,
+                  category: "price_alert",
+                  ignore_daily_cap: true,
+                  data: {
+                    type: "bracket_order_filled",
+                    symbol: order.symbol,
+                    category: order.order_category,
+                    price: String(currentPriceInr),
+                    dedupe_key: `bracket_fill:${order.id}`,
+                    url: `/#/stocks/${encodeURIComponent(order.symbol)}`,
+                  },
+                },
+              });
+            }
+          } catch (e) {
+            results.push(`${order.symbol}: notification failed: ${e}`);
+          }
+        }
+        continue;
+      }
+
+      // ── Standard limit order handling (existing logic) ──
 
       // IOC: cancel if market not open
       if (order.time_in_force === "IOC" && !marketOpen) {
@@ -125,14 +233,12 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      // Skip if market is closed
       if (!marketOpen) {
         results.push(`${order.symbol}: market closed, skipping`);
         continue;
       }
 
-      // Fetch live price
-      const price = await fetchYahooPrice(fetchSymbol);
+      const price = await getPrice(fetchSymbol);
       if (!price || price <= 0) {
         results.push(`${order.symbol}: no price data`);
         continue;
@@ -179,24 +285,15 @@ Deno.serve(async (req) => {
       const filled = result?.result === "success";
       results.push(`${order.symbol}: ${rpcName} @ ₹${currentPriceInr.toFixed(2)} → ${filled ? "FILLED" : "FAILED"} (${reason}) ${error ? `ERR: ${error.message}` : ""}`);
 
-      // Send push notification for filled orders
       if (filled) {
         try {
-          const { data: tokens } = await supabase
-            .from("device_tokens")
-            .select("token")
-            .eq("user_id", order.user_id);
-
-          if (tokens && tokens.length > 0) {
-            // Create notification record
-            await supabase.from("notifications").insert({
-              user_id: order.user_id,
-              category: "price_alerts",
-              title: `Order Executed: ${order.stock_name || order.symbol}`,
-              body: `Your ${order.side === "sell" ? "SHORT" : "LONG"} order for ${order.quantity} units filled at ₹${currentPriceInr.toFixed(2)}`,
-              data: { orderId: order.id, symbol: order.symbol, price: currentPriceInr },
-            });
-          }
+          await supabase.from("notifications").insert({
+            user_id: order.user_id,
+            category: "price_alerts",
+            title: `Order Executed: ${order.stock_name || order.symbol}`,
+            body: `Your ${order.side === "sell" ? "SHORT" : "LONG"} order for ${order.quantity} units filled at ₹${currentPriceInr.toFixed(2)}`,
+            data: { orderId: order.id, symbol: order.symbol, price: currentPriceInr },
+          });
         } catch (e) {
           results.push(`${order.symbol}: notification failed: ${e}`);
         }

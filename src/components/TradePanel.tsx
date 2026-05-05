@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
-import { BookmarkPlus, BookmarkCheck, FlaskConical, TrendingUp, TrendingDown, Zap } from 'lucide-react';
+import { BookmarkPlus, BookmarkCheck, FlaskConical, TrendingUp, TrendingDown, Zap, Shield, Target, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { haptics } from '@/lib/haptics';
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (yahooSymbol?: string) => {
@@ -13,11 +14,17 @@ const isIndianSymbol = (yahooSymbol?: string) => {
   return yahooSymbol.endsWith('.NS') || yahooSymbol.endsWith('.BO') || INDIAN_INDICES.includes(yahooSymbol);
 };
 
+const formatPrice = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+type OrderMode = 'market' | 'limit' | 'bracket';
+
 export default function TradePanel() {
-  const { selectedSymbol, watchlist, executeTrade, placeLimitBuyOrder, balance, lockedBalance, positions, loadUserWatchlist, currentChartPrice, marketRegion } = useTradingStore();
+  const { selectedSymbol, watchlist, executeTrade, placeLimitBuyOrder, placeBracketOrder, balance, lockedBalance, positions, loadUserWatchlist, currentChartPrice, marketRegion } = useTradingStore();
   const [quantity, setQuantity] = useState('1');
-  const [orderType, setOrderType] = useState<'market' | 'limit'>('market');
+  const [orderType, setOrderType] = useState<OrderMode>('market');
   const [limitPrice, setLimitPrice] = useState('');
+  const [stopLossPrice, setStopLossPrice] = useState('');
+  const [targetPrice, setTargetPrice] = useState('');
   const [addingToWatchlist, setAddingToWatchlist] = useState(false);
   const [usdToInr, setUsdToInr] = useState(85.5);
 
@@ -33,6 +40,8 @@ export default function TradePanel() {
   const isUS = marketRegion === 'US' || (currentAsset && !isIndianSymbol(currentAsset.yahooSymbol));
   const price = isUS ? rawPrice * usdToInr : rawPrice;
   const limitPriceValue = Number(limitPrice);
+  const slValue = Number(stopLossPrice);
+  const tpValue = Number(targetPrice);
   const orderPrice = orderType === 'limit' ? limitPriceValue : price;
   const total = orderPrice * Number(quantity);
   const canBuy = total <= balance && Number(quantity) > 0 && orderPrice > 0;
@@ -42,8 +51,58 @@ export default function TradePanel() {
   const heldQty = currentPosition?.quantity || 0;
   const canSell = heldQty > 0 && Number(quantity) > 0 && Number(quantity) <= heldQty && price > 0;
 
+  // Bracket validation
+  const bracketValid = useMemo(() => {
+    if (orderType !== 'bracket') return true;
+    if (!price || price <= 0 || !slValue || !tpValue) return false;
+    return slValue < price && tpValue > price;
+  }, [orderType, price, slValue, tpValue]);
+
+  const bracketTotal = price * Number(quantity || 0);
+  const canBracket = orderType === 'bracket' && bracketValid && Number(quantity) > 0 && bracketTotal <= balance;
+
+  // Auto-suggest SL/TP when switching to bracket
+  useEffect(() => {
+    if (orderType === 'bracket' && price > 0) {
+      if (!stopLossPrice) setStopLossPrice((price * 0.97).toFixed(2)); // -3%
+      if (!targetPrice) setTargetPrice((price * 1.05).toFixed(2)); // +5%
+    }
+  }, [orderType, price]);
+
+  // P&L preview for bracket
+  const slPnl = orderType === 'bracket' && slValue > 0 && price > 0 ? (slValue - price) * Number(quantity || 0) : 0;
+  const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? (tpValue - price) * Number(quantity || 0) : 0;
+  const riskReward = slPnl !== 0 ? Math.abs(tpPnl / slPnl) : 0;
+
   const handleTrade = async (side: 'buy' | 'sell') => {
     if (Number(quantity) <= 0 || price <= 0) return;
+
+    // Bracket order
+    if (orderType === 'bracket') {
+      if (!canBracket) {
+        if (!bracketValid) toast.error('SL must be below entry price and TP must be above');
+        else if (bracketTotal > balance) toast.error('Insufficient balance');
+        return;
+      }
+      try {
+        haptics.heavy();
+        const placed = await placeBracketOrder(
+          selectedSymbol, resolvedYahooSymbol, currentAsset?.name || selectedSymbol,
+          price, Number(quantity), slValue, tpValue
+        );
+        if (!placed) return;
+        setQuantity('1');
+        setStopLossPrice('');
+        setTargetPrice('');
+        toast.success('Bracket order placed — SL & TP active');
+        showRewardedInterstitialAfterExecution(2500).catch(() => {});
+      } catch (err: any) {
+        toast.error(err?.message || 'Bracket order failed');
+      }
+      return;
+    }
+
+    // Limit order
     if (orderType === 'limit' && side === 'sell') {
       toast.error('Limit orders currently support LONG only');
       return;
@@ -64,16 +123,16 @@ export default function TradePanel() {
       }
       return;
     }
+
+    // Market order
     if (side === 'sell' && !canSell) {
       toast.error(heldQty === 0 ? `No ${displayStockSymbol(selectedSymbol)} shares to close` : `Max close quantity: ${heldQty}`);
       return;
     }
     try {
-      
       const executed = await executeTrade(selectedSymbol, side, price, Number(quantity), resolvedYahooSymbol);
       if (!executed) return;
       setQuantity('1');
-      // Read store outcome to differentiate immediate fill vs queued (holiday/after-hours/weekend).
       const outcome = useTradingStore.getState().lastTradeOutcome;
       if (outcome?.queued) {
         const verb = side === 'buy' ? 'Long' : 'Short';
@@ -132,16 +191,16 @@ export default function TradePanel() {
           <span className="text-[9px] text-warning/50 font-medium">Virtual Money</span>
         </div>
 
-        {/* Order type */}
+        {/* Order type selector */}
         <div className="flex gap-1 bg-card/30 rounded-xl p-0.5">
-          {(['market', 'limit'] as const).map(type => (
+          {(['market', 'limit', 'bracket'] as const).map(type => (
             <button key={type} onClick={() => setOrderType(type)}
               className={`flex-1 py-1.5 text-[10px] font-semibold rounded-lg transition-all capitalize tracking-wide ${
                 orderType === type
-                  ? 'bg-primary/10 text-primary'
+                  ? type === 'bracket' ? 'bg-accent/20 text-accent-foreground' : 'bg-primary/10 text-primary'
                   : 'text-muted-foreground/50 hover:text-foreground/70'
               }`}>
-              {type}
+              {type === 'bracket' ? 'SL+TP' : type}
             </button>
           ))}
         </div>
@@ -158,7 +217,7 @@ export default function TradePanel() {
         <div>
           <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Price</label>
           <div className="bg-card/30 rounded-xl px-3 py-2 font-mono text-sm font-bold text-foreground/90 mt-0.5">
-            {price > 0 ? `₹${price.toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '…'}
+            {price > 0 ? formatPrice(price) : '…'}
           </div>
           {isUS && rawPrice > 0 && (
             <div className="font-mono text-[10px] text-muted-foreground/30 mt-0.5">
@@ -167,19 +226,90 @@ export default function TradePanel() {
           )}
         </div>
 
+        {/* Limit price (limit mode only) */}
         {orderType === 'limit' && (
           <div>
             <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Limit Price</label>
             <input
-              type="number"
-              min="0"
-              step="0.01"
-              value={limitPrice}
+              type="number" min="0" step="0.01" value={limitPrice}
               onChange={e => setLimitPrice(e.target.value)}
               placeholder="Buy only at or below"
-              className="w-full bg-card/30 rounded-xl px-3 py-2 font-mono text-sm text-foreground border-0 focus:outline-none focus:ring-1 focus:ring-primary/20 mt-0.5 transition-all"
+              className="w-full bg-card/30 rounded-xl px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground/30 border-0 focus:outline-none focus:ring-1 focus:ring-primary/20 mt-0.5 transition-all"
             />
           </div>
+        )}
+
+        {/* SL/TP inputs (bracket mode) */}
+        {orderType === 'bracket' && (
+          <>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <Shield className="w-3 h-3 text-loss/70" />
+                <label className="text-[10px] text-loss/70 uppercase tracking-wider font-medium">Stop Loss</label>
+              </div>
+              <input
+                type="number" min="0" step="0.01" value={stopLossPrice}
+                onChange={e => setStopLossPrice(e.target.value)}
+                placeholder="Exit if price falls to..."
+                className="w-full bg-loss/5 rounded-xl px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground/30 border border-loss/10 focus:outline-none focus:ring-1 focus:ring-loss/30 mt-0.5 transition-all"
+              />
+              {slValue > 0 && price > 0 && (
+                <div className="flex items-center justify-between mt-0.5">
+                  <span className="text-[9px] text-muted-foreground/40">
+                    {((1 - slValue / price) * 100).toFixed(1)}% below entry
+                  </span>
+                  <span className={`text-[9px] font-mono font-bold ${slPnl < 0 ? 'text-loss' : 'text-gain'}`}>
+                    {formatPrice(slPnl)}
+                  </span>
+                </div>
+              )}
+              {slValue > 0 && price > 0 && slValue >= price && (
+                <div className="flex items-center gap-1 mt-0.5">
+                  <AlertTriangle className="w-2.5 h-2.5 text-warning" />
+                  <span className="text-[9px] text-warning">SL must be below entry price</span>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <div className="flex items-center gap-1.5">
+                <Target className="w-3 h-3 text-gain/70" />
+                <label className="text-[10px] text-gain/70 uppercase tracking-wider font-medium">Target Profit</label>
+              </div>
+              <input
+                type="number" min="0" step="0.01" value={targetPrice}
+                onChange={e => setTargetPrice(e.target.value)}
+                placeholder="Exit if price rises to..."
+                className="w-full bg-gain/5 rounded-xl px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground/30 border border-gain/10 focus:outline-none focus:ring-1 focus:ring-gain/30 mt-0.5 transition-all"
+              />
+              {tpValue > 0 && price > 0 && (
+                <div className="flex items-center justify-between mt-0.5">
+                  <span className="text-[9px] text-muted-foreground/40">
+                    {((tpValue / price - 1) * 100).toFixed(1)}% above entry
+                  </span>
+                  <span className={`text-[9px] font-mono font-bold ${tpPnl > 0 ? 'text-gain' : 'text-loss'}`}>
+                    +{formatPrice(tpPnl)}
+                  </span>
+                </div>
+              )}
+              {tpValue > 0 && price > 0 && tpValue <= price && (
+                <div className="flex items-center gap-1 mt-0.5">
+                  <AlertTriangle className="w-2.5 h-2.5 text-warning" />
+                  <span className="text-[9px] text-warning">TP must be above entry price</span>
+                </div>
+              )}
+            </div>
+
+            {/* Risk:Reward ratio */}
+            {riskReward > 0 && (
+              <div className="flex items-center justify-between px-2 py-1.5 rounded-lg bg-card/30">
+                <span className="text-[9px] text-muted-foreground/50 uppercase tracking-wider">Risk : Reward</span>
+                <span className={`text-[10px] font-mono font-bold ${riskReward >= 2 ? 'text-gain' : riskReward >= 1 ? 'text-warning' : 'text-loss'}`}>
+                  1 : {riskReward.toFixed(1)}
+                </span>
+              </div>
+            )}
+          </>
         )}
 
         {/* Quantity */}
@@ -200,34 +330,46 @@ export default function TradePanel() {
         {/* Totals */}
         <div className="space-y-1 py-2">
           <div className="flex justify-between text-[10px]">
-            <span className="text-muted-foreground/40">{orderType === 'limit' ? 'Locked Amount' : 'Order Value'}</span>
-            <span className="font-mono font-bold text-foreground/80">₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+            <span className="text-muted-foreground/40">
+              {orderType === 'bracket' ? 'Entry Value' : orderType === 'limit' ? 'Locked Amount' : 'Order Value'}
+            </span>
+            <span className="font-mono font-bold text-foreground/80">
+              {formatPrice(orderType === 'bracket' ? bracketTotal : total)}
+            </span>
           </div>
           <div className="flex justify-between text-[10px]">
             <span className="text-muted-foreground/40">Cash Available</span>
-            <span className="font-mono text-muted-foreground/50">₹{balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+            <span className="font-mono text-muted-foreground/50">{formatPrice(balance)}</span>
           </div>
           {lockedBalance > 0 && (
             <div className="flex justify-between text-[10px]">
               <span className="text-muted-foreground/40">Locked</span>
-              <span className="font-mono text-warning/70">₹{lockedBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+              <span className="font-mono text-warning/70">{formatPrice(lockedBalance)}</span>
             </div>
           )}
         </div>
 
-        {/* Buy / Sell */}
-        <div className="flex gap-2">
-          <button onClick={() => handleTrade('buy')} disabled={!canBuy}
-            className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gain text-primary-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
-            <TrendingUp className="w-3.5 h-3.5" />
-            {orderType === 'limit' ? 'PLACE LIMIT' : 'LONG'}
+        {/* Action buttons */}
+        {orderType === 'bracket' ? (
+          <button onClick={() => handleTrade('buy')} disabled={!canBracket}
+            className="w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gradient-to-r from-gain to-primary text-primary-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
+            <Shield className="w-3.5 h-3.5" />
+            PLACE BRACKET ORDER
           </button>
-          <button onClick={() => handleTrade('sell')} disabled={orderType === 'limit' || !canSell}
-            className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-loss text-destructive-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
-            <TrendingDown className="w-3.5 h-3.5" />
-            SHORT
-          </button>
-        </div>
+        ) : (
+          <div className="flex gap-2">
+            <button onClick={() => handleTrade('buy')} disabled={!canBuy}
+              className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gain text-primary-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
+              <TrendingUp className="w-3.5 h-3.5" />
+              {orderType === 'limit' ? 'PLACE LIMIT' : 'LONG'}
+            </button>
+            <button onClick={() => handleTrade('sell')} disabled={orderType === 'limit' || !canSell}
+              className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-loss text-destructive-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
+              <TrendingDown className="w-3.5 h-3.5" />
+              SHORT
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

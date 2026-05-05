@@ -106,6 +106,12 @@ export interface LimitOrder {
   timeoutAt?: number;
   lastStatusReason?: string;
   createdAt: number;
+  // Bracket order fields
+  orderCategory?: 'limit' | 'market' | 'stop_loss' | 'target' | 'bracket';
+  stopLossPrice?: number;
+  targetPrice?: number;
+  parentOrderId?: string;
+  bracketGroupId?: string;
 }
 
 
@@ -163,6 +169,8 @@ interface TradingState {
   cancelLimitOrder: (orderId: string) => Promise<boolean>;
   checkLimitOrders: () => Promise<void>;
   closePosition: (positionId: string) => Promise<boolean>;
+  placeBracketOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, entryPrice: number, quantity: number, stopLossPrice: number, targetPrice: number) => Promise<boolean>;
+  modifySlTp: (orderId: string, newPrice: number) => Promise<boolean>;
   updatePrice: (symbol: string, price: number, prevClose: number) => void;
   loadWatchlistFromDB: () => Promise<void>;
   loadUserWatchlist: () => Promise<void>;
@@ -369,6 +377,11 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             timeoutAt: o.timeout_at ? new Date(o.timeout_at).getTime() : undefined,
             lastStatusReason: o.last_status_reason || undefined,
             createdAt: new Date(o.created_at).getTime(),
+            orderCategory: o.order_category || 'limit',
+            stopLossPrice: o.stop_loss_price == null ? undefined : Number(o.stop_loss_price),
+            targetPrice: o.target_price == null ? undefined : Number(o.target_price),
+            parentOrderId: o.parent_order_id || undefined,
+            bracketGroupId: o.bracket_group_id || undefined,
           })),
         });
       }
@@ -839,6 +852,45 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
     await get().loadFromDB();
     set({ lastTradeOutcome: { ok: true, queued: false } });
+    return true;
+  },
+
+  placeBracketOrder: async (symbol, yahooSymbol, stockName, entryPrice, quantity, stopLossPrice, targetPrice) => {
+    const userId = await getUserId();
+    if (!userId) return false;
+
+    const { data, error } = await (supabase as any).rpc('place_bracket_order', {
+      _user_id: userId,
+      _symbol: symbol,
+      _yahoo_symbol: yahooSymbol || '',
+      _stock_name: stockName || symbol,
+      _entry_price: entryPrice,
+      _quantity: quantity,
+      _stop_loss_price: stopLossPrice,
+      _target_price: targetPrice,
+      _side: 'buy',
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
+
+    await get().loadFromDB();
+    window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
+    return true;
+  },
+
+  modifySlTp: async (orderId, newPrice) => {
+    const userId = await getUserId();
+    if (!userId) return false;
+
+    const { data, error } = await (supabase as any).rpc('modify_sl_tp', {
+      _user_id: userId,
+      _order_id: orderId,
+      _new_price: newPrice,
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
+
+    await get().loadFromDB();
     return true;
   },
 }), {

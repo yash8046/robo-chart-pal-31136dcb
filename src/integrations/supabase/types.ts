@@ -342,6 +342,7 @@ export type Database = {
         Row: {
           allow_market_fallback: boolean
           avg_fill_price: number | null
+          bracket_group_id: string | null
           cancelled_at: string | null
           created_at: string
           executed_at: string | null
@@ -353,13 +354,17 @@ export type Database = {
           limit_price: number
           locked_amount: number
           metadata: Json
+          order_category: string
           order_type: string
+          parent_order_id: string | null
           quantity: number
           remaining_quantity: number | null
           side: string
           status: string
           stock_name: string
+          stop_loss_price: number | null
           symbol: string
+          target_price: number | null
           time_in_force: string
           timeout_at: string | null
           updated_at: string
@@ -369,6 +374,7 @@ export type Database = {
         Insert: {
           allow_market_fallback?: boolean
           avg_fill_price?: number | null
+          bracket_group_id?: string | null
           cancelled_at?: string | null
           created_at?: string
           executed_at?: string | null
@@ -380,13 +386,17 @@ export type Database = {
           limit_price: number
           locked_amount: number
           metadata?: Json
+          order_category?: string
           order_type?: string
+          parent_order_id?: string | null
           quantity: number
           remaining_quantity?: number | null
           side?: string
           status?: string
           stock_name: string
+          stop_loss_price?: number | null
           symbol: string
+          target_price?: number | null
           time_in_force?: string
           timeout_at?: string | null
           updated_at?: string
@@ -396,6 +406,7 @@ export type Database = {
         Update: {
           allow_market_fallback?: boolean
           avg_fill_price?: number | null
+          bracket_group_id?: string | null
           cancelled_at?: string | null
           created_at?: string
           executed_at?: string | null
@@ -407,13 +418,17 @@ export type Database = {
           limit_price?: number
           locked_amount?: number
           metadata?: Json
+          order_category?: string
           order_type?: string
+          parent_order_id?: string | null
           quantity?: number
           remaining_quantity?: number | null
           side?: string
           status?: string
           stock_name?: string
+          stop_loss_price?: number | null
           symbol?: string
+          target_price?: number | null
           time_in_force?: string
           timeout_at?: string | null
           updated_at?: string
@@ -1320,6 +1335,15 @@ export type Database = {
         Returns: number
       }
       ensure_credit_balance: { Args: { _user_id: string }; Returns: undefined }
+      execute_bracket_leg: {
+        Args: {
+          _current_price: number
+          _order_id: string
+          _reason?: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       execute_limit_buy_order:
         | {
             Args: {
@@ -1388,6 +1412,10 @@ export type Database = {
         }
         Returns: Json
       }
+      modify_sl_tp: {
+        Args: { _new_price: number; _order_id: string; _user_id: string }
+        Returns: Json
+      }
       move_to_dlq: {
         Args: {
           dlq_name: string
@@ -1396,6 +1424,20 @@ export type Database = {
           source_queue: string
         }
         Returns: number
+      }
+      place_bracket_order: {
+        Args: {
+          _entry_price: number
+          _quantity: number
+          _side?: string
+          _stock_name: string
+          _stop_loss_price: number
+          _symbol: string
+          _target_price: number
+          _user_id: string
+          _yahoo_symbol: string
+        }
+        Returns: Json
       }
       place_limit_buy_order:
         | {

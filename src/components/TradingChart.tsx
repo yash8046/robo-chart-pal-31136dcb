@@ -21,6 +21,7 @@ import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { isStockMarketOpen } from '@/lib/tradePriceSafety';
+import SlTpChartLines from '@/components/SlTpChartLines';
 
 const TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W'];
 
@@ -524,6 +525,7 @@ export default function TradingChart({ minimal = false, toolbarBottom = false, t
         {/* Chart fills remaining space */}
         <div className="chart-container-debug relative flex-1 min-h-0 overflow-hidden">
           <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
+          <SlTpChartLines series={seriesApi} symbol={selectedSymbol} />
           <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
             <ChartOverlay
               chart={chartApi}
