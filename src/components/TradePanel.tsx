@@ -98,7 +98,7 @@ export default function TradePanel() {
         return;
       }
       if (!bracketValid) {
-        toast.error('SL must be below current price and TP must be above');
+        toast.error('SL must be above current price and TP must be below');
         return;
       }
       try {
