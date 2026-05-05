@@ -281,6 +281,13 @@ export default function ProfilePage() {
             );
           })}
         </div>
+
+        {/* ─── App Version ─── */}
+        <div className="px-4 pb-6 pt-2">
+          <p className="text-center text-[10px] text-muted-foreground/40 font-mono">
+            Algo Insight v4.0 • Build 40
+          </p>
+        </div>
       </div>
 
       {showAvatarPicker && <AvatarPicker onClose={() => setShowAvatarPicker(false)} />}
