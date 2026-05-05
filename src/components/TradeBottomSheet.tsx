@@ -123,7 +123,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const position = positions.find(p => p.symbol === symbol);
   const heldQty = position?.quantity || 0;
 
-  const handleAiSuggest = useCallback(async () => {
+  const fetchAiSuggestion = useCallback(async () => {
     if (aiSuggesting || !price) return;
     setAiSuggesting(true);
     haptics.light();
@@ -146,17 +146,13 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       });
       if (fnError) throw fnError;
 
-      // AI returns levels in original currency; price prop is already in INR
-      // So if US stock, we need to convert AI levels to INR
       const aiSupport = aiData?.aiSignal?.stopLoss;
       const aiResistance = aiData?.aiSignal?.targetPrice;
       const riskMetrics = ruleSignal.riskMetrics;
 
-      // Use AI levels if available, otherwise use rule-based risk metrics
       let sl = aiSupport || riskMetrics?.suggestedStopLoss || 0;
       let tp = aiResistance || riskMetrics?.suggestedTakeProfit || 0;
 
-      // If US stock, AI levels are in USD but our price is in INR - convert
       if (marketRegion === 'US' && sl > 0 && price > 0) {
         const rawUsdPrice = ruleSignal.indicators.price;
         if (rawUsdPrice > 0) {
@@ -166,26 +162,44 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
         }
       }
 
-      if (sl > 0) setStopLossPrice(sl.toFixed(2));
-      if (tp > 0) setTargetPrice(tp.toFixed(2));
+      if (sl <= 0 && tp <= 0) throw new Error('No levels found');
 
+      // Fallback if only one level found
+      if (sl <= 0) sl = side === 'buy' ? price * 0.97 : price * 1.03;
+      if (tp <= 0) tp = side === 'buy' ? price * 1.05 : price * 0.95;
+
+      setAiSuggestion({
+        sl,
+        tp,
+        reasoning: aiData?.ensembleSignal?.reasoning || aiData?.aiSignal?.reasoning || 'Based on technical indicator analysis',
+        signal: aiData?.ensembleSignal?.detailedSignal || aiData?.aiSignal?.signal || 'mixed_indicators',
+        confidence: aiData?.ensembleSignal?.confidence || aiData?.aiSignal?.confidence || 0.5,
+      });
       haptics.success();
-      toast.success('AI suggested SL & TP levels');
     } catch (e: any) {
       console.error('AI SL/TP suggestion error:', e);
-      // Fallback: use simple percentage-based levels
-      if (side === 'buy') {
-        setStopLossPrice((price * 0.97).toFixed(2));
-        setTargetPrice((price * 1.05).toFixed(2));
-      } else {
-        setStopLossPrice((price * 1.03).toFixed(2));
-        setTargetPrice((price * 0.95).toFixed(2));
-      }
-      toast.info('Using default SL/TP levels');
+      toast.error('Could not get AI suggestion. Try again.');
     } finally {
       setAiSuggesting(false);
     }
   }, [symbol, price, marketRegion, aiSuggesting, side]);
+
+  const handleAiSuggest = useCallback(() => {
+    gateWithAd(fetchAiSuggestion);
+  }, [gateWithAd, fetchAiSuggestion]);
+
+  const applyAiSuggestion = useCallback(() => {
+    if (!aiSuggestion) return;
+    setStopLossPrice(aiSuggestion.sl.toFixed(2));
+    setTargetPrice(aiSuggestion.tp.toFixed(2));
+    setAiSuggestion(null);
+    haptics.light();
+    toast.success('AI levels applied');
+  }, [aiSuggestion]);
+
+  const dismissAiSuggestion = useCallback(() => {
+    setAiSuggestion(null);
+  }, []);
   const qty = Number(quantity) || 0;
   const isBuy = side === 'buy';
   const limitPriceValue = Number(limitPrice) || 0;
