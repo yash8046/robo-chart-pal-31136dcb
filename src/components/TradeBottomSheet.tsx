@@ -410,6 +410,25 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
             </span>
           </div>
 
+          {/* Show buy price when selling */}
+          {!isBuy && position && (
+            <div className="flex items-center justify-between rounded-xl bg-muted/10 px-4 py-2.5 border border-border/10">
+              <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">
+                Avg. Buy Price
+              </span>
+              <div className="text-right">
+                <span className="font-mono text-sm font-bold text-foreground">
+                  {formatINR(position.entryPrice)}
+                </span>
+                {price > 0 && position.entryPrice > 0 && (
+                  <span className={`ml-2 text-[10px] font-mono font-bold ${price >= position.entryPrice ? 'text-gain' : 'text-loss'}`}>
+                    {price >= position.entryPrice ? '+' : ''}{((price - position.entryPrice) / position.entryPrice * 100).toFixed(2)}%
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Order type selector - available for both buy and sell */}
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/10 p-1">
             {(['market', 'limit', 'bracket'] as const).map((type) => (
