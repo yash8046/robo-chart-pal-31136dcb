@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
-import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles, Info, Shield, Target, AlertTriangle } from 'lucide-react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles, Info, Shield, Target, AlertTriangle, Brain } from 'lucide-react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useSipTransactions } from '@/hooks/useSipData';
@@ -8,6 +8,9 @@ import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
 import { haptics } from '@/lib/haptics';
+import { supabase } from '@/integrations/supabase/client';
+import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { generateRuleBasedSignal, type OHLCV } from '@/lib/technicalIndicators';
 
 
 interface Props {
