@@ -489,30 +489,34 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
             </div>
           )}
 
-          {/* SL/TP inputs (bracket mode) */}
+           {/* SL/TP inputs (bracket mode) */}
           {orderType === 'bracket' && (
             <div className="space-y-3">
-              {/* Header with AI button */}
+              {/* Header */}
               <div className="flex items-center justify-between">
                 <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">
                   Stop Loss & Target Profit
                 </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={handleAiSuggest}
-                    disabled={aiSuggesting}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-primary/10 text-primary hover:bg-primary/20 active:scale-95 transition-all disabled:opacity-50"
-                  >
-                    {aiSuggesting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Brain className="w-3 h-3" />}
-                    AI Suggest
-                  </button>
-                  <button type="button" onClick={() => setInfoOpen('bracket')}
-                    className="w-5 h-5 rounded-full flex items-center justify-center text-muted-foreground/60 hover:text-primary hover:bg-primary/10 transition-colors">
-                    <Info className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                <button type="button" onClick={() => setInfoOpen('bracket')}
+                  className="w-5 h-5 rounded-full flex items-center justify-center text-muted-foreground/60 hover:text-primary hover:bg-primary/10 transition-colors">
+                  <Info className="w-3.5 h-3.5" />
+                </button>
               </div>
+
+              {/* AI Suggest CTA — prominent, full-width */}
+              <button
+                type="button"
+                onClick={handleAiSuggest}
+                disabled={aiSuggesting}
+                className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-[12px] transition-all active:scale-[0.97] disabled:opacity-50 border border-primary/25 bg-gradient-to-r from-primary/10 via-primary/5 to-accent/10 text-primary hover:from-primary/15 hover:to-accent/15"
+                style={{ boxShadow: '0 0 20px -6px hsl(var(--primary) / 0.2)' }}
+              >
+                {aiSuggesting ? (
+                  <><Loader2 className="w-4 h-4 animate-spin" /> Analyzing...</>
+                ) : (
+                  <><Brain className="w-4 h-4" /> AI Suggest SL & TP<span className="text-[9px] opacity-60 ml-1">· 1 credit</span></>
+                )}
+              </button>
 
               {/* Stop Loss */}
               <div className="space-y-1">
