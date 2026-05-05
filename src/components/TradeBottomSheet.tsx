@@ -102,7 +102,7 @@ function ConfettiCanvas({ active }: { active: boolean }) {
 type OrderMode = 'market' | 'limit' | 'bracket';
 
 export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSymbol, price, stockName }: Props) {
-  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, placeLimitSellOrder, placeBracketOrder, loadFromDB, trades, watchlist, marketRegion } = useTradingStore();
+  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, placeBracketOrder, loadFromDB, trades, watchlist, marketRegion } = useTradingStore();
   const { trades: cryptoTrades } = useCryptoStore();
   const { awardXP, unlockAchievement } = useGamificationContext();
   const { data: sipTransactions = [] } = useSipTransactions();
@@ -292,10 +292,9 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
         return;
       }
 
-       // Limit order
-       if (orderType === 'limit') {
-         const placeFn = isBuy ? placeLimitBuyOrder : placeLimitSellOrder;
-         const placed = await placeFn(symbol, resolvedYahoo, stockName || symbol, limitPriceValue, qty, { timeInForce, allowMarketFallback });
+       // Limit order (buy only)
+       if (orderType === 'limit' && isBuy) {
+         const placed = await placeLimitBuyOrder(symbol, resolvedYahoo, stockName || symbol, limitPriceValue, qty, { timeInForce, allowMarketFallback });
          if (!placed) {
            toast.error('Limit order was not placed. Please check balance or price.');
            setProcessing(false);
@@ -410,34 +409,15 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
             </span>
           </div>
 
-          {/* Show buy price when selling */}
-          {!isBuy && position && (
-            <div className="flex items-center justify-between rounded-xl bg-muted/10 px-4 py-2.5 border border-border/10">
-              <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">
-                Avg. Buy Price
-              </span>
-              <div className="text-right">
-                <span className="font-mono text-sm font-bold text-foreground">
-                  {formatINR(position.entryPrice)}
-                </span>
-                {price > 0 && position.entryPrice > 0 && (
-                  <span className={`ml-2 text-[10px] font-mono font-bold ${price >= position.entryPrice ? 'text-gain' : 'text-loss'}`}>
-                    {price >= position.entryPrice ? '+' : ''}{((price - position.entryPrice) / position.entryPrice * 100).toFixed(2)}%
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
 
-          {/* Order type selector - available for both buy and sell */}
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/10 p-1">
-            {(['market', 'limit', 'bracket'] as const).map((type) => (
+          {/* Order type selector - Buy: market+limit, Sell: market+SL+TP */}
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/10 p-1">
+            {(isBuy ? ['market', 'limit'] as const : ['market', 'bracket'] as const).map((type) => (
               <button
                 key={type}
                 type="button"
                 onClick={() => setOrderType(type)}
-                disabled={false}
-                className={`rounded-lg py-2 text-[11px] font-bold capitalize transition-all disabled:opacity-30 ${
+                className={`rounded-lg py-2 text-[11px] font-bold capitalize transition-all ${
                   orderType === type
                     ? type === 'bracket' ? 'bg-accent/20 text-accent-foreground' : 'bg-primary/15 text-primary'
                     : 'text-muted-foreground/60 hover:bg-muted/20'
