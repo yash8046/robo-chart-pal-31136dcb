@@ -161,7 +161,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
     } catch (e: any) {
       console.error('AI SL/TP suggestion error:', e);
       // Fallback: use simple percentage-based levels
-      if (isBuy) {
+      if (side === 'buy') {
         setStopLossPrice((price * 0.97).toFixed(2));
         setTargetPrice((price * 1.05).toFixed(2));
       } else {
