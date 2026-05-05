@@ -19,8 +19,9 @@ const formatPrice = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFrac
 type OrderMode = 'market' | 'limit' | 'bracket';
 
 export default function TradePanel() {
-  const { selectedSymbol, watchlist, executeTrade, placeLimitBuyOrder, placeLimitSellOrder, placeBracketOrder, balance, lockedBalance, positions, loadUserWatchlist, currentChartPrice, marketRegion } = useTradingStore();
+  const { selectedSymbol, watchlist, executeTrade, placeLimitBuyOrder, placeBracketOrder, balance, lockedBalance, positions, loadUserWatchlist, currentChartPrice, marketRegion } = useTradingStore();
   const [quantity, setQuantity] = useState('1');
+  const [side, setSide] = useState<'buy' | 'sell'>('buy');
   const [orderType, setOrderType] = useState<OrderMode>('market');
   const [limitPrice, setLimitPrice] = useState('');
   const [stopLossPrice, setStopLossPrice] = useState('');
@@ -33,6 +34,14 @@ export default function TradePanel() {
     const unsub = subscribeToRate(setUsdToInr);
     return unsub;
   }, []);
+
+  // Reset order type when switching sides
+  useEffect(() => {
+    setOrderType('market');
+    setLimitPrice('');
+    setStopLossPrice('');
+    setTargetPrice('');
+  }, [side]);
 
   const currentAsset = watchlist.find(w => w.symbol === selectedSymbol);
   const isInWatchlist = !!currentAsset;
@@ -64,8 +73,8 @@ export default function TradePanel() {
   // Auto-suggest SL/TP when switching to bracket
   useEffect(() => {
     if (orderType === 'bracket' && price > 0) {
-      if (!stopLossPrice) setStopLossPrice((price * 0.97).toFixed(2)); // -3%
-      if (!targetPrice) setTargetPrice((price * 1.05).toFixed(2)); // +5%
+      if (!stopLossPrice) setStopLossPrice((price * 0.97).toFixed(2));
+      if (!targetPrice) setTargetPrice((price * 1.05).toFixed(2));
     }
   }, [orderType, price]);
 
@@ -74,11 +83,14 @@ export default function TradePanel() {
   const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? (tpValue - price) * Number(quantity || 0) : 0;
   const riskReward = slPnl !== 0 ? Math.abs(tpPnl / slPnl) : 0;
 
-  const handleTrade = async (side: 'buy' | 'sell') => {
+  // Available order types based on side
+  const availableOrderTypes: OrderMode[] = side === 'buy' ? ['market', 'limit'] : ['market', 'bracket'];
+
+  const handleTrade = async () => {
     if (Number(quantity) <= 0 || price <= 0) return;
 
-    // Bracket order (sell/close only — sets SL & TP on existing position)
-    if (orderType === 'bracket') {
+    // Bracket order (sell only — sets SL & TP on existing position)
+    if (orderType === 'bracket' && side === 'sell') {
       if (!canSell) {
         toast.error(heldQty === 0 ? `No ${displayStockSymbol(selectedSymbol)} shares to set SL/TP on` : `Max quantity: ${heldQty}`);
         return;
@@ -105,14 +117,10 @@ export default function TradePanel() {
       return;
     }
 
-    // Limit order (buy and sell)
-    if (orderType === 'limit') {
-      if (side === 'buy' && !canBuy) {
+    // Limit order (buy only)
+    if (orderType === 'limit' && side === 'buy') {
+      if (!canBuy) {
         toast.error(total > balance ? 'Insufficient available balance' : 'Enter a valid limit price');
-        return;
-      }
-      if (side === 'sell' && !canSell) {
-        toast.error(heldQty === 0 ? `No ${displayStockSymbol(selectedSymbol)} shares to sell` : `Max sell quantity: ${heldQty}`);
         return;
       }
       if (limitPriceValue <= 0) {
@@ -120,12 +128,11 @@ export default function TradePanel() {
         return;
       }
       try {
-        const placeFn = side === 'buy' ? placeLimitBuyOrder : placeLimitSellOrder;
-        const placed = await placeFn(selectedSymbol, resolvedYahooSymbol, currentAsset?.name || selectedSymbol, limitPriceValue, Number(quantity));
+        const placed = await placeLimitBuyOrder(selectedSymbol, resolvedYahooSymbol, currentAsset?.name || selectedSymbol, limitPriceValue, Number(quantity));
         if (!placed) return;
         setQuantity('1');
         setLimitPrice('');
-        toast.success(`Limit ${side} order placed.`);
+        toast.success('Limit buy order placed — funds locked');
       } catch (err: any) {
         toast.error(err?.message || 'Limit order failed');
       }
@@ -133,6 +140,10 @@ export default function TradePanel() {
     }
 
     // Market order
+    if (side === 'buy' && !canBuy) {
+      toast.error(total > balance ? 'Insufficient balance' : 'Invalid order');
+      return;
+    }
     if (side === 'sell' && !canSell) {
       toast.error(heldQty === 0 ? `No ${displayStockSymbol(selectedSymbol)} shares to close` : `Max close quantity: ${heldQty}`);
       return;
@@ -172,6 +183,14 @@ export default function TradePanel() {
     if (heldQty > 0) setQuantity(String(heldQty));
   };
 
+  const isDisabled = side === 'buy'
+    ? (orderType === 'limit' ? !canBuy || limitPriceValue <= 0 : !canBuy)
+    : (orderType === 'bracket' ? !canSell || !bracketValid : !canSell);
+
+  const buttonLabel = side === 'buy'
+    ? (orderType === 'limit' ? 'LIMIT BUY' : 'LONG')
+    : (orderType === 'bracket' ? 'SET SL + TP' : 'SHORT');
+
   return (
     <div className="flex flex-col rounded-2xl bg-card/40 overflow-hidden">
       {/* Header */}
@@ -199,9 +218,25 @@ export default function TradePanel() {
           <span className="text-[9px] text-warning/50 font-medium">Virtual Money</span>
         </div>
 
-        {/* Order type selector */}
+        {/* Buy / Sell side selector */}
         <div className="flex gap-1 bg-card/30 rounded-xl p-0.5">
-          {(['market', 'limit', 'bracket'] as const).map(type => (
+          <button onClick={() => setSide('buy')}
+            className={`flex-1 py-1.5 text-[10px] font-semibold rounded-lg transition-all tracking-wide ${
+              side === 'buy' ? 'bg-gain/20 text-gain' : 'text-muted-foreground/50 hover:text-foreground/70'
+            }`}>
+            BUY
+          </button>
+          <button onClick={() => setSide('sell')}
+            className={`flex-1 py-1.5 text-[10px] font-semibold rounded-lg transition-all tracking-wide ${
+              side === 'sell' ? 'bg-loss/20 text-loss' : 'text-muted-foreground/50 hover:text-foreground/70'
+            }`}>
+            SELL
+          </button>
+        </div>
+
+        {/* Order type selector (contextual) */}
+        <div className="flex gap-1 bg-card/30 rounded-xl p-0.5">
+          {availableOrderTypes.map(type => (
             <button key={type} onClick={() => setOrderType(type)}
               className={`flex-1 py-1.5 text-[10px] font-semibold rounded-lg transition-all capitalize tracking-wide ${
                 orderType === type
@@ -234,21 +269,21 @@ export default function TradePanel() {
           )}
         </div>
 
-        {/* Limit price (limit mode only) */}
-        {orderType === 'limit' && (
+        {/* Limit price (buy + limit mode only) */}
+        {orderType === 'limit' && side === 'buy' && (
           <div>
             <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Limit Price</label>
             <input
               type="number" min="0" step="0.01" value={limitPrice}
               onChange={e => setLimitPrice(e.target.value)}
-              placeholder="Buy only at or below"
+              placeholder="Buy when price reaches this"
               className="w-full bg-card/30 rounded-xl px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground/30 border-0 focus:outline-none focus:ring-1 focus:ring-primary/20 mt-0.5 transition-all"
             />
           </div>
         )}
 
-        {/* SL/TP inputs (bracket mode) */}
-        {orderType === 'bracket' && (
+        {/* SL/TP inputs (sell + bracket mode) */}
+        {orderType === 'bracket' && side === 'sell' && (
           <>
             <div>
               <div className="flex items-center gap-1.5">
@@ -324,7 +359,7 @@ export default function TradePanel() {
         <div>
           <div className="flex items-center justify-between">
             <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Quantity</label>
-            {heldQty > 0 && (
+            {heldQty > 0 && side === 'sell' && (
               <button onClick={setMaxSell} className="text-[9px] text-primary/60 hover:text-primary font-mono transition-colors">
                 Held: {heldQty} (Max)
               </button>
@@ -357,27 +392,18 @@ export default function TradePanel() {
           )}
         </div>
 
-        {/* Action buttons */}
-        {orderType === 'bracket' ? (
-          <button onClick={() => handleTrade('sell')} disabled={!canSell || !bracketValid}
-            className="w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gradient-to-r from-loss to-warning text-primary-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
-            <Shield className="w-3.5 h-3.5" />
-            SET SL + TP
-          </button>
-        ) : (
-          <div className="flex gap-2">
-            <button onClick={() => handleTrade('buy')} disabled={!canBuy}
-              className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gain text-primary-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
-              <TrendingUp className="w-3.5 h-3.5" />
-              {orderType === 'limit' ? 'LIMIT BUY' : 'LONG'}
-            </button>
-            <button onClick={() => handleTrade('sell')} disabled={!canSell}
-              className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-loss text-destructive-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
-              <TrendingDown className="w-3.5 h-3.5" />
-              {orderType === 'limit' ? 'LIMIT SELL' : 'SHORT'}
-            </button>
-          </div>
-        )}
+        {/* Single action button */}
+        <button onClick={handleTrade} disabled={isDisabled}
+          className={`w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all disabled:opacity-20 disabled:cursor-not-allowed ${
+            side === 'buy'
+              ? 'bg-gain text-primary-foreground hover:brightness-110'
+              : orderType === 'bracket'
+                ? 'bg-gradient-to-r from-loss to-warning text-primary-foreground hover:brightness-110'
+                : 'bg-loss text-destructive-foreground hover:brightness-110'
+          }`}>
+          {side === 'buy' ? <TrendingUp className="w-3.5 h-3.5" /> : orderType === 'bracket' ? <Shield className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
+          {buttonLabel}
+        </button>
       </div>
     </div>
   );
