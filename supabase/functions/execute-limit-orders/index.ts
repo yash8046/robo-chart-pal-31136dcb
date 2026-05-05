@@ -64,9 +64,13 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Allow force execution from cron jobs — bypasses market hour checks
+  const url = new URL(req.url);
+  const force = url.searchParams.get("force") === "true";
+
   const indianOpen = isIndianMarketOpen();
   const usOpen = isUSMarketOpen();
-  if (!indianOpen && !usOpen) {
+  if (!force && !indianOpen && !usOpen) {
     return new Response(JSON.stringify({ message: "All markets closed, skipping", results: [] }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
@@ -108,7 +112,7 @@ Deno.serve(async (req) => {
     for (const order of orders) {
       const fetchSymbol = order.yahoo_symbol || order.symbol;
       const isIndian = isIndianSymbol(fetchSymbol);
-      const marketOpen = isIndian ? isIndianMarketOpen() : isUSMarketOpen();
+      const marketOpen = force || (isIndian ? isIndianMarketOpen() : isUSMarketOpen());
 
       // ── Bracket SL/TP leg handling ──
       if (order.order_category === "stop_loss" || order.order_category === "target") {
