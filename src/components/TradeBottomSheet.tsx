@@ -332,7 +332,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 key={type}
                 type="button"
                 onClick={() => setOrderType(type)}
-                disabled={type === 'limit' && !isBuy} // limit sell not supported yet
+                disabled={false}
                 className={`rounded-lg py-2 text-[11px] font-bold capitalize transition-all disabled:opacity-30 ${
                   orderType === type
                     ? type === 'bracket' ? 'bg-accent/20 text-accent-foreground' : 'bg-primary/15 text-primary'
