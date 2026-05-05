@@ -246,17 +246,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
     ? (isBuy ? (tpValue - price) : (price - tpValue)) * qty : 0;
   const riskReward = slPnl !== 0 ? Math.abs(tpPnl / slPnl) : 0;
 
-  // Auto-suggest SL/TP when switching to bracket
-  useEffect(() => {
-    if (orderType === 'bracket' && price > 0) {
-      if (!stopLossPrice) {
-        setStopLossPrice(isBuy ? (price * 0.97).toFixed(2) : (price * 1.03).toFixed(2));
-      }
-      if (!targetPrice) {
-        setTargetPrice(isBuy ? (price * 1.05).toFixed(2) : (price * 0.95).toFixed(2));
-      }
-    }
-  }, [orderType, price]);
+  // Fields start blank in bracket mode — user fills manually or uses AI Suggest
 
   useEffect(() => {
     if (open) {
