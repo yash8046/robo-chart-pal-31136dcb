@@ -849,6 +849,45 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     set({ lastTradeOutcome: { ok: true, queued: false } });
     return true;
   },
+
+  placeBracketOrder: async (symbol, yahooSymbol, stockName, entryPrice, quantity, stopLossPrice, targetPrice) => {
+    const userId = await getUserId();
+    if (!userId) return false;
+
+    const { data, error } = await (supabase as any).rpc('place_bracket_order', {
+      _user_id: userId,
+      _symbol: symbol,
+      _yahoo_symbol: yahooSymbol || '',
+      _stock_name: stockName || symbol,
+      _entry_price: entryPrice,
+      _quantity: quantity,
+      _stop_loss_price: stopLossPrice,
+      _target_price: targetPrice,
+      _side: 'buy',
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
+
+    await get().loadFromDB();
+    window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
+    return true;
+  },
+
+  modifySlTp: async (orderId, newPrice) => {
+    const userId = await getUserId();
+    if (!userId) return false;
+
+    const { data, error } = await (supabase as any).rpc('modify_sl_tp', {
+      _user_id: userId,
+      _order_id: orderId,
+      _new_price: newPrice,
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
+
+    await get().loadFromDB();
+    return true;
+  },
 }), {
   name: 'trading-store',
   version: 2,
