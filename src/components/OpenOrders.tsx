@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Clock3, XCircle, Zap, Shield, Hourglass, AlertTriangle, CalendarClock } from 'lucide-react';
+import { Clock3, XCircle, Zap, Shield, Hourglass, AlertTriangle, CalendarClock, Target, Pencil, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import StockLogo from '@/components/StockLogo';
 import { useTradingStore } from '@/stores/tradingStore';
