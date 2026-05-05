@@ -681,6 +681,10 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     };
 
     const results = await Promise.allSettled(pending.map(async (order) => {
+      // Skip bracket parent orders (already filled at market) and child legs
+      // that belong to a bracket — they use a separate trigger path below.
+      const isBracketLeg = order.orderCategory === 'stop_loss' || order.orderCategory === 'target';
+
       const fetchSymbol = order.yahooSymbol || order.symbol;
       const marketOpen = isStockMarketOpen(order.yahooSymbol || fetchSymbol);
 
@@ -743,6 +747,39 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       const currentPriceInr = isUS ? fresh.price * latestUsdToInr : fresh.price;
       if (currentPriceInr <= 0) return false;
 
+      // ── Bracket SL/TP legs use different trigger logic ──
+      if (isBracketLeg) {
+        // Stop-loss (sell) triggers when price drops TO or BELOW the SL level
+        // Take-profit (sell) triggers when price rises TO or ABOVE the TP level
+        const bracketTriggered = order.orderCategory === 'stop_loss'
+          ? currentPriceInr <= order.limitPrice   // SL: price fell to SL
+          : currentPriceInr >= order.limitPrice;  // TP: price rose to TP
+
+        if (!bracketTriggered) return false;
+
+        const reason = order.orderCategory === 'stop_loss' ? 'stop_loss_triggered' : 'target_triggered';
+        logTradePrice({ market: 'stock', symbol: order.symbol, side: order.side, price: currentPriceInr, timestamp: fresh.timestamp, source: fresh.source });
+
+        const { data: result, error } = await (supabase as any).rpc('execute_bracket_leg', {
+          _user_id: userId,
+          _order_id: order.id,
+          _current_price: currentPriceInr,
+          _reason: reason,
+        });
+        if (error) throw error;
+        const filled = result?.result === 'success';
+        if (filled) {
+          const label = order.orderCategory === 'stop_loss' ? 'Stop Loss' : 'Target Profit';
+          try {
+            toast.info(`${label} triggered`, {
+              description: `${displayStockSymbol(order.symbol)} exited at ${formatINR(currentPriceInr)} · P&L: ${formatINR(result.pnl)}`,
+            });
+          } catch {}
+        }
+        return filled;
+      }
+
+      // ── Regular limit orders ──
       const limitTriggered = order.side === 'sell'
         ? currentPriceInr >= order.limitPrice
         : currentPriceInr <= order.limitPrice;
