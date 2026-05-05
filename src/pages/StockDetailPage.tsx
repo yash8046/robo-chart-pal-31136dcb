@@ -101,6 +101,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart }: 
   const chartApiRef = useRef<IChartApi | null>(null);
   const [activeIndicators, setActiveIndicators] = useState<Set<IndicatorKey>>(new Set());
   const [showIndicatorMenu, setShowIndicatorMenu] = useState(false);
+  const [chartMode, setChartMode] = useState<'candle' | 'line'>('candle');
   const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
   const { awardXP } = useGamificationContext();
 
