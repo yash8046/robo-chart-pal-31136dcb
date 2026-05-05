@@ -157,9 +157,9 @@ function SentimentPanel({ sentiment }: { sentiment: Partial<SentimentData> }) {
   );
 }
 
-function SupportResistancePanel({ result, currencySymbol }: { result: any; currencySymbol: string }) {
-  const support = result.stopLoss || result.riskMetrics?.suggestedStopLoss;
-  const resistance = result.targetPrice || result.riskMetrics?.suggestedTakeProfit;
+function SupportResistancePanel({ result, currencySymbol, conversionRate = 1 }: { result: any; currencySymbol: string; conversionRate?: number }) {
+  const support = (result.stopLoss || result.riskMetrics?.suggestedStopLoss || 0) * conversionRate;
+  const resistance = (result.targetPrice || result.riskMetrics?.suggestedTakeProfit || 0) * conversionRate;
 
   if (!support && !resistance) return null;
 
