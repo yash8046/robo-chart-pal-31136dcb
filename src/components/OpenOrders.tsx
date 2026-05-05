@@ -117,13 +117,15 @@ export default function OpenOrders() {
   // Re-render every second so the countdowns tick down live.
   // Hook must run unconditionally before any early-return for valid Rules-of-Hooks behavior.
   const [now, setNow] = useState(() => Date.now());
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editPrice, setEditPrice] = useState('');
   useEffect(() => {
-    if (openOrders.length === 0) return;
+    if (openOrders.length === 0 && bracketGroups.length === 0) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [openOrders.length]);
+  }, [openOrders.length, bracketGroups.length]);
 
-  if (openOrders.length === 0) return null;
+  if (openOrders.length === 0 && bracketGroups.length === 0) return null;
 
   const handleCancel = async (orderId: string) => {
     try {
