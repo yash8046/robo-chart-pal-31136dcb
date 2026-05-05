@@ -352,7 +352,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 <input
                   type="number" min="0" step="0.01" value={limitPrice}
                   onChange={e => setLimitPrice(e.target.value)}
-                  placeholder="Buy only at or below"
+                  placeholder={isBuy ? "Buy only at or below" : "Sell only at or above"}
                   className="w-full bg-muted/20 rounded-xl px-4 py-3 font-mono text-lg font-bold text-foreground border border-border/20 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
                 />
               </div>
