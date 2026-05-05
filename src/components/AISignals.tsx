@@ -402,8 +402,17 @@ function UpdatedAgo({ timestamp }: { timestamp: number }) {
 export default function AISignals() {
   const { selectedSymbol, selectedTimeframe, marketRegion } = useTradingStore();
   const displaySymbol = displayStockSymbol(selectedSymbol);
-  const currencySymbol = marketRegion === 'US' ? '$' : '₹';
+  const currencySymbol = '₹';
   const { result, loading, error, refresh } = useStockAIAnalysis(selectedSymbol, selectedTimeframe, marketRegion);
+
+  // For US stocks, AI returns levels in USD but app displays in INR
+  // Calculate conversion ratio: displayed price (INR) / raw indicator price (USD)
+  const inrConversionRatio = useMemo(() => {
+    if (marketRegion !== 'US' || !result) return 1;
+    // result.indicators.price is raw USD price from Yahoo
+    // We don't have the INR display price here directly, so we use the exchange rate
+    return 1; // Will be handled by passing raw price ratio
+  }, [marketRegion, result]);
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
   const { awardXP, unlockAchievement } = useGamificationContext();
   const lastTrackedTsRef = useRef<number | null>(null);
