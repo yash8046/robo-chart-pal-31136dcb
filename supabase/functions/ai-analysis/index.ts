@@ -75,8 +75,9 @@ Indicator Agreement Mapping (replaces "signal"):
 - < -0.25 → "strong_bearish_indicators"
 
 Key Levels Estimation (based on current volatility, NOT predictions):
+- All price values (support, resistance, priceRange) MUST be in the SAME currency as the provided indicator prices (${currencyLabel})
 - Observe support/resistance zones from recent price action
-- For EACH level, explain the technical basis (e.g., "Support at $X based on 50 EMA convergence with lower Bollinger Band and historical demand zone from [date]")
+- For EACH level, explain the technical basis (e.g., "Support at X based on 50 EMA convergence with lower Bollinger Band and historical demand zone from [date]")
 - Report as "levels to watch" NOT "targets"
 
 DETAILED ANALYSIS REQUIREMENTS:
