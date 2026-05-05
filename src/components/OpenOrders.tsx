@@ -94,8 +94,25 @@ const TONE_CLASSES: Record<BadgeSpec['tone'], string> = {
 };
 
 export default function OpenOrders() {
-  const { limitOrders, cancelLimitOrder } = useTradingStore();
-  const openOrders = limitOrders.filter((order) => order.status === 'pending' || order.status === 'open');
+  const { limitOrders, cancelLimitOrder, modifySlTp } = useTradingStore();
+  const openOrders = limitOrders.filter((order) =>
+    (order.status === 'pending' || order.status === 'open') &&
+    order.orderCategory !== 'stop_loss' && order.orderCategory !== 'target'
+  );
+
+  // Bracket groups: find active SL/TP pairs
+  const bracketGroups = (() => {
+    const groups = new Map<string, { sl?: typeof limitOrders[0]; tp?: typeof limitOrders[0]; parent?: typeof limitOrders[0] }>();
+    limitOrders.forEach((o) => {
+      if (!o.bracketGroupId) return;
+      if (!groups.has(o.bracketGroupId)) groups.set(o.bracketGroupId, {});
+      const g = groups.get(o.bracketGroupId)!;
+      if (o.orderCategory === 'stop_loss' && (o.status === 'open' || o.status === 'pending')) g.sl = o;
+      else if (o.orderCategory === 'target' && (o.status === 'open' || o.status === 'pending')) g.tp = o;
+      else if (o.orderCategory === 'bracket') g.parent = o;
+    });
+    return Array.from(groups.entries()).filter(([, g]) => g.sl || g.tp);
+  })();
 
   // Re-render every second so the countdowns tick down live.
   // Hook must run unconditionally before any early-return for valid Rules-of-Hooks behavior.
