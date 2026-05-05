@@ -64,9 +64,13 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Allow force execution from cron jobs — bypasses market hour checks
+  const url = new URL(req.url);
+  const force = url.searchParams.get("force") === "true";
+
   const indianOpen = isIndianMarketOpen();
   const usOpen = isUSMarketOpen();
-  if (!indianOpen && !usOpen) {
+  if (!force && !indianOpen && !usOpen) {
     return new Response(JSON.stringify({ message: "All markets closed, skipping", results: [] }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
