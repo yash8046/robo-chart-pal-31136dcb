@@ -110,7 +110,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const limitPriceValue = Number(limitPrice) || 0;
   const slValue = Number(stopLossPrice) || 0;
   const tpValue = Number(targetPrice) || 0;
-  const orderPrice = isBuy && orderType === 'limit' ? limitPriceValue : price;
+  const orderPrice = orderType === 'limit' ? limitPriceValue || price : price;
   const total = orderPrice * qty;
 
   // Bracket validation
