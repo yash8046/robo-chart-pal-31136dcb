@@ -169,7 +169,7 @@ interface TradingState {
   cancelLimitOrder: (orderId: string) => Promise<boolean>;
   checkLimitOrders: () => Promise<void>;
   closePosition: (positionId: string) => Promise<boolean>;
-  placeBracketOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, entryPrice: number, quantity: number, stopLossPrice: number, targetPrice: number) => Promise<boolean>;
+  placeBracketOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, entryPrice: number, quantity: number, stopLossPrice: number, targetPrice: number, side?: 'buy' | 'sell') => Promise<boolean>;
   modifySlTp: (orderId: string, newPrice: number) => Promise<boolean>;
   updatePrice: (symbol: string, price: number, prevClose: number) => void;
   loadWatchlistFromDB: () => Promise<void>;
@@ -892,7 +892,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     return true;
   },
 
-  placeBracketOrder: async (symbol, yahooSymbol, stockName, entryPrice, quantity, stopLossPrice, targetPrice) => {
+  placeBracketOrder: async (symbol, yahooSymbol, stockName, entryPrice, quantity, stopLossPrice, targetPrice, side = 'buy') => {
     const userId = await getUserId();
     if (!userId) return false;
 
@@ -905,7 +905,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       _quantity: quantity,
       _stop_loss_price: stopLossPrice,
       _target_price: targetPrice,
-      _side: 'buy',
+      _side: side,
     });
     if (error) throw error;
     if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));

@@ -64,7 +64,8 @@ export default function TradePanel() {
   const bracketValid = useMemo(() => {
     if (orderType !== 'bracket') return true;
     if (!price || price <= 0 || !slValue || !tpValue) return false;
-    return slValue < price && tpValue > price;
+    // Sell (short): SL above entry, TP below
+    return slValue > price && tpValue < price;
   }, [orderType, price, slValue, tpValue]);
 
   const bracketTotal = price * Number(quantity || 0);
@@ -73,14 +74,15 @@ export default function TradePanel() {
   // Auto-suggest SL/TP when switching to bracket
   useEffect(() => {
     if (orderType === 'bracket' && price > 0) {
-      if (!stopLossPrice) setStopLossPrice((price * 0.97).toFixed(2));
-      if (!targetPrice) setTargetPrice((price * 1.05).toFixed(2));
+      // Sell (short): SL above, TP below
+      if (!stopLossPrice) setStopLossPrice((price * 1.03).toFixed(2));
+      if (!targetPrice) setTargetPrice((price * 0.95).toFixed(2));
     }
   }, [orderType, price]);
 
-  // P&L preview for bracket
-  const slPnl = orderType === 'bracket' && slValue > 0 && price > 0 ? (slValue - price) * Number(quantity || 0) : 0;
-  const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? (tpValue - price) * Number(quantity || 0) : 0;
+  // P&L preview for bracket (sell/short: profit when price drops)
+  const slPnl = orderType === 'bracket' && slValue > 0 && price > 0 ? (price - slValue) * Number(quantity || 0) : 0;
+  const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? (price - tpValue) * Number(quantity || 0) : 0;
   const riskReward = slPnl !== 0 ? Math.abs(tpPnl / slPnl) : 0;
 
   // Available order types based on side
@@ -96,14 +98,14 @@ export default function TradePanel() {
         return;
       }
       if (!bracketValid) {
-        toast.error('SL must be below current price and TP must be above');
+        toast.error('SL must be above current price and TP must be below');
         return;
       }
       try {
         haptics.heavy();
         const placed = await placeBracketOrder(
           selectedSymbol, resolvedYahooSymbol, currentAsset?.name || selectedSymbol,
-          price, Number(quantity), slValue, tpValue
+          price, Number(quantity), slValue, tpValue, side
         );
         if (!placed) return;
         setQuantity('1');

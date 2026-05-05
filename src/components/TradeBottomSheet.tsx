@@ -150,15 +150,21 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       const aiResistance = aiData?.aiSignal?.targetPrice;
       const riskMetrics = ruleSignal.riskMetrics;
 
-      let sl = aiSupport || riskMetrics?.suggestedStopLoss || 0;
-      let tp = aiResistance || riskMetrics?.suggestedTakeProfit || 0;
+      // For buy: SL = support (below), TP = resistance (above)
+      // For sell (short): SL = resistance (above), TP = support (below)
+      let sl = side === 'buy'
+        ? (aiSupport || riskMetrics?.suggestedStopLoss || 0)
+        : (aiResistance || riskMetrics?.suggestedTakeProfit || 0);
+      let tp = side === 'buy'
+        ? (aiResistance || riskMetrics?.suggestedTakeProfit || 0)
+        : (aiSupport || riskMetrics?.suggestedStopLoss || 0);
 
-      if (marketRegion === 'US' && sl > 0 && price > 0) {
+      if (marketRegion === 'US' && (sl > 0 || tp > 0) && price > 0) {
         const rawUsdPrice = ruleSignal.indicators.price;
         if (rawUsdPrice > 0) {
           const conversionRate = price / rawUsdPrice;
-          sl = sl * conversionRate;
-          tp = tp * conversionRate;
+          if (sl > 0) sl = sl * conversionRate;
+          if (tp > 0) tp = tp * conversionRate;
         }
       }
 
@@ -212,9 +218,11 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const bracketValid = useMemo(() => {
     if (orderType !== 'bracket') return true;
     if (!price || price <= 0 || !slValue || !tpValue) return false;
-    // SL must always be below current price, TP above — regardless of buy/sell
-    return slValue < price && tpValue > price;
-  }, [orderType, price, slValue, tpValue]);
+    // Buy: SL below entry, TP above. Sell (short): SL above entry, TP below.
+    return isBuy
+      ? slValue < price && tpValue > price
+      : slValue > price && tpValue < price;
+  }, [orderType, price, slValue, tpValue, isBuy]);
 
   const bracketTotal = price * qty;
 
@@ -229,7 +237,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
   const errorMsg = qty > 0 ? (
     orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0
-      ? 'SL must be below entry, TP must be above'
+      ? (isBuy ? 'SL must be below entry, TP must be above' : 'SL must be above entry, TP must be below')
       : orderType === 'bracket' && bracketTotal > balance ? 'Insufficient balance'
       : orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price'
       : isBuy && total > balance ? 'Insufficient balance'
@@ -276,7 +284,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       if (orderType === 'bracket') {
         const placed = await placeBracketOrder(
           symbol, resolvedYahoo, stockName || symbol,
-          price, qty, slValue, tpValue
+          price, qty, slValue, tpValue, side
         );
         if (!placed) {
           toast.error('Bracket order failed. Check inputs.');
