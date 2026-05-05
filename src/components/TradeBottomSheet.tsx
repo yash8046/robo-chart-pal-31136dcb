@@ -11,6 +11,17 @@ import { haptics } from '@/lib/haptics';
 import { supabase } from '@/integrations/supabase/client';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateRuleBasedSignal, type OHLCV } from '@/lib/technicalIndicators';
+import { useRewardedAd } from '@/hooks/useRewardedAd';
+import CreditConfirmPopup from '@/components/CreditConfirmPopup';
+import LowCreditsPopup from '@/components/LowCreditsPopup';
+
+interface AiSlTpSuggestion {
+  sl: number;
+  tp: number;
+  reasoning: string;
+  signal: string;
+  confidence: number;
+}
 
 
 interface Props {
@@ -106,11 +117,13 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
   const [aiSuggesting, setAiSuggesting] = useState(false);
+  const [aiSuggestion, setAiSuggestion] = useState<AiSlTpSuggestion | null>(null);
+  const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm: handleCreditConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI SL/TP Suggest', 2);
 
   const position = positions.find(p => p.symbol === symbol);
   const heldQty = position?.quantity || 0;
 
-  const handleAiSuggest = useCallback(async () => {
+  const fetchAiSuggestion = useCallback(async () => {
     if (aiSuggesting || !price) return;
     setAiSuggesting(true);
     haptics.light();
@@ -133,17 +146,13 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       });
       if (fnError) throw fnError;
 
-      // AI returns levels in original currency; price prop is already in INR
-      // So if US stock, we need to convert AI levels to INR
       const aiSupport = aiData?.aiSignal?.stopLoss;
       const aiResistance = aiData?.aiSignal?.targetPrice;
       const riskMetrics = ruleSignal.riskMetrics;
 
-      // Use AI levels if available, otherwise use rule-based risk metrics
       let sl = aiSupport || riskMetrics?.suggestedStopLoss || 0;
       let tp = aiResistance || riskMetrics?.suggestedTakeProfit || 0;
 
-      // If US stock, AI levels are in USD but our price is in INR - convert
       if (marketRegion === 'US' && sl > 0 && price > 0) {
         const rawUsdPrice = ruleSignal.indicators.price;
         if (rawUsdPrice > 0) {
@@ -153,26 +162,44 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
         }
       }
 
-      if (sl > 0) setStopLossPrice(sl.toFixed(2));
-      if (tp > 0) setTargetPrice(tp.toFixed(2));
+      if (sl <= 0 && tp <= 0) throw new Error('No levels found');
 
+      // Fallback if only one level found
+      if (sl <= 0) sl = side === 'buy' ? price * 0.97 : price * 1.03;
+      if (tp <= 0) tp = side === 'buy' ? price * 1.05 : price * 0.95;
+
+      setAiSuggestion({
+        sl,
+        tp,
+        reasoning: aiData?.ensembleSignal?.reasoning || aiData?.aiSignal?.reasoning || 'Based on technical indicator analysis',
+        signal: aiData?.ensembleSignal?.detailedSignal || aiData?.aiSignal?.signal || 'mixed_indicators',
+        confidence: aiData?.ensembleSignal?.confidence || aiData?.aiSignal?.confidence || 0.5,
+      });
       haptics.success();
-      toast.success('AI suggested SL & TP levels');
     } catch (e: any) {
       console.error('AI SL/TP suggestion error:', e);
-      // Fallback: use simple percentage-based levels
-      if (side === 'buy') {
-        setStopLossPrice((price * 0.97).toFixed(2));
-        setTargetPrice((price * 1.05).toFixed(2));
-      } else {
-        setStopLossPrice((price * 1.03).toFixed(2));
-        setTargetPrice((price * 0.95).toFixed(2));
-      }
-      toast.info('Using default SL/TP levels');
+      toast.error('Could not get AI suggestion. Try again.');
     } finally {
       setAiSuggesting(false);
     }
   }, [symbol, price, marketRegion, aiSuggesting, side]);
+
+  const handleAiSuggest = useCallback(() => {
+    gateWithAd(fetchAiSuggestion);
+  }, [gateWithAd, fetchAiSuggestion]);
+
+  const applyAiSuggestion = useCallback(() => {
+    if (!aiSuggestion) return;
+    setStopLossPrice(aiSuggestion.sl.toFixed(2));
+    setTargetPrice(aiSuggestion.tp.toFixed(2));
+    setAiSuggestion(null);
+    haptics.light();
+    toast.success('AI levels applied');
+  }, [aiSuggestion]);
+
+  const dismissAiSuggestion = useCallback(() => {
+    setAiSuggestion(null);
+  }, []);
   const qty = Number(quantity) || 0;
   const isBuy = side === 'buy';
   const limitPriceValue = Number(limitPrice) || 0;
@@ -705,6 +732,107 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
               className="mt-4 w-full py-2.5 rounded-xl bg-primary/15 text-primary text-sm font-bold hover:bg-primary/25 transition-colors">
               Got it
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Credit confirm popup */}
+      <CreditConfirmPopup
+        open={showConfirmPopup}
+        onClose={dismissConfirm}
+        onConfirm={handleCreditConfirm}
+        credits={credits}
+        cost={creditCost}
+        featureName="AI SL/TP Suggest"
+      />
+
+      {/* Low credits popup */}
+      <LowCreditsPopup
+        open={showLowCreditsPopup}
+        onClose={dismissPopup}
+        onWatchAd={handleWatchAd}
+        credits={credits}
+        needed={creditCost}
+      />
+
+      {/* AI Suggestion Preview Popup */}
+      {aiSuggestion && (
+        <div
+          className="fixed inset-0 z-[10001] flex items-end sm:items-center justify-center p-4 bg-background/70 backdrop-blur-sm animate-in fade-in duration-150"
+          onClick={dismissAiSuggestion}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-primary/20 bg-card p-5 shadow-2xl animate-in slide-in-from-bottom-4 duration-300 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+            style={{ boxShadow: '0 8px 40px -12px hsl(var(--primary) / 0.25)' }}
+          >
+            {/* Header */}
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
+                <Brain className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-foreground">AI Suggested Levels</h3>
+                <p className="text-[10px] text-muted-foreground/60">
+                  {Math.round(aiSuggestion.confidence * 100)}% confidence · {aiSuggestion.signal.replace(/_/g, ' ')}
+                </p>
+              </div>
+            </div>
+
+            {/* SL / TP Preview */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="p-3 rounded-xl border border-loss/15 bg-loss/5 space-y-1">
+                <div className="flex items-center gap-1">
+                  <Shield className="w-3 h-3 text-loss" />
+                  <span className="text-[9px] text-loss/70 font-semibold uppercase">Stop Loss</span>
+                </div>
+                <div className="font-mono text-[15px] font-bold text-loss">
+                  ₹{aiSuggestion.sl.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+                <span className="text-[9px] text-muted-foreground/50">
+                  {Math.abs((1 - aiSuggestion.sl / price) * 100).toFixed(1)}% from entry
+                </span>
+              </div>
+              <div className="p-3 rounded-xl border border-gain/15 bg-gain/5 space-y-1">
+                <div className="flex items-center gap-1">
+                  <Target className="w-3 h-3 text-gain" />
+                  <span className="text-[9px] text-gain/70 font-semibold uppercase">Target Profit</span>
+                </div>
+                <div className="font-mono text-[15px] font-bold text-gain">
+                  ₹{aiSuggestion.tp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+                <span className="text-[9px] text-muted-foreground/50">
+                  {Math.abs((aiSuggestion.tp / price - 1) * 100).toFixed(1)}% from entry
+                </span>
+              </div>
+            </div>
+
+            {/* Reasoning */}
+            <p className="text-[11px] text-muted-foreground/70 leading-relaxed line-clamp-3">
+              {aiSuggestion.reasoning}
+            </p>
+
+            {/* Actions */}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={dismissAiSuggestion}
+                className="flex-1 py-3 rounded-xl border border-border/30 text-muted-foreground text-sm font-bold hover:bg-muted/10 transition-colors"
+              >
+                Dismiss
+              </button>
+              <button
+                type="button"
+                onClick={applyAiSuggestion}
+                className="flex-1 py-3 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 active:scale-[0.97] transition-all"
+              >
+                Apply Levels
+              </button>
+            </div>
+
+            <p className="text-[8px] text-center text-muted-foreground/40">
+              AI Insight · Not financial advice · Observational only
+            </p>
           </div>
         </div>
       )}
