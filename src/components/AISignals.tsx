@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 
 import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Target, AlertTriangle, Sparkles, Shield, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info, ChevronDown, ChevronUp, Zap } from 'lucide-react';
 import InfoButton from '@/components/InfoButton';
@@ -15,6 +15,7 @@ import ConfidenceGauge from '@/components/ConfidenceGauge';
 import { type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import { useTechnicalSummary } from '@/hooks/useTechnicalSummary';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { getUsdToInrRate } from '@/lib/exchangeRate';
 
 const COMPLIANCE_DISCLAIMER = "This analysis is generated for informational and educational purposes only. It does not constitute financial, investment, or trading advice. No price predictions or recommendations are being made. Users should conduct their own research or consult a registered financial advisor.";
 
@@ -156,9 +157,9 @@ function SentimentPanel({ sentiment }: { sentiment: Partial<SentimentData> }) {
   );
 }
 
-function SupportResistancePanel({ result, currencySymbol }: { result: any; currencySymbol: string }) {
-  const support = result.stopLoss || result.riskMetrics?.suggestedStopLoss;
-  const resistance = result.targetPrice || result.riskMetrics?.suggestedTakeProfit;
+function SupportResistancePanel({ result, currencySymbol, conversionRate = 1 }: { result: any; currencySymbol: string; conversionRate?: number }) {
+  const support = (result.stopLoss || result.riskMetrics?.suggestedStopLoss || 0) * conversionRate;
+  const resistance = (result.targetPrice || result.riskMetrics?.suggestedTakeProfit || 0) * conversionRate;
 
   if (!support && !resistance) return null;
 
@@ -216,7 +217,7 @@ function SupportResistancePanel({ result, currencySymbol }: { result: any; curre
         <div className="pt-2 border-t border-foreground/[0.06] flex justify-between items-center">
           <span className="text-[10px] text-muted-foreground/70">Volatility Range</span>
           <span className="font-mono text-[10px] text-foreground/80">
-            {currencySymbol}{result.priceRange.low.toFixed(2)} – {currencySymbol}{result.priceRange.high.toFixed(2)}
+            {currencySymbol}{(result.priceRange.low * conversionRate).toFixed(2)} – {currencySymbol}{(result.priceRange.high * conversionRate).toFixed(2)}
           </span>
         </div>
       )}
@@ -402,8 +403,18 @@ function UpdatedAgo({ timestamp }: { timestamp: number }) {
 export default function AISignals() {
   const { selectedSymbol, selectedTimeframe, marketRegion } = useTradingStore();
   const displaySymbol = displayStockSymbol(selectedSymbol);
-  const currencySymbol = marketRegion === 'US' ? '$' : '₹';
+  const currencySymbol = '₹';
   const { result, loading, error, refresh } = useStockAIAnalysis(selectedSymbol, selectedTimeframe, marketRegion);
+
+  // For US stocks, AI returns levels in USD but app displays in INR
+  const [usdToInr, setUsdToInr] = useState(1);
+  useEffect(() => {
+    if (marketRegion === 'US') {
+      getUsdToInrRate().then(rate => setUsdToInr(rate)).catch(() => setUsdToInr(84.5));
+    } else {
+      setUsdToInr(1);
+    }
+  }, [marketRegion]);
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
   const { awardXP, unlockAchievement } = useGamificationContext();
   const lastTrackedTsRef = useRef<number | null>(null);
@@ -514,7 +525,7 @@ export default function AISignals() {
           {result.sentiment && <SentimentPanel sentiment={result.sentiment} />}
 
           {/* Support / Resistance */}
-          <SupportResistancePanel result={result} currencySymbol={currencySymbol} />
+          <SupportResistancePanel result={result} currencySymbol={currencySymbol} conversionRate={usdToInr} />
 
           {/* Factors */}
           <FactorsList positive={result.positiveFactors} negative={result.negativeFactors} />
