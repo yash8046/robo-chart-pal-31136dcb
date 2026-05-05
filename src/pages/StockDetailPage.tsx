@@ -289,6 +289,27 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart }: 
           ))}
         </div>
         <div className="flex items-center gap-1">
+          {/* Chart type toggle */}
+          <div className="flex bg-muted/20 rounded-lg p-0.5">
+            <button
+              onClick={() => setChartMode('line')}
+              className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all ${
+                chartMode === 'line' ? 'bg-primary/15 text-primary' : 'text-muted-foreground/50 hover:text-foreground/70'
+              }`}
+              aria-label="Line chart"
+            >
+              <Activity className="w-3 h-3" />
+            </button>
+            <button
+              onClick={() => setChartMode('candle')}
+              className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all ${
+                chartMode === 'candle' ? 'bg-primary/15 text-primary' : 'text-muted-foreground/50 hover:text-foreground/70'
+              }`}
+              aria-label="Candlestick chart"
+            >
+              <CandlestickChart className="w-3 h-3" />
+            </button>
+          </div>
           <button
             onClick={() => setShowIndicatorMenu(!showIndicatorMenu)}
             className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${
