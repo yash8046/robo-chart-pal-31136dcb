@@ -175,7 +175,7 @@ export default function AuthPage() {
           </div>
         </div>
 
-        <p className="text-[11px] text-muted-foreground text-center mt-4">Paper trading platform · No real money involved · v3.0</p>
+        <p className="text-[11px] text-muted-foreground text-center mt-4">Paper trading platform · No real money involved · v4.1</p>
       </div>
     </div>
   );
