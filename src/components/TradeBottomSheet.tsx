@@ -212,10 +212,9 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const bracketValid = useMemo(() => {
     if (orderType !== 'bracket') return true;
     if (!price || price <= 0 || !slValue || !tpValue) return false;
-    if (isBuy) return slValue < price && tpValue > price;
-    // For sell/short: SL above entry, TP below entry
-    return slValue > price && tpValue < price;
-  }, [orderType, price, slValue, tpValue, isBuy]);
+    // SL must always be below current price, TP above — regardless of buy/sell
+    return slValue < price && tpValue > price;
+  }, [orderType, price, slValue, tpValue]);
 
   const bracketTotal = price * qty;
 
@@ -230,7 +229,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
   const errorMsg = qty > 0 ? (
     orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0
-      ? (isBuy ? 'SL must be below entry, TP must be above' : 'SL must be above entry, TP must be below')
+      ? 'SL must be below entry, TP must be above'
       : orderType === 'bracket' && bracketTotal > balance ? 'Insufficient balance'
       : orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price'
       : isBuy && total > balance ? 'Insufficient balance'
