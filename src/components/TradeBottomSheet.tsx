@@ -88,7 +88,7 @@ function ConfettiCanvas({ active }: { active: boolean }) {
 type OrderMode = 'market' | 'limit' | 'bracket';
 
 export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSymbol, price, stockName }: Props) {
-  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, placeBracketOrder, loadFromDB, trades, watchlist } = useTradingStore();
+  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, placeLimitSellOrder, placeBracketOrder, loadFromDB, trades, watchlist } = useTradingStore();
   const { trades: cryptoTrades } = useCryptoStore();
   const { awardXP, unlockAchievement } = useGamificationContext();
   const { data: sipTransactions = [] } = useSipTransactions();
@@ -110,7 +110,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const limitPriceValue = Number(limitPrice) || 0;
   const slValue = Number(stopLossPrice) || 0;
   const tpValue = Number(targetPrice) || 0;
-  const orderPrice = isBuy && orderType === 'limit' ? limitPriceValue : price;
+  const orderPrice = orderType === 'limit' ? limitPriceValue || price : price;
   const total = orderPrice * qty;
 
   // Bracket validation
@@ -137,7 +137,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
     orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0
       ? (isBuy ? 'SL must be below entry, TP must be above' : 'SL must be above entry, TP must be below')
       : orderType === 'bracket' && bracketTotal > balance ? 'Insufficient balance'
-      : isBuy && orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price'
+      : orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price'
       : isBuy && total > balance ? 'Insufficient balance'
       : !isBuy && orderType !== 'bracket' && heldQty === 0 ? 'No shares to sell'
       : !isBuy && orderType !== 'bracket' && qty > heldQty ? `Max ${heldQty} shares available`
@@ -208,18 +208,19 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
         return;
       }
 
-      // Limit buy
-      if (isBuy && orderType === 'limit') {
-        const placed = await placeLimitBuyOrder(symbol, resolvedYahoo, stockName || symbol, limitPriceValue, qty, { timeInForce, allowMarketFallback });
-        if (!placed) {
-          toast.error('Limit order was not placed. Please check balance or price.');
-          setProcessing(false);
-          return;
-        }
-        toast.success('Limit order placed. Funds locked until execution or cancellation.');
-        setTimeout(() => { onClose(); }, 500);
-        return;
-      }
+       // Limit order
+       if (orderType === 'limit') {
+         const placeFn = isBuy ? placeLimitBuyOrder : placeLimitSellOrder;
+         const placed = await placeFn(symbol, resolvedYahoo, stockName || symbol, limitPriceValue, qty, { timeInForce, allowMarketFallback });
+         if (!placed) {
+           toast.error('Limit order was not placed. Please check balance or price.');
+           setProcessing(false);
+           return;
+         }
+         toast.success('Limit order placed successfully.');
+         setTimeout(() => { onClose(); }, 500);
+         return;
+       }
       
       // Market order
       const executed = await executeTrade(symbol, side, price, qty, resolvedYahoo);
@@ -332,7 +333,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 key={type}
                 type="button"
                 onClick={() => setOrderType(type)}
-                disabled={type === 'limit' && !isBuy} // limit sell not supported yet
+                disabled={false}
                 className={`rounded-lg py-2 text-[11px] font-bold capitalize transition-all disabled:opacity-30 ${
                   orderType === type
                     ? type === 'bracket' ? 'bg-accent/20 text-accent-foreground' : 'bg-primary/15 text-primary'
@@ -345,14 +346,14 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
           </div>
 
           {/* Limit price (limit mode) */}
-          {isBuy && orderType === 'limit' && (
+          {orderType === 'limit' && (
             <div className="space-y-3">
               <div className="space-y-2">
                 <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Limit Price</label>
                 <input
                   type="number" min="0" step="0.01" value={limitPrice}
                   onChange={e => setLimitPrice(e.target.value)}
-                  placeholder="Buy only at or below"
+                  placeholder={isBuy ? "Buy only at or below" : "Sell only at or above"}
                   className="w-full bg-muted/20 rounded-xl px-4 py-3 font-mono text-lg font-bold text-foreground border border-border/20 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
                 />
               </div>
@@ -558,8 +559,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 {orderType === 'bracket'
                   ? <><Shield className="w-4 h-4" /> Place Bracket Order</>
                   : isBuy
-                    ? <><TrendingUp className="w-4 h-4" /> {orderType === 'limit' ? 'Place Limit Order' : 'Confirm Buy'}</>
-                    : <><TrendingDown className="w-4 h-4" /> Confirm Sell</>}
+                     ? <><TrendingUp className="w-4 h-4" /> {orderType === 'limit' ? 'Place Limit Order' : 'Confirm Buy'}</>
+                     : <><TrendingDown className="w-4 h-4" /> {orderType === 'limit' ? 'Place Limit Order' : 'Confirm Sell'}</>}
               </>
             )}
           </button>
