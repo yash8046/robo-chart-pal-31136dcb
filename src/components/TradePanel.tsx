@@ -77,11 +77,14 @@ export default function TradePanel() {
   const handleTrade = async (side: 'buy' | 'sell') => {
     if (Number(quantity) <= 0 || price <= 0) return;
 
-    // Bracket order
+    // Bracket order (sell/close only — sets SL & TP on existing position)
     if (orderType === 'bracket') {
-      if (!canBracket) {
-        if (!bracketValid) toast.error('SL must be below entry price and TP must be above');
-        else if (bracketTotal > balance) toast.error('Insufficient balance');
+      if (!canSell) {
+        toast.error(heldQty === 0 ? `No ${displayStockSymbol(selectedSymbol)} shares to set SL/TP on` : `Max quantity: ${heldQty}`);
+        return;
+      }
+      if (!bracketValid) {
+        toast.error('SL must be below current price and TP must be above');
         return;
       }
       try {
@@ -102,22 +105,27 @@ export default function TradePanel() {
       return;
     }
 
-    // Limit order
-    if (orderType === 'limit' && side === 'sell') {
-      toast.error('Limit orders currently support LONG only');
-      return;
-    }
+    // Limit order (buy and sell)
     if (orderType === 'limit') {
-      if (!canBuy) {
+      if (side === 'buy' && !canBuy) {
         toast.error(total > balance ? 'Insufficient available balance' : 'Enter a valid limit price');
         return;
       }
+      if (side === 'sell' && !canSell) {
+        toast.error(heldQty === 0 ? `No ${displayStockSymbol(selectedSymbol)} shares to sell` : `Max sell quantity: ${heldQty}`);
+        return;
+      }
+      if (limitPriceValue <= 0) {
+        toast.error('Enter a valid limit price');
+        return;
+      }
       try {
-        const placed = await placeLimitBuyOrder(selectedSymbol, resolvedYahooSymbol, currentAsset?.name || selectedSymbol, limitPriceValue, Number(quantity));
+        const placeFn = side === 'buy' ? placeLimitBuyOrder : placeLimitSellOrder;
+        const placed = await placeFn(selectedSymbol, resolvedYahooSymbol, currentAsset?.name || selectedSymbol, limitPriceValue, Number(quantity));
         if (!placed) return;
         setQuantity('1');
         setLimitPrice('');
-        toast.success('Limit order placed. Funds locked until execution or cancellation.');
+        toast.success(`Limit ${side} order placed.`);
       } catch (err: any) {
         toast.error(err?.message || 'Limit order failed');
       }
