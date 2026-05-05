@@ -137,7 +137,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
     orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0
       ? (isBuy ? 'SL must be below entry, TP must be above' : 'SL must be above entry, TP must be below')
       : orderType === 'bracket' && bracketTotal > balance ? 'Insufficient balance'
-      : isBuy && orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price'
+      : orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price'
       : isBuy && total > balance ? 'Insufficient balance'
       : !isBuy && orderType !== 'bracket' && heldQty === 0 ? 'No shares to sell'
       : !isBuy && orderType !== 'bracket' && qty > heldQty ? `Max ${heldQty} shares available`
