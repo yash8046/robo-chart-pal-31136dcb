@@ -253,7 +253,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart }: 
       chartApiRef.current = null;
       indicatorSeriesRef.current.clear();
     };
-  }, [candles, activeIndicators]);
+  }, [candles, activeIndicators, chartMode]);
 
   // RSI + MACD panels
   const closes = candles.map(c => c.close);
