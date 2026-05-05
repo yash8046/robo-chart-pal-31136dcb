@@ -15,7 +15,7 @@ import ConfidenceGauge from '@/components/ConfidenceGauge';
 import { type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import { useTechnicalSummary } from '@/hooks/useTechnicalSummary';
 import { displayStockSymbol } from '@/lib/displaySymbols';
-import { getUsdToInrRate } from '@/lib/exchangeRate';
+import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 
 const COMPLIANCE_DISCLAIMER = "This analysis is generated for informational and educational purposes only. It does not constitute financial, investment, or trading advice. No price predictions or recommendations are being made. Users should conduct their own research or consult a registered financial advisor.";
 
