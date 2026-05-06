@@ -72,13 +72,15 @@ function useIsCompactDesktop() {
 
 function CryptoSummary() {
   const { positions, trades, updatePositionPrice } = useCryptoStore();
-  const { balance, initialBalance, trades: stockTrades } = useTradingStore();
+  const { positions: stockPositions, balance, initialBalance, trades: stockTrades } = useTradingStore();
 
   const investedAmount = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0);
   const holdingsValue = positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
   const totalPnl = holdingsValue - investedAmount;
   const returnPercent = investedAmount > 0 ? (totalPnl / investedAmount) * 100 : 0;
-  const availableCash = calculateAvailableCash(initialBalance, balance, [...stockTrades, ...trades], investedAmount);
+  const stockInvested = stockPositions.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
+  const totalInvestedAll = investedAmount + stockInvested;
+  const availableCash = calculateAvailableCash(initialBalance, balance, [...stockTrades, ...trades], totalInvestedAll);
 
   useEffect(() => {
     if (positions.length === 0) return;
