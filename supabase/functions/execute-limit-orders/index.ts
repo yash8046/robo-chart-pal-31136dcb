@@ -86,10 +86,21 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   const url = new URL(req.url);
-  const force = url.searchParams.get("force") === "true";
+  let requestBody: Record<string, unknown> = {};
+  try {
+    const rawBody = await req.text();
+    requestBody = rawBody.trim() ? JSON.parse(rawBody) : {};
+  } catch {
+    requestBody = {};
+  }
+  const force = url.searchParams.get("force") === "true" || requestBody.force === true || requestBody.force === "true";
   const authHeader = req.headers.get("authorization") || "";
+  const apiKeyHeader = req.headers.get("apikey") || "";
+  const executionTokenHeader = req.headers.get("x-execution-token") || "";
+  const executionTokenBody = typeof requestBody.execution_token === "string" ? requestBody.execution_token : "";
+  const isTrustedBackendCall = authHeader === `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` || apiKeyHeader === SUPABASE_SERVICE_ROLE_KEY || executionTokenHeader === SUPABASE_SERVICE_ROLE_KEY || executionTokenBody === SUPABASE_SERVICE_ROLE_KEY;
 
-  if (force && authHeader !== `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`) {
+  if (force && !isTrustedBackendCall) {
     logTrace({ stage: "force_rejected", error: "missing_service_role_authorization" });
     return jsonResponse({ error: "force execution requires trusted authorization" }, 401);
   }
