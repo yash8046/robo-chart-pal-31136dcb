@@ -45,16 +45,16 @@ export default function PortfolioSummary() {
     return () => { active = false; window.clearInterval(interval); };
   }, [positions.map((position) => `${position.symbol}:${position.yahooSymbol || ''}`).join(','), updatePrice]);
 
-  const investedAmount = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0) + sipTotals.invested;
-  const totalValue =
-    positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0) +
-    sipTotals.currentValue;
+  const stockInvested = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0);
+  const stockCurrent = positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
+  const cryptoInvested = cryptoPositions.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
+  const cryptoCurrent = cryptoPositions.reduce((s, p) => s + p.currentPrice * p.quantity, 0);
+  const investedAmount = stockInvested + cryptoInvested + sipTotals.invested;
+  const totalValue = stockCurrent + cryptoCurrent + sipTotals.currentValue;
   const totalPnl = totalValue - investedAmount;
   const returnPercent = investedAmount > 0 ? (totalPnl / investedAmount) * 100 : 0;
-  const cryptoInvested = cryptoPositions.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
-  const totalInvested = investedAmount + cryptoInvested;
   const allTrades = [...trades, ...cryptoTrades];
-  const availableCash = calculateAvailableCash(initialBalance, balance, allTrades, totalInvested);
+  const availableCash = calculateAvailableCash(initialBalance, balance, allTrades, investedAmount);
 
   return (
     <div className="space-y-2">
