@@ -1,29 +1,18 @@
 import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/integrations/supabase/client';
-import { requestWebPushToken, onForegroundMessage } from './firebaseClient';
+import { deleteWebPushToken, requestWebPushToken, onForegroundMessage } from './firebaseClient';
 import { toast } from 'sonner';
 
 type Platform = 'android' | 'ios' | 'web';
 
 async function saveToken(userId: string, token: string, platform: Platform) {
   try {
-    // Purge any OTHER tokens this user has on the same platform. FCM rotates
-    // tokens on reinstall / clear-data / app-update, leaving stale rows that
-    // cause the user to receive the SAME push 2-3 times on a single device.
-    // Keeping one token per (user, platform) guarantees one push per device.
-    await supabase
-      .from('device_tokens')
-      .delete()
-      .eq('user_id', userId)
-      .eq('platform', platform)
-      .neq('token', token);
-
-    await supabase
-      .from('device_tokens')
-      .upsert(
-        { user_id: userId, token, platform, last_seen_at: new Date().toISOString() },
-        { onConflict: 'user_id,token' }
-      );
+    await (supabase as any).rpc('register_device_token', {
+      _user_id: userId,
+      _token: token,
+      _platform: platform,
+      _device_info: { app: 'algo-insight' },
+    });
 
     // Ensure user has a notification_preferences row so broadcast notifications
     // include them. Uses insert-ignore (onConflict) to avoid overwriting existing prefs.
@@ -48,6 +37,7 @@ async function saveToken(userId: string, token: string, platform: Platform) {
  */
 let initializedForUser: string | null = null;
 let initInFlight: Promise<void> | null = null;
+let foregroundUnsubscribe: (() => void) | null = null;
 
 export async function initPushNotifications(userId: string) {
   if (!userId) return;
@@ -69,6 +59,8 @@ async function _initPushNotifications(userId: string) {
     try {
       const { PushNotifications } = await import('@capacitor/push-notifications');
       const platform: Platform = Capacitor.getPlatform() === 'ios' ? 'ios' : 'android';
+
+      await PushNotifications.removeAllListeners();
 
       const perm = await PushNotifications.checkPermissions();
       if (perm.receive !== 'granted') {
@@ -124,7 +116,8 @@ async function _initPushNotifications(userId: string) {
     const token = await requestWebPushToken();
     if (token) await saveToken(userId, token, 'web');
 
-    onForegroundMessage((payload) => {
+    foregroundUnsubscribe?.();
+    foregroundUnsubscribe = await onForegroundMessage((payload) => {
       const title = payload?.notification?.title || payload?.data?.title || 'Algo Insight';
       const body = payload?.notification?.body || payload?.data?.body || '';
       toast.message(title, { description: body });
@@ -146,4 +139,31 @@ export async function getNotificationPermissionStatus(): Promise<'granted' | 'de
   }
   if (!('Notification' in window)) return 'unsupported';
   return Notification.permission as any;
+}
+
+export async function detachPushNotifications(userId?: string | null) {
+  initializedForUser = null;
+  initInFlight = null;
+  foregroundUnsubscribe?.();
+  foregroundUnsubscribe = null;
+
+  try {
+    if (Capacitor.isNativePlatform()) {
+      const { PushNotifications } = await import('@capacitor/push-notifications');
+      await PushNotifications.removeAllListeners();
+    } else {
+      const token = await requestWebPushToken();
+      if (token) await deleteWebPushToken();
+    }
+  } catch (e) {
+    console.warn('[fcm] detach listener cleanup failed', e);
+  }
+
+  try {
+    if (userId) {
+      await (supabase as any).rpc('detach_device_token', { _user_id: userId, _token: null });
+    }
+  } catch (e) {
+    console.warn('[fcm] detach token cleanup failed', e);
+  }
 }

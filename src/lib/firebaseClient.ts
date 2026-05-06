@@ -8,7 +8,7 @@ import {
   signInWithRedirect,
   browserLocalPersistence,
 } from 'firebase/auth';
-import { getMessaging, getToken, onMessage, isSupported, type Messaging } from 'firebase/messaging';
+import { getMessaging, getToken, onMessage, isSupported, deleteToken, type Messaging } from 'firebase/messaging';
 import { supabase } from '@/integrations/supabase/client';
 
 // Public Firebase web config — safe to expose
@@ -112,6 +112,17 @@ export async function requestWebPushToken(): Promise<string | null> {
   } catch (err) {
     console.warn('[fcm] web token failed', err);
     return null;
+  }
+}
+
+export async function deleteWebPushToken(): Promise<boolean> {
+  try {
+    const m = await getFirebaseMessaging();
+    if (!m) return false;
+    return await deleteToken(m);
+  } catch (err) {
+    console.warn('[fcm] web token delete failed', err);
+    return false;
   }
 }
 
