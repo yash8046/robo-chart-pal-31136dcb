@@ -1,13 +1,12 @@
-import { useTradingStore } from '@/stores/tradingStore'; // refresh
+import { useTradingStore } from '@/stores/tradingStore';
 import DesktopLayout from '@/components/DesktopLayout';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEffect, useState } from 'react';
-import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { supabase } from '@/integrations/supabase/client';
 import { useSipPlans, useSellSipUnits } from '@/hooks/useSipData';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { calculateAvailableCash } from '@/lib/portfolioMath';
+import { usePositionPriceRefresh, invalidatePositionPriceCache } from '@/hooks/usePositionPriceRefresh';
 import {
   TrendingUp, TrendingDown, DollarSign, BarChart3, Bitcoin,
   FlaskConical, RefreshCw, ArrowUpRight, ArrowDownRight, ChevronRight,
@@ -20,7 +19,7 @@ import CryptoLogo from '@/components/CryptoLogo';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 import { displayStockSymbol } from '@/lib/displaySymbols';
-import { fetchAllTickers } from '@/lib/binanceApi';
+
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -38,8 +37,8 @@ function formatCompact(val: number) {
 export default function Portfolio() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { positions, trades, watchlist, updatePrice, loadFromDB: loadStockDB, balance, initialBalance } = useTradingStore();
-  const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr, updatePositionPrice } = useCryptoStore();
+  const { positions, trades, watchlist, loadFromDB: loadStockDB, balance, initialBalance } = useTradingStore();
+  const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr } = useCryptoStore();
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [showAllTrades, setShowAllTrades] = useState(false);
@@ -49,88 +48,19 @@ export default function Portfolio() {
   const [cryptoTrade, setCryptoTrade] = useState<{ side: 'buy' | 'sell'; pair: string; priceUsd: number; baseAsset: string } | null>(null);
   const { data: sipPlans } = useSipPlans();
   const { holdings: sipHoldings, totals: sipTotals } = useSipHoldingsLive();
+  usePositionPriceRefresh();
 
   useEffect(() => {
     loadStockDB();
     loadCryptoDB();
   }, [user]);
 
-  useEffect(() => {
-    const positionsRef = positions;
-    const refresh = async () => {
-      for (const pos of positionsRef) {
-        try {
-          const fetchSymbol = pos.yahooSymbol || pos.symbol;
-          const data = await fetchYahooFinanceData(fetchSymbol, '1D', false, undefined, true, !!pos.yahooSymbol);
-          const livePrice = data.regularMarketPrice || (data.candles?.length ? data.candles[data.candles.length - 1].close : null);
-          if (livePrice && livePrice > 0) {
-            updatePrice(pos.symbol, livePrice, data.previousClose || pos.entryPrice);
-            const normalizedPosition = useTradingStore.getState().positions.find((p) => p.id === pos.id);
-            const normalizedPrice = normalizedPosition?.currentPrice ?? livePrice;
-            supabase.from('paper_positions').update({ current_price: normalizedPrice }).eq('id', pos.id).then(({ error }) => {
-              if (error) console.warn(`Failed to persist price for ${pos.symbol}`, error);
-            });
-          }
-        } catch (e) {
-          console.warn(`Failed to refresh ${pos.symbol}`, e);
-        }
-      }
-      setLastUpdated(new Date());
-    };
-    if (positionsRef.length > 0) {
-      refresh();
-      const interval = setInterval(refresh, 30000);
-      return () => clearInterval(interval);
-    }
-  }, [positions.length, positions.map(p => `${p.id}:${p.yahooSymbol || ''}`).join(',')]);
-
-  useEffect(() => {
-    const refreshCryptoPrices = async () => {
-      const symbols = Array.from(new Set(cryptoPositions.map((pos) => pos.pair)));
-      if (symbols.length === 0) return;
-
-      try {
-        const tickers = await fetchAllTickers(symbols);
-        await Promise.all(symbols.map(async (symbol) => {
-          const ticker = tickers.get(symbol);
-          const lastUsd = Number(ticker?.lastPrice);
-          if (!Number.isFinite(lastUsd) || lastUsd <= 0) return;
-
-          updatePositionPrice(symbol, lastUsd);
-          const currentPriceInr = lastUsd * usdToInr;
-          const matchingPositions = useCryptoStore.getState().positions.filter((pos) => pos.pair === symbol);
-          await Promise.all(matchingPositions.map((pos) =>
-            supabase.from('paper_positions').update({ current_price: currentPriceInr }).eq('id', pos.id)
-          ));
-        }));
-        setLastUpdated(new Date());
-      } catch (e) {
-        console.warn('Failed to refresh crypto portfolio prices', e);
-      }
-    };
-
-    if (cryptoPositions.length > 0) {
-      refreshCryptoPrices();
-      const interval = window.setInterval(refreshCryptoPrices, 30_000);
-      return () => window.clearInterval(interval);
-    }
-  }, [cryptoPositions.map((pos) => `${pos.id}:${pos.pair}`).join(','), usdToInr, updatePositionPrice]);
+  // Crypto prices now handled by usePositionPriceRefresh hook
 
   const handleRefresh = async () => {
     setRefreshing(true);
+    invalidatePositionPriceCache();
     await Promise.all([loadStockDB(), loadCryptoDB()]);
-    const symbols = Array.from(new Set(useCryptoStore.getState().positions.map((pos) => pos.pair)));
-    if (symbols.length > 0) {
-      try {
-        const tickers = await fetchAllTickers(symbols);
-        symbols.forEach((symbol) => {
-          const lastUsd = Number(tickers.get(symbol)?.lastPrice);
-          if (Number.isFinite(lastUsd) && lastUsd > 0) updatePositionPrice(symbol, lastUsd);
-        });
-      } catch (e) {
-        console.warn('Failed to refresh crypto prices manually', e);
-      }
-    }
     setLastUpdated(new Date());
     setRefreshing(false);
   };

@@ -1,5 +1,6 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
+import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
 import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -23,6 +24,7 @@ function formatCompact(val: number) {
 export default function Positions() {
   const { positions } = useTradingStore();
   const { holdings: sipHoldings = [] } = useSipHoldingsLive();
+  usePositionPriceRefresh();
   const [view, setView] = useState<'simulated' | 'sip'>('simulated');
   const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell'; symbol: string; price: number }>({ open: false, side: 'buy', symbol: '', price: 0 });
   const navigate = useNavigate();
