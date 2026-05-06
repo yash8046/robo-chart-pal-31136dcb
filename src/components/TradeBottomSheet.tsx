@@ -273,7 +273,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       if (orderType === 'bracket') {
         const placed = await placeBracketOrder(
           symbol, resolvedYahoo, stockName || symbol,
-          price, qty, slValue, tpValue, 'buy'
+          price, qty, slValue, tpValue
         );
         if (!placed) {
           toast.error('Bracket order failed. Check inputs.');
