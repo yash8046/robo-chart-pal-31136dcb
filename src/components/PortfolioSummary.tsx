@@ -23,6 +23,7 @@ function formatCompact(val: number) {
 
 export default function PortfolioSummary() {
   const { positions, updatePrice, balance, lockedBalance, initialBalance, trades } = useTradingStore();
+  const { positions: cryptoPositions, trades: cryptoTrades } = useCryptoStore();
   const isMobile = useIsMobile();
   const { totals: sipTotals } = useSipHoldingsLive();
 
