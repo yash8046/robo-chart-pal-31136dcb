@@ -5,8 +5,7 @@ import { TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, FlaskConical } 
 import { useIsMobile } from '@/hooks/use-mobile';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
-import { useEffect } from 'react';
-import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -22,28 +21,11 @@ function formatCompact(val: number) {
 }
 
 export default function PortfolioSummary() {
-  const { positions, updatePrice, balance, lockedBalance, initialBalance, trades } = useTradingStore();
+  const { positions, balance, lockedBalance, initialBalance, trades } = useTradingStore();
   const { positions: cryptoPositions, trades: cryptoTrades } = useCryptoStore();
   const isMobile = useIsMobile();
   const { totals: sipTotals } = useSipHoldingsLive();
-
-  useEffect(() => {
-    if (positions.length === 0) return;
-
-    let active = true;
-    const refreshPositionPrices = async () => {
-      await Promise.allSettled(positions.map(async (position) => {
-        const fetchSymbol = position.yahooSymbol || position.symbol;
-        const data = await fetchYahooFinanceData(fetchSymbol, '1D', false, undefined, true, !!position.yahooSymbol);
-        if (!active || !data.regularMarketPrice) return;
-        updatePrice(position.symbol, data.regularMarketPrice, data.previousClose || data.regularMarketPrice);
-      }));
-    };
-
-    refreshPositionPrices();
-    const interval = window.setInterval(refreshPositionPrices, 60_000);
-    return () => { active = false; window.clearInterval(interval); };
-  }, [positions.map((position) => `${position.symbol}:${position.yahooSymbol || ''}`).join(','), updatePrice]);
+  usePositionPriceRefresh();
 
   const stockInvested = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0);
   const stockCurrent = positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
