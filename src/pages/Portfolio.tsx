@@ -61,19 +61,8 @@ export default function Portfolio() {
 
   const handleRefresh = async () => {
     setRefreshing(true);
+    invalidatePositionPriceCache();
     await Promise.all([loadStockDB(), loadCryptoDB()]);
-    const symbols = Array.from(new Set(useCryptoStore.getState().positions.map((pos) => pos.pair)));
-    if (symbols.length > 0) {
-      try {
-        const tickers = await fetchAllTickers(symbols);
-        symbols.forEach((symbol) => {
-          const lastUsd = Number(tickers.get(symbol)?.lastPrice);
-          if (Number.isFinite(lastUsd) && lastUsd > 0) updatePositionPrice(symbol, lastUsd);
-        });
-      } catch (e) {
-        console.warn('Failed to refresh crypto prices manually', e);
-      }
-    }
     setLastUpdated(new Date());
     setRefreshing(false);
   };
