@@ -27,16 +27,20 @@ export default function PortfolioSummary() {
   const { totals: sipTotals } = useSipHoldingsLive();
   usePositionPriceRefresh();
 
+  // Stock holdings page shows only stock values (combined values are on Portfolio page)
   const stockInvested = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0);
   const stockCurrent = positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
-  const cryptoInvested = cryptoPositions.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
-  const cryptoCurrent = cryptoPositions.reduce((s, p) => s + p.currentPrice * p.quantity, 0);
-  const investedAmount = stockInvested + cryptoInvested + sipTotals.invested;
-  const totalValue = stockCurrent + cryptoCurrent + sipTotals.currentValue;
+  const stockSipInvested = sipTotals.invested;
+  const stockSipCurrent = sipTotals.currentValue;
+  const investedAmount = stockInvested + stockSipInvested;
+  const totalValue = stockCurrent + stockSipCurrent;
   const totalPnl = totalValue - investedAmount;
   const returnPercent = investedAmount > 0 ? (totalPnl / investedAmount) * 100 : 0;
+  // Cash calculation still needs total invested (stocks + crypto) for accuracy
+  const cryptoInvested = cryptoPositions.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
+  const totalInvestedAll = investedAmount + cryptoInvested;
   const allTrades = [...trades, ...cryptoTrades];
-  const availableCash = calculateAvailableCash(initialBalance, balance, allTrades, investedAmount);
+  const availableCash = calculateAvailableCash(initialBalance, balance, allTrades, totalInvestedAll);
 
   return (
     <div className="space-y-2">
