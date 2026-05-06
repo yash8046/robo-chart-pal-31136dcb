@@ -518,6 +518,134 @@ export type Database = {
         }
         Relationships: []
       }
+      order_execution_events: {
+        Row: {
+          created_at: string
+          current_price: number | null
+          error: string | null
+          id: string
+          limit_price: number | null
+          market_open: boolean | null
+          metadata: Json
+          order_category: string | null
+          order_id: string | null
+          rpc_name: string | null
+          rpc_result: Json | null
+          run_id: string | null
+          side: string | null
+          stage: string
+          symbol: string | null
+          trigger_result: string | null
+          user_id: string | null
+          yahoo_symbol: string | null
+        }
+        Insert: {
+          created_at?: string
+          current_price?: number | null
+          error?: string | null
+          id?: string
+          limit_price?: number | null
+          market_open?: boolean | null
+          metadata?: Json
+          order_category?: string | null
+          order_id?: string | null
+          rpc_name?: string | null
+          rpc_result?: Json | null
+          run_id?: string | null
+          side?: string | null
+          stage: string
+          symbol?: string | null
+          trigger_result?: string | null
+          user_id?: string | null
+          yahoo_symbol?: string | null
+        }
+        Update: {
+          created_at?: string
+          current_price?: number | null
+          error?: string | null
+          id?: string
+          limit_price?: number | null
+          market_open?: boolean | null
+          metadata?: Json
+          order_category?: string | null
+          order_id?: string | null
+          rpc_name?: string | null
+          rpc_result?: Json | null
+          run_id?: string | null
+          side?: string | null
+          stage?: string
+          symbol?: string | null
+          trigger_result?: string | null
+          user_id?: string | null
+          yahoo_symbol?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_execution_events_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "order_execution_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_execution_runs: {
+        Row: {
+          error: string | null
+          error_count: number
+          failed_count: number
+          filled_count: number
+          finished_at: string | null
+          force: boolean
+          id: string
+          indian_market_open: boolean
+          metadata: Json
+          pending_count: number
+          skipped_count: number
+          source: string
+          started_at: string
+          status: string
+          triggered_count: number
+          us_market_open: boolean
+        }
+        Insert: {
+          error?: string | null
+          error_count?: number
+          failed_count?: number
+          filled_count?: number
+          finished_at?: string | null
+          force?: boolean
+          id?: string
+          indian_market_open?: boolean
+          metadata?: Json
+          pending_count?: number
+          skipped_count?: number
+          source?: string
+          started_at?: string
+          status?: string
+          triggered_count?: number
+          us_market_open?: boolean
+        }
+        Update: {
+          error?: string | null
+          error_count?: number
+          failed_count?: number
+          filled_count?: number
+          finished_at?: string | null
+          force?: boolean
+          id?: string
+          indian_market_open?: boolean
+          metadata?: Json
+          pending_count?: number
+          skipped_count?: number
+          source?: string
+          started_at?: string
+          status?: string
+          triggered_count?: number
+          us_market_open?: boolean
+        }
+        Relationships: []
+      }
       paper_positions: {
         Row: {
           created_at: string
@@ -1344,42 +1472,24 @@ export type Database = {
         }
         Returns: Json
       }
-      execute_limit_buy_order:
-        | {
-            Args: {
-              _current_price: number
-              _order_id: string
-              _user_id: string
-            }
-            Returns: Json
-          }
-        | {
-            Args: {
-              _current_price: number
-              _order_id: string
-              _reason?: string
-              _user_id: string
-            }
-            Returns: Json
-          }
-      execute_limit_sell_order:
-        | {
-            Args: {
-              _current_price: number
-              _order_id: string
-              _user_id: string
-            }
-            Returns: Json
-          }
-        | {
-            Args: {
-              _current_price: number
-              _order_id: string
-              _reason?: string
-              _user_id: string
-            }
-            Returns: Json
-          }
+      execute_limit_buy_order: {
+        Args: {
+          _current_price: number
+          _order_id: string
+          _reason?: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      execute_limit_sell_order: {
+        Args: {
+          _current_price: number
+          _order_id: string
+          _reason?: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       execute_sip_allocation: {
         Args: {
           _amount: number
@@ -1400,6 +1510,7 @@ export type Database = {
         Args: { _order_id: string; _reason?: string; _user_id: string }
         Returns: Json
       }
+      get_order_system_diagnostics: { Args: never; Returns: Json }
       grant_credits: {
         Args: {
           _amount: number
