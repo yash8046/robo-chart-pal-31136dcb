@@ -8,14 +8,9 @@ import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { haptics } from '@/lib/haptics';
 import {
-  calculateBracketPnl,
-  calculateRiskReward,
+  calculateBracketOrder,
   getBracketErrorMessage,
-  getPositionSide,
-  getSLLabel,
-  getTPLabel,
   formatSignedINR,
-  validateBracketOrder,
 } from '@/lib/bracketOrder';
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
@@ -69,13 +64,9 @@ export default function TradePanel() {
   const resolvedYahooSymbol = currentAsset?.yahooSymbol || currentPosition?.yahooSymbol;
   const heldQty = currentPosition?.quantity || 0;
   const canSell = heldQty > 0 && Number(quantity) > 0 && Number(quantity) <= heldQty && price > 0;
-  const bracketSide = getPositionSide(side);
 
-  const bracketValidation = useMemo(
-    () => validateBracketOrder(bracketSide, price, slValue, tpValue),
-    [bracketSide, price, slValue, tpValue]
-  );
-  const bracketValid = orderType !== 'bracket' || (bracketValidation.validSL && bracketValidation.validTP);
+  const bracketCalc = useMemo(() => calculateBracketOrder(price, slValue, tpValue), [price, slValue, tpValue]);
+  const bracketValid = orderType !== 'bracket' || (bracketCalc.validSL && bracketCalc.validTP);
 
   const bracketTotal = price * Number(quantity || 0);
   const canBracket = orderType === 'bracket' && bracketValid && Number(quantity) > 0 && bracketTotal <= balance;
@@ -83,16 +74,15 @@ export default function TradePanel() {
   // Auto-suggest SL/TP when switching to bracket
   useEffect(() => {
     if (orderType === 'bracket' && price > 0) {
-      if (!stopLossPrice) setStopLossPrice((price * (side === 'buy' ? 0.97 : 1.03)).toFixed(2));
-      if (!targetPrice) setTargetPrice((price * (side === 'buy' ? 1.05 : 0.95)).toFixed(2));
+      if (!stopLossPrice) setStopLossPrice((price * 0.97).toFixed(2));
+      if (!targetPrice) setTargetPrice((price * 1.05).toFixed(2));
     }
-  }, [orderType, price, side]);
+  }, [orderType, price]);
 
-  const slPnl = orderType === 'bracket' && slValue > 0 && price > 0 ? calculateBracketPnl(bracketSide, price, slValue, Number(quantity || 0)) : 0;
-  const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? calculateBracketPnl(bracketSide, price, tpValue, Number(quantity || 0)) : 0;
-  const riskReward = calculateRiskReward(price, slValue, tpValue);
+  const slPnl = orderType === 'bracket' && slValue > 0 && price > 0 ? bracketCalc.slPnL * Number(quantity || 0) : 0;
+  const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? bracketCalc.tpPnL * Number(quantity || 0) : 0;
 
-  const availableOrderTypes: OrderMode[] = side === 'buy' ? ['market', 'limit', 'bracket'] : ['market', 'bracket'];
+  const availableOrderTypes: OrderMode[] = side === 'buy' ? ['market', 'limit', 'bracket'] : ['market'];
 
   const handleTrade = async () => {
     if (Number(quantity) <= 0 || price <= 0) return;
