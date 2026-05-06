@@ -14,6 +14,7 @@ import {
   getPositionSide,
   getSLLabel,
   getTPLabel,
+  formatSignedINR,
   validateBracketOrder,
 } from '@/lib/bracketOrder';
 
@@ -290,8 +291,8 @@ export default function TradePanel() {
           </div>
         )}
 
-        {/* SL/TP inputs (sell + bracket mode) */}
-        {orderType === 'bracket' && side === 'sell' && (
+        {/* SL/TP inputs (bracket mode) */}
+        {orderType === 'bracket' && (
           <>
             <div>
               <div className="flex items-center gap-1.5">
@@ -301,23 +302,23 @@ export default function TradePanel() {
               <input
                 type="number" min="0" step="0.01" value={stopLossPrice}
                 onChange={e => setStopLossPrice(e.target.value)}
-                placeholder="Exit if price falls to..."
+                placeholder={side === 'buy' ? 'Exit if price falls to...' : 'Exit if price rises to...'}
                 className="w-full bg-loss/5 rounded-xl px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground/30 border border-loss/10 focus:outline-none focus:ring-1 focus:ring-loss/30 mt-0.5 transition-all"
               />
               {slValue > 0 && price > 0 && (
                 <div className="flex items-center justify-between mt-0.5">
                   <span className="text-[9px] text-muted-foreground/40">
-                    {((1 - slValue / price) * 100).toFixed(1)}% below entry
+                    {getSLLabel(bracketSide, price, slValue)}
                   </span>
                   <span className={`text-[9px] font-mono font-bold ${slPnl < 0 ? 'text-loss' : 'text-gain'}`}>
-                    {formatPrice(slPnl)}
+                    {formatSignedINR(slPnl)}
                   </span>
                 </div>
               )}
-              {slValue > 0 && price > 0 && slValue >= price && (
+              {slValue > 0 && price > 0 && !bracketValidation.validSL && (
                 <div className="flex items-center gap-1 mt-0.5">
                   <AlertTriangle className="w-2.5 h-2.5 text-warning" />
-                  <span className="text-[9px] text-warning">SL must be below entry price</span>
+                  <span className="text-[9px] text-warning">{side === 'buy' ? 'SL must be below entry' : 'SL must be above entry'}</span>
                 </div>
               )}
             </div>
@@ -330,23 +331,23 @@ export default function TradePanel() {
               <input
                 type="number" min="0" step="0.01" value={targetPrice}
                 onChange={e => setTargetPrice(e.target.value)}
-                placeholder="Exit if price rises to..."
+                placeholder={side === 'buy' ? 'Exit if price rises to...' : 'Exit if price drops to...'}
                 className="w-full bg-gain/5 rounded-xl px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground/30 border border-gain/10 focus:outline-none focus:ring-1 focus:ring-gain/30 mt-0.5 transition-all"
               />
               {tpValue > 0 && price > 0 && (
                 <div className="flex items-center justify-between mt-0.5">
                   <span className="text-[9px] text-muted-foreground/40">
-                    {((tpValue / price - 1) * 100).toFixed(1)}% above entry
+                    {getTPLabel(bracketSide, price, tpValue)}
                   </span>
                   <span className={`text-[9px] font-mono font-bold ${tpPnl > 0 ? 'text-gain' : 'text-loss'}`}>
-                    +{formatPrice(tpPnl)}
+                    {formatSignedINR(tpPnl)}
                   </span>
                 </div>
               )}
-              {tpValue > 0 && price > 0 && tpValue <= price && (
+              {tpValue > 0 && price > 0 && !bracketValidation.validTP && (
                 <div className="flex items-center gap-1 mt-0.5">
                   <AlertTriangle className="w-2.5 h-2.5 text-warning" />
-                  <span className="text-[9px] text-warning">TP must be above entry price</span>
+                  <span className="text-[9px] text-warning">{side === 'buy' ? 'TP must be above entry' : 'TP must be below entry'}</span>
                 </div>
               )}
             </div>
