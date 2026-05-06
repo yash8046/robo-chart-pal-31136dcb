@@ -3,8 +3,6 @@ import DesktopLayout from '@/components/DesktopLayout';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEffect, useState } from 'react';
-import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { supabase } from '@/integrations/supabase/client';
 import { useSipPlans, useSellSipUnits } from '@/hooks/useSipData';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { calculateAvailableCash } from '@/lib/portfolioMath';
