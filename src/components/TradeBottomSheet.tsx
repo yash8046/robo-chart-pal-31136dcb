@@ -246,12 +246,23 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       : null
   ) : null;
 
-  // P&L preview for bracket
+  // P&L preview for bracket — side-explicit, never inferred from values
+  // LONG: profit = price_move_up, loss = price_move_down
+  // SHORT: profit = price_move_down, loss = price_move_up
   const slPnl = orderType === 'bracket' && slValue > 0 && price > 0
     ? (isBuy ? (slValue - price) : (price - slValue)) * qty : 0;
   const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0
     ? (isBuy ? (tpValue - price) : (price - tpValue)) * qty : 0;
-  const riskReward = slPnl !== 0 ? Math.abs(tpPnl / slPnl) : 0;
+  // Risk:reward uses absolute distances, independent of direction
+  const bracketRisk = Math.abs(price - slValue);
+  const bracketReward = Math.abs(tpValue - price);
+  const riskReward = bracketRisk > 0 ? bracketReward / bracketRisk : 0;
+
+  // Percentage distances — always positive, label set by side
+  const slPercent = price > 0 && slValue > 0
+    ? (isBuy ? (price - slValue) / price * 100 : (slValue - price) / price * 100) : 0;
+  const tpPercent = price > 0 && tpValue > 0
+    ? (isBuy ? (tpValue - price) / price * 100 : (price - tpValue) / price * 100) : 0;
 
   // Fields start blank in bracket mode — user fills manually or uses AI Suggest
 
