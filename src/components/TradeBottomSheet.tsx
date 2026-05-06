@@ -15,14 +15,9 @@ import { useRewardedAd } from '@/hooks/useRewardedAd';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
 import {
-  calculateBracketPnl,
-  calculateRiskReward,
+  calculateBracketOrder,
   getBracketErrorMessage,
-  getPositionSide,
-  getSLLabel,
-  getTPLabel,
   formatSignedINR,
-  validateBracketOrder,
 } from '@/lib/bracketOrder';
 
 interface AiSlTpSuggestion {
@@ -160,14 +155,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       const aiResistance = aiData?.aiSignal?.targetPrice;
       const riskMetrics = ruleSignal.riskMetrics;
 
-      // For buy: SL = support (below), TP = resistance (above)
-      // For sell (short): SL = resistance (above), TP = support (below)
-      let sl = side === 'buy'
-        ? (aiSupport || riskMetrics?.suggestedStopLoss || 0)
-        : (aiResistance || riskMetrics?.suggestedTakeProfit || 0);
-      let tp = side === 'buy'
-        ? (aiResistance || riskMetrics?.suggestedTakeProfit || 0)
-        : (aiSupport || riskMetrics?.suggestedStopLoss || 0);
+      let sl = aiSupport || riskMetrics?.suggestedStopLoss || 0;
+      let tp = aiResistance || riskMetrics?.suggestedTakeProfit || 0;
 
       if (marketRegion === 'US' && (sl > 0 || tp > 0) && price > 0) {
         const rawUsdPrice = ruleSignal.indicators.price;
@@ -181,8 +170,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       if (sl <= 0 && tp <= 0) throw new Error('No levels found');
 
       // Fallback if only one level found
-      if (sl <= 0) sl = side === 'buy' ? price * 0.97 : price * 1.03;
-      if (tp <= 0) tp = side === 'buy' ? price * 1.05 : price * 0.95;
+      if (sl <= 0) sl = price * 0.97;
+      if (tp <= 0) tp = price * 1.05;
 
       setAiSuggestion({
         sl,
@@ -198,7 +187,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
     } finally {
       setAiSuggesting(false);
     }
-  }, [symbol, price, marketRegion, aiSuggesting, side]);
+  }, [symbol, price, marketRegion, aiSuggesting]);
 
   const handleAiSuggest = useCallback(() => {
     gateWithAd(fetchAiSuggestion);
@@ -218,18 +207,14 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   }, []);
   const qty = Number(quantity) || 0;
   const isBuy = side === 'buy';
-  const bracketSide = getPositionSide(side);
   const limitPriceValue = Number(limitPrice) || 0;
   const slValue = Number(stopLossPrice) || 0;
   const tpValue = Number(targetPrice) || 0;
   const orderPrice = orderType === 'limit' ? limitPriceValue || price : price;
   const total = orderPrice * qty;
 
-  const bracketValidation = useMemo(
-    () => validateBracketOrder(bracketSide, price, slValue, tpValue),
-    [bracketSide, price, slValue, tpValue]
-  );
-  const bracketValid = orderType !== 'bracket' || (bracketValidation.validSL && bracketValidation.validTP);
+  const bracketCalc = useMemo(() => calculateBracketOrder(price, slValue, tpValue), [price, slValue, tpValue]);
+  const bracketValid = orderType !== 'bracket' || (bracketCalc.validSL && bracketCalc.validTP);
 
   const bracketTotal = price * qty;
 
@@ -244,7 +229,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
   const errorMsg = qty > 0 ? (
     orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0
-      ? getBracketErrorMessage(bracketSide, bracketValidation.validSL, bracketValidation.validTP)
+      ? getBracketErrorMessage(bracketCalc.validSL, bracketCalc.validTP)
       : orderType === 'bracket' && bracketTotal > balance ? 'Insufficient balance'
       : orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price'
       : isBuy && total > balance ? 'Insufficient balance'
@@ -253,11 +238,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       : null
   ) : null;
 
-  const slPnl = orderType === 'bracket' && slValue > 0 && price > 0
-    ? calculateBracketPnl(bracketSide, price, slValue, qty) : 0;
-  const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0
-    ? calculateBracketPnl(bracketSide, price, tpValue, qty) : 0;
-  const riskReward = calculateRiskReward(price, slValue, tpValue);
+  const slPnl = orderType === 'bracket' && slValue > 0 && price > 0 ? bracketCalc.slPnL * qty : 0;
+  const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? bracketCalc.tpPnL * qty : 0;
 
   // Fields start blank in bracket mode — user fills manually or uses AI Suggest
 
