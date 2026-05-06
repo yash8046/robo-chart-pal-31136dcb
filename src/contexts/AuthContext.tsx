@@ -86,6 +86,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Reset state on signout, or when switching to a different user
       if (event === 'SIGNED_OUT' || (newUserId && prevUserId && newUserId !== prevUserId)) {
+        const oldUserId = prevUserId;
+        supabase.removeAllChannels();
+        import('@/lib/pushNotifications').then(m => m.detachPushNotifications(oldUserId)).catch(() => {});
         resetUserScopedState();
       }
 
@@ -122,6 +125,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = async () => {
+    const currentUserId = user?.id;
+    await import('@/lib/pushNotifications').then(m => m.detachPushNotifications(currentUserId)).catch(() => {});
+    supabase.removeAllChannels();
     resetUserScopedState();
     await supabase.auth.signOut();
   };
