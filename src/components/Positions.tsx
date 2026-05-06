@@ -24,7 +24,7 @@ function formatCompact(val: number) {
 export default function Positions() {
   const { positions } = useTradingStore();
   const { holdings: sipHoldings = [] } = useSipHoldingsLive();
-  usePositionPriceRefresh();
+  usePositionPriceRefresh({ stocks: true, crypto: false });
   const [view, setView] = useState<'simulated' | 'sip'>('simulated');
   const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell'; symbol: string; price: number }>({ open: false, side: 'buy', symbol: '', price: 0 });
   const navigate = useNavigate();
