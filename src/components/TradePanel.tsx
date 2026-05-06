@@ -89,7 +89,7 @@ export default function TradePanel() {
 
     if (orderType === 'bracket') {
       if (!bracketValid) {
-        toast.error(getBracketErrorMessage(bracketSide, bracketValidation.validSL, bracketValidation.validTP) || 'Enter valid bracket levels');
+        toast.error(getBracketErrorMessage(bracketCalc.validSL, bracketCalc.validTP) || 'Enter valid bracket levels');
         return;
       }
       if (!canBracket) {
@@ -298,17 +298,17 @@ export default function TradePanel() {
               {slValue > 0 && price > 0 && (
                 <div className="flex items-center justify-between mt-0.5">
                   <span className="text-[9px] text-muted-foreground/40">
-                    {getSLLabel(bracketSide, price, slValue)}
+                    {bracketCalc.slLabel}
                   </span>
                   <span className={`text-[9px] font-mono font-bold ${slPnl < 0 ? 'text-loss' : 'text-gain'}`}>
                     {formatSignedINR(slPnl)}
                   </span>
                 </div>
               )}
-              {slValue > 0 && price > 0 && !bracketValidation.validSL && (
+              {slValue > 0 && price > 0 && !bracketCalc.validSL && (
                 <div className="flex items-center gap-1 mt-0.5">
                   <AlertTriangle className="w-2.5 h-2.5 text-warning" />
-                  <span className="text-[9px] text-warning">{side === 'buy' ? 'SL must be below entry' : 'SL must be above entry'}</span>
+                  <span className="text-[9px] text-warning">Stop loss must be below entry price</span>
                 </div>
               )}
             </div>
@@ -327,27 +327,27 @@ export default function TradePanel() {
               {tpValue > 0 && price > 0 && (
                 <div className="flex items-center justify-between mt-0.5">
                   <span className="text-[9px] text-muted-foreground/40">
-                    {getTPLabel(bracketSide, price, tpValue)}
+                    {bracketCalc.tpLabel}
                   </span>
                   <span className={`text-[9px] font-mono font-bold ${tpPnl > 0 ? 'text-gain' : 'text-loss'}`}>
                     {formatSignedINR(tpPnl)}
                   </span>
                 </div>
               )}
-              {tpValue > 0 && price > 0 && !bracketValidation.validTP && (
+              {tpValue > 0 && price > 0 && !bracketCalc.validTP && (
                 <div className="flex items-center gap-1 mt-0.5">
                   <AlertTriangle className="w-2.5 h-2.5 text-warning" />
-                  <span className="text-[9px] text-warning">{side === 'buy' ? 'TP must be above entry' : 'TP must be below entry'}</span>
+                  <span className="text-[9px] text-warning">Target profit must be above entry price</span>
                 </div>
               )}
             </div>
 
             {/* Risk:Reward ratio */}
-            {riskReward > 0 && (
+            {bracketCalc.risk > 0 && (
               <div className="flex items-center justify-between px-2 py-1.5 rounded-lg bg-card/30">
                 <span className="text-[9px] text-muted-foreground/50 uppercase tracking-wider">Risk : Reward</span>
-                <span className={`text-[10px] font-mono font-bold ${riskReward >= 2 ? 'text-gain' : riskReward >= 1 ? 'text-warning' : 'text-loss'}`}>
-                  1 : {riskReward.toFixed(1)}
+                <span className={`text-[10px] font-mono font-bold ${bracketCalc.reward / bracketCalc.risk >= 2 ? 'text-gain' : bracketCalc.reward / bracketCalc.risk >= 1 ? 'text-warning' : 'text-loss'}`}>
+                  {bracketCalc.riskReward}
                 </span>
               </div>
             )}
