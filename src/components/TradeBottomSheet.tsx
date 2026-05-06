@@ -21,6 +21,7 @@ import {
   getPositionSide,
   getSLLabel,
   getTPLabel,
+  formatSignedINR,
   validateBracketOrder,
 } from '@/lib/bracketOrder';
 
@@ -555,7 +556,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                       {getSLLabel(bracketSide, price, slValue)}
                     </span>
                     <span className="text-[9px] font-mono font-bold text-loss">
-                      {formatINR(slPnl)}
+                      {formatSignedINR(slPnl)}
                     </span>
                   </div>
                 )}
@@ -579,7 +580,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                       {getTPLabel(bracketSide, price, tpValue)}
                     </span>
                     <span className="text-[9px] font-mono font-bold text-gain">
-                      +{formatINR(tpPnl)}
+                      {formatSignedINR(tpPnl)}
                     </span>
                   </div>
                 )}
