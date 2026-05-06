@@ -61,7 +61,7 @@ export function usePositionPriceRefresh() {
 
     (async () => {
       try {
-        const symbols = [...new Set(cryptoPositions.map((p) => p.pair))];
+        const symbols = Array.from(new Set(cryptoPositions.map((p) => p.pair)));
         const tickers = await fetchAllTickers(symbols);
         if (!active) return;
 
