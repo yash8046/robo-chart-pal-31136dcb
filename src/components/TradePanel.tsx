@@ -7,6 +7,16 @@ import { toast } from 'sonner';
 import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { haptics } from '@/lib/haptics';
+import {
+  calculateBracketPnl,
+  calculateRiskReward,
+  getBracketErrorMessage,
+  getPositionSide,
+  getSLLabel,
+  getTPLabel,
+  formatSignedINR,
+  validateBracketOrder,
+} from '@/lib/bracketOrder';
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (yahooSymbol?: string) => {
@@ -59,14 +69,13 @@ export default function TradePanel() {
   const resolvedYahooSymbol = currentAsset?.yahooSymbol || currentPosition?.yahooSymbol;
   const heldQty = currentPosition?.quantity || 0;
   const canSell = heldQty > 0 && Number(quantity) > 0 && Number(quantity) <= heldQty && price > 0;
+  const bracketSide = getPositionSide(side);
 
-  // Bracket validation
-  const bracketValid = useMemo(() => {
-    if (orderType !== 'bracket') return true;
-    if (!price || price <= 0 || !slValue || !tpValue) return false;
-    // Sell (short): SL above entry, TP below
-    return slValue > price && tpValue < price;
-  }, [orderType, price, slValue, tpValue]);
+  const bracketValidation = useMemo(
+    () => validateBracketOrder(bracketSide, price, slValue, tpValue),
+    [bracketSide, price, slValue, tpValue]
+  );
+  const bracketValid = orderType !== 'bracket' || (bracketValidation.validSL && bracketValidation.validTP);
 
   const bracketTotal = price * Number(quantity || 0);
   const canBracket = orderType === 'bracket' && bracketValid && Number(quantity) > 0 && bracketTotal <= balance;
@@ -74,31 +83,27 @@ export default function TradePanel() {
   // Auto-suggest SL/TP when switching to bracket
   useEffect(() => {
     if (orderType === 'bracket' && price > 0) {
-      // Sell (short): SL above, TP below
-      if (!stopLossPrice) setStopLossPrice((price * 1.03).toFixed(2));
-      if (!targetPrice) setTargetPrice((price * 0.95).toFixed(2));
+      if (!stopLossPrice) setStopLossPrice((price * (side === 'buy' ? 0.97 : 1.03)).toFixed(2));
+      if (!targetPrice) setTargetPrice((price * (side === 'buy' ? 1.05 : 0.95)).toFixed(2));
     }
-  }, [orderType, price]);
+  }, [orderType, price, side]);
 
-  // P&L preview for bracket (sell/short: profit when price drops)
-  const slPnl = orderType === 'bracket' && slValue > 0 && price > 0 ? (price - slValue) * Number(quantity || 0) : 0;
-  const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? (price - tpValue) * Number(quantity || 0) : 0;
-  const riskReward = slPnl !== 0 ? Math.abs(tpPnl / slPnl) : 0;
+  const slPnl = orderType === 'bracket' && slValue > 0 && price > 0 ? calculateBracketPnl(bracketSide, price, slValue, Number(quantity || 0)) : 0;
+  const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? calculateBracketPnl(bracketSide, price, tpValue, Number(quantity || 0)) : 0;
+  const riskReward = calculateRiskReward(price, slValue, tpValue);
 
-  // Available order types based on side
-  const availableOrderTypes: OrderMode[] = side === 'buy' ? ['market', 'limit'] : ['market', 'bracket'];
+  const availableOrderTypes: OrderMode[] = side === 'buy' ? ['market', 'limit', 'bracket'] : ['market', 'bracket'];
 
   const handleTrade = async () => {
     if (Number(quantity) <= 0 || price <= 0) return;
 
-    // Bracket order (sell only — sets SL & TP on existing position)
-    if (orderType === 'bracket' && side === 'sell') {
-      if (!canSell) {
-        toast.error(heldQty === 0 ? `No ${displayStockSymbol(selectedSymbol)} shares to set SL/TP on` : `Max quantity: ${heldQty}`);
+    if (orderType === 'bracket') {
+      if (!bracketValid) {
+        toast.error(getBracketErrorMessage(bracketSide, bracketValidation.validSL, bracketValidation.validTP) || 'Enter valid bracket levels');
         return;
       }
-      if (!bracketValid) {
-        toast.error('SL must be above current price and TP must be below');
+      if (!canBracket) {
+        toast.error(bracketTotal > balance ? 'Insufficient balance' : 'Enter valid bracket levels');
         return;
       }
       try {
@@ -185,12 +190,14 @@ export default function TradePanel() {
     if (heldQty > 0) setQuantity(String(heldQty));
   };
 
-  const isDisabled = side === 'buy'
-    ? (orderType === 'limit' ? !canBuy || limitPriceValue <= 0 : !canBuy)
-    : (orderType === 'bracket' ? !canSell || !bracketValid : !canSell);
+  const isDisabled = orderType === 'bracket'
+    ? !canBracket
+    : side === 'buy'
+      ? (orderType === 'limit' ? !canBuy || limitPriceValue <= 0 : !canBuy)
+      : !canSell;
 
   const buttonLabel = side === 'buy'
-    ? (orderType === 'limit' ? 'LIMIT BUY' : 'LONG')
+    ? (orderType === 'bracket' ? 'PLACE BRACKET' : orderType === 'limit' ? 'LIMIT BUY' : 'LONG')
     : (orderType === 'bracket' ? 'SET SL + TP' : 'SHORT');
 
   return (
@@ -284,8 +291,8 @@ export default function TradePanel() {
           </div>
         )}
 
-        {/* SL/TP inputs (sell + bracket mode) */}
-        {orderType === 'bracket' && side === 'sell' && (
+        {/* SL/TP inputs (bracket mode) */}
+        {orderType === 'bracket' && (
           <>
             <div>
               <div className="flex items-center gap-1.5">
@@ -295,23 +302,23 @@ export default function TradePanel() {
               <input
                 type="number" min="0" step="0.01" value={stopLossPrice}
                 onChange={e => setStopLossPrice(e.target.value)}
-                placeholder="Exit if price falls to..."
+                placeholder={side === 'buy' ? 'Exit if price falls to...' : 'Exit if price rises to...'}
                 className="w-full bg-loss/5 rounded-xl px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground/30 border border-loss/10 focus:outline-none focus:ring-1 focus:ring-loss/30 mt-0.5 transition-all"
               />
               {slValue > 0 && price > 0 && (
                 <div className="flex items-center justify-between mt-0.5">
                   <span className="text-[9px] text-muted-foreground/40">
-                    {((1 - slValue / price) * 100).toFixed(1)}% below entry
+                    {getSLLabel(bracketSide, price, slValue)}
                   </span>
                   <span className={`text-[9px] font-mono font-bold ${slPnl < 0 ? 'text-loss' : 'text-gain'}`}>
-                    {formatPrice(slPnl)}
+                    {formatSignedINR(slPnl)}
                   </span>
                 </div>
               )}
-              {slValue > 0 && price > 0 && slValue >= price && (
+              {slValue > 0 && price > 0 && !bracketValidation.validSL && (
                 <div className="flex items-center gap-1 mt-0.5">
                   <AlertTriangle className="w-2.5 h-2.5 text-warning" />
-                  <span className="text-[9px] text-warning">SL must be below entry price</span>
+                  <span className="text-[9px] text-warning">{side === 'buy' ? 'SL must be below entry' : 'SL must be above entry'}</span>
                 </div>
               )}
             </div>
@@ -324,23 +331,23 @@ export default function TradePanel() {
               <input
                 type="number" min="0" step="0.01" value={targetPrice}
                 onChange={e => setTargetPrice(e.target.value)}
-                placeholder="Exit if price rises to..."
+                placeholder={side === 'buy' ? 'Exit if price rises to...' : 'Exit if price drops to...'}
                 className="w-full bg-gain/5 rounded-xl px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground/30 border border-gain/10 focus:outline-none focus:ring-1 focus:ring-gain/30 mt-0.5 transition-all"
               />
               {tpValue > 0 && price > 0 && (
                 <div className="flex items-center justify-between mt-0.5">
                   <span className="text-[9px] text-muted-foreground/40">
-                    {((tpValue / price - 1) * 100).toFixed(1)}% above entry
+                    {getTPLabel(bracketSide, price, tpValue)}
                   </span>
                   <span className={`text-[9px] font-mono font-bold ${tpPnl > 0 ? 'text-gain' : 'text-loss'}`}>
-                    +{formatPrice(tpPnl)}
+                    {formatSignedINR(tpPnl)}
                   </span>
                 </div>
               )}
-              {tpValue > 0 && price > 0 && tpValue <= price && (
+              {tpValue > 0 && price > 0 && !bracketValidation.validTP && (
                 <div className="flex items-center gap-1 mt-0.5">
                   <AlertTriangle className="w-2.5 h-2.5 text-warning" />
-                  <span className="text-[9px] text-warning">TP must be above entry price</span>
+                  <span className="text-[9px] text-warning">{side === 'buy' ? 'TP must be above entry' : 'TP must be below entry'}</span>
                 </div>
               )}
             </div>
