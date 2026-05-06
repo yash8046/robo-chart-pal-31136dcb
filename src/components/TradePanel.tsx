@@ -98,12 +98,12 @@ export default function TradePanel() {
     if (Number(quantity) <= 0 || price <= 0) return;
 
     if (orderType === 'bracket') {
-      if (!canBracket) {
-        toast.error(bracketTotal > balance ? 'Insufficient balance' : 'Enter valid bracket levels');
-        return;
-      }
       if (!bracketValid) {
         toast.error(getBracketErrorMessage(bracketSide, bracketValidation.validSL, bracketValidation.validTP) || 'Enter valid bracket levels');
+        return;
+      }
+      if (!canBracket) {
+        toast.error(bracketTotal > balance ? 'Insufficient balance' : 'Enter valid bracket levels');
         return;
       }
       try {
