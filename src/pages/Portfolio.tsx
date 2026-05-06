@@ -50,40 +50,12 @@ export default function Portfolio() {
   const [cryptoTrade, setCryptoTrade] = useState<{ side: 'buy' | 'sell'; pair: string; priceUsd: number; baseAsset: string } | null>(null);
   const { data: sipPlans } = useSipPlans();
   const { holdings: sipHoldings, totals: sipTotals } = useSipHoldingsLive();
+  usePositionPriceRefresh();
 
   useEffect(() => {
     loadStockDB();
     loadCryptoDB();
   }, [user]);
-
-  useEffect(() => {
-    const positionsRef = positions;
-    const refresh = async () => {
-      for (const pos of positionsRef) {
-        try {
-          const fetchSymbol = pos.yahooSymbol || pos.symbol;
-          const data = await fetchYahooFinanceData(fetchSymbol, '1D', false, undefined, true, !!pos.yahooSymbol);
-          const livePrice = data.regularMarketPrice || (data.candles?.length ? data.candles[data.candles.length - 1].close : null);
-          if (livePrice && livePrice > 0) {
-            updatePrice(pos.symbol, livePrice, data.previousClose || pos.entryPrice);
-            const normalizedPosition = useTradingStore.getState().positions.find((p) => p.id === pos.id);
-            const normalizedPrice = normalizedPosition?.currentPrice ?? livePrice;
-            supabase.from('paper_positions').update({ current_price: normalizedPrice }).eq('id', pos.id).then(({ error }) => {
-              if (error) console.warn(`Failed to persist price for ${pos.symbol}`, error);
-            });
-          }
-        } catch (e) {
-          console.warn(`Failed to refresh ${pos.symbol}`, e);
-        }
-      }
-      setLastUpdated(new Date());
-    };
-    if (positionsRef.length > 0) {
-      refresh();
-      const interval = setInterval(refresh, 30000);
-      return () => clearInterval(interval);
-    }
-  }, [positions.length, positions.map(p => `${p.id}:${p.yahooSymbol || ''}`).join(',')]);
 
   useEffect(() => {
     const refreshCryptoPrices = async () => {
