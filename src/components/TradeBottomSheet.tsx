@@ -547,7 +547,10 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 {slValue > 0 && price > 0 && (
                   <div className="flex items-center justify-between px-1">
                     <span className="text-[9px] text-muted-foreground/40">
-                      {Math.abs((1 - slValue / price) * 100).toFixed(1)}% {isBuy ? 'below' : 'above'} entry
+                      {(isBuy
+                        ? ((price - slValue) / price * 100).toFixed(1)
+                        : ((slValue - price) / price * 100).toFixed(1)
+                      )}% {isBuy ? 'below' : 'above'} entry
                     </span>
                     <span className="text-[9px] font-mono font-bold text-loss">
                       {formatINR(slPnl)}
