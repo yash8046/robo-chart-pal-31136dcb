@@ -188,7 +188,7 @@ export default function TradePanel() {
 
   const buttonLabel = side === 'buy'
     ? (orderType === 'bracket' ? 'PLACE BRACKET' : orderType === 'limit' ? 'LIMIT BUY' : 'LONG')
-    : 'SHORT';
+    : 'EXIT';
 
   return (
     <div className="flex flex-col rounded-2xl bg-card/40 overflow-hidden">
