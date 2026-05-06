@@ -257,7 +257,7 @@ Deno.serve(async (req) => {
       const timedOut = !!order.timeout_at && now >= new Date(order.timeout_at).getTime();
       const isIOC = order.time_in_force === "IOC";
       const useFallback = !limitTriggered && (timedOut || isIOC) && order.allow_market_fallback;
-      const shouldExecute = limitTriggered || useFallback;
+      const shouldExecute = force || limitTriggered || useFallback;
 
       if (!shouldExecute) {
         if (isIOC) {
@@ -276,7 +276,7 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      const reason = useFallback ? (timedOut ? "timeout_market_fill" : "market_fallback") : "limit_triggered";
+      const reason = force ? "force_fill" : useFallback ? (timedOut ? "timeout_market_fill" : "market_fallback") : "limit_triggered";
       const rpcName = order.side === "sell" ? "execute_limit_sell_order" : "execute_limit_buy_order";
 
       const { data: result, error } = await supabase.rpc(rpcName, {
@@ -291,12 +291,33 @@ Deno.serve(async (req) => {
 
       if (filled) {
         try {
+          const notifTitle = `Order Executed: ${order.stock_name || order.symbol}`;
+          const notifBody = `Your ${order.side === "sell" ? "SHORT" : "LONG"} order for ${order.quantity} units filled at ₹${currentPriceInr.toFixed(2)}`;
+
           await supabase.from("notifications").insert({
             user_id: order.user_id,
             category: "price_alerts",
-            title: `Order Executed: ${order.stock_name || order.symbol}`,
-            body: `Your ${order.side === "sell" ? "SHORT" : "LONG"} order for ${order.quantity} units filled at ₹${currentPriceInr.toFixed(2)}`,
+            title: notifTitle,
+            body: notifBody,
             data: { orderId: order.id, symbol: order.symbol, price: currentPriceInr },
+          });
+
+          // Send push notification
+          await supabase.functions.invoke("send-push", {
+            body: {
+              user_ids: [order.user_id],
+              title: notifTitle,
+              body: notifBody,
+              category: "price_alert",
+              ignore_daily_cap: true,
+              data: {
+                type: "limit_order_filled",
+                symbol: order.symbol,
+                price: String(currentPriceInr),
+                dedupe_key: `limit_fill:${order.id}`,
+                url: `/#/stocks/${encodeURIComponent(order.symbol)}`,
+              },
+            },
           });
         } catch (e) {
           results.push(`${order.symbol}: notification failed: ${e}`);
