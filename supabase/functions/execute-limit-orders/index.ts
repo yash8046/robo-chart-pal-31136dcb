@@ -86,7 +86,14 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   const url = new URL(req.url);
-  const force = url.searchParams.get("force") === "true";
+  let requestBody: Record<string, unknown> = {};
+  try {
+    const rawBody = await req.text();
+    requestBody = rawBody.trim() ? JSON.parse(rawBody) : {};
+  } catch {
+    requestBody = {};
+  }
+  const force = url.searchParams.get("force") === "true" || requestBody.force === true || requestBody.force === "true";
   const authHeader = req.headers.get("authorization") || "";
 
   if (force && authHeader !== `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`) {
