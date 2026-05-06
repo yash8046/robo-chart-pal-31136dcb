@@ -1,4 +1,6 @@
 import { useTradingStore } from '@/stores/tradingStore';
+import { useCryptoStore } from '@/stores/cryptoStore';
+import { calculateAvailableCash } from '@/lib/portfolioMath';
 import { TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, FlaskConical } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import AnimatedNumber from '@/components/AnimatedNumber';
