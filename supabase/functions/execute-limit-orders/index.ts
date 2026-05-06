@@ -276,7 +276,7 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      const reason = useFallback ? (timedOut ? "timeout_market_fill" : "market_fallback") : "limit_triggered";
+      const reason = force ? "force_fill" : useFallback ? (timedOut ? "timeout_market_fill" : "market_fallback") : "limit_triggered";
       const rpcName = order.side === "sell" ? "execute_limit_sell_order" : "execute_limit_buy_order";
 
       const { data: result, error } = await supabase.rpc(rpcName, {
