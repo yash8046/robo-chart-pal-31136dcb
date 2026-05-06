@@ -1,4 +1,6 @@
 import { useTradingStore } from '@/stores/tradingStore';
+import { useCryptoStore } from '@/stores/cryptoStore';
+import { calculateAvailableCash } from '@/lib/portfolioMath';
 import { TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, FlaskConical } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import AnimatedNumber from '@/components/AnimatedNumber';
@@ -21,6 +23,7 @@ function formatCompact(val: number) {
 
 export default function PortfolioSummary() {
   const { positions, updatePrice, balance, lockedBalance, initialBalance, trades } = useTradingStore();
+  const { positions: cryptoPositions, trades: cryptoTrades } = useCryptoStore();
   const isMobile = useIsMobile();
   const { totals: sipTotals } = useSipHoldingsLive();
 
@@ -48,7 +51,10 @@ export default function PortfolioSummary() {
     sipTotals.currentValue;
   const totalPnl = totalValue - investedAmount;
   const returnPercent = investedAmount > 0 ? (totalPnl / investedAmount) * 100 : 0;
-  const availableCash = balance;
+  const cryptoInvested = cryptoPositions.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
+  const totalInvested = investedAmount + cryptoInvested;
+  const allTrades = [...trades, ...cryptoTrades];
+  const availableCash = calculateAvailableCash(initialBalance, balance, allTrades, totalInvested);
 
   return (
     <div className="space-y-2">
