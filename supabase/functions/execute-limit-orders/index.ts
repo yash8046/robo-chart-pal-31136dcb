@@ -257,7 +257,7 @@ Deno.serve(async (req) => {
       const timedOut = !!order.timeout_at && now >= new Date(order.timeout_at).getTime();
       const isIOC = order.time_in_force === "IOC";
       const useFallback = !limitTriggered && (timedOut || isIOC) && order.allow_market_fallback;
-      const shouldExecute = limitTriggered || useFallback;
+      const shouldExecute = force || limitTriggered || useFallback;
 
       if (!shouldExecute) {
         if (isIOC) {
