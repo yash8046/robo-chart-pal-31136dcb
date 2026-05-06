@@ -419,8 +419,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
 
           {/* Order type selector - Buy: market+limit, Sell: market+SL+TP */}
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/10 p-1">
-            {(isBuy ? ['market', 'limit'] as const : ['market', 'bracket'] as const).map((type) => (
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/10 p-1">
+            {(['market', 'limit', 'bracket'] as const).map((type) => (
               <button
                 key={type}
                 type="button"
