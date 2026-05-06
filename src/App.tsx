@@ -70,6 +70,7 @@ const StockDetailPage = lazyWithRetry(() => import("./pages/StockDetailPage.tsx"
 const CryptoDetailPage = lazyWithRetry(() => import("./pages/CryptoDetailPage.tsx"));
 const CreditsPage = lazyWithRetry(() => import("./pages/CreditsPage.tsx"));
 const ProfilePage = lazyWithRetry(() => import("./pages/ProfilePage.tsx"));
+const AdminDiagnosticsPage = lazyWithRetry(() => import("./pages/AdminDiagnosticsPage.tsx"));
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
 const NativeAuthRelay = lazyWithRetry(() => import("./pages/NativeAuthRelay.tsx"));
@@ -219,6 +220,7 @@ const App = () => {
               <Route path="/crypto-recommendations" element={<ProtectedRoute><CryptoListPage /></ProtectedRoute>} />
               <Route path="/credits" element={<ProtectedRoute><CreditsPage /></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+              <Route path="/admin/diagnostics" element={<ProtectedRoute><AdminDiagnosticsPage /></ProtectedRoute>} />
               <Route path="/disclaimer" element={<ProtectedRoute><DisclaimerPage /></ProtectedRoute>} />
               <Route path="/privacy" element={<ProtectedRoute><PrivacyPolicy /></ProtectedRoute>} />
               <Route path="/terms" element={<ProtectedRoute><TermsOfService /></ProtectedRoute>} />
