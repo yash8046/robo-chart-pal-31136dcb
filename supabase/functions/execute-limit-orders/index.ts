@@ -97,7 +97,8 @@ Deno.serve(async (req) => {
   const authHeader = req.headers.get("authorization") || "";
   const apiKeyHeader = req.headers.get("apikey") || "";
   const executionTokenHeader = req.headers.get("x-execution-token") || "";
-  const isTrustedBackendCall = authHeader === `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` || apiKeyHeader === SUPABASE_SERVICE_ROLE_KEY || executionTokenHeader === SUPABASE_SERVICE_ROLE_KEY;
+  const executionTokenBody = typeof requestBody.execution_token === "string" ? requestBody.execution_token : "";
+  const isTrustedBackendCall = authHeader === `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` || apiKeyHeader === SUPABASE_SERVICE_ROLE_KEY || executionTokenHeader === SUPABASE_SERVICE_ROLE_KEY || executionTokenBody === SUPABASE_SERVICE_ROLE_KEY;
 
   if (force && !isTrustedBackendCall) {
     logTrace({ stage: "force_rejected", error: "missing_service_role_authorization" });
