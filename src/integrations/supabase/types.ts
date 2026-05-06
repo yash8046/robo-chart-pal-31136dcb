@@ -1458,6 +1458,10 @@ export type Database = {
         Returns: boolean
       }
       delete_expired_notifications: { Args: never; Returns: undefined }
+      detach_device_token: {
+        Args: { _token?: string; _user_id: string }
+        Returns: Json
+      }
       enqueue_email: {
         Args: { payload: Json; queue_name: string }
         Returns: number
@@ -1687,6 +1691,15 @@ export type Database = {
           msg_id: number
           read_ct: number
         }[]
+      }
+      register_device_token: {
+        Args: {
+          _device_info?: Json
+          _platform: string
+          _token: string
+          _user_id: string
+        }
+        Returns: Json
       }
       reroll_daily_mission: {
         Args: {
