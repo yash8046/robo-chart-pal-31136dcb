@@ -96,14 +96,13 @@ export default function TradePanel() {
   const handleTrade = async () => {
     if (Number(quantity) <= 0 || price <= 0) return;
 
-    // Bracket order (sell only — sets SL & TP on existing position)
-    if (orderType === 'bracket' && side === 'sell') {
-      if (!canSell) {
-        toast.error(heldQty === 0 ? `No ${displayStockSymbol(selectedSymbol)} shares to set SL/TP on` : `Max quantity: ${heldQty}`);
+    if (orderType === 'bracket') {
+      if (!canBracket) {
+        toast.error(bracketTotal > balance ? 'Insufficient balance' : 'Enter valid bracket levels');
         return;
       }
       if (!bracketValid) {
-        toast.error('SL must be above current price and TP must be below');
+        toast.error(getBracketErrorMessage(bracketSide, bracketValidation.validSL, bracketValidation.validTP) || 'Enter valid bracket levels');
         return;
       }
       try {
@@ -190,12 +189,14 @@ export default function TradePanel() {
     if (heldQty > 0) setQuantity(String(heldQty));
   };
 
-  const isDisabled = side === 'buy'
-    ? (orderType === 'limit' ? !canBuy || limitPriceValue <= 0 : !canBuy)
-    : (orderType === 'bracket' ? !canSell || !bracketValid : !canSell);
+  const isDisabled = orderType === 'bracket'
+    ? !canBracket
+    : side === 'buy'
+      ? (orderType === 'limit' ? !canBuy || limitPriceValue <= 0 : !canBuy)
+      : !canSell;
 
   const buttonLabel = side === 'buy'
-    ? (orderType === 'limit' ? 'LIMIT BUY' : 'LONG')
+    ? (orderType === 'bracket' ? 'PLACE BRACKET' : orderType === 'limit' ? 'LIMIT BUY' : 'LONG')
     : (orderType === 'bracket' ? 'SET SL + TP' : 'SHORT');
 
   return (
