@@ -61,3 +61,8 @@ export function calculateRiskReward(entry: number, sl: number, tp: number): numb
   const reward = Math.abs(tp - entry);
   return risk > 0 ? reward / risk : 0;
 }
+
+export function formatSignedINR(value: number): string {
+  const sign = value > 0 ? '+' : value < 0 ? '-' : '';
+  return `${sign}₹${Math.abs(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
