@@ -356,8 +356,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         .eq('user_id', userId)
         .order('created_at', { ascending: false });
       if (orderData) {
-        set({
-          limitOrders: (orderData as any[]).map((o: any): LimitOrder => ({
+        const mappedOrders = (orderData as any[]).map((o: any): LimitOrder => ({
             id: o.id,
             symbol: o.symbol,
             yahooSymbol: o.yahoo_symbol || undefined,
@@ -382,8 +381,26 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             targetPrice: o.target_price == null ? undefined : Number(o.target_price),
             parentOrderId: o.parent_order_id || undefined,
             bracketGroupId: o.bracket_group_id || undefined,
-          })),
-        });
+        }));
+
+        // Recalculate locked balance from actual pending orders to fix stale values
+        const actualLocked = mappedOrders
+          .filter(o => o.status === 'pending')
+          .reduce((sum, o) => sum + o.lockedAmount, 0);
+        const currentLocked = get().lockedBalance;
+        set({ limitOrders: mappedOrders });
+
+        if (Math.abs(actualLocked - currentLocked) > 0.01) {
+          console.warn(`[tradingStore] Locked balance mismatch: DB=${currentLocked}, actual pending=${actualLocked}. Correcting.`);
+          set({ lockedBalance: actualLocked });
+          // Also update DB
+          supabase
+            .from('portfolio_balance')
+            .update({ locked_balance: actualLocked } as any)
+            .eq('user_id', userId)
+            .eq('market', 'stock')
+            .then(() => {});
+        }
       }
     } catch (e) {
       console.error('Failed to load from DB:', e);
