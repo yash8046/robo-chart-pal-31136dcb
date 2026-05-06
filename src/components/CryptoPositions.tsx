@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
+import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
 
 function formatCompact(val: number) {
   const abs = Math.abs(val);
@@ -19,6 +20,7 @@ function formatCompact(val: number) {
 export default function CryptoPositions() {
   const { positions, usdToInr } = useCryptoStore();
   const { holdings: sipHoldings = [] } = useSipHoldingsLive();
+  usePositionPriceRefresh({ stocks: false, crypto: true });
   const [view, setView] = useState<'simulated' | 'sip'>('simulated');
   const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell'; pair: string; priceUsd: number; cryptoName: string; baseAsset: string }>({ open: false, side: 'buy', pair: '', priceUsd: 0, cryptoName: '', baseAsset: '' });
   const navigate = useNavigate();
