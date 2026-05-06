@@ -291,12 +291,33 @@ Deno.serve(async (req) => {
 
       if (filled) {
         try {
+          const notifTitle = `Order Executed: ${order.stock_name || order.symbol}`;
+          const notifBody = `Your ${order.side === "sell" ? "SHORT" : "LONG"} order for ${order.quantity} units filled at ₹${currentPriceInr.toFixed(2)}`;
+
           await supabase.from("notifications").insert({
             user_id: order.user_id,
             category: "price_alerts",
-            title: `Order Executed: ${order.stock_name || order.symbol}`,
-            body: `Your ${order.side === "sell" ? "SHORT" : "LONG"} order for ${order.quantity} units filled at ₹${currentPriceInr.toFixed(2)}`,
+            title: notifTitle,
+            body: notifBody,
             data: { orderId: order.id, symbol: order.symbol, price: currentPriceInr },
+          });
+
+          // Send push notification
+          await supabase.functions.invoke("send-push", {
+            body: {
+              user_ids: [order.user_id],
+              title: notifTitle,
+              body: notifBody,
+              category: "price_alert",
+              ignore_daily_cap: true,
+              data: {
+                type: "limit_order_filled",
+                symbol: order.symbol,
+                price: String(currentPriceInr),
+                dedupe_key: `limit_fill:${order.id}`,
+                url: `/#/stocks/${encodeURIComponent(order.symbol)}`,
+              },
+            },
           });
         } catch (e) {
           results.push(`${order.symbol}: notification failed: ${e}`);
