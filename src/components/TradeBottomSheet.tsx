@@ -240,6 +240,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
   const slPnl = orderType === 'bracket' && slValue > 0 && price > 0 ? bracketCalc.slPnL * qty : 0;
   const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? bracketCalc.tpPnL * qty : 0;
+  const availableOrderTypes: OrderMode[] = isBuy ? ['market', 'limit', 'bracket'] : ['market'];
 
   // Fields start blank in bracket mode — user fills manually or uses AI Suggest
 
@@ -272,7 +273,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       if (orderType === 'bracket') {
         const placed = await placeBracketOrder(
           symbol, resolvedYahoo, stockName || symbol,
-          price, qty, slValue, tpValue, side
+          price, qty, slValue, tpValue, 'buy'
         );
         if (!placed) {
           toast.error('Bracket order failed. Check inputs.');
@@ -408,7 +409,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
           {/* Order type selector - Buy: market+limit, Sell: market+SL+TP */}
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/10 p-1">
-            {(['market', 'limit', 'bracket'] as const).map((type) => (
+            {availableOrderTypes.map((type) => (
               <button
                 key={type}
                 type="button"
@@ -529,7 +530,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 <input
                   type="number" min="0" step="0.01" value={stopLossPrice}
                   onChange={e => setStopLossPrice(e.target.value)}
-                  placeholder={isBuy ? "Exit if price falls to..." : "Exit if price rises to..."}
+                  placeholder="Exit if price falls to..."
                   className="w-full bg-loss/5 rounded-xl px-4 py-3 font-mono text-base font-bold text-foreground border border-loss/15 focus:outline-none focus:ring-2 focus:ring-loss/20 transition-all"
                 />
                 {slValue > 0 && price > 0 && (
@@ -553,7 +554,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 <input
                   type="number" min="0" step="0.01" value={targetPrice}
                   onChange={e => setTargetPrice(e.target.value)}
-                  placeholder={isBuy ? "Exit if price rises to..." : "Exit if price drops to..."}
+                  placeholder="Exit if price rises to..."
                   className="w-full bg-gain/5 rounded-xl px-4 py-3 font-mono text-base font-bold text-foreground border border-gain/15 focus:outline-none focus:ring-2 focus:ring-gain/20 transition-all"
                 />
                 {tpValue > 0 && price > 0 && (
