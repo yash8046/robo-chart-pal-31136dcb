@@ -57,37 +57,7 @@ export default function Portfolio() {
     loadCryptoDB();
   }, [user]);
 
-  useEffect(() => {
-    const refreshCryptoPrices = async () => {
-      const symbols = Array.from(new Set(cryptoPositions.map((pos) => pos.pair)));
-      if (symbols.length === 0) return;
-
-      try {
-        const tickers = await fetchAllTickers(symbols);
-        await Promise.all(symbols.map(async (symbol) => {
-          const ticker = tickers.get(symbol);
-          const lastUsd = Number(ticker?.lastPrice);
-          if (!Number.isFinite(lastUsd) || lastUsd <= 0) return;
-
-          updatePositionPrice(symbol, lastUsd);
-          const currentPriceInr = lastUsd * usdToInr;
-          const matchingPositions = useCryptoStore.getState().positions.filter((pos) => pos.pair === symbol);
-          await Promise.all(matchingPositions.map((pos) =>
-            supabase.from('paper_positions').update({ current_price: currentPriceInr }).eq('id', pos.id)
-          ));
-        }));
-        setLastUpdated(new Date());
-      } catch (e) {
-        console.warn('Failed to refresh crypto portfolio prices', e);
-      }
-    };
-
-    if (cryptoPositions.length > 0) {
-      refreshCryptoPrices();
-      const interval = window.setInterval(refreshCryptoPrices, 30_000);
-      return () => window.clearInterval(interval);
-    }
-  }, [cryptoPositions.map((pos) => `${pos.id}:${pos.pair}`).join(','), usdToInr, updatePositionPrice]);
+  // Crypto prices now handled by usePositionPriceRefresh hook
 
   const handleRefresh = async () => {
     setRefreshing(true);
