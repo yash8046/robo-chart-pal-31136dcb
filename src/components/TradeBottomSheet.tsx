@@ -419,8 +419,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
 
           {/* Order type selector - Buy: market+limit, Sell: market+SL+TP */}
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/10 p-1">
-            {(isBuy ? ['market', 'limit'] as const : ['market', 'bracket'] as const).map((type) => (
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/10 p-1">
+            {(['market', 'limit', 'bracket'] as const).map((type) => (
               <button
                 key={type}
                 type="button"
@@ -547,7 +547,10 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 {slValue > 0 && price > 0 && (
                   <div className="flex items-center justify-between px-1">
                     <span className="text-[9px] text-muted-foreground/40">
-                      {Math.abs((1 - slValue / price) * 100).toFixed(1)}% {isBuy ? 'below' : 'above'} entry
+                      {(isBuy
+                        ? ((price - slValue) / price * 100).toFixed(1)
+                        : ((slValue - price) / price * 100).toFixed(1)
+                      )}% {isBuy ? 'below' : 'above'} entry
                     </span>
                     <span className="text-[9px] font-mono font-bold text-loss">
                       {formatINR(slPnl)}
@@ -571,7 +574,10 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 {tpValue > 0 && price > 0 && (
                   <div className="flex items-center justify-between px-1">
                     <span className="text-[9px] text-muted-foreground/40">
-                      {Math.abs((tpValue / price - 1) * 100).toFixed(1)}% {isBuy ? 'above' : 'below'} entry
+                      {(isBuy
+                        ? ((tpValue - price) / price * 100).toFixed(1)
+                        : ((price - tpValue) / price * 100).toFixed(1)
+                      )}% {isBuy ? 'above' : 'below'} entry
                     </span>
                     <span className="text-[9px] font-mono font-bold text-gain">
                       +{formatINR(tpPnl)}
