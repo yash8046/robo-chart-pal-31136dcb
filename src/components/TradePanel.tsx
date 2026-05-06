@@ -100,7 +100,7 @@ export default function TradePanel() {
         haptics.heavy();
         const placed = await placeBracketOrder(
           selectedSymbol, resolvedYahooSymbol, currentAsset?.name || selectedSymbol,
-          price, Number(quantity), slValue, tpValue, side
+          price, Number(quantity), slValue, tpValue, 'buy'
         );
         if (!placed) return;
         setQuantity('1');
@@ -188,7 +188,7 @@ export default function TradePanel() {
 
   const buttonLabel = side === 'buy'
     ? (orderType === 'bracket' ? 'PLACE BRACKET' : orderType === 'limit' ? 'LIMIT BUY' : 'LONG')
-    : (orderType === 'bracket' ? 'SET SL + TP' : 'SHORT');
+    : 'SHORT';
 
   return (
     <div className="flex flex-col rounded-2xl bg-card/40 overflow-hidden">
@@ -292,7 +292,7 @@ export default function TradePanel() {
               <input
                 type="number" min="0" step="0.01" value={stopLossPrice}
                 onChange={e => setStopLossPrice(e.target.value)}
-                placeholder={side === 'buy' ? 'Exit if price falls to...' : 'Exit if price rises to...'}
+                placeholder="Exit if price falls to..."
                 className="w-full bg-loss/5 rounded-xl px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground/30 border border-loss/10 focus:outline-none focus:ring-1 focus:ring-loss/30 mt-0.5 transition-all"
               />
               {slValue > 0 && price > 0 && (
@@ -321,7 +321,7 @@ export default function TradePanel() {
               <input
                 type="number" min="0" step="0.01" value={targetPrice}
                 onChange={e => setTargetPrice(e.target.value)}
-                placeholder={side === 'buy' ? 'Exit if price rises to...' : 'Exit if price drops to...'}
+                placeholder="Exit if price rises to..."
                 className="w-full bg-gain/5 rounded-xl px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground/30 border border-gain/10 focus:outline-none focus:ring-1 focus:ring-gain/30 mt-0.5 transition-all"
               />
               {tpValue > 0 && price > 0 && (
