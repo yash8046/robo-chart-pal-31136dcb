@@ -39,8 +39,8 @@ function formatCompact(val: number) {
 export default function Portfolio() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { positions, trades, watchlist, updatePrice, loadFromDB: loadStockDB, balance, initialBalance } = useTradingStore();
-  const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr, updatePositionPrice } = useCryptoStore();
+  const { positions, trades, watchlist, loadFromDB: loadStockDB, balance, initialBalance } = useTradingStore();
+  const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr } = useCryptoStore();
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [showAllTrades, setShowAllTrades] = useState(false);
