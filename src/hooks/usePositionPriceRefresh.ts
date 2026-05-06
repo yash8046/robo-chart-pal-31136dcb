@@ -2,6 +2,9 @@
  * Hook to auto-refresh all stock & crypto position prices on mount.
  * Uses a 5-minute in-memory staleness window so reopening a page
  * within 5 min is instant; after that it re-fetches live prices.
+ *
+ * Pass { stocks: true, crypto: true } to control which markets refresh.
+ * Defaults to both.
  */
 import { useEffect, useRef } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -14,7 +17,15 @@ const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 let lastStockRefresh = 0;
 let lastCryptoRefresh = 0;
 
-export function usePositionPriceRefresh() {
+interface RefreshOptions {
+  stocks?: boolean;
+  crypto?: boolean;
+}
+
+export function usePositionPriceRefresh(options?: RefreshOptions) {
+  const refreshStocks = options?.stocks ?? true;
+  const refreshCrypto = options?.crypto ?? true;
+
   const stockPositions = useTradingStore((s) => s.positions);
   const updateStockPrice = useTradingStore((s) => s.updatePrice);
   const cryptoPositions = useCryptoStore((s) => s.positions);
@@ -22,7 +33,9 @@ export function usePositionPriceRefresh() {
   const usdToInr = useCryptoStore((s) => s.usdToInr);
   const running = useRef(false);
 
+  // Stock price refresh
   useEffect(() => {
+    if (!refreshStocks) return;
     if (stockPositions.length === 0 || running.current) return;
     if (Date.now() - lastStockRefresh < CACHE_TTL) return;
 
@@ -51,9 +64,11 @@ export function usePositionPriceRefresh() {
     })();
 
     return () => { active = false; };
-  }, [stockPositions.map((p) => `${p.id}:${p.yahooSymbol || ''}`).join(',')]);
+  }, [refreshStocks, stockPositions.map((p) => `${p.id}:${p.yahooSymbol || ''}`).join(',')]);
 
+  // Crypto price refresh
   useEffect(() => {
+    if (!refreshCrypto) return;
     if (cryptoPositions.length === 0) return;
     if (Date.now() - lastCryptoRefresh < CACHE_TTL) return;
 
@@ -84,7 +99,7 @@ export function usePositionPriceRefresh() {
     })();
 
     return () => { active = false; };
-  }, [cryptoPositions.map((p) => `${p.id}:${p.pair}`).join(','), usdToInr]);
+  }, [refreshCrypto, cryptoPositions.map((p) => `${p.id}:${p.pair}`).join(','), usdToInr]);
 }
 
 /** Force-clear the refresh cache so the next mount always fetches */
