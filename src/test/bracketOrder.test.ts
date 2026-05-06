@@ -1,44 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import {
-  calculateBracketPnl,
-  calculateRiskReward,
-  formatSignedINR,
-  getSLLabel,
-  getTPLabel,
-  validateBracketOrder,
-} from '../lib/bracketOrder';
+import { calculateBracketOrder, formatSignedINR, getBracketErrorMessage } from '../lib/bracketOrder';
 
-describe('bracket order helpers', () => {
-  it('passes LONG bracket levels and labels by explicit side', () => {
-    const validation = validateBracketOrder('LONG', 1260, 1200, 1400);
+describe('long-only bracket order helper', () => {
+  it('passes valid long exit levels and returns display values', () => {
+    const calc = calculateBracketOrder(778.9, 500, 1000);
 
-    expect(validation).toEqual({ validSL: true, validTP: true });
-    expect(getSLLabel('LONG', 1260, 1200)).toBe('4.8% below entry');
-    expect(getTPLabel('LONG', 1260, 1400)).toBe('11.1% above entry');
+    expect(calc.validSL).toBe(true);
+    expect(calc.validTP).toBe(true);
+    expect(calc.slLabel).toBe('35.8% below entry');
+    expect(calc.tpLabel).toBe('28.4% above entry');
+    expect(formatSignedINR(calc.slPnL)).toBe('-₹278.90');
+    expect(formatSignedINR(calc.tpPnL)).toBe('+₹221.10');
+    expect(calc.riskReward).toBe('1:0.8');
   });
 
-  it('passes SHORT bracket levels and labels by explicit side', () => {
-    const validation = validateBracketOrder('SHORT', 1260, 1400, 1200);
-
-    expect(validation).toEqual({ validSL: true, validTP: true });
-    expect(getSLLabel('SHORT', 1260, 1400)).toBe('11.1% above entry');
-    expect(getTPLabel('SHORT', 1260, 1200)).toBe('4.8% below entry');
+  it('rejects invalid and equal long exit levels', () => {
+    expect(calculateBracketOrder(778.9, 1000, 500)).toMatchObject({ validSL: false, validTP: false });
+    expect(calculateBracketOrder(778.9, 778.9, 778.9)).toMatchObject({ validSL: false, validTP: false });
   });
 
-  it('rejects inverted and equal LONG/SHORT levels', () => {
-    expect(validateBracketOrder('LONG', 1260, 1400, 1200)).toEqual({ validSL: false, validTP: false });
-    expect(validateBracketOrder('SHORT', 1260, 1200, 1400)).toEqual({ validSL: false, validTP: false });
-    expect(validateBracketOrder('LONG', 1260, 1260, 1260)).toEqual({ validSL: false, validTP: false });
-    expect(validateBracketOrder('SHORT', 1260, 1260, 1260)).toEqual({ validSL: false, validTP: false });
-  });
-
-  it('keeps decimal PnL signs correct for LONG and SHORT', () => {
-    expect(getSLLabel('LONG', 1260.7, 1200)).toBe('4.8% below entry');
-    expect(getTPLabel('LONG', 1260.7, 1400)).toBe('11.0% above entry');
-    expect(formatSignedINR(calculateBracketPnl('LONG', 1260.7, 1200, 1))).toBe('-₹60.70');
-    expect(formatSignedINR(calculateBracketPnl('LONG', 1260.7, 1400, 1))).toBe('+₹139.30');
-    expect(formatSignedINR(calculateBracketPnl('SHORT', 1260.7, 1400, 1))).toBe('-₹139.30');
-    expect(formatSignedINR(calculateBracketPnl('SHORT', 1260.7, 1200, 1))).toBe('+₹60.70');
-    expect(calculateRiskReward(1260.7, 1200, 1400)).toBeCloseTo(2.2948929, 6);
+  it('uses long-only error messages', () => {
+    expect(getBracketErrorMessage(false, true)).toBe('Stop loss must be below entry price');
+    expect(getBracketErrorMessage(true, false)).toBe('Target profit must be above entry price');
+    expect(getBracketErrorMessage(true, true)).toBeNull();
   });
 });

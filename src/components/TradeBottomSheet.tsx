@@ -15,14 +15,9 @@ import { useRewardedAd } from '@/hooks/useRewardedAd';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
 import {
-  calculateBracketPnl,
-  calculateRiskReward,
+  calculateBracketOrder,
   getBracketErrorMessage,
-  getPositionSide,
-  getSLLabel,
-  getTPLabel,
   formatSignedINR,
-  validateBracketOrder,
 } from '@/lib/bracketOrder';
 
 interface AiSlTpSuggestion {
@@ -160,14 +155,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       const aiResistance = aiData?.aiSignal?.targetPrice;
       const riskMetrics = ruleSignal.riskMetrics;
 
-      // For buy: SL = support (below), TP = resistance (above)
-      // For sell (short): SL = resistance (above), TP = support (below)
-      let sl = side === 'buy'
-        ? (aiSupport || riskMetrics?.suggestedStopLoss || 0)
-        : (aiResistance || riskMetrics?.suggestedTakeProfit || 0);
-      let tp = side === 'buy'
-        ? (aiResistance || riskMetrics?.suggestedTakeProfit || 0)
-        : (aiSupport || riskMetrics?.suggestedStopLoss || 0);
+      let sl = aiSupport || riskMetrics?.suggestedStopLoss || 0;
+      let tp = aiResistance || riskMetrics?.suggestedTakeProfit || 0;
 
       if (marketRegion === 'US' && (sl > 0 || tp > 0) && price > 0) {
         const rawUsdPrice = ruleSignal.indicators.price;
@@ -181,8 +170,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       if (sl <= 0 && tp <= 0) throw new Error('No levels found');
 
       // Fallback if only one level found
-      if (sl <= 0) sl = side === 'buy' ? price * 0.97 : price * 1.03;
-      if (tp <= 0) tp = side === 'buy' ? price * 1.05 : price * 0.95;
+      if (sl <= 0) sl = price * 0.97;
+      if (tp <= 0) tp = price * 1.05;
 
       setAiSuggestion({
         sl,
@@ -198,7 +187,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
     } finally {
       setAiSuggesting(false);
     }
-  }, [symbol, price, marketRegion, aiSuggesting, side]);
+  }, [symbol, price, marketRegion, aiSuggesting]);
 
   const handleAiSuggest = useCallback(() => {
     gateWithAd(fetchAiSuggestion);
@@ -218,18 +207,14 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   }, []);
   const qty = Number(quantity) || 0;
   const isBuy = side === 'buy';
-  const bracketSide = getPositionSide(side);
   const limitPriceValue = Number(limitPrice) || 0;
   const slValue = Number(stopLossPrice) || 0;
   const tpValue = Number(targetPrice) || 0;
   const orderPrice = orderType === 'limit' ? limitPriceValue || price : price;
   const total = orderPrice * qty;
 
-  const bracketValidation = useMemo(
-    () => validateBracketOrder(bracketSide, price, slValue, tpValue),
-    [bracketSide, price, slValue, tpValue]
-  );
-  const bracketValid = orderType !== 'bracket' || (bracketValidation.validSL && bracketValidation.validTP);
+  const bracketCalc = useMemo(() => calculateBracketOrder(price, slValue, tpValue), [price, slValue, tpValue]);
+  const bracketValid = orderType !== 'bracket' || (bracketCalc.validSL && bracketCalc.validTP);
 
   const bracketTotal = price * qty;
 
@@ -244,7 +229,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
   const errorMsg = qty > 0 ? (
     orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0
-      ? getBracketErrorMessage(bracketSide, bracketValidation.validSL, bracketValidation.validTP)
+      ? getBracketErrorMessage(bracketCalc.validSL, bracketCalc.validTP)
       : orderType === 'bracket' && bracketTotal > balance ? 'Insufficient balance'
       : orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price'
       : isBuy && total > balance ? 'Insufficient balance'
@@ -253,11 +238,9 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       : null
   ) : null;
 
-  const slPnl = orderType === 'bracket' && slValue > 0 && price > 0
-    ? calculateBracketPnl(bracketSide, price, slValue, qty) : 0;
-  const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0
-    ? calculateBracketPnl(bracketSide, price, tpValue, qty) : 0;
-  const riskReward = calculateRiskReward(price, slValue, tpValue);
+  const slPnl = orderType === 'bracket' && slValue > 0 && price > 0 ? bracketCalc.slPnL * qty : 0;
+  const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? bracketCalc.tpPnL * qty : 0;
+  const availableOrderTypes: OrderMode[] = isBuy ? ['market', 'limit', 'bracket'] : ['market'];
 
   // Fields start blank in bracket mode — user fills manually or uses AI Suggest
 
@@ -290,7 +273,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       if (orderType === 'bracket') {
         const placed = await placeBracketOrder(
           symbol, resolvedYahoo, stockName || symbol,
-          price, qty, slValue, tpValue, side
+          price, qty, slValue, tpValue
         );
         if (!placed) {
           toast.error('Bracket order failed. Check inputs.');
@@ -426,7 +409,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
           {/* Order type selector - Buy: market+limit, Sell: market+SL+TP */}
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/10 p-1">
-            {(['market', 'limit', 'bracket'] as const).map((type) => (
+            {availableOrderTypes.map((type) => (
               <button
                 key={type}
                 type="button"
@@ -547,13 +530,13 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 <input
                   type="number" min="0" step="0.01" value={stopLossPrice}
                   onChange={e => setStopLossPrice(e.target.value)}
-                  placeholder={isBuy ? "Exit if price falls to..." : "Exit if price rises to..."}
+                  placeholder="Exit if price falls to..."
                   className="w-full bg-loss/5 rounded-xl px-4 py-3 font-mono text-base font-bold text-foreground border border-loss/15 focus:outline-none focus:ring-2 focus:ring-loss/20 transition-all"
                 />
                 {slValue > 0 && price > 0 && (
                   <div className="flex items-center justify-between px-1">
                     <span className={`text-[9px] ${bracketValid ? 'text-muted-foreground/40' : 'text-loss/60'}`}>
-                      {getSLLabel(bracketSide, price, slValue)}
+                      {bracketCalc.slLabel}
                     </span>
                     <span className={`text-[9px] font-mono font-bold ${slPnl < 0 ? 'text-loss' : 'text-gain'}`}>
                       {formatSignedINR(slPnl)}
@@ -571,13 +554,13 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 <input
                   type="number" min="0" step="0.01" value={targetPrice}
                   onChange={e => setTargetPrice(e.target.value)}
-                  placeholder={isBuy ? "Exit if price rises to..." : "Exit if price drops to..."}
+                  placeholder="Exit if price rises to..."
                   className="w-full bg-gain/5 rounded-xl px-4 py-3 font-mono text-base font-bold text-foreground border border-gain/15 focus:outline-none focus:ring-2 focus:ring-gain/20 transition-all"
                 />
                 {tpValue > 0 && price > 0 && (
                   <div className="flex items-center justify-between px-1">
                     <span className={`text-[9px] ${bracketValid ? 'text-muted-foreground/40' : 'text-loss/60'}`}>
-                      {getTPLabel(bracketSide, price, tpValue)}
+                      {bracketCalc.tpLabel}
                     </span>
                     <span className={`text-[9px] font-mono font-bold ${tpPnl > 0 ? 'text-gain' : 'text-loss'}`}>
                       {formatSignedINR(tpPnl)}
@@ -587,11 +570,11 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
               </div>
 
               {/* Risk:Reward */}
-              {riskReward > 0 && (
+              {bracketCalc.risk > 0 && (
                 <div className="flex items-center justify-between rounded-xl bg-muted/10 px-4 py-2.5">
                   <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Risk : Reward</span>
-                  <span className={`text-sm font-mono font-bold ${riskReward >= 2 ? 'text-gain' : riskReward >= 1 ? 'text-warning' : 'text-loss'}`}>
-                    1 : {riskReward.toFixed(1)}
+                  <span className={`text-sm font-mono font-bold ${bracketCalc.reward / bracketCalc.risk >= 2 ? 'text-gain' : bracketCalc.reward / bracketCalc.risk >= 1 ? 'text-warning' : 'text-loss'}`}>
+                    {bracketCalc.riskReward}
                   </span>
                 </div>
               )}

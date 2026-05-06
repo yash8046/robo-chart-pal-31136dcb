@@ -8,14 +8,9 @@ import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { haptics } from '@/lib/haptics';
 import {
-  calculateBracketPnl,
-  calculateRiskReward,
+  calculateBracketOrder,
   getBracketErrorMessage,
-  getPositionSide,
-  getSLLabel,
-  getTPLabel,
   formatSignedINR,
-  validateBracketOrder,
 } from '@/lib/bracketOrder';
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
@@ -69,13 +64,9 @@ export default function TradePanel() {
   const resolvedYahooSymbol = currentAsset?.yahooSymbol || currentPosition?.yahooSymbol;
   const heldQty = currentPosition?.quantity || 0;
   const canSell = heldQty > 0 && Number(quantity) > 0 && Number(quantity) <= heldQty && price > 0;
-  const bracketSide = getPositionSide(side);
 
-  const bracketValidation = useMemo(
-    () => validateBracketOrder(bracketSide, price, slValue, tpValue),
-    [bracketSide, price, slValue, tpValue]
-  );
-  const bracketValid = orderType !== 'bracket' || (bracketValidation.validSL && bracketValidation.validTP);
+  const bracketCalc = useMemo(() => calculateBracketOrder(price, slValue, tpValue), [price, slValue, tpValue]);
+  const bracketValid = orderType !== 'bracket' || (bracketCalc.validSL && bracketCalc.validTP);
 
   const bracketTotal = price * Number(quantity || 0);
   const canBracket = orderType === 'bracket' && bracketValid && Number(quantity) > 0 && bracketTotal <= balance;
@@ -83,23 +74,22 @@ export default function TradePanel() {
   // Auto-suggest SL/TP when switching to bracket
   useEffect(() => {
     if (orderType === 'bracket' && price > 0) {
-      if (!stopLossPrice) setStopLossPrice((price * (side === 'buy' ? 0.97 : 1.03)).toFixed(2));
-      if (!targetPrice) setTargetPrice((price * (side === 'buy' ? 1.05 : 0.95)).toFixed(2));
+      if (!stopLossPrice) setStopLossPrice((price * 0.97).toFixed(2));
+      if (!targetPrice) setTargetPrice((price * 1.05).toFixed(2));
     }
-  }, [orderType, price, side]);
+  }, [orderType, price]);
 
-  const slPnl = orderType === 'bracket' && slValue > 0 && price > 0 ? calculateBracketPnl(bracketSide, price, slValue, Number(quantity || 0)) : 0;
-  const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? calculateBracketPnl(bracketSide, price, tpValue, Number(quantity || 0)) : 0;
-  const riskReward = calculateRiskReward(price, slValue, tpValue);
+  const slPnl = orderType === 'bracket' && slValue > 0 && price > 0 ? bracketCalc.slPnL * Number(quantity || 0) : 0;
+  const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? bracketCalc.tpPnL * Number(quantity || 0) : 0;
 
-  const availableOrderTypes: OrderMode[] = side === 'buy' ? ['market', 'limit', 'bracket'] : ['market', 'bracket'];
+  const availableOrderTypes: OrderMode[] = side === 'buy' ? ['market', 'limit', 'bracket'] : ['market'];
 
   const handleTrade = async () => {
     if (Number(quantity) <= 0 || price <= 0) return;
 
     if (orderType === 'bracket') {
       if (!bracketValid) {
-        toast.error(getBracketErrorMessage(bracketSide, bracketValidation.validSL, bracketValidation.validTP) || 'Enter valid bracket levels');
+        toast.error(getBracketErrorMessage(bracketCalc.validSL, bracketCalc.validTP) || 'Enter valid bracket levels');
         return;
       }
       if (!canBracket) {
@@ -110,7 +100,7 @@ export default function TradePanel() {
         haptics.heavy();
         const placed = await placeBracketOrder(
           selectedSymbol, resolvedYahooSymbol, currentAsset?.name || selectedSymbol,
-          price, Number(quantity), slValue, tpValue, side
+          price, Number(quantity), slValue, tpValue
         );
         if (!placed) return;
         setQuantity('1');
@@ -198,7 +188,7 @@ export default function TradePanel() {
 
   const buttonLabel = side === 'buy'
     ? (orderType === 'bracket' ? 'PLACE BRACKET' : orderType === 'limit' ? 'LIMIT BUY' : 'LONG')
-    : (orderType === 'bracket' ? 'SET SL + TP' : 'SHORT');
+    : 'EXIT';
 
   return (
     <div className="flex flex-col rounded-2xl bg-card/40 overflow-hidden">
@@ -302,23 +292,23 @@ export default function TradePanel() {
               <input
                 type="number" min="0" step="0.01" value={stopLossPrice}
                 onChange={e => setStopLossPrice(e.target.value)}
-                placeholder={side === 'buy' ? 'Exit if price falls to...' : 'Exit if price rises to...'}
+                placeholder="Exit if price falls to..."
                 className="w-full bg-loss/5 rounded-xl px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground/30 border border-loss/10 focus:outline-none focus:ring-1 focus:ring-loss/30 mt-0.5 transition-all"
               />
               {slValue > 0 && price > 0 && (
                 <div className="flex items-center justify-between mt-0.5">
                   <span className="text-[9px] text-muted-foreground/40">
-                    {getSLLabel(bracketSide, price, slValue)}
+                    {bracketCalc.slLabel}
                   </span>
                   <span className={`text-[9px] font-mono font-bold ${slPnl < 0 ? 'text-loss' : 'text-gain'}`}>
                     {formatSignedINR(slPnl)}
                   </span>
                 </div>
               )}
-              {slValue > 0 && price > 0 && !bracketValidation.validSL && (
+              {slValue > 0 && price > 0 && !bracketCalc.validSL && (
                 <div className="flex items-center gap-1 mt-0.5">
                   <AlertTriangle className="w-2.5 h-2.5 text-warning" />
-                  <span className="text-[9px] text-warning">{side === 'buy' ? 'SL must be below entry' : 'SL must be above entry'}</span>
+                  <span className="text-[9px] text-warning">Stop loss must be below entry price</span>
                 </div>
               )}
             </div>
@@ -331,33 +321,33 @@ export default function TradePanel() {
               <input
                 type="number" min="0" step="0.01" value={targetPrice}
                 onChange={e => setTargetPrice(e.target.value)}
-                placeholder={side === 'buy' ? 'Exit if price rises to...' : 'Exit if price drops to...'}
+                placeholder="Exit if price rises to..."
                 className="w-full bg-gain/5 rounded-xl px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground/30 border border-gain/10 focus:outline-none focus:ring-1 focus:ring-gain/30 mt-0.5 transition-all"
               />
               {tpValue > 0 && price > 0 && (
                 <div className="flex items-center justify-between mt-0.5">
                   <span className="text-[9px] text-muted-foreground/40">
-                    {getTPLabel(bracketSide, price, tpValue)}
+                    {bracketCalc.tpLabel}
                   </span>
                   <span className={`text-[9px] font-mono font-bold ${tpPnl > 0 ? 'text-gain' : 'text-loss'}`}>
                     {formatSignedINR(tpPnl)}
                   </span>
                 </div>
               )}
-              {tpValue > 0 && price > 0 && !bracketValidation.validTP && (
+              {tpValue > 0 && price > 0 && !bracketCalc.validTP && (
                 <div className="flex items-center gap-1 mt-0.5">
                   <AlertTriangle className="w-2.5 h-2.5 text-warning" />
-                  <span className="text-[9px] text-warning">{side === 'buy' ? 'TP must be above entry' : 'TP must be below entry'}</span>
+                  <span className="text-[9px] text-warning">Target profit must be above entry price</span>
                 </div>
               )}
             </div>
 
             {/* Risk:Reward ratio */}
-            {riskReward > 0 && (
+            {bracketCalc.risk > 0 && (
               <div className="flex items-center justify-between px-2 py-1.5 rounded-lg bg-card/30">
                 <span className="text-[9px] text-muted-foreground/50 uppercase tracking-wider">Risk : Reward</span>
-                <span className={`text-[10px] font-mono font-bold ${riskReward >= 2 ? 'text-gain' : riskReward >= 1 ? 'text-warning' : 'text-loss'}`}>
-                  1 : {riskReward.toFixed(1)}
+                <span className={`text-[10px] font-mono font-bold ${bracketCalc.reward / bracketCalc.risk >= 2 ? 'text-gain' : bracketCalc.reward / bracketCalc.risk >= 1 ? 'text-warning' : 'text-loss'}`}>
+                  {bracketCalc.riskReward}
                 </span>
               </div>
             )}
