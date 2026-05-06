@@ -2,14 +2,28 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const PRICE_TIMEOUT_MS = 4500;
 
-/** Simple IST market-hours check: Mon-Fri 9:15 – 15:30 IST for NSE */
+type RunCounters = {
+  triggered: number;
+  filled: number;
+  failed: number;
+  skipped: number;
+  errors: number;
+};
+
+function jsonResponse(body: Record<string, unknown>, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
 function isIndianMarketOpen(): boolean {
   const now = new Date();
   const ist = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
@@ -19,7 +33,6 @@ function isIndianMarketOpen(): boolean {
   return mins >= 555 && mins <= 930;
 }
 
-/** US market: Mon-Fri 9:30 – 16:00 ET */
 function isUSMarketOpen(): boolean {
   const now = new Date();
   const et = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
@@ -30,309 +43,338 @@ function isUSMarketOpen(): boolean {
 }
 
 function isIndianSymbol(yahooSymbol: string): boolean {
-  return yahooSymbol.endsWith(".NS") || yahooSymbol.endsWith(".BO");
+  return yahooSymbol.endsWith(".NS") || yahooSymbol.endsWith(".BO") || yahooSymbol.startsWith("^");
 }
 
-async function fetchYahooPrice(symbol: string): Promise<number | null> {
+function cleanPrice(value: unknown): number | null {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+async function fetchYahooPrice(symbol: string): Promise<{ price: number | null; error?: string }> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), PRICE_TIMEOUT_MS);
   try {
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d&includePrePost=false&_=${Date.now()}`;
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1m&range=1d&includePrePost=false&_=${Date.now()}`;
     const res = await fetch(url, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-      },
+      signal: controller.signal,
+      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
     });
-    if (!res.ok) { await res.text(); return null; }
-    const data = await res.json();
+    const text = await res.text();
+    if (!res.ok) return { price: null, error: `Yahoo ${res.status}: ${text.slice(0, 160)}` };
+    const data = JSON.parse(text);
     const meta = data?.chart?.result?.[0]?.meta;
-    return meta?.regularMarketPrice ?? null;
-  } catch {
-    return null;
+    const price = cleanPrice(meta?.regularMarketPrice ?? meta?.previousClose);
+    return { price, error: price ? undefined : "Yahoo price missing/invalid" };
+  } catch (e) {
+    return { price: null, error: e instanceof Error ? e.message : String(e) };
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
 async function fetchUsdToInr(): Promise<number> {
-  try {
-    const price = await fetchYahooPrice("USDINR=X");
-    return price && price > 50 ? price : 85.5;
-  } catch {
-    return 85.5;
-  }
+  const { price } = await fetchYahooPrice("USDINR=X");
+  return price && price > 50 ? price : 85.5;
+}
+
+function logTrace(payload: Record<string, unknown>) {
+  console.log(JSON.stringify({ service: "execute-limit-orders", ts: new Date().toISOString(), ...payload }));
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
-  // Allow force execution from cron jobs — bypasses market hour checks
   const url = new URL(req.url);
   const force = url.searchParams.get("force") === "true";
+  const authHeader = req.headers.get("authorization") || "";
 
-  const indianOpen = isIndianMarketOpen();
-  const usOpen = isUSMarketOpen();
-  if (!force && !indianOpen && !usOpen) {
-    return new Response(JSON.stringify({ message: "All markets closed, skipping", results: [] }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+  if (force && authHeader !== `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`) {
+    logTrace({ stage: "force_rejected", error: "missing_service_role_authorization" });
+    return jsonResponse({ error: "force execution requires trusted authorization" }, 401);
   }
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+  const indianOpen = isIndianMarketOpen();
+  const usOpen = isUSMarketOpen();
+  const counters: RunCounters = { triggered: 0, filled: 0, failed: 0, skipped: 0, errors: 0 };
   const results: string[] = [];
+  let runId: string | null = null;
+  let pendingCount = 0;
+
+  const trace = async (payload: Record<string, unknown>) => {
+    logTrace({ run_id: runId, ...payload });
+    if (!runId) return;
+    try {
+      await supabase.from("order_execution_events").insert({
+        run_id: runId,
+        order_id: payload.order_id ?? null,
+        user_id: payload.user_id ?? null,
+        stage: String(payload.stage || "unknown"),
+        symbol: payload.symbol ?? null,
+        yahoo_symbol: payload.yahoo_symbol ?? null,
+        side: payload.side ?? null,
+        order_category: payload.order_category ?? null,
+        current_price: payload.current_price ?? null,
+        limit_price: payload.limit_price ?? null,
+        market_open: payload.market_open ?? null,
+        trigger_result: payload.trigger_result ?? null,
+        rpc_name: payload.rpc_name ?? null,
+        rpc_result: payload.rpc_result ?? null,
+        error: payload.error ? String(payload.error) : null,
+        metadata: payload,
+      });
+    } catch (e) {
+      console.warn("order_execution_events insert failed", e);
+    }
+  };
 
   try {
-    // 1. Get all pending/open limit orders (including bracket SL/TP legs)
+    const { data: runRow } = await supabase
+      .from("order_execution_runs")
+      .insert({
+        source: force ? "manual_force" : "cron",
+        force,
+        indian_market_open: indianOpen,
+        us_market_open: usOpen,
+        status: "running",
+      })
+      .select("id")
+      .single();
+    runId = runRow?.id ?? null;
+
+    await trace({ stage: "cron_start", force, indian_market_open: indianOpen, us_market_open: usOpen });
+
+    if (!force && !indianOpen && !usOpen) {
+      counters.skipped++;
+      await trace({ stage: "market_closed_skip", trigger_result: "all_markets_closed" });
+      await supabase.from("order_execution_runs").update({
+        finished_at: new Date().toISOString(),
+        skipped_count: counters.skipped,
+        status: "skipped",
+      }).eq("id", runId);
+      return jsonResponse({ message: "All markets closed, skipping", run_id: runId, results: [] });
+    }
+
     const { data: orders, error: fetchErr } = await supabase
       .from("limit_orders")
       .select("*")
-      .in("status", ["pending", "open"]);
+      .in("status", ["pending", "open", "triggered"])
+      .order("created_at", { ascending: true })
+      .limit(500);
 
     if (fetchErr) throw fetchErr;
-    if (!orders || orders.length === 0) {
-      return new Response(JSON.stringify({ message: "No pending orders", results: [] }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    pendingCount = orders?.length ?? 0;
+    results.push(`Found ${pendingCount} active order(s)`);
+    await trace({ stage: "pending_orders_loaded", pending_count: pendingCount });
 
-    results.push(`Found ${orders.length} pending order(s)`);
+    if (!orders?.length) {
+      await supabase.from("order_execution_runs").update({
+        finished_at: new Date().toISOString(),
+        pending_count: 0,
+        status: "success",
+      }).eq("id", runId);
+      return jsonResponse({ message: "No pending orders", run_id: runId, results: [] });
+    }
 
     const usdToInr = await fetchUsdToInr();
     results.push(`USD/INR rate: ${usdToInr}`);
+    await trace({ stage: "fx_rate", symbol: "USDINR=X", current_price: usdToInr });
 
     const now = Date.now();
-
-    // Cache prices to avoid duplicate Yahoo calls for same symbol
-    const priceCache = new Map<string, number | null>();
-    const getPrice = async (symbol: string): Promise<number | null> => {
+    const priceCache = new Map<string, { price: number | null; error?: string }>();
+    const getPrice = async (symbol: string) => {
       if (priceCache.has(symbol)) return priceCache.get(symbol)!;
-      const p = await fetchYahooPrice(symbol);
-      priceCache.set(symbol, p);
-      return p;
+      const quote = await fetchYahooPrice(symbol);
+      priceCache.set(symbol, quote);
+      await trace({ stage: "price_fetch", symbol, current_price: quote.price, error: quote.error });
+      return quote;
     };
 
     for (const order of orders) {
-      const fetchSymbol = order.yahoo_symbol || order.symbol;
-      const isIndian = isIndianSymbol(fetchSymbol);
-      const marketOpen = force || (isIndian ? isIndianMarketOpen() : isUSMarketOpen());
+      try {
+        const fetchSymbol = order.yahoo_symbol || order.symbol;
+        const isIndian = isIndianSymbol(fetchSymbol);
+        const marketOpen = force || (isIndian ? indianOpen : usOpen);
+        const base = {
+          order_id: order.id,
+          user_id: order.user_id,
+          symbol: order.symbol,
+          yahoo_symbol: fetchSymbol,
+          side: order.side,
+          order_category: order.order_category,
+          limit_price: order.limit_price,
+          market_open: marketOpen,
+        };
 
-      // ── Bracket SL/TP leg handling ──
-      if (order.order_category === "stop_loss" || order.order_category === "target") {
         if (!marketOpen) {
-          results.push(`${order.symbol}: bracket ${order.order_category} — market closed, skipping`);
+          counters.skipped++;
+          results.push(`${order.symbol}: market closed, skipping`);
+          await trace({ ...base, stage: "market_check", trigger_result: "market_closed" });
           continue;
         }
 
-        const price = await getPrice(fetchSymbol);
-        if (!price || price <= 0) {
-          results.push(`${order.symbol}: bracket ${order.order_category} — no price data`);
+        const quote = await getPrice(fetchSymbol);
+        if (!quote.price) {
+          counters.errors++;
+          results.push(`${order.symbol}: no price data`);
+          await trace({ ...base, stage: "price_invalid", trigger_result: "no_price", error: quote.error });
           continue;
         }
 
-        const currentPriceInr = isIndian ? price : price * usdToInr;
+        const currentPriceInr = isIndian ? quote.price : quote.price * usdToInr;
+        if (!Number.isFinite(currentPriceInr) || currentPriceInr <= 0) {
+          counters.errors++;
+          await trace({ ...base, stage: "price_invalid", current_price: currentPriceInr, trigger_result: "nan_or_zero" });
+          continue;
+        }
+
+        if (order.time_in_force === "IOC" && !force && !marketOpen) {
+          const { error } = await supabase.rpc("expire_limit_order", { _user_id: order.user_id, _order_id: order.id, _reason: "ioc_market_closed" });
+          counters.skipped++;
+          await trace({ ...base, stage: "ioc_expire", current_price: currentPriceInr, error: error?.message });
+          continue;
+        }
+
+        if (order.expires_at && now >= new Date(order.expires_at).getTime()) {
+          const { error } = await supabase.rpc("expire_limit_order", { _user_id: order.user_id, _order_id: order.id, _reason: "expired_eod" });
+          counters.skipped++;
+          await trace({ ...base, stage: "expiry", current_price: currentPriceInr, error: error?.message });
+          continue;
+        }
+
         let triggered = false;
+        let reason = "limit_triggered";
+        let rpcName = order.side === "sell" ? "execute_limit_sell_order" : "execute_limit_buy_order";
 
-        if (order.order_category === "stop_loss") {
-          // For buy entry (long position): SL triggers when price <= SL price
-          // For sell entry (short position): SL triggers when price >= SL price
-          // The SL order side is opposite to entry: if entry was buy, SL side = sell
-          if (order.side === "sell") {
-            // Long position SL: price drops to or below SL
-            triggered = currentPriceInr <= order.limit_price;
+        if (order.order_category === "stop_loss" || order.order_category === "target") {
+          rpcName = "execute_bracket_leg";
+          if (order.order_category === "stop_loss") {
+            triggered = order.side === "sell" ? currentPriceInr <= order.limit_price : currentPriceInr >= order.limit_price;
           } else {
-            // Short position SL: price rises to or above SL
-            triggered = currentPriceInr >= order.limit_price;
+            triggered = order.side === "sell" ? currentPriceInr >= order.limit_price : currentPriceInr <= order.limit_price;
           }
-        } else if (order.order_category === "target") {
-          // Target profit: opposite of SL direction
-          if (order.side === "sell") {
-            // Long position TP: price rises to or above target
-            triggered = currentPriceInr >= order.limit_price;
-          } else {
-            // Short position TP: price drops to or below target
-            triggered = currentPriceInr <= order.limit_price;
+          reason = `${order.order_category}_triggered`;
+        } else {
+          const limitTriggered = order.side === "sell" ? currentPriceInr >= order.limit_price : currentPriceInr <= order.limit_price;
+          const timedOut = !!order.timeout_at && now >= new Date(order.timeout_at).getTime();
+          const isIOC = order.time_in_force === "IOC";
+          const useFallback = !limitTriggered && (timedOut || isIOC) && order.allow_market_fallback;
+          triggered = force || limitTriggered || useFallback;
+          reason = force ? "force_fill" : useFallback ? (timedOut ? "timeout_market_fill" : "market_fallback") : "limit_triggered";
+
+          if (!triggered && isIOC) {
+            const { error } = await supabase.rpc("expire_limit_order", { _user_id: order.user_id, _order_id: order.id, _reason: "ioc_not_triggered" });
+            counters.skipped++;
+            await trace({ ...base, stage: "ioc_not_triggered", current_price: currentPriceInr, trigger_result: "expired", error: error?.message });
+            continue;
+          }
+          if (!triggered && timedOut && !order.allow_market_fallback) {
+            const { error } = await supabase.rpc("expire_limit_order", { _user_id: order.user_id, _order_id: order.id, _reason: "timeout_no_fill" });
+            counters.skipped++;
+            await trace({ ...base, stage: "timeout_no_fill", current_price: currentPriceInr, trigger_result: "expired", error: error?.message });
+            continue;
           }
         }
+
+        await trace({ ...base, stage: "trigger_compare", current_price: currentPriceInr, trigger_result: triggered ? "triggered" : "not_triggered" });
 
         if (!triggered) {
-          results.push(`${order.symbol}: ${order.order_category} ₹${order.limit_price} vs ₹${currentPriceInr.toFixed(2)} — not triggered`);
+          counters.skipped++;
+          results.push(`${order.symbol}: limit ₹${order.limit_price} vs current ₹${currentPriceInr.toFixed(2)} — not triggered`);
           continue;
         }
 
-        // Execute bracket leg — this auto-cancels the sibling
-        const { data: result, error } = await supabase.rpc("execute_bracket_leg", {
+        counters.triggered++;
+        const { data: result, error } = await supabase.rpc(rpcName, {
           _user_id: order.user_id,
           _order_id: order.id,
           _current_price: currentPriceInr,
-          _reason: `${order.order_category}_triggered`,
+          _reason: reason,
         });
 
         const filled = result?.result === "success";
-        results.push(`${order.symbol}: ${order.order_category} @ ₹${currentPriceInr.toFixed(2)} → ${filled ? "FILLED" : "FAILED"} ${error ? `ERR: ${error.message}` : ""}`);
+        if (filled) counters.filled++;
+        else counters.failed++;
+        results.push(`${order.symbol}: ${rpcName} @ ₹${currentPriceInr.toFixed(2)} → ${filled ? "FILLED" : "FAILED"} (${reason}) ${error ? `ERR: ${error.message}` : ""}`);
+        await trace({ ...base, stage: "rpc_result", current_price: currentPriceInr, trigger_result: filled ? "filled" : "failed", rpc_name: rpcName, rpc_result: result, error: error?.message });
 
-        // Send notification for bracket fills
-        if (filled) {
-          try {
-            const pnlStr = result?.pnl != null ? ` | P&L: ₹${Number(result.pnl).toFixed(2)}` : "";
-            const catLabel = order.order_category === "stop_loss" ? "Stop Loss" : "Target Profit";
-            await supabase.from("notifications").insert({
-              user_id: order.user_id,
-              category: "price_alerts",
-              title: `${catLabel} Hit: ${order.stock_name || order.symbol}`,
-              body: `${catLabel} triggered at ₹${currentPriceInr.toFixed(2)} for ${order.quantity} units${pnlStr}`,
-              data: { orderId: order.id, symbol: order.symbol, price: currentPriceInr, category: order.order_category },
-            });
+        if (!filled) continue;
 
-            // Push notification
-            const { data: tokens } = await supabase
-              .from("device_tokens")
-              .select("token")
-              .eq("user_id", order.user_id);
-
-            if (tokens && tokens.length > 0) {
-              await supabase.functions.invoke("send-push", {
-                body: {
-                  user_ids: [order.user_id],
-                  title: `${catLabel} Hit: ${order.stock_name || order.symbol}`,
-                  body: `${order.quantity} units @ ₹${currentPriceInr.toFixed(2)}${pnlStr}`,
-                  category: "price_alert",
-                  ignore_daily_cap: true,
-                  data: {
-                    type: "bracket_order_filled",
-                    symbol: order.symbol,
-                    category: order.order_category,
-                    price: String(currentPriceInr),
-                    dedupe_key: `bracket_fill:${order.id}`,
-                    url: `/#/stocks/${encodeURIComponent(order.symbol)}`,
-                  },
-                },
-              });
-            }
-          } catch (e) {
-            results.push(`${order.symbol}: notification failed: ${e}`);
-          }
-        }
-        continue;
-      }
-
-      // ── Standard limit order handling (existing logic) ──
-
-      // IOC: cancel if market not open
-      if (order.time_in_force === "IOC" && !marketOpen) {
-        const { error } = await supabase.rpc("expire_limit_order", {
-          _user_id: order.user_id,
-          _order_id: order.id,
-          _reason: "ioc_market_closed",
-        });
-        results.push(`${order.symbol}: IOC cancelled (market closed) ${error ? `ERR: ${error.message}` : "OK"}`);
-        continue;
-      }
-
-      // Hard expiry check
-      if (order.expires_at && now >= new Date(order.expires_at).getTime()) {
-        const { error } = await supabase.rpc("expire_limit_order", {
-          _user_id: order.user_id,
-          _order_id: order.id,
-          _reason: "expired_eod",
-        });
-        results.push(`${order.symbol}: expired ${error ? `ERR: ${error.message}` : "OK"}`);
-        continue;
-      }
-
-      if (!marketOpen) {
-        results.push(`${order.symbol}: market closed, skipping`);
-        continue;
-      }
-
-      const price = await getPrice(fetchSymbol);
-      if (!price || price <= 0) {
-        results.push(`${order.symbol}: no price data`);
-        continue;
-      }
-
-      const currentPriceInr = isIndian ? price : price * usdToInr;
-
-      const limitTriggered = order.side === "sell"
-        ? currentPriceInr >= order.limit_price
-        : currentPriceInr <= order.limit_price;
-
-      const timedOut = !!order.timeout_at && now >= new Date(order.timeout_at).getTime();
-      const isIOC = order.time_in_force === "IOC";
-      const useFallback = !limitTriggered && (timedOut || isIOC) && order.allow_market_fallback;
-      const shouldExecute = force || limitTriggered || useFallback;
-
-      if (!shouldExecute) {
-        if (isIOC) {
-          const { error } = await supabase.rpc("expire_limit_order", {
-            _user_id: order.user_id, _order_id: order.id, _reason: "ioc_not_triggered",
-          });
-          results.push(`${order.symbol}: IOC not triggered ${error ? `ERR: ${error.message}` : "OK"}`);
-        } else if (timedOut && !order.allow_market_fallback) {
-          const { error } = await supabase.rpc("expire_limit_order", {
-            _user_id: order.user_id, _order_id: order.id, _reason: "timeout_no_fill",
-          });
-          results.push(`${order.symbol}: timeout cancelled ${error ? `ERR: ${error.message}` : "OK"}`);
-        } else {
-          results.push(`${order.symbol}: limit ₹${order.limit_price} vs current ₹${currentPriceInr.toFixed(2)} — not triggered`);
-        }
-        continue;
-      }
-
-      const reason = force ? "force_fill" : useFallback ? (timedOut ? "timeout_market_fill" : "market_fallback") : "limit_triggered";
-      const rpcName = order.side === "sell" ? "execute_limit_sell_order" : "execute_limit_buy_order";
-
-      const { data: result, error } = await supabase.rpc(rpcName, {
-        _user_id: order.user_id,
-        _order_id: order.id,
-        _current_price: currentPriceInr,
-        _reason: reason,
-      });
-
-      const filled = result?.result === "success";
-      results.push(`${order.symbol}: ${rpcName} @ ₹${currentPriceInr.toFixed(2)} → ${filled ? "FILLED" : "FAILED"} (${reason}) ${error ? `ERR: ${error.message}` : ""}`);
-
-      if (filled) {
         try {
-          const notifTitle = `Order Executed: ${order.stock_name || order.symbol}`;
-          const notifBody = `Your ${order.side === "sell" ? "SHORT" : "LONG"} order for ${order.quantity} units filled at ₹${currentPriceInr.toFixed(2)}`;
+          const isBracket = order.order_category === "stop_loss" || order.order_category === "target";
+          const label = order.order_category === "stop_loss" ? "Stop Loss" : order.order_category === "target" ? "Target Profit" : "Order";
+          const title = isBracket ? `${label} Hit: ${order.stock_name || order.symbol}` : `Order Executed: ${order.stock_name || order.symbol}`;
+          const body = isBracket
+            ? `${label} triggered at ₹${currentPriceInr.toFixed(2)} for ${order.quantity} units${result?.pnl != null ? ` | P&L: ₹${Number(result.pnl).toFixed(2)}` : ""}`
+            : `Your ${order.side === "sell" ? "SHORT" : "LONG"} order for ${order.quantity} units filled at ₹${currentPriceInr.toFixed(2)}`;
 
           await supabase.from("notifications").insert({
             user_id: order.user_id,
             category: "price_alerts",
-            title: notifTitle,
-            body: notifBody,
-            data: { orderId: order.id, symbol: order.symbol, price: currentPriceInr },
+            title,
+            body,
+            data: { orderId: order.id, symbol: order.symbol, price: currentPriceInr, category: order.order_category },
           });
 
-          // Send push notification
-          await supabase.functions.invoke("send-push", {
+          const { data: pushResult, error: pushError } = await supabase.functions.invoke("send-push", {
             body: {
               user_ids: [order.user_id],
-              title: notifTitle,
-              body: notifBody,
+              title,
+              body,
               category: "price_alert",
               ignore_daily_cap: true,
               data: {
-                type: "limit_order_filled",
+                type: isBracket ? "bracket_order_filled" : "limit_order_filled",
                 symbol: order.symbol,
+                category: order.order_category,
                 price: String(currentPriceInr),
-                dedupe_key: `limit_fill:${order.id}`,
+                dedupe_key: `${isBracket ? "bracket" : "limit"}_fill:${order.id}`,
                 url: `/#/stocks/${encodeURIComponent(order.symbol)}`,
               },
             },
           });
+          await trace({ ...base, stage: "notification_sent", current_price: currentPriceInr, rpc_result: pushResult, error: pushError?.message });
         } catch (e) {
+          counters.errors++;
           results.push(`${order.symbol}: notification failed: ${e}`);
+          await trace({ ...base, stage: "notification_error", current_price: currentPriceInr, error: e instanceof Error ? e.message : String(e) });
         }
+      } catch (orderErr) {
+        counters.errors++;
+        await trace({ stage: "order_unhandled_error", order_id: order?.id, symbol: order?.symbol, error: orderErr instanceof Error ? orderErr.message : String(orderErr) });
       }
     }
 
-    return new Response(JSON.stringify({ message: "Done", results }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    await trace({ stage: "cron_end", ...counters });
+    await supabase.from("order_execution_runs").update({
+      finished_at: new Date().toISOString(),
+      pending_count: pendingCount,
+      triggered_count: counters.triggered,
+      filled_count: counters.filled,
+      failed_count: counters.failed,
+      skipped_count: counters.skipped,
+      error_count: counters.errors,
+      status: counters.errors || counters.failed ? "completed_with_errors" : "success",
+    }).eq("id", runId);
+
+    return jsonResponse({ message: "Done", run_id: runId, counters, results });
   } catch (err) {
+    const error = err instanceof Error ? err.message : String(err);
     console.error("execute-limit-orders error:", err);
-    return new Response(JSON.stringify({ error: String(err), results }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    if (runId) {
+      await supabase.from("order_execution_runs").update({
+        finished_at: new Date().toISOString(),
+        pending_count: pendingCount,
+        triggered_count: counters.triggered,
+        filled_count: counters.filled,
+        failed_count: counters.failed,
+        skipped_count: counters.skipped,
+        error_count: counters.errors + 1,
+        status: "failed",
+        error,
+      }).eq("id", runId);
+    }
+    return jsonResponse({ error, run_id: runId, counters, results }, 500);
   }
 });
