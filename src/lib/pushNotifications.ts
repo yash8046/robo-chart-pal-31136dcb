@@ -7,32 +7,12 @@ type Platform = 'android' | 'ios' | 'web';
 
 async function saveToken(userId: string, token: string, platform: Platform) {
   try {
-    // A physical FCM token belongs to the current signed-in account only. If the
-    // same phone/browser logs into another account, detach the token first so
-    // the old account cannot keep receiving pushes on this device.
-    await supabase
-      .from('device_tokens')
-      .delete()
-      .eq('token', token)
-      .neq('user_id', userId);
-
-    // Purge any OTHER tokens this user has on the same platform. FCM rotates
-    // tokens on reinstall / clear-data / app-update, leaving stale rows that
-    // cause the user to receive the SAME push 2-3 times on a single device.
-    // Keeping one token per (user, platform) guarantees one push per device.
-    await supabase
-      .from('device_tokens')
-      .delete()
-      .eq('user_id', userId)
-      .eq('platform', platform)
-      .neq('token', token);
-
-    await supabase
-      .from('device_tokens')
-      .upsert(
-        { user_id: userId, token, platform, last_seen_at: new Date().toISOString() },
-        { onConflict: 'user_id,token' }
-      );
+    await (supabase as any).rpc('register_device_token', {
+      _user_id: userId,
+      _token: token,
+      _platform: platform,
+      _device_info: { app: 'algo-insight' },
+    });
 
     // Ensure user has a notification_preferences row so broadcast notifications
     // include them. Uses insert-ignore (onConflict) to avoid overwriting existing prefs.
@@ -180,9 +160,9 @@ export async function detachPushNotifications(userId?: string | null) {
   }
 
   try {
-    let query = supabase.from('device_tokens').delete();
-    if (userId) query = query.eq('user_id', userId);
-    await query;
+    if (userId) {
+      await (supabase as any).rpc('detach_device_token', { _user_id: userId, _token: null });
+    }
   } catch (e) {
     console.warn('[fcm] detach token cleanup failed', e);
   }
