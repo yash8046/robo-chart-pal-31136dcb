@@ -19,7 +19,7 @@ import CryptoLogo from '@/components/CryptoLogo';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 import { displayStockSymbol } from '@/lib/displaySymbols';
-import { fetchAllTickers } from '@/lib/binanceApi';
+
 
 function formatINR(val: number) {
   return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
