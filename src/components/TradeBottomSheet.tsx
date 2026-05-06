@@ -535,7 +535,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 {slValue > 0 && price > 0 && (
                   <div className="flex items-center justify-between px-1">
                     <span className={`text-[9px] ${bracketValid ? 'text-muted-foreground/40' : 'text-loss/60'}`}>
-                      {getSLLabel(bracketSide, price, slValue)}
+                      {bracketCalc.slLabel}
                     </span>
                     <span className={`text-[9px] font-mono font-bold ${slPnl < 0 ? 'text-loss' : 'text-gain'}`}>
                       {formatSignedINR(slPnl)}
@@ -559,7 +559,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 {tpValue > 0 && price > 0 && (
                   <div className="flex items-center justify-between px-1">
                     <span className={`text-[9px] ${bracketValid ? 'text-muted-foreground/40' : 'text-loss/60'}`}>
-                      {getTPLabel(bracketSide, price, tpValue)}
+                      {bracketCalc.tpLabel}
                     </span>
                     <span className={`text-[9px] font-mono font-bold ${tpPnl > 0 ? 'text-gain' : 'text-loss'}`}>
                       {formatSignedINR(tpPnl)}
@@ -569,11 +569,11 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
               </div>
 
               {/* Risk:Reward */}
-              {riskReward > 0 && (
+              {bracketCalc.risk > 0 && (
                 <div className="flex items-center justify-between rounded-xl bg-muted/10 px-4 py-2.5">
                   <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Risk : Reward</span>
-                  <span className={`text-sm font-mono font-bold ${riskReward >= 2 ? 'text-gain' : riskReward >= 1 ? 'text-warning' : 'text-loss'}`}>
-                    1 : {riskReward.toFixed(1)}
+                  <span className={`text-sm font-mono font-bold ${bracketCalc.reward / bracketCalc.risk >= 2 ? 'text-gain' : bracketCalc.reward / bracketCalc.risk >= 1 ? 'text-warning' : 'text-loss'}`}>
+                    {bracketCalc.riskReward}
                   </span>
                 </div>
               )}
