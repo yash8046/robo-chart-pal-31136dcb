@@ -555,7 +555,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                     <span className={`text-[9px] ${bracketValid ? 'text-muted-foreground/40' : 'text-loss/60'}`}>
                       {getSLLabel(bracketSide, price, slValue)}
                     </span>
-                    <span className="text-[9px] font-mono font-bold text-loss">
+                    <span className={`text-[9px] font-mono font-bold ${slPnl < 0 ? 'text-loss' : 'text-gain'}`}>
                       {formatSignedINR(slPnl)}
                     </span>
                   </div>
@@ -579,7 +579,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                     <span className={`text-[9px] ${bracketValid ? 'text-muted-foreground/40' : 'text-loss/60'}`}>
                       {getTPLabel(bracketSide, price, tpValue)}
                     </span>
-                    <span className="text-[9px] font-mono font-bold text-gain">
+                    <span className={`text-[9px] font-mono font-bold ${tpPnl > 0 ? 'text-gain' : 'text-loss'}`}>
                       {formatSignedINR(tpPnl)}
                     </span>
                   </div>
