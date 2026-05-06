@@ -51,7 +51,10 @@ export default function PortfolioSummary() {
     sipTotals.currentValue;
   const totalPnl = totalValue - investedAmount;
   const returnPercent = investedAmount > 0 ? (totalPnl / investedAmount) * 100 : 0;
-  const availableCash = balance;
+  const cryptoInvested = cryptoPositions.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
+  const totalInvested = investedAmount + cryptoInvested;
+  const allTrades = [...trades, ...cryptoTrades];
+  const availableCash = calculateAvailableCash(initialBalance, balance, allTrades, totalInvested);
 
   return (
     <div className="space-y-2">
