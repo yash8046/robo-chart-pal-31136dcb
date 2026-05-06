@@ -1,4 +1,4 @@
-import { useTradingStore } from '@/stores/tradingStore'; // refresh
+import { useTradingStore } from '@/stores/tradingStore';
 import DesktopLayout from '@/components/DesktopLayout';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useAuth } from '@/contexts/AuthContext';
@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useSipPlans, useSellSipUnits } from '@/hooks/useSipData';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { calculateAvailableCash } from '@/lib/portfolioMath';
+import { usePositionPriceRefresh, invalidatePositionPriceCache } from '@/hooks/usePositionPriceRefresh';
 import {
   TrendingUp, TrendingDown, DollarSign, BarChart3, Bitcoin,
   FlaskConical, RefreshCw, ArrowUpRight, ArrowDownRight, ChevronRight,
