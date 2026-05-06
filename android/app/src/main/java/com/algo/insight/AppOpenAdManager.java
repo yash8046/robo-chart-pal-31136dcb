@@ -31,7 +31,7 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     private static final String PROD_AD_UNIT_ID = "ca-app-pub-8367984144739081/6340113106";
 
     // Test ads enabled for release validation
-    private static final boolean USE_TEST_ADS = true;
+    private static final boolean USE_TEST_ADS = false;
 
     private static final long BACKGROUND_THRESHOLD_MS = 30_000; // 30 seconds
     private static final long AD_EXPIRY_MS = 4 * 60 * 60 * 1000; // 4 hours
