@@ -167,7 +167,13 @@ const STORAGE_STAGE_COUNT = 8;
 // Track in-flight on-demand server seeds (Firecrawl + Wikipedia)
 const serverSeedRequested = new Set<string>();
 
-const MANUAL_LOGO_SYMBOLS = new Set(['NVDA', 'AMZN', 'BHARTIARTL', 'RELIANCE', 'TCS', 'INFY', 'TATAMOTORS', 'KOTAKBANK', 'NTPC', 'TITAN']);
+const MANUAL_LOGO_SYMBOLS = new Set([
+  'NVDA', 'AMZN', 'BHARTIARTL', 'RELIANCE', 'TCS', 'INFY', 'TATAMOTORS', 'KOTAKBANK', 'NTPC', 'TITAN',
+  'AXISBANK', 'SBIN', 'BOSCHLTD', 'DRREDDY', 'ONGC', 'ICICIBANK', 'AAPL', 'ZOMATO', 'LT', 'BAJFINANCE',
+  'BAJAJFINSV', 'BAJAJ_AUTO', 'HDFCBANK', 'META', 'MSFT', 'GOOGL', 'GOOG', 'TSLA', 'NFLX',
+  'WIPRO', 'SUNPHARMA', 'HCLTECH', 'MARUTI', 'ADANIENT', 'HINDUNILVR', 'ITC', 'POWERGRID',
+  'TATASTEEL', 'COALINDIA', 'ASIANPAINT', 'NESTLEIND', 'JSWSTEEL', 'CIPLA', 'TECHM',
+]);
 
 async function requestServerSeed(sym: string, domain: string | null, name?: string) {
   if (MANUAL_LOGO_SYMBOLS.has(sym)) return;
