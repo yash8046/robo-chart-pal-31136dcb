@@ -17,7 +17,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { indicators, pair, timeframe, ruleSignal } = await req.json();
+    const { indicators, pair, timeframe, ruleSignal, displayCurrencyLabel, displayCurrencySymbol } = await req.json();
     const supabase = getSupabaseClient();
 
     // Check cache first
@@ -42,7 +42,8 @@ serve(async (req) => {
     const isIndian = pair.endsWith('.NS');
     const isCrypto = !isIndian && !pair.includes('/');
     const assetType = isCrypto ? 'crypto' : 'stock';
-    const currencyLabel = isIndian ? 'INR (₹)' : 'USD ($)';
+    const currencyLabel = displayCurrencyLabel || (isIndian ? 'INR (₹)' : 'USD ($)');
+    const currencySymbol = displayCurrencySymbol || (currencyLabel.includes('₹') ? '₹' : '$');
 
     const systemPrompt = `You are a financial market data analyst that provides PURELY OBSERVATIONAL and DESCRIPTIVE analysis. You do NOT provide financial advice, predictions, or recommendations.
 
@@ -125,16 +126,16 @@ IMPORTANT: All reasoning and factors MUST use uncertainty-safe language. Never s
 Asset type: ${assetType}
 
 Current Technical Indicators:
-- Price: $${indicators.price}
+- Price: ${currencySymbol}${indicators.price}
 - RSI(14): ${indicators.rsi?.toFixed(2)}
 - MACD: ${indicators.macd?.toFixed(4)}, Signal: ${indicators.macdSignal?.toFixed(4)}
-- SMA(20): $${indicators.sma20?.toFixed(2)}, SMA(50): $${indicators.sma50?.toFixed(2)}
-- EMA(12): $${indicators.ema12?.toFixed(2)}, EMA(26): $${indicators.ema26?.toFixed(2)}
-- Bollinger Bands: Upper=$${indicators.bbUpper?.toFixed(2)}, Middle=$${indicators.bbMiddle?.toFixed(2)}, Lower=$${indicators.bbLower?.toFixed(2)}
-- ATR(14): $${indicators.atr?.toFixed(4)}
+- SMA(20): ${currencySymbol}${indicators.sma20?.toFixed(2)}, SMA(50): ${currencySymbol}${indicators.sma50?.toFixed(2)}
+- EMA(12): ${currencySymbol}${indicators.ema12?.toFixed(2)}, EMA(26): ${currencySymbol}${indicators.ema26?.toFixed(2)}
+- Bollinger Bands: Upper=${currencySymbol}${indicators.bbUpper?.toFixed(2)}, Middle=${currencySymbol}${indicators.bbMiddle?.toFixed(2)}, Lower=${currencySymbol}${indicators.bbLower?.toFixed(2)}
+- ATR(14): ${currencySymbol}${indicators.atr?.toFixed(4)}
 - Volatility(20): ${indicators.volatility?.toFixed(4)}
 - ADX: ${indicators.adx?.toFixed(2) || 'N/A'}
-- VWAP: $${indicators.vwap?.toFixed(2) || 'N/A'}
+- VWAP: ${currencySymbol}${indicators.vwap?.toFixed(2) || 'N/A'}
 
 Rule-based indicator reading: ${ruleSignal.signal} (agreement: ${(ruleSignal.confidence * 100).toFixed(0)}%)
 Indicator observations: ${ruleSignal.reasons.join('; ')}
