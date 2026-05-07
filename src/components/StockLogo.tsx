@@ -419,6 +419,329 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
     );
   }
 
+  // ---- TCS ----
+  if (kind === 'tcs') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <text x="32" y="28" textAnchor="middle" dominantBaseline="middle" fill="#2B2D42" fontFamily="Inter, Arial, sans-serif" fontSize="14" fontWeight="900" letterSpacing="-0.5">TCS</text>
+        <rect x="14" y="36" width="36" height="2.5" rx="1.25" fill="#E31937" />
+        <text x="32" y="48" textAnchor="middle" dominantBaseline="middle" fill="#6B7280" fontFamily="Inter, Arial, sans-serif" fontSize="5.5" fontWeight="600" letterSpacing="0.8">TATA CONSULTANCY</text>
+      </svg>
+    );
+  }
+
+  // ---- HDFC Bank ----
+  if (kind === 'hdfcbank') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#004B8D" />
+        <text x="32" y="28" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="11" fontWeight="900" letterSpacing="-0.3">HDFC</text>
+        <rect x="16" y="34" width="32" height="2" rx="1" fill="#ED1C24" />
+        <text x="32" y="46" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="8" fontWeight="700" letterSpacing="0.5" opacity="0.85">BANK</text>
+      </svg>
+    );
+  }
+
+  // ---- Kotak Bank ----
+  if (kind === 'kotakbank') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#ED1C24" />
+        <text x="32" y="34" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="12" fontWeight="900" letterSpacing="-0.3">Kotak</text>
+        <rect x="16" y="44" width="32" height="2" rx="1" fill="#FFFFFF" opacity="0.5" />
+      </svg>
+    );
+  }
+
+  // ---- Tata Motors ----
+  if (kind === 'tatamotors') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#1A1F71" />
+        <ellipse cx="32" cy="28" rx="16" ry="12" fill="none" stroke="#FFFFFF" strokeWidth="2.5" />
+        <text x="32" y="48" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="7" fontWeight="700" letterSpacing="1">TATA</text>
+      </svg>
+    );
+  }
+
+  // ---- NTPC ----
+  if (kind === 'ntpc') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#1B3C73" />
+        <text x="32" y="30" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="14" fontWeight="900" letterSpacing="-0.5">NTPC</text>
+        <rect x="16" y="38" width="32" height="3" rx="1.5" fill="#F7941D" />
+        <rect x="16" y="43" width="22" height="3" rx="1.5" fill="#F7941D" opacity="0.5" />
+      </svg>
+    );
+  }
+
+  // ---- Titan ----
+  if (kind === 'titan') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <text x="32" y="34" textAnchor="middle" dominantBaseline="middle" fill="#1A1A2E" fontFamily="Inter, Arial, sans-serif" fontSize="14" fontWeight="900" letterSpacing="1">TITAN</text>
+        <rect x="14" y="42" width="36" height="2" rx="1" fill="#C5A55A" />
+      </svg>
+    );
+  }
+
+  // ---- NVIDIA ----
+  if (kind === 'nvda') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#76B900" />
+        <path d="M24 20c3-1 6.5-.5 9.5 1.5C36 23.5 38 27 38 31c0 5-3.5 9-8 10v-6c2.5-.8 4-3 4-5.5 0-3.5-3-6.5-6.5-6.5H24V20Z" fill="#FFFFFF" />
+        <path d="M27 23v18c-4-1.5-7-5.5-7-10s3-8.5 7-8Z" fill="#FFFFFF" />
+        <text x="32" y="52" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="6" fontWeight="800" letterSpacing="1">NVIDIA</text>
+      </svg>
+    );
+  }
+
+  // ---- Amazon ----
+  if (kind === 'amzn') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#232F3E" />
+        <text x="32" y="30" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="11" fontWeight="800" letterSpacing="-0.3">amazon</text>
+        <path d="M18 38c8 6 20 6 28 0" fill="none" stroke="#FF9900" strokeWidth="3" strokeLinecap="round" />
+        <path d="M42 35l4 3-4 3" fill="none" stroke="#FF9900" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+
+  // ---- Meta ----
+  if (kind === 'meta') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#0668E1" />
+        <path d="M20 42c0-8 4-18 8-18s5 4 8 10c3-6 5-10 8-10s8 10 8 18" fill="none" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+
+  // ---- Microsoft ----
+  if (kind === 'msft') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#F3F3F3" />
+        <rect x="14" y="14" width="16" height="16" fill="#F25022" />
+        <rect x="34" y="14" width="16" height="16" fill="#7FBA00" />
+        <rect x="14" y="34" width="16" height="16" fill="#00A4EF" />
+        <rect x="34" y="34" width="16" height="16" fill="#FFB900" />
+      </svg>
+    );
+  }
+
+  // ---- Google ----
+  if (kind === 'googl') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <text x="9" y="42" fill="#4285F4" fontFamily="Inter, Arial, sans-serif" fontSize="30" fontWeight="800">G</text>
+        <text x="26" y="42" fill="#EA4335" fontFamily="Inter, Arial, sans-serif" fontSize="30" fontWeight="800">o</text>
+        <text x="38" y="42" fill="#FBBC05" fontFamily="Inter, Arial, sans-serif" fontSize="30" fontWeight="800">o</text>
+        <text x="50" y="42" fill="#34A853" fontFamily="Inter, Arial, sans-serif" fontSize="22" fontWeight="800">g</text>
+      </svg>
+    );
+  }
+
+  // ---- Tesla ----
+  if (kind === 'tsla') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#CC0000" />
+        <text x="32" y="36" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="28" fontWeight="900" letterSpacing="-1">T</text>
+        <rect x="18" y="16" width="28" height="3" rx="1.5" fill="#FFFFFF" />
+      </svg>
+    );
+  }
+
+  // ---- Netflix ----
+  if (kind === 'nflx') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#000000" />
+        <text x="32" y="36" textAnchor="middle" dominantBaseline="middle" fill="#E50914" fontFamily="Inter, Arial, sans-serif" fontSize="22" fontWeight="900" letterSpacing="-0.5">N</text>
+      </svg>
+    );
+  }
+
+  // ---- Wipro ----
+  if (kind === 'wipro') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <path d="M14 38c6-14 12-20 18-20s12 6 18 20" fill="none" stroke="#3B1F8C" strokeWidth="4" strokeLinecap="round" />
+        <circle cx="32" cy="24" r="4" fill="#3B1F8C" />
+        <text x="32" y="52" textAnchor="middle" dominantBaseline="middle" fill="#3B1F8C" fontFamily="Inter, Arial, sans-serif" fontSize="8" fontWeight="700" letterSpacing="0.5">Wipro</text>
+      </svg>
+    );
+  }
+
+  // ---- Sun Pharma ----
+  if (kind === 'sunpharma') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <circle cx="32" cy="28" r="10" fill="#F7941D" />
+        <path d="M32 14v4M32 38v4M22 28h-4M46 28h-4M24.3 20.3l2.8 2.8M36.9 32.9l2.8 2.8M39.7 20.3l-2.8 2.8M27.1 32.9l-2.8 2.8" stroke="#F7941D" strokeWidth="2.5" strokeLinecap="round" />
+        <text x="32" y="50" textAnchor="middle" dominantBaseline="middle" fill="#1A1A2E" fontFamily="Inter, Arial, sans-serif" fontSize="6" fontWeight="700" letterSpacing="0.5">SUN PHARMA</text>
+      </svg>
+    );
+  }
+
+  // ---- HCL Tech ----
+  if (kind === 'hcltech') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#0070AD" />
+        <text x="32" y="30" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="16" fontWeight="900" letterSpacing="-0.5">HCL</text>
+        <text x="32" y="46" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="7" fontWeight="600" letterSpacing="1" opacity="0.8">TECH</text>
+      </svg>
+    );
+  }
+
+  // ---- Maruti Suzuki ----
+  if (kind === 'maruti') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#1A1F71" />
+        <text x="32" y="28" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="18" fontWeight="900" letterSpacing="-1">S</text>
+        <text x="32" y="48" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="6" fontWeight="600" letterSpacing="1.5" opacity="0.8">SUZUKI</text>
+      </svg>
+    );
+  }
+
+  // ---- Adani Enterprises ----
+  if (kind === 'adanient') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#003B71" />
+        <text x="32" y="28" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="20" fontWeight="900" letterSpacing="-1">A</text>
+        <rect x="18" y="36" width="28" height="2.5" rx="1.25" fill="#8DC63F" />
+        <text x="32" y="48" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="6" fontWeight="600" letterSpacing="1" opacity="0.8">ADANI</text>
+      </svg>
+    );
+  }
+
+  // ---- Hindustan Unilever ----
+  if (kind === 'hindunilvr') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <text x="32" y="34" textAnchor="middle" dominantBaseline="middle" fill="#1F36C7" fontFamily="Inter, Arial, sans-serif" fontSize="24" fontWeight="900" letterSpacing="-1">U</text>
+        <text x="32" y="52" textAnchor="middle" dominantBaseline="middle" fill="#1F36C7" fontFamily="Inter, Arial, sans-serif" fontSize="5.5" fontWeight="600" letterSpacing="0.5">UNILEVER</text>
+      </svg>
+    );
+  }
+
+  // ---- ITC ----
+  if (kind === 'itc') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#003B73" />
+        <text x="32" y="34" textAnchor="middle" dominantBaseline="middle" fill="#D4AF37" fontFamily="Inter, Arial, sans-serif" fontSize="20" fontWeight="900" letterSpacing="1">ITC</text>
+        <rect x="16" y="44" width="32" height="2" rx="1" fill="#D4AF37" opacity="0.6" />
+      </svg>
+    );
+  }
+
+  // ---- Power Grid ----
+  if (kind === 'powergrid') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#1B5E20" />
+        <path d="M32 14l-4 18h8l-4 18" fill="none" stroke="#FFEB3B" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+        <text x="32" y="56" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="5" fontWeight="700" letterSpacing="0.8">POWERGRID</text>
+      </svg>
+    );
+  }
+
+  // ---- Tata Steel ----
+  if (kind === 'tatasteel') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#1A1F71" />
+        <text x="32" y="28" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="11" fontWeight="900" letterSpacing="-0.3">TATA</text>
+        <rect x="16" y="34" width="32" height="2" rx="1" fill="#4FC3F7" />
+        <text x="32" y="46" textAnchor="middle" dominantBaseline="middle" fill="#4FC3F7" fontFamily="Inter, Arial, sans-serif" fontSize="8" fontWeight="700" letterSpacing="1">STEEL</text>
+      </svg>
+    );
+  }
+
+  // ---- Coal India ----
+  if (kind === 'coalindia') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#1A1A1A" />
+        <text x="32" y="28" textAnchor="middle" dominantBaseline="middle" fill="#F7941D" fontFamily="Inter, Arial, sans-serif" fontSize="10" fontWeight="900" letterSpacing="-0.3">COAL</text>
+        <text x="32" y="42" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="10" fontWeight="900" letterSpacing="-0.3">INDIA</text>
+      </svg>
+    );
+  }
+
+  // ---- Asian Paints ----
+  if (kind === 'asianpaint') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <circle cx="32" cy="28" r="14" fill="#E31937" />
+        <text x="32" y="30" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="11" fontWeight="900" letterSpacing="-0.3">AP</text>
+        <text x="32" y="50" textAnchor="middle" dominantBaseline="middle" fill="#1A1A2E" fontFamily="Inter, Arial, sans-serif" fontSize="5.5" fontWeight="600" letterSpacing="0.5">ASIAN PAINTS</text>
+      </svg>
+    );
+  }
+
+  // ---- Nestle India ----
+  if (kind === 'nestleind') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <text x="32" y="30" textAnchor="middle" dominantBaseline="middle" fill="#0033A0" fontFamily="Inter, Arial, sans-serif" fontSize="11" fontWeight="800" letterSpacing="-0.3">Nestlé</text>
+        <path d="M18 40c4-3 8-5 14-5s10 2 14 5" fill="none" stroke="#0033A0" strokeWidth="1.5" />
+        <circle cx="26" cy="44" r="1.5" fill="#0033A0" /><circle cx="32" cy="42" r="1.5" fill="#0033A0" /><circle cx="38" cy="44" r="1.5" fill="#0033A0" />
+      </svg>
+    );
+  }
+
+  // ---- JSW Steel ----
+  if (kind === 'jswsteel') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#003366" />
+        <text x="32" y="30" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="16" fontWeight="900" letterSpacing="-0.5">JSW</text>
+        <rect x="16" y="38" width="32" height="2.5" rx="1.25" fill="#E31937" />
+        <text x="32" y="50" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="7" fontWeight="600" letterSpacing="1" opacity="0.8">STEEL</text>
+      </svg>
+    );
+  }
+
+  // ---- Cipla ----
+  if (kind === 'cipla') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <text x="32" y="34" textAnchor="middle" dominantBaseline="middle" fill="#E31937" fontFamily="Inter, Arial, sans-serif" fontSize="16" fontWeight="900" letterSpacing="-0.3">Cipla</text>
+        <rect x="18" y="42" width="28" height="2" rx="1" fill="#E31937" opacity="0.4" />
+      </svg>
+    );
+  }
+
+  // ---- Tech Mahindra ----
+  if (kind === 'techm') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <text x="32" y="28" textAnchor="middle" dominantBaseline="middle" fill="#E31937" fontFamily="Inter, Arial, sans-serif" fontSize="11" fontWeight="900" letterSpacing="-0.3">Tech</text>
+        <text x="32" y="42" textAnchor="middle" dominantBaseline="middle" fill="#E31937" fontFamily="Inter, Arial, sans-serif" fontSize="8" fontWeight="700" letterSpacing="0.5">Mahindra</text>
+        <path d="M14 50h36" stroke="#1A1F71" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
   return null;
 }
 
