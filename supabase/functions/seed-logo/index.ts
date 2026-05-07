@@ -147,6 +147,23 @@ Deno.serve(async (req) => {
 
     const sym = symbol.replace(/[^A-Z0-9_]/gi, '_').replace(/_+/g, '_').toUpperCase();
     const isCrypto = assetType === 'crypto';
+
+    // Never overwrite manually curated logos
+    const PROTECTED_SYMBOLS = new Set([
+      'NVDA', 'AMZN', 'BHARTIARTL', 'RELIANCE', 'TCS', 'INFY', 'TATAMOTORS', 'KOTAKBANK', 'NTPC', 'TITAN',
+      'AXISBANK', 'SBIN', 'BOSCHLTD', 'DRREDDY', 'ONGC', 'ICICIBANK', 'AAPL', 'ZOMATO', 'LT', 'BAJFINANCE',
+      'BAJAJFINSV', 'BAJAJ_AUTO', 'HDFCBANK', 'META', 'MSFT', 'GOOGL', 'GOOG', 'TSLA', 'NFLX',
+      'WIPRO', 'SUNPHARMA', 'HCLTECH', 'MARUTI', 'ADANIENT', 'HINDUNILVR', 'ITC', 'POWERGRID',
+      'TATASTEEL', 'COALINDIA', 'ASIANPAINT', 'NESTLEIND', 'JSWSTEEL', 'CIPLA', 'TECHM',
+      'TATACOMM', 'ABCAPITAL',
+    ]);
+    if (PROTECTED_SYMBOLS.has(sym)) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'Protected symbol — manual logo only' } satisfies SeedResult),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
