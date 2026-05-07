@@ -15,14 +15,16 @@ interface Mover {
   price: number;
 }
 
-async function fetchTopMovers(region: "IN" | "US", type: "gainers" | "losers"): Promise<Mover[]> {
+async function fetchTopMovers(market: "IN" | "US", type: "gainers" | "losers"): Promise<Mover[]> {
   try {
-    const url = `${SUPABASE_URL}/functions/v1/market-movers?region=${region}&count=3`;
+    const url = `${SUPABASE_URL}/functions/v1/market-movers`;
     const res = await fetch(url, {
+      method: "POST",
       headers: {
         "apikey": Deno.env.get("SUPABASE_ANON_KEY") || "",
         "Content-Type": "application/json",
       },
+      body: JSON.stringify({ market, count: 3 }),
     });
     if (!res.ok) return [];
     const data = await res.json();
@@ -30,7 +32,7 @@ async function fetchTopMovers(region: "IN" | "US", type: "gainers" | "losers"): 
     return list.slice(0, 3).map((g: any) => ({
       symbol: g.symbol || g.ticker,
       name: g.name || g.symbol,
-      change: g.changePercent ?? g.change_percent ?? 0,
+      change: g.change ?? g.changePercent ?? g.change_percent ?? 0,
       price: g.price ?? 0,
     }));
   } catch {
@@ -41,8 +43,48 @@ async function fetchTopMovers(region: "IN" | "US", type: "gainers" | "losers"): 
 function formatMoversList(movers: Mover[], currency: string, type: "gainers" | "losers"): string {
   const sign = type === "gainers" ? "+" : "";
   return movers
-    .map((g, i) => `${i + 1}. ${g.name} ${currency}${g.price.toFixed(2)} (${sign}${g.change.toFixed(2)}%)`)
+    .map((g, i) => `${i + 1}. ${g.name} ${currency}${g.price.toLocaleString("en-IN", { maximumFractionDigits: 2 })} (${sign}${g.change.toFixed(2)}%)`)
     .join("\n");
+}
+
+/** IST hour → what to send for Indian market (Mon-Fri 10am-4pm) */
+const INDIAN_SCHEDULE: Record<number, "gainers" | "losers"> = {
+  10: "gainers",
+  11: "losers",
+  12: "gainers",
+  13: "losers",
+  14: "gainers",
+  15: "gainers", // closing hour — special message added
+  16: "gainers", // after close summary (optional if market still in session)
+};
+
+/** IST hour → what to send for US market (IST 8pm-12am) */
+const US_SCHEDULE: Record<number, "gainers" | "losers"> = {
+  20: "gainers",
+  21: "losers",
+  22: "gainers",
+  23: "losers",
+  0: "losers",
+};
+
+function getISTNow(): { hour: number; day: number } {
+  const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  return { hour: ist.getHours(), day: ist.getDay() };
+}
+
+function getClosingBellSuffix(region: "IN" | "US", istHour: number): string {
+  if (region === "IN") {
+    // Indian market closes at 3:30 PM IST
+    if (istHour === 14) return "\n\n⏰ Market closes in ~1.5 hours — trade now!";
+    if (istHour === 15) return "\n\n🔔 Closing Bell! Market closes in 30 mins!";
+  }
+  if (region === "US") {
+    // US market closes at ~1:30 AM IST (4 PM ET) — but for user context 11 PM IST ≈ closing
+    if (istHour === 21) return "\n\n⏰ US market closes in ~4 hours";
+    if (istHour === 22) return "\n\n⏰ US market closes in ~3 hours — trade now!";
+    if (istHour === 23) return "\n\n🔔 US Closing Bell approaching! ~2 hours left";
+  }
+  return "";
 }
 
 Deno.serve(async (req) => {
@@ -54,65 +96,92 @@ Deno.serve(async (req) => {
 
   let body: any = {};
   try { body = await req.json(); } catch {}
-  const region: "IN" | "US" = body.region || "IN";
-  const type: "gainers" | "losers" = body.type || "gainers";
 
-  try {
-    // Block US notifications after 11:30 PM IST
-    if (region === "US") {
-      const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
-      const istMins = ist.getHours() * 60 + ist.getMinutes();
-      if (istMins > 1410) {
-        return new Response(JSON.stringify({ message: "US movers silenced after 11:30 PM IST", region }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
+  const { hour: istHour, day: istDay } = getISTNow();
+  const isWeekday = istDay >= 1 && istDay <= 5;
+
+  // If called with explicit region/type, use those (manual trigger)
+  // Otherwise auto-determine from schedule
+  const manualRegion = body.region as "IN" | "US" | undefined;
+  const manualType = body.type as "gainers" | "losers" | undefined;
+
+  const tasks: { region: "IN" | "US"; type: "gainers" | "losers" }[] = [];
+
+  if (manualRegion && manualType) {
+    tasks.push({ region: manualRegion, type: manualType });
+  } else {
+    // Auto-schedule based on IST hour
+    if (isWeekday && INDIAN_SCHEDULE[istHour]) {
+      tasks.push({ region: "IN", type: INDIAN_SCHEDULE[istHour] });
     }
-
-    const movers = await fetchTopMovers(region, type);
-    if (movers.length === 0) {
-      return new Response(JSON.stringify({ message: `No ${type} data`, region }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    if (US_SCHEDULE[istHour] !== undefined) {
+      tasks.push({ region: "US", type: US_SCHEDULE[istHour] });
     }
+  }
 
-    const currency = region === "IN" ? "₹" : "$";
-    const market = region === "IN" ? "Indian" : "US";
-    const emoji = type === "gainers" ? "🔥" : "📉";
-    const label = type === "gainers" ? "Gainers" : "Losers";
-    const title = `${emoji} Top ${market} ${label}`;
-    const bodyText = formatMoversList(movers, currency, type);
-
-    const { data: result, error } = await supabase.functions.invoke("send-push", {
-      body: {
-        all_users: true,
-        title,
-        body: bodyText,
-        category: "market_insight",
-        phase: `top_${type}_${region.toLowerCase()}`,
-        data: {
-          type: `top_${type}`,
-          region,
-          dedupe_key: `top_${type}:${region}:${new Date().toISOString().slice(0, 13)}`,
-        },
-      },
-    });
-
+  if (tasks.length === 0) {
     return new Response(JSON.stringify({
-      message: `Sent top ${type} notification`,
-      region,
-      type,
-      movers: movers.length,
-      pushResult: result,
-      error: error?.message,
+      message: "No scheduled notifications for this hour",
+      istHour,
+      istDay,
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
-  } catch (err) {
-    console.error("notify-top-gainers error:", err);
-    return new Response(JSON.stringify({ error: String(err) }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
   }
+
+  const results: any[] = [];
+
+  for (const task of tasks) {
+    try {
+      const movers = await fetchTopMovers(task.region, task.type);
+      if (movers.length === 0) {
+        results.push({ region: task.region, type: task.type, status: "no_data" });
+        continue;
+      }
+
+      const currency = task.region === "IN" ? "₹" : "$";
+      const market = task.region === "IN" ? "Indian" : "US";
+      const emoji = task.type === "gainers" ? "🔥" : "📉";
+      const label = task.type === "gainers" ? "Gainers" : "Losers";
+      const closingSuffix = getClosingBellSuffix(task.region, istHour);
+
+      const title = `${emoji} Top ${market} ${label}`;
+      const bodyText = formatMoversList(movers, currency, task.type) + closingSuffix;
+
+      const { data: pushResult, error } = await supabase.functions.invoke("send-push", {
+        body: {
+          all_users: true,
+          title,
+          body: bodyText,
+          category: "market_insight",
+          phase: `top_${task.type}_${task.region.toLowerCase()}`,
+          data: {
+            type: `top_${task.type}`,
+            region: task.region,
+            dedupe_key: `top_${task.type}:${task.region}:${new Date().toISOString().slice(0, 13)}`,
+          },
+        },
+      });
+
+      results.push({
+        region: task.region,
+        type: task.type,
+        status: "sent",
+        movers: movers.length,
+        pushResult,
+        error: error?.message,
+      });
+    } catch (err) {
+      console.error(`notify error for ${task.region}/${task.type}:`, err);
+      results.push({ region: task.region, type: task.type, status: "error", error: String(err) });
+    }
+  }
+
+  return new Response(JSON.stringify({
+    message: "Notification run complete",
+    istHour,
+    tasks: results,
+  }), {
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
 });
