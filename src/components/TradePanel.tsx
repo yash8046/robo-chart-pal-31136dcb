@@ -69,7 +69,7 @@ export default function TradePanel() {
   const bracketValid = orderType !== 'bracket' || (bracketCalc.validSL && bracketCalc.validTP);
 
   const bracketTotal = price * Number(quantity || 0);
-  const canBracket = orderType === 'bracket' && bracketValid && Number(quantity) > 0 && bracketTotal <= balance;
+  const canBracket = orderType === 'bracket' && bracketValid && Number(quantity) > 0 && heldQty > 0 && Number(quantity) <= heldQty;
 
   // Auto-suggest SL/TP when switching to bracket
   useEffect(() => {
@@ -93,7 +93,7 @@ export default function TradePanel() {
         return;
       }
       if (!canBracket) {
-        toast.error(bracketTotal > balance ? 'Insufficient balance' : 'Enter valid bracket levels');
+        toast.error(heldQty === 0 ? 'No shares to sell' : Number(quantity) > heldQty ? `Max ${heldQty} shares` : 'Enter valid bracket levels');
         return;
       }
       try {
