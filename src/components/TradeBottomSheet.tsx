@@ -251,7 +251,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       setLimitPrice('');
       setStopLossPrice('');
       setTargetPrice('');
-      setTimeInForce('DAY');
+      // timeInForce is always DAY
       setAllowMarketFallback(false);
       setProcessing(false);
       setSuccess(false);
