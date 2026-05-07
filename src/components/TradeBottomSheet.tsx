@@ -116,7 +116,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const [limitPrice, setLimitPrice] = useState('');
   const [stopLossPrice, setStopLossPrice] = useState('');
   const [targetPrice, setTargetPrice] = useState('');
-  const [timeInForce, setTimeInForce] = useState<'DAY' | 'IOC'>('DAY');
+  const timeInForce = 'DAY' as const;
   const [allowMarketFallback, setAllowMarketFallback] = useState(false);
   const [infoOpen, setInfoOpen] = useState<null | 'validity' | 'fallback' | 'bracket'>(null);
   const [processing, setProcessing] = useState(false);
@@ -251,7 +251,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       setLimitPrice('');
       setStopLossPrice('');
       setTargetPrice('');
-      setTimeInForce('DAY');
+      // timeInForce is always DAY
       setAllowMarketFallback(false);
       setProcessing(false);
       setSuccess(false);
@@ -438,30 +438,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 />
               </div>
 
-              {/* Time-in-Force */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">How long should this order stay active?</label>
-                  <button type="button" onClick={() => setInfoOpen('validity')}
-                    className="w-5 h-5 rounded-full flex items-center justify-center text-muted-foreground/60 hover:text-primary hover:bg-primary/10 transition-colors">
-                    <Info className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/10 p-1">
-                  {([
-                    { v: 'DAY', label: 'Day order', hint: 'Stays open until market close' },
-                    { v: 'IOC', label: 'Instant', hint: 'Fill immediately or cancel' },
-                  ] as const).map((t) => (
-                    <button key={t.v} type="button" onClick={() => setTimeInForce(t.v)}
-                      className={`rounded-lg py-2 px-1 text-center transition-all ${
-                        timeInForce === t.v ? 'bg-primary/15 text-primary' : 'text-muted-foreground/60 hover:bg-muted/20'
-                      }`}>
-                      <div className="text-[11px] font-bold">{t.label}</div>
-                      <div className="text-[9px] opacity-70 leading-tight">{t.hint}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
+               {/* Time-in-Force: always DAY for paper trading */}
 
               {/* Market fallback toggle */}
               <div className={`w-full rounded-xl border px-3 py-2.5 transition-all ${
@@ -691,10 +668,6 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                   <div>
                     <p className="font-bold text-foreground">Day order</p>
                     <p>Waits patiently for your limit price. If the market never reaches it before close, the order is automatically cancelled.</p>
-                  </div>
-                  <div>
-                    <p className="font-bold text-foreground">Instant (IOC)</p>
-                    <p>Immediate or Cancel. Tries to fill right now — if it can't, the order is cancelled.</p>
                   </div>
                 </div>
               </>
