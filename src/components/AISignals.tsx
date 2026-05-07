@@ -74,6 +74,15 @@ function sentimentLabel(score: number): string {
   return 'Negative';
 }
 
+function convertDollarTextToInr(text: string, rate: number) {
+  if (!text || rate <= 1) return text;
+  return text.replace(/\$(\d[\d,]*(?:\.\d+)?)/g, (_, rawAmount: string) => {
+    const amount = Number(rawAmount.replace(/,/g, ''));
+    if (!Number.isFinite(amount)) return `$${rawAmount}`;
+    return `₹${(amount * rate).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+  });
+}
+
 function SentimentBar({ score, label }: { score: number; label: string }) {
   const color = score >= 0.1 ? 'text-gain' : score <= -0.1 ? 'text-loss' : 'text-warning';
   const grad = score >= 0.1
@@ -437,6 +446,9 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
   const detailedKey = result?.detailedSignal || result?.signal || 'hold';
   const cfg = signalConfig[detailedKey as keyof typeof signalConfig] || signalConfig[result?.signal as keyof typeof signalConfig] || signalConfig.hold;
   const Icon = cfg.icon;
+  const displayReasoning = result ? convertDollarTextToInr(result.reasoning, usdToInr) : '';
+  const displayPositiveFactors = result?.positiveFactors?.map(f => convertDollarTextToInr(f, usdToInr)) || [];
+  const displayNegativeFactors = result?.negativeFactors?.map(f => convertDollarTextToInr(f, usdToInr)) || [];
 
   return (
     <div className="flex flex-col gap-3">
@@ -520,7 +532,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
                 {result.riskLevel} Vol
               </span>
             </div>
-            <p className="text-[11px] text-foreground/75 leading-relaxed">{result.reasoning}</p>
+            <p className="text-[11px] text-foreground/75 leading-relaxed">{displayReasoning}</p>
           </GlassCard>
 
           {/* Technical Summary */}
@@ -533,7 +545,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
           <SupportResistancePanel result={result} currencySymbol={currencySymbol} conversionRate={usdToInr} />
 
           {/* Factors */}
-          <FactorsList positive={result.positiveFactors} negative={result.negativeFactors} />
+          <FactorsList positive={displayPositiveFactors} negative={displayNegativeFactors} />
 
           {/* Time Horizon */}
           {result.timeHorizon && (
