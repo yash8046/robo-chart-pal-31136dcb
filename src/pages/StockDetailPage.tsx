@@ -572,12 +572,21 @@ export default function StockDetailPage() {
       setUsdToInr(rate);
 
       const isIndian = isIndianSymbol(yahooSym);
+      const convRate = isIndian ? 1 : rate;
       const rawPrice = chartData.regularMarketPrice || 0;
-      const price = isIndian ? rawPrice : rawPrice * rate;
+      const price = rawPrice * convRate;
       const prevClose = chartData.previousClose || rawPrice;
-      const prevCloseFinal = isIndian ? prevClose : prevClose * rate;
+      const prevCloseFinal = prevClose * convRate;
 
-      const candles = chartData.candles || [];
+      const rawCandles = chartData.candles || [];
+      // Convert candles to INR for US stocks so chart values match header price
+      const candles = isIndian ? rawCandles : rawCandles.map(c => ({
+        ...c,
+        open: c.open * rate,
+        high: c.high * rate,
+        low: c.low * rate,
+        close: c.close * rate,
+      }));
       setChartCandles(candles);
 
       // Compute change relative to the timeframe:
