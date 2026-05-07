@@ -82,7 +82,7 @@ export default function TradePanel() {
   const slPnl = orderType === 'bracket' && slValue > 0 && price > 0 ? bracketCalc.slPnL * Number(quantity || 0) : 0;
   const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? bracketCalc.tpPnL * Number(quantity || 0) : 0;
 
-  const availableOrderTypes: OrderMode[] = side === 'buy' ? ['market', 'limit', 'bracket'] : ['market'];
+  const availableOrderTypes: OrderMode[] = side === 'buy' ? ['market', 'limit'] : ['market', 'bracket'];
 
   const handleTrade = async () => {
     if (Number(quantity) <= 0 || price <= 0) return;
