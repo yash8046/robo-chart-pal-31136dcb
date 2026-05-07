@@ -74,6 +74,8 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   'EXIDEIND': 'exideindustries.com', 'IDEA': 'myvi.in', 'JSWENERGY': 'jsw.in',
   'LAURUSLABS': 'lauruslabs.com', 'MAXHEALTH': 'maxhealthcare.in', 'PATANJALI': 'patanjalifoods.com',
   'PHOENIXLTD': 'phoenixmills.com', 'SYNGENE': 'syngeneintl.com', 'UNIONBANK': 'unionbankofindia.co.in',
+  'WAAREEENER': 'waareeenergies.com', 'TVSELECT': 'tvs-e.in', 'OLAELEC': 'olaelectric.com',
+  'IRMENERGY': 'irmenergy.com',
   // ----- US -----
   AAPL: 'apple.com', MSFT: 'microsoft.com', GOOGL: 'abc.xyz', GOOG: 'abc.xyz',
   AMZN: 'amazon.com', TSLA: 'tesla.com', META: 'meta.com', NVDA: 'nvidia.com',
@@ -109,8 +111,8 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   CMCSA: 'comcast.com', AMAT: 'appliedmaterials.com', SOFI: 'sofi.com', RIVN: 'rivian.com', LCID: 'lucidmotors.com', HOOD: 'robinhood.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v16';
-const STORAGE_ASSET_VERSION = '20260507-batch8';
+const STORAGE_KEY = 'stock-logo-resolved-v17';
+const STORAGE_ASSET_VERSION = '20260507-batch9';
 const BUCKET = 'stock-logos';
 
 // In-memory + persisted resolution map: symbol → final working URL (or "fallback")
@@ -174,6 +176,7 @@ const MANUAL_LOGO_SYMBOLS = new Set([
   'WIPRO', 'SUNPHARMA', 'HCLTECH', 'MARUTI', 'ADANIENT', 'HINDUNILVR', 'ITC', 'POWERGRID',
   'TATASTEEL', 'COALINDIA', 'ASIANPAINT', 'NESTLEIND', 'JSWSTEEL', 'CIPLA', 'TECHM',
   'TATACOMM', 'ABCAPITAL',
+  'WAAREEENER', 'TVSELECT', 'OLAELEC', 'IRMENERGY', 'SYLPH',
 ]);
 
 async function requestServerSeed(sym: string, domain: string | null, name?: string) {
