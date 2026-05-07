@@ -16,6 +16,7 @@ import { type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSum
 import { useTechnicalSummary } from '@/hooks/useTechnicalSummary';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
+import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 
 const COMPLIANCE_DISCLAIMER = "This analysis is generated for informational and educational purposes only. It does not constitute financial, investment, or trading advice. No price predictions or recommendations are being made. Users should conduct their own research or consult a registered financial advisor.";
 
@@ -400,23 +401,25 @@ function UpdatedAgo({ timestamp }: { timestamp: number }) {
   );
 }
 
-export default function AISignals() {
+export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?: string; yahooSymbol?: string } = {}) {
   const { selectedSymbol, selectedTimeframe, marketRegion } = useTradingStore();
-  const displaySymbol = displayStockSymbol(selectedSymbol);
+  const analysisSymbol = symbolProp || selectedSymbol;
+  const effectiveRegion: 'IN' | 'US' = yahooSymbol ? (isIndianYahooSymbol(yahooSymbol) ? 'IN' : 'US') : marketRegion;
+  const displaySymbol = displayStockSymbol(analysisSymbol);
   const currencySymbol = '₹';
-  const { result, loading, error, refresh } = useStockAIAnalysis(selectedSymbol, selectedTimeframe, marketRegion);
+  const { result, loading, error, refresh } = useStockAIAnalysis(analysisSymbol, selectedTimeframe, effectiveRegion, yahooSymbol);
 
   // For US stocks, AI returns levels in USD but app displays in INR
-  const [usdToInr, setUsdToInr] = useState(() => marketRegion === 'US' ? 85.5 : 1);
+  const [usdToInr, setUsdToInr] = useState(() => effectiveRegion === 'US' ? 85.5 : 1);
   useEffect(() => {
-    if (marketRegion === 'US') {
+    if (effectiveRegion === 'US') {
       getUsdToInrRate().then(rate => setUsdToInr(rate)).catch(() => setUsdToInr(85.5));
       const unsub = subscribeToRate((rate) => setUsdToInr(rate));
       return unsub;
     } else {
       setUsdToInr(1);
     }
-  }, [marketRegion]);
+  }, [effectiveRegion]);
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
   const { awardXP, unlockAchievement } = useGamificationContext();
   const lastTrackedTsRef = useRef<number | null>(null);
@@ -521,7 +524,7 @@ export default function AISignals() {
           </GlassCard>
 
           {/* Technical Summary */}
-          <TechnicalSummarySection symbol={selectedSymbol} timeframe={selectedTimeframe} marketRegion={marketRegion} />
+          <TechnicalSummarySection symbol={yahooSymbol || analysisSymbol} timeframe={selectedTimeframe} marketRegion={effectiveRegion} />
 
           {/* Sentiment */}
           {result.sentiment && <SentimentPanel sentiment={result.sentiment} />}
