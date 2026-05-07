@@ -203,7 +203,17 @@ async function processSip(
         await supabase.functions.invoke("send-sip-failure", {
           body: { userId, symbol, amount: monthlyBudget, reason: "Market data unavailable or market closed" },
         });
-      } catch (e) { console.error("failure email error", e); }
+        await supabase.functions.invoke("send-push", {
+          body: {
+            user_ids: [userId],
+            title: `⚠️ SIP Failed: ${symbol}`,
+            body: `Could not execute ₹${monthlyBudget.toLocaleString("en-IN")} SIP — market data unavailable. Will retry.`,
+            category: "sip",
+            ignore_daily_cap: true,
+            data: { type: "sip_failed", symbol, dedupe_key: `sip_fail:${planId}:${new Date().toISOString().slice(0, 10)}` },
+          },
+        });
+      } catch (e) { console.error("failure notification error", e); }
       return { result: "failed", reason: "Market data unavailable or market closed" };
     }
 
