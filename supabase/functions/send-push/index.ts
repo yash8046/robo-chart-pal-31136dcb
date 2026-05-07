@@ -256,20 +256,33 @@ Deno.serve(async (req) => {
     // ─── Write to notification center ───
     const notifData = { ...(data || {}), ...(phase ? { phase } : {}) };
     if (!skip_center) {
+      const notifPayload = Object.keys(notifData).length ? notifData : null;
       if (isBroadcast) {
-        // Single row in broadcast_notifications
+        // New model: single row in broadcast_notifications
         await admin.from('broadcast_notifications').insert({
           category: category || 'announcement',
           title, body,
-          data: Object.keys(notifData).length ? notifData : null,
+          data: notifPayload,
         });
+        // Backward compat: also write per-user rows to notifications table
+        // so old app versions that only read from notifications still work.
+        // TODO: Remove this block once all users have updated to the new app version.
+        const legacyRows = targetUserIds.map((uid) => ({
+          user_id: uid,
+          category: category || 'announcement',
+          title, body,
+          data: notifPayload,
+        }));
+        for (let i = 0; i < legacyRows.length; i += 500) {
+          await admin.from('notifications').insert(legacyRows.slice(i, i + 500));
+        }
       } else {
         // Per-user rows in notifications
         const rows = targetUserIds.map((uid) => ({
           user_id: uid,
           category: category || 'announcement',
           title, body,
-          data: Object.keys(notifData).length ? notifData : null,
+          data: notifPayload,
         }));
         for (let i = 0; i < rows.length; i += 500) {
           await admin.from('notifications').insert(rows.slice(i, i + 500));
