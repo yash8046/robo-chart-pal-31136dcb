@@ -190,7 +190,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
     } finally {
       setAiSuggesting(false);
     }
-  }, [symbol, price, marketRegion, aiSuggesting]);
+  }, [symbol, yahooSymbol, price, aiSuggesting]);
 
   const handleAiSuggest = useCallback(() => {
     gateWithAd(fetchAiSuggestion);
