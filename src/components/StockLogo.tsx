@@ -207,19 +207,21 @@ function pickGradient(seed: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
-function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | null {
+function getBuiltInLogo(symbol: string): 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | 'bajajfin' | 'bajajauto' | null {
   const sym = cleanSymbol(symbol);
   if (sym === 'AXISBANK') return 'axis';
   if (sym === 'SBIN' || sym === 'SBI') return 'sbi';
   if (sym === 'BOSCHLTD' || sym === 'BOSCH') return 'bosch';
   if (sym === 'DRREDDY' || sym === 'DRREDDYS') return 'drreddy';
   if (sym === 'ONGC') return 'ongc';
-  // INFY now uses storage logo
+  if (sym === 'INFY' || sym === 'INFOSYS') return 'infy';
   if (sym === 'ICICIBANK' || sym === 'ICICI') return 'icici';
   if (sym === 'SENSEX' || sym === 'BSESN') return 'sensex';
   if (sym === 'AAPL' || sym === 'APPLE') return 'apple';
   if (sym === 'ZOMATO' || sym === 'ETERNAL') return 'zomato';
   if (sym === 'LT' || sym === 'LARSENTOUBRO' || sym === 'L_T') return 'lt';
+  if (sym === 'BAJFINANCE' || sym === 'BAJAJFINSV') return 'bajajfin';
+  if (sym === 'BAJAJ_AUTO') return 'bajajauto';
   return null;
 }
 
