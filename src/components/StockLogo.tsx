@@ -848,18 +848,8 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
     `${sizeMap.box} rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden ` +
     `transition-transform duration-200 ease-out group-hover:scale-[1.04] ${className}`;
 
-  // Built-in SVG logos ALWAYS take priority for curated symbols — they are
-  // hand-verified and must never be overridden by stale/wrong Storage images.
-  if (builtInLogo) {
-    return (
-      <div
-        className={`${containerBase} bg-background ring-1 ring-white/10 shadow-[0_2px_10px_rgba(0,0,0,0.25)]`}
-        aria-label={name || symbol}
-      >
-        <BuiltInLogoMark kind={builtInLogo} />
-      </div>
-    );
-  }
+  // Storage-uploaded logos always take priority (user's manual uploads).
+  // Built-in SVG logos are only used as fallback when all Storage URLs fail.
 
   // ---- Image attempt ---------------------------------------------------
   if (stage < sources.length) {
