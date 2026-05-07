@@ -74,6 +74,8 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   'EXIDEIND': 'exideindustries.com', 'IDEA': 'myvi.in', 'JSWENERGY': 'jsw.in',
   'LAURUSLABS': 'lauruslabs.com', 'MAXHEALTH': 'maxhealthcare.in', 'PATANJALI': 'patanjalifoods.com',
   'PHOENIXLTD': 'phoenixmills.com', 'SYNGENE': 'syngeneintl.com', 'UNIONBANK': 'unionbankofindia.co.in',
+  'WAAREEENER': 'waareeenergies.com', 'TVSELECT': 'tvs-e.in', 'OLAELEC': 'olaelectric.com',
+  'IRMENERGY': 'irmenergy.com',
   // ----- US -----
   AAPL: 'apple.com', MSFT: 'microsoft.com', GOOGL: 'abc.xyz', GOOG: 'abc.xyz',
   AMZN: 'amazon.com', TSLA: 'tesla.com', META: 'meta.com', NVDA: 'nvidia.com',
