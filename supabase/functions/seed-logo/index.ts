@@ -156,6 +156,7 @@ Deno.serve(async (req) => {
       'WIPRO', 'SUNPHARMA', 'HCLTECH', 'MARUTI', 'ADANIENT', 'HINDUNILVR', 'ITC', 'POWERGRID',
       'TATASTEEL', 'COALINDIA', 'ASIANPAINT', 'NESTLEIND', 'JSWSTEEL', 'CIPLA', 'TECHM',
       'TATACOMM', 'ABCAPITAL',
+      'WAAREEENER', 'TVSELECT', 'OLAELEC', 'IRMENERGY', 'SYLPH',
     ]);
     if (PROTECTED_SYMBOLS.has(sym)) {
       return new Response(
