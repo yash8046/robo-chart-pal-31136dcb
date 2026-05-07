@@ -667,12 +667,12 @@ export default function StockDetailPage() {
             if (!prev) return prev;
             const enriched = {
               ...prev,
-            marketCap: fundData.marketCap != null ? (isIndian ? fundData.marketCap : fundData.marketCap * rate) : prev.marketCap,
+            marketCap: fundData.marketCap != null ? fundData.marketCap * convRate : prev.marketCap,
             peRatio: fundData.peRatio ?? prev.peRatio,
-            eps: fundData.eps != null ? (isIndian ? fundData.eps : fundData.eps * rate) : prev.eps,
-            revenue: fundData.revenue != null ? (isIndian ? fundData.revenue : fundData.revenue * rate) : prev.revenue,
-            high52w: fundData.high52w ? (isIndian ? fundData.high52w : fundData.high52w * rate) : prev.high52w,
-            low52w: fundData.low52w ? (isIndian ? fundData.low52w : fundData.low52w * rate) : prev.low52w,
+            eps: fundData.eps != null ? fundData.eps * convRate : prev.eps,
+            revenue: fundData.revenue != null ? fundData.revenue * convRate : prev.revenue,
+            high52w: fundData.high52w ? fundData.high52w * convRate : prev.high52w,
+            low52w: fundData.low52w ? fundData.low52w * convRate : prev.low52w,
             sector: fundData.sector || prev.sector,
             industry: fundData.industry || prev.industry,
             volume: fundData.volume ?? prev.volume,
