@@ -15,31 +15,7 @@ export default function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
-  useEffect(() => {
-    if (isNative()) return;
-
-    let active = true;
-
-    const completeRedirectSignIn = async () => {
-      try {
-        setGoogleLoading(true);
-        const result = await completeGoogleWebRedirectSignIn();
-        if (!active) return;
-        if (result.error) throw result.error;
-        if (result.completed) toast.success('Signed in with Google!');
-      } catch (error: any) {
-        if (active) toast.error(error.message || 'Google sign-in failed');
-      } finally {
-        if (active) setGoogleLoading(false);
-      }
-    };
-
-    completeRedirectSignIn();
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  // No redirect completion needed — Lovable Cloud managed OAuth handles it automatically.
 
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
