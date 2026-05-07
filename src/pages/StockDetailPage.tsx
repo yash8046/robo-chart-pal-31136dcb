@@ -577,7 +577,9 @@ export default function StockDetailPage() {
       const rawPrice = chartData.regularMarketPrice || 0;
       // On timeframe changes, keep the existing live price to avoid flickering
       // due to slight differences in Yahoo's regularMarketPrice across queries
-      const price = (hasLoadedRef.current && data?.price) ? data.price : rawPrice * convRate;
+      const freshPrice = rawPrice * convRate;
+      const price = (hasLoadedRef.current && livePriceRef.current) ? livePriceRef.current : freshPrice;
+      if (!hasLoadedRef.current) livePriceRef.current = freshPrice;
       const prevClose = chartData.previousClose || rawPrice;
       const prevCloseFinal = prevClose * convRate;
 
