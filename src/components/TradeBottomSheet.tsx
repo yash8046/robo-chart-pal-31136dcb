@@ -425,7 +425,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                     : 'text-muted-foreground/60 hover:bg-muted/20'
                 }`}
               >
-                {type === 'bracket' ? 'SL+TP' : type}
+                {type === 'bracket' ? 'Stop Loss + Target Profit' : type}
               </button>
             ))}
           </div>
