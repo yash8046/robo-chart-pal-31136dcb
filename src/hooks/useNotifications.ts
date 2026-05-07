@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -31,46 +31,92 @@ export type NotificationRow = {
   } | null;
   read: boolean;
   created_at: string;
+  /** true if this came from broadcast_notifications */
+  _broadcast?: boolean;
 };
 
 /**
  * Fetches the user's notification history + unread count.
+ * Merges personal notifications (price_alert, sip, etc.) with
+ * broadcast notifications (market_insight, education) which are stored once for all users.
  * Subscribes to realtime inserts so the bell badge updates instantly.
  */
 export function useNotifications() {
   const { user } = useAuth();
-  const [items, setItems] = useState<NotificationRow[]>([]);
+  const [personalItems, setPersonalItems] = useState<NotificationRow[]>([]);
+  const [broadcastItems, setBroadcastItems] = useState<NotificationRow[]>([]);
+  const [broadcastReadIds, setBroadcastReadIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
 
   const fetchAll = useCallback(async () => {
     if (!user) return;
-    const { data } = await supabase
-      .from('notifications')
-      .select('*')
-      .eq('user_id', user.id)
-      .gte('created_at', getNotificationRetentionCutoff())
-      .order('created_at', { ascending: false })
-      .limit(50);
-    const sorted = ((data || []) as NotificationRow[]).sort((a, b) => {
+    const cutoff = getNotificationRetentionCutoff();
+
+    // Fetch personal notifications, broadcast notifications, and broadcast reads in parallel
+    const [personalRes, broadcastRes, readsRes] = await Promise.all([
+      supabase
+        .from('notifications')
+        .select('*')
+        .eq('user_id', user.id)
+        .gte('created_at', cutoff)
+        .order('created_at', { ascending: false })
+        .limit(50),
+      supabase
+        .from('broadcast_notifications')
+        .select('*')
+        .gte('created_at', cutoff)
+        .order('created_at', { ascending: false })
+        .limit(50),
+      supabase
+        .from('broadcast_notification_reads')
+        .select('broadcast_id')
+        .eq('user_id', user.id),
+    ]);
+
+    setPersonalItems((personalRes.data || []) as NotificationRow[]);
+
+    const readSet = new Set<string>((readsRes.data || []).map((r: any) => r.broadcast_id));
+    setBroadcastReadIds(readSet);
+
+    const broadcasts: NotificationRow[] = (broadcastRes.data || []).map((b: any) => ({
+      id: b.id,
+      category: b.category,
+      title: b.title,
+      body: b.body,
+      data: b.data,
+      read: readSet.has(b.id),
+      created_at: b.created_at,
+      _broadcast: true,
+    }));
+    setBroadcastItems(broadcasts);
+
+    setLoading(false);
+  }, [user]);
+
+  // Merge and sort all items
+  const items = useMemo(() => {
+    const all = [
+      ...personalItems.map(n => ({ ...n, _broadcast: false as const })),
+      ...broadcastItems,
+    ];
+    return all.sort((a, b) => {
       const important = (b.data?.importance ?? 0) - (a.data?.importance ?? 0);
       if (important !== 0 && !a.read && !b.read) return important;
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
-    setItems(sorted);
-    setLoading(false);
-  }, [user]);
+  }, [personalItems, broadcastItems]);
 
   useEffect(() => {
     if (!user) { setLoading(false); return; }
     fetchAll();
 
-    const channel = supabase
+    // Realtime for personal notifications
+    const personalChannel = supabase
       .channel(`notifications-${user.id}`)
       .on('postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
-        (payload) => setItems((prev) => {
+        (payload) => setPersonalItems((prev) => {
           const incoming = payload.new as NotificationRow;
-          // Deduplicate: skip if already in state
           if (prev.some((n) => n.id === incoming.id)) return prev;
           return [incoming, ...prev]
             .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
@@ -79,26 +125,96 @@ export function useNotifications() {
       )
       .subscribe();
 
-    return () => { supabase.removeChannel(channel); };
+    // Realtime for broadcast notifications (all inserts, no user filter)
+    const broadcastChannel = supabase
+      .channel('broadcast-notifications')
+      .on('postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'broadcast_notifications' },
+        (payload) => setBroadcastItems((prev) => {
+          const incoming = payload.new as any;
+          if (prev.some((n) => n.id === incoming.id)) return prev;
+          const row: NotificationRow = {
+            id: incoming.id,
+            category: incoming.category,
+            title: incoming.title,
+            body: incoming.body,
+            data: incoming.data,
+            read: false,
+            created_at: incoming.created_at,
+            _broadcast: true,
+          };
+          return [row, ...prev]
+            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+            .slice(0, 50);
+        })
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(personalChannel);
+      supabase.removeChannel(broadcastChannel);
+    };
   }, [user, fetchAll]);
 
   const unread = items.filter((n) => !n.read).length;
 
   const markRead = useCallback(async (id: string) => {
-    setItems((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
-    await supabase.from('notifications').update({ read: true }).eq('id', id);
-  }, []);
+    // Check if it's a broadcast
+    const item = items.find(n => n.id === id);
+    if (item?._broadcast) {
+      setBroadcastReadIds(prev => new Set([...prev, id]));
+      setBroadcastItems(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+      if (user) {
+        await supabase.from('broadcast_notification_reads').upsert(
+          { broadcast_id: id, user_id: user.id },
+          { onConflict: 'broadcast_id,user_id' }
+        );
+      }
+    } else {
+      setPersonalItems(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+      await supabase.from('notifications').update({ read: true }).eq('id', id);
+    }
+  }, [items, user]);
 
   const markAllRead = useCallback(async () => {
     if (!user) return;
-    setItems((prev) => prev.map((n) => ({ ...n, read: true })));
+
+    // Mark all personal as read
+    setPersonalItems(prev => prev.map(n => ({ ...n, read: true })));
     await supabase.from('notifications').update({ read: true }).eq('user_id', user.id).eq('read', false);
-  }, [user]);
+
+    // Mark all unread broadcasts as read
+    const unreadBroadcasts = broadcastItems.filter(n => !n.read);
+    if (unreadBroadcasts.length) {
+      const newReadIds = new Set([...broadcastReadIds, ...unreadBroadcasts.map(n => n.id)]);
+      setBroadcastReadIds(newReadIds);
+      setBroadcastItems(prev => prev.map(n => ({ ...n, read: true })));
+      const rows = unreadBroadcasts.map(n => ({ broadcast_id: n.id, user_id: user.id }));
+      for (let i = 0; i < rows.length; i += 500) {
+        await supabase.from('broadcast_notification_reads').upsert(
+          rows.slice(i, i + 500),
+          { onConflict: 'broadcast_id,user_id' }
+        );
+      }
+    }
+  }, [user, broadcastItems, broadcastReadIds]);
 
   const remove = useCallback(async (id: string) => {
-    setItems((prev) => prev.filter((n) => n.id !== id));
-    await supabase.from('notifications').delete().eq('id', id);
-  }, []);
+    const item = items.find(n => n.id === id);
+    if (item?._broadcast) {
+      // For broadcasts, just mark as read (hide from user's view)
+      setBroadcastItems(prev => prev.filter(n => n.id !== id));
+      if (user) {
+        await supabase.from('broadcast_notification_reads').upsert(
+          { broadcast_id: id, user_id: user.id },
+          { onConflict: 'broadcast_id,user_id' }
+        );
+      }
+    } else {
+      setPersonalItems(prev => prev.filter(n => n.id !== id));
+      await supabase.from('notifications').delete().eq('id', id);
+    }
+  }, [items, user]);
 
   return { items, unread, loading, markRead, markAllRead, remove, refetch: fetchAll };
 }
