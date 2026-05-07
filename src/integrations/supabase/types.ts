@@ -1443,6 +1443,7 @@ export type Database = {
         Returns: boolean
       }
       check_in_streak: { Args: { _user_id: string }; Returns: Json }
+      cleanup_old_notifications: { Args: never; Returns: undefined }
       consume_credits: {
         Args: {
           _amount: number
