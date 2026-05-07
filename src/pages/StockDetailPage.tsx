@@ -432,6 +432,7 @@ export default function StockDetailPage() {
   const [chartTf, setChartTf] = useState('1D');
   const [chartCandles, setChartCandles] = useState<YahooCandle[]>([]);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const livePriceRef = useRef<number | null>(null);
   const [niftyConstituents, setNiftyConstituents] = useState<NiftyConstituent[]>([]);
   const { marketRegion, setSelectedSymbol, setSelectedTimeframe, watchlist, loadUserWatchlist, positions } = useTradingStore();
   const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
@@ -572,12 +573,25 @@ export default function StockDetailPage() {
       setUsdToInr(rate);
 
       const isIndian = isIndianSymbol(yahooSym);
+      const convRate = isIndian ? 1 : rate;
       const rawPrice = chartData.regularMarketPrice || 0;
-      const price = isIndian ? rawPrice : rawPrice * rate;
+      // On timeframe changes, keep the existing live price to avoid flickering
+      // due to slight differences in Yahoo's regularMarketPrice across queries
+      const freshPrice = rawPrice * convRate;
+      const price = (hasLoadedRef.current && livePriceRef.current) ? livePriceRef.current : freshPrice;
+      if (!hasLoadedRef.current) livePriceRef.current = freshPrice;
       const prevClose = chartData.previousClose || rawPrice;
-      const prevCloseFinal = isIndian ? prevClose : prevClose * rate;
+      const prevCloseFinal = prevClose * convRate;
 
-      const candles = chartData.candles || [];
+      const rawCandles = chartData.candles || [];
+      // Convert candles to INR for US stocks so chart values match header price
+      const candles = isIndian ? rawCandles : rawCandles.map(c => ({
+        ...c,
+        open: c.open * rate,
+        high: c.high * rate,
+        low: c.low * rate,
+        close: c.close * rate,
+      }));
       setChartCandles(candles);
 
       // Compute change relative to the timeframe:
@@ -585,8 +599,8 @@ export default function StockDetailPage() {
       // 1W/1M/1Y → current price vs first candle's open (period change)
       let refPrice = prevCloseFinal;
       if (tf !== '1D' && candles.length > 0) {
-        const firstOpen = candles[0].open;
-        refPrice = isIndian ? firstOpen : firstOpen * rate;
+        // Candles are already converted to INR for US stocks
+        refPrice = candles[0].open;
       }
       const change = price - refPrice;
       const changePct = refPrice > 0 ? (change / refPrice) * 100 : 0;
@@ -600,14 +614,14 @@ export default function StockDetailPage() {
       const avgVol = volumes.length ? Math.round(volumes.reduce((s, v) => s + v, 0) / volumes.length) : undefined;
 
       // ─── Today's intraday high / low ───
-      const intradayCandles = (tf === '1D' ? candles : intradayData?.candles) || [];
-      let dayHighRaw: number | undefined;
-      let dayLowRaw: number | undefined;
-      if (intradayCandles.length) {
-        // Restrict to candles falling on the most recent trading day in the snapshot.
-        const lastTs = intradayCandles[intradayCandles.length - 1].time * 1000;
+      // For tf==='1D' candles are already INR-converted; for other TFs intradayData is raw
+      const intradayRaw = (tf === '1D' ? candles : intradayData?.candles) || [];
+      let dayHigh: number | undefined;
+      let dayLow: number | undefined;
+      if (intradayRaw.length) {
+        const lastTs = intradayRaw[intradayRaw.length - 1].time * 1000;
         const lastDate = new Date(lastTs);
-        const sameDay = intradayCandles.filter((c) => {
+        const sameDay = intradayRaw.filter((c) => {
           const d = new Date(c.time * 1000);
           return (
             d.getFullYear() === lastDate.getFullYear() &&
@@ -616,12 +630,14 @@ export default function StockDetailPage() {
           );
         });
         if (sameDay.length) {
-          dayHighRaw = Math.max(...sameDay.map((c) => c.high));
-          dayLowRaw = Math.min(...sameDay.map((c) => c.low));
+          const rawHigh = Math.max(...sameDay.map((c) => c.high));
+          const rawLow = Math.min(...sameDay.map((c) => c.low));
+          // tf==='1D' candles already converted; intradayData candles are raw
+          const intradayRate = tf === '1D' ? 1 : convRate;
+          dayHigh = rawHigh * intradayRate;
+          dayLow = rawLow * intradayRate;
         }
       }
-      const dayHigh = dayHighRaw != null ? (isIndian ? dayHighRaw : dayHighRaw * rate) : undefined;
-      const dayLow = dayLowRaw != null ? (isIndian ? dayLowRaw : dayLowRaw * rate) : undefined;
 
       // 2) Render the page IMMEDIATELY with chart + price + fallback fundamentals.
       // This unblocks the UI (header, chart, fixed buttons) from the slow fundamentals call.
@@ -630,13 +646,13 @@ export default function StockDetailPage() {
         change, changePercent: changePct, currency: 'INR',
         exchange: chartData.exchangeName || (isIndian ? 'NSE' : 'NASDAQ'),
         candles,
-        marketCap: stockRow?.market_cap != null ? (isIndian ? Number(stockRow.market_cap) : Number(stockRow.market_cap) * rate) : undefined,
+        marketCap: stockRow?.market_cap != null ? Number(stockRow.market_cap) * convRate : undefined,
         peRatio: stockRow?.pe_ratio != null ? Number(stockRow.pe_ratio) : undefined,
-        eps: stockRow?.eps != null ? (isIndian ? Number(stockRow.eps) : Number(stockRow.eps) * rate) : undefined,
-        revenue: stockRow?.revenue != null ? (isIndian ? Number(stockRow.revenue) : Number(stockRow.revenue) * rate) : undefined,
+        eps: stockRow?.eps != null ? Number(stockRow.eps) * convRate : undefined,
+        revenue: stockRow?.revenue != null ? Number(stockRow.revenue) * convRate : undefined,
         dividendYield: stockRow?.dividend_yield != null ? Number(stockRow.dividend_yield) : undefined,
-        high52w: candleHigh ? (isIndian ? candleHigh : candleHigh * rate) : undefined,
-        low52w: candleLow ? (isIndian ? candleLow : candleLow * rate) : undefined,
+        high52w: candleHigh,
+        low52w: candleLow,
         volume: latestVolume,
         avgVolume: avgVol,
         dayHigh,
@@ -656,12 +672,12 @@ export default function StockDetailPage() {
             if (!prev) return prev;
             const enriched = {
               ...prev,
-            marketCap: fundData.marketCap != null ? (isIndian ? fundData.marketCap : fundData.marketCap * rate) : prev.marketCap,
+            marketCap: fundData.marketCap != null ? fundData.marketCap * convRate : prev.marketCap,
             peRatio: fundData.peRatio ?? prev.peRatio,
-            eps: fundData.eps != null ? (isIndian ? fundData.eps : fundData.eps * rate) : prev.eps,
-            revenue: fundData.revenue != null ? (isIndian ? fundData.revenue : fundData.revenue * rate) : prev.revenue,
-            high52w: fundData.high52w ? (isIndian ? fundData.high52w : fundData.high52w * rate) : prev.high52w,
-            low52w: fundData.low52w ? (isIndian ? fundData.low52w : fundData.low52w * rate) : prev.low52w,
+            eps: fundData.eps != null ? fundData.eps * convRate : prev.eps,
+            revenue: fundData.revenue != null ? fundData.revenue * convRate : prev.revenue,
+            high52w: fundData.high52w ? fundData.high52w * convRate : prev.high52w,
+            low52w: fundData.low52w ? fundData.low52w * convRate : prev.low52w,
             sector: fundData.sector || prev.sector,
             industry: fundData.industry || prev.industry,
             volume: fundData.volume ?? prev.volume,
