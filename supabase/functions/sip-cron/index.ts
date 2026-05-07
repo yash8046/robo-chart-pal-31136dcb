@@ -203,7 +203,17 @@ async function processSip(
         await supabase.functions.invoke("send-sip-failure", {
           body: { userId, symbol, amount: monthlyBudget, reason: "Market data unavailable or market closed" },
         });
-      } catch (e) { console.error("failure email error", e); }
+        await supabase.functions.invoke("send-push", {
+          body: {
+            user_ids: [userId],
+            title: `⚠️ SIP Failed: ${symbol}`,
+            body: `Could not execute ₹${monthlyBudget.toLocaleString("en-IN")} SIP — market data unavailable. Will retry.`,
+            category: "sip",
+            ignore_daily_cap: true,
+            data: { type: "sip_failed", symbol, dedupe_key: `sip_fail:${planId}:${new Date().toISOString().slice(0, 10)}` },
+          },
+        });
+      } catch (e) { console.error("failure notification error", e); }
       return { result: "failed", reason: "Market data unavailable or market closed" };
     }
 
@@ -232,7 +242,17 @@ async function processSip(
           await supabase.functions.invoke("send-sip-failure", {
             body: { userId, symbol, amount: monthlyBudget, reason: "Insufficient balance" },
           });
-        } catch (e) { console.error("failure email error", e); }
+          await supabase.functions.invoke("send-push", {
+            body: {
+              user_ids: [userId],
+              title: `⚠️ SIP Failed: ${symbol}`,
+              body: `Insufficient balance for ₹${monthlyBudget.toLocaleString("en-IN")} SIP. Please add funds.`,
+              category: "sip",
+              ignore_daily_cap: true,
+              data: { type: "sip_failed", symbol, reason: "insufficient_balance", dedupe_key: `sip_fail:${planId}:${new Date().toISOString().slice(0, 10)}` },
+            },
+          });
+        } catch (e) { console.error("failure notification error", e); }
       }
       console.log(`[SIP ${planId}] ${allocation?.result}: ${allocation?.reason || "unknown"}`);
       return { result: allocation?.result === "duplicate" ? "success" : "failed", reason: allocation?.reason };
@@ -265,6 +285,27 @@ async function processSip(
     }
 
     console.log(`[SIP ${planId}] success: qty=${quantity} @ ₹${price}`);
+
+    // Push + in-app notification for successful SIP execution
+    try {
+      await supabase.functions.invoke("send-push", {
+        body: {
+          user_ids: [userId],
+          title: `✅ SIP Executed: ${symbol}`,
+          body: `₹${monthlyBudget.toLocaleString("en-IN")} invested in ${symbol} @ ₹${price.toFixed(2)} (${quantity.toFixed(4)} units)`,
+          category: "sip",
+          ignore_daily_cap: true,
+          data: {
+            type: "sip_executed",
+            symbol,
+            price: String(price),
+            quantity: String(quantity),
+            dedupe_key: `sip_exec:${planId}:${new Date().toISOString().slice(0, 10)}`,
+          },
+        },
+      });
+    } catch (e) { console.error(`[SIP ${planId}] push notification error`, e); }
+
     return { result: "success", price, quantity };
   } catch (e) {
     console.error(`[SIP ${planId}] processSip exception:`, e);
