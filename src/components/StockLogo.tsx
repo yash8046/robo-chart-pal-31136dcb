@@ -173,6 +173,7 @@ const MANUAL_LOGO_SYMBOLS = new Set([
   'BAJAJFINSV', 'BAJAJ_AUTO', 'HDFCBANK', 'META', 'MSFT', 'GOOGL', 'GOOG', 'TSLA', 'NFLX',
   'WIPRO', 'SUNPHARMA', 'HCLTECH', 'MARUTI', 'ADANIENT', 'HINDUNILVR', 'ITC', 'POWERGRID',
   'TATASTEEL', 'COALINDIA', 'ASIANPAINT', 'NESTLEIND', 'JSWSTEEL', 'CIPLA', 'TECHM',
+  'TATACOMM', 'ABCAPITAL',
 ]);
 
 async function requestServerSeed(sym: string, domain: string | null, name?: string) {
