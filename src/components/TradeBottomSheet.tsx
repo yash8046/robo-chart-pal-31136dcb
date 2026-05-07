@@ -410,7 +410,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
 
           {/* Order type selector - Buy: market+limit, Sell: market+SL+TP */}
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/10 p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/10 p-1">
             {availableOrderTypes.map((type) => (
               <button
                 key={type}
