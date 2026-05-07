@@ -28,7 +28,10 @@ export default function AuthPage() {
         if (error) throw error;
         toast.success('Signed in with Google!');
       } else {
-        const result = await signInWithGoogleWeb();
+        const result = await lovable.auth.signInWithOAuth("google", {
+          redirect_uri: window.location.origin,
+          extraParams: { prompt: 'select_account' },
+        });
         if (result.error) throw result.error;
         if (!result.redirected) {
           toast.success('Signed in with Google!');
