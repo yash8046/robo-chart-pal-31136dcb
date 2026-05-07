@@ -135,8 +135,11 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
     setAiSuggesting(true);
     haptics.light();
     try {
-      const pairLabel = marketRegion === 'US' ? symbol : `${symbol}.NS`;
-      const data = await fetchYahooFinanceData(symbol, '1d', false, marketRegion);
+      const resolvedYahoo = yahooSymbol || (isIndianYahooSymbol(`${symbol}.NS`) ? `${symbol}.NS` : symbol);
+      const isIndian = isIndianYahooSymbol(resolvedYahoo);
+      const effectiveRegion: 'IN' | 'US' = isIndian ? 'IN' : 'US';
+      const pairLabel = isIndian ? resolvedYahoo : symbol;
+      const data = await fetchYahooFinanceData(symbol, '1d', false, effectiveRegion);
       if (!data.candles || data.candles.length < 30) throw new Error('Insufficient data');
       const candles: OHLCV[] = data.candles.map(c => ({
         time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
@@ -160,7 +163,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       let sl = aiSupport || riskMetrics?.suggestedStopLoss || 0;
       let tp = aiResistance || riskMetrics?.suggestedTakeProfit || 0;
 
-      if (marketRegion === 'US' && (sl > 0 || tp > 0)) {
+      // Convert USD levels to INR for non-Indian stocks
+      if (!isIndian && (sl > 0 || tp > 0)) {
         const liveRate = await getUsdToInrRate();
         if (sl > 0) sl = sl * liveRate;
         if (tp > 0) tp = tp * liveRate;
