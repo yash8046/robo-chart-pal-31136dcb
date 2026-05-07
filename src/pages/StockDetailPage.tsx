@@ -609,14 +609,14 @@ export default function StockDetailPage() {
       const avgVol = volumes.length ? Math.round(volumes.reduce((s, v) => s + v, 0) / volumes.length) : undefined;
 
       // ─── Today's intraday high / low ───
-      const intradayCandles = (tf === '1D' ? candles : intradayData?.candles) || [];
-      let dayHighRaw: number | undefined;
-      let dayLowRaw: number | undefined;
-      if (intradayCandles.length) {
-        // Restrict to candles falling on the most recent trading day in the snapshot.
-        const lastTs = intradayCandles[intradayCandles.length - 1].time * 1000;
+      // For tf==='1D' candles are already INR-converted; for other TFs intradayData is raw
+      const intradayRaw = (tf === '1D' ? candles : intradayData?.candles) || [];
+      let dayHigh: number | undefined;
+      let dayLow: number | undefined;
+      if (intradayRaw.length) {
+        const lastTs = intradayRaw[intradayRaw.length - 1].time * 1000;
         const lastDate = new Date(lastTs);
-        const sameDay = intradayCandles.filter((c) => {
+        const sameDay = intradayRaw.filter((c) => {
           const d = new Date(c.time * 1000);
           return (
             d.getFullYear() === lastDate.getFullYear() &&
@@ -625,12 +625,14 @@ export default function StockDetailPage() {
           );
         });
         if (sameDay.length) {
-          dayHighRaw = Math.max(...sameDay.map((c) => c.high));
-          dayLowRaw = Math.min(...sameDay.map((c) => c.low));
+          const rawHigh = Math.max(...sameDay.map((c) => c.high));
+          const rawLow = Math.min(...sameDay.map((c) => c.low));
+          // tf==='1D' candles already converted; intradayData candles are raw
+          const intradayRate = tf === '1D' ? 1 : convRate;
+          dayHigh = rawHigh * intradayRate;
+          dayLow = rawLow * intradayRate;
         }
       }
-      const dayHigh = dayHighRaw != null ? (isIndian ? dayHighRaw : dayHighRaw * rate) : undefined;
-      const dayLow = dayLowRaw != null ? (isIndian ? dayLowRaw : dayLowRaw * rate) : undefined;
 
       // 2) Render the page IMMEDIATELY with chart + price + fallback fundamentals.
       // This unblocks the UI (header, chart, fixed buttons) from the slow fundamentals call.
