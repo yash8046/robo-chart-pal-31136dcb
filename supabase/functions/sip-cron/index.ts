@@ -265,6 +265,27 @@ async function processSip(
     }
 
     console.log(`[SIP ${planId}] success: qty=${quantity} @ ₹${price}`);
+
+    // Push + in-app notification for successful SIP execution
+    try {
+      await supabase.functions.invoke("send-push", {
+        body: {
+          user_ids: [userId],
+          title: `✅ SIP Executed: ${symbol}`,
+          body: `₹${monthlyBudget.toLocaleString("en-IN")} invested in ${symbol} @ ₹${price.toFixed(2)} (${quantity.toFixed(4)} units)`,
+          category: "sip",
+          ignore_daily_cap: true,
+          data: {
+            type: "sip_executed",
+            symbol,
+            price: String(price),
+            quantity: String(quantity),
+            dedupe_key: `sip_exec:${planId}:${new Date().toISOString().slice(0, 10)}`,
+          },
+        },
+      });
+    } catch (e) { console.error(`[SIP ${planId}] push notification error`, e); }
+
     return { result: "success", price, quantity };
   } catch (e) {
     console.error(`[SIP ${planId}] processSip exception:`, e);
