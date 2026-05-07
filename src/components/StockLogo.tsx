@@ -235,6 +235,7 @@ function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
     ITC: 'itc', POWERGRID: 'powergrid', TATASTEEL: 'tatasteel',
     COALINDIA: 'coalindia', ASIANPAINT: 'asianpaint', NESTLEIND: 'nestleind',
     JSWSTEEL: 'jswsteel', CIPLA: 'cipla', TECHM: 'techm',
+    TATACOMM: 'tatacomm', ABCAPITAL: 'abcapital',
   };
   return map[sym] || null;
 }
