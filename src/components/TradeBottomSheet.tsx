@@ -159,13 +159,10 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       let sl = aiSupport || riskMetrics?.suggestedStopLoss || 0;
       let tp = aiResistance || riskMetrics?.suggestedTakeProfit || 0;
 
-      if (marketRegion === 'US' && (sl > 0 || tp > 0) && price > 0) {
-        const rawUsdPrice = ruleSignal.indicators.price;
-        if (rawUsdPrice > 0) {
-          const conversionRate = price / rawUsdPrice;
-          if (sl > 0) sl = sl * conversionRate;
-          if (tp > 0) tp = tp * conversionRate;
-        }
+      if (marketRegion === 'US' && (sl > 0 || tp > 0)) {
+        const liveRate = await getUsdToInrRate();
+        if (sl > 0) sl = sl * liveRate;
+        if (tp > 0) tp = tp * liveRate;
       }
 
       if (sl <= 0 && tp <= 0) throw new Error('No levels found');
