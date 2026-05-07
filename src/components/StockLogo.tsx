@@ -109,8 +109,8 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   CMCSA: 'comcast.com', AMAT: 'appliedmaterials.com', SOFI: 'sofi.com', RIVN: 'rivian.com', LCID: 'lucidmotors.com', HOOD: 'robinhood.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v12';
-const STORAGE_ASSET_VERSION = '20260507-batch4';
+const STORAGE_KEY = 'stock-logo-resolved-v13';
+const STORAGE_ASSET_VERSION = '20260507-batch5';
 const BUCKET = 'stock-logos';
 
 // In-memory + persisted resolution map: symbol → final working URL (or "fallback")
