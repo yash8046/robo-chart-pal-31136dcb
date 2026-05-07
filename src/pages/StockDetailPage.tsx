@@ -594,8 +594,8 @@ export default function StockDetailPage() {
       // 1W/1M/1Y → current price vs first candle's open (period change)
       let refPrice = prevCloseFinal;
       if (tf !== '1D' && candles.length > 0) {
-        const firstOpen = candles[0].open;
-        refPrice = isIndian ? firstOpen : firstOpen * rate;
+        // Candles are already converted to INR for US stocks
+        refPrice = candles[0].open;
       }
       const change = price - refPrice;
       const changePct = refPrice > 0 ? (change / refPrice) * 100 : 0;
