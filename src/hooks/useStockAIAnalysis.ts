@@ -4,6 +4,7 @@ import { type OHLCV, generateRuleBasedSignal, predictNextPrice } from '@/lib/tec
 import { supabase } from '@/integrations/supabase/client';
 import type { SentimentData, PriceRange, TimeHorizon } from './useAIAnalysis';
 import { getSmartTTL, isOnCooldown, setCooldown } from '@/lib/cacheUtils';
+import { getUsdToInrRate } from '@/lib/exchangeRate';
 
 export interface StockAIResult {
   signal: 'buy' | 'sell' | 'hold';
@@ -47,6 +48,32 @@ const fallbackSentiment: SentimentData = {
 
 // Smart cache with market-aware TTL
 const cache = new Map<string, { result: StockAIResult; expiry: number }>();
+
+function convertSignalPricesToInr<T extends ReturnType<typeof generateRuleBasedSignal>>(signal: T, rate: number): T {
+  return {
+    ...signal,
+    indicators: {
+      ...signal.indicators,
+      price: signal.indicators.price * rate,
+      macd: signal.indicators.macd * rate,
+      macdSignal: signal.indicators.macdSignal * rate,
+      sma20: signal.indicators.sma20 * rate,
+      sma50: signal.indicators.sma50 * rate,
+      ema12: signal.indicators.ema12 * rate,
+      ema26: signal.indicators.ema26 * rate,
+      bbUpper: signal.indicators.bbUpper * rate,
+      bbLower: signal.indicators.bbLower * rate,
+      bbMiddle: signal.indicators.bbMiddle * rate,
+      atr: signal.indicators.atr * rate,
+      vwap: signal.indicators.vwap * rate,
+    },
+    riskMetrics: {
+      ...signal.riskMetrics,
+      suggestedStopLoss: signal.riskMetrics.suggestedStopLoss * rate,
+      suggestedTakeProfit: signal.riskMetrics.suggestedTakeProfit * rate,
+    },
+  };
+}
 
 export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegion: 'IN' | 'US' = 'IN', yahooSymbol?: string) {
   const [result, setResult] = useState<StockAIResult | null>(null);
@@ -104,8 +131,11 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
       }));
 
-      const ruleSignal = generateRuleBasedSignal(candles);
-      const prediction = predictNextPrice(candles);
+      const rawRuleSignal = generateRuleBasedSignal(candles);
+      const rawPrediction = predictNextPrice(candles);
+      const conversionRate = marketRegion === 'US' ? await getUsdToInrRate().catch(() => 85.5) : 1;
+      const ruleSignal = conversionRate === 1 ? rawRuleSignal : convertSignalPricesToInr(rawRuleSignal, conversionRate);
+      const prediction = conversionRate === 1 ? rawPrediction : { ...rawPrediction, predicted: rawPrediction.predicted * conversionRate };
 
       const pairLabel = yahooSymbol || (marketRegion === 'US' ? symbol : `${symbol}.NS`);
       const { data: aiData, error: fnError } = await supabase.functions.invoke('ai-analysis', {
@@ -113,6 +143,8 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
           indicators: ruleSignal.indicators,
           pair: pairLabel,
           timeframe,
+          displayCurrencyLabel: 'INR (₹)',
+          displayCurrencySymbol: '₹',
           ruleSignal: {
             signal: ruleSignal.signal,
             confidence: ruleSignal.confidence,
@@ -165,8 +197,11 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         const candles: OHLCV[] = data.candles.map(c => ({
           time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
         }));
-        const ruleSignal = generateRuleBasedSignal(candles);
-        const prediction = predictNextPrice(candles);
+        const rawRuleSignal = generateRuleBasedSignal(candles);
+        const rawPrediction = predictNextPrice(candles);
+        const conversionRate = marketRegion === 'US' ? await getUsdToInrRate().catch(() => 85.5) : 1;
+        const ruleSignal = conversionRate === 1 ? rawRuleSignal : convertSignalPricesToInr(rawRuleSignal, conversionRate);
+        const prediction = conversionRate === 1 ? rawPrediction : { ...rawPrediction, predicted: rawPrediction.predicted * conversionRate };
 
         const fallbackResult: StockAIResult = {
           signal: ruleSignal.signal,
