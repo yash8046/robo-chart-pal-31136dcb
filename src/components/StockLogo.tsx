@@ -750,6 +750,35 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
     );
   }
 
+  if (kind === 'tatacomm') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <ellipse cx="32" cy="24" rx="14" ry="10" fill="#486AAE" />
+        <rect x="29" y="14" width="6" height="12" fill="#FFFFFF" />
+        <text x="32" y="44" textAnchor="middle" dominantBaseline="middle" fill="#486AAE" fontFamily="Inter, Arial, sans-serif" fontSize="7" fontWeight="800" letterSpacing="0.3">TATA COMM</text>
+      </svg>
+    );
+  }
+
+  if (kind === 'abcapital') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <g transform="translate(12,12)">
+          <path d="M20 0 L24 8 L20 6 L16 8 Z" fill="#F5A623" />
+          <path d="M20 6 L28 14 L24 8 Z" fill="#F5A623" />
+          <path d="M20 6 L12 14 L16 8 Z" fill="#F5A623" />
+          <path d="M12 14 L8 18 L16 8 Z" fill="#F7C948" />
+          <path d="M28 14 L32 18 L24 8 Z" fill="#F7C948" />
+          <path d="M8 18 L4 24 L12 14 Z" fill="#F7C948" />
+          <path d="M32 18 L36 24 L28 14 Z" fill="#F7C948" />
+        </g>
+        <text x="32" y="50" textAnchor="middle" dominantBaseline="middle" fill="#C0392B" fontFamily="Inter, Arial, sans-serif" fontSize="5.5" fontWeight="800" letterSpacing="0.2">AB CAPITAL</text>
+      </svg>
+    );
+  }
+
   return null;
 }
 
