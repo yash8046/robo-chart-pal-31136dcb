@@ -301,10 +301,37 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
   }
 
   if (kind === 'infy') {
+    // Infosys — blue wordmark on white background
     return (
       <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-        <rect width="64" height="64" rx="14" fill="#F8FAFC" />
-        <path d="M16 42h32v7H16zM20 16h24v7H20zM26 27h18v7H26z" fill="#007CC3" />
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <text x="32" y="30" textAnchor="middle" dominantBaseline="middle" fill="#007CC3" fontFamily="Inter, Arial, sans-serif" fontSize="11" fontWeight="800" letterSpacing="-0.3">Infosys</text>
+        <rect x="14" y="38" width="36" height="3" rx="1.5" fill="#007CC3" />
+        <rect x="14" y="43" width="22" height="3" rx="1.5" fill="#007CC3" opacity="0.5" />
+      </svg>
+    );
+  }
+
+  if (kind === 'bajajfin') {
+    // Bajaj Finance / Bajaj Finserv — navy blue with "Bajaj" wordmark
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <text x="32" y="28" textAnchor="middle" dominantBaseline="middle" fill="#00308F" fontFamily="Inter, Arial, sans-serif" fontSize="13" fontWeight="900" letterSpacing="-0.5">Bajaj</text>
+        <rect x="14" y="36" width="36" height="2.5" rx="1.25" fill="#00308F" />
+        <text x="32" y="48" textAnchor="middle" dominantBaseline="middle" fill="#00308F" fontFamily="Inter, Arial, sans-serif" fontSize="7" fontWeight="600" letterSpacing="0.5" opacity="0.7">FINSERV</text>
+      </svg>
+    );
+  }
+
+  if (kind === 'bajajauto') {
+    // Bajaj Auto — the classic Bajaj blue shield style
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <path d="M32 10 L50 20 L50 40 L32 54 L14 40 L14 20 Z" fill="#00308F" />
+        <text x="32" y="34" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="10" fontWeight="800" letterSpacing="-0.3">BAJAJ</text>
+        <text x="32" y="44" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="6" fontWeight="600" letterSpacing="1" opacity="0.85">AUTO</text>
       </svg>
     );
   }
