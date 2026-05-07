@@ -109,8 +109,8 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   CMCSA: 'comcast.com', AMAT: 'appliedmaterials.com', SOFI: 'sofi.com', RIVN: 'rivian.com', LCID: 'lucidmotors.com', HOOD: 'robinhood.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v11';
-const STORAGE_ASSET_VERSION = '20260504-batch3';
+const STORAGE_KEY = 'stock-logo-resolved-v12';
+const STORAGE_ASSET_VERSION = '20260507-batch4';
 const BUCKET = 'stock-logos';
 
 // In-memory + persisted resolution map: symbol → final working URL (or "fallback")
@@ -817,7 +817,9 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
     `${sizeMap.box} rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden ` +
     `transition-transform duration-200 ease-out group-hover:scale-[1.04] ${className}`;
 
-  if (builtInLogo) {
+  // Built-in SVG is now a FALLBACK — Storage-uploaded logos always take priority.
+  // We only render the built-in if all Storage URLs have failed.
+  if (builtInLogo && stage >= sources.length) {
     return (
       <div
         className={`${containerBase} bg-background ring-1 ring-white/10 shadow-[0_2px_10px_rgba(0,0,0,0.25)]`}
@@ -892,6 +894,18 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   }
 
   // ---- Beautiful generated fallback -----------------------------------
+  // If we have a built-in SVG, prefer it over gradient initials
+  if (builtInLogo) {
+    return (
+      <div
+        className={`${containerBase} bg-background ring-1 ring-white/10 shadow-[0_2px_10px_rgba(0,0,0,0.25)]`}
+        aria-label={name || symbol}
+      >
+        <BuiltInLogoMark kind={builtInLogo} />
+      </div>
+    );
+  }
+
   const g = pickGradient(sym + (name || ''));
   const initials = getInitials(symbol, name);
 
