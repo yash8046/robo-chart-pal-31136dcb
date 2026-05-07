@@ -542,7 +542,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
           {result.sentiment && <SentimentPanel sentiment={result.sentiment} />}
 
           {/* Support / Resistance */}
-          <SupportResistancePanel result={result} currencySymbol={currencySymbol} conversionRate={usdToInr} />
+          <SupportResistancePanel result={result} currencySymbol={currencySymbol} conversionRate={1} />
 
           {/* Factors */}
           <FactorsList positive={displayPositiveFactors} negative={displayNegativeFactors} />
