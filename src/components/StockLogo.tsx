@@ -173,6 +173,7 @@ const MANUAL_LOGO_SYMBOLS = new Set([
   'BAJAJFINSV', 'BAJAJ_AUTO', 'HDFCBANK', 'META', 'MSFT', 'GOOGL', 'GOOG', 'TSLA', 'NFLX',
   'WIPRO', 'SUNPHARMA', 'HCLTECH', 'MARUTI', 'ADANIENT', 'HINDUNILVR', 'ITC', 'POWERGRID',
   'TATASTEEL', 'COALINDIA', 'ASIANPAINT', 'NESTLEIND', 'JSWSTEEL', 'CIPLA', 'TECHM',
+  'TATACOMM', 'ABCAPITAL',
 ]);
 
 async function requestServerSeed(sym: string, domain: string | null, name?: string) {
@@ -213,7 +214,7 @@ function pickGradient(seed: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
-type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | 'bajajfin' | 'bajajauto' | 'tcs' | 'hdfcbank' | 'kotakbank' | 'tatamotors' | 'ntpc' | 'titan' | 'nvda' | 'amzn' | 'meta' | 'msft' | 'googl' | 'tsla' | 'nflx' | 'wipro' | 'sunpharma' | 'hcltech' | 'maruti' | 'adanient' | 'hindunilvr' | 'itc' | 'powergrid' | 'tatasteel' | 'coalindia' | 'asianpaint' | 'nestleind' | 'jswsteel' | 'cipla' | 'techm';
+type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | 'bajajfin' | 'bajajauto' | 'tcs' | 'hdfcbank' | 'kotakbank' | 'tatamotors' | 'ntpc' | 'titan' | 'nvda' | 'amzn' | 'meta' | 'msft' | 'googl' | 'tsla' | 'nflx' | 'wipro' | 'sunpharma' | 'hcltech' | 'maruti' | 'adanient' | 'hindunilvr' | 'itc' | 'powergrid' | 'tatasteel' | 'coalindia' | 'asianpaint' | 'nestleind' | 'jswsteel' | 'cipla' | 'techm' | 'tatacomm' | 'abcapital';
 
 function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
   const sym = cleanSymbol(symbol);
@@ -234,6 +235,7 @@ function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
     ITC: 'itc', POWERGRID: 'powergrid', TATASTEEL: 'tatasteel',
     COALINDIA: 'coalindia', ASIANPAINT: 'asianpaint', NESTLEIND: 'nestleind',
     JSWSTEEL: 'jswsteel', CIPLA: 'cipla', TECHM: 'techm',
+    TATACOMM: 'tatacomm', ABCAPITAL: 'abcapital',
   };
   return map[sym] || null;
 }
@@ -744,6 +746,35 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
         <text x="32" y="28" textAnchor="middle" dominantBaseline="middle" fill="#E31937" fontFamily="Inter, Arial, sans-serif" fontSize="11" fontWeight="900" letterSpacing="-0.3">Tech</text>
         <text x="32" y="42" textAnchor="middle" dominantBaseline="middle" fill="#E31937" fontFamily="Inter, Arial, sans-serif" fontSize="8" fontWeight="700" letterSpacing="0.5">Mahindra</text>
         <path d="M14 50h36" stroke="#1A1F71" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  if (kind === 'tatacomm') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <ellipse cx="32" cy="24" rx="14" ry="10" fill="#486AAE" />
+        <rect x="29" y="14" width="6" height="12" fill="#FFFFFF" />
+        <text x="32" y="44" textAnchor="middle" dominantBaseline="middle" fill="#486AAE" fontFamily="Inter, Arial, sans-serif" fontSize="7" fontWeight="800" letterSpacing="0.3">TATA COMM</text>
+      </svg>
+    );
+  }
+
+  if (kind === 'abcapital') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <g transform="translate(12,12)">
+          <path d="M20 0 L24 8 L20 6 L16 8 Z" fill="#F5A623" />
+          <path d="M20 6 L28 14 L24 8 Z" fill="#F5A623" />
+          <path d="M20 6 L12 14 L16 8 Z" fill="#F5A623" />
+          <path d="M12 14 L8 18 L16 8 Z" fill="#F7C948" />
+          <path d="M28 14 L32 18 L24 8 Z" fill="#F7C948" />
+          <path d="M8 18 L4 24 L12 14 Z" fill="#F7C948" />
+          <path d="M32 18 L36 24 L28 14 Z" fill="#F7C948" />
+        </g>
+        <text x="32" y="50" textAnchor="middle" dominantBaseline="middle" fill="#C0392B" fontFamily="Inter, Arial, sans-serif" fontSize="5.5" fontWeight="800" letterSpacing="0.2">AB CAPITAL</text>
       </svg>
     );
   }
