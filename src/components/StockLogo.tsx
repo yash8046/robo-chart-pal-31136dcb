@@ -915,8 +915,17 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   }
 
   // ---- Beautiful generated fallback -----------------------------------
-  // Built-in logos already handled above — this point is only reached for
-  // symbols without a built-in logo.
+  // If we have a built-in SVG, prefer it over gradient initials
+  if (builtInLogo) {
+    return (
+      <div
+        className={`${containerBase} bg-background ring-1 ring-white/10 shadow-[0_2px_10px_rgba(0,0,0,0.25)]`}
+        aria-label={name || symbol}
+      >
+        <BuiltInLogoMark kind={builtInLogo} />
+      </div>
+    );
+  }
 
   const g = pickGradient(sym + (name || ''));
   const initials = getInitials(symbol, name);
