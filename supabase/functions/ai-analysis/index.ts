@@ -20,8 +20,14 @@ serve(async (req) => {
     const { indicators, pair, timeframe, ruleSignal, displayCurrencyLabel, displayCurrencySymbol } = await req.json();
     const supabase = getSupabaseClient();
 
-    // Check cache first
-    const cacheKey = `${pair}-${timeframe}`;
+    const isIndian = pair.endsWith('.NS');
+    const isCrypto = !isIndian && !pair.includes('/');
+    const assetType = isCrypto ? 'crypto' : 'stock';
+    const currencyLabel = displayCurrencyLabel || (isIndian ? 'INR (₹)' : 'USD ($)');
+    const currencySymbol = displayCurrencySymbol || (currencyLabel.includes('₹') ? '₹' : '$');
+
+    // Check cache first. Currency is part of the key so old USD text is not reused for INR display.
+    const cacheKey = `${pair}-${timeframe}-${currencySymbol}`;
     const { data: cached } = await supabase
       .from('ai_insights_cache')
       .select('result')
@@ -38,12 +44,6 @@ serve(async (req) => {
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
-
-    const isIndian = pair.endsWith('.NS');
-    const isCrypto = !isIndian && !pair.includes('/');
-    const assetType = isCrypto ? 'crypto' : 'stock';
-    const currencyLabel = displayCurrencyLabel || (isIndian ? 'INR (₹)' : 'USD ($)');
-    const currencySymbol = displayCurrencySymbol || (currencyLabel.includes('₹') ? '₹' : '$');
 
     const systemPrompt = `You are a financial market data analyst that provides PURELY OBSERVATIONAL and DESCRIPTIVE analysis. You do NOT provide financial advice, predictions, or recommendations.
 
