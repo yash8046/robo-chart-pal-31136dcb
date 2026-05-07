@@ -48,7 +48,7 @@ const fallbackSentiment: SentimentData = {
 // Smart cache with market-aware TTL
 const cache = new Map<string, { result: StockAIResult; expiry: number }>();
 
-export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegion: 'IN' | 'US' = 'IN') {
+export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegion: 'IN' | 'US' = 'IN', yahooSymbol?: string) {
   const [result, setResult] = useState<StockAIResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +58,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
   useEffect(() => {
     if (symbol !== lastSymbol.current) {
       lastSymbol.current = symbol;
-      const cacheKey = `${symbol}-${timeframe}`;
+      const cacheKey = `${symbol}-${yahooSymbol || ''}-${timeframe}-${marketRegion}`;
       const cached = cache.get(cacheKey);
       if (cached && cached.expiry > Date.now()) {
         setResult(cached.result);
@@ -68,10 +68,10 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         setError(null);
       }
     }
-  }, [symbol, timeframe]);
+  }, [symbol, timeframe, marketRegion, yahooSymbol]);
 
   const analyze = useCallback(async () => {
-    const cacheKey = `${symbol}-${timeframe}`;
+    const cacheKey = `${symbol}-${yahooSymbol || ''}-${timeframe}-${marketRegion}`;
 
     // Check cooldown to prevent spam
     if (isOnCooldown(cacheKey)) {
@@ -91,7 +91,9 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
     setError(null);
 
     try {
-      const data = await fetchYahooFinanceData(symbol, timeframe, false, marketRegion);
+      const analysisSymbol = yahooSymbol || symbol;
+      const symbolIsYahoo = !!yahooSymbol || analysisSymbol.includes('.') || analysisSymbol.startsWith('^');
+      const data = await fetchYahooFinanceData(analysisSymbol, timeframe, false, marketRegion, false, symbolIsYahoo);
       if (!data.candles || data.candles.length < 50) {
         setError('Insufficient candle data');
         setLoading(false);
@@ -105,7 +107,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
       const ruleSignal = generateRuleBasedSignal(candles);
       const prediction = predictNextPrice(candles);
 
-      const pairLabel = marketRegion === 'US' ? symbol : `${symbol}.NS`;
+      const pairLabel = yahooSymbol || (marketRegion === 'US' ? symbol : `${symbol}.NS`);
       const { data: aiData, error: fnError } = await supabase.functions.invoke('ai-analysis', {
         body: {
           indicators: ruleSignal.indicators,
@@ -157,7 +159,9 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
     } catch (e: any) {
       console.error(`Stock AI analysis error (${symbol}):`, e);
       try {
-        const data = await fetchYahooFinanceData(symbol, timeframe, false, marketRegion);
+        const analysisSymbol = yahooSymbol || symbol;
+        const symbolIsYahoo = !!yahooSymbol || analysisSymbol.includes('.') || analysisSymbol.startsWith('^');
+        const data = await fetchYahooFinanceData(analysisSymbol, timeframe, false, marketRegion, false, symbolIsYahoo);
         const candles: OHLCV[] = data.candles.map(c => ({
           time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
         }));
@@ -197,7 +201,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
     } finally {
       setLoading(false);
     }
-  }, [symbol, timeframe, marketRegion]);
+  }, [symbol, timeframe, marketRegion, yahooSymbol]);
 
   return { result, loading, error, refresh: analyze };
 }
