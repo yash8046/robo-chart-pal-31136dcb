@@ -341,9 +341,11 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
     }
   };
 
-  const quickQty = isBuy || orderType === 'bracket'
+  const quickQty = isBuy
     ? [1, 5, 10, 25]
-    : [Math.floor(heldQty * 0.25), Math.floor(heldQty * 0.5), Math.floor(heldQty * 0.75), heldQty].filter(v => v > 0);
+    : orderType === 'bracket'
+      ? [Math.floor(heldQty * 0.25), Math.floor(heldQty * 0.5), Math.floor(heldQty * 0.75), heldQty].filter(v => v > 0)
+      : [Math.floor(heldQty * 0.25), Math.floor(heldQty * 0.5), Math.floor(heldQty * 0.75), heldQty].filter(v => v > 0);
 
   const formatINR = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
