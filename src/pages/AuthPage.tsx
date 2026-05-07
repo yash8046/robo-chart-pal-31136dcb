@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Zap, Mail, Lock, User, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { isNative, nativeGoogleSignIn } from '@/lib/capacitorAuth';
-import { completeGoogleWebRedirectSignIn, signInWithGoogleWeb } from '@/lib/firebaseClient';
+import { lovable } from '@/integrations/lovable/index';
 import { suppressAdsFor } from '@/lib/adService';
 
 export default function AuthPage() {
