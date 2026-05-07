@@ -23,46 +23,30 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
   const { data: sipTransactions = [] } = useSipTransactions();
   const [quantity, setQuantity] = useState('');
   const [side, setSide] = useState<'buy' | 'sell'>(forcedSide || 'buy');
-  const [orderType, setOrderType] = useState<'market' | 'limit'>('market');
-  const [limitPrice, setLimitPrice] = useState('');
+  const orderType = 'market' as const;
   useEffect(() => { if (forcedSide) setSide(forcedSide); }, [forcedSide]);
 
   const pairInfo = CRYPTO_PAIRS.find((p) => p.symbol === selectedPair);
   const currentPosition = positions.find((p) => p.pair === selectedPair);
   const heldQty = currentPosition?.quantity || 0;
   const livePriceINR = livePrice * usdToInr;
-  const limitPriceValue = Number(limitPrice);
-  const orderPriceINR = orderType === 'limit' ? limitPriceValue : livePriceINR;
+  const orderPriceINR = livePriceINR;
   const total = orderPriceINR * (parseFloat(quantity) || 0);
   const pairLabel = pairInfo?.label || selectedPair;
   const canTradeSide = (tradeSide: 'buy' | 'sell') => livePrice > 0 && parseFloat(quantity) > 0 &&
     (tradeSide === 'sell'
-      ? orderType === 'market' && heldQty > 0 && parseFloat(quantity) <= heldQty
+      ? heldQty > 0 && parseFloat(quantity) <= heldQty
       : orderPriceINR > 0 && total <= balance);
   const canTrade = canTradeSide(side);
 
   const handleTrade = async (tradeSide = side) => {
     if (!canTradeSide(tradeSide)) {
-      if (orderType === 'limit' && tradeSide === 'sell') {
-        toast.error('Limit orders currently support LONG only');
-        return;
-      }
-      if (orderType === 'limit' && tradeSide === 'buy') {
-        toast.error(total > balance ? 'Insufficient available balance' : 'Enter a valid limit price');
-        return;
-      }
       if (tradeSide === 'sell') {
         toast.error(heldQty === 0 ? `No ${pairInfo?.baseAsset} to close` : `Max: ${heldQty} ${pairInfo?.baseAsset}`);
       }
       return;
     }
     try {
-      if (orderType === 'limit' && tradeSide === 'buy') {
-        if (livePriceINR > limitPriceValue) {
-          toast.error('Limit price not reached yet');
-          return;
-        }
-      }
       
       const executed = await executeTrade(selectedPair, tradeSide, livePrice, parseFloat(quantity));
       if (!executed) return;
