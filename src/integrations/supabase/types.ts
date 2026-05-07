@@ -44,6 +44,62 @@ export type Database = {
         }
         Relationships: []
       }
+      broadcast_notification_reads: {
+        Row: {
+          broadcast_id: string
+          id: string
+          read_at: string
+          user_id: string
+        }
+        Insert: {
+          broadcast_id: string
+          id?: string
+          read_at?: string
+          user_id: string
+        }
+        Update: {
+          broadcast_id?: string
+          id?: string
+          read_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "broadcast_notification_reads_broadcast_id_fkey"
+            columns: ["broadcast_id"]
+            isOneToOne: false
+            referencedRelation: "broadcast_notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      broadcast_notifications: {
+        Row: {
+          body: string
+          category: string
+          created_at: string
+          data: Json | null
+          id: string
+          title: string
+        }
+        Insert: {
+          body: string
+          category: string
+          created_at?: string
+          data?: Json | null
+          id?: string
+          title: string
+        }
+        Update: {
+          body?: string
+          category?: string
+          created_at?: string
+          data?: Json | null
+          id?: string
+          title?: string
+        }
+        Relationships: []
+      }
       daily_missions: {
         Row: {
           completed: boolean
