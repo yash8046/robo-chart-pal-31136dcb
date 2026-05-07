@@ -16,6 +16,7 @@ import { type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSum
 import { useTechnicalSummary } from '@/hooks/useTechnicalSummary';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
+import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 
 const COMPLIANCE_DISCLAIMER = "This analysis is generated for informational and educational purposes only. It does not constitute financial, investment, or trading advice. No price predictions or recommendations are being made. Users should conduct their own research or consult a registered financial advisor.";
 
@@ -71,6 +72,15 @@ function sentimentLabel(score: number): string {
   if (score >= -0.1) return 'Neutral';
   if (score >= -0.4) return 'Slightly Negative';
   return 'Negative';
+}
+
+function convertDollarTextToInr(text: string, rate: number) {
+  if (!text || rate <= 1) return text;
+  return text.replace(/\$(\d[\d,]*(?:\.\d+)?)/g, (_, rawAmount: string) => {
+    const amount = Number(rawAmount.replace(/,/g, ''));
+    if (!Number.isFinite(amount)) return `$${rawAmount}`;
+    return `₹${(amount * rate).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+  });
 }
 
 function SentimentBar({ score, label }: { score: number; label: string }) {
@@ -400,23 +410,25 @@ function UpdatedAgo({ timestamp }: { timestamp: number }) {
   );
 }
 
-export default function AISignals() {
+export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?: string; yahooSymbol?: string } = {}) {
   const { selectedSymbol, selectedTimeframe, marketRegion } = useTradingStore();
-  const displaySymbol = displayStockSymbol(selectedSymbol);
+  const analysisSymbol = symbolProp || selectedSymbol;
+  const effectiveRegion: 'IN' | 'US' = yahooSymbol ? (isIndianYahooSymbol(yahooSymbol) ? 'IN' : 'US') : marketRegion;
+  const displaySymbol = displayStockSymbol(analysisSymbol);
   const currencySymbol = '₹';
-  const { result, loading, error, refresh } = useStockAIAnalysis(selectedSymbol, selectedTimeframe, marketRegion);
+  const { result, loading, error, refresh } = useStockAIAnalysis(analysisSymbol, selectedTimeframe, effectiveRegion, yahooSymbol);
 
   // For US stocks, AI returns levels in USD but app displays in INR
-  const [usdToInr, setUsdToInr] = useState(() => marketRegion === 'US' ? 85.5 : 1);
+  const [usdToInr, setUsdToInr] = useState(() => effectiveRegion === 'US' ? 85.5 : 1);
   useEffect(() => {
-    if (marketRegion === 'US') {
+    if (effectiveRegion === 'US') {
       getUsdToInrRate().then(rate => setUsdToInr(rate)).catch(() => setUsdToInr(85.5));
       const unsub = subscribeToRate((rate) => setUsdToInr(rate));
       return unsub;
     } else {
       setUsdToInr(1);
     }
-  }, [marketRegion]);
+  }, [effectiveRegion]);
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
   const { awardXP, unlockAchievement } = useGamificationContext();
   const lastTrackedTsRef = useRef<number | null>(null);
@@ -434,6 +446,9 @@ export default function AISignals() {
   const detailedKey = result?.detailedSignal || result?.signal || 'hold';
   const cfg = signalConfig[detailedKey as keyof typeof signalConfig] || signalConfig[result?.signal as keyof typeof signalConfig] || signalConfig.hold;
   const Icon = cfg.icon;
+  const displayReasoning = result ? convertDollarTextToInr(result.reasoning, usdToInr) : '';
+  const displayPositiveFactors = result?.positiveFactors?.map(f => convertDollarTextToInr(f, usdToInr)) || [];
+  const displayNegativeFactors = result?.negativeFactors?.map(f => convertDollarTextToInr(f, usdToInr)) || [];
 
   return (
     <div className="flex flex-col gap-3">
@@ -517,11 +532,11 @@ export default function AISignals() {
                 {result.riskLevel} Vol
               </span>
             </div>
-            <p className="text-[11px] text-foreground/75 leading-relaxed">{result.reasoning}</p>
+            <p className="text-[11px] text-foreground/75 leading-relaxed">{displayReasoning}</p>
           </GlassCard>
 
           {/* Technical Summary */}
-          <TechnicalSummarySection symbol={selectedSymbol} timeframe={selectedTimeframe} marketRegion={marketRegion} />
+          <TechnicalSummarySection symbol={yahooSymbol || analysisSymbol} timeframe={selectedTimeframe} marketRegion={effectiveRegion} />
 
           {/* Sentiment */}
           {result.sentiment && <SentimentPanel sentiment={result.sentiment} />}
@@ -530,7 +545,7 @@ export default function AISignals() {
           <SupportResistancePanel result={result} currencySymbol={currencySymbol} conversionRate={usdToInr} />
 
           {/* Factors */}
-          <FactorsList positive={result.positiveFactors} negative={result.negativeFactors} />
+          <FactorsList positive={displayPositiveFactors} negative={displayNegativeFactors} />
 
           {/* Time Horizon */}
           {result.timeHorizon && (
