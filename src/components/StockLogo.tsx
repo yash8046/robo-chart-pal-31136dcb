@@ -109,7 +109,7 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   CMCSA: 'comcast.com', AMAT: 'appliedmaterials.com', SOFI: 'sofi.com', RIVN: 'rivian.com', LCID: 'lucidmotors.com', HOOD: 'robinhood.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v10';
+const STORAGE_KEY = 'stock-logo-resolved-v11';
 const STORAGE_ASSET_VERSION = '20260504-batch3';
 const BUCKET = 'stock-logos';
 
