@@ -574,7 +574,9 @@ export default function StockDetailPage() {
       const isIndian = isIndianSymbol(yahooSym);
       const convRate = isIndian ? 1 : rate;
       const rawPrice = chartData.regularMarketPrice || 0;
-      const price = rawPrice * convRate;
+      // On timeframe changes, keep the existing live price to avoid flickering
+      // due to slight differences in Yahoo's regularMarketPrice across queries
+      const price = (hasLoadedRef.current && data?.price) ? data.price : rawPrice * convRate;
       const prevClose = chartData.previousClose || rawPrice;
       const prevCloseFinal = prevClose * convRate;
 
