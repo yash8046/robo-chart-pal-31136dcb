@@ -51,7 +51,6 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
       const executed = await executeTrade(selectedPair, tradeSide, livePrice, parseFloat(quantity));
       if (!executed) return;
       setQuantity('');
-      setLimitPrice('');
       haptics.heavy();
       toast.success(`${tradeSide === 'buy' ? 'Buy' : 'Sell'} order executed`);
       showRewardedInterstitialAfterExecution(2500).catch(() => {});
@@ -91,16 +90,6 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
           <span className="text-[9px] text-warning/50 font-medium">Virtual Money</span>
         </div>
 
-        <div className="flex gap-1 bg-card/30 rounded-xl p-0.5">
-          {(['market', 'limit'] as const).map(type => (
-            <button key={type} onClick={() => setOrderType(type)}
-              className={`flex-1 py-1.5 text-[10px] font-semibold rounded-lg transition-all capitalize tracking-wide ${
-                orderType === type ? 'bg-primary/10 text-primary' : 'text-muted-foreground/50 hover:text-foreground/70'
-              }`}>
-              {type}
-            </button>
-          ))}
-        </div>
 
         <div>
           <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Symbol</label>
@@ -121,20 +110,6 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
           )}
         </div>
 
-        {orderType === 'limit' && (
-          <div>
-            <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Limit Price</label>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              value={limitPrice}
-              onChange={(e) => setLimitPrice(e.target.value)}
-              placeholder="Buy only at or below"
-              className="w-full bg-card/30 rounded-xl px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground/30 border-0 focus:outline-none focus:ring-1 focus:ring-primary/20 mt-0.5 transition-all"
-            />
-          </div>
-        )}
 
         <div>
           <div className="flex items-center justify-between">
@@ -158,7 +133,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
 
         <div className="space-y-1 py-2">
           <div className="flex justify-between text-[10px]">
-            <span className="text-muted-foreground/40">{orderType === 'limit' ? 'Locked Amount' : 'Order Value'}</span>
+            <span className="text-muted-foreground/40">Order Value</span>
             <span className="font-mono font-bold text-foreground/80">{formatINR(total)}</span>
           </div>
           <div className="flex justify-between text-[10px]">
@@ -176,16 +151,16 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
             }`}
           >
             {side === 'buy' ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
-            {side === 'buy' && orderType === 'limit' ? 'PLACE LIMIT' : side === 'buy' ? 'LONG' : 'SHORT'}
+            {side === 'buy' ? 'LONG' : 'SHORT'}
           </button>
         ) : (
           <div className="flex gap-2">
             <button onClick={() => { setSide('buy'); handleTrade('buy'); }} disabled={!canTradeSide('buy')}
               className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gain text-primary-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
               <TrendingUp className="w-3.5 h-3.5" />
-              {orderType === 'limit' ? 'PLACE LIMIT' : 'LONG'}
+              LONG
             </button>
-            <button onClick={() => { setSide('sell'); handleTrade('sell'); }} disabled={orderType === 'limit' || !canTradeSide('sell')}
+            <button onClick={() => { setSide('sell'); handleTrade('sell'); }} disabled={!canTradeSide('sell')}
               className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-loss text-destructive-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
               <TrendingDown className="w-3.5 h-3.5" />
               SHORT
