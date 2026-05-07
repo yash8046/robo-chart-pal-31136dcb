@@ -866,9 +866,9 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
 
     return (
       <div
-        className={`${containerBase} relative font-sans font-bold ${sizeMap.text} ring-1 ring-white/10 shadow-[0_2px_10px_rgba(0,0,0,0.25)]`}
+        className={`${containerBase} relative overflow-hidden font-sans font-bold ${sizeMap.text} ring-1 ring-white/10 shadow-[0_2px_10px_rgba(0,0,0,0.25)]`}
         style={{
-          background: `linear-gradient(135deg, ${fallbackGradient.from} 0%, ${fallbackGradient.to} 100%)`,
+          background: showImage ? '#ffffff' : `linear-gradient(135deg, ${fallbackGradient.from} 0%, ${fallbackGradient.to} 100%)`,
           color: fallbackGradient.text,
         }}
       >
@@ -886,7 +886,7 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
           loading="lazy"
           decoding="async"
           draggable={false}
-          className={`relative w-full h-full object-contain bg-white rounded-full p-1 transition-opacity duration-150 ${showImage ? 'opacity-100' : 'opacity-0'}`}
+          className={`relative w-full h-full object-contain p-[2px] transition-opacity duration-150 ${showImage ? 'opacity-100' : 'opacity-0'}`}
           onLoad={(e) => {
             const img = e.currentTarget;
             // Reject tiny favicons (<24px) — Google sometimes returns 16x16
