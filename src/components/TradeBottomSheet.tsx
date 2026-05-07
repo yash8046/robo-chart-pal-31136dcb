@@ -220,7 +220,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
   const canExecute = (() => {
     if (orderType === 'bracket') {
-      return qty > 0 && price > 0 && bracketValid && bracketTotal <= balance;
+      // Bracket is sell-only: must own enough shares
+      return qty > 0 && price > 0 && bracketValid && heldQty > 0 && qty <= heldQty;
     }
     return qty > 0 && price > 0 && (
       isBuy ? orderPrice > 0 && total <= balance : (heldQty > 0 && qty <= heldQty)
@@ -230,7 +231,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const errorMsg = qty > 0 ? (
     orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0
       ? getBracketErrorMessage(bracketCalc.validSL, bracketCalc.validTP)
-      : orderType === 'bracket' && bracketTotal > balance ? 'Insufficient balance'
+      : orderType === 'bracket' && heldQty === 0 ? 'No shares to sell'
+      : orderType === 'bracket' && qty > heldQty ? `Max ${heldQty} shares available`
       : orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price'
       : isBuy && total > balance ? 'Insufficient balance'
       : !isBuy && orderType !== 'bracket' && heldQty === 0 ? 'No shares to sell'
@@ -240,7 +242,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
   const slPnl = orderType === 'bracket' && slValue > 0 && price > 0 ? bracketCalc.slPnL * qty : 0;
   const tpPnl = orderType === 'bracket' && tpValue > 0 && price > 0 ? bracketCalc.tpPnL * qty : 0;
-  const availableOrderTypes: OrderMode[] = isBuy ? ['market', 'limit', 'bracket'] : ['market'];
+  const availableOrderTypes: OrderMode[] = isBuy ? ['market', 'limit'] : ['market', 'bracket'];
 
   // Fields start blank in bracket mode — user fills manually or uses AI Suggest
 
@@ -339,7 +341,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
     }
   };
 
-  const quickQty = isBuy || orderType === 'bracket'
+  const quickQty = isBuy
     ? [1, 5, 10, 25]
     : [Math.floor(heldQty * 0.25), Math.floor(heldQty * 0.5), Math.floor(heldQty * 0.75), heldQty].filter(v => v > 0);
 

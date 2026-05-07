@@ -922,7 +922,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       _quantity: quantity,
       _stop_loss_price: stopLossPrice,
       _target_price: targetPrice,
-      _side: 'buy',
+      _side: 'sell',
     });
     if (error) throw error;
     if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
