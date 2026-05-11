@@ -114,7 +114,11 @@ Deno.serve(async (req) => {
     if (isWeekday && INDIAN_SCHEDULE[istHour]) {
       tasks.push({ region: "IN", type: INDIAN_SCHEDULE[istHour] });
     }
-    if (US_SCHEDULE[istHour] !== undefined) {
+    // US market is open Mon–Fri ET (9:30am–4pm ET ≈ IST 8pm–1:30am next day).
+    // Valid IST windows: Mon–Fri 20–23 (US Mon–Fri session) OR Tue–Sat 00 (carry-over to next IST day).
+    const isUSSessionEvening = istHour >= 20 && istHour <= 23 && istDay >= 1 && istDay <= 5;
+    const isUSSessionMidnight = istHour === 0 && istDay >= 2 && istDay <= 6;
+    if (US_SCHEDULE[istHour] !== undefined && (isUSSessionEvening || isUSSessionMidnight)) {
       tasks.push({ region: "US", type: US_SCHEDULE[istHour] });
     }
   }
