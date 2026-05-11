@@ -174,6 +174,11 @@ export async function initAdMob(): Promise<void> {
   // immediately when a non-pro user signs in after a pro user.
   // Per-show checks in canUseAds() still respect ad-free entitlement.
 
+  // Sync ad-free flag to native App Open Ad manager — first from cache (fast),
+  // then re-sync after backend resolves (authoritative).
+  syncAppOpenAdFree(isAdFreeCached());
+  isAdFreeUser().then((adFree) => syncAppOpenAdFree(adFree)).catch(() => {});
+
   try {
     await AdMob.initialize({ initializeForTesting: USE_TEST_ADS });
     isInitialized = true;
@@ -192,6 +197,11 @@ export function preloadAds(): void {
 
 export async function refreshAdsForCurrentUser(): Promise<void> {
   await initAdMob();
+  // Re-evaluate ad-free status (e.g. after sign-in or plan change)
+  try {
+    const adFree = await isAdFreeUser();
+    await syncAppOpenAdFree(adFree);
+  } catch {}
   preloadAds();
 }
 
