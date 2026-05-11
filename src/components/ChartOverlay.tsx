@@ -1928,6 +1928,10 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
           <DrawingToolbar
             color={selectedDrawing.color}
             lineWidth={selectedDrawing.lineWidth || 1.5}
+            opacity={selectedDrawing.opacity ?? 1}
+            locked={selectedDrawing.locked ?? false}
+            visible={selectedDrawing.visible !== false}
+            onUpdate={(patch) => { if (onUpdateDrawing) onUpdateDrawing(selectedDrawingId, patch as Partial<typeof selectedDrawing>); }}
             onColorChange={(c) => { if (onUpdateDrawing) onUpdateDrawing(selectedDrawingId, { color: c }); }}
             onLineWidthChange={(w) => { if (onUpdateDrawing) onUpdateDrawing(selectedDrawingId, { lineWidth: w }); }}
             onDelete={() => { if (onRemoveDrawing) onRemoveDrawing(selectedDrawingId); setSelectedDrawingId(null); }}
