@@ -309,7 +309,7 @@ function Swatch({
           background: c,
           boxShadow: active
             ? `0 0 0 2px hsl(var(--background)), 0 0 0 4px ${c}, 0 0 14px -2px ${c}`
-            : `0 0 0 1px hsl(0 0% 100% / 0.15)`,
+            : `0 0 0 1px hsl(var(--border-color))`,
         }}
       />
     </button>
