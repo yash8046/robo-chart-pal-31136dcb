@@ -279,11 +279,11 @@ function FloatPanel({
         minWidth: 220,
         padding: 12,
         borderRadius: 14,
-        background: 'linear-gradient(180deg, hsl(220 20% 13% / 0.96), hsl(220 25% 9% / 0.98))',
+        background: 'linear-gradient(180deg, hsl(var(--card-bg) / 0.97), hsl(var(--background) / 0.99))',
         backdropFilter: 'blur(24px) saturate(160%)',
         WebkitBackdropFilter: 'blur(24px) saturate(160%)',
-        border: '1px solid hsl(0 0% 100% / 0.08)',
-        boxShadow: '0 14px 40px -10px hsl(0 0% 0% / 0.7), 0 0 0 0.5px hsl(0 0% 100% / 0.04) inset',
+        border: '1px solid hsl(var(--border-color))',
+        boxShadow: '0 14px 40px -10px hsl(var(--foreground) / 0.22), 0 0 0 0.5px hsl(var(--background) / 0.4) inset',
       }}
       onPointerDown={(e) => e.stopPropagation()}
     >
