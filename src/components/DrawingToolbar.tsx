@@ -185,11 +185,11 @@ export default function DrawingToolbar({
       <div
         className="flex items-center gap-0.5 px-1.5 py-1.5 rounded-2xl"
         style={{
-          background: 'linear-gradient(180deg, hsl(220 20% 12% / 0.88), hsl(220 25% 8% / 0.92))',
+          background: 'linear-gradient(180deg, hsl(var(--card-bg) / 0.92), hsl(var(--background) / 0.95))',
           backdropFilter: 'blur(20px) saturate(160%)',
           WebkitBackdropFilter: 'blur(20px) saturate(160%)',
-          border: '1px solid hsl(0 0% 100% / 0.08)',
-          boxShadow: '0 8px 32px -8px hsl(0 0% 0% / 0.6), 0 0 0 0.5px hsl(0 0% 100% / 0.04) inset, 0 0 24px -10px hsl(142 76% 45% / 0.18)',
+          border: '1px solid hsl(var(--border-color))',
+          boxShadow: '0 8px 32px -8px hsl(var(--foreground) / 0.18), 0 0 0 0.5px hsl(var(--background) / 0.4) inset, 0 0 24px -10px hsl(142 76% 45% / 0.18)',
           maxWidth: 'calc(100vw - 1rem)',
         }}
       >
