@@ -873,7 +873,9 @@ export default function BacktestPage() {
                     className="pill-chip px-3 py-1.5 text-[10px] rounded-full glass-card text-foreground hover:bg-accent/50 font-medium">
                     {s.name}
                   </button>
-                  <StrategyInfoButton title={s.name} description={s.description} />
+                  {(() => { const e = buildCustomExplainer(s); return (
+                    <StrategyInfoButton title={s.name} description={s.description} about={e.about} works={e.works} bestFor={e.bestFor} />
+                  ); })()}
                   <button onClick={() => deleteStrategy(s.name)} className="p-1 text-loss/40 hover:text-loss transition-colors"><Trash2 className="w-3 h-3" /></button>
                 </div>
               ))}
