@@ -1116,6 +1116,10 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     for (const d of drawings) {
       if (d.visible === false) continue;
       const isSel = d.id === selectedDrawingId;
+      ctx.save();
+      // Apply user-controlled opacity (default 1). Internal fill renderers may
+      // override globalAlpha for translucent fills; strokes inherit this value.
+      if (typeof d.opacity === 'number') ctx.globalAlpha = Math.max(0, Math.min(1, d.opacity));
       try {
         switch (d.type) {
           case 'hline': renderHLine(ctx, d, rect.width); break;
@@ -1171,6 +1175,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
           case 'gann_square': renderGannSquare(ctx, d); break;
         }
       } catch {}
+      ctx.restore();
       // Draw anchor points for selected drawing
       if (isSel) {
         drawAnchors(ctx, d);
