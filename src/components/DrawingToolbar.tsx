@@ -83,14 +83,14 @@ export default function DrawingToolbar({
           ? 'text-[#22c55e] bg-[#22c55e]/12 shadow-[0_0_12px_-2px_#22c55e80]'
           : danger
           ? 'text-loss/90 hover:text-loss hover:bg-loss/10'
-          : 'text-foreground/70 hover:text-foreground hover:bg-white/8',
+          : 'text-foreground/70 hover:text-foreground hover:bg-foreground/10',
       ].join(' ')}
     >
       {children}
     </button>
   );
 
-  const Sep = () => <div className="w-px h-5 bg-white/10 mx-0.5 shrink-0" />;
+  const Sep = () => <div className="w-px h-5 bg-foreground/10 mx-0.5 shrink-0" />;
 
   return (
     <div
@@ -144,7 +144,7 @@ export default function DrawingToolbar({
                   'flex-1 h-9 rounded-md flex items-center justify-center transition-all active:scale-95',
                   w === lineWidth
                     ? 'bg-[#22c55e]/15 ring-1 ring-[#22c55e]/60'
-                    : 'hover:bg-white/8',
+                    : 'hover:bg-foreground/10',
                 ].join(' ')}
               >
                 <div
@@ -185,11 +185,11 @@ export default function DrawingToolbar({
       <div
         className="flex items-center gap-0.5 px-1.5 py-1.5 rounded-2xl"
         style={{
-          background: 'linear-gradient(180deg, hsl(220 20% 12% / 0.88), hsl(220 25% 8% / 0.92))',
+          background: 'linear-gradient(180deg, hsl(var(--card-bg) / 0.92), hsl(var(--background) / 0.95))',
           backdropFilter: 'blur(20px) saturate(160%)',
           WebkitBackdropFilter: 'blur(20px) saturate(160%)',
-          border: '1px solid hsl(0 0% 100% / 0.08)',
-          boxShadow: '0 8px 32px -8px hsl(0 0% 0% / 0.6), 0 0 0 0.5px hsl(0 0% 100% / 0.04) inset, 0 0 24px -10px hsl(142 76% 45% / 0.18)',
+          border: '1px solid hsl(var(--border-color))',
+          boxShadow: '0 8px 32px -8px hsl(var(--foreground) / 0.18), 0 0 0 0.5px hsl(var(--background) / 0.4) inset, 0 0 24px -10px hsl(142 76% 45% / 0.18)',
           maxWidth: 'calc(100vw - 1rem)',
         }}
       >
@@ -197,10 +197,10 @@ export default function DrawingToolbar({
         <button
           onClick={() => setPanel(panel === 'color' ? null : 'color')}
           title="Color"
-          className={`relative w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-all active:scale-90 ${panel === 'color' ? 'bg-white/10' : 'hover:bg-white/8'}`}
+          className={`relative w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-all active:scale-90 ${panel === 'color' ? 'bg-foreground/10' : 'hover:bg-foreground/10'}`}
         >
           <div
-            className="w-5 h-5 rounded-full ring-2 ring-white/15"
+            className="w-5 h-5 rounded-full ring-2 ring-foreground/15"
             style={{
               background: color,
               boxShadow: `0 0 10px -2px ${color}90`,
@@ -212,7 +212,7 @@ export default function DrawingToolbar({
         <button
           onClick={() => setPanel(panel === 'width' ? null : 'width')}
           title="Thickness"
-          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-all active:scale-90 ${panel === 'width' ? 'bg-white/10 text-foreground' : 'text-foreground/70 hover:text-foreground hover:bg-white/8'}`}
+          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-all active:scale-90 ${panel === 'width' ? 'bg-foreground/10 text-foreground' : 'text-foreground/70 hover:text-foreground hover:bg-foreground/10'}`}
         >
           <div className="rounded-full bg-current" style={{ width: 16, height: Math.max(1.5, Math.min(lineWidth, 5)) }} />
         </button>
@@ -279,11 +279,11 @@ function FloatPanel({
         minWidth: 220,
         padding: 12,
         borderRadius: 14,
-        background: 'linear-gradient(180deg, hsl(220 20% 13% / 0.96), hsl(220 25% 9% / 0.98))',
+        background: 'linear-gradient(180deg, hsl(var(--card-bg) / 0.97), hsl(var(--background) / 0.99))',
         backdropFilter: 'blur(24px) saturate(160%)',
         WebkitBackdropFilter: 'blur(24px) saturate(160%)',
-        border: '1px solid hsl(0 0% 100% / 0.08)',
-        boxShadow: '0 14px 40px -10px hsl(0 0% 0% / 0.7), 0 0 0 0.5px hsl(0 0% 100% / 0.04) inset',
+        border: '1px solid hsl(var(--border-color))',
+        boxShadow: '0 14px 40px -10px hsl(var(--foreground) / 0.22), 0 0 0 0.5px hsl(var(--background) / 0.4) inset',
       }}
       onPointerDown={(e) => e.stopPropagation()}
     >
@@ -309,7 +309,7 @@ function Swatch({
           background: c,
           boxShadow: active
             ? `0 0 0 2px hsl(var(--background)), 0 0 0 4px ${c}, 0 0 14px -2px ${c}`
-            : `0 0 0 1px hsl(0 0% 100% / 0.15)`,
+            : `0 0 0 1px hsl(var(--border-color))`,
         }}
       />
     </button>
