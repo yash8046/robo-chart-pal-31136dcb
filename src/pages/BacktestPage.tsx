@@ -855,7 +855,13 @@ export default function BacktestPage() {
                     }`}>
                     {t.name}
                   </button>
-                  <StrategyInfoButton title={t.name} description={t.description} />
+                  <StrategyInfoButton
+                    title={t.name}
+                    description={t.description}
+                    about={TEMPLATE_EXPLAINERS[t.name]?.about}
+                    works={TEMPLATE_EXPLAINERS[t.name]?.works}
+                    bestFor={TEMPLATE_EXPLAINERS[t.name]?.bestFor}
+                  />
                 </div>
             ))}
           </div>
