@@ -37,4 +37,16 @@ public class AppOpenAdPlugin extends Plugin {
             call.reject("App not initialized");
         }
     }
+
+    @PluginMethod()
+    public void setAdFree(PluginCall call) {
+        boolean value = call.getBoolean("adFree", false);
+        Application app = getActivity().getApplication();
+        if (app instanceof AlgoInsightApp) {
+            ((AlgoInsightApp) app).getAppOpenAdManager().setAdFree(value);
+            call.resolve(new JSObject().put("adFree", value));
+        } else {
+            call.reject("App not initialized");
+        }
+    }
 }
