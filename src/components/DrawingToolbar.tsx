@@ -66,32 +66,6 @@ export default function DrawingToolbar({
     });
   };
 
-  const IconBtn = ({
-    onClick, active, title, danger, children,
-  }: {
-    onClick: () => void; active?: boolean; title: string; danger?: boolean;
-    children: React.ReactNode;
-  }) => (
-    <button
-      onClick={onClick}
-      title={title}
-      aria-label={title}
-      className={[
-        'relative w-9 h-9 flex items-center justify-center rounded-lg shrink-0',
-        'transition-all duration-150 active:scale-90',
-        active
-          ? 'text-[#22c55e] bg-[#22c55e]/12 shadow-[0_0_12px_-2px_#22c55e80]'
-          : danger
-          ? 'text-loss/90 hover:text-loss hover:bg-loss/10'
-          : 'text-foreground/70 hover:text-foreground hover:bg-foreground/10',
-      ].join(' ')}
-    >
-      {children}
-    </button>
-  );
-
-  const Sep = () => <div className="w-px h-5 bg-foreground/10 mx-0.5 shrink-0" />;
-
   return (
     <div
       ref={rootRef}
