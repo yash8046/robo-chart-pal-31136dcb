@@ -112,6 +112,10 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
 
     /** Show ad if available. Returns true if shown, false otherwise. */
     public boolean showAdIfAvailable() {
+        if (adFree) {
+            Log.d(TAG, "Ad-free user — skipping App Open Ad");
+            return false;
+        }
         if (isShowingAd) {
             Log.d(TAG, "Already showing an ad");
             return false;
