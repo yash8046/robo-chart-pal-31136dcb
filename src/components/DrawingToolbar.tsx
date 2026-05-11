@@ -26,59 +26,58 @@ export default function DrawingToolbar({
 
   return (
     <div
-      className="flex max-w-[calc(100vw-1rem)] items-center gap-1 overflow-x-auto bg-card border border-border rounded-lg shadow-lg px-1.5 py-1 scrollbar-none"
+      className="relative max-w-[calc(100vw-1rem)] bg-card border border-border rounded-lg shadow-lg"
       style={style}
       onPointerDown={(e) => e.stopPropagation()}
     >
-      {/* Color swatch button */}
-      <div className="relative">
+      {/* Popovers rendered OUTSIDE the scroll container so they aren't clipped */}
+      {showColors && (
+        <div className="absolute bottom-full left-2 mb-1 grid grid-cols-5 gap-1.5 bg-card border border-border rounded-lg p-2 shadow-xl z-[60] min-w-[160px]">
+          {PALETTE.map(c => (
+            <button
+              key={c}
+              onClick={() => { onColorChange(c); setShowColors(false); }}
+              className={`w-7 h-7 rounded-sm border transition-transform active:scale-90 ${c === color ? 'border-primary ring-2 ring-primary' : 'border-border/50'}`}
+              style={{ backgroundColor: c, minWidth: 28, minHeight: 28 }}
+            />
+          ))}
+        </div>
+      )}
+      {showWidths && (
+        <div className="absolute bottom-full left-12 mb-1 flex flex-col gap-0.5 bg-card border border-border rounded-lg p-1.5 shadow-xl z-[60] min-w-[100px]">
+          {LINE_WIDTHS.map(w => (
+            <button
+              key={w}
+              onClick={() => { onLineWidthChange(w); setShowWidths(false); }}
+              className={`flex items-center gap-2 px-2 py-1.5 rounded text-[11px] font-mono transition-colors active:scale-95 ${w === lineWidth ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:bg-accent'}`}
+              style={{ minHeight: 36 }}
+            >
+              <div className="rounded-full bg-current" style={{ width: 20, height: Math.max(1.5, w) }} />
+              <span>{w}px</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="flex items-center gap-1 overflow-x-auto px-1.5 py-1 scrollbar-none">
+        {/* Color swatch button */}
         <button
           onClick={() => { setShowColors(p => !p); setShowWidths(false); }}
-          className="w-7 h-7 rounded border border-border active:scale-90 transition-transform"
+          className="w-7 h-7 rounded border border-border active:scale-90 transition-transform shrink-0"
           style={{ backgroundColor: color, minWidth: 28, minHeight: 28 }}
           title="Color"
         />
-        {showColors && (
-          <div className="absolute bottom-full left-0 mb-1 grid grid-cols-5 gap-1.5 bg-card border border-border rounded-lg p-2 shadow-xl z-50 min-w-[160px]">
-            {PALETTE.map(c => (
-              <button
-                key={c}
-                onClick={() => { onColorChange(c); setShowColors(false); }}
-                className={`w-7 h-7 rounded-sm border transition-transform active:scale-90 ${c === color ? 'border-primary ring-2 ring-primary' : 'border-border/50'}`}
-                style={{ backgroundColor: c, minWidth: 28, minHeight: 28 }}
-              />
-            ))}
-          </div>
-        )}
-      </div>
 
-      {/* Line width button - shows current px */}
-      <div className="relative">
+        {/* Line width button - shows current px */}
         <button
           onClick={() => { setShowWidths(p => !p); setShowColors(false); }}
-          className="flex items-center justify-center gap-1 px-2 h-7 rounded border border-border text-[10px] font-mono text-foreground hover:bg-accent active:scale-90 transition-transform"
+          className="flex items-center justify-center gap-1 px-2 h-7 rounded border border-border text-[10px] font-mono text-foreground hover:bg-accent active:scale-90 transition-transform shrink-0"
           style={{ minWidth: 44, minHeight: 28 }}
           title="Line width"
         >
           <div className="rounded-full bg-foreground" style={{ width: Math.max(8, lineWidth * 4), height: Math.min(lineWidth * 1.5, 6) }} />
           <span className="text-[9px] text-muted-foreground">{lineWidth}px</span>
         </button>
-        {showWidths && (
-          <div className="absolute bottom-full left-0 mb-1 flex flex-col gap-0.5 bg-card border border-border rounded-lg p-1.5 shadow-xl z-50 min-w-[100px]">
-            {LINE_WIDTHS.map(w => (
-              <button
-                key={w}
-                onClick={() => { onLineWidthChange(w); setShowWidths(false); }}
-                className={`flex items-center gap-2 px-2 py-1.5 rounded text-[11px] font-mono transition-colors active:scale-95 ${w === lineWidth ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:bg-accent'}`}
-                style={{ minHeight: 36 }}
-              >
-                <div className="rounded-full bg-current" style={{ width: 20, height: Math.max(1.5, w) }} />
-                <span>{w}px</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
 
       <div className="w-px h-5 bg-border mx-0.5" />
 
@@ -103,6 +102,7 @@ export default function DrawingToolbar({
       >
         ✕
       </button>
+      </div>
     </div>
   );
 }
