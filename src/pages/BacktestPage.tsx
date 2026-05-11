@@ -90,6 +90,62 @@ const BUILTIN_PRESET_EXPLAINERS: Record<string, { about: string; works: string; 
   },
 };
 
+const TEMPLATE_EXPLAINERS: Record<string, { about: string; works: string; bestFor: string }> = {
+  'EMA Crossover': {
+    about: 'A classic trend-following template using two Exponential Moving Averages (EMA 9 and EMA 21).',
+    works: 'It opens a LONG when the fast EMA (9) crosses above the slow EMA (21) and exits when it crosses back below. Risk is controlled with a 2× ATR stop and a 1:3 risk-reward target.',
+    bestFor: 'Trending stocks or indices on daily/4h timeframes. Struggles in sideways chop.',
+  },
+  'RSI Reversal': {
+    about: 'A momentum-reversal template using the 14-period Relative Strength Index.',
+    works: 'It enters LONG when RSI crosses back above 30 (recovering from oversold) and exits when RSI pushes above 70 (overbought). Stops are 3% and targets 6%.',
+    bestFor: 'Range-bound markets where price oscillates between support and resistance.',
+  },
+  'Bollinger Bounce': {
+    about: 'A mean-reversion template combining Bollinger Bands (20, 2σ) with RSI confirmation.',
+    works: 'It enters LONG when price dips below the lower Bollinger Band AND RSI is under 35, then exits when price reaches the upper band. 4% stop, 1:2.5 RR target.',
+    bestFor: 'Crypto pairs in ranging conditions with clear band touches.',
+  },
+  'MACD Momentum': {
+    about: 'A trend + momentum template using MACD crossovers filtered by a 50-period SMA.',
+    works: 'It enters LONG when the MACD line crosses above its signal AND price is above the 50 SMA (uptrend filter). Exits on bearish MACD cross. 1.5× ATR stop, 1:2 RR target.',
+    bestFor: 'Stocks in clear medium-term uptrends; the SMA filter avoids counter-trend trades.',
+  },
+  'Triple EMA': {
+    about: 'A confirmation-heavy trend template using EMA 9, EMA 21, and RSI.',
+    works: 'It opens a LONG when EMA 9 crosses above EMA 21 AND RSI is above 50 (momentum confirmation), exits on the opposite EMA cross. 2× ATR stop, 1:2.5 RR target.',
+    bestFor: 'Avoiding false EMA crosses during weak momentum or sideways markets.',
+  },
+  'Mean Reversion': {
+    about: 'A pure mean-reversion template using SMA 20 + Bollinger Bands + RSI.',
+    works: 'It enters LONG when price drops below the lower band AND RSI crosses above 25 (oversold bounce), then exits when price returns to the SMA 20. 5% stop, 10% target.',
+    bestFor: 'Quality stocks with consistent reversion behavior; not for strong trends.',
+  },
+  'Scalper RSI': {
+    about: 'A fast crypto scalping template using a 7-period RSI with EMA 20 trend filter.',
+    works: 'It enters LONG on RSI crossing above 20 (deep oversold reversal) while price is above EMA 20, exits when RSI > 65. Tight 2% stop, 1:2 RR target.',
+    bestFor: 'Liquid crypto pairs on 5m–15m timeframes with low fees.',
+  },
+  'BB Squeeze': {
+    about: 'A breakout template combining Bollinger Bands with MACD histogram confirmation.',
+    works: 'It enters LONG when price breaks above the upper Bollinger Band AND MACD histogram is positive, exits when price falls back below the middle band. 1.5× ATR stop, 1:3 RR target.',
+    bestFor: 'Stocks coming out of low-volatility squeezes into expanding ranges.',
+  },
+};
+
+function buildCustomExplainer(strat: StrategyDefinition): { about: string; works: string; bestFor: string } {
+  const inds = strat.indicators?.map(i => `${i.type}${i.params?.period ? `(${i.params.period})` : ''}`).join(', ') || 'none';
+  const entries = strat.entryConditions?.length || 0;
+  const exits = strat.exitConditions?.length || 0;
+  const sl = strat.stopLoss ? `${strat.stopLoss.value}${strat.stopLoss.type === 'percentage' ? '%' : strat.stopLoss.type === 'atr' ? '× ATR' : ''} stop` : 'no stop';
+  const tp = strat.takeProfit ? `${strat.takeProfit.value}${strat.takeProfit.type === 'percentage' ? '%' : strat.takeProfit.type === 'rr_ratio' ? ':1 RR' : ''} target` : 'no target';
+  return {
+    about: `A user-saved ${strat.market} strategy built on: ${inds}.`,
+    works: `It checks ${entries} entry rule${entries === 1 ? '' : 's'} to open a LONG and ${exits} exit rule${exits === 1 ? '' : 's'} to close, with ${sl} and ${tp}. Position size: ${strat.positionSizePct}% of capital.`,
+    bestFor: 'The market conditions you originally designed it for — re-test on different timeframes to validate.',
+  };
+}
+
 function loadCustomPresets(): StrategyPreset[] {
   try {
     const stored = localStorage.getItem('custom_backtest_presets');
