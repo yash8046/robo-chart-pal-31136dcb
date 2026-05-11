@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import {
   AdMob,
   AdOptions,
@@ -7,6 +7,19 @@ import {
   RewardAdPluginEvents,
 } from '@capacitor-community/admob';
 import { isAdFreeCached, isAdFreeUser } from '@/lib/billingService';
+
+interface AppOpenAdPlugin {
+  preloadAd(): Promise<{ loaded: boolean }>;
+  showAdIfAvailable(): Promise<{ shown: boolean }>;
+  setAdFree(opts: { adFree: boolean }): Promise<{ adFree: boolean }>;
+}
+const AppOpenAd = registerPlugin<AppOpenAdPlugin>('AppOpenAd');
+
+/** Sync ad-free flag down to the native App Open Ad manager (persists in SharedPreferences). */
+export async function syncAppOpenAdFree(adFree: boolean): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try { await AppOpenAd.setAdFree({ adFree }); } catch {}
+}
 
 export interface AdResult {
   granted: boolean;
@@ -161,6 +174,11 @@ export async function initAdMob(): Promise<void> {
   // immediately when a non-pro user signs in after a pro user.
   // Per-show checks in canUseAds() still respect ad-free entitlement.
 
+  // Sync ad-free flag to native App Open Ad manager — first from cache (fast),
+  // then re-sync after backend resolves (authoritative).
+  syncAppOpenAdFree(isAdFreeCached());
+  isAdFreeUser().then((adFree) => syncAppOpenAdFree(adFree)).catch(() => {});
+
   try {
     await AdMob.initialize({ initializeForTesting: USE_TEST_ADS });
     isInitialized = true;
@@ -179,6 +197,11 @@ export function preloadAds(): void {
 
 export async function refreshAdsForCurrentUser(): Promise<void> {
   await initAdMob();
+  // Re-evaluate ad-free status (e.g. after sign-in or plan change)
+  try {
+    const adFree = await isAdFreeUser();
+    await syncAppOpenAdFree(adFree);
+  } catch {}
   preloadAds();
 }
 

@@ -2,6 +2,8 @@ package com.algo.insight;
 
 import android.app.Activity;
 import android.app.Application;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.util.Log;
 
@@ -44,15 +46,34 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     private long backgroundTimestamp = 0;
     private boolean hasShownColdStartAd = false;
     private Activity currentActivity = null;
+    private boolean adFree = false;
+
+    private static final String PREFS_NAME = "admob_prefs";
+    private static final String KEY_AD_FREE = "ad_free";
 
     public AppOpenAdManager(Application application) {
         this.application = application;
+        // Read cached ad-free flag synchronously so cold-start ads are
+        // suppressed for Pro users even before JS bridge boots.
+        SharedPreferences prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        this.adFree = prefs.getBoolean(KEY_AD_FREE, false);
         application.registerActivityLifecycleCallbacks(this);
         ProcessLifecycleOwner.get().getLifecycle().addObserver(this);
     }
 
+    /** Persist + apply ad-free flag. Called from JS via AppOpenAdPlugin. */
+    public void setAdFree(boolean value) {
+        this.adFree = value;
+        application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_AD_FREE, value).apply();
+        if (value) {
+            appOpenAd = null; // drop any preloaded ad
+        }
+    }
+
     /** Load an app open ad. Safe to call multiple times — prevents duplicates. */
     public void loadAd() {
+        if (adFree) return;
         if (isLoadingAd || isAdAvailable()) {
             return;
         }
@@ -91,6 +112,10 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
 
     /** Show ad if available. Returns true if shown, false otherwise. */
     public boolean showAdIfAvailable() {
+        if (adFree) {
+            Log.d(TAG, "Ad-free user — skipping App Open Ad");
+            return false;
+        }
         if (isShowingAd) {
             Log.d(TAG, "Already showing an ad");
             return false;
