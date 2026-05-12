@@ -6,6 +6,7 @@ import {
   ChevronRight, TrendingUp, BarChart3, Flame, Moon, Sun, Crown
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAdminRole } from '@/hooks/useAdminRole';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
@@ -31,6 +32,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { totals: sipTotals } = useSipHoldingsLive();
   const { data: sipTransactions = [] } = useSipTransactions();
   const { credits } = useCredits();
+  const { isAdmin } = useAdminRole();
   const { plan, subscription } = useSubscription();
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
@@ -207,6 +209,9 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
               <span className="text-[11px] font-semibold text-foreground flex-1 text-left">Theme</span>
               <span className="text-[9px] font-bold text-muted-foreground">{isLight ? 'LIGHT' : 'DARK'}</span>
             </button>
+            {isAdmin && (
+              <MenuItem icon={Shield} label="Admin Panel" color="text-primary" onClick={() => go('/admin')} badge="⚡" />
+            )}
             <MenuItem icon={Trophy} label="Achievements" color="text-warning" onClick={() => go('/profile')} badge={totalTrades > 0 ? '🔥' : ''} />
             <MenuItem icon={Wallet} label="Credits" color={isLowCredits ? 'text-warning' : 'text-primary'} onClick={() => go('/credits')} />
             <MenuItem icon={AlertTriangle} label="Disclaimer" color="text-warning" onClick={() => go('/disclaimer')} />
