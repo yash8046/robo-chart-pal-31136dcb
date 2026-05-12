@@ -221,7 +221,6 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
             cost={pendingConfirm ? COST_BY_MODE[pendingConfirm.mode] : 3}
             featureName="Generate Advanced AI Report"
           />
-          </motion.div>
         </>
       )}
     </AnimatePresence>
