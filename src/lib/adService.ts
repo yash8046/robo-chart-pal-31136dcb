@@ -44,9 +44,65 @@ let skipStartupAdsUntil = 0;
 let sessionAdCount = 0;
 let lastAdShownAt = 0;
 
-const MAX_ADS_PER_SESSION = 25;          // generous cap per app open
-const GLOBAL_COOLDOWN_MS = 30_000;       // 30s minimum between any two interstitials
-const RESUME_MIN_AWAY_MS = 10_000;       // user must be away ≥10s before resume ad
+// ─── Ad Mode (Normal / Medium / Aggressive) ───
+export type AdMode = 'normal' | 'medium' | 'aggressive';
+const AD_MODE_KEY = 'algoinsight_ad_mode';
+
+interface AdConfig {
+  maxAdsPerSession: number;
+  globalCooldownMs: number;
+  resumeMinAwayMs: number;
+  startupDelayMs: number;
+  navAdInterval: number;
+  navAdCooldownMs: number;
+  postActionDelayMs: number;
+}
+
+const AD_PRESETS: Record<AdMode, AdConfig> = {
+  normal: {
+    maxAdsPerSession: 10,
+    globalCooldownMs: 60_000,
+    resumeMinAwayMs: 30_000,
+    startupDelayMs: 12_000,
+    navAdInterval: 6,
+    navAdCooldownMs: 15_000,
+    postActionDelayMs: 5_000,
+  },
+  medium: {
+    maxAdsPerSession: 25,
+    globalCooldownMs: 30_000,
+    resumeMinAwayMs: 10_000,
+    startupDelayMs: 8_000,
+    navAdInterval: 3,
+    navAdCooldownMs: 5_000,
+    postActionDelayMs: 2_500,
+  },
+  aggressive: {
+    maxAdsPerSession: 60,
+    globalCooldownMs: 12_000,
+    resumeMinAwayMs: 5_000,
+    startupDelayMs: 4_000,
+    navAdInterval: 2,
+    navAdCooldownMs: 2_500,
+    postActionDelayMs: 1_000,
+  },
+};
+
+let currentAdMode: AdMode = (() => {
+  try {
+    const v = localStorage.getItem(AD_MODE_KEY);
+    if (v === 'normal' || v === 'medium' || v === 'aggressive') return v;
+  } catch {}
+  return 'medium';
+})();
+
+export function getAdMode(): AdMode { return currentAdMode; }
+export function setAdMode(mode: AdMode) {
+  currentAdMode = mode;
+  try { localStorage.setItem(AD_MODE_KEY, mode); } catch {}
+}
+function cfg(): AdConfig { return AD_PRESETS[currentAdMode]; }
+
 
 /** Suppress all interstitial/startup/resume ads for a duration (e.g. after login). */
 export function suppressAdsFor(ms: number) {
@@ -67,9 +123,7 @@ function isAdSuppressed(): boolean {
 }
 
 const USE_TEST_ADS = false; // Production ads enabled for live release
-const STARTUP_DELAY_MS = 8000; // give user 8s to settle in
 const RESUME_SUPPRESSION_MS = 3000;
-const NAV_AD_COOLDOWN_MS = 5_000;
 
 const PRODUCTION_AD_UNITS = {
   interstitial: 'ca-app-pub-8367984144739081/7653194773',
@@ -97,8 +151,8 @@ function canUseAds(): boolean {
 
 /** Check session-level frequency cap + global cooldown. */
 function isFrequencyCapped(): boolean {
-  if (sessionAdCount >= MAX_ADS_PER_SESSION) return true;
-  if (lastAdShownAt > 0 && Date.now() - lastAdShownAt < GLOBAL_COOLDOWN_MS) return true;
+  if (sessionAdCount >= cfg().maxAdsPerSession) return true;
+  if (lastAdShownAt > 0 && Date.now() - lastAdShownAt < cfg().globalCooldownMs) return true;
   return false;
 }
 
@@ -313,7 +367,7 @@ export async function showTradeAdBeforeExecution(): Promise<AdResult> {
 export async function showStartupInterstitialAd(options: StartupAdOptions = {}): Promise<AdResult> {
   if (!isNative() || !isInitialized) return { granted: true, adShown: false, message: 'disabled' };
   if (Date.now() < skipStartupAdsUntil) return { granted: true, adShown: false, message: 'fresh-login-skip' };
-  await new Promise((resolve) => setTimeout(resolve, STARTUP_DELAY_MS));
+  await new Promise((resolve) => setTimeout(resolve, cfg().startupDelayMs));
   if (Date.now() < skipStartupAdsUntil) return { granted: true, adShown: false, message: 'fresh-login-skip' };
 
   // Fresh async ad-free check — billing may have resolved during the delay
@@ -349,7 +403,7 @@ export async function showResumeInterstitialAd(): Promise<AdResult> {
     return { granted: true, adShown: false, message: 'resume-suppressed' };
   }
   // Only show resume ad if user was away for ≥30s (not quick app switches)
-  if (lastBackgroundedAt > 0 && Date.now() - lastBackgroundedAt < RESUME_MIN_AWAY_MS) {
+  if (lastBackgroundedAt > 0 && Date.now() - lastBackgroundedAt < cfg().resumeMinAwayMs) {
     return { granted: true, adShown: false, message: 'quick-switch-suppressed' };
   }
   if (isFrequencyCapped()) return { granted: true, adShown: false, message: 'frequency-capped' };
@@ -374,7 +428,7 @@ export function createAdGate(feature: string) {
 // ─── Navigation‑based interstitial ───
 let navCount = 0;
 let lastNavAdShownAt = 0;
-const NAV_AD_INTERVAL = 3; // show ad every N route changes
+
 
 /**
  * Call on every route change. Shows an interstitial every 3rd navigation.
@@ -385,9 +439,9 @@ export async function trackNavigationForAd(): Promise<void> {
   if (isAnyAdShowing) return;
 
   navCount++;
-  if (navCount < NAV_AD_INTERVAL) return;
-  if (sessionAdCount >= MAX_ADS_PER_SESSION) return;
-  if (lastNavAdShownAt > 0 && Date.now() - lastNavAdShownAt < NAV_AD_COOLDOWN_MS) return;
+  if (navCount < cfg().navAdInterval) return;
+  if (sessionAdCount >= cfg().maxAdsPerSession) return;
+  if (lastNavAdShownAt > 0 && Date.now() - lastNavAdShownAt < cfg().navAdCooldownMs) return;
 
   navCount = 0;
   lastNavAdShownAt = Date.now();
@@ -398,7 +452,7 @@ async function showNavigationInterstitialAd(): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
   if (isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
-  if (sessionAdCount >= MAX_ADS_PER_SESSION) return { granted: true, adShown: false, message: 'session-capped' };
+  if (sessionAdCount >= cfg().maxAdsPerSession) return { granted: true, adShown: false, message: 'session-capped' };
 
   try {
     if (!interstitialLoaded) {

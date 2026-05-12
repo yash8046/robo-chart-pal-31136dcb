@@ -14,6 +14,7 @@ import { buildLearningStats, buildExtendedTrackingStats } from '@/lib/achievemen
 import AchievementIcon from '@/components/AchievementIcon';
 import DailyMissionsCard from '@/components/DailyMissionsCard';
 import AvatarPicker from '@/components/AvatarPicker';
+import AdModeSettings from '@/components/AdModeSettings';
 import { useEffect, useMemo, useState } from 'react';
 import { useSipTransactions } from '@/hooks/useSipData';
 
@@ -281,6 +282,9 @@ export default function ProfilePage() {
             );
           })}
         </div>
+
+        {/* ─── Ad Mode Settings ─── */}
+        <AdModeSettings />
 
         {/* ─── App Version ─── */}
         <div className="px-4 pb-6 pt-2">
