@@ -155,6 +155,7 @@ Instructions:
 
 Provide your observational analysis as JSON.`;
 
+    const aiModel = "google/gemini-3-flash-preview";
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -162,7 +163,7 @@ Provide your observational analysis as JSON.`;
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
+        model: aiModel,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
@@ -177,6 +178,9 @@ Provide your observational analysis as JSON.`;
           : "AI is rate limited. Showing technical analysis instead.";
         const fallbackAnalysis = buildFallbackAnalysis(ruleSignal, indicators, assetType);
         const fallbackPayload = buildResultPayload(ruleSignal, fallbackAnalysis, true, message);
+        logAiUsage({ user_id: userId, function_name: 'ai-analysis', model: aiModel, mode: assetType,
+          status: response.status === 402 ? 'credits_exhausted' : 'rate_limited',
+          latency_ms: Date.now() - startedAt, metadata: { pair, timeframe } });
 
         return new Response(JSON.stringify(fallbackPayload), {
           status: 200,
@@ -185,11 +189,15 @@ Provide your observational analysis as JSON.`;
       }
       const text = await response.text();
       console.error("AI gateway error:", response.status, text);
+      logAiUsage({ user_id: userId, function_name: 'ai-analysis', model: aiModel, mode: assetType,
+        status: 'error', latency_ms: Date.now() - startedAt, error: `gateway ${response.status}`,
+        metadata: { pair, timeframe } });
       throw new Error(`AI gateway error: ${response.status}`);
     }
 
     const data = await response.json();
     const content = data.choices?.[0]?.message?.content;
+    const usage = data?.usage || {};
 
     let aiAnalysis;
     try {
@@ -199,6 +207,11 @@ Provide your observational analysis as JSON.`;
       console.error("Failed to parse AI response:", content);
       aiAnalysis = buildFallbackAnalysis(ruleSignal, indicators);
     }
+
+    logAiUsage({ user_id: userId, function_name: 'ai-analysis', model: aiModel, mode: assetType,
+      status: 'success', latency_ms: Date.now() - startedAt,
+      prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens,
+      total_tokens: usage.total_tokens, metadata: { pair, timeframe } });
 
     if (!aiAnalysis.sentiment) {
       aiAnalysis.sentiment = buildFallbackSentiment(ruleSignal);
