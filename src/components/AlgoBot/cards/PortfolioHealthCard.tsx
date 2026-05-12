@@ -44,7 +44,7 @@ export default function PortfolioHealthCard({ ctx }: { ctx: BotPortfolioContext 
         <Stat label="P&L" value={`${isUp ? '+' : ''}${fmt(ctx.totalPnl)}`} tone={isUp ? 'pos' : 'neg'} />
         <Stat label="Positions" value={`${ctx.positionCount}`} />
         <Stat label="Top Holding" value={`${ctx.topHoldingPct.toFixed(0)}%`} />
-        <Stat label="Region" value={ctx.region.toUpperCase()} />
+        <Stat label="Region" value={ctx.region} />
       </div>
     </div>
   );

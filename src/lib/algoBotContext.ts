@@ -14,7 +14,7 @@ export interface BotPositionSnapshot {
 }
 
 export interface BotPortfolioContext {
-  region: 'india' | 'us';
+  region: 'IN' | 'US';
   cash: number;
   invested: number;
   equity: number;
@@ -80,7 +80,7 @@ export function buildPortfolioContext(): BotPortfolioContext {
     .sort((a, b) => b.weight - a.weight);
 
   return {
-    region: (t.marketRegion as 'india' | 'us') || 'india',
+    region: (t.marketRegion as 'IN' | 'US') || 'IN',
     cash,
     invested,
     equity,
@@ -97,7 +97,7 @@ export function buildPortfolioContext(): BotPortfolioContext {
 
 export function summarizeContextForPrompt(ctx: BotPortfolioContext): string {
   const lines: string[] = [];
-  lines.push(`Region: ${ctx.region.toUpperCase()}`);
+  lines.push(`Region: ${ctx.region}`);
   lines.push(`Cash: ₹${Math.round(ctx.cash).toLocaleString('en-IN')}`);
   lines.push(`Invested: ₹${Math.round(ctx.invested).toLocaleString('en-IN')}`);
   lines.push(`Equity: ₹${Math.round(ctx.equity).toLocaleString('en-IN')}`);
