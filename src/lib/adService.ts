@@ -123,9 +123,7 @@ function isAdSuppressed(): boolean {
 }
 
 const USE_TEST_ADS = false; // Production ads enabled for live release
-const cfg().startupDelayMs = 8000; // give user 8s to settle in
 const RESUME_SUPPRESSION_MS = 3000;
-const cfg().navAdCooldownMs = 5_000;
 
 const PRODUCTION_AD_UNITS = {
   interstitial: 'ca-app-pub-8367984144739081/7653194773',
