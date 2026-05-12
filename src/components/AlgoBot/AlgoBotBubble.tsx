@@ -1,0 +1,67 @@
+import { useEffect, useState, lazy, Suspense } from 'react';
+import { motion } from 'framer-motion';
+import { Bot } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
+
+const AlgoBotPanel = lazy(() => import('./AlgoBotPanel'));
+
+const HIDDEN_ROUTES = ['/auth', '/auth/callback', '/native-auth', '/reset-password'];
+
+export default function AlgoBotBubble() {
+  const [open, setOpen] = useState(false);
+  const [hasUnread, setHasUnread] = useState(false);
+  const location = useLocation();
+  const { user } = useAuth();
+
+  useEffect(() => {
+    if (open) setHasUnread(false);
+  }, [open]);
+
+  // Subtle initial pulse as a one-time onboarding hint
+  useEffect(() => {
+    if (!user) return;
+    const seen = localStorage.getItem('algobot:seen');
+    if (!seen) {
+      setHasUnread(true);
+      const t = setTimeout(() => localStorage.setItem('algobot:seen', '1'), 4000);
+      return () => clearTimeout(t);
+    }
+  }, [user]);
+
+  const hidden = !user || HIDDEN_ROUTES.some((r) => location.pathname.startsWith(r));
+  if (hidden) return null;
+
+  return (
+    <>
+      {!open && (
+        <motion.button
+          initial={{ scale: 0, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: 'spring', stiffness: 300, damping: 22, delay: 0.3 }}
+          whileHover={{ scale: 1.06 }}
+          whileTap={{ scale: 0.92 }}
+          onClick={() => setOpen(true)}
+          className="fixed z-[170] right-3 w-14 h-14 rounded-full flex items-center justify-center group"
+          style={{
+            bottom: 'calc(env(safe-area-inset-bottom, 0px) + 76px)',
+          }}
+          aria-label="Open Algo Bot"
+        >
+          {/* Pulse ring */}
+          <span className="absolute inset-0 rounded-full bg-primary/30 animate-ping" style={{ animationDuration: '2.4s' }} />
+          {/* Main bubble */}
+          <span className="relative w-14 h-14 rounded-full bg-gradient-to-br from-primary via-primary/80 to-primary/40 backdrop-blur-xl flex items-center justify-center shadow-[0_8px_32px_hsl(var(--primary)/0.45),0_0_0_1px_hsl(var(--primary)/0.4)_inset] border border-primary/30 transition-all group-hover:shadow-[0_12px_36px_hsl(var(--primary)/0.6),0_0_0_1px_hsl(var(--primary)/0.6)_inset]">
+            <Bot className="w-6 h-6 text-primary-foreground drop-shadow" />
+            {hasUnread && (
+              <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-rose-500 ring-2 ring-background animate-pulse" />
+            )}
+          </span>
+        </motion.button>
+      )}
+      <Suspense fallback={null}>
+        <AlgoBotPanel open={open} onClose={() => setOpen(false)} />
+      </Suspense>
+    </>
+  );
+}

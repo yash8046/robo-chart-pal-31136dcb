@@ -1,0 +1,208 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useCredits } from '@/hooks/useCredits';
+import { buildPortfolioContext, summarizeContextForPrompt } from '@/lib/algoBotContext';
+import { detectRedFlags } from '@/lib/redFlagDetector';
+import { toast } from 'sonner';
+
+export type BotMode = 'chat' | 'analyze' | 'report';
+
+export interface BotMessage {
+  id: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  cards?: BotCard[];
+  ts: number;
+  streaming?: boolean;
+  cost?: number;
+}
+
+export type BotCard =
+  | { type: 'health'; data: ReturnType<typeof buildPortfolioContext> }
+  | { type: 'redFlags'; data: ReturnType<typeof detectRedFlags> };
+
+const HISTORY_LIMIT = 30;
+
+function storageKey(userId?: string | null) {
+  return userId ? `u:${userId}:algobot:history` : null;
+}
+
+function loadHistory(userId?: string | null): BotMessage[] {
+  const k = storageKey(userId);
+  if (!k) return [];
+  try {
+    const raw = localStorage.getItem(k);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return [];
+}
+
+function saveHistory(userId: string | null | undefined, msgs: BotMessage[]) {
+  const k = storageKey(userId);
+  if (!k) return;
+  try {
+    localStorage.setItem(k, JSON.stringify(msgs.slice(-HISTORY_LIMIT)));
+  } catch {}
+}
+
+export const COST_BY_MODE: Record<BotMode, number> = { chat: 1, analyze: 2, report: 3 };
+
+export function useAlgoBot() {
+  const { user } = useAuth();
+  const { credits, fetchCredits } = useCredits();
+  const [messages, setMessages] = useState<BotMessage[]>(() => loadHistory(user?.id));
+  const [streaming, setStreaming] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    setMessages(loadHistory(user?.id));
+  }, [user?.id]);
+
+  useEffect(() => {
+    saveHistory(user?.id, messages);
+  }, [messages, user?.id]);
+
+  const clearHistory = useCallback(() => {
+    setMessages([]);
+    const k = storageKey(user?.id);
+    if (k) localStorage.removeItem(k);
+  }, [user?.id]);
+
+  const cancel = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setStreaming(false);
+  }, []);
+
+  const send = useCallback(
+    async (input: string, mode: BotMode = 'chat', extraCards?: BotCard[]) => {
+      if (!input.trim() || streaming) return;
+      if (!user) {
+        toast.error('Please sign in to use Algo Bot');
+        return;
+      }
+      const cost = COST_BY_MODE[mode];
+      if ((credits ?? 0) < cost) {
+        toast.error(`Need ${cost} credit${cost > 1 ? 's' : ''} — top up to continue.`);
+        return;
+      }
+
+      const userMsg: BotMessage = {
+        id: `u-${Date.now()}`,
+        role: 'user',
+        content: input,
+        ts: Date.now(),
+        cost,
+      };
+      const assistantId = `a-${Date.now() + 1}`;
+      const assistantStub: BotMessage = {
+        id: assistantId,
+        role: 'assistant',
+        content: '',
+        cards: extraCards,
+        ts: Date.now() + 1,
+        streaming: true,
+      };
+      setMessages((prev) => [...prev, userMsg, assistantStub]);
+      setStreaming(true);
+
+      const ctx = buildPortfolioContext();
+      const portfolioSummary = summarizeContextForPrompt(ctx);
+      const flags = detectRedFlags(ctx);
+      const redFlagsSummary = flags.length
+        ? flags.map((f) => `- [${f.severity.toUpperCase()}] ${f.title}: ${f.description}`).join('\n')
+        : '';
+
+      const history = messages
+        .filter((m) => m.role !== 'system')
+        .slice(-8)
+        .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
+
+      const ac = new AbortController();
+      abortRef.current = ac;
+
+      try {
+        const { supabase } = await import('@/integrations/supabase/client');
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.access_token) throw new Error('Not authenticated');
+
+        const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/algo-bot`;
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({ mode, message: input, history, portfolioSummary, redFlagsSummary }),
+          signal: ac.signal,
+        });
+
+        if (!resp.ok) {
+          let err = 'AI request failed';
+          try { const j = await resp.json(); err = j?.error || err; } catch {}
+          if (resp.status === 402) err = 'Out of credits. Please top up.';
+          if (resp.status === 429) err = 'Too many requests. Please wait.';
+          throw new Error(err);
+        }
+        if (!resp.body) throw new Error('No response body');
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let acc = '';
+        let done = false;
+
+        while (!done) {
+          const { value, done: rDone } = await reader.read();
+          if (rDone) break;
+          buffer += decoder.decode(value, { stream: true });
+          let nl: number;
+          while ((nl = buffer.indexOf('\n')) !== -1) {
+            let line = buffer.slice(0, nl);
+            buffer = buffer.slice(nl + 1);
+            if (line.endsWith('\r')) line = line.slice(0, -1);
+            if (!line.startsWith('data: ')) continue;
+            const json = line.slice(6).trim();
+            if (json === '[DONE]') { done = true; break; }
+            try {
+              const parsed = JSON.parse(json);
+              const delta = parsed.choices?.[0]?.delta?.content;
+              if (delta) {
+                acc += delta;
+                setMessages((prev) =>
+                  prev.map((m) => (m.id === assistantId ? { ...m, content: acc } : m)),
+                );
+              }
+            } catch {
+              buffer = line + '\n' + buffer;
+              break;
+            }
+          }
+        }
+
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantId ? { ...m, streaming: false } : m)),
+        );
+        fetchCredits();
+      } catch (e: any) {
+        if (e?.name === 'AbortError') {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantId ? { ...m, streaming: false, content: m.content || '_(stopped)_' } : m)),
+          );
+        } else {
+          const msg = e?.message || 'Something went wrong';
+          toast.error(msg);
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantId ? { ...m, streaming: false, content: `⚠️ ${msg}` } : m)),
+          );
+        }
+      } finally {
+        abortRef.current = null;
+        setStreaming(false);
+      }
+    },
+    [user, credits, messages, streaming, fetchCredits],
+  );
+
+  return { messages, send, streaming, cancel, clearHistory };
+}
