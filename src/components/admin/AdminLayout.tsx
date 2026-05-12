@@ -86,8 +86,8 @@ export default function AdminLayout() {
             ))}
           </nav>
 
-          <div className="absolute inset-x-0 bottom-0 border-t border-white/5 p-3">
-            <div className="flex items-center gap-2 rounded-md bg-white/5 px-3 py-2 text-xs">
+          <div className={cn('absolute inset-x-0 bottom-0 border-t p-3', isDark ? 'border-white/5' : 'border-border')}>
+            <div className={cn('flex items-center gap-2 rounded-md px-3 py-2 text-xs', isDark ? 'bg-white/5' : 'bg-muted/40')}>
               <div className="grid h-7 w-7 place-items-center rounded-full bg-primary/20 text-[10px] font-semibold text-primary">SA</div>
               <div className="flex-1 truncate">
                 <div className="truncate text-foreground">Admin</div>
@@ -97,7 +97,7 @@ export default function AdminLayout() {
                   ))}
                 </div>
               </div>
-              <Link to="/" className="grid h-7 w-7 place-items-center rounded text-muted-foreground hover:bg-white/5 hover:text-foreground"><LogOut className="h-3.5 w-3.5" /></Link>
+              <Link to="/" className="grid h-7 w-7 place-items-center rounded text-muted-foreground hover:bg-foreground/5 hover:text-foreground"><LogOut className="h-3.5 w-3.5" /></Link>
             </div>
           </div>
         </aside>
