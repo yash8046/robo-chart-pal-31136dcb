@@ -1,0 +1,105 @@
+import { useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import {
+  LayoutDashboard, Users, Flag, Brain, CreditCard, BarChart3, FlaskConical,
+  Bell, Shield, Activity, Settings, Menu, X, Search, ArrowLeft, LogOut,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { useAdminRole } from '@/hooks/useAdminRole';
+import { Badge } from '@/components/ui/badge';
+
+const NAV = [
+  { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/admin/users', label: 'Users', icon: Users },
+  { to: '/admin/flags', label: 'Feature Flags', icon: Flag },
+  { to: '/admin/ai', label: 'AI Control', icon: Brain },
+  { to: '/admin/credits', label: 'Credits', icon: CreditCard },
+  { to: '/admin/revenue', label: 'Revenue', icon: BarChart3 },
+  { to: '/admin/experiments', label: 'Experiments', icon: FlaskConical },
+  { to: '/admin/notifications', label: 'Broadcasts', icon: Bell },
+  { to: '/admin/security', label: 'Security & Audit', icon: Shield },
+  { to: '/admin/health', label: 'System Health', icon: Activity },
+  { to: '/admin/diagnostics', label: 'Order Diagnostics', icon: Settings },
+];
+
+export default function AdminLayout() {
+  const [open, setOpen] = useState(false);
+  const { roles, isSuperAdmin } = useAdminRole();
+  const location = useLocation();
+
+  return (
+    <div className="min-h-dvh bg-[#0B0F1A] text-foreground">
+      {/* Mobile top bar */}
+      <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/5 bg-[#0B0F1A]/80 px-3 backdrop-blur-xl md:hidden">
+        <div className="flex items-center gap-2">
+          <button onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center rounded-md hover:bg-white/5"><Menu className="h-5 w-5" /></button>
+          <Link to="/admin" className="font-semibold tracking-tight">Algo Admin</Link>
+        </div>
+        <Link to="/" className="grid h-10 w-10 place-items-center rounded-md hover:bg-white/5"><ArrowLeft className="h-5 w-5" /></Link>
+      </header>
+
+      <div className="flex">
+        {/* Sidebar */}
+        <aside className={cn(
+          'fixed inset-y-0 left-0 z-50 w-64 transform border-r border-white/5 bg-[#0B0F1A]/95 backdrop-blur-xl transition-transform md:sticky md:top-0 md:h-dvh md:translate-x-0',
+          open ? 'translate-x-0' : '-translate-x-full',
+        )}>
+          <div className="flex h-14 items-center justify-between border-b border-white/5 px-4">
+            <Link to="/admin" className="flex items-center gap-2">
+              <div className="grid h-7 w-7 place-items-center rounded-md bg-gradient-to-br from-primary to-primary/40 text-xs font-bold">A</div>
+              <span className="text-sm font-semibold tracking-tight">Algo Admin</span>
+            </Link>
+            <button onClick={() => setOpen(false)} className="grid h-9 w-9 place-items-center rounded-md hover:bg-white/5 md:hidden"><X className="h-4 w-4" /></button>
+          </div>
+
+          <div className="px-3 py-3">
+            <div className="flex items-center gap-2 rounded-md border border-white/5 bg-white/5 px-3 py-2 text-xs text-muted-foreground">
+              <Search className="h-3.5 w-3.5" /> <span>Search…</span>
+              <kbd className="ml-auto rounded bg-white/10 px-1.5 py-0.5 text-[10px]">⌘K</kbd>
+            </div>
+          </div>
+
+          <nav className="space-y-0.5 px-2 pb-4">
+            {NAV.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end as any}
+                onClick={() => setOpen(false)}
+                className={({ isActive }) => cn(
+                  'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                  isActive ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground',
+                )}
+              >
+                <Icon className="h-4 w-4" /> {label}
+              </NavLink>
+            ))}
+          </nav>
+
+          <div className="absolute inset-x-0 bottom-0 border-t border-white/5 p-3">
+            <div className="flex items-center gap-2 rounded-md bg-white/5 px-3 py-2 text-xs">
+              <div className="grid h-7 w-7 place-items-center rounded-full bg-primary/20 text-[10px] font-semibold text-primary">SA</div>
+              <div className="flex-1 truncate">
+                <div className="truncate text-foreground">Admin</div>
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {roles.slice(0, 2).map((r) => (
+                    <Badge key={r} variant="outline" className="h-4 px-1 py-0 text-[9px] uppercase tracking-wide">{r.replace('_', ' ')}</Badge>
+                  ))}
+                </div>
+              </div>
+              <Link to="/" className="grid h-7 w-7 place-items-center rounded text-muted-foreground hover:bg-white/5 hover:text-foreground"><LogOut className="h-3.5 w-3.5" /></Link>
+            </div>
+          </div>
+        </aside>
+
+        {open && <div onClick={() => setOpen(false)} className="fixed inset-0 z-40 bg-black/60 md:hidden" />}
+
+        <main className="min-h-dvh flex-1 overflow-x-hidden">
+          <div className="mx-auto max-w-7xl px-4 py-4 md:px-6 md:py-6" key={location.pathname}>
+            <Outlet />
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
