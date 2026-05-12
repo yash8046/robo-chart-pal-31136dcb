@@ -212,7 +212,8 @@ export function useAlgoBot() {
             prev.map((m) => (m.id === assistantId ? { ...m, streaming: false, content: `⚠️ ${msg}` } : m)),
           );
         }
-      } finally {
+        // Refresh balance to confirm no/partial charge — server only deducts on AI 200.
+        fetchCredits();
         abortRef.current = null;
         setStreaming(false);
       }
