@@ -93,7 +93,7 @@ let currentAdMode: AdMode = (() => {
     const v = localStorage.getItem(AD_MODE_KEY);
     if (v === 'normal' || v === 'medium' || v === 'aggressive') return v;
   } catch {}
-  return 'medium';
+  return 'normal';
 })();
 
 export function getAdMode(): AdMode { return currentAdMode; }
