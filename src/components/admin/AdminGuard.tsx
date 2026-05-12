@@ -1,9 +1,76 @@
+import { useState } from 'react';
 import { useAdminRole, AppRole } from '@/hooks/useAdminRole';
 import { useAuth } from '@/contexts/AuthContext';
 import AppSkeleton from '@/components/AppSkeleton';
-import { ShieldAlert, LogOut, Home } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { ShieldAlert, LogOut, Home, Lock, Mail, ArrowRight, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+
+function AdminLogin() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      toast.success('Admin login successful');
+    } catch (error: any) {
+      toast.error(error?.message || 'Unable to sign in');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+      <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-lg">
+        <div className="mb-6 flex flex-col items-center gap-3 text-center">
+          <div className="rounded-lg bg-primary/15 p-3">
+            <Shield className="h-7 w-7 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-xl font-semibold text-foreground">Admin Login</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Sign in with your admin email and password.</p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="relative">
+            <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Admin email"
+              className="w-full rounded-lg border border-border bg-secondary py-2.5 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              required
+            />
+          </div>
+          <div className="relative">
+            <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Password"
+              className="w-full rounded-lg border border-border bg-secondary py-2.5 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              required
+            />
+          </div>
+          <Button type="submit" className="w-full" disabled={loading}>
+            {loading ? 'Signing in...' : <>Sign in <ArrowRight className="ml-2 h-4 w-4" /></>}
+          </Button>
+        </form>
+      </div>
+    </div>
+  );
+}
 
 export default function AdminGuard({ children, require }: { children: React.ReactNode; require?: AppRole }) {
   const { isAdmin, has, loading } = useAdminRole();
@@ -11,6 +78,8 @@ export default function AdminGuard({ children, require }: { children: React.Reac
   const navigate = useNavigate();
 
   if (loading) return <AppSkeleton />;
+
+  if (!user) return <AdminLogin />;
 
   if (!isAdmin) {
     return (
@@ -26,7 +95,7 @@ export default function AdminGuard({ children, require }: { children: React.Reac
             variant="default"
             onClick={async () => {
               await signOut();
-              navigate('/', { replace: true });
+              navigate('/admin', { replace: true });
             }}
           >
             <LogOut className="mr-2 h-4 w-4" /> Sign out & switch account
