@@ -283,6 +283,9 @@ export default function ProfilePage() {
           })}
         </div>
 
+        {/* ─── Ad Mode Settings ─── */}
+        <AdModeSettings />
+
         {/* ─── App Version ─── */}
         <div className="px-4 pb-6 pt-2">
           <p className="text-center text-[10px] text-muted-foreground/40 font-mono">
