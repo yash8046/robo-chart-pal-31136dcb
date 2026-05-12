@@ -71,8 +71,8 @@ Deno.serve(async (req) => {
 
     const { data: grantResult, error: grantError } = await supabaseAdmin.rpc("grant_credits", {
       _user_id: userId,
-      _type: "daily",
-      _bucket: "daily",
+      _type: "bonus",
+      _bucket: "bonus",
       _amount: DAILY_REWARD,
       _source: "daily_login_reward",
       _reference_id: `daily:${istDate}`,
