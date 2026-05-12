@@ -16,6 +16,8 @@ function getSupabaseClient() {
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  const startedAt = Date.now();
+  const userId = await getUserIdFromAuth(req.headers.get("Authorization"));
 
   try {
     const { indicators, pair, timeframe, ruleSignal, displayCurrencyLabel, displayCurrencySymbol } = await req.json();
