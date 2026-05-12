@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { logAiUsage, getUserIdFromAuth } from "../_shared/aiUsageLogger.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,6 +12,9 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  const startedAt = Date.now();
+  const userId = await getUserIdFromAuth(req.headers.get("Authorization"));
+  const model = "google/gemini-3-flash-preview";
   try {
     const { symbol, mode, indicators } = await req.json();
 
@@ -53,7 +57,7 @@ Keep it educational and easy to understand.`;
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
+        model,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
@@ -62,6 +66,10 @@ Keep it educational and easy to understand.`;
     });
 
     if (!response.ok) {
+      const status = response.status === 429 ? 'rate_limited' : response.status === 402 ? 'credits_exhausted' : 'error';
+      logAiUsage({ user_id: userId, function_name: 'explain-chart', model, mode: String(mode || ''),
+        status, latency_ms: Date.now() - startedAt, error: `gateway ${response.status}`,
+        metadata: { symbol } });
       if (response.status === 429) {
         return new Response(JSON.stringify({ error: "Rate limited. Please try again in a moment." }), {
           status: 429,
@@ -88,6 +96,11 @@ Keep it educational and easy to understand.`;
 
     const data = await response.json();
     const explanation = data.choices?.[0]?.message?.content || "Unable to generate explanation.";
+    const usage = data?.usage || {};
+    logAiUsage({ user_id: userId, function_name: 'explain-chart', model, mode: String(mode || ''),
+      status: 'success', latency_ms: Date.now() - startedAt,
+      prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens,
+      total_tokens: usage.total_tokens, metadata: { symbol } });
 
     return new Response(JSON.stringify({ explanation }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

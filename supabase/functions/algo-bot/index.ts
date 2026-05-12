@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { logAiUsage } from "../_shared/aiUsageLogger.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -125,6 +126,8 @@ serve(async (req) => {
     ];
 
     const model = mode === 'report' ? 'google/gemini-2.5-pro' : 'google/gemini-3-flash-preview';
+    const startedAt = Date.now();
+    const userId = userData.user.id;
 
     const aiRes = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
@@ -133,6 +136,9 @@ serve(async (req) => {
     });
 
     if (!aiRes.ok) {
+      const status = aiRes.status === 429 ? 'rate_limited' : aiRes.status === 402 ? 'credits_exhausted' : 'error';
+      logAiUsage({ user_id: userId, function_name: 'algo-bot', model, mode, status,
+        latency_ms: Date.now() - startedAt, error: `gateway ${aiRes.status}` });
       if (aiRes.status === 429) {
         return new Response(JSON.stringify({ error: 'Rate limited. Try again in a moment.', cost: 0 }), {
           status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -158,14 +164,18 @@ serve(async (req) => {
     });
     const deductJson = await deductRes.json().catch(() => ({}));
     if (!deductRes.ok || deductJson?.error) {
-      // User can't pay — close upstream stream and report cleanly. No charge made.
       try { aiRes.body?.cancel(); } catch {}
+      logAiUsage({ user_id: userId, function_name: 'algo-bot', model, mode, status: 'error',
+        latency_ms: Date.now() - startedAt, error: deductJson?.error || 'credit deduct failed' });
       const status = deductRes.status === 403 || /insufficient/i.test(deductJson?.error || '') ? 402 : 400;
       return new Response(JSON.stringify({ error: deductJson?.error || 'Could not deduct credits', cost: 0 }), {
         status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
     const remainingCredits = deductJson?.credits;
+
+    logAiUsage({ user_id: userId, function_name: 'algo-bot', model, mode, status: 'success',
+      credits_cost: cost, latency_ms: Date.now() - startedAt });
 
     return new Response(aiRes.body, {
       headers: {
