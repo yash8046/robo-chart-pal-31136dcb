@@ -102,11 +102,6 @@ const standaloneRouteMap = {
   '/native-auth': <NativeAuthRelay />,
 } as const;
 
-function normalizeHashRoute(pathname: string) {
-  if (pathname.startsWith('/admin')) return pathname;
-  return null;
-}
-
 /** Re-applies native status bar config on every route change */
 function StatusBarGuard() {
   useAndroidStatusBar(false);
@@ -174,13 +169,6 @@ const App = () => {
     document.title = "AlgoInsight v4.1 — AI Market Analysis";
     setupDeepLinkListener();
     initNativeGoogleAuth();
-
-    // The app intentionally uses HashRouter for Capacitor compatibility.
-    // Normalize clean admin deep links (/admin/...) so preview/published URLs do not render a blank auth bridge page.
-    const hashRoute = normalizeHashRoute(window.location.pathname);
-    if (hashRoute && !window.location.hash) {
-      window.history.replaceState(null, '', `/#${hashRoute}${window.location.search}`);
-    }
 
     // Intercept OAuth error fragments that HashRouter would treat as routes
     const hash = window.location.hash;
