@@ -44,9 +44,65 @@ let skipStartupAdsUntil = 0;
 let sessionAdCount = 0;
 let lastAdShownAt = 0;
 
-const MAX_ADS_PER_SESSION = 25;          // generous cap per app open
-const GLOBAL_COOLDOWN_MS = 30_000;       // 30s minimum between any two interstitials
-const RESUME_MIN_AWAY_MS = 10_000;       // user must be away ≥10s before resume ad
+// ─── Ad Mode (Normal / Medium / Aggressive) ───
+export type AdMode = 'normal' | 'medium' | 'aggressive';
+const AD_MODE_KEY = 'algoinsight_ad_mode';
+
+interface AdConfig {
+  maxAdsPerSession: number;
+  globalCooldownMs: number;
+  resumeMinAwayMs: number;
+  startupDelayMs: number;
+  navAdInterval: number;
+  navAdCooldownMs: number;
+  postActionDelayMs: number;
+}
+
+const AD_PRESETS: Record<AdMode, AdConfig> = {
+  normal: {
+    maxAdsPerSession: 10,
+    globalCooldownMs: 60_000,
+    resumeMinAwayMs: 30_000,
+    startupDelayMs: 12_000,
+    navAdInterval: 6,
+    navAdCooldownMs: 15_000,
+    postActionDelayMs: 5_000,
+  },
+  medium: {
+    maxAdsPerSession: 25,
+    globalCooldownMs: 30_000,
+    resumeMinAwayMs: 10_000,
+    startupDelayMs: 8_000,
+    navAdInterval: 3,
+    navAdCooldownMs: 5_000,
+    postActionDelayMs: 2_500,
+  },
+  aggressive: {
+    maxAdsPerSession: 60,
+    globalCooldownMs: 12_000,
+    resumeMinAwayMs: 5_000,
+    startupDelayMs: 4_000,
+    navAdInterval: 2,
+    navAdCooldownMs: 2_500,
+    postActionDelayMs: 1_000,
+  },
+};
+
+let currentAdMode: AdMode = (() => {
+  try {
+    const v = localStorage.getItem(AD_MODE_KEY);
+    if (v === 'normal' || v === 'medium' || v === 'aggressive') return v;
+  } catch {}
+  return 'medium';
+})();
+
+export function getAdMode(): AdMode { return currentAdMode; }
+export function setAdMode(mode: AdMode) {
+  currentAdMode = mode;
+  try { localStorage.setItem(AD_MODE_KEY, mode); } catch {}
+}
+function cfg(): AdConfig { return AD_PRESETS[currentAdMode]; }
+
 
 /** Suppress all interstitial/startup/resume ads for a duration (e.g. after login). */
 export function suppressAdsFor(ms: number) {
