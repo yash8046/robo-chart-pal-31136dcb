@@ -75,6 +75,8 @@ const AdminDiagnosticsPage = lazyWithRetry(() => import("./pages/AdminDiagnostic
 const AdminLayout = lazyWithRetry(() => import("./components/admin/AdminLayout.tsx"));
 const AdminGuard = lazyWithRetry(() => import("./components/admin/AdminGuard.tsx"));
 const AdminDashboardPage = lazyWithRetry(() => import("./pages/admin/AdminDashboardPage.tsx"));
+const AdminUsersPage = lazyWithRetry(() => import("./pages/admin/AdminUsersPage.tsx"));
+const AdminFlagsPage = lazyWithRetry(() => import("./pages/admin/AdminFlagsPage.tsx"));
 const AdminPlaceholderPage = lazyWithRetry(() => import("./pages/admin/AdminPlaceholderPage.tsx"));
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
@@ -227,8 +229,8 @@ const App = () => {
               <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
               <Route path="/admin" element={<ProtectedRoute><AdminGuard><AdminLayout /></AdminGuard></ProtectedRoute>}>
                 <Route index element={<AdminDashboardPage />} />
-                <Route path="users" element={<AdminPlaceholderPage title="User Management" description="Search, view, edit credits, ban, impersonate, reset portfolio." />} />
-                <Route path="flags" element={<AdminPlaceholderPage title="Feature Flags" description="Toggle, rollout %, beta cohorts, kill switches." />} />
+                <Route path="users" element={<AdminUsersPage />} />
+                <Route path="flags" element={<AdminFlagsPage />} />
                 <Route path="ai" element={<AdminPlaceholderPage title="AI Control Center" description="Model routing, cost monitor, token usage, kill switch." />} />
                 <Route path="credits" element={<AdminPlaceholderPage title="Credit Management" description="Grant, refund, bonus, abuse detection." />} />
                 <Route path="revenue" element={<AdminPlaceholderPage title="Revenue & Subscriptions" description="MRR, ARR, plans, coupons, churn." />} />

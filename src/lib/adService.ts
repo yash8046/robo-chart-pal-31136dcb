@@ -103,6 +103,17 @@ export function setAdMode(mode: AdMode) {
 }
 function cfg(): AdConfig { return AD_PRESETS[currentAdMode]; }
 
+// Sync ad_mode from feature flag (admin-controlled, realtime)
+import('@/lib/featureFlags').then(({ flagStore }) => {
+  flagStore.subscribe((flags) => {
+    const v = flags.ad_mode?.value;
+    if (v === 'normal' || v === 'medium' || v === 'aggressive') {
+      currentAdMode = v;
+      try { localStorage.setItem(AD_MODE_KEY, v); } catch {}
+    }
+  });
+}).catch(() => {});
+
 
 /** Suppress all interstitial/startup/resume ads for a duration (e.g. after login). */
 export function suppressAdsFor(ms: number) {

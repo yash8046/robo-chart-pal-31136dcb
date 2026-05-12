@@ -1,0 +1,208 @@
+import { useMemo, useState } from 'react';
+import { useAllFlags, FeatureFlag } from '@/lib/featureFlags';
+import { supabase } from '@/integrations/supabase/client';
+import { Card } from '@/components/ui/card';
+import { Switch } from '@/components/ui/switch';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Search, Flag, Zap, Plus, AlertOctagon, Save, X } from 'lucide-react';
+import { toast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+
+const CATEGORIES = ['all', 'ai', 'trading', 'monetization', 'auth', 'notifications', 'ui', 'general'];
+
+export default function AdminFlagsPage() {
+  const flags = useAllFlags();
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('all');
+  const [editing, setEditing] = useState<FeatureFlag | null>(null);
+  const [creating, setCreating] = useState(false);
+
+  const list = useMemo(() => {
+    return Object.values(flags)
+      .filter((f) => category === 'all' || f.category === category)
+      .filter((f) => !search || f.key.includes(search.toLowerCase()) || f.name.toLowerCase().includes(search.toLowerCase()))
+      .sort((a, b) => (b.is_kill_switch ? 1 : 0) - (a.is_kill_switch ? 1 : 0) || a.name.localeCompare(b.name));
+  }, [flags, search, category]);
+
+  const toggle = async (flag: FeatureFlag) => {
+    const { error } = await supabase.from('feature_flags').update({ enabled: !flag.enabled }).eq('key', flag.key);
+    if (error) toast({ title: 'Toggle failed', description: error.message, variant: 'destructive' });
+    else toast({ title: `${flag.name} ${!flag.enabled ? 'enabled' : 'disabled'}` });
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Feature Flags</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{Object.keys(flags).length} flags · realtime sync to all clients</p>
+        </div>
+        <Button onClick={() => setCreating(true)} size="sm"><Plus className="h-4 w-4" /> New flag</Button>
+      </div>
+
+      <Card className="flex flex-col gap-3 border-white/5 bg-white/[0.02] p-3 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder="Search flags…" value={search} onChange={(e) => setSearch(e.target.value)} className="border-white/5 bg-transparent pl-9" />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {CATEGORIES.map((c) => (
+            <button
+              key={c}
+              onClick={() => setCategory(c)}
+              className={cn(
+                'rounded-md px-2.5 py-1 text-xs capitalize transition-colors',
+                category === c ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:bg-white/5',
+              )}
+            >{c}</button>
+          ))}
+        </div>
+      </Card>
+
+      <div className="grid gap-2">
+        {list.length === 0 ? (
+          <Card className="border-dashed border-white/10 bg-white/[0.02] p-12 text-center text-sm text-muted-foreground">No flags match.</Card>
+        ) : list.map((f) => (
+          <Card key={f.key} className="group flex items-start gap-3 border-white/5 bg-white/[0.02] p-3 transition-colors hover:bg-white/[0.04]">
+            <div className={cn('mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-md',
+              f.is_kill_switch ? 'bg-destructive/15 text-destructive' : f.enabled ? 'bg-emerald-500/15 text-emerald-400' : 'bg-white/5 text-muted-foreground')}>
+              {f.is_kill_switch ? <AlertOctagon className="h-4 w-4" /> : <Flag className="h-4 w-4" />}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{f.name}</span>
+                <Badge variant="outline" className="h-5 px-1.5 text-[10px] capitalize">{f.category}</Badge>
+                {f.is_kill_switch && <Badge className="h-5 bg-destructive/20 px-1.5 text-[10px] text-destructive">Kill switch</Badge>}
+                {f.value !== null && f.value !== undefined && (
+                  <code className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-muted-foreground">value: {JSON.stringify(f.value)}</code>
+                )}
+              </div>
+              <div className="mt-0.5 truncate text-xs text-muted-foreground">{f.description || f.key}</div>
+              {f.rollout_percentage < 100 && (
+                <div className="mt-2 flex items-center gap-2 text-[10px] text-muted-foreground">
+                  <Zap className="h-3 w-3" /> Rollout {f.rollout_percentage}%
+                  <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/5">
+                    <div className="h-full bg-primary" style={{ width: `${f.rollout_percentage}%` }} />
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Switch checked={f.enabled} onCheckedChange={() => toggle(f)} />
+              <Button size="sm" variant="ghost" onClick={() => setEditing(f)}>Edit</Button>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {editing && <FlagEditor flag={editing} onClose={() => setEditing(null)} />}
+      {creating && <FlagEditor flag={null} onClose={() => setCreating(false)} />}
+    </div>
+  );
+}
+
+function FlagEditor({ flag, onClose }: { flag: FeatureFlag | null; onClose: () => void }) {
+  const isNew = !flag;
+  const [form, setForm] = useState({
+    key: flag?.key || '',
+    name: flag?.name || '',
+    description: flag?.description || '',
+    category: flag?.category || 'general',
+    enabled: flag?.enabled ?? false,
+    rollout_percentage: flag?.rollout_percentage ?? 100,
+    value_str: flag?.value !== null && flag?.value !== undefined ? JSON.stringify(flag.value) : 'null',
+    is_kill_switch: flag?.is_kill_switch ?? false,
+  });
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    setSaving(true);
+    let parsedValue: any = null;
+    try { parsedValue = JSON.parse(form.value_str); } catch { toast({ title: 'Invalid JSON in value', variant: 'destructive' }); setSaving(false); return; }
+    const payload = {
+      key: form.key,
+      name: form.name,
+      description: form.description || null,
+      category: form.category,
+      enabled: form.enabled,
+      rollout_percentage: Math.min(100, Math.max(0, form.rollout_percentage)),
+      value: parsedValue,
+      is_kill_switch: form.is_kill_switch,
+    };
+    const { error } = isNew
+      ? await supabase.from('feature_flags').insert(payload)
+      : await supabase.from('feature_flags').update(payload).eq('key', flag!.key);
+    setSaving(false);
+    if (error) toast({ title: 'Save failed', description: error.message, variant: 'destructive' });
+    else { toast({ title: isNew ? 'Flag created' : 'Flag updated' }); onClose(); }
+  };
+
+  const remove = async () => {
+    if (!flag) return;
+    if (!confirm(`Delete flag "${flag.key}"? Code referencing it will fall back.`)) return;
+    const { error } = await supabase.from('feature_flags').delete().eq('key', flag.key);
+    if (error) toast({ title: 'Delete failed', description: error.message, variant: 'destructive' });
+    else { toast({ title: 'Flag deleted' }); onClose(); }
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto border-white/5 bg-[#0B0F1A] sm:max-w-lg">
+        <DialogHeader><DialogTitle>{isNew ? 'New Feature Flag' : `Edit · ${flag!.key}`}</DialogTitle></DialogHeader>
+
+        <div className="space-y-3">
+          <Field label="Key (lowercase, snake_case)">
+            <Input value={form.key} disabled={!isNew} onChange={(e) => setForm({ ...form, key: e.target.value })} className="border-white/5 bg-transparent" />
+          </Field>
+          <Field label="Display name">
+            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="border-white/5 bg-transparent" />
+          </Field>
+          <Field label="Description">
+            <Input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="border-white/5 bg-transparent" />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Category">
+              <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}
+                className="h-10 w-full rounded-md border border-white/5 bg-transparent px-3 text-sm capitalize">
+                {CATEGORIES.filter((c) => c !== 'all').map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </Field>
+            <Field label={`Rollout % (${form.rollout_percentage})`}>
+              <Input type="number" min={0} max={100} value={form.rollout_percentage}
+                onChange={(e) => setForm({ ...form, rollout_percentage: parseInt(e.target.value || '0') })} className="border-white/5 bg-transparent" />
+            </Field>
+          </div>
+          <Field label="Value (JSON — use null, true, &quot;normal&quot;, 42, etc.)">
+            <Input value={form.value_str} onChange={(e) => setForm({ ...form, value_str: e.target.value })} className="border-white/5 bg-transparent font-mono text-xs" />
+          </Field>
+          <div className="flex items-center justify-between rounded-md border border-white/5 bg-white/[0.02] px-3 py-2">
+            <div><div className="text-sm font-medium">Enabled</div><div className="text-xs text-muted-foreground">Master on/off</div></div>
+            <Switch checked={form.enabled} onCheckedChange={(v) => setForm({ ...form, enabled: v })} />
+          </div>
+          <div className="flex items-center justify-between rounded-md border border-white/5 bg-white/[0.02] px-3 py-2">
+            <div><div className="text-sm font-medium">Kill switch</div><div className="text-xs text-muted-foreground">Mark as critical disable for emergencies</div></div>
+            <Switch checked={form.is_kill_switch} onCheckedChange={(v) => setForm({ ...form, is_kill_switch: v })} />
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2">
+          {!isNew && <Button variant="destructive" size="sm" onClick={remove}>Delete</Button>}
+          <Button variant="outline" size="sm" onClick={onClose}><X className="h-4 w-4" /> Cancel</Button>
+          <Button size="sm" onClick={save} disabled={saving || !form.key || !form.name}><Save className="h-4 w-4" /> Save</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs text-muted-foreground">{label}</span>
+      {children}
+    </label>
+  );
+}

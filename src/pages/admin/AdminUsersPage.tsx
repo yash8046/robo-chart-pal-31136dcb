@@ -1,0 +1,270 @@
+import { useEffect, useState, useCallback } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import {
+  Search, Loader2, ChevronLeft, ChevronRight, Ban, RotateCcw, CreditCard,
+  ShieldOff, ShieldCheck, AlertTriangle,
+} from 'lucide-react';
+import { toast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+
+interface UserRow {
+  id: string;
+  email: string;
+  created_at: string;
+  last_sign_in_at: string | null;
+  full_name: string | null;
+  is_banned: boolean;
+  ban_reason: string | null;
+  plan: string;
+  total_credits: number;
+  trade_count: number;
+  open_positions: number;
+  is_admin_user: boolean;
+}
+
+const PAGE_SIZE = 25;
+
+export default function AdminUsersPage() {
+  const [search, setSearch] = useState('');
+  const [debounced, setDebounced] = useState('');
+  const [users, setUsers] = useState<UserRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [selected, setSelected] = useState<UserRow | null>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(search), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data, error } = await (supabase as any).rpc('admin_list_users', {
+      _search: debounced || null, _limit: PAGE_SIZE, _offset: page * PAGE_SIZE,
+    });
+    if (error) toast({ title: 'Failed to load users', description: error.message, variant: 'destructive' });
+    else { setUsers(data?.users ?? []); setTotal(data?.total ?? 0); }
+    setLoading(false);
+  }, [debounced, page]);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { setPage(0); }, [debounced]);
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">User Management</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{total.toLocaleString()} total users</p>
+      </div>
+
+      <Card className="border-white/5 bg-white/[0.02] p-3">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search by email or name…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="border-white/5 bg-transparent pl-9"
+          />
+        </div>
+      </Card>
+
+      <Card className="overflow-hidden border-white/5 bg-white/[0.02]">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-b border-white/5 bg-white/[0.02] text-xs uppercase tracking-wide text-muted-foreground">
+              <tr>
+                <th className="px-4 py-3 text-left font-medium">User</th>
+                <th className="px-4 py-3 text-left font-medium">Plan</th>
+                <th className="px-4 py-3 text-right font-medium">Credits</th>
+                <th className="px-4 py-3 text-right font-medium">Trades</th>
+                <th className="px-4 py-3 text-right font-medium">Positions</th>
+                <th className="px-4 py-3 text-left font-medium">Status</th>
+                <th className="px-4 py-3 text-left font-medium">Joined</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading && users.length === 0 ? (
+                <tr><td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
+                  <Loader2 className="mx-auto h-5 w-5 animate-spin" />
+                </td></tr>
+              ) : users.length === 0 ? (
+                <tr><td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">No users found.</td></tr>
+              ) : users.map((u) => (
+                <tr
+                  key={u.id}
+                  onClick={() => setSelected(u)}
+                  className="cursor-pointer border-b border-white/5 transition-colors hover:bg-white/[0.03] last:border-0"
+                >
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
+                        {(u.full_name || u.email || '?').charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 truncate font-medium">
+                          {u.full_name || u.email}
+                          {u.is_admin_user && <Badge variant="outline" className="h-4 border-primary/40 px-1 text-[9px] uppercase tracking-wide text-primary">Admin</Badge>}
+                        </div>
+                        <div className="truncate text-xs text-muted-foreground">{u.email}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3"><Badge variant="outline" className="capitalize">{u.plan}</Badge></td>
+                  <td className="px-4 py-3 text-right tabular-nums">{u.total_credits}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{u.trade_count}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{u.open_positions}</td>
+                  <td className="px-4 py-3">
+                    {u.is_banned ? (
+                      <Badge className="bg-destructive/15 text-destructive">Banned</Badge>
+                    ) : (
+                      <Badge variant="outline" className="border-emerald-500/30 text-emerald-400">Active</Badge>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-muted-foreground">
+                    {new Date(u.created_at).toLocaleDateString()}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex items-center justify-between border-t border-white/5 px-4 py-3 text-xs text-muted-foreground">
+          <span>Page {page + 1} of {totalPages}</span>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" disabled={page === 0 || loading} onClick={() => setPage((p) => Math.max(0, p - 1))}>
+              <ChevronLeft className="h-3.5 w-3.5" /> Prev
+            </Button>
+            <Button variant="outline" size="sm" disabled={page + 1 >= totalPages || loading} onClick={() => setPage((p) => p + 1)}>
+              Next <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      {selected && (
+        <UserDrawer user={selected} onClose={() => setSelected(null)} onMutated={() => { load(); }} />
+      )}
+    </div>
+  );
+}
+
+function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () => void; onMutated: () => void }) {
+  const [detail, setDetail] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+
+  // edit credits state
+  const [credits, setCredits] = useState({ daily: 0, monthly: 0, bonus: 0, purchased: 0 });
+  const [banReason, setBanReason] = useState('');
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await (supabase as any).rpc('admin_user_detail', { _user_id: user.id });
+      setDetail(data);
+      const s = data?.subscription || {};
+      setCredits({
+        daily: s.daily_credits ?? 0, monthly: s.monthly_credits ?? 0,
+        bonus: s.bonus_credits ?? 0, purchased: s.purchased_credits ?? 0,
+      });
+    })();
+  }, [user.id]);
+
+  const run = async (label: string, fn: () => Promise<any>) => {
+    setBusy(true);
+    const { data, error } = await fn();
+    setBusy(false);
+    if (error) toast({ title: `${label} failed`, description: error.message, variant: 'destructive' });
+    else { toast({ title: `${label} ok`, description: typeof data === 'object' ? JSON.stringify(data) : undefined }); onMutated(); }
+  };
+
+  return (
+    <Sheet open onOpenChange={(o) => !o && onClose()}>
+      <SheetContent side="right" className="w-full overflow-y-auto border-white/5 bg-[#0B0F1A] sm:max-w-lg">
+        <SheetHeader>
+          <SheetTitle className="text-left">{user.full_name || user.email}</SheetTitle>
+          <p className="text-left text-xs text-muted-foreground">{user.email} · {user.id.slice(0, 8)}…</p>
+        </SheetHeader>
+
+        <div className="mt-4 space-y-4">
+          {/* Stats */}
+          <div className="grid grid-cols-2 gap-2">
+            <Stat label="Trades" value={detail?.stats?.trades ?? '—'} />
+            <Stat label="Positions" value={detail?.stats?.positions ?? '—'} />
+            <Stat label="Open Orders" value={detail?.stats?.open_orders ?? '—'} />
+            <Stat label="Total P&L" value={detail?.stats?.total_pnl != null ? `₹${Number(detail.stats.total_pnl).toLocaleString('en-IN')}` : '—'} />
+          </div>
+
+          {user.is_banned && (
+            <Card className="flex items-start gap-2 border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <div><div className="font-semibold">Banned</div><div>{user.ban_reason || 'No reason provided'}</div></div>
+            </Card>
+          )}
+
+          {/* Credits */}
+          <Card className="border-white/5 bg-white/[0.02] p-3">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><CreditCard className="h-4 w-4" /> Credits</div>
+            <div className="grid grid-cols-2 gap-2">
+              {(['daily', 'monthly', 'bonus', 'purchased'] as const).map((k) => (
+                <label key={k} className="block text-xs">
+                  <span className="capitalize text-muted-foreground">{k}</span>
+                  <Input type="number" value={credits[k]} onChange={(e) => setCredits({ ...credits, [k]: parseInt(e.target.value || '0') })} className="mt-1 h-9 border-white/5 bg-transparent" />
+                </label>
+              ))}
+            </div>
+            <Button size="sm" className="mt-3 w-full" disabled={busy} onClick={() => run('Save credits', () =>
+              (supabase as any).rpc('admin_set_credits', { _user_id: user.id, _daily: credits.daily, _monthly: credits.monthly, _bonus: credits.bonus, _purchased: credits.purchased })
+            )}>Save credits</Button>
+          </Card>
+
+          {/* Ban */}
+          <Card className="border-white/5 bg-white/[0.02] p-3">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><Ban className="h-4 w-4" /> Account Status</div>
+            {user.is_banned ? (
+              <Button size="sm" variant="outline" disabled={busy} className="w-full" onClick={() => run('Unban', () =>
+                (supabase as any).rpc('admin_unban_user', { _user_id: user.id })
+              )}><ShieldCheck className="h-4 w-4" /> Unban user</Button>
+            ) : (
+              <>
+                <Input placeholder="Reason (optional)" value={banReason} onChange={(e) => setBanReason(e.target.value)} className="mb-2 h-9 border-white/5 bg-transparent" />
+                <Button size="sm" variant="destructive" disabled={busy} className="w-full" onClick={() => run('Ban', () =>
+                  (supabase as any).rpc('admin_ban_user', { _user_id: user.id, _reason: banReason || null, _expires_at: null })
+                )}><ShieldOff className="h-4 w-4" /> Ban user</Button>
+              </>
+            )}
+          </Card>
+
+          {/* Reset portfolio */}
+          <Card className="border-white/5 bg-white/[0.02] p-3">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><RotateCcw className="h-4 w-4" /> Reset Portfolio</div>
+            <p className="mb-3 text-xs text-muted-foreground">Deletes all trades, positions, orders, and resets balance to ₹10,00,000. Irreversible.</p>
+            <Button size="sm" variant="destructive" disabled={busy} className="w-full" onClick={() => {
+              if (!confirm(`Reset portfolio for ${user.email}? This cannot be undone.`)) return;
+              run('Reset portfolio', () => (supabase as any).rpc('admin_reset_portfolio', { _user_id: user.id }));
+            }}>Reset portfolio</Button>
+          </Card>
+
+          <p className="pt-2 text-center text-[10px] text-muted-foreground">Impersonate user — coming soon</p>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: any }) {
+  return (
+    <div className="rounded-md border border-white/5 bg-white/[0.02] px-3 py-2">
+      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="mt-0.5 text-sm font-semibold tabular-nums">{value}</div>
+    </div>
+  );
+}
