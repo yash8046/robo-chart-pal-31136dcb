@@ -47,21 +47,25 @@ export default function AdminLayout() {
       <div className="flex">
         {/* Sidebar */}
         <aside className={cn(
-          'fixed inset-y-0 left-0 z-50 w-64 transform border-r border-white/5 bg-[#0B0F1A]/95 backdrop-blur-xl transition-transform md:sticky md:top-0 md:h-dvh md:translate-x-0',
+          'fixed inset-y-0 left-0 z-50 w-64 transform border-r backdrop-blur-xl transition-transform md:sticky md:top-0 md:h-dvh md:translate-x-0',
+          isDark ? 'border-white/5 bg-[#0B0F1A]/95' : 'border-border bg-white/95',
           open ? 'translate-x-0' : '-translate-x-full',
         )}>
-          <div className="flex h-14 items-center justify-between border-b border-white/5 px-4">
+          <div className={cn('flex h-14 items-center justify-between border-b px-4', isDark ? 'border-white/5' : 'border-border')}>
             <Link to="/admin" className="flex items-center gap-2">
-              <div className="grid h-7 w-7 place-items-center rounded-md bg-gradient-to-br from-primary to-primary/40 text-xs font-bold">A</div>
+              <div className="grid h-7 w-7 place-items-center rounded-md bg-gradient-to-br from-primary to-primary/40 text-xs font-bold text-primary-foreground">A</div>
               <span className="text-sm font-semibold tracking-tight">Algo Admin</span>
             </Link>
-            <button onClick={() => setOpen(false)} className="grid h-9 w-9 place-items-center rounded-md hover:bg-white/5 md:hidden"><X className="h-4 w-4" /></button>
+            <div className="flex items-center gap-1">
+              <button onClick={() => setTheme(isDark ? 'light' : 'dark')} className="hidden h-9 w-9 place-items-center rounded-md hover:bg-foreground/5 md:grid" aria-label="Toggle theme">{isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>
+              <button onClick={() => setOpen(false)} className="grid h-9 w-9 place-items-center rounded-md hover:bg-foreground/5 md:hidden"><X className="h-4 w-4" /></button>
+            </div>
           </div>
 
           <div className="px-3 py-3">
-            <div className="flex items-center gap-2 rounded-md border border-white/5 bg-white/5 px-3 py-2 text-xs text-muted-foreground">
+            <div className={cn('flex items-center gap-2 rounded-md border px-3 py-2 text-xs text-muted-foreground', isDark ? 'border-white/5 bg-white/5' : 'border-border bg-muted/40')}>
               <Search className="h-3.5 w-3.5" /> <span>Search…</span>
-              <kbd className="ml-auto rounded bg-white/10 px-1.5 py-0.5 text-[10px]">⌘K</kbd>
+              <kbd className={cn('ml-auto rounded px-1.5 py-0.5 text-[10px]', isDark ? 'bg-white/10' : 'bg-muted')}>⌘K</kbd>
             </div>
           </div>
 
