@@ -5,6 +5,10 @@ import { initAdMob, showResumeInterstitialAd, suppressAdsFor, recordAppBackgroun
 import { initBilling, recoverPendingPurchases } from "./lib/billingService";
 import { Capacitor } from "@capacitor/core";
 
+if (window.location.pathname.startsWith('/admin') && !window.location.hash) {
+  window.history.replaceState(null, '', `/#${window.location.pathname}${window.location.search}`);
+}
+
 // Disable console in production on native platforms
 if (import.meta.env.PROD && Capacitor.isNativePlatform()) {
   const noop = () => {};
