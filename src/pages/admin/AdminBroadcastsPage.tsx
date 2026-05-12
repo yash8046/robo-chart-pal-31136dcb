@@ -22,7 +22,6 @@ export default function AdminBroadcastsPage() {
   const [body, setBody] = useState('');
   const [category, setCategory] = useState('announcement');
   const [sending, setSending] = useState(false);
-  const [pushAfter, setPushAfter] = useState(true);
 
   const load = async () => {
     setLoading(true);
