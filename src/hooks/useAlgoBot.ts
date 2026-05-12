@@ -47,11 +47,12 @@ function saveHistory(userId: string | null | undefined, msgs: BotMessage[]) {
   } catch {}
 }
 
-export const COST_BY_MODE: Record<BotMode, number> = { chat: 1, analyze: 2, report: 3 };
+export const COST_BY_MODE = CLASSIFIER_COST;
 
 export function useAlgoBot() {
   const { user } = useAuth();
   const { credits, fetchCredits } = useCredits();
+  const lastSendRef = useRef<{ key: string; ts: number } | null>(null);
   const [messages, setMessages] = useState<BotMessage[]>(() => loadHistory(user?.id));
   const [streaming, setStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
