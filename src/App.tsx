@@ -72,6 +72,10 @@ const CryptoDetailPage = lazyWithRetry(() => import("./pages/CryptoDetailPage.ts
 const CreditsPage = lazyWithRetry(() => import("./pages/CreditsPage.tsx"));
 const ProfilePage = lazyWithRetry(() => import("./pages/ProfilePage.tsx"));
 const AdminDiagnosticsPage = lazyWithRetry(() => import("./pages/AdminDiagnosticsPage.tsx"));
+const AdminLayout = lazyWithRetry(() => import("./components/admin/AdminLayout.tsx"));
+const AdminGuard = lazyWithRetry(() => import("./components/admin/AdminGuard.tsx"));
+const AdminDashboardPage = lazyWithRetry(() => import("./pages/admin/AdminDashboardPage.tsx"));
+const AdminPlaceholderPage = lazyWithRetry(() => import("./pages/admin/AdminPlaceholderPage.tsx"));
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
 const NativeAuthRelay = lazyWithRetry(() => import("./pages/NativeAuthRelay.tsx"));
@@ -221,7 +225,19 @@ const App = () => {
               <Route path="/crypto-recommendations" element={<ProtectedRoute><CryptoListPage /></ProtectedRoute>} />
               <Route path="/credits" element={<ProtectedRoute><CreditsPage /></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-              <Route path="/admin/diagnostics" element={<ProtectedRoute><AdminDiagnosticsPage /></ProtectedRoute>} />
+              <Route path="/admin" element={<ProtectedRoute><AdminGuard><AdminLayout /></AdminGuard></ProtectedRoute>}>
+                <Route index element={<AdminDashboardPage />} />
+                <Route path="users" element={<AdminPlaceholderPage title="User Management" description="Search, view, edit credits, ban, impersonate, reset portfolio." />} />
+                <Route path="flags" element={<AdminPlaceholderPage title="Feature Flags" description="Toggle, rollout %, beta cohorts, kill switches." />} />
+                <Route path="ai" element={<AdminPlaceholderPage title="AI Control Center" description="Model routing, cost monitor, token usage, kill switch." />} />
+                <Route path="credits" element={<AdminPlaceholderPage title="Credit Management" description="Grant, refund, bonus, abuse detection." />} />
+                <Route path="revenue" element={<AdminPlaceholderPage title="Revenue & Subscriptions" description="MRR, ARR, plans, coupons, churn." />} />
+                <Route path="experiments" element={<AdminPlaceholderPage title="Experiments & A/B Tests" description="Variants, rollouts, sticky cohorts, conversion." />} />
+                <Route path="notifications" element={<AdminPlaceholderPage title="Broadcasts" description="Send push to cohorts, schedule announcements." />} />
+                <Route path="security" element={<AdminPlaceholderPage title="Security & Audit" description="Audit logs, abuse reports, bans, rate limits." />} />
+                <Route path="health" element={<AdminPlaceholderPage title="System Health" description="API, DB, edge functions, push delivery." />} />
+                <Route path="diagnostics" element={<AdminDiagnosticsPage />} />
+              </Route>
               <Route path="/disclaimer" element={<ProtectedRoute><DisclaimerPage /></ProtectedRoute>} />
               <Route path="/privacy" element={<ProtectedRoute><PrivacyPolicy /></ProtectedRoute>} />
               <Route path="/terms" element={<ProtectedRoute><TermsOfService /></ProtectedRoute>} />
