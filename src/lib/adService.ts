@@ -153,8 +153,8 @@ function canUseAds(): boolean {
 
 /** Check session-level frequency cap + global cooldown. */
 function isFrequencyCapped(): boolean {
-  if (sessionAdCount >= MAX_ADS_PER_SESSION) return true;
-  if (lastAdShownAt > 0 && Date.now() - lastAdShownAt < GLOBAL_COOLDOWN_MS) return true;
+  if (sessionAdCount >= cfg().maxAdsPerSession) return true;
+  if (lastAdShownAt > 0 && Date.now() - lastAdShownAt < cfg().globalCooldownMs) return true;
   return false;
 }
 
@@ -405,7 +405,7 @@ export async function showResumeInterstitialAd(): Promise<AdResult> {
     return { granted: true, adShown: false, message: 'resume-suppressed' };
   }
   // Only show resume ad if user was away for ≥30s (not quick app switches)
-  if (lastBackgroundedAt > 0 && Date.now() - lastBackgroundedAt < RESUME_MIN_AWAY_MS) {
+  if (lastBackgroundedAt > 0 && Date.now() - lastBackgroundedAt < cfg().resumeMinAwayMs) {
     return { granted: true, adShown: false, message: 'quick-switch-suppressed' };
   }
   if (isFrequencyCapped()) return { granted: true, adShown: false, message: 'frequency-capped' };
@@ -442,7 +442,7 @@ export async function trackNavigationForAd(): Promise<void> {
 
   navCount++;
   if (navCount < NAV_AD_INTERVAL) return;
-  if (sessionAdCount >= MAX_ADS_PER_SESSION) return;
+  if (sessionAdCount >= cfg().maxAdsPerSession) return;
   if (lastNavAdShownAt > 0 && Date.now() - lastNavAdShownAt < NAV_AD_COOLDOWN_MS) return;
 
   navCount = 0;
@@ -454,7 +454,7 @@ async function showNavigationInterstitialAd(): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
   if (isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
-  if (sessionAdCount >= MAX_ADS_PER_SESSION) return { granted: true, adShown: false, message: 'session-capped' };
+  if (sessionAdCount >= cfg().maxAdsPerSession) return { granted: true, adShown: false, message: 'session-capped' };
 
   try {
     if (!interstitialLoaded) {
