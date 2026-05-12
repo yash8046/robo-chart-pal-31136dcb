@@ -78,13 +78,26 @@ export function useAlgoBot() {
   }, []);
 
   const send = useCallback(
-    async (input: string, mode: BotMode = 'chat', extraCards?: BotCard[]) => {
+    async (input: string, pickedMode: BotMode = 'chat', extraCards?: BotCard[]) => {
       if (!input.trim() || streaming) return;
       if (!user) {
         toast.error('Please sign in to use Algo Bot');
         return;
       }
+
+      // Duplicate-send guard (2s window for same prompt+mode).
+      const dedupKey = `${pickedMode}:${input.trim()}`;
+      const now = Date.now();
+      if (lastSendRef.current && lastSendRef.current.key === dedupKey && now - lastSendRef.current.ts < 2000) {
+        return;
+      }
+      lastSendRef.current = { key: dedupKey, ts: now };
+
+      // Auto-classify the prompt and reconcile with the user's picked tier.
+      const classified = classifyRequest(input);
+      const mode: BotMode = reconcileMode(pickedMode, classified.mode);
       const cost = COST_BY_MODE[mode];
+
       if ((credits ?? 0) < cost) {
         toast.error(`Need ${cost} credit${cost > 1 ? 's' : ''} — top up to continue.`);
         return;
