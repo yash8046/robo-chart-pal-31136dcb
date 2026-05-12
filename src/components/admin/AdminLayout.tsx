@@ -49,12 +49,14 @@ export default function AdminLayout() {
 
       <div className="flex">
         {/* Sidebar */}
-        <aside className={cn(
-          'fixed inset-y-0 left-0 z-50 w-64 transform border-r backdrop-blur-xl transition-transform md:sticky md:top-0 md:h-dvh md:translate-x-0',
-          isDark ? 'border-white/5 bg-[#0B0F1A]/95' : 'border-border bg-white/95',
-          open ? 'translate-x-0' : '-translate-x-full',
-        )}>
-          <div className={cn('flex h-14 items-center justify-between border-b px-4', isDark ? 'border-white/5' : 'border-border')}>
+        <aside
+          className={cn(
+            'fixed inset-y-0 left-0 z-50 w-64 transform border-r border-border bg-background/95 backdrop-blur-xl transition-transform md:sticky md:top-0 md:h-dvh md:translate-x-0',
+            open ? 'translate-x-0' : '-translate-x-full',
+          )}
+          style={{ paddingTop: 'env(safe-area-inset-top)' }}
+        >
+          <div className="flex h-14 items-center justify-between border-b border-border px-4">
             <Link to="/admin" className="flex items-center gap-2">
               <div className="grid h-7 w-7 place-items-center rounded-md bg-gradient-to-br from-primary to-primary/40 text-xs font-bold text-primary-foreground">A</div>
               <span className="text-sm font-semibold tracking-tight">Algo Admin</span>
@@ -66,9 +68,9 @@ export default function AdminLayout() {
           </div>
 
           <div className="px-3 py-3">
-            <div className={cn('flex items-center gap-2 rounded-md border px-3 py-2 text-xs text-muted-foreground', isDark ? 'border-white/5 bg-white/5' : 'border-border bg-muted/40')}>
+            <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
               <Search className="h-3.5 w-3.5" /> <span>Search…</span>
-              <kbd className={cn('ml-auto rounded px-1.5 py-0.5 text-[10px]', isDark ? 'bg-white/10' : 'bg-muted')}>⌘K</kbd>
+              <kbd className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px]">⌘K</kbd>
             </div>
           </div>
 
@@ -89,8 +91,8 @@ export default function AdminLayout() {
             ))}
           </nav>
 
-          <div className={cn('absolute inset-x-0 bottom-0 border-t p-3', isDark ? 'border-white/5' : 'border-border')}>
-            <div className={cn('flex items-center gap-2 rounded-md px-3 py-2 text-xs', isDark ? 'bg-white/5' : 'bg-muted/40')}>
+          <div className="absolute inset-x-0 bottom-0 border-t border-border p-3">
+            <div className="flex items-center gap-2 rounded-md bg-muted/40 px-3 py-2 text-xs">
               <div className="grid h-7 w-7 place-items-center rounded-full bg-primary/20 text-[10px] font-semibold text-primary">SA</div>
               <div className="flex-1 truncate">
                 <div className="truncate text-foreground">Admin</div>
