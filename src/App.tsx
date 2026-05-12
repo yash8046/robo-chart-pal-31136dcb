@@ -12,6 +12,7 @@ import AppSkeleton from "@/components/AppSkeleton";
 
 import LimitOrderWatcher from "@/components/LimitOrderWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
+import AlgoBotBubble from "./components/AlgoBot/AlgoBotBubble";
 import { DailyRewardPopup } from "@/components/DailyRewardSystem";
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
 import { setupDeepLinkListener, initNativeGoogleAuth } from "@/lib/capacitorAuth";
@@ -233,6 +234,7 @@ const App = () => {
             </Routes>
           </Suspense>
           <MobileBottomNav />
+          <AlgoBotBubble />
         </HashRouter>
         )}
           </GamificationProvider>
