@@ -14,6 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
+      abuse_reports: {
+        Row: {
+          category: string
+          context: Json
+          created_at: string
+          id: string
+          reason: string
+          reporter_id: string | null
+          resolution_notes: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          status: string
+          target_user_id: string | null
+        }
+        Insert: {
+          category?: string
+          context?: Json
+          created_at?: string
+          id?: string
+          reason: string
+          reporter_id?: string | null
+          resolution_notes?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          target_user_id?: string | null
+        }
+        Update: {
+          category?: string
+          context?: Json
+          created_at?: string
+          id?: string
+          reason?: string
+          reporter_id?: string | null
+          resolution_notes?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          target_user_id?: string | null
+        }
+        Relationships: []
+      }
       admin_audit_logs: {
         Row: {
           action: string
@@ -74,6 +116,57 @@ export type Database = {
           pair?: string
           result?: Json
           timeframe?: string
+        }
+        Relationships: []
+      }
+      ai_usage: {
+        Row: {
+          completion_tokens: number | null
+          created_at: string
+          credits_cost: number | null
+          error: string | null
+          function_name: string
+          id: string
+          latency_ms: number | null
+          metadata: Json
+          mode: string | null
+          model: string | null
+          prompt_tokens: number | null
+          status: string
+          total_tokens: number | null
+          user_id: string | null
+        }
+        Insert: {
+          completion_tokens?: number | null
+          created_at?: string
+          credits_cost?: number | null
+          error?: string | null
+          function_name: string
+          id?: string
+          latency_ms?: number | null
+          metadata?: Json
+          mode?: string | null
+          model?: string | null
+          prompt_tokens?: number | null
+          status?: string
+          total_tokens?: number | null
+          user_id?: string | null
+        }
+        Update: {
+          completion_tokens?: number | null
+          created_at?: string
+          credits_cost?: number | null
+          error?: string | null
+          function_name?: string
+          id?: string
+          latency_ms?: number | null
+          metadata?: Json
+          mode?: string | null
+          model?: string | null
+          prompt_tokens?: number | null
+          status?: string
+          total_tokens?: number | null
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -1615,15 +1708,96 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_ai_usage_summary: { Args: { _days?: number }; Returns: Json }
       admin_ban_user: {
         Args: { _expires_at?: string; _reason?: string; _user_id: string }
         Returns: Json
+      }
+      admin_list_abuse_reports: {
+        Args: { _limit?: number; _status?: string }
+        Returns: {
+          category: string
+          context: Json
+          created_at: string
+          id: string
+          reason: string
+          reporter_email: string
+          reporter_id: string
+          resolution_notes: string
+          resolved_at: string
+          status: string
+          target_email: string
+          target_user_id: string
+        }[]
+      }
+      admin_list_audit_logs: {
+        Args: {
+          _action?: string
+          _actor?: string
+          _limit?: number
+          _offset?: number
+        }
+        Returns: Json
+      }
+      admin_list_bans: {
+        Args: { _limit?: number }
+        Returns: {
+          banned_at: string
+          banned_by: string
+          banned_by_email: string
+          email: string
+          expires_at: string
+          reason: string
+          user_id: string
+        }[]
+      }
+      admin_list_broadcasts: {
+        Args: { _limit?: number }
+        Returns: {
+          body: string
+          category: string
+          created_at: string
+          data: Json
+          id: string
+          read_count: number
+          title: string
+        }[]
       }
       admin_list_users: {
         Args: { _limit?: number; _offset?: number; _search?: string }
         Returns: Json
       }
+      admin_recent_ai_usage: {
+        Args: { _function?: string; _limit?: number }
+        Returns: {
+          created_at: string
+          credits_cost: number
+          error: string
+          function_name: string
+          id: string
+          latency_ms: number
+          mode: string
+          model: string
+          status: string
+          total_tokens: number
+          user_email: string
+          user_id: string
+        }[]
+      }
       admin_reset_portfolio: { Args: { _user_id: string }; Returns: Json }
+      admin_resolve_abuse_report: {
+        Args: { _id: string; _notes?: string; _status: string }
+        Returns: undefined
+      }
+      admin_send_broadcast: {
+        Args: {
+          _body: string
+          _category?: string
+          _data?: Json
+          _title: string
+        }
+        Returns: string
+      }
       admin_set_credits: {
         Args: {
           _bonus: number
