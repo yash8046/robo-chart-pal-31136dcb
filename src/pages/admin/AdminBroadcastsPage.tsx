@@ -44,11 +44,34 @@ export default function AdminBroadcastsPage() {
       toast({ title: 'Send failed', description: error.message, variant: 'destructive' });
       setSending(false); return;
     }
-    toast({ title: 'Broadcast sent', description: `${title} delivered to all users.` });
+
+    // Also fire FCM push to all opted-in users (in-app row already exists from RPC).
+    let pushNote = '';
+    try {
+      const { data: pushRes, error: pushErr } = await supabase.functions.invoke('send-push', {
+        body: {
+          all_users: true,
+          title: title.trim(),
+          body: body.trim(),
+          category: 'announcement',
+          data: { broadcast_id: data, source: 'admin_broadcast' },
+          skip_center: true,
+          ignore_daily_cap: true,
+          ignore_quiet_hours: false,
+        },
+      });
+      if (pushErr) pushNote = ` (push failed: ${pushErr.message})`;
+      else if (pushRes) pushNote = ` • Push sent to ${pushRes.sent ?? 0} users${pushRes.skipped ? ` (${pushRes.skipped})` : ''}`;
+    } catch (e: any) {
+      pushNote = ` (push error: ${e?.message || e})`;
+    }
+
+    toast({ title: 'Broadcast sent', description: `In-app delivered.${pushNote}` });
     setTitle(''); setBody('');
     setSending(false);
     load();
   };
+
 
   return (
     <div className="space-y-4">
@@ -72,7 +95,7 @@ export default function AdminBroadcastsPage() {
                     category === c ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:bg-white/5')}>{c}</button>
               ))}
             </div>
-            <span className="ml-auto text-xs text-muted-foreground">Delivered in-app to all users via realtime bell.</span>
+            <span className="ml-auto text-xs text-muted-foreground">Sends in-app bell + FCM push to opted-in users.</span>
             <Button size="sm" onClick={send} disabled={sending || !title.trim() || !body.trim()}>
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Send
             </Button>
