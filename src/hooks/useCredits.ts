@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useEffect, useCallback, useSyncExternalStore, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -14,12 +14,31 @@ export interface CreditBalance {
 
 const emptyBalance: CreditBalance = { total: 0, daily: 0, monthly: 0, purchased: 0, bonus: 0 };
 
+// ---------- Global reactive store (single source of truth) ----------
+interface CreditState {
+  credits: number | null;
+  balance: CreditBalance | null;
+  loading: boolean;
+}
+
+let state: CreditState = {
+  credits: getCachedCredits(),
+  balance: null,
+  loading: false,
+};
+const listeners = new Set<() => void>();
+function getSnapshot() { return state; }
+function subscribe(cb: () => void) { listeners.add(cb); return () => { listeners.delete(cb); }; }
+function setState(patch: Partial<CreditState>) {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l());
+}
+
 function getCachedCredits(): number | null {
   try {
     const raw = localStorage.getItem(CREDITS_CACHE_KEY);
     if (raw) {
       const { credits, ts } = JSON.parse(raw);
-      // Cache valid for 30 minutes
       if (Date.now() - ts < 30 * 60 * 1000) return credits;
     }
   } catch {}
@@ -32,147 +51,144 @@ function setCachedCredits(credits: number) {
   } catch {}
 }
 
-export function useCredits() {
-  const { user } = useAuth();
-  const [credits, setCredits] = useState<number | null>(() => getCachedCredits());
-  const [balance, setBalance] = useState<CreditBalance | null>(null);
-  const [loading, setLoading] = useState(false);
-  const fetchingRef = useRef(false);
+function writeCredits(value: number, nextBalance?: CreditBalance | null) {
+  setCachedCredits(value);
+  setState({
+    credits: value,
+    balance: nextBalance ?? (state.balance ? { ...state.balance, total: value } : null),
+  });
+}
 
-  const updateCredits = useCallback((value: number, nextBalance?: Partial<CreditBalance>) => {
-    setCredits(value);
-    setCachedCredits(value);
-    if (nextBalance) {
-      setBalance({
-        total: value,
-        daily: nextBalance.daily ?? 0,
-        monthly: nextBalance.monthly ?? 0,
-        purchased: nextBalance.purchased ?? 0,
-        bonus: nextBalance.bonus ?? 0,
-      });
-    }
-  }, []);
+function applyCreditResponse(data: any) {
+  const responseBalance = data?.balance;
+  const nextBalance: CreditBalance = responseBalance ? {
+    total: responseBalance.total ?? data?.credits ?? 0,
+    daily: responseBalance.daily ?? 0,
+    monthly: responseBalance.monthly ?? 0,
+    purchased: responseBalance.topup ?? responseBalance.purchased ?? 0,
+    bonus: responseBalance.bonus ?? 0,
+  } : {
+    total: data?.credits ?? 0,
+    daily: data?.daily_credits ?? 0,
+    monthly: data?.monthly_credits ?? 0,
+    purchased: data?.purchased_credits ?? 0,
+    bonus: data?.bonus_credits ?? 0,
+  };
+  writeCredits(nextBalance.total, nextBalance);
+}
 
-  const addLocalCredits = useCallback((amount: number) => {
-    setCredits((prev) => {
-      const next = (prev ?? 0) + amount;
-      setCachedCredits(next);
-      return next;
-    });
-    setBalance((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        total: prev.total + amount,
-        purchased: prev.purchased + amount,
-      };
-    });
-  }, []);
+let fetchInFlight: Promise<void> | null = null;
 
-  const applyCreditResponse = useCallback((data: any) => {
-    const responseBalance = data?.balance;
-    const nextBalance: CreditBalance = responseBalance ? {
-      total: responseBalance.total ?? data?.credits ?? 0,
-      daily: responseBalance.daily ?? 0,
-      monthly: responseBalance.monthly ?? 0,
-      purchased: responseBalance.topup ?? responseBalance.purchased ?? 0,
-      bonus: responseBalance.bonus ?? 0,
-    } : {
-      total: data?.credits ?? 0,
-      daily: data?.daily_credits ?? 0,
-      monthly: data?.monthly_credits ?? 0,
-      purchased: data?.purchased_credits ?? 0,
-      bonus: data?.bonus_credits ?? 0,
-    };
-
-    updateCredits(nextBalance.total, nextBalance);
-  }, [updateCredits]);
-
-  const fetchCredits = useCallback(async () => {
-    if (!user || fetchingRef.current) return;
-    fetchingRef.current = true;
+async function fetchCreditsGlobal() {
+  if (fetchInFlight) return fetchInFlight;
+  fetchInFlight = (async () => {
     try {
-      // Ensure we have a fresh session before invoking
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) return;
       const { data, error } = await supabase.functions.invoke('manage-credits', {
         body: { action: 'get' },
       });
-      if (!error && data) {
-        applyCreditResponse(data);
-      }
-    } catch {
-      // silent
-    } finally {
-      fetchingRef.current = false;
+      if (!error && data) applyCreditResponse(data);
+    } catch {} finally {
+      fetchInFlight = null;
     }
-  }, [user, updateCredits]);
+  })();
+  return fetchInFlight;
+}
+
+// ---------- Cross-tab sync via storage events ----------
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== CREDITS_CACHE_KEY || !e.newValue) return;
+    try {
+      const { credits } = JSON.parse(e.newValue);
+      if (typeof credits === 'number' && credits !== state.credits) {
+        setState({ credits, balance: state.balance ? { ...state.balance, total: credits } : null });
+      }
+    } catch {}
+  });
+}
+
+// ---------- Public API ----------
+export function setCreditsLocal(value: number) { writeCredits(value); }
+export function adjustCreditsLocal(delta: number) {
+  const next = Math.max(0, (state.credits ?? 0) + delta);
+  writeCredits(next);
+}
+export function refreshCredits() { return fetchCreditsGlobal(); }
+
+export function useCredits() {
+  const { user } = useAuth();
+  const snap = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const initRef = useRef(false);
 
   useEffect(() => {
-    fetchCredits();
-  }, [fetchCredits]);
+    if (!user) return;
+    if (initRef.current) return;
+    initRef.current = true;
+    fetchCreditsGlobal();
+  }, [user]);
+
+  const fetchCredits = useCallback(() => fetchCreditsGlobal(), []);
+
+  const updateCredits = useCallback((value: number) => writeCredits(value), []);
+  const addLocalCredits = useCallback((amount: number) => adjustCreditsLocal(amount), []);
 
   const deductCredits = useCallback(async (amount: number = 2, description?: string): Promise<boolean> => {
     if (!user) return false;
-    // Optimistic update
-    const prev = credits;
-    if (prev !== null && prev >= amount) {
-      updateCredits(prev - amount);
-    }
-    setLoading(true);
+    const prev = state.credits;
+    if (prev !== null && prev >= amount) writeCredits(prev - amount);
+    setState({ loading: true });
     try {
       const { data, error } = await supabase.functions.invoke('manage-credits', {
         body: { action: 'deduct', amount, description },
       });
       if (error || data?.error) {
-        // Rollback
-        if (prev !== null) updateCredits(prev);
-        if (data?.credits !== undefined) updateCredits(data.credits);
-        setLoading(false);
+        if (prev !== null) writeCredits(prev);
+        if (data?.credits !== undefined) writeCredits(data.credits);
         return false;
       }
       applyCreditResponse(data);
-      setLoading(false);
       return true;
     } catch {
-      if (prev !== null) updateCredits(prev);
-      setLoading(false);
+      if (prev !== null) writeCredits(prev);
       return false;
+    } finally {
+      setState({ loading: false });
     }
-  }, [user, credits, updateCredits, applyCreditResponse]);
+  }, [user]);
 
   const addCredits = useCallback(async (amount: number = 2, description?: string): Promise<boolean> => {
     if (!user) return false;
-    // Optimistic update
-    const prev = credits;
-    updateCredits((prev ?? 0) + amount);
-    setLoading(true);
+    const prev = state.credits;
+    writeCredits((prev ?? 0) + amount);
+    setState({ loading: true });
     try {
       const { data, error } = await supabase.functions.invoke('manage-credits', {
         body: { action: 'add', amount, description },
       });
       if (error || data?.error) {
-        if (prev !== null) updateCredits(prev);
-        setLoading(false);
+        if (prev !== null) writeCredits(prev);
         return false;
       }
       applyCreditResponse(data);
-      setLoading(false);
       return true;
     } catch {
-      if (prev !== null) updateCredits(prev);
-      setLoading(false);
+      if (prev !== null) writeCredits(prev);
       return false;
+    } finally {
+      setState({ loading: false });
     }
-  }, [user, credits, updateCredits, applyCreditResponse]);
+  }, [user]);
 
-  const hasEnoughCredits = (required: number = 2) => (credits ?? 0) >= required;
+  const hasEnoughCredits = (required: number = 2) => (snap.credits ?? 0) >= required;
 
   return {
-    credits,
-    balance: balance ?? (credits !== null ? { ...emptyBalance, total: credits } : null),
-    loading,
+    credits: snap.credits,
+    balance: snap.balance ?? (snap.credits !== null ? { ...emptyBalance, total: snap.credits } : null),
+    loading: snap.loading,
     fetchCredits,
+    updateCredits,
     addLocalCredits,
     deductCredits,
     addCredits,

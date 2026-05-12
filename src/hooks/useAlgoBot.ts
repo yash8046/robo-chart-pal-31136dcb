@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useCredits } from '@/hooks/useCredits';
+import { useCredits, adjustCreditsLocal, setCreditsLocal, refreshCredits } from '@/hooks/useCredits';
 import { buildPortfolioContext, summarizeContextForPrompt } from '@/lib/algoBotContext';
 import { detectRedFlags } from '@/lib/redFlagDetector';
 import { classifyRequest, reconcileMode, COST_BY_MODE as CLASSIFIER_COST, type BotMode } from '@/lib/algoBotClassifier';
@@ -162,6 +162,17 @@ export function useAlgoBot() {
         }
         if (!resp.body) throw new Error('No response body');
 
+        // Server confirmed deduction — instantly sync local credits from response headers.
+        const remainingHeader = resp.headers.get('X-Credits-Remaining');
+        const costHeader = resp.headers.get('X-Credits-Cost');
+        const remaining = remainingHeader ? parseInt(remainingHeader, 10) : NaN;
+        if (!Number.isNaN(remaining)) {
+          setCreditsLocal(remaining);
+        } else {
+          const c = costHeader ? parseInt(costHeader, 10) : cost;
+          adjustCreditsLocal(-(Number.isNaN(c) ? cost : c));
+        }
+
         const reader = resp.body.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
@@ -199,7 +210,6 @@ export function useAlgoBot() {
         setMessages((prev) =>
           prev.map((m) => (m.id === assistantId ? { ...m, streaming: false } : m)),
         );
-        fetchCredits();
       } catch (e: any) {
         if (e?.name === 'AbortError') {
           setMessages((prev) =>
@@ -213,8 +223,8 @@ export function useAlgoBot() {
           );
         }
       } finally {
-        // Refresh balance — server only deducts on confirmed AI 200, so this stays accurate.
-        fetchCredits();
+        // Background reconcile with server (authoritative) — silent if value matches.
+        refreshCredits();
         abortRef.current = null;
         setStreaming(false);
       }
