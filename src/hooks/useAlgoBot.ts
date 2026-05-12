@@ -212,7 +212,8 @@ export function useAlgoBot() {
             prev.map((m) => (m.id === assistantId ? { ...m, streaming: false, content: `⚠️ ${msg}` } : m)),
           );
         }
-        // Refresh balance to confirm no/partial charge — server only deducts on AI 200.
+      } finally {
+        // Refresh balance — server only deducts on confirmed AI 200, so this stays accurate.
         fetchCredits();
         abortRef.current = null;
         setStreaming(false);
