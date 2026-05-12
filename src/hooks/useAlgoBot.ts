@@ -3,9 +3,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import { buildPortfolioContext, summarizeContextForPrompt } from '@/lib/algoBotContext';
 import { detectRedFlags } from '@/lib/redFlagDetector';
+import { classifyRequest, reconcileMode, COST_BY_MODE as CLASSIFIER_COST, type BotMode } from '@/lib/algoBotClassifier';
 import { toast } from 'sonner';
 
-export type BotMode = 'chat' | 'analyze' | 'report';
+export type { BotMode };
+export { classifyRequest, reconcileMode };
 
 export interface BotMessage {
   id: string;
