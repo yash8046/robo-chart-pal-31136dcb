@@ -1,19 +1,29 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Send, StopCircle, Sparkles, Trash2, Coins, Bot } from 'lucide-react';
 import { useAlgoBot, COST_BY_MODE, type BotMode, type BotCard } from '@/hooks/useAlgoBot';
+import { classifyRequest, reconcileMode } from '@/lib/algoBotClassifier';
 import { useCredits } from '@/hooks/useCredits';
 import MessageBubble from './MessageBubble';
 import QuickActions, { type QuickAction } from './QuickActions';
 import { buildPortfolioContext } from '@/lib/algoBotContext';
 import { detectRedFlags } from '@/lib/redFlagDetector';
+import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 
 export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { messages, send, streaming, cancel, clearHistory } = useAlgoBot();
   const { credits } = useCredits();
   const [input, setInput] = useState('');
-  const [mode, setMode] = useState<BotMode>('chat');
+  const [pickedMode, setPickedMode] = useState<BotMode>('chat');
+  const [pendingConfirm, setPendingConfirm] = useState<null | { text: string; mode: BotMode; cards?: BotCard[] }>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Live classification — auto-upgrades the displayed cost as the user types.
+  const effectiveMode = useMemo<BotMode>(() => {
+    if (!input.trim()) return pickedMode;
+    return reconcileMode(pickedMode, classifyRequest(input).mode);
+  }, [input, pickedMode]);
+  const effectiveCost = COST_BY_MODE[effectiveMode];
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -21,11 +31,21 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
     }
   }, [messages, open]);
 
+  const dispatchSend = (text: string, mode: BotMode, cards?: BotCard[]) => {
+    send(text, mode, cards);
+  };
+
   const handleSend = () => {
     if (!input.trim() || streaming) return;
     const text = input.trim();
+    const cls = classifyRequest(text);
+    const mode = reconcileMode(pickedMode, cls.mode);
     setInput('');
-    send(text, mode);
+    if (COST_BY_MODE[mode] >= 3) {
+      setPendingConfirm({ text, mode });
+      return;
+    }
+    dispatchSend(text, mode);
   };
 
   const handleQuickAction = (a: QuickAction) => {
@@ -33,10 +53,15 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
     const cards: BotCard[] = [];
     if (a.attachHealth) cards.push({ type: 'health', data: buildPortfolioContext() });
     if (a.attachRedFlags) cards.push({ type: 'redFlags', data: detectRedFlags(buildPortfolioContext()) });
-    send(a.prompt, a.mode, cards.length ? cards : undefined);
+    const finalMode = reconcileMode(a.mode, classifyRequest(a.prompt).mode);
+    if (COST_BY_MODE[finalMode] >= 3) {
+      setPendingConfirm({ text: a.prompt, mode: finalMode, cards: cards.length ? cards : undefined });
+      return;
+    }
+    dispatchSend(a.prompt, finalMode, cards.length ? cards : undefined);
   };
 
-  const cost = COST_BY_MODE[mode];
+  const autoUpgraded = effectiveMode !== pickedMode;
 
   return (
     <AnimatePresence>
@@ -120,19 +145,25 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
             {/* Composer */}
             <div className="border-t border-border/60 px-3 py-2 space-y-2">
               <div className="flex gap-1">
-                {(['chat', 'analyze', 'report'] as BotMode[]).map((m) => (
-                  <button
-                    key={m}
-                    onClick={() => setMode(m)}
-                    className={`flex-1 text-[10px] rounded-md py-1 border transition-colors ${
-                      mode === m
-                        ? 'bg-primary/15 border-primary/40 text-primary'
-                        : 'border-border/60 bg-card/40 text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    {m === 'chat' ? 'Chat · 1cr' : m === 'analyze' ? 'Analyze · 2cr' : 'Report · 3cr'}
-                  </button>
-                ))}
+                {(['chat', 'analyze', 'report'] as BotMode[]).map((m) => {
+                  const isPicked = pickedMode === m;
+                  const isAuto = !isPicked && effectiveMode === m && autoUpgraded;
+                  return (
+                    <button
+                      key={m}
+                      onClick={() => setPickedMode(m)}
+                      className={`flex-1 text-[10px] rounded-md py-1 border transition-colors ${
+                        isPicked
+                          ? 'bg-primary/15 border-primary/40 text-primary'
+                          : isAuto
+                          ? 'bg-amber-500/10 border-amber-400/40 text-amber-400'
+                          : 'border-border/60 bg-card/40 text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {m === 'chat' ? 'Chat · 1cr' : m === 'analyze' ? 'Analyze · 2cr' : 'Report · 3cr'}
+                    </button>
+                  );
+                })}
               </div>
               <div className="flex items-end gap-2">
                 <textarea
@@ -159,7 +190,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
                 ) : (
                   <button
                     onClick={handleSend}
-                    disabled={!input.trim() || (credits ?? 0) < cost}
+                    disabled={!input.trim() || (credits ?? 0) < effectiveCost}
                     className="shrink-0 w-10 h-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-[0_0_14px_hsl(var(--primary)/0.45)] active:scale-95 transition-transform disabled:opacity-40 disabled:shadow-none"
                     aria-label="Send"
                   >
@@ -167,11 +198,29 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
                   </button>
                 )}
               </div>
-              <div className="text-[9px] text-muted-foreground text-right">
-                Cost: {cost} credit{cost > 1 ? 's' : ''} · {credits ?? 0} available
+              <div className="flex items-center justify-between text-[9px] text-muted-foreground">
+                <span className={autoUpgraded ? 'text-amber-400' : ''}>
+                  {autoUpgraded ? `Auto-upgraded → ${effectiveMode}` : 'Cost is auto-detected from your prompt'}
+                </span>
+                <span>
+                  Est. {effectiveCost} credit{effectiveCost > 1 ? 's' : ''} · {credits ?? 0} available
+                </span>
               </div>
             </div>
           </motion.div>
+          <CreditConfirmPopup
+            open={!!pendingConfirm}
+            onClose={() => setPendingConfirm(null)}
+            onConfirm={() => {
+              if (!pendingConfirm) return;
+              const p = pendingConfirm;
+              setPendingConfirm(null);
+              dispatchSend(p.text, p.mode, p.cards);
+            }}
+            credits={credits}
+            cost={pendingConfirm ? COST_BY_MODE[pendingConfirm.mode] : 3}
+            featureName="Generate Advanced AI Report"
+          />
         </>
       )}
     </AnimatePresence>

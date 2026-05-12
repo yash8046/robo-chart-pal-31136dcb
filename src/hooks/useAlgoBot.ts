@@ -3,9 +3,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import { buildPortfolioContext, summarizeContextForPrompt } from '@/lib/algoBotContext';
 import { detectRedFlags } from '@/lib/redFlagDetector';
+import { classifyRequest, reconcileMode, COST_BY_MODE as CLASSIFIER_COST, type BotMode } from '@/lib/algoBotClassifier';
 import { toast } from 'sonner';
 
-export type BotMode = 'chat' | 'analyze' | 'report';
+export type { BotMode };
+export { classifyRequest, reconcileMode };
 
 export interface BotMessage {
   id: string;
@@ -45,11 +47,12 @@ function saveHistory(userId: string | null | undefined, msgs: BotMessage[]) {
   } catch {}
 }
 
-export const COST_BY_MODE: Record<BotMode, number> = { chat: 1, analyze: 2, report: 3 };
+export const COST_BY_MODE = CLASSIFIER_COST;
 
 export function useAlgoBot() {
   const { user } = useAuth();
   const { credits, fetchCredits } = useCredits();
+  const lastSendRef = useRef<{ key: string; ts: number } | null>(null);
   const [messages, setMessages] = useState<BotMessage[]>(() => loadHistory(user?.id));
   const [streaming, setStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -75,13 +78,26 @@ export function useAlgoBot() {
   }, []);
 
   const send = useCallback(
-    async (input: string, mode: BotMode = 'chat', extraCards?: BotCard[]) => {
+    async (input: string, pickedMode: BotMode = 'chat', extraCards?: BotCard[]) => {
       if (!input.trim() || streaming) return;
       if (!user) {
         toast.error('Please sign in to use Algo Bot');
         return;
       }
+
+      // Duplicate-send guard (2s window for same prompt+mode).
+      const dedupKey = `${pickedMode}:${input.trim()}`;
+      const now = Date.now();
+      if (lastSendRef.current && lastSendRef.current.key === dedupKey && now - lastSendRef.current.ts < 2000) {
+        return;
+      }
+      lastSendRef.current = { key: dedupKey, ts: now };
+
+      // Auto-classify the prompt and reconcile with the user's picked tier.
+      const classified = classifyRequest(input);
+      const mode: BotMode = reconcileMode(pickedMode, classified.mode);
       const cost = COST_BY_MODE[mode];
+
       if ((credits ?? 0) < cost) {
         toast.error(`Need ${cost} credit${cost > 1 ? 's' : ''} — top up to continue.`);
         return;
@@ -197,6 +213,8 @@ export function useAlgoBot() {
           );
         }
       } finally {
+        // Refresh balance — server only deducts on confirmed AI 200, so this stays accurate.
+        fetchCredits();
         abortRef.current = null;
         setStreaming(false);
       }
