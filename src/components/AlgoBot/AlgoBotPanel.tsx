@@ -14,8 +14,16 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   const { messages, send, streaming, cancel, clearHistory } = useAlgoBot();
   const { credits } = useCredits();
   const [input, setInput] = useState('');
-  const [mode, setMode] = useState<BotMode>('chat');
+  const [pickedMode, setPickedMode] = useState<BotMode>('chat');
+  const [pendingConfirm, setPendingConfirm] = useState<null | { text: string; mode: BotMode; cards?: BotCard[] }>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Live classification — auto-upgrades the displayed cost as the user types.
+  const effectiveMode = useMemo<BotMode>(() => {
+    if (!input.trim()) return pickedMode;
+    return reconcileMode(pickedMode, classifyRequest(input).mode);
+  }, [input, pickedMode]);
+  const effectiveCost = COST_BY_MODE[effectiveMode];
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -23,11 +31,21 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
     }
   }, [messages, open]);
 
+  const dispatchSend = (text: string, mode: BotMode, cards?: BotCard[]) => {
+    send(text, mode, cards);
+  };
+
   const handleSend = () => {
     if (!input.trim() || streaming) return;
     const text = input.trim();
+    const cls = classifyRequest(text);
+    const mode = reconcileMode(pickedMode, cls.mode);
     setInput('');
-    send(text, mode);
+    if (COST_BY_MODE[mode] >= 3) {
+      setPendingConfirm({ text, mode });
+      return;
+    }
+    dispatchSend(text, mode);
   };
 
   const handleQuickAction = (a: QuickAction) => {
@@ -35,7 +53,12 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
     const cards: BotCard[] = [];
     if (a.attachHealth) cards.push({ type: 'health', data: buildPortfolioContext() });
     if (a.attachRedFlags) cards.push({ type: 'redFlags', data: detectRedFlags(buildPortfolioContext()) });
-    send(a.prompt, a.mode, cards.length ? cards : undefined);
+    const finalMode = reconcileMode(a.mode, classifyRequest(a.prompt).mode);
+    if (COST_BY_MODE[finalMode] >= 3) {
+      setPendingConfirm({ text: a.prompt, mode: finalMode, cards: cards.length ? cards : undefined });
+      return;
+    }
+    dispatchSend(a.prompt, finalMode, cards.length ? cards : undefined);
   };
 
   const cost = COST_BY_MODE[mode];
