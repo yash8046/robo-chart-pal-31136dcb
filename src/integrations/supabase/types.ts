@@ -1818,6 +1818,10 @@ export type Database = {
       admin_top_credit_users: { Args: { _limit?: number }; Returns: Json }
       admin_unban_user: { Args: { _user_id: string }; Returns: Json }
       admin_user_detail: { Args: { _user_id: string }; Returns: Json }
+      allocate_daily_subscription_credits: {
+        Args: { _user_id: string }
+        Returns: Json
+      }
       award_xp: { Args: { _amount: number; _user_id: string }; Returns: Json }
       cancel_limit_order: {
         Args: { _order_id: string; _user_id: string }
