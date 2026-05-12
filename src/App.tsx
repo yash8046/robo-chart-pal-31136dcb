@@ -234,12 +234,12 @@ const App = () => {
                 <Route index element={<AdminDashboardPage />} />
                 <Route path="users" element={<AdminUsersPage />} />
                 <Route path="flags" element={<AdminFlagsPage />} />
-                <Route path="ai" element={<AdminPlaceholderPage title="AI Control Center" description="Model routing, cost monitor, token usage, kill switch." />} />
-                <Route path="credits" element={<AdminPlaceholderPage title="Credit Management" description="Grant, refund, bonus, abuse detection." />} />
-                <Route path="revenue" element={<AdminPlaceholderPage title="Revenue & Subscriptions" description="MRR, ARR, plans, coupons, churn." />} />
-                <Route path="experiments" element={<AdminPlaceholderPage title="Experiments & A/B Tests" description="Variants, rollouts, sticky cohorts, conversion." />} />
-                <Route path="notifications" element={<AdminPlaceholderPage title="Broadcasts" description="Send push to cohorts, schedule announcements." />} />
-                <Route path="security" element={<AdminPlaceholderPage title="Security & Audit" description="Audit logs, abuse reports, bans, rate limits." />} />
+                <Route path="ai" element={<AdminAIPage />} />
+                 <Route path="credits" element={<AdminPlaceholderPage title="Credit Management" description="Grant, refund, bonus, abuse detection." />} />
+                 <Route path="revenue" element={<AdminPlaceholderPage title="Revenue & Subscriptions" description="MRR, ARR, plans, coupons, churn." />} />
+                 <Route path="experiments" element={<AdminPlaceholderPage title="Experiments & A/B Tests" description="Variants, rollouts, sticky cohorts, conversion." />} />
+                 <Route path="notifications" element={<AdminBroadcastsPage />} />
+                 <Route path="security" element={<AdminSecurityPage />} />
                 <Route path="health" element={<AdminPlaceholderPage title="System Health" description="API, DB, edge functions, push delivery." />} />
                 <Route path="diagnostics" element={<AdminDiagnosticsPage />} />
               </Route>
