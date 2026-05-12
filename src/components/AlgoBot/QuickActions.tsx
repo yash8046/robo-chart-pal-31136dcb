@@ -38,7 +38,6 @@ export default function QuickActions({ onPick, disabled }: { onPick: (a: QuickAc
           >
             {a.icon}
             <span>{a.label}</span>
-            <span className="text-[9px] text-muted-foreground ml-0.5">{a.mode === 'chat' ? '1' : a.mode === 'analyze' ? '2' : '3'}cr</span>
           </motion.button>
         ))}
       </div>
