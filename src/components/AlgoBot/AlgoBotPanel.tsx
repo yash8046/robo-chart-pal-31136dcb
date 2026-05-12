@@ -61,7 +61,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
     dispatchSend(a.prompt, finalMode, cards.length ? cards : undefined);
   };
 
-  const cost = COST_BY_MODE[mode];
+  const autoUpgraded = effectiveMode !== pickedMode;
 
   return (
     <AnimatePresence>
