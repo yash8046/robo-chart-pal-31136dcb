@@ -6,6 +6,7 @@ import {
   ChevronRight, TrendingUp, BarChart3, Flame, Moon, Sun, Crown
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAdminRole } from '@/hooks/useAdminRole';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
@@ -31,6 +32,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { totals: sipTotals } = useSipHoldingsLive();
   const { data: sipTransactions = [] } = useSipTransactions();
   const { credits } = useCredits();
+  const { isAdmin } = useAdminRole();
   const { plan, subscription } = useSubscription();
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
