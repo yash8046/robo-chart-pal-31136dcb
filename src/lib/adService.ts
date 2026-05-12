@@ -123,9 +123,9 @@ function isAdSuppressed(): boolean {
 }
 
 const USE_TEST_ADS = false; // Production ads enabled for live release
-const STARTUP_DELAY_MS = 8000; // give user 8s to settle in
+const cfg().startupDelayMs = 8000; // give user 8s to settle in
 const RESUME_SUPPRESSION_MS = 3000;
-const NAV_AD_COOLDOWN_MS = 5_000;
+const cfg().navAdCooldownMs = 5_000;
 
 const PRODUCTION_AD_UNITS = {
   interstitial: 'ca-app-pub-8367984144739081/7653194773',
@@ -369,7 +369,7 @@ export async function showTradeAdBeforeExecution(): Promise<AdResult> {
 export async function showStartupInterstitialAd(options: StartupAdOptions = {}): Promise<AdResult> {
   if (!isNative() || !isInitialized) return { granted: true, adShown: false, message: 'disabled' };
   if (Date.now() < skipStartupAdsUntil) return { granted: true, adShown: false, message: 'fresh-login-skip' };
-  await new Promise((resolve) => setTimeout(resolve, STARTUP_DELAY_MS));
+  await new Promise((resolve) => setTimeout(resolve, cfg().startupDelayMs));
   if (Date.now() < skipStartupAdsUntil) return { granted: true, adShown: false, message: 'fresh-login-skip' };
 
   // Fresh async ad-free check — billing may have resolved during the delay
@@ -430,7 +430,7 @@ export function createAdGate(feature: string) {
 // ─── Navigation‑based interstitial ───
 let navCount = 0;
 let lastNavAdShownAt = 0;
-const NAV_AD_INTERVAL = 3; // show ad every N route changes
+const cfg().navAdInterval = 3; // show ad every N route changes
 
 /**
  * Call on every route change. Shows an interstitial every 3rd navigation.
@@ -441,9 +441,9 @@ export async function trackNavigationForAd(): Promise<void> {
   if (isAnyAdShowing) return;
 
   navCount++;
-  if (navCount < NAV_AD_INTERVAL) return;
+  if (navCount < cfg().navAdInterval) return;
   if (sessionAdCount >= cfg().maxAdsPerSession) return;
-  if (lastNavAdShownAt > 0 && Date.now() - lastNavAdShownAt < NAV_AD_COOLDOWN_MS) return;
+  if (lastNavAdShownAt > 0 && Date.now() - lastNavAdShownAt < cfg().navAdCooldownMs) return;
 
   navCount = 0;
   lastNavAdShownAt = Date.now();
