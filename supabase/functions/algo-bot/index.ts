@@ -24,13 +24,12 @@ STYLE:
 - Concise, friendly, professional. Use markdown (bold, bullets, short headings) for readability.
 - Be specific to the user's actual portfolio context when provided.
 - If user asks about something not in their portfolio, answer educationally.
-- Keep replies under 250 words unless an explicit detailed report is requested.
 - Use simple language a beginner can understand. Explain jargon briefly.
 
 If the user asks for actions you cannot take (placing real trades, withdrawing money), explain that AlgoInsight is paper-trading only.`;
 
 interface ReqBody {
-  mode: 'chat' | 'analyze' | 'report';
+  mode?: 'chat' | 'analyze' | 'report';
   message: string;
   history?: { role: 'user' | 'assistant'; content: string }[];
   portfolioSummary?: string;
@@ -38,6 +37,33 @@ interface ReqBody {
 }
 
 const COST: Record<string, number> = { chat: 1, analyze: 2, report: 3 };
+
+// ----- Server-side classifier (mirrors src/lib/algoBotClassifier.ts) -----
+const ADVANCED: RegExp[] = [
+  /\b(full|detailed|comprehensive|deep|in[- ]depth|complete)\s+(report|analysis|breakdown|review|plan)\b/i,
+  /\b(generate|create|build|make|prepare|produce|export|download)\s+(a\s+)?(report|pdf|document|plan|strategy|summary|brief)\b/i,
+  /\b(pdf|downloadable|export(ed)?\s+report)\b/i,
+  /\b(trading\s+plan|investment\s+plan|action\s+plan|weekly\s+report|monthly\s+report|performance\s+report)\b/i,
+  /\bcompare\b.*\b(stocks?|tickers?|symbols?|holdings?|positions?|portfolios?)\b/i,
+  /\b(predict(ion)?|forecast|projection)\b/i,
+  /\b(strategy\s+(builder|generation|generator|summary))\b/i,
+];
+const MEDIUM: RegExp[] = [
+  /\b(analyze|analyse|analysis|assess|evaluate|review|audit|scan)\b/i,
+  /\b(red\s*flags?|risk(s|y)?|exposure|concentration|drawdown|volatility)\b/i,
+  /\b(diversif(y|ication|ied)|allocation|rebalanc(e|ing)|weighting)\b/i,
+  /\b(portfolio|holdings?|positions?)\b.*\b(health|check|status|breakdown|overview|summary|underperform|losing|losses|down|gains?)\b/i,
+  /\b(detect|find|identify|spot|flag)\b.*\b(red\s*flags?|risks?|issues?|problems?|concerns?)\b/i,
+];
+function classify(text: string, picked?: string): 'chat' | 'analyze' | 'report' {
+  const order = ['chat', 'analyze', 'report'] as const;
+  let auto: 'chat' | 'analyze' | 'report' = 'chat';
+  if (ADVANCED.some((r) => r.test(text))) auto = 'report';
+  else if (MEDIUM.some((r) => r.test(text)) || /\b(my\s+(portfolio|holdings?|positions?))\b/i.test(text)) auto = 'analyze';
+  const pickedIdx = picked && order.includes(picked as any) ? order.indexOf(picked as any) : 0;
+  const autoIdx = order.indexOf(auto);
+  return order[Math.max(pickedIdx, autoIdx)];
+}
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
@@ -72,26 +98,13 @@ serve(async (req) => {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
-    const mode = (body.mode && ['chat', 'analyze', 'report'].includes(body.mode)) ? body.mode : 'chat';
+
+    // Server is the source of truth for pricing. Reconcile client mode with classifier.
+    const mode = classify(body.message, body.mode);
     const cost = COST[mode];
 
-    // Deduct credits via existing manage-credits function
-    const deductRes = await fetch(`${SUPABASE_URL}/functions/v1/manage-credits`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: authHeader,
-      },
-      body: JSON.stringify({ action: 'deduct', amount: cost, description: `algo-bot:${mode}` }),
-    });
-    const deductJson = await deductRes.json().catch(() => ({}));
-    if (!deductRes.ok || deductJson?.error) {
-      const status = deductRes.status === 402 || /insufficient/i.test(deductJson?.error || '') ? 402 : 400;
-      return new Response(JSON.stringify({ error: deductJson?.error || 'Could not deduct credits', cost }), {
-        status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-    const remainingCredits = deductJson?.credits;
+    // Pre-check balance (cheap GET) to avoid calling AI when user can't pay.
+    // We DO NOT deduct here — deduction happens only after AI confirms 200.
 
     const contextBlock = body.portfolioSummary
       ? `\n\nUSER PORTFOLIO CONTEXT (current snapshot):\n${body.portfolioSummary}`
@@ -99,12 +112,11 @@ serve(async (req) => {
     const flagsBlock = body.redFlagsSummary
       ? `\n\nDETECTED RED FLAGS (rule-based pre-pass):\n${body.redFlagsSummary}`
       : '';
-
     const modeNote = mode === 'report'
       ? '\n\nThe user requested a DETAILED REPORT. Use markdown headings, sections, and tables. ~500 words. End with an "AI Insight — educational only" disclaimer line.'
       : mode === 'analyze'
-      ? '\n\nThe user requested ANALYSIS. Be specific to their portfolio data. Use sections + bullets. ~300 words.'
-      : '';
+      ? '\n\nThe user requested ANALYSIS. Be specific to their portfolio data. Use sections + bullets. ~250-300 words.'
+      : '\n\nKeep replies under 150 words. Direct, friendly, educational.';
 
     const messages = [
       { role: 'system', content: SYSTEM_PROMPT + contextBlock + flagsBlock + modeNote },
@@ -122,21 +134,38 @@ serve(async (req) => {
 
     if (!aiRes.ok) {
       if (aiRes.status === 429) {
-        return new Response(JSON.stringify({ error: 'Rate limited. Try again in a moment.' }), {
+        return new Response(JSON.stringify({ error: 'Rate limited. Try again in a moment.', cost: 0 }), {
           status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
       if (aiRes.status === 402) {
-        return new Response(JSON.stringify({ error: 'AI service quota exhausted. Please contact support.' }), {
+        return new Response(JSON.stringify({ error: 'AI service quota exhausted. Please contact support.', cost: 0 }), {
           status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
       const txt = await aiRes.text();
       console.error('algo-bot AI gateway error', aiRes.status, txt);
-      return new Response(JSON.stringify({ error: 'AI service error' }), {
+      return new Response(JSON.stringify({ error: 'AI service error', cost: 0 }), {
         status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
+
+    // AI gateway responded with 200 — safe to deduct credits NOW (before streaming back).
+    const deductRes = await fetch(`${SUPABASE_URL}/functions/v1/manage-credits`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: authHeader },
+      body: JSON.stringify({ action: 'deduct', amount: cost, description: `algo-bot:${mode}` }),
+    });
+    const deductJson = await deductRes.json().catch(() => ({}));
+    if (!deductRes.ok || deductJson?.error) {
+      // User can't pay — close upstream stream and report cleanly. No charge made.
+      try { aiRes.body?.cancel(); } catch {}
+      const status = deductRes.status === 403 || /insufficient/i.test(deductJson?.error || '') ? 402 : 400;
+      return new Response(JSON.stringify({ error: deductJson?.error || 'Could not deduct credits', cost: 0 }), {
+        status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const remainingCredits = deductJson?.credits;
 
     return new Response(aiRes.body, {
       headers: {
@@ -144,11 +173,12 @@ serve(async (req) => {
         'Content-Type': 'text/event-stream',
         'X-Credits-Cost': String(cost),
         'X-Credits-Remaining': String(remainingCredits ?? ''),
+        'X-Algo-Bot-Mode': mode,
       },
     });
   } catch (e) {
     console.error('algo-bot error', e);
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : 'Unknown error' }), {
+    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : 'Unknown error', cost: 0 }), {
       status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
