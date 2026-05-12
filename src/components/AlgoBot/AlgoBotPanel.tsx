@@ -160,7 +160,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
                           : 'border-border/60 bg-card/40 text-muted-foreground hover:text-foreground'
                       }`}
                     >
-                      {m === 'chat' ? 'Chat · 1cr' : m === 'analyze' ? 'Analyze · 2cr' : 'Report · 3cr'}
+                      {m === 'chat' ? 'Chat' : m === 'analyze' ? 'Analyze' : 'Report'}
                     </button>
                   );
                 })}
