@@ -1713,6 +1713,11 @@ export type Database = {
         Args: { _expires_at?: string; _reason?: string; _user_id: string }
         Returns: Json
       }
+      admin_credits_summary: { Args: never; Returns: Json }
+      admin_grant_credits: {
+        Args: { _amount: number; _reason?: string; _user_id: string }
+        Returns: Json
+      }
       admin_list_abuse_reports: {
         Args: { _limit?: number; _status?: string }
         Returns: {
@@ -1784,11 +1789,13 @@ export type Database = {
           user_id: string
         }[]
       }
+      admin_recent_purchases: { Args: { _limit?: number }; Returns: Json }
       admin_reset_portfolio: { Args: { _user_id: string }; Returns: Json }
       admin_resolve_abuse_report: {
         Args: { _id: string; _notes?: string; _status: string }
         Returns: undefined
       }
+      admin_revenue_summary: { Args: never; Returns: Json }
       admin_send_broadcast: {
         Args: {
           _body: string
@@ -1808,6 +1815,7 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_top_credit_users: { Args: { _limit?: number }; Returns: Json }
       admin_unban_user: { Args: { _user_id: string }; Returns: Json }
       admin_user_detail: { Args: { _user_id: string }; Returns: Json }
       award_xp: { Args: { _amount: number; _user_id: string }; Returns: Json }

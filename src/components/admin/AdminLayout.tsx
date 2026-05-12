@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Flag, Brain, CreditCard, BarChart3, FlaskConical,
-  Bell, Shield, Activity, Settings, Menu, X, Search, ArrowLeft, LogOut,
+  Bell, Shield, Activity, Settings, Menu, X, Search, ArrowLeft, LogOut, Sun, Moon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAdminRole } from '@/hooks/useAdminRole';
@@ -26,36 +26,46 @@ export default function AdminLayout() {
   const [open, setOpen] = useState(false);
   const { roles, isSuperAdmin } = useAdminRole();
   const location = useLocation();
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => (typeof window !== 'undefined' && localStorage.getItem('admin-theme') === 'light' ? 'light' : 'dark'));
+  useEffect(() => { localStorage.setItem('admin-theme', theme); }, [theme]);
+  const isDark = theme === 'dark';
 
   return (
-    <div className="dark min-h-dvh bg-[#0B0F1A] text-foreground">
+    <div className={cn(theme, 'min-h-dvh text-foreground', isDark ? 'bg-[#0B0F1A]' : 'bg-slate-50')}>
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/5 bg-[#0B0F1A]/80 px-3 backdrop-blur-xl md:hidden">
+      <header className={cn('sticky top-0 z-40 flex h-14 items-center justify-between border-b px-3 backdrop-blur-xl md:hidden', isDark ? 'border-white/5 bg-[#0B0F1A]/80' : 'border-border bg-white/80')}>
         <div className="flex items-center gap-2">
-          <button onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center rounded-md hover:bg-white/5"><Menu className="h-5 w-5" /></button>
+          <button onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center rounded-md hover:bg-foreground/5"><Menu className="h-5 w-5" /></button>
           <Link to="/admin" className="font-semibold tracking-tight">Algo Admin</Link>
         </div>
-        <Link to="/" className="grid h-10 w-10 place-items-center rounded-md hover:bg-white/5"><ArrowLeft className="h-5 w-5" /></Link>
+        <div className="flex items-center gap-1">
+          <button onClick={() => setTheme(isDark ? 'light' : 'dark')} className="grid h-10 w-10 place-items-center rounded-md hover:bg-foreground/5">{isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button>
+          <Link to="/" className="grid h-10 w-10 place-items-center rounded-md hover:bg-foreground/5"><ArrowLeft className="h-5 w-5" /></Link>
+        </div>
       </header>
 
       <div className="flex">
         {/* Sidebar */}
         <aside className={cn(
-          'fixed inset-y-0 left-0 z-50 w-64 transform border-r border-white/5 bg-[#0B0F1A]/95 backdrop-blur-xl transition-transform md:sticky md:top-0 md:h-dvh md:translate-x-0',
+          'fixed inset-y-0 left-0 z-50 w-64 transform border-r backdrop-blur-xl transition-transform md:sticky md:top-0 md:h-dvh md:translate-x-0',
+          isDark ? 'border-white/5 bg-[#0B0F1A]/95' : 'border-border bg-white/95',
           open ? 'translate-x-0' : '-translate-x-full',
         )}>
-          <div className="flex h-14 items-center justify-between border-b border-white/5 px-4">
+          <div className={cn('flex h-14 items-center justify-between border-b px-4', isDark ? 'border-white/5' : 'border-border')}>
             <Link to="/admin" className="flex items-center gap-2">
-              <div className="grid h-7 w-7 place-items-center rounded-md bg-gradient-to-br from-primary to-primary/40 text-xs font-bold">A</div>
+              <div className="grid h-7 w-7 place-items-center rounded-md bg-gradient-to-br from-primary to-primary/40 text-xs font-bold text-primary-foreground">A</div>
               <span className="text-sm font-semibold tracking-tight">Algo Admin</span>
             </Link>
-            <button onClick={() => setOpen(false)} className="grid h-9 w-9 place-items-center rounded-md hover:bg-white/5 md:hidden"><X className="h-4 w-4" /></button>
+            <div className="flex items-center gap-1">
+              <button onClick={() => setTheme(isDark ? 'light' : 'dark')} className="hidden h-9 w-9 place-items-center rounded-md hover:bg-foreground/5 md:grid" aria-label="Toggle theme">{isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>
+              <button onClick={() => setOpen(false)} className="grid h-9 w-9 place-items-center rounded-md hover:bg-foreground/5 md:hidden"><X className="h-4 w-4" /></button>
+            </div>
           </div>
 
           <div className="px-3 py-3">
-            <div className="flex items-center gap-2 rounded-md border border-white/5 bg-white/5 px-3 py-2 text-xs text-muted-foreground">
+            <div className={cn('flex items-center gap-2 rounded-md border px-3 py-2 text-xs text-muted-foreground', isDark ? 'border-white/5 bg-white/5' : 'border-border bg-muted/40')}>
               <Search className="h-3.5 w-3.5" /> <span>Search…</span>
-              <kbd className="ml-auto rounded bg-white/10 px-1.5 py-0.5 text-[10px]">⌘K</kbd>
+              <kbd className={cn('ml-auto rounded px-1.5 py-0.5 text-[10px]', isDark ? 'bg-white/10' : 'bg-muted')}>⌘K</kbd>
             </div>
           </div>
 
@@ -68,7 +78,7 @@ export default function AdminLayout() {
                 onClick={() => setOpen(false)}
                 className={({ isActive }) => cn(
                   'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-                  isActive ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-white/5 hover:text-foreground',
+                  isActive ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground',
                 )}
               >
                 <Icon className="h-4 w-4" /> {label}
@@ -76,8 +86,8 @@ export default function AdminLayout() {
             ))}
           </nav>
 
-          <div className="absolute inset-x-0 bottom-0 border-t border-white/5 p-3">
-            <div className="flex items-center gap-2 rounded-md bg-white/5 px-3 py-2 text-xs">
+          <div className={cn('absolute inset-x-0 bottom-0 border-t p-3', isDark ? 'border-white/5' : 'border-border')}>
+            <div className={cn('flex items-center gap-2 rounded-md px-3 py-2 text-xs', isDark ? 'bg-white/5' : 'bg-muted/40')}>
               <div className="grid h-7 w-7 place-items-center rounded-full bg-primary/20 text-[10px] font-semibold text-primary">SA</div>
               <div className="flex-1 truncate">
                 <div className="truncate text-foreground">Admin</div>
@@ -87,7 +97,7 @@ export default function AdminLayout() {
                   ))}
                 </div>
               </div>
-              <Link to="/" className="grid h-7 w-7 place-items-center rounded text-muted-foreground hover:bg-white/5 hover:text-foreground"><LogOut className="h-3.5 w-3.5" /></Link>
+              <Link to="/" className="grid h-7 w-7 place-items-center rounded text-muted-foreground hover:bg-foreground/5 hover:text-foreground"><LogOut className="h-3.5 w-3.5" /></Link>
             </div>
           </div>
         </aside>

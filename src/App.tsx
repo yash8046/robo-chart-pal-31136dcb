@@ -81,6 +81,8 @@ const AdminPlaceholderPage = lazyWithRetry(() => import("./pages/admin/AdminPlac
 const AdminAIPage = lazyWithRetry(() => import("./pages/admin/AdminAIPage.tsx"));
 const AdminBroadcastsPage = lazyWithRetry(() => import("./pages/admin/AdminBroadcastsPage.tsx"));
 const AdminSecurityPage = lazyWithRetry(() => import("./pages/admin/AdminSecurityPage.tsx"));
+const AdminCreditsPage = lazyWithRetry(() => import("./pages/admin/AdminCreditsPage.tsx"));
+const AdminRevenuePage = lazyWithRetry(() => import("./pages/admin/AdminRevenuePage.tsx"));
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
 const NativeAuthRelay = lazyWithRetry(() => import("./pages/NativeAuthRelay.tsx"));
@@ -235,11 +237,11 @@ const App = () => {
                 <Route path="users" element={<AdminUsersPage />} />
                 <Route path="flags" element={<AdminFlagsPage />} />
                 <Route path="ai" element={<AdminAIPage />} />
-                 <Route path="credits" element={<AdminPlaceholderPage title="Credit Management" description="Grant, refund, bonus, abuse detection." />} />
-                 <Route path="revenue" element={<AdminPlaceholderPage title="Revenue & Subscriptions" description="MRR, ARR, plans, coupons, churn." />} />
+                 <Route path="credits" element={<AdminGuard require="admin"><AdminCreditsPage /></AdminGuard>} />
+                 <Route path="revenue" element={<AdminGuard require="admin"><AdminRevenuePage /></AdminGuard>} />
                  <Route path="experiments" element={<AdminPlaceholderPage title="Experiments & A/B Tests" description="Variants, rollouts, sticky cohorts, conversion." />} />
-                 <Route path="notifications" element={<AdminBroadcastsPage />} />
-                 <Route path="security" element={<AdminSecurityPage />} />
+                 <Route path="notifications" element={<AdminGuard require="admin"><AdminBroadcastsPage /></AdminGuard>} />
+                 <Route path="security" element={<AdminGuard require="admin"><AdminSecurityPage /></AdminGuard>} />
                 <Route path="health" element={<AdminPlaceholderPage title="System Health" description="API, DB, edge functions, push delivery." />} />
                 <Route path="diagnostics" element={<AdminDiagnosticsPage />} />
               </Route>
