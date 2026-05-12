@@ -70,7 +70,7 @@ export function buildPortfolioContext(): BotPortfolioContext {
 
   const all = [...stockPositions, ...cryptoPositions];
   const invested = all.reduce((s, p) => s + p.value, 0);
-  const cash = (t.balance || 0) + (c.balance || 0);
+  const cash = t.balance || c.balance || 0;
   const equity = cash + invested;
   const totalCost = all.reduce((s, p) => s + p.entry * p.qty, 0);
   const totalPnl = all.reduce((s, p) => s + p.pnl, 0);
