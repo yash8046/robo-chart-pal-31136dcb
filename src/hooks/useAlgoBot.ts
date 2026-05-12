@@ -162,6 +162,17 @@ export function useAlgoBot() {
         }
         if (!resp.body) throw new Error('No response body');
 
+        // Server confirmed deduction — instantly sync local credits from response headers.
+        const remainingHeader = resp.headers.get('X-Credits-Remaining');
+        const costHeader = resp.headers.get('X-Credits-Cost');
+        const remaining = remainingHeader ? parseInt(remainingHeader, 10) : NaN;
+        if (!Number.isNaN(remaining)) {
+          setCreditsLocal(remaining);
+        } else {
+          const c = costHeader ? parseInt(costHeader, 10) : cost;
+          adjustCreditsLocal(-(Number.isNaN(c) ? cost : c));
+        }
+
         const reader = resp.body.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
