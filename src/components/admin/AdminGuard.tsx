@@ -20,8 +20,8 @@ function AdminLogin() {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
       toast.success('Admin login successful');
-    } catch (error: any) {
-      toast.error(error?.message || 'Unable to sign in');
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : 'Unable to sign in');
     } finally {
       setLoading(false);
     }
