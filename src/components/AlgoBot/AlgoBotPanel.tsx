@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Send, StopCircle, Sparkles, Trash2, Coins, Bot } from 'lucide-react';
 import { useAlgoBot, COST_BY_MODE, type BotMode, type BotCard } from '@/hooks/useAlgoBot';
+import { classifyRequest, reconcileMode } from '@/lib/algoBotClassifier';
 import { useCredits } from '@/hooks/useCredits';
 import MessageBubble from './MessageBubble';
 import QuickActions, { type QuickAction } from './QuickActions';
 import { buildPortfolioContext } from '@/lib/algoBotContext';
 import { detectRedFlags } from '@/lib/redFlagDetector';
+import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 
 export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { messages, send, streaming, cancel, clearHistory } = useAlgoBot();
