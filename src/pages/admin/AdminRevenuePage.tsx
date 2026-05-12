@@ -1,0 +1,123 @@
+import { useEffect, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { toast } from '@/hooks/use-toast';
+import { TrendingUp, DollarSign, ShoppingBag, Users, Calendar } from 'lucide-react';
+
+type Summary = {
+  total_revenue: number; revenue_30d: number; revenue_7d: number;
+  total_orders: number; paying_users: number;
+  by_product: { product_id: string; type: string; orders: number; revenue: number }[];
+  plans: { plan: string; users: number }[];
+};
+type Purchase = { id: string; user_id: string; email: string | null; product_id: string; type: string; paid_amount: number | null; amount: number | null; status: string; purchase_time: string; order_id: string | null };
+
+const inr = (n: number | null | undefined) => n == null ? '—' : `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+
+export default function AdminRevenuePage() {
+  const [s, setS] = useState<Summary | null>(null);
+  const [recent, setRecent] = useState<Purchase[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = async () => {
+    setLoading(true);
+    const [sum, rec] = await Promise.all([
+      (supabase as any).rpc('admin_revenue_summary'),
+      (supabase as any).rpc('admin_recent_purchases', { _limit: 50 }),
+    ]);
+    if (sum.error) toast({ title: 'Failed to load', description: sum.error.message, variant: 'destructive' });
+    else setS(sum.data);
+    if (rec.error) toast({ title: 'Failed to load purchases', description: rec.error.message, variant: 'destructive' });
+    else setRecent(rec.data || []);
+    setLoading(false);
+  };
+  useEffect(() => { load(); }, []);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Revenue & Subscriptions</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Verified purchases across in-app products and subscriptions.</p>
+        </div>
+        <Button size="sm" variant="outline" onClick={load} disabled={loading}>Refresh</Button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <Stat icon={DollarSign} label="Total Revenue" value={inr(s?.total_revenue)} />
+        <Stat icon={Calendar} label="Last 30 days" value={inr(s?.revenue_30d)} />
+        <Stat icon={TrendingUp} label="Last 7 days" value={inr(s?.revenue_7d)} />
+        <Stat icon={ShoppingBag} label="Orders" value={s?.total_orders ?? '—'} />
+        <Stat icon={Users} label="Paying Users" value={s?.paying_users ?? '—'} />
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        <Card className="border-border/50 bg-card/40 p-4">
+          <div className="mb-3 text-sm font-medium">Top products</div>
+          <div className="space-y-2">
+            {(s?.by_product || []).length === 0 ? (
+              <div className="py-6 text-center text-xs text-muted-foreground">No data.</div>
+            ) : s!.by_product.map((p) => (
+              <div key={p.product_id + p.type} className="flex items-center justify-between rounded-md border border-border/50 bg-muted/20 px-3 py-2 text-xs">
+                <div className="min-w-0">
+                  <div className="truncate font-medium">{p.product_id}</div>
+                  <Badge variant="outline" className="mt-0.5 h-4 px-1 text-[9px]">{p.type}</Badge>
+                </div>
+                <div className="text-right">
+                  <div className="font-semibold">{inr(p.revenue)}</div>
+                  <div className="text-muted-foreground">{p.orders} orders</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card className="border-border/50 bg-card/40 p-4">
+          <div className="mb-3 text-sm font-medium">Plans</div>
+          <div className="space-y-2">
+            {(s?.plans || []).length === 0 ? (
+              <div className="py-6 text-center text-xs text-muted-foreground">No data.</div>
+            ) : s!.plans.map((p) => (
+              <div key={p.plan} className="flex items-center justify-between rounded-md border border-border/50 bg-muted/20 px-3 py-2 text-xs">
+                <span className="font-medium capitalize">{p.plan}</span>
+                <span className="text-muted-foreground">{p.users} users</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
+
+      <Card className="border-border/50 bg-card/40">
+        <div className="border-b border-border/50 px-4 py-3 text-sm font-medium">Recent transactions</div>
+        <div className="divide-y divide-border/50">
+          {recent.length === 0 ? (
+            <div className="p-8 text-center text-sm text-muted-foreground">{loading ? 'Loading…' : 'No transactions yet.'}</div>
+          ) : recent.map((t) => (
+            <div key={t.id} className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{t.email || t.user_id}</div>
+                <div className="truncate text-muted-foreground">{t.product_id} · {new Date(t.purchase_time).toLocaleString()}</div>
+              </div>
+              <Badge variant={t.status === 'verified' ? 'default' : 'outline'} className="h-5 px-1.5 text-[10px] capitalize">{t.status}</Badge>
+              <div className="w-24 text-right font-semibold">{inr(t.paid_amount ?? t.amount)}</div>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function Stat({ icon: Icon, label, value }: { icon: any; label: string; value: any }) {
+  return (
+    <Card className="flex items-center gap-3 border-border/50 bg-card/40 p-3">
+      <div className="grid h-9 w-9 place-items-center rounded-md bg-primary/10 text-primary"><Icon className="h-4 w-4" /></div>
+      <div className="min-w-0">
+        <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
+        <div className="truncate text-base font-semibold">{value}</div>
+      </div>
+    </Card>
+  );
+}
