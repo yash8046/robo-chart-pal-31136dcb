@@ -145,19 +145,25 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
             {/* Composer */}
             <div className="border-t border-border/60 px-3 py-2 space-y-2">
               <div className="flex gap-1">
-                {(['chat', 'analyze', 'report'] as BotMode[]).map((m) => (
-                  <button
-                    key={m}
-                    onClick={() => setMode(m)}
-                    className={`flex-1 text-[10px] rounded-md py-1 border transition-colors ${
-                      mode === m
-                        ? 'bg-primary/15 border-primary/40 text-primary'
-                        : 'border-border/60 bg-card/40 text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    {m === 'chat' ? 'Chat · 1cr' : m === 'analyze' ? 'Analyze · 2cr' : 'Report · 3cr'}
-                  </button>
-                ))}
+                {(['chat', 'analyze', 'report'] as BotMode[]).map((m) => {
+                  const isPicked = pickedMode === m;
+                  const isAuto = !isPicked && effectiveMode === m && autoUpgraded;
+                  return (
+                    <button
+                      key={m}
+                      onClick={() => setPickedMode(m)}
+                      className={`flex-1 text-[10px] rounded-md py-1 border transition-colors ${
+                        isPicked
+                          ? 'bg-primary/15 border-primary/40 text-primary'
+                          : isAuto
+                          ? 'bg-amber-500/10 border-amber-400/40 text-amber-400'
+                          : 'border-border/60 bg-card/40 text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {m === 'chat' ? 'Chat · 1cr' : m === 'analyze' ? 'Analyze · 2cr' : 'Report · 3cr'}
+                    </button>
+                  );
+                })}
               </div>
               <div className="flex items-end gap-2">
                 <textarea
@@ -184,7 +190,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
                 ) : (
                   <button
                     onClick={handleSend}
-                    disabled={!input.trim() || (credits ?? 0) < cost}
+                    disabled={!input.trim() || (credits ?? 0) < effectiveCost}
                     className="shrink-0 w-10 h-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-[0_0_14px_hsl(var(--primary)/0.45)] active:scale-95 transition-transform disabled:opacity-40 disabled:shadow-none"
                     aria-label="Send"
                   >
@@ -192,10 +198,29 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
                   </button>
                 )}
               </div>
-              <div className="text-[9px] text-muted-foreground text-right">
-                Cost: {cost} credit{cost > 1 ? 's' : ''} · {credits ?? 0} available
+              <div className="flex items-center justify-between text-[9px] text-muted-foreground">
+                <span className={autoUpgraded ? 'text-amber-400' : ''}>
+                  {autoUpgraded ? `Auto-upgraded → ${effectiveMode}` : 'Cost is auto-detected from your prompt'}
+                </span>
+                <span>
+                  Est. {effectiveCost} credit{effectiveCost > 1 ? 's' : ''} · {credits ?? 0} available
+                </span>
               </div>
             </div>
+          </motion.div>
+          <CreditConfirmPopup
+            open={!!pendingConfirm}
+            onClose={() => setPendingConfirm(null)}
+            onConfirm={() => {
+              if (!pendingConfirm) return;
+              const p = pendingConfirm;
+              setPendingConfirm(null);
+              dispatchSend(p.text, p.mode, p.cards);
+            }}
+            credits={credits}
+            cost={pendingConfirm ? COST_BY_MODE[pendingConfirm.mode] : 3}
+            featureName="Generate Advanced AI Report"
+          />
           </motion.div>
         </>
       )}
