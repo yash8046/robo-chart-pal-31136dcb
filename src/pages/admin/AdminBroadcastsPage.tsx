@@ -44,10 +44,6 @@ export default function AdminBroadcastsPage() {
       toast({ title: 'Send failed', description: error.message, variant: 'destructive' });
       setSending(false); return;
     }
-    if (pushAfter) {
-      try { await supabase.functions.invoke('send-push', { body: { broadcast_id: data, title, body, category } }); }
-      catch (e: any) { console.warn('push dispatch failed', e?.message); }
-    }
     toast({ title: 'Broadcast sent', description: `${title} delivered to all users.` });
     setTitle(''); setBody('');
     setSending(false);
