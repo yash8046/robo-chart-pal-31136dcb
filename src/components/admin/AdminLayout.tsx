@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useTheme } from 'next-themes';
 import {
   LayoutDashboard, Users, Flag, Brain, CreditCard, BarChart3, FlaskConical,
   Bell, Shield, Activity, Settings, Menu, X, Search, ArrowLeft, LogOut, Sun, Moon,
@@ -24,16 +25,18 @@ const NAV = [
 
 export default function AdminLayout() {
   const [open, setOpen] = useState(false);
-  const { roles, isSuperAdmin } = useAdminRole();
+  const { roles } = useAdminRole();
   const location = useLocation();
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => (typeof window !== 'undefined' && localStorage.getItem('admin-theme') === 'light' ? 'light' : 'dark'));
-  useEffect(() => { localStorage.setItem('admin-theme', theme); }, [theme]);
-  const isDark = theme === 'dark';
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
 
   return (
-    <div className={cn(theme, 'min-h-dvh text-foreground', isDark ? 'bg-[#0B0F1A]' : 'bg-slate-50')}>
+    <div className="min-h-dvh bg-background text-foreground">
       {/* Mobile top bar */}
-      <header className={cn('sticky top-0 z-40 flex h-14 items-center justify-between border-b px-3 backdrop-blur-xl md:hidden', isDark ? 'border-white/5 bg-[#0B0F1A]/80' : 'border-border bg-white/80')}>
+      <header
+        className="sticky top-0 z-40 flex items-center justify-between border-b border-border bg-background/80 px-3 backdrop-blur-xl md:hidden"
+        style={{ paddingTop: 'env(safe-area-inset-top)', height: 'calc(3.5rem + env(safe-area-inset-top))' }}
+      >
         <div className="flex items-center gap-2">
           <button onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center rounded-md hover:bg-foreground/5"><Menu className="h-5 w-5" /></button>
           <Link to="/admin" className="font-semibold tracking-tight">Algo Admin</Link>
