@@ -322,6 +322,51 @@ export type Database = {
         }
         Relationships: []
       }
+      feature_flags: {
+        Row: {
+          category: string
+          created_at: string
+          description: string | null
+          enabled: boolean
+          is_kill_switch: boolean
+          key: string
+          name: string
+          rollout_percentage: number
+          target_roles: string[]
+          updated_at: string
+          updated_by: string | null
+          value: Json
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          description?: string | null
+          enabled?: boolean
+          is_kill_switch?: boolean
+          key: string
+          name: string
+          rollout_percentage?: number
+          target_roles?: string[]
+          updated_at?: string
+          updated_by?: string | null
+          value?: Json
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          description?: string | null
+          enabled?: boolean
+          is_kill_switch?: boolean
+          key?: string
+          name?: string
+          rollout_percentage?: number
+          target_roles?: string[]
+          updated_at?: string
+          updated_by?: string | null
+          value?: Json
+        }
+        Relationships: []
+      }
       google_play_purchases: {
         Row: {
           acknowledged: boolean
@@ -1187,6 +1232,30 @@ export type Database = {
         }
         Relationships: []
       }
+      user_bans: {
+        Row: {
+          banned_at: string
+          banned_by: string | null
+          expires_at: string | null
+          reason: string | null
+          user_id: string
+        }
+        Insert: {
+          banned_at?: string
+          banned_by?: string | null
+          expires_at?: string | null
+          reason?: string | null
+          user_id: string
+        }
+        Update: {
+          banned_at?: string
+          banned_by?: string | null
+          expires_at?: string | null
+          reason?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_credit_balances: {
         Row: {
           bonus_credits: number
@@ -1546,6 +1615,27 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_ban_user: {
+        Args: { _expires_at?: string; _reason?: string; _user_id: string }
+        Returns: Json
+      }
+      admin_list_users: {
+        Args: { _limit?: number; _offset?: number; _search?: string }
+        Returns: Json
+      }
+      admin_reset_portfolio: { Args: { _user_id: string }; Returns: Json }
+      admin_set_credits: {
+        Args: {
+          _bonus: number
+          _daily: number
+          _monthly: number
+          _purchased: number
+          _user_id: string
+        }
+        Returns: Json
+      }
+      admin_unban_user: { Args: { _user_id: string }; Returns: Json }
+      admin_user_detail: { Args: { _user_id: string }; Returns: Json }
       award_xp: { Args: { _amount: number; _user_id: string }; Returns: Json }
       cancel_limit_order: {
         Args: { _order_id: string; _user_id: string }
@@ -1654,6 +1744,7 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
+      is_user_banned: { Args: { _user_id: string }; Returns: boolean }
       modify_sl_tp: {
         Args: { _new_price: number; _order_id: string; _user_id: string }
         Returns: Json
@@ -1869,6 +1960,15 @@ export type Database = {
       update_mission_progress: {
         Args: { _mission_id: string; _user_id: string }
         Returns: Json
+      }
+      write_admin_audit: {
+        Args: {
+          _action: string
+          _metadata?: Json
+          _target_id: string
+          _target_type: string
+        }
+        Returns: undefined
       }
     }
     Enums: {
