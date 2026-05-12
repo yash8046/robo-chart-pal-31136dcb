@@ -28,7 +28,7 @@ export default function AdminLayout() {
   const location = useLocation();
 
   return (
-    <div className="min-h-dvh bg-[#0B0F1A] text-foreground">
+    <div className="dark min-h-dvh bg-[#0B0F1A] text-foreground">
       {/* Mobile top bar */}
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/5 bg-[#0B0F1A]/80 px-3 backdrop-blur-xl md:hidden">
         <div className="flex items-center gap-2">
