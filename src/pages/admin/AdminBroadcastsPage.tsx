@@ -72,10 +72,7 @@ export default function AdminBroadcastsPage() {
                     category === c ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:bg-white/5')}>{c}</button>
               ))}
             </div>
-            <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-              <input type="checkbox" checked={pushAfter} onChange={(e) => setPushAfter(e.target.checked)} />
-              Also send push notification
-            </label>
+            <span className="ml-auto text-xs text-muted-foreground">Delivered in-app to all users via realtime bell.</span>
             <Button size="sm" onClick={send} disabled={sending || !title.trim() || !body.trim()}>
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Send
             </Button>
