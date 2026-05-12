@@ -210,7 +210,6 @@ export function useAlgoBot() {
         setMessages((prev) =>
           prev.map((m) => (m.id === assistantId ? { ...m, streaming: false } : m)),
         );
-        fetchCredits();
       } catch (e: any) {
         if (e?.name === 'AbortError') {
           setMessages((prev) =>
@@ -224,8 +223,8 @@ export function useAlgoBot() {
           );
         }
       } finally {
-        // Refresh balance — server only deducts on confirmed AI 200, so this stays accurate.
-        fetchCredits();
+        // Background reconcile with server (authoritative) — silent if value matches.
+        refreshCredits();
         abortRef.current = null;
         setStreaming(false);
       }
