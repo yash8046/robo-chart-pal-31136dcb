@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, RefreshCw, ShieldAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import DesktopLayout from '@/components/DesktopLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -24,11 +23,10 @@ export default function AdminDiagnosticsPage() {
   useEffect(() => { load(); }, []);
 
   return (
-    <DesktopLayout>
-      <div className="min-h-screen bg-background text-foreground px-4 py-6 pb-24">
-        <div className="mx-auto max-w-6xl space-y-4">
+    <div className="text-foreground">
+      <div className="mx-auto max-w-6xl space-y-4">
           <div className="flex items-center justify-between gap-3">
-            <Link to="/profile" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
+            <Link to="/admin" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
               <ArrowLeft className="h-4 w-4" /> Back
             </Link>
             <Button onClick={load} disabled={loading} variant="outline" size="sm">
@@ -64,9 +62,8 @@ export default function AdminDiagnosticsPage() {
           <Section title="Execution runs" rows={data?.recent_runs} />
           <Section title="Duplicate push tokens" rows={data?.duplicate_tokens} empty="No duplicate token ownership found" />
           <Section title="Push token mappings" rows={data?.token_mappings} />
-        </div>
       </div>
-    </DesktopLayout>
+    </div>
   );
 }
 
