@@ -26,16 +26,22 @@ export default function AdminLayout() {
   const [open, setOpen] = useState(false);
   const { roles, isSuperAdmin } = useAdminRole();
   const location = useLocation();
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => (typeof window !== 'undefined' && localStorage.getItem('admin-theme') === 'light' ? 'light' : 'dark'));
+  useEffect(() => { localStorage.setItem('admin-theme', theme); }, [theme]);
+  const isDark = theme === 'dark';
 
   return (
-    <div className="dark min-h-dvh bg-[#0B0F1A] text-foreground">
+    <div className={cn(theme, 'min-h-dvh text-foreground', isDark ? 'bg-[#0B0F1A]' : 'bg-slate-50')}>
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/5 bg-[#0B0F1A]/80 px-3 backdrop-blur-xl md:hidden">
+      <header className={cn('sticky top-0 z-40 flex h-14 items-center justify-between border-b px-3 backdrop-blur-xl md:hidden', isDark ? 'border-white/5 bg-[#0B0F1A]/80' : 'border-border bg-white/80')}>
         <div className="flex items-center gap-2">
-          <button onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center rounded-md hover:bg-white/5"><Menu className="h-5 w-5" /></button>
+          <button onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center rounded-md hover:bg-foreground/5"><Menu className="h-5 w-5" /></button>
           <Link to="/admin" className="font-semibold tracking-tight">Algo Admin</Link>
         </div>
-        <Link to="/" className="grid h-10 w-10 place-items-center rounded-md hover:bg-white/5"><ArrowLeft className="h-5 w-5" /></Link>
+        <div className="flex items-center gap-1">
+          <button onClick={() => setTheme(isDark ? 'light' : 'dark')} className="grid h-10 w-10 place-items-center rounded-md hover:bg-foreground/5">{isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button>
+          <Link to="/" className="grid h-10 w-10 place-items-center rounded-md hover:bg-foreground/5"><ArrowLeft className="h-5 w-5" /></Link>
+        </div>
       </header>
 
       <div className="flex">
