@@ -428,7 +428,7 @@ export function createAdGate(feature: string) {
 // ─── Navigation‑based interstitial ───
 let navCount = 0;
 let lastNavAdShownAt = 0;
-const cfg().navAdInterval = 3; // show ad every N route changes
+
 
 /**
  * Call on every route change. Shows an interstitial every 3rd navigation.
