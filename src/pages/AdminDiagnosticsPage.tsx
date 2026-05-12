@@ -62,9 +62,8 @@ export default function AdminDiagnosticsPage() {
           <Section title="Execution runs" rows={data?.recent_runs} />
           <Section title="Duplicate push tokens" rows={data?.duplicate_tokens} empty="No duplicate token ownership found" />
           <Section title="Push token mappings" rows={data?.token_mappings} />
-        </div>
       </div>
-    </DesktopLayout>
+    </div>
   );
 }
 
