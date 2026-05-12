@@ -95,7 +95,7 @@ export default function AdminBroadcastsPage() {
                     category === c ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:bg-white/5')}>{c}</button>
               ))}
             </div>
-            <span className="ml-auto text-xs text-muted-foreground">Delivered in-app to all users via realtime bell.</span>
+            <span className="ml-auto text-xs text-muted-foreground">Sends in-app bell + FCM push to opted-in users.</span>
             <Button size="sm" onClick={send} disabled={sending || !title.trim() || !body.trim()}>
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Send
             </Button>
