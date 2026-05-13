@@ -24,8 +24,23 @@ export default function AlgoBotBubble() {
   const botEnabled = botFlagEnabled && !aiKillSwitchOn;
 
   useEffect(() => {
-    if (open) setHasUnread(false);
+    if (open) {
+      setHasUnread(false);
+      setShowGreeting(false);
+    }
   }, [open]);
+
+  // Show greeting bubble once per session on app load
+  useEffect(() => {
+    if (!user) return;
+    if (sessionStorage.getItem('algobot:greeted')) return;
+    const show = setTimeout(() => {
+      setShowGreeting(true);
+      sessionStorage.setItem('algobot:greeted', '1');
+    }, 1500);
+    const hide = setTimeout(() => setShowGreeting(false), 9000);
+    return () => { clearTimeout(show); clearTimeout(hide); };
+  }, [user]);
 
   // Subtle initial pulse as a one-time onboarding hint
   useEffect(() => {
