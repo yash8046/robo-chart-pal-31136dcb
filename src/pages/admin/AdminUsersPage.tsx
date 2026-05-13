@@ -49,7 +49,7 @@ export default function AdminUsersPage() {
       _search: debounced || null, _limit: PAGE_SIZE, _offset: page * PAGE_SIZE,
     });
     if (error) toast({ title: 'Failed to load users', description: error.message, variant: 'destructive' });
-    else { setUsers(data?.users ?? []); setTotal(data?.total ?? 0); }
+    else { setUsers(data?.rows ?? data?.users ?? []); setTotal(data?.total ?? 0); }
     setLoading(false);
   }, [debounced, page]);
 
