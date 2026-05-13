@@ -232,7 +232,7 @@ function ExperimentEditor({
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full overflow-y-auto border-white/5 bg-[#0B0F1A] sm:max-w-2xl">
+      <SheetContent side="right" className="w-full overflow-y-auto border-white/5 bg-background text-foreground sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle className="text-left">{initial ? 'Edit experiment' : 'New experiment'}</SheetTitle>
         </SheetHeader>
@@ -283,7 +283,7 @@ function ExperimentEditor({
               <p className="mt-1.5 text-[11px] text-muted-foreground">Variants with existing assignments cannot be removed (X disabled).</p>
             </div>
 
-            <div className="sticky bottom-0 -mx-6 flex gap-2 border-t border-white/5 bg-[#0B0F1A] px-6 py-3">
+            <div className="sticky bottom-0 -mx-6 flex gap-2 border-t border-white/5 bg-background text-foreground px-6 py-3">
               <Button variant="outline" onClick={onClose} className="flex-1">Cancel</Button>
               <Button onClick={save} disabled={busy} className="flex-1">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}</Button>
             </div>
@@ -330,7 +330,7 @@ function ExperimentDetail({
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full overflow-y-auto border-white/5 bg-[#0B0F1A] sm:max-w-2xl">
+      <SheetContent side="right" className="w-full overflow-y-auto border-white/5 bg-background text-foreground sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle className="text-left">{exp?.name ?? 'Loading…'}</SheetTitle>
           <p className="text-left font-mono text-[11px] text-muted-foreground">{exp?.key}</p>
