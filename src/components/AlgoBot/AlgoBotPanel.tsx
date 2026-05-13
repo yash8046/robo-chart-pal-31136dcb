@@ -92,8 +92,8 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
             {/* Header */}
             <div className="flex items-center gap-2 px-3 py-2.5 border-b border-border/60">
               <div className="relative">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary via-primary/70 to-primary/30 flex items-center justify-center shadow-[0_0_14px_hsl(var(--primary)/0.5)]">
-                  <Bot className="w-4 h-4 text-primary-foreground" />
+                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary via-primary/70 to-primary/30 flex items-center justify-center shadow-[0_0_14px_hsl(var(--primary)/0.5)] text-primary-foreground">
+                  <AlgoBotFace size={26} />
                 </div>
                 <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-background" />
               </div>
