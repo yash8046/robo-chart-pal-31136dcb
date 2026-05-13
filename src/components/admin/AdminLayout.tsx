@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import {
   LayoutDashboard, Users, Flag, Brain, CreditCard, BarChart3, FlaskConical,
-  Bell, Shield, Activity, Settings, Menu, X, Search, ArrowLeft, LogOut, Sun, Moon,
+  Bell, Shield, Activity, Settings, Menu, X, Search, ArrowLeft, LogOut, Sun, Moon, Megaphone,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAdminRole } from '@/hooks/useAdminRole';
@@ -15,6 +15,7 @@ const NAV = [
   { to: '/admin/flags', label: 'Feature Flags', icon: Flag },
   { to: '/admin/ai', label: 'AI Control', icon: Brain },
   { to: '/admin/credits', label: 'Credits', icon: CreditCard },
+  { to: '/admin/ads', label: 'Ad Monetization', icon: Megaphone },
   { to: '/admin/revenue', label: 'Revenue', icon: BarChart3 },
   { to: '/admin/experiments', label: 'Experiments', icon: FlaskConical },
   { to: '/admin/notifications', label: 'Broadcasts', icon: Bell },
