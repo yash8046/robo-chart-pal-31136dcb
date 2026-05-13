@@ -1,0 +1,262 @@
+// Shared edge function guard utilities.
+//
+// Provides:
+//   - authenticateRequest: verifies JWT via Supabase, returns userId.
+//   - getClientFingerprint: derives stable hashes for IP / UA / device fingerprint.
+//   - rateLimitCheck: thin wrapper around public.check_rate_limit RPC.
+//   - withTimeout: AbortController helper that throws on timeout.
+//   - recordAbuse: fire-and-forget abuse_event insert.
+//   - checkDailyTokenQuota: per-user/day token+request cap.
+//
+// All helpers are intentionally framework-light and dependency-free except for
+// the Supabase JS client (already available in every edge function).
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+let _admin: ReturnType<typeof createClient> | null = null;
+export function adminClient() {
+  if (_admin) return _admin;
+  _admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+  return _admin;
+}
+
+// ---------------- Auth ----------------
+
+export interface AuthResult {
+  userId: string | null;
+  error: Response | null;
+}
+
+/**
+ * Verifies the Bearer JWT and returns the user id from the *token* (never trust
+ * a body-supplied user_id). On failure returns a ready-to-return Response.
+ */
+export async function authenticateRequest(
+  req: Request,
+  corsHeaders: Record<string, string>,
+): Promise<AuthResult> {
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader?.startsWith("Bearer ")) {
+    return {
+      userId: null,
+      error: new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      }),
+    };
+  }
+  try {
+    const c = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data, error } = await c.auth.getUser();
+    if (error || !data?.user?.id) {
+      return {
+        userId: null,
+        error: new Response(JSON.stringify({ error: "Invalid token" }), {
+          status: 401,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }),
+      };
+    }
+    return { userId: data.user.id, error: null };
+  } catch (_e) {
+    return {
+      userId: null,
+      error: new Response(JSON.stringify({ error: "Auth error" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      }),
+    };
+  }
+}
+
+// ---------------- Fingerprint ----------------
+
+export interface ClientFingerprint {
+  ip: string | null;
+  ipHash: string | null;
+  uaHash: string | null;
+  fingerprintHash: string | null;
+  country: string | null;
+}
+
+async function sha256(input: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function getClientFingerprint(req: Request): Promise<ClientFingerprint> {
+  const xff = req.headers.get("x-forwarded-for") || "";
+  const ip = (xff.split(",")[0] || req.headers.get("cf-connecting-ip") || "").trim() || null;
+  const ua = req.headers.get("user-agent") || "";
+  const country = req.headers.get("cf-ipcountry") || req.headers.get("x-country") || null;
+  const explicitFp = req.headers.get("x-device-fingerprint") || "";
+
+  const [ipHash, uaHash, fingerprintHash] = await Promise.all([
+    ip ? sha256(`ip:${ip}`) : Promise.resolve(null),
+    ua ? sha256(`ua:${ua}`) : Promise.resolve(null),
+    (explicitFp || ip || ua)
+      ? sha256(`fp:${explicitFp}|${ip}|${ua}`)
+      : Promise.resolve(null),
+  ]);
+
+  return { ip, ipHash, uaHash, fingerprintHash, country };
+}
+
+// ---------------- Rate limit ----------------
+
+export interface RateLimitOpts {
+  scope: string;          // e.g. 'user:ai-analysis', 'ip:ai', 'user:burst'
+  key: string;            // user_id or ip_hash
+  max: number;            // requests allowed in window
+  windowSeconds: number;  // sliding window
+}
+
+export interface RateLimitResult {
+  allowed: boolean;
+  count: number;
+  limit: number;
+  remaining?: number;
+  retryAfterSeconds?: number;
+}
+
+export async function rateLimitCheck(opts: RateLimitOpts): Promise<RateLimitResult> {
+  try {
+    const { data, error } = await adminClient().rpc("check_rate_limit", {
+      _scope: opts.scope,
+      _key: opts.key,
+      _max: opts.max,
+      _window_seconds: opts.windowSeconds,
+    });
+    if (error || !data) {
+      // Fail-open: never block users on telemetry/limit infra issues.
+      console.error("[rateLimit] rpc error:", error);
+      return { allowed: true, count: 0, limit: opts.max };
+    }
+    return data as RateLimitResult;
+  } catch (e) {
+    console.error("[rateLimit] threw:", e);
+    return { allowed: true, count: 0, limit: opts.max };
+  }
+}
+
+/**
+ * Convenience: enforces a small bundle of limits in order. Returns the first
+ * one that fails, or null if all pass. Intended layout:
+ *   - per-user (steady)
+ *   - per-user (burst)
+ *   - per-ip (steady)
+ */
+export async function enforceLimits(
+  limits: RateLimitOpts[],
+): Promise<{ blocked: RateLimitOpts; result: RateLimitResult } | null> {
+  for (const l of limits) {
+    if (!l.key) continue;
+    const r = await rateLimitCheck(l);
+    if (!r.allowed) return { blocked: l, result: r };
+  }
+  return null;
+}
+
+// ---------------- Abuse logger ----------------
+
+export interface AbuseEvent {
+  userId?: string | null;
+  ipHash?: string | null;
+  fingerprintHash?: string | null;
+  uaHash?: string | null;
+  country?: string | null;
+  eventType: "rate_limit_hit" | "auth_fail" | "invalid_payload" | "token_cap_hit" | "suspicious_burst" | "upstream_error";
+  severity?: "low" | "medium" | "high" | "critical";
+  functionName: string;
+  metadata?: Record<string, unknown>;
+}
+
+export function recordAbuse(ev: AbuseEvent): void {
+  try {
+    adminClient().rpc("record_abuse_event", {
+      _user_id: ev.userId ?? null,
+      _ip_hash: ev.ipHash ?? null,
+      _fingerprint_hash: ev.fingerprintHash ?? null,
+      _ua_hash: ev.uaHash ?? null,
+      _country: ev.country ?? null,
+      _event_type: ev.eventType,
+      _severity: ev.severity ?? "low",
+      _function_name: ev.functionName,
+      _metadata: ev.metadata ?? {},
+    }).then(({ error }) => {
+      if (error) console.error("[abuse] insert failed:", error.message);
+    });
+  } catch (e) {
+    console.error("[abuse] threw:", e);
+  }
+}
+
+// ---------------- Daily token quota ----------------
+
+export async function checkDailyTokenQuota(
+  userId: string,
+  estimatedTokens: number,
+  maxTokensPerDay = 200000,
+  maxRequestsPerDay = 200,
+): Promise<{ allowed: boolean; tokensUsed?: number; requests?: number }> {
+  try {
+    const { data, error } = await adminClient().rpc("check_ai_daily_token_quota", {
+      _user_id: userId,
+      _tokens: estimatedTokens,
+      _max_tokens: maxTokensPerDay,
+      _max_requests: maxRequestsPerDay,
+    });
+    if (error || !data) return { allowed: true };
+    return {
+      allowed: !!(data as any).allowed,
+      tokensUsed: (data as any).tokens_used,
+      requests: (data as any).requests,
+    };
+  } catch (e) {
+    console.error("[dailyQuota] threw:", e);
+    return { allowed: true };
+  }
+}
+
+// ---------------- Timeout helper ----------------
+
+export class TimeoutError extends Error {
+  constructor(public readonly ms: number) {
+    super(`timeout after ${ms}ms`);
+    this.name = "TimeoutError";
+  }
+}
+
+/**
+ * Wraps fetch with an AbortController-based timeout. Throws TimeoutError on
+ * expiry. Caller is responsible for cleanup of the response body.
+ */
+export async function fetchWithTimeout(
+  input: string | URL,
+  init: RequestInit & { timeoutMs?: number } = {},
+): Promise<Response> {
+  const ms = init.timeoutMs ?? 25000;
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch(input, { ...init, signal: ctrl.signal });
+    return r;
+  } catch (e) {
+    if ((e as any)?.name === "AbortError") throw new TimeoutError(ms);
+    throw e;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+// ---------------- request_id ----------------
+
+export function newRequestId(): string {
+  return crypto.randomUUID();
+}
