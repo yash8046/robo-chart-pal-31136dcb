@@ -267,14 +267,16 @@ export default function ChartsPage() {
                   >
                     Stocks
                   </button>
-                  <button
-                    onClick={() => setMode('crypto')}
-                    className={`flex-1 px-3 py-2 text-[11px] font-semibold rounded-t-lg transition-all ${
-                      mode === 'crypto' ? 'text-primary bg-primary/8 border-b-2 border-primary' : 'text-muted-foreground/60 hover:text-foreground/70'
-                    }`}
-                  >
-                    Crypto
-                  </button>
+                  {cryptoEnabled && (
+                    <button
+                      onClick={() => setMode('crypto')}
+                      className={`flex-1 px-3 py-2 text-[11px] font-semibold rounded-t-lg transition-all ${
+                        mode === 'crypto' ? 'text-primary bg-primary/8 border-b-2 border-primary' : 'text-muted-foreground/60 hover:text-foreground/70'
+                      }`}
+                    >
+                      Crypto
+                    </button>
+                  )}
                 </div>
                 <div className="max-h-72 overflow-y-auto scrollbar-thin py-1">
                   {mode === 'stocks' ? (
