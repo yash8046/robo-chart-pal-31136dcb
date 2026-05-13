@@ -316,7 +316,7 @@ export async function showInterstitialAd(placement: AdPlacement = 'pre_action'):
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
   if (isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
-  if (isFrequencyCapped()) return { granted: true, adShown: false, message: 'frequency-capped' };
+  // NOTE: legacy isFrequencyCapped() removed — adDecisionEngine is the single source of truth now.
 
   const decision = engineCanShowAd(placement, { isAdFree: isAdFreeCached() });
   if (!decision.allow) return { granted: true, adShown: false, message: decision.reason };
