@@ -24,6 +24,7 @@ export default function MobileBottomNav() {
   const isHidden =
     !user ||
     hiddenRoutes.includes(location.pathname) ||
+    location.pathname.startsWith('/admin') ||
     location.pathname.startsWith('/stock/') ||
     /^\/crypto\/[^/]+/.test(location.pathname);
 
