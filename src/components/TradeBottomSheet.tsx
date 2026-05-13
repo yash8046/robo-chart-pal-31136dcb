@@ -229,6 +229,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const bracketTotal = price * qty;
 
   const canExecute = (() => {
+    if (!tradingEnabled) return false;
     if (orderType === 'bracket') {
       // Bracket is sell-only: must own enough shares
       return qty > 0 && price > 0 && bracketValid && heldQty > 0 && qty <= heldQty;
@@ -239,7 +240,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   })();
 
   const errorMsg = qty > 0 ? (
-    orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0
+    !tradingEnabled ? 'Paper trading is temporarily disabled'
+      : orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0
       ? getBracketErrorMessage(bracketCalc.validSL, bracketCalc.validTP)
       : orderType === 'bracket' && heldQty === 0 ? 'No shares to sell'
       : orderType === 'bracket' && qty > heldQty ? `Max ${heldQty} shares available`
@@ -274,6 +276,10 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   if (!open) return null;
 
   const handleConfirm = async () => {
+    if (!tradingEnabled) {
+      toast.error('Paper trading is temporarily disabled.');
+      return;
+    }
     if (!canExecute || processing) return;
     setProcessing(true);
     try {
