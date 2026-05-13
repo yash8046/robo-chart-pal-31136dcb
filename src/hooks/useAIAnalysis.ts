@@ -97,7 +97,7 @@ export function useAIAnalysis() {
       const ruleSignal = generateRuleBasedSignal(candles);
       const prediction = predictNextPrice(candles);
 
-      if (!isFeatureEnabled('ai_global_kill', false)) {
+      if (isFeatureEnabled('ai_global_kill', false)) {
         throw new Error('AI disabled');
       }
 
