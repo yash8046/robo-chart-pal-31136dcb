@@ -497,7 +497,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
               <button
                 type="button"
                 onClick={handleAiSuggest}
-                disabled={aiSuggesting}
+                disabled={aiSuggesting || !aiEnabled}
                 className="group relative w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-[12px] overflow-hidden transition-all active:scale-[0.97] disabled:opacity-50"
                 style={{
                   background: 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(199 89% 55%) 50%, hsl(263 70% 60%) 100%)',
@@ -509,7 +509,9 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                   className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-out"
                   style={{ background: 'linear-gradient(110deg, transparent 30%, hsl(0 0% 100% / 0.3) 50%, transparent 70%)' }}
                 />
-                {aiSuggesting ? (
+                {!aiEnabled ? (
+                  <><Brain className="relative w-4 h-4 text-white/80" /> <span className="relative text-white">AI Disabled</span></>
+                ) : aiSuggesting ? (
                   <><Loader2 className="relative w-4 h-4 animate-spin text-white" /> <span className="relative text-white">Analyzing...</span></>
                 ) : (
                   <><Brain className="relative w-4 h-4 text-white drop-shadow-[0_0_6px_hsl(0_0%_100%/0.5)]" /> <span className="relative text-white tracking-tight">AI Suggest SL & TP</span></>
