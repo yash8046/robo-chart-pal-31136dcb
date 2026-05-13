@@ -7,8 +7,10 @@ import { useFeatureEnabled } from '@/lib/featureFlags';
 
 const AlgoBotPanel = lazy(() => import('./AlgoBotPanel'));
 
-const HIDDEN_ROUTES = ['/auth', '/auth/callback', '/native-auth', '/reset-password', '/admin'];
-const CHARTS_ROUTES = ['/charts'];
+// Charts is a focused trading workspace — the bubble was overlapping the
+// floating drawing toolbar / edit toolbar, so we hide it there entirely.
+const HIDDEN_ROUTES = ['/auth', '/auth/callback', '/native-auth', '/reset-password', '/admin', '/charts'];
+const CHARTS_ROUTES: string[] = [];
 
 export default function AlgoBotBubble() {
   const [open, setOpen] = useState(false);
