@@ -74,11 +74,15 @@ function buildSeries(range: RangeKey, currentValue: number, investedAmount: numb
     const noise = (seededNoise(seed, index + days) - 0.5) * 0.025;
     const base = startValue + (safeCurrent - startValue) * progress;
     const current = index === points - 1 ? safeCurrent : Math.max(0, base * (1 + wave + noise));
+    // Invested grows over time as user adds capital — starts at ~55% and ramps to full invested
+    const investedStart = safeInvested * 0.55;
+    const investedRamp = investedStart + (safeInvested - investedStart) * Math.pow(progress, 0.85);
+    const invested = index === points - 1 ? safeInvested : investedRamp;
     return {
       date: date.toISOString(),
       label: new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short' }).format(date),
       currentValue: current,
-      investedAmount: safeInvested,
+      investedAmount: invested,
     };
   });
 }
@@ -243,7 +247,7 @@ export default function PortfolioPerformanceSection({
                 }}
               />
               <Line type="monotone" dataKey="currentValue" stroke="hsl(var(--loss))" strokeWidth={3} dot={false} activeDot={{ r: 4 }} isAnimationActive animationDuration={850} />
-              <Line type="monotone" dataKey="investedAmount" stroke="hsl(var(--gain))" strokeWidth={2.5} strokeDasharray="5 5" dot={false} isAnimationActive animationDuration={850} />
+              <Line type="monotone" dataKey="investedAmount" stroke="hsl(var(--gain))" strokeWidth={2.5} dot={false} isAnimationActive animationDuration={850} />
             </LineChart>
           </ResponsiveContainer>
         </div>
