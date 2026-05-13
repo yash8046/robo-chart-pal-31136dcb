@@ -30,15 +30,13 @@ export default function AlgoBotBubble() {
     }
   }, [open]);
 
-  // Show greeting bubble once per session on app load
+  // Show greeting bubble on app load (unless user has permanently dismissed it).
+  // Auto-hides after 8s but reappears on next page load until dismissed via X.
   useEffect(() => {
     if (!user) return;
-    if (sessionStorage.getItem('algobot:greeted')) return;
-    const show = setTimeout(() => {
-      setShowGreeting(true);
-      sessionStorage.setItem('algobot:greeted', '1');
-    }, 1500);
-    const hide = setTimeout(() => setShowGreeting(false), 9000);
+    if (localStorage.getItem('algobot:greetingDismissed')) return;
+    const show = setTimeout(() => setShowGreeting(true), 1200);
+    const hide = setTimeout(() => setShowGreeting(false), 9200);
     return () => { clearTimeout(show); clearTimeout(hide); };
   }, [user]);
 
