@@ -607,6 +607,185 @@ export type Database = {
         }
         Relationships: []
       }
+      experiment_assignments: {
+        Row: {
+          assigned_at: string
+          experiment_id: string
+          id: string
+          user_id: string
+          variant_id: string
+        }
+        Insert: {
+          assigned_at?: string
+          experiment_id: string
+          id?: string
+          user_id: string
+          variant_id: string
+        }
+        Update: {
+          assigned_at?: string
+          experiment_id?: string
+          id?: string
+          user_id?: string
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "experiment_assignments_experiment_id_fkey"
+            columns: ["experiment_id"]
+            isOneToOne: false
+            referencedRelation: "experiments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "experiment_assignments_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "experiment_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      experiment_events: {
+        Row: {
+          created_at: string
+          event_type: string
+          experiment_id: string
+          id: string
+          metadata: Json
+          metric_key: string | null
+          user_id: string
+          value: number
+          variant_id: string
+        }
+        Insert: {
+          created_at?: string
+          event_type: string
+          experiment_id: string
+          id?: string
+          metadata?: Json
+          metric_key?: string | null
+          user_id: string
+          value?: number
+          variant_id: string
+        }
+        Update: {
+          created_at?: string
+          event_type?: string
+          experiment_id?: string
+          id?: string
+          metadata?: Json
+          metric_key?: string | null
+          user_id?: string
+          value?: number
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "experiment_events_experiment_id_fkey"
+            columns: ["experiment_id"]
+            isOneToOne: false
+            referencedRelation: "experiments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "experiment_events_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "experiment_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      experiment_variants: {
+        Row: {
+          created_at: string
+          experiment_id: string
+          id: string
+          is_control: boolean
+          key: string
+          name: string
+          payload: Json
+          weight: number
+        }
+        Insert: {
+          created_at?: string
+          experiment_id: string
+          id?: string
+          is_control?: boolean
+          key: string
+          name: string
+          payload?: Json
+          weight?: number
+        }
+        Update: {
+          created_at?: string
+          experiment_id?: string
+          id?: string
+          is_control?: boolean
+          key?: string
+          name?: string
+          payload?: Json
+          weight?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "experiment_variants_experiment_id_fkey"
+            columns: ["experiment_id"]
+            isOneToOne: false
+            referencedRelation: "experiments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      experiments: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          end_at: string | null
+          hypothesis: string | null
+          id: string
+          key: string
+          name: string
+          primary_metric: string | null
+          start_at: string | null
+          status: string
+          traffic_percentage: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          end_at?: string | null
+          hypothesis?: string | null
+          id?: string
+          key: string
+          name: string
+          primary_metric?: string | null
+          start_at?: string | null
+          status?: string
+          traffic_percentage?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          end_at?: string | null
+          hypothesis?: string | null
+          id?: string
+          key?: string
+          name?: string
+          primary_metric?: string | null
+          start_at?: string | null
+          status?: string
+          traffic_percentage?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       feature_flags: {
         Row: {
           category: string
@@ -1967,6 +2146,8 @@ export type Database = {
         Returns: Json
       }
       admin_credits_summary: { Args: never; Returns: Json }
+      admin_delete_experiment: { Args: { _id: string }; Returns: undefined }
+      admin_experiment_results: { Args: { _id: string }; Returns: Json }
       admin_grant_credits: {
         Args: { _amount: number; _reason?: string; _user_id: string }
         Returns: Json
@@ -2021,6 +2202,7 @@ export type Database = {
           title: string
         }[]
       }
+      admin_list_experiments: { Args: never; Returns: Json }
       admin_list_users: {
         Args: { _limit?: number; _offset?: number; _search?: string }
         Returns: Json
@@ -2070,14 +2252,20 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_set_experiment_status: {
+        Args: { _id: string; _status: string }
+        Returns: undefined
+      }
       admin_top_credit_users: { Args: { _limit?: number }; Returns: Json }
       admin_unban_user: { Args: { _user_id: string }; Returns: Json }
+      admin_upsert_experiment: { Args: { _payload: Json }; Returns: Json }
       admin_user_detail: { Args: { _user_id: string }; Returns: Json }
       allocate_daily_subscription_credits: {
         Args: { _user_id: string }
         Returns: Json
       }
       assert_permission: { Args: { _permission: string }; Returns: undefined }
+      assign_experiment_variant: { Args: { _key: string }; Returns: Json }
       award_xp: { Args: { _amount: number; _user_id: string }; Returns: Json }
       cancel_limit_order: {
         Args: { _order_id: string; _user_id: string }
@@ -2415,6 +2603,16 @@ export type Database = {
           _user_id: string
         }
         Returns: string
+      }
+      record_experiment_event: {
+        Args: {
+          _event_type: string
+          _experiment_key: string
+          _metadata?: Json
+          _metric_key?: string
+          _value?: number
+        }
+        Returns: undefined
       }
       record_ledger_entry: {
         Args: {
