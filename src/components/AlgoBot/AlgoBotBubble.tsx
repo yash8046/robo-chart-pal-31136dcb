@@ -51,7 +51,7 @@ export default function AlgoBotBubble() {
           onClick={() => setOpen(true)}
           className="fixed z-[170] w-14 h-14 rounded-full flex items-center justify-center group"
           style={{
-            right: onChartsPage ? 'calc(env(safe-area-inset-right, 0px) + 0.75rem)' : 'calc(env(safe-area-inset-right, 0px) + 0.75rem)',
+            right: 'calc(env(safe-area-inset-right, 0px) + 0.75rem)',
             bottom: onChartsPage
               ? 'calc(env(safe-area-inset-bottom, 0px) + 156px)'
               : 'calc(env(safe-area-inset-bottom, 0px) + 76px)',
