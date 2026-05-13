@@ -138,7 +138,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
       const ruleSignal = conversionRate === 1 ? rawRuleSignal : convertSignalPricesToInr(rawRuleSignal, conversionRate);
       const prediction = conversionRate === 1 ? rawPrediction : { ...rawPrediction, predicted: rawPrediction.predicted * conversionRate };
 
-      if (!isFeatureEnabled('ai_global_kill', false)) {
+      if (isFeatureEnabled('ai_global_kill', false)) {
         throw new Error('AI disabled');
       }
 
