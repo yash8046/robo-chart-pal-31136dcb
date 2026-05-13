@@ -12,6 +12,7 @@ import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusB
 import { supabase } from '@/integrations/supabase/client';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 
 interface MasterStock { symbol: string; name: string; yahoo_symbol: string; }
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
