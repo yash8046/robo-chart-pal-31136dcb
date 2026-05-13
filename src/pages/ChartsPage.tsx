@@ -46,6 +46,30 @@ export default function ChartsPage() {
   const [mobileNavInset, setMobileNavInset] = useState(0);
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 
+  // Multi-chart compare state
+  const [compareOn, setCompareOn] = useState(false);
+  const [searchTarget, setSearchTarget] = useState<1 | 2>(1);
+  const [pane2Symbol, setPane2Symbol] = useState<string>('^BSESN');
+  const [pane2Region, setPane2Region] = useState<'IN' | 'US'>('IN');
+  const [pane2Timeframe, setPane2Timeframe] = useState<string>('1D');
+  const [pane2Pair, setPane2Pair] = useState<string>('ETHUSDT');
+  const [pane2Interval, setPane2Interval] = useState<string>('1h');
+  const [isPhonePortrait, setIsPhonePortrait] = useState(false);
+  useEffect(() => {
+    const update = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      setIsPhonePortrait(w <= 640 && h > w);
+    };
+    update();
+    window.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('resize', update);
+    };
+  }, []);
+
   // Load full master stock list (NSE + US) when search opens
   useEffect(() => {
     if (!searchOpen || masterStocks.length > 0) return;
