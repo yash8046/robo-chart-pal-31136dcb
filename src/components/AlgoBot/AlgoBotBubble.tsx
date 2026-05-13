@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Bot } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 
 const AlgoBotPanel = lazy(() => import('./AlgoBotPanel'));
 
@@ -13,6 +14,9 @@ export default function AlgoBotBubble() {
   const [hasUnread, setHasUnread] = useState(false);
   const location = useLocation();
   const { user } = useAuth();
+  const botFlagEnabled = useFeatureEnabled('algo_bot_enabled');
+  const aiKillSwitchOn = useFeatureEnabled('ai_global_kill');
+  const botEnabled = botFlagEnabled && !aiKillSwitchOn;
 
   useEffect(() => {
     if (open) setHasUnread(false);
@@ -29,7 +33,7 @@ export default function AlgoBotBubble() {
     }
   }, [user]);
 
-  const hidden = !user || HIDDEN_ROUTES.some((r) => location.pathname.startsWith(r));
+  const hidden = !user || !botEnabled || HIDDEN_ROUTES.some((r) => location.pathname.startsWith(r));
   if (hidden) return null;
 
   return (

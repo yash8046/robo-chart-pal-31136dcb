@@ -15,13 +15,27 @@ export interface FeatureFlag {
 
 type Listener = (flags: Record<string, FeatureFlag>) => void;
 
+const FALLBACK_ENABLED: Record<string, boolean> = {
+  ad_mode: true,
+  ai_global_kill: false,
+  paper_trading_kill: false,
+  crypto_enabled: true,
+  us_market_enabled: true,
+  algo_bot_enabled: true,
+  explain_chart_enabled: true,
+  signup_enabled: true,
+  push_notifications_enabled: true,
+  experimental_ui: false,
+};
+
 class FlagStore {
   private flags: Record<string, FeatureFlag> = {};
   private listeners = new Set<Listener>();
   private loaded = false;
   private loadingPromise: Promise<void> | null = null;
 
-  async load() {
+  async load(force = false) {
+    if (force) this.loadingPromise = null;
     if (this.loadingPromise) return this.loadingPromise;
     this.loadingPromise = (async () => {
       const { data } = await supabase.from('feature_flags').select('*');
@@ -43,8 +57,14 @@ class FlagStore {
 
   private emit() { this.listeners.forEach((l) => l(this.flags)); }
 
+  upsertLocal(flag: FeatureFlag) {
+    this.flags[flag.key] = flag;
+    this.loaded = true;
+    this.emit();
+  }
+
   get(key: string): FeatureFlag | undefined { return this.flags[key]; }
-  isEnabled(key: string): boolean { return !!this.flags[key]?.enabled; }
+  isEnabled(key: string, fallback = FALLBACK_ENABLED[key] ?? false): boolean { return this.flags[key]?.enabled ?? fallback; }
   getValue<T = any>(key: string, fallback?: T): T {
     const f = this.flags[key];
     if (!f) return fallback as T;
@@ -70,6 +90,9 @@ class FlagStore {
 }
 
 export const flagStore = new FlagStore();
+export const featureFlagDefaults = FALLBACK_ENABLED;
+export const isFeatureEnabled = (key: string, fallback?: boolean) => flagStore.isEnabled(key, fallback);
+export const getFeatureValue = <T = any>(key: string, fallback?: T): T => flagStore.getValue<T>(key, fallback);
 
 // Auto-init
 flagStore.load().then(() => flagStore.startRealtime()).catch(() => {});
@@ -79,6 +102,11 @@ export function useFeatureFlag(key: string): FeatureFlag | undefined {
   const [flag, setFlag] = useState<FeatureFlag | undefined>(flagStore.get(key));
   useEffect(() => flagStore.subscribe((flags) => setFlag(flags[key])), [key]);
   return flag;
+}
+
+export function useFeatureEnabled(key: string, fallback = FALLBACK_ENABLED[key] ?? false): boolean {
+  const flag = useFeatureFlag(key);
+  return flag?.enabled ?? fallback;
 }
 
 export function useAllFlags(): Record<string, FeatureFlag> {

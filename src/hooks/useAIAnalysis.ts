@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { type OHLCV, generateRuleBasedSignal, predictNextPrice, type TradeSignal } from '@/lib/technicalIndicators';
+import { isFeatureEnabled } from '@/lib/featureFlags';
 
 export interface SentimentData {
   news: { score: number; label: string; topHeadlines: string[] };
@@ -95,6 +96,10 @@ export function useAIAnalysis() {
     try {
       const ruleSignal = generateRuleBasedSignal(candles);
       const prediction = predictNextPrice(candles);
+
+      if (isFeatureEnabled('ai_global_kill', false)) {
+        throw new Error('AI disabled');
+      }
 
       const { data, error: fnError } = await supabase.functions.invoke('ai-analysis', {
         body: {

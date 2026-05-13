@@ -6,6 +6,7 @@ import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { assertFreshStockQuote, isStockMarketOpen, isLikelyMarketHoliday, lastKnownStockPrice, logTradePrice, getMarketSession } from '@/lib/tradePriceSafety';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { isFeatureEnabled } from '@/lib/featureFlags';
 
 const formatINR = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -438,6 +439,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   executeTrade: async (symbol, side, price, quantity, yahooSymbol) => {
     // Reset outcome tracker so UI can read the result of THIS attempt.
     set({ lastTradeOutcome: null });
+    if (isFeatureEnabled('paper_trading_kill', false)) throw new Error('Paper trading is temporarily disabled');
     const userId = await getUserId();
     if (!userId) return false;
 
@@ -569,6 +571,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   },
 
   placeLimitBuyOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity, options) => {
+    if (isFeatureEnabled('paper_trading_kill', false)) throw new Error('Paper trading is temporarily disabled');
     const userId = await getUserId();
     if (!userId) return false;
 
@@ -605,6 +608,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   },
 
   placeLimitSellOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity, options) => {
+    if (isFeatureEnabled('paper_trading_kill', false)) throw new Error('Paper trading is temporarily disabled');
     const userId = await getUserId();
     if (!userId) return false;
 

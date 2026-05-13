@@ -16,6 +16,7 @@ import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 import {
   calculateBracketOrder,
   getBracketErrorMessage,
@@ -126,11 +127,19 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const [aiSuggesting, setAiSuggesting] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<AiSlTpSuggestion | null>(null);
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm: handleCreditConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI SL/TP Suggest', 1);
+  const aiKillSwitchOn = useFeatureEnabled('ai_global_kill');
+  const tradingKillSwitchOn = useFeatureEnabled('paper_trading_kill');
+  const aiEnabled = !aiKillSwitchOn;
+  const tradingEnabled = !tradingKillSwitchOn;
 
   const position = positions.find(p => p.symbol === symbol);
   const heldQty = position?.quantity || 0;
 
   const fetchAiSuggestion = useCallback(async () => {
+    if (!aiEnabled) {
+      toast.error('AI features are temporarily disabled.');
+      return false;
+    }
     if (aiSuggesting || !price) return;
     setAiSuggesting(true);
     haptics.light();
@@ -190,7 +199,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
     } finally {
       setAiSuggesting(false);
     }
-  }, [symbol, yahooSymbol, price, aiSuggesting]);
+  }, [aiEnabled, symbol, yahooSymbol, price, aiSuggesting]);
 
   const handleAiSuggest = useCallback(() => {
     gateWithAd(fetchAiSuggestion);
@@ -222,6 +231,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const bracketTotal = price * qty;
 
   const canExecute = (() => {
+    if (!tradingEnabled) return false;
     if (orderType === 'bracket') {
       // Bracket is sell-only: must own enough shares
       return qty > 0 && price > 0 && bracketValid && heldQty > 0 && qty <= heldQty;
@@ -232,7 +242,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   })();
 
   const errorMsg = qty > 0 ? (
-    orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0
+    !tradingEnabled ? 'Paper trading is temporarily disabled'
+      : orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0
       ? getBracketErrorMessage(bracketCalc.validSL, bracketCalc.validTP)
       : orderType === 'bracket' && heldQty === 0 ? 'No shares to sell'
       : orderType === 'bracket' && qty > heldQty ? `Max ${heldQty} shares available`
@@ -267,6 +278,10 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   if (!open) return null;
 
   const handleConfirm = async () => {
+    if (!tradingEnabled) {
+      toast.error('Paper trading is temporarily disabled.');
+      return;
+    }
     if (!canExecute || processing) return;
     setProcessing(true);
     try {
@@ -484,7 +499,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
               <button
                 type="button"
                 onClick={handleAiSuggest}
-                disabled={aiSuggesting}
+                disabled={aiSuggesting || !aiEnabled}
                 className="group relative w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-[12px] overflow-hidden transition-all active:scale-[0.97] disabled:opacity-50"
                 style={{
                   background: 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(199 89% 55%) 50%, hsl(263 70% 60%) 100%)',
@@ -496,7 +511,9 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                   className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-out"
                   style={{ background: 'linear-gradient(110deg, transparent 30%, hsl(0 0% 100% / 0.3) 50%, transparent 70%)' }}
                 />
-                {aiSuggesting ? (
+                {!aiEnabled ? (
+                  <><Brain className="relative w-4 h-4 text-white/80" /> <span className="relative text-white">AI Disabled</span></>
+                ) : aiSuggesting ? (
                   <><Loader2 className="relative w-4 h-4 animate-spin text-white" /> <span className="relative text-white">Analyzing...</span></>
                 ) : (
                   <><Brain className="relative w-4 h-4 text-white drop-shadow-[0_0_6px_hsl(0_0%_100%/0.5)]" /> <span className="relative text-white tracking-tight">AI Suggest SL & TP</span></>

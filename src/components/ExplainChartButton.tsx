@@ -7,6 +7,7 @@ import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 
 interface Props {
   symbol: string;
@@ -45,6 +46,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('Explain Chart', 1);
   const { trackFeatureUse } = useGamificationContext();
+  const enabled = useFeatureEnabled('explain_chart_enabled') && !useFeatureEnabled('ai_global_kill');
 
   // Auto-minimize when drawing
   const effectiveMinimized = minimized || (isDrawing && open && !!explanation);
@@ -54,6 +56,10 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
   const dragDelta = useRef(0);
 
   const handleExplain = async () => {
+    if (!enabled) {
+      toast.error('Explain Chart is temporarily disabled.');
+      return false;
+    }
     setLoading(true);
     setExplanation(null);
     setErrorMessage(null);
@@ -132,7 +138,8 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
     <>
       {/* Trigger Button */}
       <button
-        onClick={() => gateWithAd(handleExplain)}
+        onClick={() => enabled ? gateWithAd(handleExplain) : toast.error('Explain Chart is temporarily disabled.')}
+        disabled={!enabled}
         className={`group relative flex items-center justify-center gap-1.5 h-9 rounded-xl overflow-hidden transition-all duration-300 active:scale-95 hover:scale-[1.03] ${compact ? 'px-2.5 min-w-[76px]' : 'px-3'}`}
         style={{
           background: 'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(var(--primary) / 0.08) 100%)',

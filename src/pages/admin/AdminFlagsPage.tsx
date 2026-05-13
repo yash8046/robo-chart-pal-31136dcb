@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useAllFlags, FeatureFlag } from '@/lib/featureFlags';
+import { useAllFlags, FeatureFlag, flagStore } from '@/lib/featureFlags';
 import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
@@ -28,8 +28,10 @@ export default function AdminFlagsPage() {
   }, [flags, search, category]);
 
   const toggle = async (flag: FeatureFlag) => {
-    const { error } = await supabase.from('feature_flags').update({ enabled: !flag.enabled }).eq('key', flag.key);
-    if (error) toast({ title: 'Toggle failed', description: error.message, variant: 'destructive' });
+    const next = { ...flag, enabled: !flag.enabled, updated_at: new Date().toISOString() };
+    flagStore.upsertLocal(next);
+    const { error } = await supabase.from('feature_flags').update({ enabled: next.enabled }).eq('key', flag.key);
+    if (error) { flagStore.upsertLocal(flag); toast({ title: 'Toggle failed', description: error.message, variant: 'destructive' }); }
     else toast({ title: `${flag.name} ${!flag.enabled ? 'enabled' : 'disabled'}` });
   };
 
@@ -137,7 +139,7 @@ function FlagEditor({ flag, onClose }: { flag: FeatureFlag | null; onClose: () =
       : await supabase.from('feature_flags').update(payload).eq('key', flag!.key);
     setSaving(false);
     if (error) toast({ title: 'Save failed', description: error.message, variant: 'destructive' });
-    else { toast({ title: isNew ? 'Flag created' : 'Flag updated' }); onClose(); }
+    else { flagStore.load(true); toast({ title: isNew ? 'Flag created' : 'Flag updated' }); onClose(); }
   };
 
   const remove = async () => {
@@ -145,7 +147,7 @@ function FlagEditor({ flag, onClose }: { flag: FeatureFlag | null; onClose: () =
     if (!confirm(`Delete flag "${flag.key}"? Code referencing it will fall back.`)) return;
     const { error } = await supabase.from('feature_flags').delete().eq('key', flag.key);
     if (error) toast({ title: 'Delete failed', description: error.message, variant: 'destructive' });
-    else { toast({ title: 'Flag deleted' }); onClose(); }
+    else { flagStore.load(true); toast({ title: 'Flag deleted' }); onClose(); }
   };
 
   return (

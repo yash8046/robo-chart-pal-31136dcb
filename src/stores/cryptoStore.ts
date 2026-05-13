@@ -5,6 +5,7 @@ import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchLiveTicker } from '@/lib/binanceApi';
 import { assertFreshCryptoTicker, logTradePrice } from '@/lib/tradePriceSafety';
+import { isFeatureEnabled } from '@/lib/featureFlags';
 
 export interface CryptoPosition {
   id: string;
@@ -257,6 +258,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   },
 
   executeTrade: async (pair, side, price, quantity) => {
+    if (!isFeatureEnabled('crypto_enabled', true) || isFeatureEnabled('paper_trading_kill', false)) return false;
     const userId = await getUserId();
     if (!userId) return false;
 
@@ -352,6 +354,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   },
 
   closePosition: async (id) => {
+    if (!isFeatureEnabled('crypto_enabled', true) || isFeatureEnabled('paper_trading_kill', false)) return false;
     const userId = await getUserId();
     if (!userId) return false;
 

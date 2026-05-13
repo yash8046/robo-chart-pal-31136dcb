@@ -5,6 +5,7 @@ import { buildPortfolioContext, summarizeContextForPrompt } from '@/lib/algoBotC
 import { detectRedFlags } from '@/lib/redFlagDetector';
 import { classifyRequest, reconcileMode, COST_BY_MODE as CLASSIFIER_COST, type BotMode } from '@/lib/algoBotClassifier';
 import { toast } from 'sonner';
+import { isFeatureEnabled } from '@/lib/featureFlags';
 
 export type { BotMode };
 export { classifyRequest, reconcileMode };
@@ -82,6 +83,10 @@ export function useAlgoBot() {
       if (!input.trim() || streaming) return;
       if (!user) {
         toast.error('Please sign in to use Algo Bot');
+        return;
+      }
+      if (!isFeatureEnabled('algo_bot_enabled', true) || isFeatureEnabled('ai_global_kill', false)) {
+        toast.error('AlgoBot is temporarily disabled.');
         return;
       }
 
