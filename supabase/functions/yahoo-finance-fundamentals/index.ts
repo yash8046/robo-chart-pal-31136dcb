@@ -141,18 +141,21 @@ async function fetchYahooTimeseriesFundamentals(symbol: string) {
   };
 }
 
-// Combined fallback — tries the appropriate source based on the symbol shape.
+// Combined fallback — Yahoo timeseries works for both Indian (.NS/.BO) and US
+// tickers without needing auth/crumb, so we always try it first. Then we layer
+// on screener.in (Indian) or Stooq (US) for fields timeseries doesn't return.
 async function fetchExtraFundamentals(resolvedSymbol: string) {
   const isIndian = /\.NS$|\.BO$/i.test(resolvedSymbol);
-  if (isIndian) return fetchScreenerFundamentals(resolvedSymbol);
-  const timeseries = await fetchYahooTimeseriesFundamentals(resolvedSymbol).catch(() => null);
-  const stooq = await fetchStooqFundamentals(resolvedSymbol).catch(() => null);
+  const [timeseries, regional] = await Promise.all([
+    fetchYahooTimeseriesFundamentals(resolvedSymbol).catch(() => null),
+    (isIndian ? fetchScreenerFundamentals(resolvedSymbol) : fetchStooqFundamentals(resolvedSymbol)).catch(() => null),
+  ]);
   return {
-    marketCap: timeseries?.marketCap ?? stooq?.marketCap ?? null,
-    peRatio: timeseries?.peRatio ?? stooq?.peRatio ?? null,
-    eps: timeseries?.eps ?? stooq?.eps ?? null,
-    revenue: timeseries?.revenue ?? stooq?.revenue ?? null,
-    dividendYield: timeseries?.dividendYield ?? stooq?.dividendYield ?? null,
+    marketCap: timeseries?.marketCap ?? regional?.marketCap ?? null,
+    peRatio: timeseries?.peRatio ?? regional?.peRatio ?? null,
+    eps: timeseries?.eps ?? regional?.eps ?? null,
+    revenue: timeseries?.revenue ?? regional?.revenue ?? null,
+    dividendYield: timeseries?.dividendYield ?? regional?.dividendYield ?? null,
   };
 }
 
