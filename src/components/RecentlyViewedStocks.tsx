@@ -45,8 +45,15 @@ export default function RecentlyViewedStocks() {
   const navigate = useNavigate();
   const { recentlyViewed } = usePersonalization();
   const usMarketEnabled = useFeatureEnabled('us_market_enabled');
+  const [regions, setRegions] = useState<Record<string, 'IN' | 'US'>>(symbolRegionCache || {});
+  useEffect(() => {
+    if (usMarketEnabled) return;
+    let active = true;
+    loadSymbolRegions().then((m) => { if (active) setRegions(m); }).catch(() => {});
+    return () => { active = false; };
+  }, [usMarketEnabled]);
   const visibleItems = recentlyViewed
-    .filter((stock) => usMarketEnabled || !['AAPL', 'TSLA', 'NVDA'].includes(stock.symbol.toUpperCase()))
+    .filter((stock) => usMarketEnabled || regions[stock.symbol.toUpperCase()] !== 'US')
     .slice(0, 6);
 
   if (visibleItems.length === 0) return null;
