@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import AchievementIcon from '@/components/AchievementIcon';
 import { useState } from 'react';
 import ProfileSidebar from '@/components/ProfileSidebar';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Stocks', icon: Activity, group: 'Markets' },
@@ -21,6 +22,7 @@ export default function DesktopSidebar() {
   const location = useLocation();
   const { user } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const cryptoEnabled = useFeatureEnabled('crypto_enabled');
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
   const avatarPreset = getAvatarPreset(avatarPresetId);
 
@@ -46,7 +48,7 @@ export default function DesktopSidebar() {
           {groups.map(group => (
             <div key={group} className="space-y-2 border-b border-sidebar-border/25 pb-5 last:border-b-0">
               <div className="space-y-1.5">
-                {NAV_ITEMS.filter(i => i.group === group).map(item => {
+                {NAV_ITEMS.filter(i => i.group === group && (cryptoEnabled || item.to !== '/crypto')).map(item => {
                   const isActive = item.to === '/'
                     ? location.pathname === '/'
                     : location.pathname.startsWith(item.to);
