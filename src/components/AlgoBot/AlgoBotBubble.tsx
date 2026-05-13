@@ -1,5 +1,6 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
+import { X } from 'lucide-react';
 import AlgoBotFace from './AlgoBotFace';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -15,6 +16,7 @@ const CHARTS_ROUTES: string[] = [];
 export default function AlgoBotBubble() {
   const [open, setOpen] = useState(false);
   const [hasUnread, setHasUnread] = useState(false);
+  const [showGreeting, setShowGreeting] = useState(false);
   const location = useLocation();
   const { user } = useAuth();
   const botFlagEnabled = useFeatureEnabled('algo_bot_enabled');
@@ -22,8 +24,23 @@ export default function AlgoBotBubble() {
   const botEnabled = botFlagEnabled && !aiKillSwitchOn;
 
   useEffect(() => {
-    if (open) setHasUnread(false);
+    if (open) {
+      setHasUnread(false);
+      setShowGreeting(false);
+    }
   }, [open]);
+
+  // Show greeting bubble once per session on app load
+  useEffect(() => {
+    if (!user) return;
+    if (sessionStorage.getItem('algobot:greeted')) return;
+    const show = setTimeout(() => {
+      setShowGreeting(true);
+      sessionStorage.setItem('algobot:greeted', '1');
+    }, 1500);
+    const hide = setTimeout(() => setShowGreeting(false), 9000);
+    return () => { clearTimeout(show); clearTimeout(hide); };
+  }, [user]);
 
   // Subtle initial pulse as a one-time onboarding hint
   useEffect(() => {
@@ -71,6 +88,43 @@ export default function AlgoBotBubble() {
           </span>
         </motion.button>
       )}
+
+      {/* One-time greeting bubble */}
+      <AnimatePresence>
+        {!open && showGreeting && (
+          <motion.div
+            initial={{ opacity: 0, y: 8, scale: 0.92 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.92 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+            className={`fixed ${onChartsPage ? 'z-[131]' : 'z-[171]'} max-w-[230px]`}
+            style={{
+              right: 'calc(env(safe-area-inset-right, 0px) + 5rem)',
+              bottom: onChartsPage
+                ? 'calc(env(safe-area-inset-bottom, 0px) + 188px)'
+                : 'calc(env(safe-area-inset-bottom, 0px) + 88px)',
+            }}
+          >
+            <button
+              onClick={() => { setShowGreeting(false); setOpen(true); }}
+              className="relative block text-left rounded-2xl rounded-br-sm bg-background/95 backdrop-blur-xl border border-primary/30 shadow-[0_8px_28px_hsl(var(--primary)/0.35)] px-3 py-2 pr-7"
+            >
+              <div className="text-[11px] font-semibold text-primary mb-0.5">Algo Bot</div>
+              <div className="text-xs text-foreground leading-snug">How may I help you today?</div>
+              <span
+                role="button"
+                aria-label="Dismiss greeting"
+                onClick={(e) => { e.stopPropagation(); setShowGreeting(false); }}
+                className="absolute top-1 right-1 p-0.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/60"
+              >
+                <X className="w-3 h-3" />
+              </span>
+              <span className="absolute -bottom-1 right-3 w-2.5 h-2.5 rotate-45 bg-background/95 border-r border-b border-primary/30" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <Suspense fallback={null}>
         <AlgoBotPanel open={open} onClose={() => setOpen(false)} />
       </Suspense>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Send, StopCircle, Sparkles, Trash2, Coins, Bot } from 'lucide-react';
+import { X, Send, StopCircle, Sparkles, Trash2, Coins } from 'lucide-react';
+import AlgoBotFace from './AlgoBotFace';
 import { useAlgoBot, COST_BY_MODE, type BotMode, type BotCard } from '@/hooks/useAlgoBot';
 import { classifyRequest, reconcileMode } from '@/lib/algoBotClassifier';
 import { useCredits } from '@/hooks/useCredits';
@@ -91,8 +92,8 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
             {/* Header */}
             <div className="flex items-center gap-2 px-3 py-2.5 border-b border-border/60">
               <div className="relative">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary via-primary/70 to-primary/30 flex items-center justify-center shadow-[0_0_14px_hsl(var(--primary)/0.5)]">
-                  <Bot className="w-4 h-4 text-primary-foreground" />
+                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary via-primary/70 to-primary/30 flex items-center justify-center shadow-[0_0_14px_hsl(var(--primary)/0.5)] text-primary-foreground">
+                  <AlgoBotFace size={26} />
                 </div>
                 <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-background" />
               </div>
@@ -230,8 +231,8 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
 function EmptyState() {
   return (
     <div className="flex flex-col items-center justify-center text-center py-8 px-4 gap-2">
-      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary to-primary/30 flex items-center justify-center shadow-[0_0_22px_hsl(var(--primary)/0.5)] mb-1">
-        <Bot className="w-6 h-6 text-primary-foreground" />
+      <div className="w-14 h-14 rounded-full bg-gradient-to-br from-primary to-primary/30 flex items-center justify-center shadow-[0_0_22px_hsl(var(--primary)/0.5)] mb-1 text-primary-foreground">
+        <AlgoBotFace size={36} />
       </div>
       <div className="text-sm font-semibold text-foreground">Hi, I'm Algo Bot</div>
       <div className="text-xs text-muted-foreground max-w-xs">
