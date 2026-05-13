@@ -134,10 +134,11 @@ export default function ChartsPage() {
 
   // Search the master DB list (NSE + US tickers). Crypto uses local pairs.
   const q = searchQuery.toLowerCase().trim();
+  const usMarketEnabled = useFeatureEnabled('us_market_enabled');
   const filteredStocks = (q
     ? masterStocks.filter(s => s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q))
     : masterStocks
-  ).slice(0, 60);
+  ).filter(s => usMarketEnabled || isIndianYahooSymbol(s.yahoo_symbol)).slice(0, 60);
   const filteredCrypto = CRYPTO_PAIRS.filter((p) =>
     p.label.toLowerCase().includes(q) || p.symbol.toLowerCase().includes(q)
   );
