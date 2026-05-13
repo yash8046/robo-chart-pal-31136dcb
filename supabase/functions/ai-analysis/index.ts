@@ -225,20 +225,32 @@ Instructions:
 Provide your observational analysis as JSON.`;
 
     const aiModel = "google/gemini-3-flash-preview";
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: aiModel,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-      }),
-    });
+    let response: Response;
+    try {
+      response = await fetchWithTimeout("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: aiModel,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+          ],
+        }),
+        timeoutMs: 30000,
+      });
+    } catch (e) {
+      const isTimeout = e instanceof TimeoutError;
+      logAiUsage({ user_id: userId, function_name: FN, model: aiModel, mode: assetType,
+        status: "error", latency_ms: Date.now() - startedAt,
+        error: isTimeout ? "timeout" : String(e), request_id: requestId, ...fpToLog(fp) });
+      recordAbuse({ ...fpToAbuse(fp), userId, eventType: "upstream_error",
+        functionName: FN, severity: "low", metadata: { reason: isTimeout ? "timeout" : "fetch_failed" } });
+      const fb = buildFallbackAnalysis(ruleSignal, indicators, assetType);
+      const fbPayload = buildResultPayload(ruleSignal, fb, true,
+        isTimeout ? "AI request timed out. Showing technical analysis." : "AI service unavailable.");
+      return new Response(JSON.stringify(fbPayload), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     if (!response.ok) {
       if (response.status === 429 || response.status === 402) {
@@ -247,75 +259,84 @@ Provide your observational analysis as JSON.`;
           : "AI is rate limited. Showing technical analysis instead.";
         const fallbackAnalysis = buildFallbackAnalysis(ruleSignal, indicators, assetType);
         const fallbackPayload = buildResultPayload(ruleSignal, fallbackAnalysis, true, message);
-        logAiUsage({ user_id: userId, function_name: 'ai-analysis', model: aiModel, mode: assetType,
-          status: response.status === 402 ? 'credits_exhausted' : 'rate_limited',
-          latency_ms: Date.now() - startedAt, metadata: { pair, timeframe } });
-
+        logAiUsage({ user_id: userId, function_name: FN, model: aiModel, mode: assetType,
+          status: response.status === 402 ? "credits_exhausted" : "rate_limited",
+          latency_ms: Date.now() - startedAt, upstream_status: response.status,
+          request_id: requestId, metadata: { pair, timeframe }, ...fpToLog(fp) });
         return new Response(JSON.stringify(fallbackPayload), {
-          status: 200,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
       const text = await response.text();
       console.error("AI gateway error:", response.status, text);
-      logAiUsage({ user_id: userId, function_name: 'ai-analysis', model: aiModel, mode: assetType,
-        status: 'error', latency_ms: Date.now() - startedAt, error: `gateway ${response.status}`,
-        metadata: { pair, timeframe } });
-      throw new Error(`AI gateway error: ${response.status}`);
+      logAiUsage({ user_id: userId, function_name: FN, model: aiModel, mode: assetType,
+        status: "error", latency_ms: Date.now() - startedAt, error: `gateway ${response.status}`,
+        upstream_status: response.status, request_id: requestId, metadata: { pair, timeframe }, ...fpToLog(fp) });
+      const fb = buildFallbackAnalysis(ruleSignal, indicators, assetType);
+      const fbPayload = buildResultPayload(ruleSignal, fb, true, "AI service error. Showing technical analysis.");
+      return new Response(JSON.stringify(fbPayload), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const data = await response.json();
     const content = data.choices?.[0]?.message?.content;
     const usage = data?.usage || {};
 
-    let aiAnalysis;
+    let aiAnalysis: any;
+    let aiUsable = false;
     try {
-      const cleaned = content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+      const cleaned = (content || "").replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
       aiAnalysis = JSON.parse(cleaned);
+      aiUsable = !!aiAnalysis && typeof aiAnalysis === "object" && !!aiAnalysis.signal;
     } catch {
       console.error("Failed to parse AI response:", content);
-      aiAnalysis = buildFallbackAnalysis(ruleSignal, indicators);
+      aiAnalysis = buildFallbackAnalysis(ruleSignal, indicators, assetType);
+      aiUsable = false;
     }
 
-    logAiUsage({ user_id: userId, function_name: 'ai-analysis', model: aiModel, mode: assetType,
-      status: 'success', latency_ms: Date.now() - startedAt,
+    // Consume credits ONLY if AI returned a usable, parsed response
+    let consumeRes: { ok: boolean; total: number; replayed?: boolean } = { ok: false, total: pre.total };
+    if (aiUsable) {
+      consumeRes = await consumeAfterSuccess(
+        userId, COST, `ai:${FN}`,
+        aiIdempotencyKey(FN, userId, requestId),
+        { pair, timeframe, model: aiModel, request_id: requestId },
+      );
+    }
+
+    logAiUsage({ user_id: userId, function_name: FN, model: aiModel, mode: assetType,
+      status: aiUsable ? "success" : "fallback", latency_ms: Date.now() - startedAt,
       prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens,
-      total_tokens: usage.total_tokens, metadata: { pair, timeframe } });
+      total_tokens: usage.total_tokens, credits_cost: consumeRes.ok ? COST : 0,
+      replayed: consumeRes.replayed ?? false, upstream_status: response.status,
+      request_id: requestId, metadata: { pair, timeframe }, ...fpToLog(fp) });
 
-    if (!aiAnalysis.sentiment) {
-      aiAnalysis.sentiment = buildFallbackSentiment(ruleSignal);
-    }
-    if (!aiAnalysis.priceRange) {
-      aiAnalysis.priceRange = buildFallbackPriceRange(indicators.price, ruleSignal.signal);
-    }
+    if (!aiAnalysis.sentiment) aiAnalysis.sentiment = buildFallbackSentiment(ruleSignal);
+    if (!aiAnalysis.priceRange) aiAnalysis.priceRange = buildFallbackPriceRange(indicators.price, ruleSignal.signal);
     if (!aiAnalysis.indicatorTimeframe && !aiAnalysis.timeHorizon) {
       aiAnalysis.indicatorTimeframe = buildFallbackTimeframe(ruleSignal.signal, assetType);
     }
-    if (!aiAnalysis.volatilityCategory) {
-      aiAnalysis.volatilityCategory = 'medium';
+    if (!aiAnalysis.volatilityCategory) aiAnalysis.volatilityCategory = "medium";
+
+    const resultPayload = buildResultPayload(ruleSignal, aiAnalysis, !aiUsable);
+
+    if (aiUsable) {
+      await supabase
+        .from("ai_insights_cache")
+        .upsert({
+          cache_key: cacheKey, pair, timeframe, result: resultPayload,
+          created_at: new Date().toISOString(),
+          expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        }, { onConflict: "cache_key" })
+        .then(({ error }) => { if (error) console.error("Cache write error:", error); });
     }
 
-    const resultPayload = buildResultPayload(ruleSignal, aiAnalysis);
+    return new Response(JSON.stringify({
+      ...resultPayload,
+      credits_consumed: consumeRes.ok ? COST : 0,
+      credits_remaining: consumeRes.total,
+      request_id: requestId,
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-    // Store in cache
-    await supabase
-      .from('ai_insights_cache')
-      .upsert({
-        cache_key: cacheKey,
-        pair,
-        timeframe,
-        result: resultPayload,
-        created_at: new Date().toISOString(),
-        expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-      }, { onConflict: 'cache_key' })
-      .then(({ error }) => {
-        if (error) console.error('Cache write error:', error);
-        else console.log(`Cached result for ${cacheKey}`);
-      });
-
-    return new Response(JSON.stringify(resultPayload), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
 
   } catch (e) {
     console.error("Analysis error:", e);
