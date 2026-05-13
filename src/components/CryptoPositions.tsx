@@ -84,8 +84,8 @@ export default function CryptoPositions() {
                   key={holding.id}
                   role="button"
                   tabIndex={0}
-                  onClick={() => navigate(`/crypto/${encodeURIComponent(holding.symbol.endsWith('USDT') ? holding.symbol : holding.symbol + 'USDT')}`, { state: { focus: 'fundamentals' } })}
-                  onKeyDown={(e) => e.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(holding.symbol.endsWith('USDT') ? holding.symbol : holding.symbol + 'USDT')}`, { state: { focus: 'fundamentals' } })}
+                  onClick={() => navigate(`/crypto/${encodeURIComponent(holding.symbol.endsWith('USDT') ? holding.symbol : holding.symbol + 'USDT')}`)}
+                  onKeyDown={(e) => e.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(holding.symbol.endsWith('USDT') ? holding.symbol : holding.symbol + 'USDT')}`)}
                   className="rounded-2xl bg-card/40 p-4 active:bg-card/60 transition-colors duration-150 cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -165,8 +165,8 @@ export default function CryptoPositions() {
                   key={pos.id}
                   role="button"
                   tabIndex={0}
-                  onClick={() => navigate(`/crypto/${encodeURIComponent(pos.pair)}`, { state: { focus: 'fundamentals' } })}
-                  onKeyDown={(event) => event.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(pos.pair)}`, { state: { focus: 'fundamentals' } })}
+                  onClick={() => navigate(`/crypto/${encodeURIComponent(pos.pair)}`)}
+                  onKeyDown={(event) => event.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(pos.pair)}`)}
                   className="rounded-2xl bg-card/40 p-4 active:bg-card/60 transition-colors duration-150 cursor-pointer"
                 >
                   <div className="flex items-start justify-between">
