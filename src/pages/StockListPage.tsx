@@ -6,6 +6,7 @@ import { type StockGridItem } from '@/components/StockGridSection';
 import { supabase } from '@/integrations/supabase/client';
 import { usePersonalization } from '@/hooks/usePersonalization';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 
 type ListMode = 'recommendations' | 'gainers' | 'losers' | 'us-market';
 
@@ -61,6 +62,7 @@ export default function StockListPage({ mode }: { mode: ListMode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { recommendations } = usePersonalization();
+  const usMarketEnabled = useFeatureEnabled('us_market_enabled');
   const config = pageConfig[mode];
   const params = new URLSearchParams(location.search);
   const requestedType = params.get('type') === 'losers' ? 'losers' : config.type;
@@ -72,6 +74,17 @@ export default function StockListPage({ mode }: { mode: ListMode }) {
     : config.title;
 
   const recommendationStocks = useMemo(() => recommendations.map((stock) => toGridStock(stock, '₹')), [recommendations]);
+
+  if (mode === 'us-market' && !usMarketEnabled) {
+    return (
+      <main className="grid min-h-[100dvh] place-items-center bg-background px-6 text-center">
+        <div>
+          <h1 className="text-3xl font-bold text-foreground">404</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Page not found</p>
+        </div>
+      </main>
+    );
+  }
 
   useEffect(() => {
     if (mode === 'recommendations') {
