@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import StockGridSection, { type StockGridItem } from '@/components/StockGridSection';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 
 interface MarketStock {
   symbol: string;
@@ -37,6 +38,7 @@ function persistMoversCache() {
 
 export default function ExploreStocks() {
   const navigate = useNavigate();
+  const usEnabled = useFeatureEnabled('us_market_enabled');
   const [markets, setMarkets] = useState<Record<MarketKey, MarketMovers>>({
     IN: { gainers: [], losers: [] },
     US: { gainers: [], losers: [] },
@@ -70,7 +72,7 @@ export default function ExploreStocks() {
     try {
       const [inRes, usRes] = await Promise.allSettled([
         supabase.functions.invoke('market-movers', { body: { count: 8, market: 'IN' } }),
-        supabase.functions.invoke('market-movers', { body: { count: 8, market: 'US' } }),
+        usEnabled ? supabase.functions.invoke('market-movers', { body: { count: 8, market: 'US' } }) : Promise.resolve({ data: null }),
       ]);
 
       const inData = inRes.status === 'fulfilled' ? (inRes.value as any)?.data : null;
@@ -102,7 +104,7 @@ export default function ExploreStocks() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [usEnabled]);
 
   useEffect(() => {
     fetchMovers();
@@ -186,7 +188,7 @@ export default function ExploreStocks() {
   return (
     <div className="space-y-6">
       <MarketSection market="IN" label="India" exchange="NSE" gainers={markets.IN.gainers} losers={markets.IN.losers} />
-      <MarketSection market="US" label="US" exchange="NYSE · NASDAQ" gainers={markets.US.gainers} losers={markets.US.losers} />
+      {usEnabled && <MarketSection market="US" label="US" exchange="NYSE · NASDAQ" gainers={markets.US.gainers} losers={markets.US.losers} />}
     </div>
   );
 }
