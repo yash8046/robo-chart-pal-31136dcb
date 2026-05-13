@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
 export interface FeatureFlag {
@@ -33,18 +34,21 @@ class FlagStore {
   private listeners = new Set<Listener>();
   private loaded = false;
   private loadingPromise: Promise<void> | null = null;
+  private realtimeStarted = false;
 
   async load(force = false) {
     if (force) this.loadingPromise = null;
     if (this.loadingPromise) return this.loadingPromise;
     this.loadingPromise = (async () => {
-      const { data } = await supabase.from('feature_flags').select('*');
-      if (data) {
-        this.flags = {};
-        data.forEach((f: any) => { this.flags[f.key] = f as FeatureFlag; });
-        this.loaded = true;
-        this.emit();
+      const { data, error } = await supabase.from('feature_flags').select('*');
+      if (error) {
+        this.loadingPromise = null;
+        throw error;
       }
+      this.flags = {};
+      (data || []).forEach((f: any) => { this.flags[f.key] = f as FeatureFlag; });
+      this.loaded = true;
+      this.emit();
     })();
     return this.loadingPromise;
   }
@@ -73,6 +77,8 @@ class FlagStore {
   all(): Record<string, FeatureFlag> { return this.flags; }
 
   startRealtime() {
+    if (this.realtimeStarted) return;
+    this.realtimeStarted = true;
     supabase
       .channel('feature_flags_realtime')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'feature_flags' }, (payload) => {
@@ -97,7 +103,6 @@ export const getFeatureValue = <T = any>(key: string, fallback?: T): T => flagSt
 // Auto-init
 flagStore.load().then(() => flagStore.startRealtime()).catch(() => {});
 
-import { useEffect, useState } from 'react';
 export function useFeatureFlag(key: string): FeatureFlag | undefined {
   const [flag, setFlag] = useState<FeatureFlag | undefined>(flagStore.get(key));
   useEffect(() => flagStore.subscribe((flags) => setFlag(flags[key])), [key]);

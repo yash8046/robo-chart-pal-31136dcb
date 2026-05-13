@@ -21,7 +21,7 @@ import { useAnalyticsPageViews } from "@/hooks/useAnalyticsPageViews";
 import { useTradingStore } from "@/stores/tradingStore";
 import { useCryptoStore } from "@/stores/cryptoStore";
 import { supabase } from "@/integrations/supabase/client";
-import { useFeatureEnabled } from "@/lib/featureFlags";
+import { flagStore, useFeatureEnabled } from "@/lib/featureFlags";
 
 /**
  * Wraps dynamic import() to recover from stale chunk hashes after a redeploy.
@@ -125,6 +125,10 @@ function StatusBarGuard() {
   const loadCryptoDB = useCryptoStore((state) => state.loadFromDB);
   const { user, loading } = useAuth();
   const cryptoEnabled = useFeatureEnabled('crypto_enabled');
+
+  useEffect(() => {
+    if (!loading) flagStore.load(true).then(() => flagStore.startRealtime()).catch(() => {});
+  }, [loading, user?.id]);
 
   useEffect(() => {
     loadStockDB();
