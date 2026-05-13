@@ -49,17 +49,17 @@ export default function AlgoBotBubble() {
           whileHover={{ scale: 1.06 }}
           whileTap={{ scale: 0.92 }}
           onClick={() => setOpen(true)}
-          className="fixed z-[170] w-14 h-14 rounded-full flex items-center justify-center group"
+          className={`fixed ${onChartsPage ? 'z-[130]' : 'z-[170]'} w-14 h-14 rounded-full flex items-center justify-center group`}
           style={{
             right: 'calc(env(safe-area-inset-right, 0px) + 0.75rem)',
             bottom: onChartsPage
-              ? 'calc(env(safe-area-inset-bottom, 0px) + 156px)'
+              ? 'calc(env(safe-area-inset-bottom, 0px) + 176px)'
               : 'calc(env(safe-area-inset-bottom, 0px) + 76px)',
           }}
           aria-label="Open Algo Bot"
         >
           {/* Pulse ring */}
-          <span className="absolute inset-0 rounded-full bg-primary/30 animate-ping" style={{ animationDuration: '2.4s' }} />
+          {!onChartsPage && <span className="absolute inset-0 rounded-full bg-primary/30 animate-ping" style={{ animationDuration: '2.4s' }} />}
           {/* Main bubble */}
           <span className="relative w-14 h-14 rounded-full bg-gradient-to-br from-primary via-primary/80 to-primary/40 backdrop-blur-xl flex items-center justify-center shadow-[0_8px_32px_hsl(var(--primary)/0.45),0_0_0_1px_hsl(var(--primary)/0.4)_inset] border border-primary/30 transition-all group-hover:shadow-[0_12px_36px_hsl(var(--primary)/0.6),0_0_0_1px_hsl(var(--primary)/0.6)_inset]">
             <Bot className="w-6 h-6 text-primary-foreground drop-shadow" />
