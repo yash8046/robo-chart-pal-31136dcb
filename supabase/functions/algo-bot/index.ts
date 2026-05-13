@@ -1,15 +1,31 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { logAiUsage } from "../_shared/aiUsageLogger.ts";
+import {
+  authenticateRequest,
+  getClientFingerprint,
+  enforceLimits,
+  recordAbuse,
+  fetchWithTimeout,
+  TimeoutError,
+  newRequestId,
+  checkDailyTokenQuota,
+} from "../_shared/edgeGuard.ts";
+import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
+
+const FN = "algo-bot";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
 };
 
-const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
-const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
 const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+}
+function fpToLog(fp: any) { return { ip_hash: fp.ipHash, ua_hash: fp.uaHash, fingerprint_hash: fp.fingerprintHash, country: fp.country }; }
+function fpToAbuse(fp: any) { return { ipHash: fp.ipHash, uaHash: fp.uaHash, fingerprintHash: fp.fingerprintHash, country: fp.country }; }
 
 const SYSTEM_PROMPT = `You are Algo Bot, the AI copilot inside AlgoInsight — an Indian paper-trading and market research app.
 
