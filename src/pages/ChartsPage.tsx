@@ -280,7 +280,7 @@ export default function ChartsPage() {
                   {mode === 'stocks' ? (
                     filteredStocks.length > 0 ? (
                       filteredStocks.map((item) => {
-                        const isIndian = isIndianYahooSymbol(item.yahoo_symbol);
+                        const isIndian = isIndianStockItem(item);
                         return (
                           <button
                             key={item.symbol}
