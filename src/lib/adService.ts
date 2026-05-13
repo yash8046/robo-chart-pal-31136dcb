@@ -394,25 +394,25 @@ export async function showRewardedAd(feature = 'Feature'): Promise<AdResult> {
 }
 
 /** Show an interstitial AFTER a completed action (post-trade, post-backtest). */
-export async function showAdAfterAction(delayMs = 2500): Promise<AdResult> {
+export async function showAdAfterAction(delayMs?: number, placement: AdPlacement = 'post_trade'): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
-  await new Promise((resolve) => setTimeout(resolve, delayMs));
-  return showInterstitialAd();
+  const cfgPlacement = getAdConfig().placements[placement];
+  const wait = delayMs ?? cfgPlacement?.delayMs ?? 2500;
+  await new Promise((resolve) => setTimeout(resolve, wait));
+  return showInterstitialAd(placement);
 }
 
 /** @deprecated — Use showAdAfterAction instead. Kept for backward compat. */
 export async function showAdBeforeAction(): Promise<AdResult> {
-  // Converted to post-action: just show with a short delay instead of blocking
-  return showAdAfterAction(500);
+  return showAdAfterAction(undefined, 'pre_action');
 }
 
 export async function showRewardedInterstitialAfterExecution(delayMs = 5000): Promise<AdResult> {
-  return showAdAfterAction(delayMs);
+  return showAdAfterAction(delayMs, 'post_trade');
 }
 
 export async function showTradeAdBeforeExecution(): Promise<AdResult> {
-  // No longer blocks trade — fires after with delay
-  return showAdAfterAction(2500);
+  return showAdAfterAction(undefined, 'post_trade');
 }
 
 export async function showStartupInterstitialAd(options: StartupAdOptions = {}): Promise<AdResult> {
