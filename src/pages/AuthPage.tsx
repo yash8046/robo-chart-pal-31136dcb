@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { isNative, nativeGoogleSignIn } from '@/lib/capacitorAuth';
 import { lovable } from '@/integrations/lovable/index';
 import { suppressAdsFor } from '@/lib/adService';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -14,6 +15,7 @@ export default function AuthPage() {
   const [fullName, setFullName] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const signupEnabled = useFeatureEnabled('signup_enabled');
 
   // No redirect completion needed — Lovable Cloud managed OAuth handles it automatically.
 
@@ -67,6 +69,10 @@ export default function AuthPage() {
         if (error) throw error;
         toast.success('Welcome back!');
       } else {
+        if (!signupEnabled) {
+          toast.error('New signups are temporarily disabled.');
+          return;
+        }
         const { error } = await supabase.auth.signUp({
           email,
           password,
@@ -122,7 +128,7 @@ export default function AuthPage() {
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4">
-                {!isLogin && (
+            {!isLogin && signupEnabled && (
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <input type="text" placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)}
@@ -139,17 +145,18 @@ export default function AuthPage() {
                   <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)}
                     className="w-full pl-10 pr-4 py-2.5 bg-secondary border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" required minLength={6} />
                 </div>
-                <button type="submit" disabled={loading}
+                <button type="submit" disabled={loading || (!isLogin && !signupEnabled)}
                   className="w-full py-2.5 bg-primary text-primary-foreground font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2 text-sm">
-                  {loading ? 'Please wait...' : (<>{isLogin ? 'Sign In' : 'Create Account'}<ArrowRight className="w-4 h-4" /></>)}
+                  {loading ? 'Please wait...' : (<>{isLogin ? 'Sign In' : signupEnabled ? 'Create Account' : 'Signups Disabled'}<ArrowRight className="w-4 h-4" /></>)}
                 </button>
               </form>
             </>
 
           <div className="mt-6 text-center">
             <button onClick={() => setIsLogin(!isLogin)}
+              disabled={isLogin && !signupEnabled}
               className="text-sm text-muted-foreground hover:text-primary transition-colors">
-              {isLogin ? "Don't have an account? Sign up" : 'Already have an account? Sign in'}
+              {isLogin ? (signupEnabled ? "Don't have an account? Sign up" : 'New signups are disabled') : 'Already have an account? Sign in'}
             </button>
           </div>
         </div>
