@@ -182,8 +182,8 @@ Deno.serve(async (req) => {
 
     const isBroadcast = all_users && category && BROADCAST_CATEGORIES.has(category);
 
-    // ─── Dedup: skip if already sent this category+phase today ───
-    if (all_users && category) {
+    // ─── Dedup: skip if same category+dedupe_key (or category+phase for broadcasts) was sent recently ───
+    if (category && (all_users || data?.dedupe_key)) {
       const dup = await isDuplicateBroadcast(admin, category, phase, data?.dedupe_key, dedupe_window_minutes);
       if (dup) {
         console.log(`[send-push] DEDUP: ${category}/${data?.dedupe_key || phase || 'all'} already sent recently, skipping.`);

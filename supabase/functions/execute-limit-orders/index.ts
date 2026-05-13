@@ -320,14 +320,10 @@ Deno.serve(async (req) => {
             ? `${label} triggered at ₹${currentPriceInr.toFixed(2)} for ${order.quantity} units${result?.pnl != null ? ` | P&L: ₹${Number(result.pnl).toFixed(2)}` : ""}`
             : `Your ${order.side === "sell" ? "SHORT" : "LONG"} order for ${order.quantity} units filled at ₹${currentPriceInr.toFixed(2)}`;
 
-          await supabase.from("notifications").insert({
-            user_id: order.user_id,
-            category: "price_alerts",
-            title,
-            body,
-            data: { orderId: order.id, symbol: order.symbol, price: currentPriceInr, category: order.order_category },
-          });
-
+          // NOTE: Do NOT insert into `notifications` here — `send-push` writes
+          // the in-app center row itself. Inserting twice produced DUPLICATE
+          // notifications. `ignore_quiet_hours` ensures order fills (a direct
+          // user action) are always delivered, even at night.
           const { data: pushResult, error: pushError } = await supabase.functions.invoke("send-push", {
             body: {
               user_ids: [order.user_id],
@@ -335,11 +331,14 @@ Deno.serve(async (req) => {
               body,
               category: "price_alert",
               ignore_daily_cap: true,
+              ignore_quiet_hours: true,
+              dedupe_window_minutes: 60,
               data: {
                 type: isBracket ? "bracket_order_filled" : "limit_order_filled",
                 symbol: order.symbol,
                 category: order.order_category,
                 price: String(currentPriceInr),
+                orderId: order.id,
                 dedupe_key: `${isBracket ? "bracket" : "limit"}_fill:${order.id}`,
                 url: `/#/stocks/${encodeURIComponent(order.symbol)}`,
               },
