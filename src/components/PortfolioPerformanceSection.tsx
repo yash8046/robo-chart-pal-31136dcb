@@ -130,8 +130,10 @@ export default function PortfolioPerformanceSection({
   const percentage = investedAmount > 0 ? (profit / investedAmount) * 100 : 0;
   const isProfit = profit >= 0;
   const data = useMemo(() => buildSeries(range, currentValue, investedAmount, `${seed}:${mode}`), [currentValue, investedAmount, mode, range, seed]);
-  const highest = data.reduce((max, point) => point.currentValue > max.currentValue ? point : max, data[0]);
-  const lowest = data.reduce((min, point) => point.currentValue < min.currentValue ? point : min, data[0]);
+  // Compare returns (current vs invested at the same time) so early low-capital points aren't misleading
+  const withReturn = data.map((p) => ({ ...p, ret: p.investedAmount > 0 ? (p.currentValue - p.investedAmount) / p.investedAmount : 0 }));
+  const bestPoint = withReturn.reduce((max, point) => point.ret > max.ret ? point : max, withReturn[0]);
+  const worstPoint = withReturn.reduce((min, point) => point.ret < min.ret ? point : min, withReturn[0]);
   const visibleBreakdown = (breakdown || []).filter((item) => item.invested > 0 || item.current > 0);
 
   if (loading) {
@@ -266,14 +268,14 @@ export default function PortfolioPerformanceSection({
 
       <div className="mt-4 grid grid-cols-2 gap-2">
         <div className="rounded-2xl border p-3" style={{ background: 'hsl(var(--gain) / 0.06)', borderColor: 'hsl(var(--gain) / 0.18)' }}>
-          <p className="text-[9px] font-black uppercase tracking-wider text-gain">Highest Value</p>
-          <p className="mt-1 font-mono text-sm font-black" style={{ color: 'hsl(222 47% 11%)' }}>{formatMoney(highest.currentValue, currency)}</p>
-          <p className="text-[10px] font-semibold" style={{ color: 'hsl(220 9% 46%)' }}>{highest.label}</p>
+          <p className="text-[9px] font-black uppercase tracking-wider text-gain">Best Return</p>
+          <p className="mt-1 font-mono text-sm font-black" style={{ color: 'hsl(222 47% 11%)' }}>{(bestPoint.ret * 100).toFixed(2)}%</p>
+          <p className="text-[10px] font-semibold" style={{ color: 'hsl(220 9% 46%)' }}>{bestPoint.label} · {formatMoney(bestPoint.currentValue, currency)}</p>
         </div>
         <div className="rounded-2xl border p-3" style={{ background: 'hsl(var(--loss) / 0.06)', borderColor: 'hsl(var(--loss) / 0.18)' }}>
-          <p className="text-[9px] font-black uppercase tracking-wider text-loss">Lowest Value</p>
-          <p className="mt-1 font-mono text-sm font-black" style={{ color: 'hsl(222 47% 11%)' }}>{formatMoney(lowest.currentValue, currency)}</p>
-          <p className="text-[10px] font-semibold" style={{ color: 'hsl(220 9% 46%)' }}>{lowest.label}</p>
+          <p className="text-[9px] font-black uppercase tracking-wider text-loss">Worst Return</p>
+          <p className="mt-1 font-mono text-sm font-black" style={{ color: 'hsl(222 47% 11%)' }}>{(worstPoint.ret * 100).toFixed(2)}%</p>
+          <p className="text-[10px] font-semibold" style={{ color: 'hsl(220 9% 46%)' }}>{worstPoint.label} · {formatMoney(worstPoint.currentValue, currency)}</p>
         </div>
       </div>
 
