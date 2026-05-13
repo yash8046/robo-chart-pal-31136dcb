@@ -35,3 +35,7 @@ project_id = "wfqgedgfwyfnqporblww"
     verify_jwt = false
   [functions.execute-limit-orders]
     verify_jwt = false
+  [functions.razorpay-create-order]
+    verify_jwt = false
+  [functions.razorpay-verify-payment]
+    verify_jwt = false

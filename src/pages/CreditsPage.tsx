@@ -7,6 +7,8 @@ import { useCredits } from '@/hooks/useCredits';
 import { useSubscription, PLAN_LIMITS, PLAY_PRODUCT_IDS, type PlanType } from '@/hooks/useSubscription';
 import { showRewardedAd } from '@/lib/adService';
 import { processPurchaseFailSafe, purchaseInApp, purchaseSubscription, recoverPendingPurchases } from '@/lib/billingService';
+import { Capacitor } from '@capacitor/core';
+import { payWithRazorpay } from '@/lib/razorpayService';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -241,6 +243,20 @@ export default function CreditsPage() {
     if (!productId) return;
     setBillingLoading(productId);
     try {
+      // Web users → Razorpay; native Android → Google Play Billing
+      if (!Capacitor.isNativePlatform()) {
+        const res = await payWithRazorpay(productId);
+        if (res.cancelled) return;
+        if (!res.success) {
+          toast.error(res.error || 'Payment failed');
+          return;
+        }
+        await fetchCredits();
+        await refetch();
+        toast.success('Plan activated!');
+        setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Your subscription is ready.', creditsAdded: res.creditsAdded });
+        return;
+      }
       const result = await purchaseSubscription(productId);
       if (result) {
         const { verified } = await processPurchaseFailSafe(result, 'subs');
@@ -270,6 +286,25 @@ export default function CreditsPage() {
     const totalAmount = unitPrice;
     setBillingLoading(pack.productId);
     try {
+      // Web users → Razorpay; native Android → Google Play Billing
+      if (!Capacitor.isNativePlatform()) {
+        const res = await payWithRazorpay(pack.productId);
+        if (res.cancelled) {
+          return;
+        }
+        if (!res.success) {
+          toast.error(res.error || 'Payment failed');
+          return;
+        }
+        const added = res.creditsAdded ?? pack.credits;
+        addLocalCredits(added);
+        await fetchCredits();
+        await refetch();
+        toast.success(`${pack.price} purchase successful! +${added} credits added`);
+        setPurchaseCelebration({ title: 'Credits Added', subtitle: `${pack.price} purchase complete`, creditsAdded: added });
+        setForceUpdate((p) => !p);
+        return;
+      }
       console.log('BUY TAP DEBUG:', { productId: pack.productId, quantity: 1, totalAmount, credits: pack.credits, price: pack.price });
       console.log('SECOND PURCHASE DEBUG: token source decision', {
         productId: pack.productId,
