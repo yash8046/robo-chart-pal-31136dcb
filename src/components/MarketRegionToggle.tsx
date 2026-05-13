@@ -1,6 +1,7 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import { ChevronDown } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 
 type Exchange = 'NSE' | 'BSE';
 
@@ -14,9 +15,14 @@ export default function MarketRegionToggle() {
   const [open, setOpen] = useState(false);
   const [exchange, setExchange] = useState<Exchange>('NSE');
   const ref = useRef<HTMLDivElement>(null);
+  const usEnabled = useFeatureEnabled('us_market_enabled');
 
   const selected = MARKETS.find(m => m.value === marketRegion) || MARKETS[0];
   const exchangeLabel = marketRegion === 'IN' ? exchange : 'NYSE';
+
+  useEffect(() => {
+    if (!usEnabled && marketRegion === 'US') setMarketRegion('IN');
+  }, [marketRegion, setMarketRegion, usEnabled]);
 
   useEffect(() => {
     if (!open) return;
@@ -46,7 +52,7 @@ export default function MarketRegionToggle() {
       {open && (
         <div className="absolute right-0 top-full mt-1.5 z-50 glass-card-strong rounded-2xl shadow-2xl shadow-black/40 overflow-hidden min-w-[170px] animate-fade-slide-up">
           {/* Region options */}
-          {MARKETS.map(m => (
+          {MARKETS.filter((m) => usEnabled || m.value !== 'US').map(m => (
             <button
               key={m.value}
               onClick={() => { setMarketRegion(m.value); if (m.value === 'US') setOpen(false); }}
