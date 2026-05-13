@@ -25,7 +25,7 @@ const STEPS: Step[] = [
     selector: '[data-tour="watchlist"]',
     title: 'Tap a stock to trade',
     body: 'Open any stock to see its chart and place a LONG (buy) or SHORT (sell) paper trade.',
-    placement: 'top',
+    placement: 'auto',
   },
   {
     selector: '[data-tour="credits"]',
@@ -42,12 +42,13 @@ const STEPS: Step[] = [
 ];
 
 const PADDING = 8;
+const TIP_ESTIMATED_H = 220;
+const TIP_W = 340;
 
 export default function GuidedTour() {
   const [active, setActive] = useState(false);
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
-  const tipRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (localStorage.getItem('tour_completed_v3')) return;
@@ -55,40 +56,48 @@ export default function GuidedTour() {
     return () => clearTimeout(t);
   }, []);
 
-  // Find target & compute rect; retry briefly if not yet mounted
   useLayoutEffect(() => {
     if (!active) return;
     let cancelled = false;
     let tries = 0;
+    let raf = 0;
 
     const measure = () => {
       const el = document.querySelector<HTMLElement>(STEPS[step].selector);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
-        // wait a tick for scroll
-        requestAnimationFrame(() => {
-          if (!cancelled) setRect(el.getBoundingClientRect());
-        });
-      } else if (tries++ < 20) {
+        const r = el.getBoundingClientRect();
+        // If element is offscreen, scroll into view first
+        if (r.top < 0 || r.bottom > window.innerHeight) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => {
+            if (!cancelled) setRect(el.getBoundingClientRect());
+          }, 350);
+        } else {
+          setRect(r);
+        }
+      } else if (tries++ < 25) {
         setTimeout(measure, 150);
       } else {
-        // skip missing step
         if (step < STEPS.length - 1) setStep(step + 1);
         else finish();
       }
     };
     measure();
 
-    const onResize = () => {
-      const el = document.querySelector<HTMLElement>(STEPS[step].selector);
-      if (el) setRect(el.getBoundingClientRect());
+    const onUpdate = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>(STEPS[step].selector);
+        if (el && !cancelled) setRect(el.getBoundingClientRect());
+      });
     };
-    window.addEventListener('resize', onResize);
-    window.addEventListener('scroll', onResize, true);
+    window.addEventListener('resize', onUpdate);
+    window.addEventListener('scroll', onUpdate, true);
     return () => {
       cancelled = true;
-      window.removeEventListener('resize', onResize);
-      window.removeEventListener('scroll', onResize, true);
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', onUpdate);
+      window.removeEventListener('scroll', onUpdate, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, step]);
@@ -101,12 +110,11 @@ export default function GuidedTour() {
   const prev = () => step > 0 && setStep(step - 1);
 
   if (!active) return null;
-
   const s = STEPS[step];
   const vw = window.innerWidth;
   const vh = window.innerHeight;
 
-  // Spotlight rectangle (with padding), clamped to viewport
+  // Spotlight box (clamped)
   const r = rect
     ? {
         top: Math.max(8, rect.top - PADDING),
@@ -116,26 +124,36 @@ export default function GuidedTour() {
       }
     : null;
 
-  // Tooltip position
-  let tipStyle: React.CSSProperties = { left: 16, right: 16, bottom: 24 };
+  // Tooltip placement
+  const tipW = Math.min(TIP_W, vw - 24);
+  let tipStyle: React.CSSProperties = {
+    left: (vw - tipW) / 2,
+    bottom: 24,
+    width: tipW,
+  };
   if (r) {
-    const tipW = Math.min(360, vw - 32);
-    const tipH = 200;
-    const placement =
+    const placement: 'top' | 'bottom' =
       s.placement === 'auto' || !s.placement
         ? r.top + r.height / 2 < vh / 2
           ? 'bottom'
           : 'top'
         : s.placement;
 
+    const spaceBelow = vh - (r.top + r.height) - 16;
+    const spaceAbove = r.top - 16;
+
     let top: number;
-    if (placement === 'bottom' && r.top + r.height + 16 + tipH < vh - 16) {
+    if (placement === 'bottom' && spaceBelow >= TIP_ESTIMATED_H) {
       top = r.top + r.height + 12;
-    } else if (placement === 'top' && r.top - tipH - 16 > 16) {
-      top = r.top - tipH - 12;
+    } else if (placement === 'top' && spaceAbove >= TIP_ESTIMATED_H) {
+      top = r.top - TIP_ESTIMATED_H - 4;
+    } else if (spaceBelow >= TIP_ESTIMATED_H) {
+      top = r.top + r.height + 12;
+    } else if (spaceAbove >= TIP_ESTIMATED_H) {
+      top = r.top - TIP_ESTIMATED_H - 4;
     } else {
-      // fallback: opposite or pinned to bottom
-      top = r.top + r.height + 12 + tipH < vh - 16 ? r.top + r.height + 12 : Math.max(16, r.top - tipH - 12);
+      // Doesn't fit either side – pin to bottom of viewport
+      top = vh - TIP_ESTIMATED_H - 16;
     }
 
     let left = r.left + r.width / 2 - tipW / 2;
@@ -143,59 +161,65 @@ export default function GuidedTour() {
     tipStyle = { top, left, width: tipW };
   }
 
-  return (
-    <div className="fixed inset-0 z-[10000] animate-fade-in" style={{ pointerEvents: 'none' }}>
-      {/* SVG mask cutout overlay */}
-      <svg
-        className="absolute inset-0 w-full h-full"
-        style={{ pointerEvents: 'auto' }}
-        onClick={finish}
-      >
-        <defs>
-          <mask id="tour-mask">
-            <rect width="100%" height="100%" fill="white" />
-            {r && (
-              <rect
-                x={r.left}
-                y={r.top}
-                width={r.width}
-                height={r.height}
-                rx={14}
-                ry={14}
-                fill="black"
-              />
-            )}
-          </mask>
-        </defs>
-        <rect
-          width="100%"
-          height="100%"
-          fill="hsl(var(--background) / 0.82)"
-          mask="url(#tour-mask)"
-          style={{ backdropFilter: 'blur(2px)' }}
-        />
-        {r && (
-          <rect
-            x={r.left}
-            y={r.top}
-            width={r.width}
-            height={r.height}
-            rx={14}
-            ry={14}
-            fill="none"
-            stroke="hsl(var(--primary))"
-            strokeWidth={2}
-            className="animate-pulse"
-            style={{ filter: 'drop-shadow(0 0 12px hsl(var(--primary) / 0.6))' }}
-          />
-        )}
-      </svg>
+  // 4 dim panels around the spotlight (avoids SVG mask quirks on mobile)
+  const dimBase: React.CSSProperties = {
+    position: 'fixed',
+    background: 'hsl(var(--background) / 0.78)',
+    backdropFilter: 'blur(3px)',
+    WebkitBackdropFilter: 'blur(3px)',
+  };
 
-      {/* Tooltip card */}
+  return (
+    <div className="fixed inset-0 z-[10000] animate-fade-in">
+      {r ? (
+        <>
+          {/* Top */}
+          <div onClick={finish} style={{ ...dimBase, top: 0, left: 0, right: 0, height: r.top }} />
+          {/* Bottom */}
+          <div
+            onClick={finish}
+            style={{ ...dimBase, top: r.top + r.height, left: 0, right: 0, bottom: 0 }}
+          />
+          {/* Left */}
+          <div
+            onClick={finish}
+            style={{ ...dimBase, top: r.top, left: 0, width: r.left, height: r.height }}
+          />
+          {/* Right */}
+          <div
+            onClick={finish}
+            style={{
+              ...dimBase,
+              top: r.top,
+              left: r.left + r.width,
+              right: 0,
+              height: r.height,
+            }}
+          />
+          {/* Glow ring around spotlight */}
+          <div
+            className="pointer-events-none animate-pulse"
+            style={{
+              position: 'fixed',
+              top: r.top,
+              left: r.left,
+              width: r.width,
+              height: r.height,
+              borderRadius: 16,
+              border: '2px solid hsl(var(--primary))',
+              boxShadow:
+                '0 0 0 4px hsl(var(--primary) / 0.18), 0 0 32px 4px hsl(var(--primary) / 0.45)',
+            }}
+          />
+        </>
+      ) : (
+        <div onClick={finish} style={{ ...dimBase, inset: 0 }} />
+      )}
+
+      {/* Tooltip */}
       <div
-        ref={tipRef}
-        className="absolute rounded-2xl border border-white/10 bg-card/95 backdrop-blur-xl shadow-2xl p-4 animate-scale-in"
-        style={{ ...tipStyle, pointerEvents: 'auto' }}
+        className="fixed rounded-2xl border border-white/10 bg-card/95 backdrop-blur-xl shadow-2xl p-4 animate-scale-in"
+        style={tipStyle}
       >
         <button
           onClick={finish}
@@ -211,7 +235,6 @@ export default function GuidedTour() {
         <h3 className="text-base font-bold text-foreground pr-8">{s.title}</h3>
         <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{s.body}</p>
 
-        {/* progress dots */}
         <div className="flex gap-1.5 mt-3">
           {STEPS.map((_, i) => (
             <span
