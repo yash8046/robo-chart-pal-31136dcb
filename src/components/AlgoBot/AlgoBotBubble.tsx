@@ -112,7 +112,11 @@ export default function AlgoBotBubble() {
               <span
                 role="button"
                 aria-label="Dismiss greeting"
-                onClick={(e) => { e.stopPropagation(); setShowGreeting(false); }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowGreeting(false);
+                  localStorage.setItem('algobot:greetingDismissed', '1');
+                }}
                 className="absolute top-1 right-1 p-0.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/60"
               >
                 <X className="w-3 h-3" />
