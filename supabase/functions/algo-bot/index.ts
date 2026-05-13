@@ -116,50 +116,58 @@ function classify(text: string, picked?: string): 'chat' | 'analyze' | 'report' 
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
 
+  const startedAt = Date.now();
+  const requestId = newRequestId();
+  const fp = await getClientFingerprint(req);
+
+  if (!LOVABLE_API_KEY) return jsonResponse({ error: 'AI service not configured' }, 503);
+
+  const auth = await authenticateRequest(req, corsHeaders);
+  if (!auth.userId || auth.error) {
+    recordAbuse({ ...fpToAbuse(fp), eventType: 'auth_fail', functionName: FN });
+    return auth.error!;
+  }
+  const userId = auth.userId;
+
+  const blocked = await enforceLimits([
+    { scope: `user:${FN}`, key: userId,           max: 20, windowSeconds: 60 },
+    { scope: `user:${FN}:burst`, key: userId,     max: 5,  windowSeconds: 10 },
+    ...(fp.ipHash ? [{ scope: `ip:${FN}`, key: fp.ipHash, max: 100, windowSeconds: 3600 }] : []),
+  ]);
+  if (blocked) {
+    recordAbuse({ ...fpToAbuse(fp), userId, eventType: 'rate_limit_hit', severity: 'medium',
+      functionName: FN, metadata: { scope: blocked.blocked.scope, ...blocked.result } });
+    logAiUsage({ user_id: userId, function_name: FN, status: 'rate_limited',
+      latency_ms: Date.now() - startedAt, request_id: requestId, rate_limit_hit: true, ...fpToLog(fp) });
+    return jsonResponse({ error: 'Rate limited. Try again in a moment.', cost: 0 }, 429);
+  }
+
   try {
-    if (!LOVABLE_API_KEY) {
-      return new Response(JSON.stringify({ error: 'AI service not configured' }), {
-        status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    const body = (await req.json().catch(() => null)) as ReqBody | null;
+    if (!body?.message || typeof body.message !== 'string' || body.message.length > 4000) {
+      recordAbuse({ ...fpToAbuse(fp), userId, eventType: 'invalid_payload', functionName: FN });
+      return jsonResponse({ error: 'message required (max 4000 chars)' }, 400);
     }
 
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: userData } = await userClient.auth.getUser();
-    if (!userData?.user?.id) {
-      return new Response(JSON.stringify({ error: 'Invalid token' }), {
-        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    const body = (await req.json()) as ReqBody;
-    if (!body?.message || typeof body.message !== 'string') {
-      return new Response(JSON.stringify({ error: 'message required' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    // Server is the source of truth for pricing. Reconcile client mode with classifier.
     const mode = classify(body.message, body.mode);
     const cost = COST[mode];
 
-    // Pre-check balance (cheap GET) to avoid calling AI when user can't pay.
-    // We DO NOT deduct here — deduction happens only after AI confirms 200.
+    const pre = await precheckBalance(userId, cost);
+    if (!pre.ok) {
+      logAiUsage({ user_id: userId, function_name: FN, mode, status: 'credits_exhausted',
+        latency_ms: Date.now() - startedAt, request_id: requestId, ...fpToLog(fp) });
+      return jsonResponse({ error: 'INSUFFICIENT_CREDITS', credits: pre.total, cost }, 402);
+    }
+    const tokenEst = mode === 'report' ? 4000 : mode === 'analyze' ? 2000 : 1000;
+    const quota = await checkDailyTokenQuota(userId, tokenEst);
+    if (!quota.allowed) {
+      recordAbuse({ ...fpToAbuse(fp), userId, eventType: 'token_cap_hit', severity: 'medium',
+        functionName: FN, metadata: quota });
+      return jsonResponse({ error: 'DAILY_AI_LIMIT_REACHED' }, 429);
+    }
 
-    const contextBlock = body.portfolioSummary
-      ? `\n\nUSER PORTFOLIO CONTEXT (current snapshot):\n${body.portfolioSummary}`
-      : '';
-    const flagsBlock = body.redFlagsSummary
-      ? `\n\nDETECTED RED FLAGS (rule-based pre-pass):\n${body.redFlagsSummary}`
-      : '';
+    const contextBlock = body.portfolioSummary ? `\n\nUSER PORTFOLIO CONTEXT (current snapshot):\n${body.portfolioSummary}` : '';
+    const flagsBlock = body.redFlagsSummary ? `\n\nDETECTED RED FLAGS (rule-based pre-pass):\n${body.redFlagsSummary}` : '';
     const modeNote = mode === 'report'
       ? '\n\nThe user requested a DETAILED REPORT. Use markdown headings, sections, and tables. ~500 words. End with an "AI Insight — educational only" disclaimer line.'
       : mode === 'analyze'
@@ -173,64 +181,64 @@ serve(async (req) => {
     ];
 
     const model = mode === 'report' ? 'google/gemini-2.5-pro' : 'google/gemini-3-flash-preview';
-    const startedAt = Date.now();
-    const userId = userData.user.id;
 
-    const aiRes = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, messages, stream: true }),
-    });
+    let aiRes: Response;
+    try {
+      aiRes = await fetchWithTimeout('https://ai.gateway.lovable.dev/v1/chat/completions', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, messages, stream: true }),
+        timeoutMs: mode === 'report' ? 60000 : 30000,
+      });
+    } catch (e) {
+      const isTimeout = e instanceof TimeoutError;
+      logAiUsage({ user_id: userId, function_name: FN, model, mode, status: 'error',
+        latency_ms: Date.now() - startedAt, error: isTimeout ? 'timeout' : String(e),
+        request_id: requestId, ...fpToLog(fp) });
+      recordAbuse({ ...fpToAbuse(fp), userId, eventType: 'upstream_error',
+        functionName: FN, severity: 'low', metadata: { reason: isTimeout ? 'timeout' : 'fetch_failed' } });
+      return jsonResponse({ error: isTimeout ? 'AI request timed out' : 'AI service unavailable', cost: 0 }, 504);
+    }
 
     if (!aiRes.ok) {
       const status = aiRes.status === 429 ? 'rate_limited' : aiRes.status === 402 ? 'credits_exhausted' : 'error';
-      logAiUsage({ user_id: userId, function_name: 'algo-bot', model, mode, status,
-        latency_ms: Date.now() - startedAt, error: `gateway ${aiRes.status}` });
-      if (aiRes.status === 429) {
-        return new Response(JSON.stringify({ error: 'Rate limited. Try again in a moment.', cost: 0 }), {
-          status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
-      if (aiRes.status === 402) {
-        return new Response(JSON.stringify({ error: 'AI service quota exhausted. Please contact support.', cost: 0 }), {
-          status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
-      const txt = await aiRes.text();
-      console.error('algo-bot AI gateway error', aiRes.status, txt);
-      return new Response(JSON.stringify({ error: 'AI service error', cost: 0 }), {
-        status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    // AI gateway responded with 200 — safe to deduct credits NOW (before streaming back).
-    const deductRes = await fetch(`${SUPABASE_URL}/functions/v1/manage-credits`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: authHeader },
-      body: JSON.stringify({ action: 'deduct', amount: cost, description: `algo-bot:${mode}` }),
-    });
-    const deductJson = await deductRes.json().catch(() => ({}));
-    if (!deductRes.ok || deductJson?.error) {
+      logAiUsage({ user_id: userId, function_name: FN, model, mode, status,
+        latency_ms: Date.now() - startedAt, error: `gateway ${aiRes.status}`,
+        upstream_status: aiRes.status, request_id: requestId, ...fpToLog(fp) });
       try { aiRes.body?.cancel(); } catch {}
-      logAiUsage({ user_id: userId, function_name: 'algo-bot', model, mode, status: 'error',
-        latency_ms: Date.now() - startedAt, error: deductJson?.error || 'credit deduct failed' });
-      const status = deductRes.status === 403 || /insufficient/i.test(deductJson?.error || '') ? 402 : 400;
-      return new Response(JSON.stringify({ error: deductJson?.error || 'Could not deduct credits', cost: 0 }), {
-        status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      if (aiRes.status === 429) return jsonResponse({ error: 'AI provider rate limited.', cost: 0 }, 429);
+      if (aiRes.status === 402) return jsonResponse({ error: 'AI service quota exhausted.', cost: 0 }, 402);
+      return jsonResponse({ error: 'AI service error', cost: 0 }, 502);
     }
-    const remainingCredits = deductJson?.credits;
 
-    logAiUsage({ user_id: userId, function_name: 'algo-bot', model, mode, status: 'success',
-      credits_cost: cost, latency_ms: Date.now() - startedAt });
+    // AI gateway 200 — consume credits NOW (idempotent, before streaming back).
+    const consumeRes = await consumeAfterSuccess(
+      userId, cost, `ai:${FN}:${mode}`,
+      aiIdempotencyKey(`${FN}:${mode}`, userId, requestId),
+      { mode, model, request_id: requestId },
+    );
+    if (!consumeRes.ok) {
+      try { aiRes.body?.cancel(); } catch {}
+      logAiUsage({ user_id: userId, function_name: FN, model, mode, status: 'error',
+        latency_ms: Date.now() - startedAt, error: consumeRes.error || 'credit_consume_failed',
+        upstream_status: aiRes.status, request_id: requestId, ...fpToLog(fp) });
+      const status = /insufficient/i.test(consumeRes.error || '') ? 402 : 400;
+      return jsonResponse({ error: consumeRes.error || 'Could not deduct credits', cost: 0 }, status);
+    }
+
+    logAiUsage({ user_id: userId, function_name: FN, model, mode, status: 'success',
+      credits_cost: cost, latency_ms: Date.now() - startedAt,
+      replayed: consumeRes.replayed ?? false, upstream_status: aiRes.status,
+      request_id: requestId, ...fpToLog(fp) });
 
     return new Response(aiRes.body, {
       headers: {
         ...corsHeaders,
         'Content-Type': 'text/event-stream',
         'X-Credits-Cost': String(cost),
-        'X-Credits-Remaining': String(remainingCredits ?? ''),
+        'X-Credits-Remaining': String(consumeRes.total ?? ''),
         'X-Algo-Bot-Mode': mode,
+        'X-Request-Id': requestId,
       },
     });
   } catch (e) {
