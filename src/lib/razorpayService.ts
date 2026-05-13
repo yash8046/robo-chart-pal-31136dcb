@@ -104,3 +104,62 @@ export async function payWithRazorpay(productId: string): Promise<RazorpayChecko
     rzp.open();
   });
 }
+
+// ── Recurring subscriptions (UPI AutoPay / e-mandate) ────────────────────
+const SUBSCRIPTION_PRODUCTS = new Set(['algo_99', 'algo_299', 'algo_499']);
+export function isSubscriptionProduct(productId: string) {
+  return SUBSCRIPTION_PRODUCTS.has(productId);
+}
+
+export async function subscribeWithRazorpay(productId: string): Promise<RazorpayCheckoutResult> {
+  await loadRazorpayScript();
+
+  const { data, error } = await supabase.functions.invoke('razorpay-create-subscription', {
+    body: { productId, totalCount: 12 },
+  });
+  if (error || !data || data.error) {
+    throw new Error(data?.error || error?.message || 'Could not create subscription');
+  }
+
+  const { data: { user } } = await supabase.auth.getUser();
+  const prefill = {
+    email: user?.email || '',
+    name: (user?.user_metadata as any)?.full_name || '',
+  };
+
+  return new Promise<RazorpayCheckoutResult>((resolve) => {
+    const rzp = new window.Razorpay({
+      key: data.keyId,
+      subscription_id: data.subscriptionId,
+      name: 'Algo Insight',
+      description: data.planLabel || 'Subscription',
+      prefill,
+      theme: { color: '#3B82F6' },
+      modal: {
+        ondismiss: () => resolve({ success: false, cancelled: true }),
+      },
+      handler: async () => {
+        // Subscription is activated by Razorpay; the webhook (subscription.charged)
+        // grants credits and extends billing_cycle_end. Return success optimistically.
+        resolve({ success: true, productId, productType: 'subs' });
+      },
+    });
+
+    rzp.on('payment.failed', (resp: any) => {
+      resolve({ success: false, error: resp?.error?.description || 'Subscription authorization failed' });
+    });
+
+    rzp.open();
+  });
+}
+
+export async function cancelRazorpaySubscription(cancelAtCycleEnd = true): Promise<{ success: boolean; error?: string }> {
+  const { data, error } = await supabase.functions.invoke('razorpay-cancel-subscription', {
+    body: { cancelAtCycleEnd },
+  });
+  if (error || !data || data.error) {
+    return { success: false, error: data?.error || error?.message || 'Cancel failed' };
+  }
+  return { success: true };
+}
+

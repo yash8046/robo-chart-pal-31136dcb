@@ -8,7 +8,7 @@ import { useSubscription, PLAN_LIMITS, PLAY_PRODUCT_IDS, type PlanType } from '@
 import { showRewardedAd } from '@/lib/adService';
 import { processPurchaseFailSafe, purchaseInApp, purchaseSubscription, recoverPendingPurchases } from '@/lib/billingService';
 import { Capacitor } from '@capacitor/core';
-import { payWithRazorpay } from '@/lib/razorpayService';
+import { payWithRazorpay, subscribeWithRazorpay, isSubscriptionProduct } from '@/lib/razorpayService';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -243,18 +243,22 @@ export default function CreditsPage() {
     if (!productId) return;
     setBillingLoading(productId);
     try {
-      // Web users → Razorpay; native Android → Google Play Billing
+      // Web users → Razorpay (recurring subscription); native Android → Google Play Billing
       if (!Capacitor.isNativePlatform()) {
-        const res = await payWithRazorpay(productId);
+        const res = isSubscriptionProduct(productId)
+          ? await subscribeWithRazorpay(productId)
+          : await payWithRazorpay(productId);
         if (res.cancelled) return;
         if (!res.success) {
           toast.error(res.error || 'Payment failed');
           return;
         }
+        // Credits arrive via webhook (subscription.charged). Poll briefly so UI reflects it.
         await fetchCredits();
         await refetch();
-        toast.success('Plan activated!');
-        setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Your subscription is ready.', creditsAdded: res.creditsAdded });
+        setTimeout(async () => { await fetchCredits(); await refetch(); }, 4000);
+        toast.success('Subscription activated! Credits will appear shortly.');
+        setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Auto-renewing monthly. Manage anytime in Profile.', creditsAdded: res.creditsAdded });
         return;
       }
       const result = await purchaseSubscription(productId);
