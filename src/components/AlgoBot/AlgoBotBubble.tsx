@@ -107,7 +107,7 @@ export default function AlgoBotBubble() {
           >
             <button
               onClick={() => { setShowGreeting(false); setOpen(true); }}
-              className="relative block text-left rounded-2xl rounded-br-sm bg-background/95 backdrop-blur-xl border border-primary/30 shadow-[0_8px_28px_hsl(var(--primary)/0.35)] px-3 py-2 pr-7"
+              className="relative block text-left rounded-2xl rounded-br-sm bg-background/95 backdrop-blur-xl border border-primary/30 shadow-[0_8px_28px_hsl(var(--primary)/0.35)] px-3 py-2 pr-7 text-foreground"
             >
               <div className="text-[11px] font-semibold text-primary mb-0.5">Algo Bot</div>
               <div className="text-xs text-foreground leading-snug">How may I help you today?</div>
