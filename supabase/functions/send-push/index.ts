@@ -269,24 +269,15 @@ Deno.serve(async (req) => {
     if (!skip_center) {
       const notifPayload = Object.keys(notifData).length ? notifData : null;
       if (isBroadcast) {
-        // New model: single row in broadcast_notifications
+        // Single row in broadcast_notifications — clients read this table
+        // directly via useNotifications and merge with per-user rows.
+        // (Removed legacy per-user shadow-write that was duplicating every
+        // broadcast in the bell and inflating the unread count to 99+.)
         await admin.from('broadcast_notifications').insert({
           category: category || 'announcement',
           title, body,
           data: notifPayload,
         });
-        // Backward compat: also write per-user rows to notifications table
-        // so old app versions that only read from notifications still work.
-        // TODO: Remove this block once all users have updated to the new app version.
-        const legacyRows = targetUserIds.map((uid) => ({
-          user_id: uid,
-          category: category || 'announcement',
-          title, body,
-          data: notifPayload,
-        }));
-        for (let i = 0; i < legacyRows.length; i += 500) {
-          await admin.from('notifications').insert(legacyRows.slice(i, i + 500));
-        }
       } else {
         // Per-user rows in notifications
         const rows = targetUserIds.map((uid) => ({
