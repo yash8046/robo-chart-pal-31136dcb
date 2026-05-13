@@ -23,6 +23,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { incrementUserCounter } from '@/lib/userLocalStorage';
 import { addRecentlyViewedStock, updateRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 
 interface StockFundamentals {
   name: string;
@@ -447,6 +448,7 @@ export default function StockDetailPage() {
   const currentPosition = positions.find(p => p.symbol === symbol || p.symbol === data?.symbol || p.symbol === data?.yahooSymbol);
   const activeSipCount = sipPlans?.filter(p => p.symbol === symbol && p.status === 'active').length ?? 0;
   const fundamentalsRef = useRef<HTMLDivElement>(null);
+  const usMarketEnabled = useFeatureEnabled('us_market_enabled');
 
   const toggleWatchlist = useCallback(async () => {
     if (!symbol || watchlistBusy) return;
@@ -552,6 +554,12 @@ export default function StockDetailPage() {
       const displaySymbol = stockRow?.symbol || normalizedSymbol;
       const name = displayStockSymbol(yahooSym, stockRow?.name || displaySymbol);
       const resolvedRegion: 'IN' | 'US' = isIndianSymbol(yahooSym) ? 'IN' : 'US';
+      if (resolvedRegion === 'US' && !usMarketEnabled) {
+        setFetchError('US Market Access is currently disabled.');
+        setData(null);
+        setLoading(false);
+        return;
+      }
 
       // Now fetch chart data with the *correct* yahoo symbol + region.
       // Always fetch an intraday snapshot in parallel so we can show today's high/low,
@@ -702,7 +710,7 @@ export default function StockDetailPage() {
       setFetchError(e instanceof Error ? e.message : 'Stock data unavailable');
       setLoading(false);
     }
-  }, [symbol]);
+  }, [symbol, marketRegion, usMarketEnabled]);
 
   useEffect(() => { fetchData(chartTf); }, [symbol]);
 
