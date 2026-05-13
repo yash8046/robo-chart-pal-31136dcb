@@ -127,8 +127,10 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const [aiSuggesting, setAiSuggesting] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<AiSlTpSuggestion | null>(null);
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm: handleCreditConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI SL/TP Suggest', 1);
-  const aiEnabled = useFeatureEnabled('ai_global_kill') === false;
-  const tradingEnabled = useFeatureEnabled('paper_trading_kill') === false;
+  const aiKillSwitchOn = useFeatureEnabled('ai_global_kill');
+  const tradingKillSwitchOn = useFeatureEnabled('paper_trading_kill');
+  const aiEnabled = !aiKillSwitchOn;
+  const tradingEnabled = !tradingKillSwitchOn;
 
   const position = positions.find(p => p.symbol === symbol);
   const heldQty = position?.quantity || 0;
