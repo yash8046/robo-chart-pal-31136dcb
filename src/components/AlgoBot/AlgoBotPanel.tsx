@@ -130,8 +130,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
               AI Insight — educational only. Not financial advice. Use LONG/SHORT terminology in paper trading.
             </div>
 
-            {/* Quick actions */}
-            <QuickActions onPick={handleQuickAction} disabled={streaming} />
+
 
             {/* Messages */}
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
