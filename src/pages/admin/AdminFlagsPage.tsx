@@ -158,15 +158,15 @@ function FlagEditor({ flag, onClose }: { flag: FeatureFlag | null; onClose: () =
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden border-white/10 bg-[#0B0F1A] p-0 sm:max-w-lg">
-        <DialogHeader className="shrink-0 border-b border-white/5 px-5 py-4">
+      <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden border-white/10 bg-[#0B0F1A] p-0 sm:max-w-xl">
+        <DialogHeader className="shrink-0 space-y-0 border-b border-white/5 px-5 py-4 pr-12 text-left">
           <DialogTitle className="flex min-w-0 items-center gap-2 text-base">
             <span className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-md',
               form.is_kill_switch ? 'bg-destructive/15 text-destructive' : 'bg-primary/15 text-primary')}>
               {form.is_kill_switch ? <AlertOctagon className="h-3.5 w-3.5" /> : <Flag className="h-3.5 w-3.5" />}
             </span>
-            <span className="truncate">{isNew ? 'New Feature Flag' : flag!.name}</span>
-            {!isNew && <code className="ml-1 hidden rounded bg-white/5 px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground sm:inline">{flag!.key}</code>}
+            <span className="min-w-0 truncate">{isNew ? 'New Feature Flag' : flag!.name}</span>
+            {!isNew && <code className="ml-1 hidden shrink-0 rounded bg-white/5 px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground sm:inline">{flag!.key}</code>}
           </DialogTitle>
         </DialogHeader>
 
