@@ -8,7 +8,7 @@ import { useSubscription, PLAN_LIMITS, PLAY_PRODUCT_IDS, type PlanType } from '@
 import { showRewardedAd } from '@/lib/adService';
 import { processPurchaseFailSafe, purchaseInApp, purchaseSubscription, recoverPendingPurchases } from '@/lib/billingService';
 import { Capacitor } from '@capacitor/core';
-import { payWithRazorpay } from '@/lib/razorpayService';
+import { payWithRazorpay, subscribeWithRazorpay, isSubscriptionProduct } from '@/lib/razorpayService';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
