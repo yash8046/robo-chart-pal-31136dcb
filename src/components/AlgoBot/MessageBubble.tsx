@@ -1,6 +1,7 @@
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Bot, User } from 'lucide-react';
+import { User } from 'lucide-react';
+import AlgoBotFace from './AlgoBotFace';
 import { motion } from 'framer-motion';
 import type { BotMessage } from '@/hooks/useAlgoBot';
 import PortfolioHealthCard from './cards/PortfolioHealthCard';
