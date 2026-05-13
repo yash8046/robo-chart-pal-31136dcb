@@ -93,12 +93,12 @@ export async function consumeAfterSuccess(
     }
     // Best-effort legacy sync
     admin.rpc("sync_legacy_credit_balance", { _user_id: userId }).then(() => {});
-    return {
-      ok: true,
-      total: (data as any)?.balance?.total ?? 0,
-      replayed: !!(data as any)?.replayed,
-      raw: data,
-    };
+    const d = data as any;
+    const total =
+      d?.balance?.total ??
+      d?.balance_after?.total ??
+      0;
+    return { ok: true, total, replayed: !!d?.replayed, raw: d };
   } catch (e) {
     console.error("[consumeAfterSuccess] threw:", e);
     return { ok: false, total: 0, error: e instanceof Error ? e.message : "unknown" };
