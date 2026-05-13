@@ -127,7 +127,7 @@ function StatusBarGuard() {
   const cryptoEnabled = useFeatureEnabled('crypto_enabled');
 
   useEffect(() => {
-    if (!loading) flagStore.load(true).catch(() => {});
+    if (!loading) flagStore.load(true).then(() => flagStore.startRealtime()).catch(() => {});
   }, [loading, user?.id]);
 
   useEffect(() => {
