@@ -14,6 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
+      abuse_events: {
+        Row: {
+          country: string | null
+          created_at: string
+          event_type: string
+          fingerprint_hash: string | null
+          function_name: string | null
+          id: string
+          ip_hash: string | null
+          metadata: Json
+          severity: string
+          ua_hash: string | null
+          user_id: string | null
+        }
+        Insert: {
+          country?: string | null
+          created_at?: string
+          event_type: string
+          fingerprint_hash?: string | null
+          function_name?: string | null
+          id?: string
+          ip_hash?: string | null
+          metadata?: Json
+          severity?: string
+          ua_hash?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          country?: string | null
+          created_at?: string
+          event_type?: string
+          fingerprint_hash?: string | null
+          function_name?: string | null
+          id?: string
+          ip_hash?: string | null
+          metadata?: Json
+          severity?: string
+          ua_hash?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       abuse_reports: {
         Row: {
           category: string
@@ -89,6 +131,30 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_daily_quotas: {
+        Row: {
+          day: string
+          requests: number
+          tokens_used: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          day: string
+          requests?: number
+          tokens_used?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          day?: string
+          requests?: number
+          tokens_used?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       ai_insights_cache: {
         Row: {
           cache_key: string
@@ -119,53 +185,101 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_rate_limits: {
+        Row: {
+          id: number
+          key: string
+          request_at: string
+          scope: string
+        }
+        Insert: {
+          id?: number
+          key: string
+          request_at?: string
+          scope: string
+        }
+        Update: {
+          id?: number
+          key?: string
+          request_at?: string
+          scope?: string
+        }
+        Relationships: []
+      }
       ai_usage: {
         Row: {
           completion_tokens: number | null
+          cost_estimate_usd: number | null
+          country: string | null
           created_at: string
           credits_cost: number | null
           error: string | null
+          fingerprint_hash: string | null
           function_name: string
           id: string
+          ip_hash: string | null
           latency_ms: number | null
           metadata: Json
           mode: string | null
           model: string | null
           prompt_tokens: number | null
+          rate_limit_hit: boolean
+          replayed: boolean
+          request_id: string | null
           status: string
           total_tokens: number | null
+          ua_hash: string | null
+          upstream_status: number | null
           user_id: string | null
         }
         Insert: {
           completion_tokens?: number | null
+          cost_estimate_usd?: number | null
+          country?: string | null
           created_at?: string
           credits_cost?: number | null
           error?: string | null
+          fingerprint_hash?: string | null
           function_name: string
           id?: string
+          ip_hash?: string | null
           latency_ms?: number | null
           metadata?: Json
           mode?: string | null
           model?: string | null
           prompt_tokens?: number | null
+          rate_limit_hit?: boolean
+          replayed?: boolean
+          request_id?: string | null
           status?: string
           total_tokens?: number | null
+          ua_hash?: string | null
+          upstream_status?: number | null
           user_id?: string | null
         }
         Update: {
           completion_tokens?: number | null
+          cost_estimate_usd?: number | null
+          country?: string | null
           created_at?: string
           credits_cost?: number | null
           error?: string | null
+          fingerprint_hash?: string | null
           function_name?: string
           id?: string
+          ip_hash?: string | null
           latency_ms?: number | null
           metadata?: Json
           mode?: string | null
           model?: string | null
           prompt_tokens?: number | null
+          rate_limit_hit?: boolean
+          replayed?: boolean
+          request_id?: string | null
           status?: string
           total_tokens?: number | null
+          ua_hash?: string | null
+          upstream_status?: number | null
           user_id?: string | null
         }
         Relationships: []
@@ -1969,11 +2083,30 @@ export type Database = {
         Args: { _order_id: string; _user_id: string }
         Returns: Json
       }
+      check_ai_daily_token_quota: {
+        Args: {
+          _max_requests?: number
+          _max_tokens?: number
+          _tokens: number
+          _user_id: string
+        }
+        Returns: Json
+      }
       check_and_increment_xp_cap: {
         Args: { _action_type: string; _cap: number; _user_id: string }
         Returns: boolean
       }
       check_in_streak: { Args: { _user_id: string }; Returns: Json }
+      check_rate_limit: {
+        Args: {
+          _key: string
+          _max: number
+          _scope: string
+          _window_seconds: number
+        }
+        Returns: Json
+      }
+      cleanup_ai_rate_limits: { Args: never; Returns: number }
       cleanup_expired_idempotency_keys: { Args: never; Returns: number }
       cleanup_old_notifications: { Args: never; Returns: undefined }
       consume_credits: {
@@ -2269,6 +2402,20 @@ export type Database = {
         }[]
       }
       reconcile_credit_balances: { Args: { _limit?: number }; Returns: Json }
+      record_abuse_event: {
+        Args: {
+          _country: string
+          _event_type: string
+          _fingerprint_hash: string
+          _function_name: string
+          _ip_hash: string
+          _metadata?: Json
+          _severity: string
+          _ua_hash: string
+          _user_id: string
+        }
+        Returns: string
+      }
       record_ledger_entry: {
         Args: {
           _bucket: string

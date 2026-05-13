@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { showRewardedAd, showAdAfterAction } from '@/lib/adService';
 import { useCredits } from '@/hooks/useCredits';
+import { refreshCredits } from '@/hooks/useCredits';
 import { toast } from 'sonner';
 
 /**
@@ -12,7 +13,7 @@ import { toast } from 'sonner';
  */
 export function useRewardedAd(featureName: string = 'AI Insight', creditCost: number = 2) {
   const pendingRef = useRef(false);
-  const { credits, deductCredits, hasEnoughCredits, addCredits } = useCredits();
+  const { credits, hasEnoughCredits, addCredits } = useCredits();
   const [showLowCreditsPopup, setShowLowCreditsPopup] = useState(false);
   const [showConfirmPopup, setShowConfirmPopup] = useState(false);
   const pendingCallbackRef = useRef<(() => void | boolean | Promise<void | boolean>) | null>(null);
@@ -38,17 +39,19 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
 
     pendingRef.current = true;
     try {
+      // Server is now the source of truth for AI credit consumption (Migration 3).
+      // We only run the callback (which invokes the AI edge function) and then
+      // refresh credits from server. Do NOT pre-deduct here — that would double-charge.
       const completed = await Promise.resolve(cb());
       if (completed !== false) {
-        const success = await deductCredits(creditCost, featureName);
-        if (!success) toast.error('Credit deduction failed. Please try again.');
+        // Best-effort sync with server-side balance
+        refreshCredits().catch(() => {});
       }
-      // Show ad AFTER the action completes — never blocks the feature
       showAdAfterAction(2000).catch(() => {});
     } finally {
       pendingRef.current = false;
     }
-  }, [featureName, creditCost, deductCredits]);
+  }, [featureName, creditCost]);
 
   const dismissConfirm = useCallback(() => {
     setShowConfirmPopup(false);
