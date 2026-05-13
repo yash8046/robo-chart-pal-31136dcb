@@ -122,84 +122,29 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
       <circle cx="53" cy="22" r="1" fill="currentColor" opacity="0.55" />
       <circle cx="53" cy="44" r="1" fill="currentColor" opacity="0.55" />
 
-      {/* Eye SCREENS */}
-      <rect x="16" y="25" width="13" height="11" rx="2.5" fill="url(#bot-screen)" stroke="currentColor" strokeWidth="1.2" />
-      <rect x="35" y="25" width="13" height="11" rx="2.5" fill="url(#bot-screen)" stroke="currentColor" strokeWidth="1.2" />
-
-      {/* Boot scanline sweep */}
-      {booting && (
-        <>
-          <motion.rect
-            x="16" y="25" width="13" height="1.5" fill="currentColor" opacity="0.85"
-            initial={{ y: 25 }} animate={{ y: [25, 36, 25] }}
-            transition={{ duration: 0.8, repeat: 1, ease: 'linear' }}
-          />
-          <motion.rect
-            x="35" y="25" width="13" height="1.5" fill="currentColor" opacity="0.85"
-            initial={{ y: 25 }} animate={{ y: [25, 36, 25] }}
-            transition={{ duration: 0.8, repeat: 1, ease: 'linear' }}
-          />
-        </>
-      )}
-
-      {/* PUPILS — tiny LED dots with glow halo */}
+      {/* Eyes — blink via scaleY (original v1 design) */}
       <motion.g
-        animate={
-          awake
-            ? {
-                x: [0, -2.5, -1.8, 0, 1.8, 2.5, 1.8, 0, -1.8, 0],
-                y: [0, 0, -1.5, -2, -1.5, 0, 1.5, 2, 1.5, 0],
-              }
-            : { x: 0, y: 0 }
-        }
+        animate={awake ? { scaleY: [1, 1, 0.08, 1, 1, 1, 0.08, 1] } : { scaleY: birthing ? 0.08 : [0.08, 1, 0.5, 1] }}
         transition={
           awake
-            ? { duration: 7, repeat: Infinity, ease: 'easeInOut', times: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1] }
-            : { duration: 0.4 }
+            ? { duration: 4.2, repeat: Infinity, times: [0, 0.34, 0.38, 0.42, 0.6, 0.78, 0.82, 1], ease: 'easeInOut' }
+            : { duration: 1.2 }
         }
+        style={{ transformOrigin: '32px 30px', transformBox: 'fill-box' as any }}
       >
-        {/* glow halos */}
-        <motion.circle
-          cx="22.5" cy="30.5" r="2.4" fill="url(#bot-pupil-glow)"
-          animate={awake ? { opacity: [0.45, 0.85, 0.45] } : booting ? { opacity: [0, 0.8, 0.2, 0.85] } : { opacity: 0 }}
-          transition={awake ? { duration: 2, repeat: Infinity, ease: 'easeInOut' } : { duration: 1.2 }}
-        />
-        <motion.circle
-          cx="41.5" cy="30.5" r="2.4" fill="url(#bot-pupil-glow)"
-          animate={awake ? { opacity: [0.45, 0.85, 0.45] } : booting ? { opacity: [0, 0.8, 0.2, 0.85] } : { opacity: 0 }}
-          transition={awake ? { duration: 2, repeat: Infinity, ease: 'easeInOut' } : { duration: 1.2 }}
-        />
-        {/* tiny square LED pupils (1.6x1.6) */}
-        <motion.rect
-          x="21.7" y="29.7" width="1.6" height="1.6" rx="0.3" fill="currentColor"
-          animate={
-            awake
-              ? { opacity: [1, 1, 0.05, 1, 1, 1, 0.05, 1] }
-              : booting
-                ? { opacity: [0, 1, 0.1, 1, 0.4, 1] }
-                : { opacity: 0 }
-          }
-          transition={
-            awake
-              ? { duration: 4.2, repeat: Infinity, times: [0, 0.34, 0.38, 0.42, 0.6, 0.78, 0.82, 1] }
-              : { duration: 1.2 }
-          }
-        />
-        <motion.rect
-          x="40.7" y="29.7" width="1.6" height="1.6" rx="0.3" fill="currentColor"
-          animate={
-            awake
-              ? { opacity: [1, 1, 0.05, 1, 1, 1, 0.05, 1] }
-              : booting
-                ? { opacity: [0, 1, 0.1, 1, 0.4, 1] }
-                : { opacity: 0 }
-          }
-          transition={
-            awake
-              ? { duration: 4.2, repeat: Infinity, times: [0, 0.34, 0.38, 0.42, 0.6, 0.78, 0.82, 1] }
-              : { duration: 1.2 }
-          }
-        />
+        <ellipse cx="22" cy="30" rx="5.2" ry="6" fill="currentColor" />
+        <ellipse cx="42" cy="30" rx="5.2" ry="6" fill="currentColor" />
+      </motion.g>
+
+      {/* Pupils — dart left/right/center for "looking around" */}
+      <motion.g
+        animate={awake ? { x: [0, -2.2, 0, 2.2, 0, 0] } : { x: 0 }}
+        transition={awake ? { duration: 5.5, repeat: Infinity, times: [0, 0.18, 0.36, 0.54, 0.72, 1], ease: 'easeInOut' } : { duration: 0.4 }}
+      >
+        <circle cx="22" cy="30.5" r="1.9" fill="hsl(var(--background))" />
+        <circle cx="42" cy="30.5" r="1.9" fill="hsl(var(--background))" />
+        <circle cx="23" cy="29.4" r="0.7" fill="currentColor" opacity="0.9" />
+        <circle cx="43" cy="29.4" r="0.7" fill="currentColor" opacity="0.9" />
       </motion.g>
 
       {/* Mouth */}
