@@ -196,8 +196,8 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   HMC: 'global.honda', SONY: 'sony.com', NTES: 'ir.netease.com', TSM: 'tsmc.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v17';
-const STORAGE_ASSET_VERSION = '20260507-batch9';
+const STORAGE_KEY = 'stock-logo-resolved-v18';
+const STORAGE_ASSET_VERSION = '20260513-sbi-bajaj-sunpharma';
 const BUCKET = 'stock-logos';
 
 // In-memory + persisted resolution map: symbol → final working URL (or "fallback")
