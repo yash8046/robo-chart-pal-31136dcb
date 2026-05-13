@@ -169,6 +169,17 @@ Deno.serve(async (req) => {
     }
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    const { data: pushFlag } = await admin
+      .from('feature_flags')
+      .select('enabled')
+      .eq('key', 'push_notifications_enabled')
+      .maybeSingle();
+    if (pushFlag?.enabled === false) {
+      return new Response(JSON.stringify({ sent: 0, skipped: 'feature_disabled' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const isBroadcast = all_users && category && BROADCAST_CATEGORIES.has(category);
 
     // ─── Dedup: skip if already sent this category+phase today ───
