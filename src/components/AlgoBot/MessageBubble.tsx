@@ -18,8 +18,8 @@ export default function MessageBubble({ msg }: { msg: BotMessage }) {
       className={`flex gap-2 ${isUser ? 'justify-end' : 'justify-start'}`}
     >
       {!isUser && (
-        <div className="shrink-0 w-7 h-7 rounded-full bg-gradient-to-br from-primary to-primary/40 flex items-center justify-center shadow-[0_0_12px_hsl(var(--primary)/0.4)]">
-          <Bot className="w-3.5 h-3.5 text-primary-foreground" />
+        <div className="shrink-0 w-7 h-7 rounded-full bg-gradient-to-br from-primary to-primary/40 flex items-center justify-center shadow-[0_0_12px_hsl(var(--primary)/0.4)] text-primary-foreground">
+          <AlgoBotFace size={18} />
         </div>
       )}
       <div className={`max-w-[82%] space-y-2 ${isUser ? 'items-end' : 'items-start'}`}>
