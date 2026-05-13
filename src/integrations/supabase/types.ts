@@ -229,6 +229,81 @@ export type Database = {
         }
         Relationships: []
       }
+      credit_ledger: {
+        Row: {
+          balance_after: number
+          bucket: string
+          created_at: string
+          delta: number
+          id: string
+          idempotency_key: string
+          kind: string
+          metadata: Json
+          reference_id: string | null
+          request_hash: string | null
+          source: string
+          user_id: string
+        }
+        Insert: {
+          balance_after: number
+          bucket: string
+          created_at?: string
+          delta: number
+          id?: string
+          idempotency_key: string
+          kind: string
+          metadata?: Json
+          reference_id?: string | null
+          request_hash?: string | null
+          source: string
+          user_id: string
+        }
+        Update: {
+          balance_after?: number
+          bucket?: string
+          created_at?: string
+          delta?: number
+          id?: string
+          idempotency_key?: string
+          kind?: string
+          metadata?: Json
+          reference_id?: string | null
+          request_hash?: string | null
+          source?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      credit_reconciliation_failures: {
+        Row: {
+          balance_total: number
+          detected_at: string
+          diff: number
+          id: string
+          ledger_total: number
+          metadata: Json
+          user_id: string
+        }
+        Insert: {
+          balance_total: number
+          detected_at?: string
+          diff: number
+          id?: string
+          ledger_total: number
+          metadata?: Json
+          user_id: string
+        }
+        Update: {
+          balance_total?: number
+          detected_at?: string
+          diff?: number
+          id?: string
+          ledger_total?: number
+          metadata?: Json
+          user_id?: string
+        }
+        Relationships: []
+      }
       daily_missions: {
         Row: {
           completed: boolean
@@ -520,6 +595,45 @@ export type Database = {
           updated_at?: string
           user_id?: string
           verified_at?: string | null
+        }
+        Relationships: []
+      }
+      idempotency_keys: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          expires_at: string
+          http_status: number | null
+          key: string
+          request_hash: string | null
+          response: Json | null
+          scope: string
+          status: string
+          user_id: string | null
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          http_status?: number | null
+          key: string
+          request_hash?: string | null
+          response?: Json | null
+          scope: string
+          status?: string
+          user_id?: string | null
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          http_status?: number | null
+          key?: string
+          request_hash?: string | null
+          response?: Json | null
+          scope?: string
+          status?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -1732,6 +1846,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      _uuid_advisory_key: { Args: { _id: string }; Returns: number }
       admin_ai_usage_summary: { Args: { _days?: number }; Returns: Json }
       admin_ban_user: {
         Args: { _expires_at?: string; _reason?: string; _user_id: string }
@@ -1859,12 +1974,25 @@ export type Database = {
         Returns: boolean
       }
       check_in_streak: { Args: { _user_id: string }; Returns: Json }
+      cleanup_expired_idempotency_keys: { Args: never; Returns: number }
       cleanup_old_notifications: { Args: never; Returns: undefined }
       consume_credits: {
         Args: {
           _amount: number
           _metadata?: Json
           _reference_id: string
+          _source: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      consume_credits_v2: {
+        Args: {
+          _amount: number
+          _idempotency_key: string
+          _metadata?: Json
+          _reference_id: string
+          _request_hash?: string
           _source: string
           _user_id: string
         }
@@ -1945,6 +2073,19 @@ export type Database = {
           _reference_id: string
           _source: string
           _type: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      grant_credits_v2: {
+        Args: {
+          _amount: number
+          _bucket: string
+          _idempotency_key: string
+          _metadata?: Json
+          _reference_id: string
+          _request_hash?: string
+          _source: string
           _user_id: string
         }
         Returns: Json
@@ -2127,6 +2268,7 @@ export type Database = {
           read_ct: number
         }[]
       }
+      reconcile_credit_balances: { Args: { _limit?: number }; Returns: Json }
       register_device_token: {
         Args: {
           _device_info?: Json
@@ -2177,6 +2319,29 @@ export type Database = {
       update_mission_progress: {
         Args: { _mission_id: string; _user_id: string }
         Returns: Json
+      }
+      user_credit_history: {
+        Args: { _limit?: number; _user_id: string }
+        Returns: {
+          balance_after: number
+          bucket: string
+          created_at: string
+          delta: number
+          id: string
+          idempotency_key: string
+          kind: string
+          metadata: Json
+          reference_id: string | null
+          request_hash: string | null
+          source: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "credit_ledger"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       write_admin_audit: {
         Args: {
