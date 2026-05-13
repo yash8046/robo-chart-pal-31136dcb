@@ -119,7 +119,7 @@ export default function AlgoBotBubble() {
               >
                 <X className="w-3 h-3" />
               </span>
-              <span className="absolute -bottom-1 right-3 w-2.5 h-2.5 rotate-45 bg-background/95 border-r border-b border-primary/30" />
+              <span className="absolute -bottom-1 right-5 w-2.5 h-2.5 rotate-45 bg-background/95 border-r border-b border-primary/30" />
             </button>
           </motion.div>
         )}
