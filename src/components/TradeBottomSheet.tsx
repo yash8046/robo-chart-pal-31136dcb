@@ -16,6 +16,7 @@ import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 import {
   calculateBracketOrder,
   getBracketErrorMessage,
@@ -126,11 +127,17 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const [aiSuggesting, setAiSuggesting] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<AiSlTpSuggestion | null>(null);
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm: handleCreditConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI SL/TP Suggest', 1);
+  const aiEnabled = useFeatureEnabled('ai_global_kill') === false;
+  const tradingEnabled = useFeatureEnabled('paper_trading_kill') === false;
 
   const position = positions.find(p => p.symbol === symbol);
   const heldQty = position?.quantity || 0;
 
   const fetchAiSuggestion = useCallback(async () => {
+    if (!aiEnabled) {
+      toast.error('AI features are temporarily disabled.');
+      return false;
+    }
     if (aiSuggesting || !price) return;
     setAiSuggesting(true);
     haptics.light();
@@ -190,7 +197,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
     } finally {
       setAiSuggesting(false);
     }
-  }, [symbol, yahooSymbol, price, aiSuggesting]);
+  }, [aiEnabled, symbol, yahooSymbol, price, aiSuggesting]);
 
   const handleAiSuggest = useCallback(() => {
     gateWithAd(fetchAiSuggestion);
