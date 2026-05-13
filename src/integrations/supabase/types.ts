@@ -206,6 +206,7 @@ export type Database = {
           created_at: string
           data: Json | null
           id: string
+          published: boolean
           title: string
         }
         Insert: {
@@ -214,6 +215,7 @@ export type Database = {
           created_at?: string
           data?: Json | null
           id?: string
+          published?: boolean
           title: string
         }
         Update: {
@@ -222,6 +224,7 @@ export type Database = {
           created_at?: string
           data?: Json | null
           id?: string
+          published?: boolean
           title?: string
         }
         Relationships: []
@@ -421,6 +424,7 @@ export type Database = {
           created_at: string
           description: string | null
           enabled: boolean
+          is_internal: boolean
           is_kill_switch: boolean
           key: string
           name: string
@@ -435,6 +439,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           enabled?: boolean
+          is_internal?: boolean
           is_kill_switch?: boolean
           key: string
           name: string
@@ -449,6 +454,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           enabled?: boolean
+          is_internal?: boolean
           is_kill_switch?: boolean
           key?: string
           name?: string
@@ -1062,6 +1068,24 @@ export type Database = {
           type?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      role_permissions: {
+        Row: {
+          created_at: string
+          permission: string
+          role: Database["public"]["Enums"]["app_role"]
+        }
+        Insert: {
+          created_at?: string
+          permission: string
+          role: Database["public"]["Enums"]["app_role"]
+        }
+        Update: {
+          created_at?: string
+          permission?: string
+          role?: Database["public"]["Enums"]["app_role"]
         }
         Relationships: []
       }
@@ -1791,10 +1815,12 @@ export type Database = {
       }
       admin_recent_purchases: { Args: { _limit?: number }; Returns: Json }
       admin_reset_portfolio: { Args: { _user_id: string }; Returns: Json }
-      admin_resolve_abuse_report: {
-        Args: { _id: string; _notes?: string; _status: string }
-        Returns: undefined
-      }
+      admin_resolve_abuse_report:
+        | { Args: { _id: string; _notes?: string }; Returns: Json }
+        | {
+            Args: { _id: string; _notes?: string; _status: string }
+            Returns: undefined
+          }
       admin_revenue_summary: { Args: never; Returns: Json }
       admin_send_broadcast: {
         Args: {
@@ -1803,7 +1829,7 @@ export type Database = {
           _data?: Json
           _title: string
         }
-        Returns: string
+        Returns: Json
       }
       admin_set_credits: {
         Args: {
@@ -1822,6 +1848,7 @@ export type Database = {
         Args: { _user_id: string }
         Returns: Json
       }
+      assert_permission: { Args: { _permission: string }; Returns: undefined }
       award_xp: { Args: { _amount: number; _user_id: string }; Returns: Json }
       cancel_limit_order: {
         Args: { _order_id: string; _user_id: string }
@@ -1921,6 +1948,10 @@ export type Database = {
           _user_id: string
         }
         Returns: Json
+      }
+      has_permission: {
+        Args: { _permission: string; _user_id: string }
+        Returns: boolean
       }
       has_role: {
         Args: {
