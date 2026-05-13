@@ -188,7 +188,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full overflow-y-auto border-white/5 bg-[#0B0F1A] sm:max-w-lg">
+      <SheetContent side="right" className="w-full overflow-y-auto border-white/5 bg-background text-foreground sm:max-w-lg">
         <SheetHeader>
           <SheetTitle className="text-left">{user.full_name || user.email}</SheetTitle>
           <p className="text-left text-xs text-muted-foreground">{user.email} · {user.id.slice(0, 8)}…</p>
