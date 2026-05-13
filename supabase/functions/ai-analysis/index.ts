@@ -91,13 +91,31 @@ serve(async (req) => {
 
     if (cached) {
       console.log(`Cache hit for ${cacheKey}`);
+      logAiUsage({ user_id: userId, function_name: FN, mode: assetType, status: "success",
+        latency_ms: Date.now() - startedAt, request_id: requestId, credits_cost: 0,
+        metadata: { pair, timeframe, cache_hit: true }, ...fpToLog(fp) });
       return new Response(JSON.stringify(cached.result), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
+    // Pre-check credits (cache miss → real AI call)
+    const pre = await precheckBalance(userId, COST);
+    if (!pre.ok) {
+      logAiUsage({ user_id: userId, function_name: FN, mode: assetType, status: "credits_exhausted",
+        latency_ms: Date.now() - startedAt, request_id: requestId, ...fpToLog(fp) });
+      return jsonResponse({ error: "INSUFFICIENT_CREDITS", credits: pre.total }, 402);
+    }
+    const quota = await checkDailyTokenQuota(userId, 1500);
+    if (!quota.allowed) {
+      recordAbuse({ ...fpToAbuse(fp), userId, eventType: "token_cap_hit", severity: "medium",
+        functionName: FN, metadata: quota });
+      return jsonResponse({ error: "DAILY_AI_LIMIT_REACHED" }, 429);
+    }
+
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
+
 
     const systemPrompt = `You are a financial market data analyst that provides PURELY OBSERVATIONAL and DESCRIPTIVE analysis. You do NOT provide financial advice, predictions, or recommendations.
 
