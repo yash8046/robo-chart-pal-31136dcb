@@ -21,6 +21,7 @@ import { useAnalyticsPageViews } from "@/hooks/useAnalyticsPageViews";
 import { useTradingStore } from "@/stores/tradingStore";
 import { useCryptoStore } from "@/stores/cryptoStore";
 import { supabase } from "@/integrations/supabase/client";
+import { useFeatureEnabled } from "@/lib/featureFlags";
 
 /**
  * Wraps dynamic import() to recover from stale chunk hashes after a redeploy.
@@ -91,6 +92,11 @@ const StockListPage = lazyWithRetry(() => import("./pages/StockListPage.tsx"));
 const CryptoListPage = lazyWithRetry(() => import("./pages/CryptoListPage.tsx"));
 const NotFound = lazyWithRetry(() => import("./pages/NotFound.tsx"));
 
+function FeatureGate({ flag, children }: { flag: string; children: React.ReactNode }) {
+  const enabled = useFeatureEnabled(flag);
+  return enabled ? <>{children}</> : <NotFound />;
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -118,11 +124,12 @@ function StatusBarGuard() {
   const loadStockDB = useTradingStore((state) => state.loadFromDB);
   const loadCryptoDB = useCryptoStore((state) => state.loadFromDB);
   const { user, loading } = useAuth();
+  const cryptoEnabled = useFeatureEnabled('crypto_enabled');
 
   useEffect(() => {
     loadStockDB();
-    loadCryptoDB();
-  }, [loadCryptoDB, loadStockDB]);
+    if (cryptoEnabled) loadCryptoDB();
+  }, [cryptoEnabled, loadCryptoDB, loadStockDB]);
 
   // Show one startup ad only after the authenticated dashboard is actually loaded.
   useEffect(() => {
@@ -153,11 +160,13 @@ function StatusBarGuard() {
             ? (payload.old as { market?: string }).market
             : undefined;
 
-        if (market === 'crypto') loadCryptoDB();
+        if (market === 'crypto') {
+          if (cryptoEnabled) loadCryptoDB();
+        }
         else if (market === 'stock') loadStockDB();
         else {
           loadStockDB();
-          loadCryptoDB();
+          if (cryptoEnabled) loadCryptoDB();
         }
       })
       .subscribe();
@@ -165,7 +174,7 @@ function StatusBarGuard() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [loadCryptoDB, loadStockDB]);
+  }, [cryptoEnabled, loadCryptoDB, loadStockDB]);
 
   return null;
 }
@@ -217,8 +226,8 @@ const App = () => {
               <Route path="/portfolio" element={<ProtectedRoute><Portfolio /></ProtectedRoute>} />
               <Route path="/portfolio/performance" element={<ProtectedRoute><PortfolioPerformancePage /></ProtectedRoute>} />
               <Route path="/portfolio/stocks/performance" element={<ProtectedRoute><StockPerformancePage /></ProtectedRoute>} />
-              <Route path="/portfolio/crypto/performance" element={<ProtectedRoute><CryptoPerformancePage /></ProtectedRoute>} />
-              <Route path="/crypto" element={<ProtectedRoute><CryptoPage /></ProtectedRoute>} />
+              <Route path="/portfolio/crypto/performance" element={<ProtectedRoute><FeatureGate flag="crypto_enabled"><CryptoPerformancePage /></FeatureGate></ProtectedRoute>} />
+              <Route path="/crypto" element={<ProtectedRoute><FeatureGate flag="crypto_enabled"><CryptoPage /></FeatureGate></ProtectedRoute>} />
               <Route path="/charts" element={<ProtectedRoute><ChartsPage /></ProtectedRoute>} />
               <Route path="/backtest" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />
               <Route path="/strategy-builder" element={<ProtectedRoute><BacktestPage /></ProtectedRoute>} />
@@ -228,9 +237,9 @@ const App = () => {
               <Route path="/recommendations" element={<ProtectedRoute><StockListPage mode="recommendations" /></ProtectedRoute>} />
               <Route path="/gainers" element={<ProtectedRoute><StockListPage mode="gainers" /></ProtectedRoute>} />
               <Route path="/losers" element={<ProtectedRoute><StockListPage mode="losers" /></ProtectedRoute>} />
-              <Route path="/us-market" element={<ProtectedRoute><StockListPage mode="us-market" /></ProtectedRoute>} />
-              <Route path="/crypto/:pair" element={<ProtectedRoute><CryptoDetailPage /></ProtectedRoute>} />
-              <Route path="/crypto-recommendations" element={<ProtectedRoute><CryptoListPage /></ProtectedRoute>} />
+              <Route path="/us-market" element={<ProtectedRoute><FeatureGate flag="us_market_enabled"><StockListPage mode="us-market" /></FeatureGate></ProtectedRoute>} />
+              <Route path="/crypto/:pair" element={<ProtectedRoute><FeatureGate flag="crypto_enabled"><CryptoDetailPage /></FeatureGate></ProtectedRoute>} />
+              <Route path="/crypto-recommendations" element={<ProtectedRoute><FeatureGate flag="crypto_enabled"><CryptoListPage /></FeatureGate></ProtectedRoute>} />
               <Route path="/credits" element={<ProtectedRoute><CreditsPage /></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
               <Route path="/admin" element={<AdminGuard><AdminLayout /></AdminGuard>}>
