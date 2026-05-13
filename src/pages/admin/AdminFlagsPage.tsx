@@ -68,18 +68,18 @@ export default function AdminFlagsPage() {
         {list.length === 0 ? (
           <Card className="border-dashed border-white/10 bg-white/[0.02] p-12 text-center text-sm text-muted-foreground">No flags match.</Card>
         ) : list.map((f) => (
-          <Card key={f.key} className="group flex items-start gap-3 border-white/5 bg-white/[0.02] p-3 transition-colors hover:bg-white/[0.04]">
+          <Card key={f.key} className="group grid grid-cols-[auto,minmax(0,1fr),auto] items-start gap-3 border-white/5 bg-white/[0.02] p-3 transition-colors hover:bg-white/[0.04]">
             <div className={cn('mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-md',
               f.is_kill_switch ? 'bg-destructive/15 text-destructive' : f.enabled ? 'bg-emerald-500/15 text-emerald-400' : 'bg-white/5 text-muted-foreground')}>
               {f.is_kill_switch ? <AlertOctagon className="h-4 w-4" /> : <Flag className="h-4 w-4" />}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{f.name}</span>
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="min-w-0 max-w-full truncate font-medium">{f.name}</span>
                 <Badge variant="outline" className="h-5 px-1.5 text-[10px] capitalize">{f.category}</Badge>
                 {f.is_kill_switch && <Badge className="h-5 bg-destructive/20 px-1.5 text-[10px] text-destructive">Kill switch</Badge>}
                 {f.value !== null && f.value !== undefined && (
-                  <code className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-muted-foreground">value: {JSON.stringify(f.value)}</code>
+                  <code className="max-w-full truncate rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-muted-foreground">value: {JSON.stringify(f.value)}</code>
                 )}
               </div>
               <div className="mt-0.5 truncate text-xs text-muted-foreground">{f.description || f.key}</div>
@@ -96,7 +96,7 @@ export default function AdminFlagsPage() {
               <Switch
                 checked={f.enabled}
                 onCheckedChange={() => toggle(f)}
-                className="data-[state=unchecked]:bg-muted-foreground/40"
+                className="relative z-10 data-[state=unchecked]:bg-muted-foreground/40"
               />
               <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setEditing(f)}>Edit</Button>
             </div>
