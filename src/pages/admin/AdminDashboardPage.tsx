@@ -69,7 +69,8 @@ export default function AdminDashboardPage() {
 
         <Section title="Trading" icon={TrendingUp}>
           <Row label="Open positions" value={t.open_positions} />
-          <Row label="Long / Short" value={`${t.long_positions ?? 0} / ${t.short_positions ?? 0}`} />
+          <Row label="Stock / Crypto" value={`${t.stock_positions ?? 0} / ${t.crypto_positions ?? 0}`} />
+          <Row label="Buy / Sell (24h)" value={`${t.buy_trades_24h ?? 0} / ${t.sell_trades_24h ?? 0}`} />
           <Row label="Open limit orders" value={t.open_limit_orders} />
         </Section>
 
