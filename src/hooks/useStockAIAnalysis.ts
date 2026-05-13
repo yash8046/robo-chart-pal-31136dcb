@@ -5,6 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { SentimentData, PriceRange, TimeHorizon } from './useAIAnalysis';
 import { getSmartTTL, isOnCooldown, setCooldown } from '@/lib/cacheUtils';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
+import { isFeatureEnabled } from '@/lib/featureFlags';
 
 export interface StockAIResult {
   signal: 'buy' | 'sell' | 'hold';
@@ -136,6 +137,10 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
       const conversionRate = marketRegion === 'US' ? await getUsdToInrRate().catch(() => 85.5) : 1;
       const ruleSignal = conversionRate === 1 ? rawRuleSignal : convertSignalPricesToInr(rawRuleSignal, conversionRate);
       const prediction = conversionRate === 1 ? rawPrediction : { ...rawPrediction, predicted: rawPrediction.predicted * conversionRate };
+
+      if (!isFeatureEnabled('ai_global_kill', false)) {
+        throw new Error('AI disabled');
+      }
 
       const pairLabel = yahooSymbol || (marketRegion === 'US' ? symbol : `${symbol}.NS`);
       const { data: aiData, error: fnError } = await supabase.functions.invoke('ai-analysis', {
