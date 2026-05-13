@@ -78,8 +78,8 @@ const AdminGuard = lazyWithRetry(() => import("./components/admin/AdminGuard.tsx
 const AdminDashboardPage = lazyWithRetry(() => import("./pages/admin/AdminDashboardPage.tsx"));
 const AdminUsersPage = lazyWithRetry(() => import("./pages/admin/AdminUsersPage.tsx"));
 const AdminFlagsPage = lazyWithRetry(() => import("./pages/admin/AdminFlagsPage.tsx"));
-const AdminPlaceholderPage = lazyWithRetry(() => import("./pages/admin/AdminPlaceholderPage.tsx"));
 const AdminExperimentsPage = lazyWithRetry(() => import("./pages/admin/AdminExperimentsPage.tsx"));
+const AdminPlaceholderPage = lazyWithRetry(() => import("./pages/admin/AdminPlaceholderPage.tsx"));
 const AdminAIPage = lazyWithRetry(() => import("./pages/admin/AdminAIPage.tsx"));
 const AdminBroadcastsPage = lazyWithRetry(() => import("./pages/admin/AdminBroadcastsPage.tsx"));
 const AdminSecurityPage = lazyWithRetry(() => import("./pages/admin/AdminSecurityPage.tsx"));
@@ -255,7 +255,7 @@ const App = () => {
                 <Route path="ai" element={<AdminAIPage />} />
                  <Route path="credits" element={<AdminGuard require="admin"><AdminCreditsPage /></AdminGuard>} />
                  <Route path="revenue" element={<AdminGuard require="admin"><AdminRevenuePage /></AdminGuard>} />
-                 <Route path="experiments" element={<AdminPlaceholderPage title="Experiments & A/B Tests" description="Variants, rollouts, sticky cohorts, conversion." />} />
+                 <Route path="experiments" element={<AdminExperimentsPage />} />
                  <Route path="notifications" element={<AdminGuard require="admin"><AdminBroadcastsPage /></AdminGuard>} />
                  <Route path="security" element={<AdminGuard require="admin"><AdminSecurityPage /></AdminGuard>} />
                 <Route path="health" element={<AdminGuard require="admin"><AdminHealthPage /></AdminGuard>} />
