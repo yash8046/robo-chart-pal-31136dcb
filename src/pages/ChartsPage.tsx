@@ -12,6 +12,7 @@ import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusB
 import { supabase } from '@/integrations/supabase/client';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 
 interface MasterStock { symbol: string; name: string; yahoo_symbol: string; }
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
@@ -133,13 +134,23 @@ export default function ChartsPage() {
 
   // Search the master DB list (NSE + US tickers). Crypto uses local pairs.
   const q = searchQuery.toLowerCase().trim();
+  const usMarketEnabled = useFeatureEnabled('us_market_enabled');
   const filteredStocks = (q
     ? masterStocks.filter(s => s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q))
     : masterStocks
-  ).slice(0, 60);
+  ).filter(s => usMarketEnabled || isIndianYahooSymbol(s.yahoo_symbol)).slice(0, 60);
   const filteredCrypto = CRYPTO_PAIRS.filter((p) =>
     p.label.toLowerCase().includes(q) || p.symbol.toLowerCase().includes(q)
   );
+
+  // If US Market gets disabled while a US symbol is selected, fall back to NIFTY 50.
+  useEffect(() => {
+    if (mode !== 'stocks' || usMarketEnabled) return;
+    if (marketRegion === 'US') {
+      setMarketRegion('IN');
+      setSelectedSymbol('^NSEI');
+    }
+  }, [usMarketEnabled, mode, marketRegion, setMarketRegion, setSelectedSymbol]);
 
   // Active timeframe + setter (depends on mode)
   const timeframes = mode === 'stocks' ? STOCK_TIMEFRAMES : CRYPTO_INTERVALS.map((i) => i.label);
