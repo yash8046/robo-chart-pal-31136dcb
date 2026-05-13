@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/integrations/supabase/client';
 import { deleteWebPushToken, requestWebPushToken, onForegroundMessage } from './firebaseClient';
 import { toast } from 'sonner';
+import { isFeatureEnabled } from '@/lib/featureFlags';
 
 type Platform = 'android' | 'ios' | 'web';
 
@@ -41,6 +42,10 @@ let foregroundUnsubscribe: (() => void) | null = null;
 
 export async function initPushNotifications(userId: string) {
   if (!userId) return;
+  if (!isFeatureEnabled('push_notifications_enabled', true)) {
+    await detachPushNotifications(userId);
+    return;
+  }
   if (initializedForUser === userId) return;
   if (initInFlight) return initInFlight;
 
