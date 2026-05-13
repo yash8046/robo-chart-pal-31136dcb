@@ -488,28 +488,28 @@ let lastNavAdShownAt = 0;
 
 
 /**
- * Call on every route change. Shows an interstitial every 3rd navigation.
+ * Call on every route change. The decision engine determines if a navigation
+ * interstitial should fire (threshold + cooldown + global rules).
  */
 export async function trackNavigationForAd(): Promise<void> {
   if (!canUseAds()) return;
-  if (isAdSuppressed()) return;
   if (isAnyAdShowing) return;
 
-  navCount++;
-  if (navCount < cfg().navAdInterval) return;
-  if (sessionAdCount >= cfg().maxAdsPerSession) return;
-  if (lastNavAdShownAt > 0 && Date.now() - lastNavAdShownAt < cfg().navAdCooldownMs) return;
+  const decision = engineShouldShowNavAd({ isAdFree: isAdFreeCached() });
+  if (!decision.allow) return;
 
-  navCount = 0;
-  lastNavAdShownAt = Date.now();
   showNavigationInterstitialAd().catch(() => {});
 }
 
 async function showNavigationInterstitialAd(): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
-  if (isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
-  if (sessionAdCount >= cfg().maxAdsPerSession) return { granted: true, adShown: false, message: 'session-capped' };
+
+  const { global } = getAdConfig();
+  if (global.simulationMode) {
+    engineRecord('navigation');
+    return { granted: true, adShown: true, message: 'simulated' };
+  }
 
   try {
     if (!interstitialLoaded) {
