@@ -196,9 +196,10 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   HMC: 'global.honda', SONY: 'sony.com', NTES: 'ir.netease.com', TSM: 'tsmc.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v18';
-const STORAGE_ASSET_VERSION = '20260513-sbi-bajaj-sunpharma';
+const STORAGE_KEY = 'stock-logo-resolved-v19';
+const STORAGE_ASSET_VERSION = '20260513-original-logo-priority';
 const BUCKET = 'stock-logos';
+const ROOT_STORAGE_PRIORITY_SYMBOLS = new Set(['SBIN', 'BAJFINANCE', 'BAJAJ_AUTO', 'SUNPHARMA']);
 
 // In-memory + persisted resolution map: symbol → final working URL (or "fallback")
 const resolved: Record<string, string> = (() => {
@@ -240,7 +241,11 @@ function versionStorageUrl(url: string, sym: string): string {
 }
 
 function storageUrlsFor(sym: string): string[] {
-  return [`logos/${sym}.png`, `logos/${sym}.svg`, `logos/${sym}.jpg`, `logos/${sym}.webp`, `${sym}.png`, `${sym}.svg`, `${sym}.jpg`, `${sym}.webp`].map(
+  const rootPaths = [`${sym}.png`, `${sym}.svg`, `${sym}.jpg`, `${sym}.webp`];
+  const logoPaths = [`logos/${sym}.png`, `logos/${sym}.svg`, `logos/${sym}.jpg`, `logos/${sym}.webp`];
+  const paths = ROOT_STORAGE_PRIORITY_SYMBOLS.has(sym) ? [...rootPaths, ...logoPaths] : [...logoPaths, ...rootPaths];
+
+  return paths.map(
     path => versionStorageUrl(supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, sym)
   );
 }
