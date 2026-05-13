@@ -99,10 +99,10 @@ export default function AlgoBotBubble() {
             transition={{ type: 'spring', stiffness: 300, damping: 24 }}
             className={`fixed ${onChartsPage ? 'z-[131]' : 'z-[171]'} max-w-[230px]`}
             style={{
-              right: 'calc(env(safe-area-inset-right, 0px) + 5rem)',
+              right: 'calc(env(safe-area-inset-right, 0px) + 0.75rem)',
               bottom: onChartsPage
-                ? 'calc(env(safe-area-inset-bottom, 0px) + 188px)'
-                : 'calc(env(safe-area-inset-bottom, 0px) + 88px)',
+                ? 'calc(env(safe-area-inset-bottom, 0px) + 244px)'
+                : 'calc(env(safe-area-inset-bottom, 0px) + 144px)',
             }}
           >
             <button
