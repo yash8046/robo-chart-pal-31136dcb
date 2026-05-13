@@ -143,6 +143,15 @@ export default function ChartsPage() {
     p.label.toLowerCase().includes(q) || p.symbol.toLowerCase().includes(q)
   );
 
+  // If US Market gets disabled while a US symbol is selected, fall back to NIFTY 50.
+  useEffect(() => {
+    if (mode !== 'stocks' || usMarketEnabled) return;
+    if (marketRegion === 'US') {
+      setMarketRegion('IN');
+      setSelectedSymbol('^NSEI');
+    }
+  }, [usMarketEnabled, mode, marketRegion, setMarketRegion, setSelectedSymbol]);
+
   // Active timeframe + setter (depends on mode)
   const timeframes = mode === 'stocks' ? STOCK_TIMEFRAMES : CRYPTO_INTERVALS.map((i) => i.label);
   const activeTf = mode === 'stocks' ? selectedTimeframe : (CRYPTO_INTERVALS.find((i) => i.value === selectedInterval)?.label ?? selectedInterval);
