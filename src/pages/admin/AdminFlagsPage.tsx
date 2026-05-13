@@ -31,7 +31,7 @@ export default function AdminFlagsPage() {
     const next = { ...flag, enabled: !flag.enabled, updated_at: new Date().toISOString() };
     flagStore.upsertLocal(next);
     const { error } = await supabase.from('feature_flags').update({ enabled: next.enabled }).eq('key', flag.key);
-    if (error) toast({ title: 'Toggle failed', description: error.message, variant: 'destructive' });
+    if (error) { flagStore.upsertLocal(flag); toast({ title: 'Toggle failed', description: error.message, variant: 'destructive' }); }
     else toast({ title: `${flag.name} ${!flag.enabled ? 'enabled' : 'disabled'}` });
   };
 
