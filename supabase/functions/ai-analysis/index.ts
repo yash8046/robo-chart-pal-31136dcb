@@ -1,6 +1,20 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { logAiUsage, getUserIdFromAuth } from "../_shared/aiUsageLogger.ts";
+import { logAiUsage } from "../_shared/aiUsageLogger.ts";
+import {
+  authenticateRequest,
+  getClientFingerprint,
+  enforceLimits,
+  recordAbuse,
+  fetchWithTimeout,
+  TimeoutError,
+  newRequestId,
+  checkDailyTokenQuota,
+} from "../_shared/edgeGuard.ts";
+import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
+
+const FN = "ai-analysis";
+const COST = 2;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -13,6 +27,12 @@ function getSupabaseClient() {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
   );
 }
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+}
+function fpToLog(fp: any) { return { ip_hash: fp.ipHash, ua_hash: fp.uaHash, fingerprint_hash: fp.fingerprintHash, country: fp.country }; }
+function fpToAbuse(fp: any) { return { ipHash: fp.ipHash, uaHash: fp.uaHash, fingerprintHash: fp.fingerprintHash, country: fp.country }; }
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
