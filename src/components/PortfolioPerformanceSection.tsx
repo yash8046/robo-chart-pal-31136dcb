@@ -273,13 +273,13 @@ export default function PortfolioPerformanceSection({
       <div className="mt-4 grid grid-cols-2 gap-2">
         <div className="rounded-2xl border p-3" style={{ background: 'hsl(var(--gain) / 0.06)', borderColor: 'hsl(var(--gain) / 0.18)' }}>
           <p className="text-[9px] font-black uppercase tracking-wider text-gain">Highest Value</p>
-          <p className="mt-1 font-mono text-sm font-black" style={{ color: 'hsl(222 47% 11%)' }}>{formatMoney(bestPoint.currentValue, currency)}</p>
-          <p className="text-[10px] font-semibold" style={{ color: 'hsl(220 9% 46%)' }}>{bestPoint.label} · {(bestPoint.ret * 100).toFixed(2)}%</p>
+          <p className="mt-1 font-mono text-sm font-black" style={{ color: 'hsl(222 47% 11%)' }}>{formatMoney(highestValue, currency)}</p>
+          <p className="text-[10px] font-semibold" style={{ color: 'hsl(220 9% 46%)' }}>{highestPct >= 0 ? '+' : ''}{highestPct.toFixed(2)}% vs invested</p>
         </div>
         <div className="rounded-2xl border p-3" style={{ background: 'hsl(var(--loss) / 0.06)', borderColor: 'hsl(var(--loss) / 0.18)' }}>
           <p className="text-[9px] font-black uppercase tracking-wider text-loss">Lowest Value</p>
-          <p className="mt-1 font-mono text-sm font-black" style={{ color: 'hsl(222 47% 11%)' }}>{formatMoney(worstPoint.currentValue, currency)}</p>
-          <p className="text-[10px] font-semibold" style={{ color: 'hsl(220 9% 46%)' }}>{worstPoint.label} · {(worstPoint.ret * 100).toFixed(2)}%</p>
+          <p className="mt-1 font-mono text-sm font-black" style={{ color: 'hsl(222 47% 11%)' }}>{formatMoney(lowestValue, currency)}</p>
+          <p className="text-[10px] font-semibold" style={{ color: 'hsl(220 9% 46%)' }}>{lowestPct >= 0 ? '+' : ''}{lowestPct.toFixed(2)}% vs invested</p>
         </div>
       </div>
 
