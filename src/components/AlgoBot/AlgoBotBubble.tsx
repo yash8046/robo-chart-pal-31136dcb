@@ -8,6 +8,7 @@ import { useFeatureEnabled } from '@/lib/featureFlags';
 const AlgoBotPanel = lazy(() => import('./AlgoBotPanel'));
 
 const HIDDEN_ROUTES = ['/auth', '/auth/callback', '/native-auth', '/reset-password', '/admin'];
+const CHARTS_ROUTES = ['/charts'];
 
 export default function AlgoBotBubble() {
   const [open, setOpen] = useState(false);
@@ -36,6 +37,8 @@ export default function AlgoBotBubble() {
   const hidden = !user || !botEnabled || HIDDEN_ROUTES.some((r) => location.pathname.startsWith(r));
   if (hidden) return null;
 
+  const onChartsPage = CHARTS_ROUTES.some((r) => location.pathname.startsWith(r));
+
   return (
     <>
       {!open && (
@@ -46,9 +49,12 @@ export default function AlgoBotBubble() {
           whileHover={{ scale: 1.06 }}
           whileTap={{ scale: 0.92 }}
           onClick={() => setOpen(true)}
-          className="fixed z-[170] right-3 w-14 h-14 rounded-full flex items-center justify-center group"
+          className="fixed z-[170] w-14 h-14 rounded-full flex items-center justify-center group"
           style={{
-            bottom: 'calc(env(safe-area-inset-bottom, 0px) + 76px)',
+            right: onChartsPage ? 'calc(env(safe-area-inset-right, 0px) + 0.75rem)' : 'calc(env(safe-area-inset-right, 0px) + 0.75rem)',
+            bottom: onChartsPage
+              ? 'calc(env(safe-area-inset-bottom, 0px) + 156px)'
+              : 'calc(env(safe-area-inset-bottom, 0px) + 76px)',
           }}
           aria-label="Open Algo Bot"
         >
