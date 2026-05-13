@@ -334,11 +334,11 @@ Deno.serve(async (req) => {
               ignore_quiet_hours: true,
               dedupe_window_minutes: 60,
               data: {
-                dedupe_key: `${isBracket ? "bracket" : "limit"}_fill:${order.id}`,
                 type: isBracket ? "bracket_order_filled" : "limit_order_filled",
                 symbol: order.symbol,
                 category: order.order_category,
                 price: String(currentPriceInr),
+                orderId: order.id,
                 dedupe_key: `${isBracket ? "bracket" : "limit"}_fill:${order.id}`,
                 url: `/#/stocks/${encodeURIComponent(order.symbol)}`,
               },
