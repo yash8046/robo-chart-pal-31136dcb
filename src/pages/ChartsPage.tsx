@@ -369,6 +369,19 @@ export default function ChartsPage() {
           {/* RIGHT: Explain + Landscape + Fullscreen */}
           <div className="flex items-center gap-1.5">
             <ExplainChartButton symbol={mode === 'stocks' ? selectedSymbol : selectedPair} mode={mode} compact />
+            <button
+              onClick={() => setCompareOn((v) => !v)}
+              className="w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-90"
+              style={{
+                background: compareOn ? 'hsl(var(--primary) / 0.18)' : 'rgba(255,255,255,0.04)',
+                border: `1px solid ${compareOn ? 'hsl(var(--primary) / 0.45)' : 'rgba(255,255,255,0.08)'}`,
+                color: compareOn ? 'hsl(var(--primary))' : 'hsl(var(--foreground))',
+              }}
+              title={compareOn ? 'Exit compare' : 'Compare two charts'}
+              aria-label="Toggle multi-chart compare"
+            >
+              <Columns2 className="w-4 h-4" strokeWidth={2.2} />
+            </button>
             {isAndroid && (
               <button
                 onClick={toggleLandscape}
