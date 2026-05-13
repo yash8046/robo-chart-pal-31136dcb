@@ -16,6 +16,7 @@ const CHARTS_ROUTES: string[] = [];
 export default function AlgoBotBubble() {
   const [open, setOpen] = useState(false);
   const [hasUnread, setHasUnread] = useState(false);
+  const [showGreeting, setShowGreeting] = useState(false);
   const location = useLocation();
   const { user } = useAuth();
   const botFlagEnabled = useFeatureEnabled('algo_bot_enabled');
