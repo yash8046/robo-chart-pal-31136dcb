@@ -5,7 +5,7 @@ import TradingChart from '@/components/TradingChart';
 import CryptoChart from '@/components/CryptoChart';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { ChevronDown, Search, Maximize2, Minimize2, RotateCw } from 'lucide-react';
+import { ChevronDown, Search, Maximize2, Minimize2, RotateCw, Columns2, X } from 'lucide-react';
 import ExplainChartButton from '@/components/ExplainChartButton';
 import { Capacitor } from '@capacitor/core';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
@@ -45,6 +45,30 @@ export default function ChartsPage() {
   const [masterStocks, setMasterStocks] = useState<MasterStock[]>([]);
   const [mobileNavInset, setMobileNavInset] = useState(0);
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+
+  // Multi-chart compare state
+  const [compareOn, setCompareOn] = useState(false);
+  const [searchTarget, setSearchTarget] = useState<1 | 2>(1);
+  const [pane2Symbol, setPane2Symbol] = useState<string>('^BSESN');
+  const [pane2Region, setPane2Region] = useState<'IN' | 'US'>('IN');
+  const [pane2Timeframe, setPane2Timeframe] = useState<string>('1D');
+  const [pane2Pair, setPane2Pair] = useState<string>('ETHUSDT');
+  const [pane2Interval, setPane2Interval] = useState<string>('1h');
+  const [isPhonePortrait, setIsPhonePortrait] = useState(false);
+  useEffect(() => {
+    const update = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      setIsPhonePortrait(w <= 640 && h > w);
+    };
+    update();
+    window.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('resize', update);
+    };
+  }, []);
 
   // Load full master stock list (NSE + US) when search opens
   useEffect(() => {
@@ -229,7 +253,7 @@ export default function ChartsPage() {
           {/* LEFT: Symbol + dropdown */}
           <div className="relative flex items-center h-full">
             <button
-              onClick={() => setSearchOpen(!searchOpen)}
+              onClick={() => { setSearchTarget(1); setSearchOpen(!searchOpen); }}
               className="flex items-center gap-1.5 px-2.5 h-9 rounded-lg transition-colors active:scale-95"
               style={{
                 background: searchOpen ? 'rgba(94, 234, 212, 0.08)' : 'rgba(255, 255, 255, 0.04)',
@@ -287,9 +311,14 @@ export default function ChartsPage() {
                           <button
                             key={item.symbol}
                             onClick={() => {
-                              // Auto-switch market region so chart fetches with the right mapping
-                              setMarketRegion(isIndian ? 'IN' : 'US');
-                              setSelectedSymbol(item.symbol);
+                              if (searchTarget === 2) {
+                                setPane2Region(isIndian ? 'IN' : 'US');
+                                setPane2Symbol(item.symbol);
+                              } else {
+                                // Auto-switch market region so chart fetches with the right mapping
+                                setMarketRegion(isIndian ? 'IN' : 'US');
+                                setSelectedSymbol(item.symbol);
+                              }
                               setSearchOpen(false);
                               setSearchQuery('');
                             }}
@@ -319,7 +348,8 @@ export default function ChartsPage() {
                       <button
                         key={p.symbol}
                         onClick={() => {
-                          setSelectedPair(p.symbol);
+                          if (searchTarget === 2) setPane2Pair(p.symbol);
+                          else setSelectedPair(p.symbol);
                           setSearchOpen(false);
                           setSearchQuery('');
                         }}
@@ -339,6 +369,19 @@ export default function ChartsPage() {
           {/* RIGHT: Explain + Landscape + Fullscreen */}
           <div className="flex items-center gap-1.5">
             <ExplainChartButton symbol={mode === 'stocks' ? selectedSymbol : selectedPair} mode={mode} compact />
+            <button
+              onClick={() => setCompareOn((v) => !v)}
+              className="w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-90"
+              style={{
+                background: compareOn ? 'hsl(var(--primary) / 0.18)' : 'rgba(255,255,255,0.04)',
+                border: `1px solid ${compareOn ? 'hsl(var(--primary) / 0.45)' : 'rgba(255,255,255,0.08)'}`,
+                color: compareOn ? 'hsl(var(--primary))' : 'hsl(var(--foreground))',
+              }}
+              title={compareOn ? 'Exit compare' : 'Compare two charts'}
+              aria-label="Toggle multi-chart compare"
+            >
+              <Columns2 className="w-4 h-4" strokeWidth={2.2} />
+            </button>
             {isAndroid && (
               <button
                 onClick={toggleLandscape}
@@ -432,8 +475,101 @@ export default function ChartsPage() {
           paddingBottom: 0,
         }}
       >
-        <div className="flex-1 w-full min-w-0 min-h-0 relative" style={{ touchAction: 'none' }}>
-          {mode === 'stocks' ? <TradingChart toolbarLeft /> : <CryptoChart toolbarLeft />}
+        <div
+          className={`flex-1 w-full min-w-0 min-h-0 relative flex ${compareOn ? (isPhonePortrait ? 'flex-col' : 'flex-row') : 'flex-col'}`}
+          style={{ touchAction: 'none' }}
+        >
+          {/* Pane 1 (controlled by global header + timeframe bar) */}
+          <div className={`relative min-w-0 min-h-0 ${compareOn ? 'flex-1 basis-0 overflow-hidden' : 'flex-1'}`}>
+            {mode === 'stocks' ? <TradingChart toolbarLeft /> : <CryptoChart toolbarLeft />}
+          </div>
+
+          {/* Pane 2 — only when compare on */}
+          {compareOn && (
+            <div
+              className={`relative min-w-0 min-h-0 flex-1 basis-0 overflow-hidden flex flex-col ${
+                isPhonePortrait ? 'border-t' : 'border-l'
+              }`}
+              style={{ borderColor: 'hsl(var(--border-color))' }}
+            >
+              {/* Pane 2 mini-header */}
+              <div
+                className="h-10 flex-shrink-0 flex items-center gap-1.5 px-2 border-b"
+                style={{ background: 'hsl(var(--panel-header))', borderColor: 'hsl(var(--border-color))' }}
+              >
+                <button
+                  onClick={() => { setSearchTarget(2); setSearchOpen(true); }}
+                  className="flex items-center gap-1 px-2 h-7 rounded-md transition-colors active:scale-95"
+                  style={{
+                    background: 'rgba(255,255,255,0.04)',
+                    border: '1px solid rgba(255,255,255,0.06)',
+                  }}
+                >
+                  <span className="text-xs font-bold text-foreground truncate max-w-[140px]">
+                    {mode === 'stocks'
+                      ? (displayStockSymbol(pane2Symbol) !== pane2Symbol
+                          ? displayStockSymbol(pane2Symbol)
+                          : (pane2Region === 'US' ? pane2Symbol : `${pane2Symbol}.NS`))
+                      : (CRYPTO_PAIRS.find((p) => p.symbol === pane2Pair)?.label || pane2Pair)}
+                  </span>
+                  <ChevronDown className="w-3 h-3 text-muted-foreground/70" />
+                </button>
+                <div className="flex-1 flex items-center gap-1 overflow-x-auto scrollbar-thin">
+                  {(mode === 'stocks' ? STOCK_TIMEFRAMES : CRYPTO_INTERVALS.map((i) => i.label)).map((tf) => {
+                    const activePane2Tf = mode === 'stocks'
+                      ? pane2Timeframe
+                      : (CRYPTO_INTERVALS.find((i) => i.value === pane2Interval)?.label ?? pane2Interval);
+                    const active = activePane2Tf === tf;
+                    return (
+                      <button
+                        key={tf}
+                        onClick={() => {
+                          if (mode === 'stocks') setPane2Timeframe(tf);
+                          else {
+                            const item = CRYPTO_INTERVALS.find((i) => i.label === tf);
+                            if (item) setPane2Interval(item.value);
+                          }
+                        }}
+                        className={`flex-shrink-0 px-2 h-6 rounded text-[10px] font-semibold whitespace-nowrap ${
+                          active ? 'text-white' : 'text-muted-foreground/70 hover:text-foreground hover:bg-white/5'
+                        }`}
+                        style={active ? { background: 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(205 78% 47%) 100%)' } : undefined}
+                      >
+                        {tf}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  onClick={() => setCompareOn(false)}
+                  className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground active:scale-90"
+                  style={{ background: 'hsl(var(--card-bg))', border: '1px solid hsl(var(--border-color))' }}
+                  title="Close compare pane"
+                  aria-label="Close compare pane"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="flex-1 min-h-0 relative">
+                {mode === 'stocks' ? (
+                  <TradingChart
+                    toolbarLeft
+                    symbolOverride={pane2Symbol}
+                    timeframeOverride={pane2Timeframe}
+                    marketRegionOverride={pane2Region}
+                    onTimeframeChange={setPane2Timeframe}
+                  />
+                ) : (
+                  <CryptoChart
+                    toolbarLeft
+                    pairOverride={pane2Pair}
+                    intervalOverride={pane2Interval}
+                    onIntervalChange={setPane2Interval}
+                  />
+                )}
+              </div>
+            </div>
+          )}
         </div>
         {!fullscreen && !isLandscapeSmall && mobileNavInset > 0 && (
           <div className="flex-shrink-0" style={{ height: mobileNavInset }} aria-hidden="true" />
