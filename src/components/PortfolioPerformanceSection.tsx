@@ -70,10 +70,12 @@ function buildSeries(range: RangeKey, currentValue: number, investedAmount: numb
     const date = new Date(now);
     date.setDate(now.getDate() - Math.round(days * (1 - progress)));
 
-    // Invested grows over time as user adds capital — starts at ~55% and ramps to full invested
+    // Invested ramps from ~55% to 100% during the first 40% of the range, then stays flat at full
+    const RAMP_END = 0.4;
     const investedStart = safeInvested * 0.55;
-    const investedRamp = investedStart + (safeInvested - investedStart) * Math.pow(progress, 0.85);
-    const invested = index === points - 1 ? safeInvested : investedRamp;
+    const rampProgress = Math.min(1, progress / RAMP_END);
+    const investedRamp = investedStart + (safeInvested - investedStart) * Math.pow(rampProgress, 0.85);
+    const invested = progress >= RAMP_END ? safeInvested : investedRamp;
 
     // Current value tracks invested early on (since money was just deployed) then diverges
     // toward the actual current value, with realistic market volatility
@@ -130,10 +132,13 @@ export default function PortfolioPerformanceSection({
   const percentage = investedAmount > 0 ? (profit / investedAmount) * 100 : 0;
   const isProfit = profit >= 0;
   const data = useMemo(() => buildSeries(range, currentValue, investedAmount, `${seed}:${mode}`), [currentValue, investedAmount, mode, range, seed]);
-  // Compare returns (current vs invested at the same time) so early low-capital points aren't misleading
-  const withReturn = data.map((p) => ({ ...p, ret: p.investedAmount > 0 ? (p.currentValue - p.investedAmount) / p.investedAmount : 0 }));
-  const bestPoint = withReturn.reduce((max, point) => point.ret > max.ret ? point : max, withReturn[0]);
-  const worstPoint = withReturn.reduce((min, point) => point.ret < min.ret ? point : min, withReturn[0]);
+  // Only consider points where invested has reached its latest (full) value, so the highest/lowest
+  // aren't skewed by the ramp-up period when less capital was deployed.
+  const fullyInvested = data.filter((p) => Math.abs(p.investedAmount - investedAmount) < 0.5);
+  const eligible = fullyInvested.length > 0 ? fullyInvested : data;
+  const withReturn = eligible.map((p) => ({ ...p, ret: p.investedAmount > 0 ? (p.currentValue - p.investedAmount) / p.investedAmount : 0 }));
+  const bestPoint = withReturn.reduce((max, point) => point.currentValue > max.currentValue ? point : max, withReturn[0]);
+  const worstPoint = withReturn.reduce((min, point) => point.currentValue < min.currentValue ? point : min, withReturn[0]);
   const visibleBreakdown = (breakdown || []).filter((item) => item.invested > 0 || item.current > 0);
 
   if (loading) {
