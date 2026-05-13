@@ -521,6 +521,7 @@ async function showNavigationInterstitialAd(): Promise<AdResult> {
     isAnyAdShowing = true;
     await AdMob.showInterstitial();
     interstitialLoaded = false;
+    engineRecord('navigation');
     return { granted: true, adShown: true };
   } catch (err: any) {
     interstitialLoaded = false;
