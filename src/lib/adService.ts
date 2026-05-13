@@ -312,11 +312,20 @@ async function loadRewardedAd(): Promise<void> {
   }
 }
 
-export async function showInterstitialAd(): Promise<AdResult> {
+export async function showInterstitialAd(placement: AdPlacement = 'pre_action'): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
   if (isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
   if (isFrequencyCapped()) return { granted: true, adShown: false, message: 'frequency-capped' };
+
+  const decision = engineCanShowAd(placement, { isAdFree: isAdFreeCached() });
+  if (!decision.allow) return { granted: true, adShown: false, message: decision.reason };
+
+  const { global } = getAdConfig();
+  if (global.simulationMode) {
+    engineRecord(placement);
+    return { granted: true, adShown: true, message: 'simulated' };
+  }
 
   try {
     if (!interstitialLoaded) {
@@ -328,6 +337,7 @@ export async function showInterstitialAd(): Promise<AdResult> {
     isAnyAdShowing = true;
     await AdMob.showInterstitial();
     interstitialLoaded = false;
+    engineRecord(placement);
     return { granted: true, adShown: true };
   } catch (err: any) {
     interstitialLoaded = false;
