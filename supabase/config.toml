@@ -39,3 +39,9 @@ project_id = "wfqgedgfwyfnqporblww"
     verify_jwt = false
   [functions.razorpay-verify-payment]
     verify_jwt = false
+  [functions.razorpay-create-subscription]
+    verify_jwt = false
+  [functions.razorpay-cancel-subscription]
+    verify_jwt = false
+  [functions.razorpay-webhook]
+    verify_jwt = false
