@@ -253,7 +253,7 @@ export default function ChartsPage() {
           {/* LEFT: Symbol + dropdown */}
           <div className="relative flex items-center h-full">
             <button
-              onClick={() => setSearchOpen(!searchOpen)}
+              onClick={() => { setSearchTarget(1); setSearchOpen(!searchOpen); }}
               className="flex items-center gap-1.5 px-2.5 h-9 rounded-lg transition-colors active:scale-95"
               style={{
                 background: searchOpen ? 'rgba(94, 234, 212, 0.08)' : 'rgba(255, 255, 255, 0.04)',
