@@ -127,7 +127,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
 
             {/* Disclaimer */}
             <div className="px-3 py-1.5 text-[10px] text-muted-foreground bg-muted/30 border-b border-border/60">
-              AI Insight — educational only. Not financial advice. Use LONG/SHORT terminology in paper trading.
+              AI Insight — educational only. Not financial advice.
             </div>
 
 
