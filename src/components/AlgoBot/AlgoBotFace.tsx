@@ -1,19 +1,61 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 
 /**
- * AlgoBot face: robotic LED-style square pupils that scan in all directions,
- * and a "birth / power-on" boot sequence on first mount — head materializes,
- * antenna ignites, eyes flicker online, then the bot settles into idle.
+ * AlgoBot face: tiny LED-style square pupils that scan in all directions,
+ * with a "birth / power-on" boot sequence on first mount and a synthesized
+ * robotic power-on chirp via Web Audio.
  */
 type Phase = 'birth' | 'boot' | 'awake';
 
+// Synthesize a short robotic boot chirp using Web Audio (no network, no asset).
+function playBootSound() {
+  try {
+    const AC: typeof AudioContext = (window as any).AudioContext || (window as any).webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const now = ctx.currentTime;
+
+    // Helper: a short tone with envelope
+    const beep = (freqStart: number, freqEnd: number, start: number, dur: number, type: OscillatorType = 'square', vol = 0.08) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, now + start);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + start + dur);
+      gain.gain.setValueAtTime(0, now + start);
+      gain.gain.linearRampToValueAtTime(vol, now + start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + start);
+      osc.stop(now + start + dur + 0.02);
+    };
+
+    // Power-on rising chirp + two confirmation beeps
+    beep(180, 880, 0.00, 0.45, 'sawtooth', 0.06);
+    beep(660, 660, 0.55, 0.08, 'square', 0.07);
+    beep(990, 990, 0.70, 0.10, 'square', 0.07);
+
+    // Auto-close context after sound finishes
+    setTimeout(() => ctx.close().catch(() => {}), 1200);
+  } catch {
+    /* silent fail — audio is non-critical */
+  }
+}
+
 export default function AlgoBotFace({ size = 28 }: { size?: number }) {
   const [phase, setPhase] = useState<Phase>('birth');
+  const playedRef = useRef(false);
 
   useEffect(() => {
-    const t1 = setTimeout(() => setPhase('boot'), 700);   // chassis materialized
-    const t2 = setTimeout(() => setPhase('awake'), 1900); // eyes online, fully alive
+    // Play the boot sound only once per session (avoid noise on every render/route)
+    if (!playedRef.current && !sessionStorage.getItem('algobot:booted')) {
+      playedRef.current = true;
+      sessionStorage.setItem('algobot:booted', '1');
+      playBootSound();
+    }
+    const t1 = setTimeout(() => setPhase('boot'), 700);
+    const t2 = setTimeout(() => setPhase('awake'), 1900);
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, []);
 
@@ -28,7 +70,6 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
       viewBox="0 0 64 64"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      // Birth: spawn from a tiny dot. Awake: gentle idle bob.
       initial={{ scale: 0, opacity: 0, rotate: -20 }}
       animate={
         awake
@@ -65,7 +106,7 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
           awake
             ? { opacity: [0.5, 1, 0.5], scale: [0.85, 1.2, 0.85] }
             : booting
-              ? { opacity: [0, 1, 0.3, 1, 0.6, 1], scale: [0.6, 1.3, 0.9, 1.2, 1, 1.1] } // ignition flicker
+              ? { opacity: [0, 1, 0.3, 1, 0.6, 1], scale: [0.6, 1.3, 0.9, 1.2, 1, 1.1] }
               : { opacity: 0, scale: 0.4 }
         }
         transition={awake ? { duration: 1.5, repeat: Infinity, ease: 'easeInOut' } : { duration: 1.2 }}
@@ -75,40 +116,37 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
       <rect x="10" y="14" width="44" height="38" rx="11" fill="currentColor" opacity="0.18" />
       <rect x="10" y="14" width="44" height="38" rx="11" fill="none" stroke="currentColor" strokeWidth="2.4" />
 
-      {/* Bolts on the side — robotic detail */}
+      {/* Bolts */}
       <circle cx="11" cy="22" r="1" fill="currentColor" opacity="0.55" />
       <circle cx="11" cy="44" r="1" fill="currentColor" opacity="0.55" />
       <circle cx="53" cy="22" r="1" fill="currentColor" opacity="0.55" />
       <circle cx="53" cy="44" r="1" fill="currentColor" opacity="0.55" />
 
-      {/* Eye SCREENS (rounded rects = mini displays) */}
+      {/* Eye SCREENS */}
       <rect x="16" y="25" width="13" height="11" rx="2.5" fill="url(#bot-screen)" stroke="currentColor" strokeWidth="1.2" />
       <rect x="35" y="25" width="13" height="11" rx="2.5" fill="url(#bot-screen)" stroke="currentColor" strokeWidth="1.2" />
 
-      {/* Boot scanline sweep across each eye screen — only during boot */}
+      {/* Boot scanline sweep */}
       {booting && (
         <>
           <motion.rect
             x="16" y="25" width="13" height="1.5" fill="currentColor" opacity="0.85"
-            initial={{ y: 25 }}
-            animate={{ y: [25, 36, 25] }}
+            initial={{ y: 25 }} animate={{ y: [25, 36, 25] }}
             transition={{ duration: 0.8, repeat: 1, ease: 'linear' }}
           />
           <motion.rect
             x="35" y="25" width="13" height="1.5" fill="currentColor" opacity="0.85"
-            initial={{ y: 25 }}
-            animate={{ y: [25, 36, 25] }}
+            initial={{ y: 25 }} animate={{ y: [25, 36, 25] }}
             transition={{ duration: 0.8, repeat: 1, ease: 'linear' }}
           />
         </>
       )}
 
-      {/* PUPILS — square LED blocks with glow halo */}
+      {/* PUPILS — tiny LED dots with glow halo */}
       <motion.g
         animate={
           awake
             ? {
-                // 8-direction patrol
                 x: [0, -2.5, -1.8, 0, 1.8, 2.5, 1.8, 0, -1.8, 0],
                 y: [0, 0, -1.5, -2, -1.5, 0, 1.5, 2, 1.5, 0],
               }
@@ -122,23 +160,23 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
       >
         {/* glow halos */}
         <motion.circle
-          cx="22.5" cy="30.5" r="3.2" fill="url(#bot-pupil-glow)"
-          animate={awake ? { opacity: [0.5, 0.9, 0.5] } : booting ? { opacity: [0, 0.8, 0.2, 0.9] } : { opacity: 0 }}
+          cx="22.5" cy="30.5" r="2.4" fill="url(#bot-pupil-glow)"
+          animate={awake ? { opacity: [0.45, 0.85, 0.45] } : booting ? { opacity: [0, 0.8, 0.2, 0.85] } : { opacity: 0 }}
           transition={awake ? { duration: 2, repeat: Infinity, ease: 'easeInOut' } : { duration: 1.2 }}
         />
         <motion.circle
-          cx="41.5" cy="30.5" r="3.2" fill="url(#bot-pupil-glow)"
-          animate={awake ? { opacity: [0.5, 0.9, 0.5] } : booting ? { opacity: [0, 0.8, 0.2, 0.9] } : { opacity: 0 }}
+          cx="41.5" cy="30.5" r="2.4" fill="url(#bot-pupil-glow)"
+          animate={awake ? { opacity: [0.45, 0.85, 0.45] } : booting ? { opacity: [0, 0.8, 0.2, 0.85] } : { opacity: 0 }}
           transition={awake ? { duration: 2, repeat: Infinity, ease: 'easeInOut' } : { duration: 1.2 }}
         />
-        {/* square LED pupils */}
+        {/* tiny square LED pupils (1.6x1.6) */}
         <motion.rect
-          x="21" y="29" width="3" height="3" rx="0.6" fill="currentColor"
+          x="21.7" y="29.7" width="1.6" height="1.6" rx="0.3" fill="currentColor"
           animate={
             awake
               ? { opacity: [1, 1, 0.05, 1, 1, 1, 0.05, 1] }
               : booting
-                ? { opacity: [0, 1, 0.1, 1, 0.4, 1] } // CRT-style boot flicker
+                ? { opacity: [0, 1, 0.1, 1, 0.4, 1] }
                 : { opacity: 0 }
           }
           transition={
@@ -148,7 +186,7 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
           }
         />
         <motion.rect
-          x="40" y="29" width="3" height="3" rx="0.6" fill="currentColor"
+          x="40.7" y="29.7" width="1.6" height="1.6" rx="0.3" fill="currentColor"
           animate={
             awake
               ? { opacity: [1, 1, 0.05, 1, 1, 1, 0.05, 1] }
@@ -164,7 +202,7 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
         />
       </motion.g>
 
-      {/* Mouth — flat speaker grill while booting, gentle smile when awake */}
+      {/* Mouth */}
       {!awake ? (
         <motion.g
           animate={booting ? { opacity: [0, 0.8, 1] } : { opacity: 0 }}
