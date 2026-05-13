@@ -246,14 +246,14 @@ export default function PortfolioPerformanceSection({
                   return active && payload?.length ? (
                     <div className="rounded-2xl border p-3 shadow-xl" style={{ background: 'hsl(0 0% 100%)', borderColor: 'hsl(220 16% 90%)' }}>
                       <p className="mb-1 text-[10px] font-black uppercase tracking-wide" style={{ color: 'hsl(220 9% 46%)' }}>{label}</p>
-                      <p className="text-xs font-black text-loss">Current: {formatMoney(Number(currentPayload?.value ?? 0), currency)}</p>
-                      <p className="text-xs font-black text-gain">Invested: {formatMoney(Number(investedPayload?.value ?? 0), currency)}</p>
+                      <p className="text-xs font-black" style={{ color: 'hsl(217 91% 55%)' }}>Current: {formatMoney(Number(currentPayload?.value ?? 0), currency)}</p>
+                      <p className="text-xs font-black" style={{ color: 'hsl(220 9% 46%)' }}>Invested: {formatMoney(Number(investedPayload?.value ?? 0), currency)}</p>
                     </div>
                   ) : null;
                 }}
               />
-              <Line type="monotone" dataKey="currentValue" stroke="hsl(var(--loss))" strokeWidth={3} dot={false} activeDot={{ r: 4 }} isAnimationActive animationDuration={850} />
-              <Line type="monotone" dataKey="investedAmount" stroke="hsl(var(--gain))" strokeWidth={2.5} dot={false} isAnimationActive animationDuration={850} />
+              <Line type="monotone" dataKey="currentValue" stroke="hsl(217 91% 55%)" strokeWidth={3} dot={false} activeDot={{ r: 4 }} isAnimationActive animationDuration={850} />
+              <Line type="monotone" dataKey="investedAmount" stroke="hsl(220 9% 55%)" strokeWidth={2} strokeDasharray="5 5" dot={false} isAnimationActive animationDuration={850} />
             </LineChart>
           </ResponsiveContainer>
         </div>
