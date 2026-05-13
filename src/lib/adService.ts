@@ -418,10 +418,11 @@ export async function showTradeAdBeforeExecution(): Promise<AdResult> {
 export async function showStartupInterstitialAd(options: StartupAdOptions = {}): Promise<AdResult> {
   if (!isNative() || !isInitialized) return { granted: true, adShown: false, message: 'disabled' };
   if (Date.now() < skipStartupAdsUntil) return { granted: true, adShown: false, message: 'fresh-login-skip' };
-  await new Promise((resolve) => setTimeout(resolve, cfg().startupDelayMs));
+
+  const startupCfg = getAdConfig().placements.startup;
+  await new Promise((resolve) => setTimeout(resolve, startupCfg.delayMs ?? cfg().startupDelayMs));
   if (Date.now() < skipStartupAdsUntil) return { granted: true, adShown: false, message: 'fresh-login-skip' };
 
-  // Fresh async ad-free check — billing may have resolved during the delay
   try {
     const adFree = await isAdFreeUser();
     if (adFree) return { granted: true, adShown: false, message: 'pro-user' };
@@ -431,7 +432,11 @@ export async function showStartupInterstitialAd(options: StartupAdOptions = {}):
   if (options.ignoreTimedSuppression && Date.now() >= adSuppressedUntil) {
     adSuppressedUntil = 0;
   }
-  return showInterstitialAd();
+
+  const decision = engineShouldShowStartupAd({ isAdFree: isAdFreeCached() });
+  if (!decision.allow) return { granted: true, adShown: false, message: decision.reason };
+
+  return showInterstitialAd('startup');
 }
 
 // Track when app went to background for resume ad logic
