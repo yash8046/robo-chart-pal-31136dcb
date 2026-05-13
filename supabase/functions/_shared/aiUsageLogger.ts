@@ -15,6 +15,16 @@ export interface AiUsageEvent {
   credits_cost?: number | null;
   latency_ms?: number | null;
   metadata?: Record<string, unknown>;
+  // Enriched telemetry (Migration 3)
+  request_id?: string | null;
+  ip_hash?: string | null;
+  fingerprint_hash?: string | null;
+  ua_hash?: string | null;
+  country?: string | null;
+  upstream_status?: number | null;
+  rate_limit_hit?: boolean | null;
+  replayed?: boolean | null;
+  cost_estimate_usd?: number | null;
 }
 
 let _client: ReturnType<typeof createClient> | null = null;
@@ -31,7 +41,6 @@ export function logAiUsage(ev: AiUsageEvent): void {
   try {
     const c = client();
     if (!c) return;
-    // Fire and forget; don't await
     c.from("ai_usage").insert({
       user_id: ev.user_id ?? null,
       function_name: ev.function_name,
@@ -45,6 +54,15 @@ export function logAiUsage(ev: AiUsageEvent): void {
       credits_cost: ev.credits_cost ?? 0,
       latency_ms: ev.latency_ms ?? null,
       metadata: ev.metadata ?? {},
+      request_id: ev.request_id ?? null,
+      ip_hash: ev.ip_hash ?? null,
+      fingerprint_hash: ev.fingerprint_hash ?? null,
+      ua_hash: ev.ua_hash ?? null,
+      country: ev.country ?? null,
+      upstream_status: ev.upstream_status ?? null,
+      rate_limit_hit: ev.rate_limit_hit ?? false,
+      replayed: ev.replayed ?? false,
+      cost_estimate_usd: ev.cost_estimate_usd ?? null,
     }).then(({ error }) => {
       if (error) console.error("[ai_usage] insert failed:", error.message);
     });
