@@ -348,7 +348,8 @@ export default function ChartsPage() {
                       <button
                         key={p.symbol}
                         onClick={() => {
-                          setSelectedPair(p.symbol);
+                          if (searchTarget === 2) setPane2Pair(p.symbol);
+                          else setSelectedPair(p.symbol);
                           setSearchOpen(false);
                           setSearchQuery('');
                         }}
