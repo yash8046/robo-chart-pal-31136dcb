@@ -26,7 +26,15 @@ export const QUICK_ACTIONS: QuickAction[] = [
 
 export default function QuickActions({ onPick, disabled }: { onPick: (a: QuickAction) => void; disabled?: boolean }) {
   return (
-    <div className="px-3 pb-2 pt-1 overflow-x-auto scrollbar-none">
+    <div
+      className="px-3 pb-2 pt-1 overflow-x-auto scrollbar-none"
+      onWheel={(e) => {
+        // Convert vertical wheel to horizontal scroll on desktop
+        if (e.deltaY !== 0 && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          e.currentTarget.scrollLeft += e.deltaY;
+        }
+      }}
+    >
       <div className="flex gap-1.5 w-max">
         {QUICK_ACTIONS.map((a) => (
           <motion.button
