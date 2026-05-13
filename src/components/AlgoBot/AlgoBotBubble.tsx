@@ -99,15 +99,15 @@ export default function AlgoBotBubble() {
             transition={{ type: 'spring', stiffness: 300, damping: 24 }}
             className={`fixed ${onChartsPage ? 'z-[131]' : 'z-[171]'} max-w-[230px]`}
             style={{
-              right: 'calc(env(safe-area-inset-right, 0px) + 5rem)',
+              right: 'calc(env(safe-area-inset-right, 0px) + 0.75rem)',
               bottom: onChartsPage
-                ? 'calc(env(safe-area-inset-bottom, 0px) + 188px)'
-                : 'calc(env(safe-area-inset-bottom, 0px) + 88px)',
+                ? 'calc(env(safe-area-inset-bottom, 0px) + 244px)'
+                : 'calc(env(safe-area-inset-bottom, 0px) + 144px)',
             }}
           >
             <button
               onClick={() => { setShowGreeting(false); setOpen(true); }}
-              className="relative block text-left rounded-2xl rounded-br-sm bg-background/95 backdrop-blur-xl border border-primary/30 shadow-[0_8px_28px_hsl(var(--primary)/0.35)] px-3 py-2 pr-7"
+              className="relative block text-left rounded-2xl rounded-br-sm bg-background/95 backdrop-blur-xl border border-primary/30 shadow-[0_8px_28px_hsl(var(--primary)/0.35)] px-3 py-2 pr-7 text-foreground"
             >
               <div className="text-[11px] font-semibold text-primary mb-0.5">Algo Bot</div>
               <div className="text-xs text-foreground leading-snug">How may I help you today?</div>
@@ -119,7 +119,7 @@ export default function AlgoBotBubble() {
               >
                 <X className="w-3 h-3" />
               </span>
-              <span className="absolute -bottom-1 right-3 w-2.5 h-2.5 rotate-45 bg-background/95 border-r border-b border-primary/30" />
+              <span className="absolute -bottom-1 right-5 w-2.5 h-2.5 rotate-45 bg-background/95 border-r border-b border-primary/30" />
             </button>
           </motion.div>
         )}
