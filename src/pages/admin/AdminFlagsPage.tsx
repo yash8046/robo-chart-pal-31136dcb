@@ -10,6 +10,8 @@ import { Search, Flag, Zap, Plus, AlertOctagon, Save, X } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
+import { Slider } from '@/components/ui/slider';
 
 const CATEGORIES = ['all', 'ai', 'trading', 'monetization', 'auth', 'notifications', 'ui', 'general'];
 
@@ -156,51 +158,96 @@ function FlagEditor({ flag, onClose }: { flag: FeatureFlag | null; onClose: () =
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto border-white/5 bg-[#0B0F1A] sm:max-w-lg">
-        <DialogHeader><DialogTitle>{isNew ? 'New Feature Flag' : `Edit · ${flag!.key}`}</DialogTitle></DialogHeader>
+      <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden border-white/10 bg-[#0B0F1A] p-0 sm:max-w-lg">
+        <DialogHeader className="shrink-0 border-b border-white/5 px-5 py-4">
+          <DialogTitle className="flex min-w-0 items-center gap-2 text-base">
+            <span className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-md',
+              form.is_kill_switch ? 'bg-destructive/15 text-destructive' : 'bg-primary/15 text-primary')}>
+              {form.is_kill_switch ? <AlertOctagon className="h-3.5 w-3.5" /> : <Flag className="h-3.5 w-3.5" />}
+            </span>
+            <span className="truncate">{isNew ? 'New Feature Flag' : flag!.name}</span>
+            {!isNew && <code className="ml-1 hidden rounded bg-white/5 px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground sm:inline">{flag!.key}</code>}
+          </DialogTitle>
+        </DialogHeader>
 
-        <div className="space-y-3">
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <Field label="Key (lowercase, snake_case)">
-            <Input value={form.key} disabled={!isNew} onChange={(e) => setForm({ ...form, key: e.target.value })} className="border-white/5 bg-transparent" />
+            <Input value={form.key} disabled={!isNew} onChange={(e) => setForm({ ...form, key: e.target.value })} className="border-white/10 bg-white/[0.02] font-mono text-xs disabled:opacity-60" />
           </Field>
           <Field label="Display name">
-            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="border-white/5 bg-transparent" />
+            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="border-white/10 bg-white/[0.02]" />
           </Field>
           <Field label="Description">
-            <Input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="border-white/5 bg-transparent" />
+            <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} className="resize-none border-white/10 bg-white/[0.02] text-sm" />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Category">
               <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className="h-10 w-full rounded-md border border-white/5 bg-transparent px-3 text-sm capitalize">
-                {CATEGORIES.filter((c) => c !== 'all').map((c) => <option key={c} value={c}>{c}</option>)}
+                className="h-10 w-full rounded-md border border-white/10 bg-white/[0.02] px-3 text-sm capitalize outline-none focus:border-primary/40">
+                {CATEGORIES.filter((c) => c !== 'all').map((c) => <option key={c} value={c} className="bg-[#0B0F1A]">{c}</option>)}
               </select>
             </Field>
-            <Field label={`Rollout % (${form.rollout_percentage})`}>
-              <Input type="number" min={0} max={100} value={form.rollout_percentage}
-                onChange={(e) => setForm({ ...form, rollout_percentage: parseInt(e.target.value || '0') })} className="border-white/5 bg-transparent" />
+            <Field label={`Rollout — ${form.rollout_percentage}%`}>
+              <div className="flex h-10 items-center gap-3 rounded-md border border-white/10 bg-white/[0.02] px-3">
+                <Slider value={[form.rollout_percentage]} min={0} max={100} step={1}
+                  onValueChange={([v]) => setForm({ ...form, rollout_percentage: v })} className="flex-1" />
+                <span className="w-9 text-right font-mono text-xs text-muted-foreground">{form.rollout_percentage}%</span>
+              </div>
             </Field>
           </div>
-          <Field label="Value (JSON — use null, true, &quot;normal&quot;, 42, etc.)">
-            <Input value={form.value_str} onChange={(e) => setForm({ ...form, value_str: e.target.value })} className="border-white/5 bg-transparent font-mono text-xs" />
+          <Field label='Value (JSON — null, true, "normal", 42)'>
+            <Input value={form.value_str} onChange={(e) => setForm({ ...form, value_str: e.target.value })} className="border-white/10 bg-white/[0.02] font-mono text-xs" />
           </Field>
-          <div className="flex items-center justify-between rounded-md border border-white/5 bg-white/[0.02] px-3 py-2">
-            <div><div className="text-sm font-medium">Enabled</div><div className="text-xs text-muted-foreground">Master on/off</div></div>
-            <Switch checked={form.enabled} onCheckedChange={(v) => setForm({ ...form, enabled: v })} />
-          </div>
-          <div className="flex items-center justify-between rounded-md border border-white/5 bg-white/[0.02] px-3 py-2">
-            <div><div className="text-sm font-medium">Kill switch</div><div className="text-xs text-muted-foreground">Mark as critical disable for emergencies</div></div>
-            <Switch checked={form.is_kill_switch} onCheckedChange={(v) => setForm({ ...form, is_kill_switch: v })} />
+
+          <div className="space-y-2">
+            <ToggleRow
+              title="Enabled"
+              hint="Master on/off switch"
+              checked={form.enabled}
+              onChange={(v) => setForm({ ...form, enabled: v })}
+            />
+            <ToggleRow
+              title="Kill switch"
+              hint="Mark as critical disable for emergencies"
+              checked={form.is_kill_switch}
+              onChange={(v) => setForm({ ...form, is_kill_switch: v })}
+              danger
+            />
           </div>
         </div>
 
-        <DialogFooter className="gap-2">
-          {!isNew && <Button variant="destructive" size="sm" onClick={remove}>Delete</Button>}
-          <Button variant="outline" size="sm" onClick={onClose}><X className="h-4 w-4" /> Cancel</Button>
-          <Button size="sm" onClick={save} disabled={saving || !form.key || !form.name}><Save className="h-4 w-4" /> Save</Button>
+        <DialogFooter className="shrink-0 flex-row items-center justify-between gap-2 border-t border-white/5 bg-white/[0.02] px-5 py-3 sm:justify-between">
+          <div>
+            {!isNew && (
+              <Button variant="ghost" size="sm" onClick={remove} className="text-destructive hover:bg-destructive/10 hover:text-destructive">
+                Delete
+              </Button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={onClose} className="border-white/10">Cancel</Button>
+            <Button size="sm" onClick={save} disabled={saving || !form.key || !form.name}>
+              <Save className="h-3.5 w-3.5" /> {saving ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ToggleRow({ title, hint, checked, onChange, danger }: { title: string; hint: string; checked: boolean; onChange: (v: boolean) => void; danger?: boolean }) {
+  return (
+    <div className={cn(
+      'flex items-center justify-between gap-3 rounded-md border px-3 py-2.5 transition-colors',
+      danger && checked ? 'border-destructive/30 bg-destructive/5' : 'border-white/10 bg-white/[0.02]',
+    )}>
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-medium">{title}</div>
+        <div className="text-xs text-muted-foreground">{hint}</div>
+      </div>
+      <Switch checked={checked} onCheckedChange={onChange} className="shrink-0 data-[state=unchecked]:bg-muted-foreground/40" />
+    </div>
   );
 }
 
