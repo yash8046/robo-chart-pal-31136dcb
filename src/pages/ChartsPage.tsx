@@ -218,7 +218,7 @@ export default function ChartsPage() {
       {/* TOP HEADER — 56px, solid dark, NOT floating */}
       {!fullscreen && (
         <div
-          className={`${isLandscapeSmall ? 'h-11' : 'h-14'} chart-top-toolbar-debug flex-shrink-0 flex items-center justify-between px-3 z-20 relative border-b`}
+          className={`${isLandscapeSmall ? 'h-11' : 'h-14'} chart-top-toolbar-debug flex-shrink-0 flex items-center justify-between px-3 ${searchOpen ? 'z-[190]' : 'z-20'} relative border-b`}
           style={{
             background: 'hsl(var(--panel-header))',
             borderColor: 'hsl(var(--border-color))',
@@ -247,7 +247,7 @@ export default function ChartsPage() {
 
             {/* Dropdown */}
             {searchOpen && (
-              <div className="absolute top-full left-0 z-50 w-72 glass-card-strong rounded-xl mt-1 overflow-hidden animate-fade-slide-up">
+              <div className="absolute top-full left-0 z-[200] w-72 glass-card-strong rounded-xl mt-1 overflow-hidden animate-fade-slide-up">
                 <div className="flex items-center gap-2 px-3 py-3 border-b border-border/20">
                   <Search className="w-3.5 h-3.5 text-muted-foreground/60" />
                   <input
@@ -464,7 +464,7 @@ export default function ChartsPage() {
       {/* Search overlay close */}
       {searchOpen && (
         <div
-          className="fixed inset-0 z-10 bg-foreground/10"
+          className="fixed inset-0 z-[150] bg-foreground/10"
           onClick={() => {
             setSearchOpen(false);
             setSearchQuery('');
