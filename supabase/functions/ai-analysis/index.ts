@@ -37,10 +37,41 @@ function fpToAbuse(fp: any) { return { ipHash: fp.ipHash, uaHash: fp.uaHash, fin
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   const startedAt = Date.now();
-  const userId = await getUserIdFromAuth(req.headers.get("Authorization"));
+  const requestId = newRequestId();
+  const fp = await getClientFingerprint(req);
+
+  // 1) Authenticate (server-derived userId only)
+  const auth = await authenticateRequest(req, corsHeaders);
+  if (!auth.userId || auth.error) {
+    recordAbuse({ ...fpToAbuse(fp), eventType: "auth_fail", functionName: FN });
+    return auth.error!;
+  }
+  const userId = auth.userId;
+
+  // 2) Rate limits
+  const blocked = await enforceLimits([
+    { scope: `user:${FN}`, key: userId,             max: 20, windowSeconds: 60 },
+    { scope: `user:${FN}:burst`, key: userId,       max: 5,  windowSeconds: 10 },
+    ...(fp.ipHash ? [{ scope: `ip:${FN}`, key: fp.ipHash, max: 100, windowSeconds: 3600 }] : []),
+  ]);
+  if (blocked) {
+    recordAbuse({ ...fpToAbuse(fp), userId, eventType: "rate_limit_hit", severity: "medium",
+      functionName: FN, metadata: { scope: blocked.blocked.scope, ...blocked.result } });
+    logAiUsage({ user_id: userId, function_name: FN, status: "rate_limited",
+      latency_ms: Date.now() - startedAt, request_id: requestId, rate_limit_hit: true, ...fpToLog(fp) });
+    return jsonResponse({ error: "Rate limited. Try again in a moment." }, 429);
+  }
 
   try {
-    const { indicators, pair, timeframe, ruleSignal, displayCurrencyLabel, displayCurrencySymbol } = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      recordAbuse({ ...fpToAbuse(fp), userId, eventType: "invalid_payload", functionName: FN });
+      return jsonResponse({ error: "Invalid body" }, 400);
+    }
+    const { indicators, pair, timeframe, ruleSignal, displayCurrencyLabel, displayCurrencySymbol } = body as any;
+    if (!pair || typeof pair !== "string" || pair.length > 32) return jsonResponse({ error: "Invalid pair" }, 400);
+    if (!timeframe || typeof timeframe !== "string") return jsonResponse({ error: "Invalid timeframe" }, 400);
+    if (!ruleSignal || !indicators) return jsonResponse({ error: "Missing indicators/ruleSignal" }, 400);
     const supabase = getSupabaseClient();
 
     const isIndian = pair.endsWith('.NS');
