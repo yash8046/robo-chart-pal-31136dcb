@@ -1,9 +1,24 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import StockLogo from '@/components/StockLogo';
 import { usePersonalization } from '@/hooks/usePersonalization';
 import { type RecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { supabase } from '@/integrations/supabase/client';
+
+const INDIAN_INDICES = new Set(['^NSEI', '^BSESN', '^NSEBANK']);
+const isIndianYahoo = (y?: string) => !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.has(y));
+
+let symbolRegionCache: Record<string, 'IN' | 'US'> | null = null;
+async function loadSymbolRegions(): Promise<Record<string, 'IN' | 'US'>> {
+  if (symbolRegionCache) return symbolRegionCache;
+  const { data } = await supabase.from('watchlist_stocks').select('symbol, yahoo_symbol').limit(2000);
+  const map: Record<string, 'IN' | 'US'> = {};
+  (data || []).forEach((row: any) => { map[String(row.symbol).toUpperCase()] = isIndianYahoo(row.yahoo_symbol) ? 'IN' : 'US'; });
+  symbolRegionCache = map;
+  return map;
+}
 
 const formatPrice = (price: number) => price > 0 ? `₹${price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—';
 
@@ -30,8 +45,15 @@ export default function RecentlyViewedStocks() {
   const navigate = useNavigate();
   const { recentlyViewed } = usePersonalization();
   const usMarketEnabled = useFeatureEnabled('us_market_enabled');
+  const [regions, setRegions] = useState<Record<string, 'IN' | 'US'>>(symbolRegionCache || {});
+  useEffect(() => {
+    if (usMarketEnabled) return;
+    let active = true;
+    loadSymbolRegions().then((m) => { if (active) setRegions(m); }).catch(() => {});
+    return () => { active = false; };
+  }, [usMarketEnabled]);
   const visibleItems = recentlyViewed
-    .filter((stock) => usMarketEnabled || !['AAPL', 'TSLA', 'NVDA'].includes(stock.symbol.toUpperCase()))
+    .filter((stock) => usMarketEnabled || regions[stock.symbol.toUpperCase()] !== 'US')
     .slice(0, 6);
 
   if (visibleItems.length === 0) return null;
