@@ -311,9 +311,14 @@ export default function ChartsPage() {
                           <button
                             key={item.symbol}
                             onClick={() => {
-                              // Auto-switch market region so chart fetches with the right mapping
-                              setMarketRegion(isIndian ? 'IN' : 'US');
-                              setSelectedSymbol(item.symbol);
+                              if (searchTarget === 2) {
+                                setPane2Region(isIndian ? 'IN' : 'US');
+                                setPane2Symbol(item.symbol);
+                              } else {
+                                // Auto-switch market region so chart fetches with the right mapping
+                                setMarketRegion(isIndian ? 'IN' : 'US');
+                                setSelectedSymbol(item.symbol);
+                              }
                               setSearchOpen(false);
                               setSearchQuery('');
                             }}
