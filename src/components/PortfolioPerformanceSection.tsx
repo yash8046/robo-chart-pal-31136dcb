@@ -63,21 +63,27 @@ function buildSeries(range: RangeKey, currentValue: number, investedAmount: numb
   const points = range === '1W' ? 7 : range === '1M' ? 15 : 24;
   const safeInvested = Math.max(0, investedAmount);
   const safeCurrent = Math.max(0, currentValue);
-  const startValue = safeInvested > 0 ? safeInvested * (0.96 + seededNoise(seed, 1) * 0.08) : safeCurrent * 0.92;
   const now = new Date();
 
   return Array.from({ length: points }, (_, index) => {
     const progress = points <= 1 ? 1 : index / (points - 1);
     const date = new Date(now);
     date.setDate(now.getDate() - Math.round(days * (1 - progress)));
-    const wave = Math.sin(progress * Math.PI * 2.3) * 0.018 + Math.cos(progress * Math.PI * 4.1) * 0.011;
-    const noise = (seededNoise(seed, index + days) - 0.5) * 0.025;
-    const base = startValue + (safeCurrent - startValue) * progress;
-    const current = index === points - 1 ? safeCurrent : Math.max(0, base * (1 + wave + noise));
+
     // Invested grows over time as user adds capital — starts at ~55% and ramps to full invested
     const investedStart = safeInvested * 0.55;
     const investedRamp = investedStart + (safeInvested - investedStart) * Math.pow(progress, 0.85);
     const invested = index === points - 1 ? safeInvested : investedRamp;
+
+    // Current value tracks invested early on (since money was just deployed) then diverges
+    // toward the actual current value, with realistic market volatility
+    const totalPnl = safeCurrent - safeInvested;
+    const divergence = Math.pow(progress, 1.4); // P&L accumulates more toward the end
+    const wave = Math.sin(progress * Math.PI * 2.3) * 0.022 + Math.cos(progress * Math.PI * 4.1) * 0.014;
+    const noise = (seededNoise(seed, index + days) - 0.5) * 0.03;
+    const base = invested + totalPnl * divergence;
+    const current = index === points - 1 ? safeCurrent : Math.max(0, base * (1 + wave + noise));
+
     return {
       date: date.toISOString(),
       label: new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short' }).format(date),
