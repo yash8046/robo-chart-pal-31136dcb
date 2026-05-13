@@ -145,27 +145,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
 
             {/* Composer */}
             <div className="border-t border-border/60 px-3 py-2 space-y-2">
-              <div className="flex gap-1">
-                {(['chat', 'analyze', 'report'] as BotMode[]).map((m) => {
-                  const isPicked = pickedMode === m;
-                  const isAuto = !isPicked && effectiveMode === m && autoUpgraded;
-                  return (
-                    <button
-                      key={m}
-                      onClick={() => setPickedMode(m)}
-                      className={`flex-1 text-[10px] rounded-md py-1 border transition-colors ${
-                        isPicked
-                          ? 'bg-primary/15 border-primary/40 text-primary'
-                          : isAuto
-                          ? 'bg-amber-500/10 border-amber-400/40 text-amber-400'
-                          : 'border-border/60 bg-card/40 text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      {m === 'chat' ? 'Chat' : m === 'analyze' ? 'Analyze' : 'Report'}
-                    </button>
-                  );
-                })}
-              </div>
+              <QuickActions onPick={handleQuickAction} disabled={streaming} />
               <div className="flex items-end gap-2">
                 <textarea
                   rows={1}
