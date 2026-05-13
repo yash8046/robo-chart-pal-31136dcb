@@ -21,7 +21,7 @@ const FALLBACK_ENABLED: Record<string, boolean> = {
   ai_global_kill: false,
   paper_trading_kill: false,
   crypto_enabled: true,
-  us_market_enabled: true,
+  us_market_enabled: false,
   algo_bot_enabled: true,
   explain_chart_enabled: true,
   signup_enabled: true,

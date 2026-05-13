@@ -32,6 +32,7 @@ import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { supabase } from '@/integrations/supabase/client';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 
 interface MasterStock {
   symbol: string;
@@ -49,6 +50,8 @@ const TABS = [
 ] as const;
 
 const DESKTOP_TABS = TABS.filter(tab => tab.key !== 'watchlist');
+
+const isUSStockRow = (stock: MasterStock) => !stock.yahoo_symbol.endsWith('.NS') && !stock.yahoo_symbol.endsWith('.BO') && !stock.yahoo_symbol.startsWith('^');
 
 const getHomeTabClass = (isActive: boolean, size: 'desktop' | 'mobile') => `relative flex items-center ${size === 'desktop' ? 'gap-2 px-5 py-2 text-[13px]' : 'gap-1.5 px-4 py-1.5 text-[12px]'} rounded-full font-semibold whitespace-nowrap transition-all duration-200 ease-out z-10 active:scale-[0.98] ${
   isActive
@@ -102,6 +105,7 @@ const Index = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [masterStocks, setMasterStocks] = useState<MasterStock[]>(masterStocksCache || []);
+  const usMarketEnabled = useFeatureEnabled('us_market_enabled');
   const isLowCredits = credits !== null && credits <= 4;
 
   useEffect(() => {
@@ -153,6 +157,7 @@ const Index = () => {
 
   const searchResults = searchQuery
     ? masterStocks
+        .filter(s => usMarketEnabled || !isUSStockRow(s))
         .filter(s =>
           s.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
           s.name.toLowerCase().includes(searchQuery.toLowerCase())
@@ -198,7 +203,7 @@ const Index = () => {
                   <div className="absolute top-full left-0 right-0 mt-1.5 glass-card-strong rounded-2xl shadow-2xl shadow-black/40 z-50 max-h-[360px] overflow-y-auto">
                     {searchResults.map(stock => {
                       const live = watchlistMap.get(stock.symbol);
-                      const isUS = !stock.yahoo_symbol.endsWith('.NS') && !stock.yahoo_symbol.endsWith('.BO') && !stock.yahoo_symbol.startsWith('^');
+                      const isUS = isUSStockRow(stock);
                       return (
                         <button key={stock.symbol} onMouseDown={() => navigate(`/stock/${stock.symbol}`)}
                           className="w-full flex items-center justify-between px-5 py-3 hover:bg-muted/20 transition-colors">
@@ -407,9 +412,7 @@ const Index = () => {
                 {searchResults.length > 0 ? (
                   searchResults.map(stock => {
                     const live = watchlistMap.get(stock.symbol);
-                    const isUS = !stock.yahoo_symbol.endsWith('.NS')
-                      && !stock.yahoo_symbol.endsWith('.BO')
-                      && !stock.yahoo_symbol.startsWith('^');
+                    const isUS = isUSStockRow(stock);
                     return (
                       <button
                         key={stock.symbol}

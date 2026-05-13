@@ -3,6 +3,7 @@ import StockLogo from '@/components/StockLogo';
 import { usePersonalization } from '@/hooks/usePersonalization';
 import { type RecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 
 const formatPrice = (price: number) => price > 0 ? `₹${price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—';
 
@@ -28,11 +29,14 @@ export function RecentlyViewedItem({ stock, onClick }: { stock: RecentlyViewedSt
 export default function RecentlyViewedStocks() {
   const navigate = useNavigate();
   const { recentlyViewed } = usePersonalization();
+  const usMarketEnabled = useFeatureEnabled('us_market_enabled');
+  const visibleItems = recentlyViewed
+    .filter((stock) => usMarketEnabled || !['AAPL', 'TSLA', 'NVDA'].includes(stock.symbol.toUpperCase()))
+    .slice(0, 6);
 
-  if (recentlyViewed.length === 0) return null;
+  if (visibleItems.length === 0) return null;
 
   const openStock = (symbol: string) => navigate(`/stock/${symbol}`);
-  const visibleItems = recentlyViewed.slice(0, 6);
 
   return (
     <section className="space-y-2">
