@@ -28,9 +28,28 @@ const INTERVALS = [
   { label: '1D', value: '1d' },
 ];
 
-export default function CryptoChart({ minimal = false, toolbarBottom = false, toolbarLeft = false }: { minimal?: boolean; toolbarBottom?: boolean; toolbarLeft?: boolean }) {
+export default function CryptoChart({
+  minimal = false,
+  toolbarBottom = false,
+  toolbarLeft = false,
+  pairOverride,
+  intervalOverride,
+  onIntervalChange,
+}: {
+  minimal?: boolean;
+  toolbarBottom?: boolean;
+  toolbarLeft?: boolean;
+  pairOverride?: string;
+  intervalOverride?: string;
+  onIntervalChange?: (interval: string) => void;
+}) {
   const navigate = useNavigate();
-  const { selectedPair, selectedInterval, setSelectedPair, setSelectedInterval, updatePositionPrice, usdToInr } = useCryptoStore();
+  const store = useCryptoStore();
+  const selectedPair = pairOverride ?? store.selectedPair;
+  const selectedInterval = intervalOverride ?? store.selectedInterval;
+  const setSelectedPair = store.setSelectedPair;
+  const setSelectedInterval = onIntervalChange ?? store.setSelectedInterval;
+  const { updatePositionPrice, usdToInr } = store;
   const { candles, livePrice, loading, error } = useCryptoData(selectedPair, selectedInterval);
   const chartRef = useRef<HTMLDivElement>(null);
   const candleSeriesRef = useRef<any>(null);
