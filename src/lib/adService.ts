@@ -7,6 +7,7 @@ import {
   RewardAdPluginEvents,
 } from '@capacitor-community/admob';
 import { isAdFreeCached, isAdFreeUser } from '@/lib/billingService';
+import { isFeatureEnabled } from '@/lib/featureFlags';
 
 interface AppOpenAdPlugin {
   preloadAd(): Promise<{ loaded: boolean }>;
@@ -157,7 +158,7 @@ function shouldSuppressAds(): boolean {
 }
 
 function canUseAds(): boolean {
-  return isNative() && isInitialized && !shouldSuppressAds();
+  return isNative() && isInitialized && isFeatureEnabled('ad_mode', true) && !shouldSuppressAds();
 }
 
 /** Check session-level frequency cap + global cooldown. */
