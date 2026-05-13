@@ -64,7 +64,7 @@ export default function AlgoBotBubble() {
           {!onChartsPage && <span className="absolute inset-0 rounded-full bg-primary/30 animate-ping" style={{ animationDuration: '2.4s' }} />}
           {/* Main bubble */}
           <span className="relative w-14 h-14 rounded-full bg-gradient-to-br from-primary via-primary/80 to-primary/40 backdrop-blur-xl flex items-center justify-center shadow-[0_8px_32px_hsl(var(--primary)/0.45),0_0_0_1px_hsl(var(--primary)/0.4)_inset] border border-primary/30 transition-all group-hover:shadow-[0_12px_36px_hsl(var(--primary)/0.6),0_0_0_1px_hsl(var(--primary)/0.6)_inset]">
-            <Bot className="w-6 h-6 text-primary-foreground drop-shadow" />
+            <span className="text-primary-foreground"><AlgoBotFace size={32} /></span>
             {hasUnread && (
               <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-rose-500 ring-2 ring-background animate-pulse" />
             )}
