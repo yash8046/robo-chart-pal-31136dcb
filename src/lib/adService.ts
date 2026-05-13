@@ -349,9 +349,28 @@ export async function showInterstitialAd(placement: AdPlacement = 'pre_action'):
 }
 
 /** Rewarded ads bypass frequency cap (user-initiated). */
-export async function showRewardedAd(_feature = 'Feature'): Promise<AdResult> {
+const FEATURE_TO_PLACEMENT: Record<string, AdPlacement> = {
+  'AI Insight': 'reward_ai_signal',
+  'Stock AI Signal': 'reward_ai_signal',
+  'Crypto AI Signal': 'reward_ai_signal',
+  'Explain Chart': 'reward_chart_explain',
+  'Strategy Builder': 'reward_strategy',
+  'Earn Credits': 'reward_credits',
+};
+
+export async function showRewardedAd(feature = 'Feature'): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
+
+  const placement: AdPlacement = FEATURE_TO_PLACEMENT[feature] ?? 'reward_ai_signal';
+  const decision = engineCanShowAd(placement, { isAdFree: isAdFreeCached() });
+  if (!decision.allow) return { granted: true, adShown: false, message: decision.reason };
+
+  const { global } = getAdConfig();
+  if (global.simulationMode) {
+    engineRecord(placement);
+    return { granted: true, adShown: true, message: 'simulated' };
+  }
 
   try {
     if (!rewardedAdLoaded) {
@@ -363,6 +382,7 @@ export async function showRewardedAd(_feature = 'Feature'): Promise<AdResult> {
     isAnyAdShowing = true;
     await AdMob.showRewardVideoAd();
     rewardedAdLoaded = false;
+    engineRecord(placement);
     return { granted: true, adShown: true };
   } catch (err: any) {
     rewardedAdLoaded = false;
