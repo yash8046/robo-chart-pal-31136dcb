@@ -132,13 +132,12 @@ export default function PortfolioPerformanceSection({
   const percentage = investedAmount > 0 ? (profit / investedAmount) * 100 : 0;
   const isProfit = profit >= 0;
   const data = useMemo(() => buildSeries(range, currentValue, investedAmount, `${seed}:${mode}`), [currentValue, investedAmount, mode, range, seed]);
-  // Only consider points where invested has reached its latest (full) value, so the highest/lowest
-  // aren't skewed by the ramp-up period when less capital was deployed.
-  const fullyInvested = data.filter((p) => Math.abs(p.investedAmount - investedAmount) < 0.5);
-  const eligible = fullyInvested.length > 0 ? fullyInvested : data;
-  const withReturn = eligible.map((p) => ({ ...p, ret: p.investedAmount > 0 ? (p.currentValue - p.investedAmount) / p.investedAmount : 0 }));
-  const bestPoint = withReturn.reduce((max, point) => point.currentValue > max.currentValue ? point : max, withReturn[0]);
-  const worstPoint = withReturn.reduce((min, point) => point.currentValue < min.currentValue ? point : min, withReturn[0]);
+  // Highest / Lowest are derived from the two real numbers we actually know (current vs invested),
+  // so they stay consistent across 1W / 1M / 3M / 6M instead of jumping with synthetic noise.
+  const highestValue = Math.max(currentValue, investedAmount);
+  const lowestValue = Math.min(currentValue, investedAmount);
+  const highestPct = investedAmount > 0 ? ((highestValue - investedAmount) / investedAmount) * 100 : 0;
+  const lowestPct = investedAmount > 0 ? ((lowestValue - investedAmount) / investedAmount) * 100 : 0;
   const visibleBreakdown = (breakdown || []).filter((item) => item.invested > 0 || item.current > 0);
 
   if (loading) {
