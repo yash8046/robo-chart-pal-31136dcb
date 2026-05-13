@@ -1,5 +1,16 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { logAiUsage, getUserIdFromAuth } from "../_shared/aiUsageLogger.ts";
+import { logAiUsage } from "../_shared/aiUsageLogger.ts";
+import {
+  authenticateRequest,
+  getClientFingerprint,
+  enforceLimits,
+  recordAbuse,
+  fetchWithTimeout,
+  TimeoutError,
+  newRequestId,
+  checkDailyTokenQuota,
+} from "../_shared/edgeGuard.ts";
+import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -7,23 +18,72 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+const FN = "explain-chart";
+const MODEL = "google/gemini-3-flash-preview";
+const COST = 1;
+
 serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   const startedAt = Date.now();
-  const userId = await getUserIdFromAuth(req.headers.get("Authorization"));
-  const model = "google/gemini-3-flash-preview";
+  const requestId = newRequestId();
+  const fp = await getClientFingerprint(req);
+
+  // 1) Authenticate
+  const auth = await authenticateRequest(req, corsHeaders);
+  if (!auth.userId || auth.error) {
+    recordAbuse({ ...fpToAbuse(fp), eventType: "auth_fail", functionName: FN });
+    return auth.error!;
+  }
+  const userId = auth.userId;
+
+  // 2) Rate limits
+  const blocked = await enforceLimits([
+    { scope: `user:${FN}`, key: userId,             max: 20, windowSeconds: 60 },
+    { scope: `user:${FN}:burst`, key: userId,       max: 5,  windowSeconds: 10 },
+    ...(fp.ipHash ? [{ scope: `ip:${FN}`, key: fp.ipHash, max: 100, windowSeconds: 3600 }] : []),
+  ]);
+  if (blocked) {
+    recordAbuse({ ...fpToAbuse(fp), userId, eventType: "rate_limit_hit", severity: "medium",
+      functionName: FN, metadata: { scope: blocked.blocked.scope, ...blocked.result } });
+    logAiUsage({ user_id: userId, function_name: FN, model: MODEL, status: "rate_limited",
+      latency_ms: Date.now() - startedAt, request_id: requestId, rate_limit_hit: true, ...fpToLog(fp) });
+    return jsonResponse({ error: "Rate limited. Try again in a moment." }, 429);
+  }
+
   try {
-    const { symbol, mode, indicators } = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      recordAbuse({ ...fpToAbuse(fp), userId, eventType: "invalid_payload", functionName: FN });
+      return jsonResponse({ error: "Invalid body" }, 400);
+    }
+    const { symbol, mode, indicators } = body as any;
+    if (!symbol || typeof symbol !== "string" || symbol.length > 64) {
+      return jsonResponse({ error: "Invalid symbol" }, 400);
+    }
+
+    // 3) Pre-check credits (do NOT deduct yet)
+    const pre = await precheckBalance(userId, COST);
+    if (!pre.ok) {
+      logAiUsage({ user_id: userId, function_name: FN, model: MODEL, status: "credits_exhausted",
+        latency_ms: Date.now() - startedAt, request_id: requestId, ...fpToLog(fp) });
+      return jsonResponse({ error: "INSUFFICIENT_CREDITS", credits: pre.total }, 402);
+    }
+
+    // 4) Daily token cap (rough estimate)
+    const quota = await checkDailyTokenQuota(userId, 800);
+    if (!quota.allowed) {
+      recordAbuse({ ...fpToAbuse(fp), userId, eventType: "token_cap_hit", severity: "medium",
+        functionName: FN, metadata: quota });
+      return jsonResponse({ error: "DAILY_AI_LIMIT_REACHED" }, 429);
+    }
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
+    if (!LOVABLE_API_KEY) return jsonResponse({ error: "AI service not configured" }, 503);
 
     const indicatorContext = indicators
-      ? `Current indicators: RSI=${indicators.rsi ?? 'N/A'}, MACD=${indicators.macd ?? 'N/A'}.`
-      : '';
+      ? `Current indicators: RSI=${indicators.rsi ?? "N/A"}, MACD=${indicators.macd ?? "N/A"}.`
+      : "";
 
     const systemPrompt = `You are a financial educator explaining chart patterns to beginners. 
 You must:
@@ -40,7 +100,7 @@ You must:
 
 Format with ** for headings and clear paragraphs separated by double newlines.`;
 
-    const userPrompt = `Explain the current chart for ${symbol} (${mode === 'stocks' ? 'Indian Stock Market' : 'Cryptocurrency'}). ${indicatorContext}
+    const userPrompt = `Explain the current chart for ${symbol} (${mode === "stocks" ? "Indian Stock Market" : "Cryptocurrency"}). ${indicatorContext}
 
 Provide a beginner-friendly explanation covering:
 1. Current Trend - What direction is the price moving?
@@ -50,66 +110,104 @@ Provide a beginner-friendly explanation covering:
 
 Keep it educational and easy to understand.`;
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-      }),
-    });
+    // 5) Call AI gateway with timeout
+    let response: Response;
+    try {
+      response = await fetchWithTimeout("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: MODEL,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+          ],
+        }),
+        timeoutMs: 25000,
+      });
+    } catch (e) {
+      const isTimeout = e instanceof TimeoutError;
+      logAiUsage({ user_id: userId, function_name: FN, model: MODEL, status: "error",
+        latency_ms: Date.now() - startedAt, error: isTimeout ? "timeout" : String(e),
+        request_id: requestId, ...fpToLog(fp) });
+      recordAbuse({ ...fpToAbuse(fp), userId, eventType: "upstream_error",
+        functionName: FN, severity: "low", metadata: { reason: isTimeout ? "timeout" : "fetch_failed" } });
+      return jsonResponse({ error: isTimeout ? "AI request timed out" : "AI service unavailable" }, 504);
+    }
 
     if (!response.ok) {
-      const status = response.status === 429 ? 'rate_limited' : response.status === 402 ? 'credits_exhausted' : 'error';
-      logAiUsage({ user_id: userId, function_name: 'explain-chart', model, mode: String(mode || ''),
-        status, latency_ms: Date.now() - startedAt, error: `gateway ${response.status}`,
-        metadata: { symbol } });
-      if (response.status === 429) {
-        return new Response(JSON.stringify({ error: "Rate limited. Please try again in a moment." }), {
-          status: 429,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
+      const status = response.status === 429 ? "rate_limited" : response.status === 402 ? "credits_exhausted" : "error";
+      logAiUsage({ user_id: userId, function_name: FN, model: MODEL, status,
+        latency_ms: Date.now() - startedAt, error: `gateway ${response.status}`,
+        request_id: requestId, upstream_status: response.status, ...fpToLog(fp) });
+      if (response.status === 429) return jsonResponse({ error: "AI provider rate limited. Try again." }, 429);
       if (response.status === 402) {
-        return new Response(JSON.stringify({
+        return jsonResponse({
           error: "AI_CREDITS_EXHAUSTED",
-          message: "AI credits are exhausted. Please add funds to continue using AI chart explanations.",
+          message: "AI provider credits exhausted. Please contact support.",
           fallback: false,
-        }), {
-          status: 200,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        }, 200);
       }
-      const text = await response.text();
-      console.error("AI gateway error:", response.status, text);
-      return new Response(JSON.stringify({ error: "AI service temporarily unavailable" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "AI service temporarily unavailable" }, 502);
     }
 
     const data = await response.json();
-    const explanation = data.choices?.[0]?.message?.content || "Unable to generate explanation.";
+    const explanation = data?.choices?.[0]?.message?.content;
     const usage = data?.usage || {};
-    logAiUsage({ user_id: userId, function_name: 'explain-chart', model, mode: String(mode || ''),
-      status: 'success', latency_ms: Date.now() - startedAt,
-      prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens,
-      total_tokens: usage.total_tokens, metadata: { symbol } });
 
-    return new Response(JSON.stringify({ explanation }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    // 6) Validate response BEFORE consuming
+    if (!explanation || typeof explanation !== "string" || explanation.trim().length < 20) {
+      logAiUsage({ user_id: userId, function_name: FN, model: MODEL, status: "error",
+        latency_ms: Date.now() - startedAt, error: "empty_or_invalid_response",
+        request_id: requestId, upstream_status: response.status, ...fpToLog(fp) });
+      return jsonResponse({ error: "AI returned no usable response" }, 502);
+    }
+
+    // 7) Consume credits AFTER success — idempotent, replay-safe
+    const consume = await consumeAfterSuccess(
+      userId,
+      COST,
+      `ai:${FN}`,
+      aiIdempotencyKey(FN, userId, requestId),
+      { symbol, mode, model: MODEL, request_id: requestId },
+    );
+
+    logAiUsage({
+      user_id: userId, function_name: FN, model: MODEL, mode: String(mode || ""),
+      status: "success", latency_ms: Date.now() - startedAt,
+      prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens,
+      total_tokens: usage.total_tokens, credits_cost: consume.ok ? COST : 0,
+      replayed: consume.replayed ?? false,
+      request_id: requestId, upstream_status: response.status, metadata: { symbol }, ...fpToLog(fp),
     });
+
+    return new Response(JSON.stringify({
+      explanation,
+      credits_remaining: consume.total,
+      credits_consumed: consume.ok ? COST : 0,
+      request_id: requestId,
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e) {
     console.error("explain-chart error:", e);
-    return new Response(
-      JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    logAiUsage({ user_id: userId, function_name: FN, model: MODEL, status: "error",
+      latency_ms: Date.now() - startedAt, error: e instanceof Error ? e.message : "unknown",
+      request_id: requestId, ...fpToLog(fp) });
+    return jsonResponse({ error: "Internal error" }, 500);
   }
 });
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+function fpToLog(fp: { ipHash: string|null; uaHash: string|null; fingerprintHash: string|null; country: string|null }) {
+  return {
+    ip_hash: fp.ipHash, ua_hash: fp.uaHash, fingerprint_hash: fp.fingerprintHash, country: fp.country,
+  };
+}
+function fpToAbuse(fp: { ipHash: string|null; uaHash: string|null; fingerprintHash: string|null; country: string|null }) {
+  return {
+    ipHash: fp.ipHash, uaHash: fp.uaHash, fingerprintHash: fp.fingerprintHash, country: fp.country,
+  };
+}
