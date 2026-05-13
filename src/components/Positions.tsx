@@ -141,8 +141,8 @@ export default function Positions() {
                 key={pos.id}
                 role="button"
                 tabIndex={0}
-                onClick={() => navigate(`/stock/${encodeURIComponent(pos.symbol)}`, { state: { focus: 'fundamentals' } })}
-                onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(pos.symbol)}`, { state: { focus: 'fundamentals' } })}
+                onClick={() => navigate(`/stock/${encodeURIComponent(pos.symbol)}`)}
+                onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(pos.symbol)}`)}
                 className="glass-surface rounded-2xl p-4 card-interactive active:bg-card/50 cursor-pointer"
               >
                 {/* Top: Symbol + P&L */}
