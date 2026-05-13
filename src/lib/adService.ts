@@ -448,7 +448,6 @@ export function recordAppBackgrounded() {
 export async function showResumeInterstitialAd(): Promise<AdResult> {
   if (!isNative() || !isInitialized) return { granted: true, adShown: false, message: 'disabled' };
 
-  // Fresh async ad-free check on resume — cached state may be stale
   try {
     const adFree = await isAdFreeUser();
     if (adFree) return { granted: true, adShown: false, message: 'pro-user' };
@@ -458,12 +457,14 @@ export async function showResumeInterstitialAd(): Promise<AdResult> {
   if (Date.now() - lastFullscreenAdEndedAt < RESUME_SUPPRESSION_MS) {
     return { granted: true, adShown: false, message: 'resume-suppressed' };
   }
-  // Only show resume ad if user was away for ≥30s (not quick app switches)
   if (lastBackgroundedAt > 0 && Date.now() - lastBackgroundedAt < cfg().resumeMinAwayMs) {
     return { granted: true, adShown: false, message: 'quick-switch-suppressed' };
   }
-  if (isFrequencyCapped()) return { granted: true, adShown: false, message: 'frequency-capped' };
-  return showInterstitialAd();
+
+  const decision = engineShouldShowResumeAd({ isAdFree: isAdFreeCached() });
+  if (!decision.allow) return { granted: true, adShown: false, message: decision.reason };
+
+  return showInterstitialAd('resume');
 }
 
 export function isAdReady(): boolean {
