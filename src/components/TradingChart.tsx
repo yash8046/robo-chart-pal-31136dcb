@@ -28,10 +28,31 @@ const TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W'];
 const displayChartSymbol = (symbol: string, marketRegion: string) =>
   displayStockSymbol(symbol) !== symbol ? displayStockSymbol(symbol) : (marketRegion === 'US' ? symbol : `${symbol}.NS`);
 
-export default function TradingChart({ minimal = false, toolbarBottom = false, toolbarLeft = false }: { minimal?: boolean; toolbarBottom?: boolean; toolbarLeft?: boolean }) {
+export default function TradingChart({
+  minimal = false,
+  toolbarBottom = false,
+  toolbarLeft = false,
+  symbolOverride,
+  timeframeOverride,
+  marketRegionOverride,
+  onTimeframeChange,
+}: {
+  minimal?: boolean;
+  toolbarBottom?: boolean;
+  toolbarLeft?: boolean;
+  symbolOverride?: string;
+  timeframeOverride?: string;
+  marketRegionOverride?: 'IN' | 'US';
+  onTimeframeChange?: (tf: string) => void;
+}) {
   const navigate = useNavigate();
   const chartRef = useRef<HTMLDivElement>(null);
-  const { selectedSymbol, selectedTimeframe, setSelectedTimeframe, updatePrice, marketRegion } = useTradingStore();
+  const store = useTradingStore();
+  const selectedSymbol = symbolOverride ?? store.selectedSymbol;
+  const selectedTimeframe = timeframeOverride ?? store.selectedTimeframe;
+  const marketRegion = marketRegionOverride ?? store.marketRegion;
+  const updatePrice = store.updatePrice;
+  const setSelectedTimeframe = onTimeframeChange ?? store.setSelectedTimeframe;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [chartApi, setChartApi] = useState<IChartApi | null>(null);
