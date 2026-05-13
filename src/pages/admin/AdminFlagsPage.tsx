@@ -93,7 +93,11 @@ export default function AdminFlagsPage() {
               )}
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1.5">
-              <Switch checked={f.enabled} onCheckedChange={() => toggle(f)} />
+              <Switch
+                checked={f.enabled}
+                onCheckedChange={() => toggle(f)}
+                className="data-[state=unchecked]:bg-muted-foreground/40"
+              />
               <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setEditing(f)}>Edit</Button>
             </div>
           </Card>
