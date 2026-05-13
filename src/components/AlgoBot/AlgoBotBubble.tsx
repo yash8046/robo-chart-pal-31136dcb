@@ -7,7 +7,7 @@ import { useFeatureEnabled } from '@/lib/featureFlags';
 
 const AlgoBotPanel = lazy(() => import('./AlgoBotPanel'));
 
-const HIDDEN_ROUTES = ['/auth', '/auth/callback', '/native-auth', '/reset-password'];
+const HIDDEN_ROUTES = ['/auth', '/auth/callback', '/native-auth', '/reset-password', '/admin'];
 
 export default function AlgoBotBubble() {
   const [open, setOpen] = useState(false);
