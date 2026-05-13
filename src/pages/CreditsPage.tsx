@@ -243,18 +243,22 @@ export default function CreditsPage() {
     if (!productId) return;
     setBillingLoading(productId);
     try {
-      // Web users → Razorpay; native Android → Google Play Billing
+      // Web users → Razorpay (recurring subscription); native Android → Google Play Billing
       if (!Capacitor.isNativePlatform()) {
-        const res = await payWithRazorpay(productId);
+        const res = isSubscriptionProduct(productId)
+          ? await subscribeWithRazorpay(productId)
+          : await payWithRazorpay(productId);
         if (res.cancelled) return;
         if (!res.success) {
           toast.error(res.error || 'Payment failed');
           return;
         }
+        // Credits arrive via webhook (subscription.charged). Poll briefly so UI reflects it.
         await fetchCredits();
         await refetch();
-        toast.success('Plan activated!');
-        setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Your subscription is ready.', creditsAdded: res.creditsAdded });
+        setTimeout(async () => { await fetchCredits(); await refetch(); }, 4000);
+        toast.success('Subscription activated! Credits will appear shortly.');
+        setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Auto-renewing monthly. Manage anytime in Profile.', creditsAdded: res.creditsAdded });
         return;
       }
       const result = await purchaseSubscription(productId);
