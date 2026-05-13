@@ -8,6 +8,15 @@ import {
 } from '@capacitor-community/admob';
 import { isAdFreeCached, isAdFreeUser } from '@/lib/billingService';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import {
+  canShowAd as engineCanShowAd,
+  recordImpression as engineRecord,
+  shouldShowNavigationAd as engineShouldShowNavAd,
+  shouldShowStartupAd as engineShouldShowStartupAd,
+  shouldShowResumeAd as engineShouldShowResumeAd,
+} from '@/services/adDecisionEngine';
+import { getAdConfig } from '@/config/adSystem';
+import type { AdPlacement } from '@/config/adSystem';
 
 interface AppOpenAdPlugin {
   preloadAd(): Promise<{ loaded: boolean }>;
@@ -303,11 +312,20 @@ async function loadRewardedAd(): Promise<void> {
   }
 }
 
-export async function showInterstitialAd(): Promise<AdResult> {
+export async function showInterstitialAd(placement: AdPlacement = 'pre_action'): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
   if (isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
   if (isFrequencyCapped()) return { granted: true, adShown: false, message: 'frequency-capped' };
+
+  const decision = engineCanShowAd(placement, { isAdFree: isAdFreeCached() });
+  if (!decision.allow) return { granted: true, adShown: false, message: decision.reason };
+
+  const { global } = getAdConfig();
+  if (global.simulationMode) {
+    engineRecord(placement);
+    return { granted: true, adShown: true, message: 'simulated' };
+  }
 
   try {
     if (!interstitialLoaded) {
@@ -319,6 +337,7 @@ export async function showInterstitialAd(): Promise<AdResult> {
     isAnyAdShowing = true;
     await AdMob.showInterstitial();
     interstitialLoaded = false;
+    engineRecord(placement);
     return { granted: true, adShown: true };
   } catch (err: any) {
     interstitialLoaded = false;
@@ -330,9 +349,28 @@ export async function showInterstitialAd(): Promise<AdResult> {
 }
 
 /** Rewarded ads bypass frequency cap (user-initiated). */
-export async function showRewardedAd(_feature = 'Feature'): Promise<AdResult> {
+const FEATURE_TO_PLACEMENT: Record<string, AdPlacement> = {
+  'AI Insight': 'reward_ai_signal',
+  'Stock AI Signal': 'reward_ai_signal',
+  'Crypto AI Signal': 'reward_ai_signal',
+  'Explain Chart': 'reward_chart_explain',
+  'Strategy Builder': 'reward_strategy',
+  'Earn Credits': 'reward_credits',
+};
+
+export async function showRewardedAd(feature = 'Feature'): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
+
+  const placement: AdPlacement = FEATURE_TO_PLACEMENT[feature] ?? 'reward_ai_signal';
+  const decision = engineCanShowAd(placement, { isAdFree: isAdFreeCached() });
+  if (!decision.allow) return { granted: true, adShown: false, message: decision.reason };
+
+  const { global } = getAdConfig();
+  if (global.simulationMode) {
+    engineRecord(placement);
+    return { granted: true, adShown: true, message: 'simulated' };
+  }
 
   try {
     if (!rewardedAdLoaded) {
@@ -344,6 +382,7 @@ export async function showRewardedAd(_feature = 'Feature'): Promise<AdResult> {
     isAnyAdShowing = true;
     await AdMob.showRewardVideoAd();
     rewardedAdLoaded = false;
+    engineRecord(placement);
     return { granted: true, adShown: true };
   } catch (err: any) {
     rewardedAdLoaded = false;
@@ -355,34 +394,35 @@ export async function showRewardedAd(_feature = 'Feature'): Promise<AdResult> {
 }
 
 /** Show an interstitial AFTER a completed action (post-trade, post-backtest). */
-export async function showAdAfterAction(delayMs = 2500): Promise<AdResult> {
+export async function showAdAfterAction(delayMs?: number, placement: AdPlacement = 'post_trade'): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
-  await new Promise((resolve) => setTimeout(resolve, delayMs));
-  return showInterstitialAd();
+  const cfgPlacement = getAdConfig().placements[placement];
+  const wait = delayMs ?? cfgPlacement?.delayMs ?? 2500;
+  await new Promise((resolve) => setTimeout(resolve, wait));
+  return showInterstitialAd(placement);
 }
 
 /** @deprecated — Use showAdAfterAction instead. Kept for backward compat. */
 export async function showAdBeforeAction(): Promise<AdResult> {
-  // Converted to post-action: just show with a short delay instead of blocking
-  return showAdAfterAction(500);
+  return showAdAfterAction(undefined, 'pre_action');
 }
 
 export async function showRewardedInterstitialAfterExecution(delayMs = 5000): Promise<AdResult> {
-  return showAdAfterAction(delayMs);
+  return showAdAfterAction(delayMs, 'post_trade');
 }
 
 export async function showTradeAdBeforeExecution(): Promise<AdResult> {
-  // No longer blocks trade — fires after with delay
-  return showAdAfterAction(2500);
+  return showAdAfterAction(undefined, 'post_trade');
 }
 
 export async function showStartupInterstitialAd(options: StartupAdOptions = {}): Promise<AdResult> {
   if (!isNative() || !isInitialized) return { granted: true, adShown: false, message: 'disabled' };
   if (Date.now() < skipStartupAdsUntil) return { granted: true, adShown: false, message: 'fresh-login-skip' };
-  await new Promise((resolve) => setTimeout(resolve, cfg().startupDelayMs));
+
+  const startupCfg = getAdConfig().placements.startup;
+  await new Promise((resolve) => setTimeout(resolve, startupCfg.delayMs ?? cfg().startupDelayMs));
   if (Date.now() < skipStartupAdsUntil) return { granted: true, adShown: false, message: 'fresh-login-skip' };
 
-  // Fresh async ad-free check — billing may have resolved during the delay
   try {
     const adFree = await isAdFreeUser();
     if (adFree) return { granted: true, adShown: false, message: 'pro-user' };
@@ -392,7 +432,11 @@ export async function showStartupInterstitialAd(options: StartupAdOptions = {}):
   if (options.ignoreTimedSuppression && Date.now() >= adSuppressedUntil) {
     adSuppressedUntil = 0;
   }
-  return showInterstitialAd();
+
+  const decision = engineShouldShowStartupAd({ isAdFree: isAdFreeCached() });
+  if (!decision.allow) return { granted: true, adShown: false, message: decision.reason };
+
+  return showInterstitialAd('startup');
 }
 
 // Track when app went to background for resume ad logic
@@ -404,7 +448,6 @@ export function recordAppBackgrounded() {
 export async function showResumeInterstitialAd(): Promise<AdResult> {
   if (!isNative() || !isInitialized) return { granted: true, adShown: false, message: 'disabled' };
 
-  // Fresh async ad-free check on resume — cached state may be stale
   try {
     const adFree = await isAdFreeUser();
     if (adFree) return { granted: true, adShown: false, message: 'pro-user' };
@@ -414,12 +457,14 @@ export async function showResumeInterstitialAd(): Promise<AdResult> {
   if (Date.now() - lastFullscreenAdEndedAt < RESUME_SUPPRESSION_MS) {
     return { granted: true, adShown: false, message: 'resume-suppressed' };
   }
-  // Only show resume ad if user was away for ≥30s (not quick app switches)
   if (lastBackgroundedAt > 0 && Date.now() - lastBackgroundedAt < cfg().resumeMinAwayMs) {
     return { granted: true, adShown: false, message: 'quick-switch-suppressed' };
   }
-  if (isFrequencyCapped()) return { granted: true, adShown: false, message: 'frequency-capped' };
-  return showInterstitialAd();
+
+  const decision = engineShouldShowResumeAd({ isAdFree: isAdFreeCached() });
+  if (!decision.allow) return { granted: true, adShown: false, message: decision.reason };
+
+  return showInterstitialAd('resume');
 }
 
 export function isAdReady(): boolean {
@@ -443,28 +488,28 @@ let lastNavAdShownAt = 0;
 
 
 /**
- * Call on every route change. Shows an interstitial every 3rd navigation.
+ * Call on every route change. The decision engine determines if a navigation
+ * interstitial should fire (threshold + cooldown + global rules).
  */
 export async function trackNavigationForAd(): Promise<void> {
   if (!canUseAds()) return;
-  if (isAdSuppressed()) return;
   if (isAnyAdShowing) return;
 
-  navCount++;
-  if (navCount < cfg().navAdInterval) return;
-  if (sessionAdCount >= cfg().maxAdsPerSession) return;
-  if (lastNavAdShownAt > 0 && Date.now() - lastNavAdShownAt < cfg().navAdCooldownMs) return;
+  const decision = engineShouldShowNavAd({ isAdFree: isAdFreeCached() });
+  if (!decision.allow) return;
 
-  navCount = 0;
-  lastNavAdShownAt = Date.now();
   showNavigationInterstitialAd().catch(() => {});
 }
 
 async function showNavigationInterstitialAd(): Promise<AdResult> {
   if (!canUseAds()) return { granted: true, adShown: false, message: 'disabled' };
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
-  if (isAdSuppressed()) return { granted: true, adShown: false, message: 'suppressed' };
-  if (sessionAdCount >= cfg().maxAdsPerSession) return { granted: true, adShown: false, message: 'session-capped' };
+
+  const { global } = getAdConfig();
+  if (global.simulationMode) {
+    engineRecord('navigation');
+    return { granted: true, adShown: true, message: 'simulated' };
+  }
 
   try {
     if (!interstitialLoaded) {
@@ -476,6 +521,7 @@ async function showNavigationInterstitialAd(): Promise<AdResult> {
     isAnyAdShowing = true;
     await AdMob.showInterstitial();
     interstitialLoaded = false;
+    engineRecord('navigation');
     return { granted: true, adShown: true };
   } catch (err: any) {
     interstitialLoaded = false;
