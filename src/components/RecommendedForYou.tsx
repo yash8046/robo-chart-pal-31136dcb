@@ -4,6 +4,7 @@ import StockGridSection from '@/components/StockGridSection';
 import { usePersonalization } from '@/hooks/usePersonalization';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 
 type RecommendationGridStock = {
   symbol: string;
@@ -25,21 +26,27 @@ function downsample(values: number[], maxPoints = 32): number[] {
 export default function RecommendedForYou() {
   const navigate = useNavigate();
   const { recommendations } = usePersonalization();
+  const usMarketEnabled = useFeatureEnabled('us_market_enabled');
   const [liveStocks, setLiveStocks] = useState<RecommendationGridStock[]>([]);
 
-  const fallbackStocks = useMemo<RecommendationGridStock[]>(() => recommendations.map((stock) => ({
+  const visibleRecommendations = useMemo(
+    () => recommendations.filter((stock) => usMarketEnabled || !US_RECOMMENDATION_SYMBOLS.has(stock.symbol.toUpperCase())),
+    [recommendations, usMarketEnabled],
+  );
+
+  const fallbackStocks = useMemo<RecommendationGridStock[]>(() => visibleRecommendations.map((stock) => ({
     symbol: stock.symbol,
     name: stock.name,
     price: stock.price,
     change: stock.changePercent,
     currency: '₹' as const,
-  })), [recommendations]);
+  })), [visibleRecommendations]);
 
   useEffect(() => {
     let active = true;
     setLiveStocks([]);
 
-    Promise.allSettled(recommendations.map(async (stock) => {
+    Promise.allSettled(visibleRecommendations.map(async (stock) => {
       const isUsStock = US_RECOMMENDATION_SYMBOLS.has(stock.symbol.toUpperCase());
       const data = await fetchYahooFinanceData(stock.symbol, 'SD_1D', false, isUsStock ? 'US' : 'IN');
       const usdToInr = isUsStock || data.currency === 'USD' ? await getUsdToInrRate() : 1;
@@ -71,9 +78,9 @@ export default function RecommendedForYou() {
     });
 
     return () => { active = false; };
-  }, [fallbackStocks, recommendations]);
+  }, [fallbackStocks, visibleRecommendations]);
 
-  if (recommendations.length === 0) return null;
+  if (visibleRecommendations.length === 0) return null;
 
   return (
     <StockGridSection
