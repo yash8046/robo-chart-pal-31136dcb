@@ -1,17 +1,20 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import {
+  dailyClaimIdempotencyKey,
+  requestHash,
+} from "../_shared/idempotency.ts";
 
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   try {
     const authHeader = req.headers.get("Authorization");
@@ -23,12 +26,11 @@ Deno.serve(async (req) => {
     }
 
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
-    const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
     });
     const { data: userData, error: userError } = await userClient.auth.getUser();
     const userId = userData?.user?.id;
-
     if (userError || !userId) {
       return new Response(JSON.stringify({ error: "Invalid token" }), {
         status: 401,
@@ -38,21 +40,20 @@ Deno.serve(async (req) => {
 
     await supabaseAdmin.rpc("ensure_credit_balance", { _user_id: userId });
 
-    // Get current subscription
     const { data: sub } = await supabaseAdmin
       .from("user_subscriptions")
       .select("last_daily_claim, purchased_credits, daily_reward_streak")
       .eq("user_id", userId)
       .single();
 
-    // Use IST date for anti-abuse (UTC+5:30)
+    // IST date for anti-abuse (UTC+5:30)
     const now = new Date();
     const istOffset = 5.5 * 60 * 60 * 1000;
     const istDate = new Date(now.getTime() + istOffset).toISOString().slice(0, 10);
 
     if (sub?.last_daily_claim === istDate) {
-      return new Response(JSON.stringify({ 
-        error: "Already claimed today", 
+      return new Response(JSON.stringify({
+        error: "Already claimed today",
         claimed: true,
         next_claim: istDate,
       }), {
@@ -61,35 +62,59 @@ Deno.serve(async (req) => {
       });
     }
 
-    const yesterdayIstDate = new Date(now.getTime() + istOffset - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const yesterdayIstDate = new Date(now.getTime() + istOffset - 24 * 60 * 60 * 1000)
+      .toISOString().slice(0, 10);
     const previousStreak = Number(sub?.daily_reward_streak ?? 0);
-    const nextStreak = sub?.last_daily_claim === yesterdayIstDate && previousStreak > 0
-      ? previousStreak + 1
-      : 1;
+    const nextStreak =
+      sub?.last_daily_claim === yesterdayIstDate && previousStreak > 0
+        ? previousStreak + 1
+        : 1;
     const DAILY_REWARD_AMOUNTS = [1, 1, 2, 2, 2, 3, 5] as const;
     const DAILY_REWARD = DAILY_REWARD_AMOUNTS[(nextStreak - 1) % DAILY_REWARD_AMOUNTS.length];
 
-    const { data: grantResult, error: grantError } = await supabaseAdmin.rpc("grant_credits", {
-      _user_id: userId,
-      _type: "bonus",
-      _bucket: "bonus",
-      _amount: DAILY_REWARD,
-      _source: "daily_login_reward",
-      _reference_id: `daily:${istDate}`,
-      _metadata: { claimed_date: istDate, streak_day: nextStreak },
+    // Server-generated idempotency key — guarantees one grant per user per IST day,
+    // even under concurrent double-tap or network retries.
+    const idemKey = dailyClaimIdempotencyKey(userId, istDate);
+    const reqHash = await requestHash({
+      userId,
+      istDate,
+      streak: nextStreak,
+      amount: DAILY_REWARD,
+      source: "daily_login_reward",
     });
 
-    if (grantError || grantResult?.error) {
-      console.error("daily credit grant failed:", grantError ?? grantResult);
-      return new Response(JSON.stringify({ error: grantResult?.error || "Could not add daily credits" }), {
+    const { data: grantResult, error: grantError } = await supabaseAdmin.rpc(
+      "grant_credits_v2",
+      {
+        _user_id: userId,
+        _bucket: "bonus",
+        _amount: DAILY_REWARD,
+        _source: "daily_login_reward",
+        _reference_id: `daily:${istDate}`,
+        _idempotency_key: idemKey,
+        _request_hash: reqHash,
+        _metadata: { claimed_date: istDate, streak_day: nextStreak },
+      },
+    );
+
+    if (grantError || (grantResult as { error?: string })?.error) {
+      console.error("daily credit grant_v2 failed:", grantError ?? grantResult);
+      return new Response(JSON.stringify({
+        error: (grantResult as { error?: string })?.error || "Could not add daily credits",
+      }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
+    const replayed = Boolean((grantResult as { replayed?: boolean })?.replayed);
+
     await supabaseAdmin
       .from("user_subscriptions")
-      .upsert({ user_id: userId, last_daily_claim: istDate, daily_reward_streak: nextStreak, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      .upsert(
+        { user_id: userId, last_daily_claim: istDate, daily_reward_streak: nextStreak, updated_at: new Date().toISOString() },
+        { onConflict: "user_id" },
+      );
 
     await supabaseAdmin.rpc("sync_legacy_credit_balance", { _user_id: userId });
 
@@ -99,12 +124,13 @@ Deno.serve(async (req) => {
       .eq("user_id", userId)
       .single();
 
-    const newCredits = creditRow?.credits ?? grantResult?.balance?.total ?? DAILY_REWARD;
+    const newCredits = creditRow?.credits ?? (grantResult as { balance_after?: number })?.balance_after ?? DAILY_REWARD;
 
-    return new Response(JSON.stringify({ 
-      success: true, 
-      credits: newCredits, 
-      added: DAILY_REWARD,
+    return new Response(JSON.stringify({
+      success: true,
+      replayed,
+      credits: newCredits,
+      added: replayed ? 0 : DAILY_REWARD,
       claimed_date: istDate,
       streak_day: nextStreak,
     }), {

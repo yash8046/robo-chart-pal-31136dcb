@@ -1,4 +1,67 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { purchaseIdempotencyKey, requestHash } from "./idempotency.ts";
+
+async function recordPurchaseLedger(
+  admin: ReturnType<typeof createClient>,
+  args: {
+    userId: string;
+    purchaseToken: string;
+    productId: string;
+    productType: "subs" | "inapp";
+    creditsAdded: number;
+    bucket: "monthly" | "topup";
+    source: string;
+    referenceId: string;
+    orderId: string | null;
+    quantity: number;
+    paidAmount: number | null;
+  },
+) {
+  if (!Number.isFinite(args.creditsAdded) || args.creditsAdded <= 0) return;
+  try {
+    const idemKey = await purchaseIdempotencyKey(args.purchaseToken);
+    const reqHash = await requestHash({
+      userId: args.userId,
+      purchaseToken: args.purchaseToken,
+      productId: args.productId,
+      productType: args.productType,
+      creditsAdded: args.creditsAdded,
+      bucket: args.bucket,
+      orderId: args.orderId,
+      quantity: args.quantity,
+    });
+    const { data, error } = await admin.rpc("record_ledger_entry", {
+      _user_id: args.userId,
+      _delta: args.creditsAdded,
+      _bucket: args.bucket,
+      _kind: "grant",
+      _source: args.source,
+      _reference_id: args.referenceId,
+      _idempotency_key: idemKey,
+      _request_hash: reqHash,
+      _metadata: {
+        product_id: args.productId,
+        product_type: args.productType,
+        order_id: args.orderId,
+        quantity: args.quantity,
+        paid_amount: args.paidAmount,
+      },
+    });
+    if (error || (data as { error?: string })?.error) {
+      console.error("ledger_record_failed", {
+        purchaseToken: args.purchaseToken,
+        error: error?.message ?? (data as { error?: string })?.error,
+      });
+    } else if ((data as { replayed?: boolean })?.replayed) {
+      console.log("ledger_replayed", { purchaseToken: args.purchaseToken });
+    }
+  } catch (err) {
+    console.error("ledger_record_threw", {
+      purchaseToken: args.purchaseToken,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
 
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -555,6 +618,29 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   }
 
   console.log("payment DB insert/update success", { purchaseToken: input.purchaseToken, productId: input.productId, creditsAdded: data?.creditsAdded ?? data?.credits_added, alreadyProcessed: data?.alreadyProcessed ?? data?.duplicate, ms: Date.now() - startedAt });
+
+  // Append immutable ledger entry. Only fires for fresh, non-duplicate grants.
+  // Failures here are logged but never block the payment response — reconciliation
+  // will surface any missing entries.
+  if (
+    !data?.alreadyProcessed && !data?.duplicate &&
+    Number(data?.creditsAdded ?? data?.credits_added ?? 0) > 0
+  ) {
+    await recordPurchaseLedger(admin, {
+      userId: input.userId,
+      purchaseToken: input.purchaseToken,
+      productId: input.productId,
+      productType: input.productType,
+      creditsAdded: Number(data?.creditsAdded ?? data?.credits_added ?? 0),
+      bucket: input.productType === "subs" ? "monthly" : "topup",
+      source: input.productType === "subs" ? "google_play_purchase_or_renewal" : "google_play_topup",
+      referenceId: referenceId,
+      orderId: input.orderId ?? verified?.orderId ?? null,
+      quantity: requestedQuantity,
+      paidAmount: input.totalAmount ?? null,
+    });
+  }
+
   const finalResult = input.source === "retry_job" ? { ...data, googleVerifiedNow: true, pendingVerification: false, fallbackCredited: false } : data;
   console.log("FINAL RESPONSE", finalResult);
   return finalResult;

@@ -2269,6 +2269,20 @@ export type Database = {
         }[]
       }
       reconcile_credit_balances: { Args: { _limit?: number }; Returns: Json }
+      record_ledger_entry: {
+        Args: {
+          _bucket: string
+          _delta: number
+          _idempotency_key: string
+          _kind: string
+          _metadata?: Json
+          _reference_id: string
+          _request_hash?: string
+          _source: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       register_device_token: {
         Args: {
           _device_info?: Json
