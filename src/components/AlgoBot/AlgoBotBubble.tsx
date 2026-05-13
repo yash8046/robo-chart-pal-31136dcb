@@ -14,7 +14,9 @@ export default function AlgoBotBubble() {
   const [hasUnread, setHasUnread] = useState(false);
   const location = useLocation();
   const { user } = useAuth();
-  const botEnabled = useFeatureEnabled('algo_bot_enabled') && !useFeatureEnabled('ai_global_kill');
+  const botFlagEnabled = useFeatureEnabled('algo_bot_enabled');
+  const aiKillSwitchOn = useFeatureEnabled('ai_global_kill');
+  const botEnabled = botFlagEnabled && !aiKillSwitchOn;
 
   useEffect(() => {
     if (open) setHasUnread(false);
