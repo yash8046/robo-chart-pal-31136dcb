@@ -14,10 +14,13 @@ import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 
-interface MasterStock { symbol: string; name: string; yahoo_symbol: string; }
+interface MasterStock { symbol: string; name: string; yahoo_symbol: string | null; }
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
-const isIndianYahooSymbol = (y?: string) =>
-  !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.includes(y));
+const isIndianStockItem = (stock: Pick<MasterStock, 'symbol' | 'yahoo_symbol'>) => {
+  const yahoo = stock.yahoo_symbol?.toUpperCase() ?? '';
+  const symbol = stock.symbol.toUpperCase();
+  return yahoo.endsWith('.NS') || yahoo.endsWith('.BO') || INDIAN_INDICES.includes(yahoo) || INDIAN_INDICES.includes(symbol);
+};
 
 type ChartMode = 'stocks' | 'crypto';
 
@@ -134,14 +137,15 @@ export default function ChartsPage() {
 
   // Search the master DB list (NSE + US tickers). Crypto uses local pairs.
   const q = searchQuery.toLowerCase().trim();
-  const usMarketEnabled = useFeatureEnabled('us_market_enabled');
+  const usMarketEnabled = useFeatureEnabled('us_market_enabled', false);
+  const cryptoEnabled = useFeatureEnabled('crypto_enabled', true);
   const filteredStocks = (q
     ? masterStocks.filter(s => s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q))
     : masterStocks
-  ).filter(s => usMarketEnabled || isIndianYahooSymbol(s.yahoo_symbol)).slice(0, 60);
-  const filteredCrypto = CRYPTO_PAIRS.filter((p) =>
-    p.label.toLowerCase().includes(q) || p.symbol.toLowerCase().includes(q)
-  );
+  ).filter(s => usMarketEnabled || isIndianStockItem(s)).slice(0, 60);
+  const filteredCrypto = cryptoEnabled
+    ? CRYPTO_PAIRS.filter((p) => p.label.toLowerCase().includes(q) || p.symbol.toLowerCase().includes(q))
+    : [];
 
   // If US Market gets disabled while a US symbol is selected, fall back to NIFTY 50.
   useEffect(() => {
@@ -151,6 +155,13 @@ export default function ChartsPage() {
       setSelectedSymbol('^NSEI');
     }
   }, [usMarketEnabled, mode, marketRegion, setMarketRegion, setSelectedSymbol]);
+
+  useEffect(() => {
+    if (!cryptoEnabled && mode === 'crypto') {
+      setMode('stocks');
+      setSearchQuery('');
+    }
+  }, [cryptoEnabled, mode]);
 
   // Active timeframe + setter (depends on mode)
   const timeframes = mode === 'stocks' ? STOCK_TIMEFRAMES : CRYPTO_INTERVALS.map((i) => i.label);
