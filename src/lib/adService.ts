@@ -8,6 +8,15 @@ import {
 } from '@capacitor-community/admob';
 import { isAdFreeCached, isAdFreeUser } from '@/lib/billingService';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import {
+  canShowAd as engineCanShowAd,
+  recordImpression as engineRecord,
+  shouldShowNavigationAd as engineShouldShowNavAd,
+  shouldShowStartupAd as engineShouldShowStartupAd,
+  shouldShowResumeAd as engineShouldShowResumeAd,
+} from '@/services/adDecisionEngine';
+import { getAdConfig } from '@/config/adSystem';
+import type { AdPlacement } from '@/config/adSystem';
 
 interface AppOpenAdPlugin {
   preloadAd(): Promise<{ loaded: boolean }>;
