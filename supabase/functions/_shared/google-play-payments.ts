@@ -618,6 +618,29 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
   }
 
   console.log("payment DB insert/update success", { purchaseToken: input.purchaseToken, productId: input.productId, creditsAdded: data?.creditsAdded ?? data?.credits_added, alreadyProcessed: data?.alreadyProcessed ?? data?.duplicate, ms: Date.now() - startedAt });
+
+  // Append immutable ledger entry. Only fires for fresh, non-duplicate grants.
+  // Failures here are logged but never block the payment response — reconciliation
+  // will surface any missing entries.
+  if (
+    !data?.alreadyProcessed && !data?.duplicate &&
+    Number(data?.creditsAdded ?? data?.credits_added ?? 0) > 0
+  ) {
+    await recordPurchaseLedger(admin, {
+      userId: input.userId,
+      purchaseToken: input.purchaseToken,
+      productId: input.productId,
+      productType: input.productType,
+      creditsAdded: Number(data?.creditsAdded ?? data?.credits_added ?? 0),
+      bucket: input.productType === "subs" ? "monthly" : "topup",
+      source: input.productType === "subs" ? "google_play_purchase_or_renewal" : "google_play_topup",
+      referenceId: referenceId,
+      orderId: input.orderId ?? verified?.orderId ?? null,
+      quantity: requestedQuantity,
+      paidAmount: input.totalAmount ?? null,
+    });
+  }
+
   const finalResult = input.source === "retry_job" ? { ...data, googleVerifiedNow: true, pendingVerification: false, fallbackCredited: false } : data;
   console.log("FINAL RESPONSE", finalResult);
   return finalResult;
