@@ -5,7 +5,7 @@ import TradingChart from '@/components/TradingChart';
 import CryptoChart from '@/components/CryptoChart';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { ChevronDown, Search, Maximize2, Minimize2, RotateCw } from 'lucide-react';
+import { ChevronDown, Search, Maximize2, Minimize2, RotateCw, Columns2, X } from 'lucide-react';
 import ExplainChartButton from '@/components/ExplainChartButton';
 import { Capacitor } from '@capacitor/core';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
