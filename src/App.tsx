@@ -79,6 +79,7 @@ const AdminDashboardPage = lazyWithRetry(() => import("./pages/admin/AdminDashbo
 const AdminUsersPage = lazyWithRetry(() => import("./pages/admin/AdminUsersPage.tsx"));
 const AdminFlagsPage = lazyWithRetry(() => import("./pages/admin/AdminFlagsPage.tsx"));
 const AdminPlaceholderPage = lazyWithRetry(() => import("./pages/admin/AdminPlaceholderPage.tsx"));
+const AdminExperimentsPage = lazyWithRetry(() => import("./pages/admin/AdminExperimentsPage.tsx"));
 const AdminAIPage = lazyWithRetry(() => import("./pages/admin/AdminAIPage.tsx"));
 const AdminBroadcastsPage = lazyWithRetry(() => import("./pages/admin/AdminBroadcastsPage.tsx"));
 const AdminSecurityPage = lazyWithRetry(() => import("./pages/admin/AdminSecurityPage.tsx"));
