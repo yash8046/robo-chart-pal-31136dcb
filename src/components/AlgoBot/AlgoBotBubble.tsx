@@ -1,5 +1,6 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
+import { X } from 'lucide-react';
 import AlgoBotFace from './AlgoBotFace';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
