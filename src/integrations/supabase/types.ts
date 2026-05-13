@@ -1986,6 +1986,10 @@ export type Database = {
           monthly_credits_used: number
           plan: string
           purchased_credits: number
+          razorpay_customer_id: string | null
+          razorpay_subscription_id: string | null
+          razorpay_subscription_status: string | null
+          subscription_cancel_at_cycle_end: boolean
           updated_at: string
           user_id: string
         }
@@ -2008,6 +2012,10 @@ export type Database = {
           monthly_credits_used?: number
           plan?: string
           purchased_credits?: number
+          razorpay_customer_id?: string | null
+          razorpay_subscription_id?: string | null
+          razorpay_subscription_status?: string | null
+          subscription_cancel_at_cycle_end?: boolean
           updated_at?: string
           user_id: string
         }
@@ -2030,6 +2038,10 @@ export type Database = {
           monthly_credits_used?: number
           plan?: string
           purchased_credits?: number
+          razorpay_customer_id?: string | null
+          razorpay_subscription_id?: string | null
+          razorpay_subscription_status?: string | null
+          subscription_cancel_at_cycle_end?: boolean
           updated_at?: string
           user_id?: string
         }
