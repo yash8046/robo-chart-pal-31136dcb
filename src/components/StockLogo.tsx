@@ -196,8 +196,8 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   HMC: 'global.honda', SONY: 'sony.com', NTES: 'ir.netease.com', TSM: 'tsmc.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v19';
-const STORAGE_ASSET_VERSION = '20260513-original-logo-priority';
+const STORAGE_KEY = 'stock-logo-resolved-v20';
+const STORAGE_ASSET_VERSION = '20260513-bajaj-finance-official-svg';
 const BUCKET = 'stock-logos';
 const ROOT_STORAGE_PRIORITY_SYMBOLS = new Set(['SBIN', 'BAJFINANCE', 'BAJAJ_AUTO', 'SUNPHARMA']);
 
@@ -241,6 +241,12 @@ function versionStorageUrl(url: string, sym: string): string {
 }
 
 function storageUrlsFor(sym: string): string[] {
+  if (sym === 'BAJFINANCE') {
+    return [`${sym}.svg`, `${sym}.png`, `logos/${sym}.svg`, `logos/${sym}.png`, `${sym}.jpg`, `${sym}.webp`, `logos/${sym}.jpg`, `logos/${sym}.webp`].map(
+      path => versionStorageUrl(supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, sym)
+    );
+  }
+
   const rootPaths = [`${sym}.png`, `${sym}.svg`, `${sym}.jpg`, `${sym}.webp`];
   const logoPaths = [`logos/${sym}.png`, `logos/${sym}.svg`, `logos/${sym}.jpg`, `logos/${sym}.webp`];
   const paths = ROOT_STORAGE_PRIORITY_SYMBOLS.has(sym) ? [...rootPaths, ...logoPaths] : [...logoPaths, ...rootPaths];
