@@ -318,11 +318,14 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
   );
 }
 
-function Stat({ label, value }: { label: string; value: any }) {
+function Stat({ label, value, hint, icon, tone }: { label: string; value: any; hint?: string; icon?: React.ReactNode; tone?: 'gain' | 'loss' }) {
   return (
     <div className="rounded-md border border-white/5 bg-white/[0.02] px-3 py-2">
-      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className="mt-0.5 text-sm font-semibold tabular-nums">{value}</div>
+      <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+        {icon}{label}
+      </div>
+      <div className={cn('mt-0.5 text-sm font-semibold tabular-nums', tone === 'gain' && 'text-emerald-400', tone === 'loss' && 'text-destructive')}>{value}</div>
+      {hint && <div className="text-[10px] text-muted-foreground">{hint}</div>}
     </div>
   );
 }
