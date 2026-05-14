@@ -153,13 +153,23 @@ export default function AdminUsersPage() {
       </Card>
 
       {selected && (
-        <UserDrawer user={selected} onClose={() => setSelected(null)} onMutated={() => { load(); }} />
+        <UserDrawer
+          user={selected}
+          onClose={() => setSelected(null)}
+          onMutated={(patch) => {
+            if (patch) {
+              setSelected((current) => current?.id === selected.id ? { ...current, ...patch } : current);
+              setUsers((current) => current.map((u) => u.id === selected.id ? { ...u, ...patch } : u));
+            }
+            load();
+          }}
+        />
       )}
     </div>
   );
 }
 
-function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () => void; onMutated: () => void }) {
+function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () => void; onMutated: (patch?: Partial<UserRow>) => void }) {
   const [detail, setDetail] = useState<any>(null);
   const [busy, setBusy] = useState(false);
 
@@ -168,6 +178,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
   const [banReason, setBanReason] = useState('');
   const [notif, setNotif] = useState({ title: '', body: '', deepLink: '' });
   const [sendingNotif, setSendingNotif] = useState(false);
+  const [accountStatus, setAccountStatus] = useState({ is_banned: user.is_banned, ban_reason: user.ban_reason });
 
   const sendNotification = async () => {
     const title = notif.title.trim();
@@ -200,24 +211,67 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
     }
   };
 
-  useEffect(() => {
-    (async () => {
-      const { data } = await (supabase as any).rpc('admin_user_detail', { _user_id: user.id });
-      setDetail(data);
-      const s = data?.subscription || {};
-      setCredits({
-        daily: s.daily_credits ?? 0, monthly: s.monthly_credits ?? 0,
-        bonus: s.bonus_credits ?? 0, purchased: s.purchased_credits ?? 0,
-      });
-    })();
+  const refreshDetail = useCallback(async () => {
+    const { data, error } = await (supabase as any).rpc('admin_user_detail', { _user_id: user.id });
+    if (error) {
+      toast({ title: 'Failed to refresh user', description: error.message, variant: 'destructive' });
+      return null;
+    }
+    setDetail(data);
+    const ban = data?.ban;
+    const activeBan = !!ban && (!ban.expires_at || new Date(ban.expires_at).getTime() > Date.now());
+    setAccountStatus({ is_banned: activeBan, ban_reason: activeBan ? ban.reason ?? null : null });
+    const s = data?.subscription || {};
+    setCredits({
+      daily: s.daily_credits ?? 0, monthly: s.monthly_credits ?? 0,
+      bonus: s.bonus_credits ?? 0, purchased: s.purchased_credits ?? 0,
+    });
+    return data;
   }, [user.id]);
 
-  const run = async (label: string, fn: () => Promise<any>) => {
+  useEffect(() => {
+    setAccountStatus({ is_banned: user.is_banned, ban_reason: user.ban_reason });
+    refreshDetail();
+  }, [refreshDetail, user.ban_reason, user.is_banned]);
+
+  const run = async (label: string, fn: () => Promise<any>, patch?: Partial<UserRow>) => {
     setBusy(true);
     const { data, error } = await fn();
     setBusy(false);
     if (error) toast({ title: `${label} failed`, description: error.message, variant: 'destructive' });
-    else { toast({ title: `${label} ok`, description: typeof data === 'object' ? JSON.stringify(data) : undefined }); onMutated(); }
+    else { toast({ title: `${label} ok`, description: typeof data === 'object' ? JSON.stringify(data) : undefined }); onMutated(patch); }
+  };
+
+  const handleUnban = async () => {
+    setBusy(true);
+    const { error } = await (supabase as any).rpc('admin_unban_user', { _user_id: user.id });
+    setBusy(false);
+    if (error) {
+      toast({ title: 'Unban failed', description: error.message, variant: 'destructive' });
+      return;
+    }
+    const patch = { is_banned: false, ban_reason: null };
+    setAccountStatus(patch);
+    setDetail((current: any) => current ? { ...current, ban: null } : current);
+    toast({ title: 'User unbanned', description: 'Account Status refreshed.' });
+    onMutated(patch);
+    refreshDetail();
+  };
+
+  const handleBan = async () => {
+    const reason = banReason.trim() || null;
+    setBusy(true);
+    const { error } = await (supabase as any).rpc('admin_ban_user', { _user_id: user.id, _reason: reason, _expires_at: null });
+    setBusy(false);
+    if (error) {
+      toast({ title: 'Ban failed', description: error.message, variant: 'destructive' });
+      return;
+    }
+    const patch = { is_banned: true, ban_reason: reason };
+    setAccountStatus(patch);
+    toast({ title: 'User banned', description: 'They will be signed out and blocked from using the app.' });
+    onMutated(patch);
+    refreshDetail();
   };
 
   return (
@@ -295,10 +349,10 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
             )}
           </div>
 
-          {user.is_banned && (
+          {accountStatus.is_banned && (
             <Card className="flex items-start gap-2 border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              <div><div className="font-semibold">Banned</div><div>{user.ban_reason || 'No reason provided'}</div></div>
+              <div><div className="font-semibold">Banned</div><div>{accountStatus.ban_reason || 'No reason provided'}</div></div>
             </Card>
           )}
 
@@ -321,16 +375,14 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
           {/* Ban */}
           <Card className="border-white/5 bg-white/[0.02] p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><Ban className="h-4 w-4" /> Account Status</div>
-            {user.is_banned ? (
-              <Button size="sm" variant="outline" disabled={busy} className="w-full" onClick={() => run('Unban', () =>
-                (supabase as any).rpc('admin_unban_user', { _user_id: user.id })
-              )}><ShieldCheck className="h-4 w-4" /> Unban user</Button>
+            {accountStatus.is_banned ? (
+              <Button size="sm" variant="outline" disabled={busy} className="w-full" onClick={handleUnban}>
+                <ShieldCheck className="h-4 w-4" /> Unban user
+              </Button>
             ) : (
               <>
                 <Input placeholder="Reason (optional)" value={banReason} onChange={(e) => setBanReason(e.target.value)} className="mb-2 h-9 border-white/5 bg-transparent" />
-                <Button size="sm" variant="destructive" disabled={busy} className="w-full" onClick={() => run('Ban', () =>
-                  (supabase as any).rpc('admin_ban_user', { _user_id: user.id, _reason: banReason || null, _expires_at: null })
-                )}><ShieldOff className="h-4 w-4" /> Ban user</Button>
+                <Button size="sm" variant="destructive" disabled={busy} className="w-full" onClick={handleBan}><ShieldOff className="h-4 w-4" /> Ban user</Button>
               </>
             )}
           </Card>

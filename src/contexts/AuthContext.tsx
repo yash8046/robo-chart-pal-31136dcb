@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -95,37 +95,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
+  /**
+   * If the signed-in user is banned, sign them out and route to /banned.
+   * Returns true if the user was banned (caller should stop further setup).
+   */
+  const enforceBanIfNeeded = useCallback(async (): Promise<boolean> => {
+    try {
+      const { data, error } = await (supabase as any).rpc('check_my_ban_status');
+      if (error || !data) return false;
+      // Persist info so /banned can show reason after the signOut wipes session
+      try {
+        const { setBanInfo } = await import('@/pages/BannedPage');
+        setBanInfo({
+          reason: data.reason ?? null,
+          banned_at: data.banned_at ?? null,
+          expires_at: data.expires_at ?? null,
+        });
+      } catch {}
+      setSession(null);
+      setUser(null);
+      try { await supabase.auth.signOut(); } catch {}
+      try {
+        if (!window.location.hash.startsWith('#/banned')) {
+          window.location.hash = '#/banned';
+        }
+      } catch {}
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
   useEffect(() => {
     let prevUserId: string | null = null;
-
-    /**
-     * If the signed-in user is banned, sign them out and route to /banned.
-     * Returns true if the user was banned (caller should stop further setup).
-     */
-    const enforceBanIfNeeded = async (): Promise<boolean> => {
-      try {
-        const { data, error } = await (supabase as any).rpc('check_my_ban_status');
-        if (error || !data) return false;
-        // Persist info so /banned can show reason after the signOut wipes session
-        try {
-          const { setBanInfo } = await import('@/pages/BannedPage');
-          setBanInfo({
-            reason: data.reason ?? null,
-            banned_at: data.banned_at ?? null,
-            expires_at: data.expires_at ?? null,
-          });
-        } catch {}
-        try { await supabase.auth.signOut(); } catch {}
-        try {
-          if (!window.location.hash.startsWith('#/banned')) {
-            window.location.hash = '#/banned';
-          }
-        } catch {}
-        return true;
-      } catch {
-        return false;
-      }
-    };
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       const newUserId = session?.user?.id ?? null;
@@ -140,10 +142,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Init push notifications on sign-in (deferred to avoid auth deadlocks)
       if (event === 'SIGNED_IN' && newUserId) {
+        setLoading(true);
         // Defer ban check so it doesn't deadlock the auth callback.
         setTimeout(async () => {
           const banned = await enforceBanIfNeeded();
           if (banned) return;
+          prevUserId = newUserId;
+          setSession(session);
+          setUser(session?.user ?? null);
+          setLoading(false);
           import('@/lib/adService').then(m => {
             m.setAuthenticatedForAds(true);
             m.suppressAdsFor(3_000);
@@ -153,6 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           import('@/lib/analytics').then(m => m.setAnalyticsUserId(newUserId)).catch(() => {});
           assignRandomAvatarIfMissing(session?.user ?? null);
         }, 0);
+        return;
       }
       if (event === 'SIGNED_OUT') {
         import('@/lib/adService').then(m => m.setAuthenticatedForAds(false)).catch(() => {});
@@ -184,7 +192,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [enforceBanIfNeeded]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+
+    const channel = supabase
+      .channel(`ban-enforcement-${user.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'user_bans', filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          if (payload.eventType === 'DELETE') return;
+          enforceBanIfNeeded();
+        }
+      )
+      .subscribe();
+
+    // Fallback for mobile/background sessions if realtime delivery is delayed.
+    const interval = window.setInterval(() => {
+      enforceBanIfNeeded();
+    }, 60_000);
+
+    return () => {
+      window.clearInterval(interval);
+      supabase.removeChannel(channel);
+    };
+  }, [enforceBanIfNeeded, user?.id]);
 
   const signOut = async () => {
     const currentUserId = user?.id;
