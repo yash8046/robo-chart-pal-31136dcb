@@ -335,6 +335,39 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
             )}
           </Card>
 
+          {/* Send Notification */}
+          <Card className="border-white/5 bg-white/[0.02] p-3">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><Bell className="h-4 w-4" /> Send Notification</div>
+            <p className="mb-2 text-[11px] text-muted-foreground">
+              Sends a push + inbox message to this user only. Bypasses quiet hours and daily cap.
+            </p>
+            <Input
+              placeholder="Title"
+              value={notif.title}
+              onChange={(e) => setNotif({ ...notif, title: e.target.value })}
+              maxLength={80}
+              className="mb-2 h-9 border-white/5 bg-transparent"
+            />
+            <Textarea
+              placeholder="Message"
+              value={notif.body}
+              onChange={(e) => setNotif({ ...notif, body: e.target.value })}
+              maxLength={300}
+              rows={3}
+              className="mb-2 border-white/5 bg-transparent"
+            />
+            <Input
+              placeholder="Deep link (optional, e.g. /credits)"
+              value={notif.deepLink}
+              onChange={(e) => setNotif({ ...notif, deepLink: e.target.value })}
+              className="mb-2 h-9 border-white/5 bg-transparent"
+            />
+            <Button size="sm" className="w-full" disabled={sendingNotif} onClick={sendNotification}>
+              {sendingNotif ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              <span className="ml-2">Send notification</span>
+            </Button>
+          </Card>
+
           {/* Reset portfolio */}
           <Card className="border-white/5 bg-white/[0.02] p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><RotateCcw className="h-4 w-4" /> Reset Portfolio</div>
