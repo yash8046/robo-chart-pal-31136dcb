@@ -269,14 +269,28 @@ export default function AdminApiKeysPage() {
                             </button>
                           )}
                         </div>
-                        <Button
-                          size="sm"
-                          disabled={!isDirty || saving === row.key}
-                          onClick={() => handleSave(row.key)}
-                          className="md:w-24"
-                        >
-                          {saving === row.key ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Save className="mr-1.5 h-3.5 w-3.5" /> Save</>}
-                        </Button>
+                        <div className="flex gap-2 md:flex-col md:items-stretch">
+                          {env?.has_env && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={loadingEnv === row.key}
+                              onClick={() => handleLoadFromEnv(row.key)}
+                              title="Pull the existing env value into the editor so you can view/edit/save it to DB"
+                              className="md:w-32"
+                            >
+                              {loadingEnv === row.key ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Download className="mr-1.5 h-3.5 w-3.5" /> Load env</>}
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            disabled={!isDirty || saving === row.key}
+                            onClick={() => handleSave(row.key)}
+                            className="md:w-32"
+                          >
+                            {saving === row.key ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Save className="mr-1.5 h-3.5 w-3.5" /> Save</>}
+                          </Button>
+                        </div>
                       </div>
                     );
                   })}
