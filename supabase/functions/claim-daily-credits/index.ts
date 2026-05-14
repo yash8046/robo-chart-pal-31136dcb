@@ -75,10 +75,12 @@ Deno.serve(async (req) => {
     const yesterdayIstDate = new Date(now.getTime() + istOffset - 24 * 60 * 60 * 1000)
       .toISOString().slice(0, 10);
     const previousStreak = Number(sub?.daily_reward_streak ?? 0);
-    const nextStreak =
+    const fallbackStreak =
       sub?.last_daily_claim === yesterdayIstDate && previousStreak > 0
         ? previousStreak + 1
         : 1;
+    // Prefer the gamification streak (real consecutive logins).
+    const nextStreak = gamificationStreak > 0 ? gamificationStreak : fallbackStreak;
     const DAILY_REWARD_AMOUNTS = [1, 1, 2, 2, 2, 3, 5] as const;
     const DAILY_REWARD = DAILY_REWARD_AMOUNTS[(nextStreak - 1) % DAILY_REWARD_AMOUNTS.length];
 
