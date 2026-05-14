@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    const keySecret = Deno.env.get("RAZORPAY_KEY_SECRET");
+    const keySecret = await getApiSetting("RAZORPAY_KEY_SECRET");
     if (!keySecret) return json({ error: "Razorpay not configured" }, 500);
 
     const authHeader = req.headers.get("Authorization") || "";
