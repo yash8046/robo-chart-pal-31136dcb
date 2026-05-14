@@ -211,24 +211,51 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
     }
   };
 
-  useEffect(() => {
-    (async () => {
-      const { data } = await (supabase as any).rpc('admin_user_detail', { _user_id: user.id });
-      setDetail(data);
-      const s = data?.subscription || {};
-      setCredits({
-        daily: s.daily_credits ?? 0, monthly: s.monthly_credits ?? 0,
-        bonus: s.bonus_credits ?? 0, purchased: s.purchased_credits ?? 0,
-      });
-    })();
+  const refreshDetail = useCallback(async () => {
+    const { data, error } = await (supabase as any).rpc('admin_user_detail', { _user_id: user.id });
+    if (error) {
+      toast({ title: 'Failed to refresh user', description: error.message, variant: 'destructive' });
+      return null;
+    }
+    setDetail(data);
+    const ban = data?.ban;
+    const activeBan = !!ban && (!ban.expires_at || new Date(ban.expires_at).getTime() > Date.now());
+    setAccountStatus({ is_banned: activeBan, ban_reason: activeBan ? ban.reason ?? null : null });
+    const s = data?.subscription || {};
+    setCredits({
+      daily: s.daily_credits ?? 0, monthly: s.monthly_credits ?? 0,
+      bonus: s.bonus_credits ?? 0, purchased: s.purchased_credits ?? 0,
+    });
+    return data;
   }, [user.id]);
 
-  const run = async (label: string, fn: () => Promise<any>) => {
+  useEffect(() => {
+    setAccountStatus({ is_banned: user.is_banned, ban_reason: user.ban_reason });
+    refreshDetail();
+  }, [refreshDetail, user.ban_reason, user.is_banned]);
+
+  const run = async (label: string, fn: () => Promise<any>, patch?: Partial<UserRow>) => {
     setBusy(true);
     const { data, error } = await fn();
     setBusy(false);
     if (error) toast({ title: `${label} failed`, description: error.message, variant: 'destructive' });
-    else { toast({ title: `${label} ok`, description: typeof data === 'object' ? JSON.stringify(data) : undefined }); onMutated(); }
+    else { toast({ title: `${label} ok`, description: typeof data === 'object' ? JSON.stringify(data) : undefined }); onMutated(patch); }
+  };
+
+  const handleUnban = async () => {
+    setBusy(true);
+    const { error } = await (supabase as any).rpc('admin_unban_user', { _user_id: user.id });
+    setBusy(false);
+    if (error) {
+      toast({ title: 'Unban failed', description: error.message, variant: 'destructive' });
+      return;
+    }
+    const patch = { is_banned: false, ban_reason: null };
+    setAccountStatus(patch);
+    setDetail((current: any) => current ? { ...current, ban: null } : current);
+    toast({ title: 'User unbanned', description: 'Account Status refreshed.' });
+    onMutated(patch);
+    refreshDetail();
   };
 
   return (
