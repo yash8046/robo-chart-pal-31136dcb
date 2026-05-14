@@ -96,6 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_IN' && newUserId) {
         // No startup ad immediately after login/signup; normal navigation ads resume shortly.
         import('@/lib/adService').then(m => {
+          m.setAuthenticatedForAds(true);
           m.suppressAdsFor(3_000);
           m.skipStartupAdsFor(45_000);
         }).catch(() => {});
@@ -105,6 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }, 0);
       }
       if (event === 'SIGNED_OUT') {
+        import('@/lib/adService').then(m => m.setAuthenticatedForAds(false)).catch(() => {});
         import('@/lib/analytics').then(m => m.setAnalyticsUserId(null)).catch(() => {});
       }
 
