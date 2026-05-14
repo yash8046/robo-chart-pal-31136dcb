@@ -50,6 +50,35 @@ Deno.serve(async (req) => {
       });
     }
 
+    const url = new URL(req.url);
+    const revealKey = url.searchParams.get("reveal");
+
+    // Single-key reveal: returns plaintext for that one key only, audit-logged.
+    if (revealKey) {
+      const { data: row } = await admin
+        .from("api_settings")
+        .select("key, is_secret")
+        .eq("key", revealKey)
+        .maybeSingle();
+      if (!row) {
+        return new Response(JSON.stringify({ error: "Unknown key" }), {
+          status: 404,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const value = Deno.env.get(revealKey) || "";
+      await admin.from("admin_audit_logs").insert({
+        action: "api_settings.reveal_env",
+        target_type: "api_setting",
+        target_id: revealKey,
+        actor_id: userData.user.id,
+        metadata: { has_value: !!value },
+      });
+      return new Response(JSON.stringify({ key: revealKey, value }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const { data: settings } = await admin
       .from("api_settings")
       .select("key, is_secret");
