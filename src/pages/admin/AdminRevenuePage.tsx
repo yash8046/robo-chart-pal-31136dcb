@@ -52,13 +52,33 @@ export default function AdminRevenuePage() {
         <Button size="sm" variant="outline" onClick={load} disabled={loading}>Refresh</Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
         <Stat icon={DollarSign} label="Total Revenue" value={inr(s?.total_revenue)} />
         <Stat icon={Calendar} label="Last 30 days" value={inr(s?.revenue_30d)} />
         <Stat icon={TrendingUp} label="Last 7 days" value={inr(s?.revenue_7d)} />
+        <Stat icon={Clock} label="Pending verify" value={inr(s?.pending_revenue)} />
         <Stat icon={ShoppingBag} label="Orders" value={s?.total_orders ?? '—'} />
         <Stat icon={Users} label="Paying Users" value={s?.paying_users ?? '—'} />
       </div>
+
+      {(s?.by_provider || []).length > 0 && (
+        <Card className="border-border/50 bg-card/40 p-4">
+          <div className="mb-3 flex items-center gap-2 text-sm font-medium">
+            <Smartphone className="h-4 w-4 text-primary" /> Revenue by provider
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {s!.by_provider!.map((p) => (
+              <div key={p.provider} className="flex items-center justify-between rounded-md border border-border/50 bg-muted/20 px-3 py-2 text-xs">
+                <span className="font-medium">{PROVIDER_LABEL[p.provider] || p.provider}</span>
+                <div className="text-right">
+                  <div className="font-semibold">{inr(p.revenue)}</div>
+                  <div className="text-muted-foreground">{p.orders} orders</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <div className="grid gap-3 md:grid-cols-2">
         <Card className="border-border/50 bg-card/40 p-4">
