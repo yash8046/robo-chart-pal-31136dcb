@@ -115,6 +115,7 @@ function fmtTime(h: number, m: number): string {
 export default function AdminNotificationsPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
+  // hours + minute are stored in IST in the draft; converted to UTC on save.
   const [drafts, setDrafts] = useState<Record<string, { hours: number[]; dow: number[]; minute: string; active: boolean }>>({});
   const [saving, setSaving] = useState<string | null>(null);
 
@@ -129,12 +130,25 @@ export default function AdminNotificationsPage() {
       const next: typeof drafts = {};
       for (const j of list) {
         const p = parseCron(j.schedule);
-        next[j.jobname] = {
-          hours: expandHours(p.hour),
-          dow: expandDow(p.dow),
-          minute: p.minute,
-          active: j.active,
-        };
+        const utcHours = expandHours(p.hour);
+        const utcMinute = parseInt(p.minute, 10);
+        if (Number.isFinite(utcMinute)) {
+          const ist = utcCronToIst(utcHours, utcMinute);
+          next[j.jobname] = {
+            hours: ist.hours,
+            dow: expandDow(p.dow),
+            minute: String(ist.minute),
+            active: j.active,
+          };
+        } else {
+          // Non-numeric minute (e.g. "*"), keep raw and show UTC hours as-is
+          next[j.jobname] = {
+            hours: utcHours,
+            dow: expandDow(p.dow),
+            minute: p.minute,
+            active: j.active,
+          };
+        }
       }
       setDrafts(next);
     }
@@ -168,6 +182,20 @@ export default function AdminNotificationsPage() {
     });
   };
 
+  // Build the UTC cron expression for the given draft (IST → UTC).
+  const draftToUtcSchedule = (cur: { hours: number[]; dow: number[]; minute: string }): string | null => {
+    const istMinute = parseInt(cur.minute, 10);
+    if (!Number.isFinite(istMinute) || istMinute < 0 || istMinute > 59) return null;
+    const utc = istToUtcCron(cur.hours, istMinute);
+    return buildCron({
+      minute: String(utc.minute),
+      hour: hoursToCronField(utc.hours),
+      dom: '*',
+      month: '*',
+      dow: dowToField(cur.dow),
+    });
+  };
+
   const save = async (job: Job) => {
     const cur = drafts[job.jobname];
     if (!cur) return;
@@ -175,18 +203,11 @@ export default function AdminNotificationsPage() {
       toast.error('Pick at least one hour');
       return;
     }
-    const minute = cur.minute.trim() || '0';
-    if (!/^(\*|\d{1,2}(,\d{1,2})*|\*\/\d+)$/.test(minute)) {
-      toast.error('Invalid minute field');
+    const schedule = draftToUtcSchedule(cur);
+    if (!schedule) {
+      toast.error('Minute must be 0–59');
       return;
     }
-    const schedule = buildCron({
-      minute,
-      hour: hoursToCronField(cur.hours),
-      dom: '*',
-      month: '*',
-      dow: dowToField(cur.dow),
-    });
     setSaving(job.jobname);
     const { error } = await supabase.rpc('admin_update_notification_job' as any, {
       p_jobname: job.jobname,
@@ -197,7 +218,7 @@ export default function AdminNotificationsPage() {
     if (error) {
       toast.error(error.message);
     } else {
-      toast.success(`${job.label} updated → ${schedule}`);
+      toast.success(`${job.label} updated → ${schedule} UTC`);
       load();
     }
   };
