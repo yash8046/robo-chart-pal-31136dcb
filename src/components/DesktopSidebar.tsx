@@ -12,7 +12,6 @@ const NAV_ITEMS = [
   { to: '/crypto', label: 'Crypto', icon: Bitcoin, group: 'Markets' },
   { to: '/charts', label: 'Charts', icon: CandlestickChart, group: 'Analysis' },
   { to: '/backtest', label: 'Backtest', icon: FlaskConical, group: 'Analysis' },
-  { to: '/strategy-builder', label: 'Strategy', icon: Blocks, group: 'Analysis' },
   { to: '/portfolio', label: 'Portfolio', icon: Briefcase, group: 'Account' },
   { to: '/sip', label: 'SIP Plans', icon: BarChart3, group: 'Account' },
   { to: '/credits', label: 'Credits', icon: CreditCard, group: 'Account' },
