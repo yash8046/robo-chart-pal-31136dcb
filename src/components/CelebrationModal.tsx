@@ -72,8 +72,8 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
   if (!displayEvent) return null;
   const ev = displayEvent;
 
-  const isLevelUp = event.type === 'level_up';
-  const isMission = event.type === 'mission_complete';
+  const isLevelUp = ev.type === 'level_up';
+  const isMission = ev.type === 'mission_complete';
 
   const iconEl = isLevelUp
     ? <Star className="w-5 h-5 text-primary" fill="currentColor" />
@@ -85,8 +85,8 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
 
   return (
     <GlassPopup
-      open
-      onClose={onDismiss}
+      open={open}
+      onClose={handleDismiss}
       centered
       maxWidth={320}
       showClose={false}
@@ -112,26 +112,26 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
 
         {isLevelUp ? (
           <>
-            <p className="text-3xl font-extrabold text-foreground mb-0.5">Level {event.level}</p>
-            {event.milestone && <p className="text-[11px] text-foreground/50 font-medium">{event.milestone}</p>}
+            <p className="text-3xl font-extrabold text-foreground mb-0.5">Level {ev.level}</p>
+            {ev.milestone && <p className="text-[11px] text-foreground/50 font-medium">{ev.milestone}</p>}
           </>
         ) : isMission ? (
           <>
-            <p className="text-base font-bold text-foreground">{event.missionTitle}</p>
+            <p className="text-base font-bold text-foreground">{ev.missionTitle}</p>
             <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-bold"
               style={{ background: 'hsl(var(--primary) / 0.12)', color: 'hsl(var(--primary))' }}
             >
-              +{event.xpGained} XP
+              +{ev.xpGained} XP
             </div>
           </>
         ) : (
           <>
-            <p className="text-base font-bold text-foreground">{event.achievement?.title}</p>
-            <p className="text-[11px] text-foreground/50 mt-0.5">{event.achievement?.description}</p>
+            <p className="text-base font-bold text-foreground">{ev.achievement?.title}</p>
+            <p className="text-[11px] text-foreground/50 mt-0.5">{ev.achievement?.description}</p>
             <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-bold"
               style={{ background: 'hsl(var(--primary) / 0.12)', color: 'hsl(var(--primary))' }}
             >
-              +{event.achievement?.xpReward} XP
+              +{ev.achievement?.xpReward} XP
             </div>
           </>
         )}
@@ -147,7 +147,7 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
         </div>
 
         <button
-          onClick={onDismiss}
+          onClick={handleDismiss}
           className="mt-3 text-[10px] text-foreground/30 hover:text-foreground/60 transition-colors"
         >
           Tap to dismiss
