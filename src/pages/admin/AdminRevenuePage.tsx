@@ -4,13 +4,20 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/hooks/use-toast';
-import { TrendingUp, DollarSign, ShoppingBag, Users, Calendar } from 'lucide-react';
+import { TrendingUp, DollarSign, ShoppingBag, Users, Calendar, Clock, Smartphone } from 'lucide-react';
 
 type Summary = {
   total_revenue: number; revenue_30d: number; revenue_7d: number;
+  pending_revenue?: number;
   total_orders: number; paying_users: number;
   by_product: { product_id: string; type: string; orders: number; revenue: number }[];
+  by_provider?: { provider: string; orders: number; revenue: number }[];
   plans: { plan: string; users: number }[];
+};
+
+const PROVIDER_LABEL: Record<string, string> = {
+  google_play: 'Google Play',
+  razorpay: 'Razorpay',
 };
 type Purchase = { id: string; user_id: string; email: string | null; product_id: string; type: string; paid_amount: number | null; amount: number | null; status: string; purchase_time: string; order_id: string | null };
 
@@ -40,18 +47,38 @@ export default function AdminRevenuePage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Revenue & Subscriptions</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Verified purchases across in-app products and subscriptions.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Confirmed and pending purchases across Google Play and Razorpay.</p>
         </div>
         <Button size="sm" variant="outline" onClick={load} disabled={loading}>Refresh</Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
         <Stat icon={DollarSign} label="Total Revenue" value={inr(s?.total_revenue)} />
         <Stat icon={Calendar} label="Last 30 days" value={inr(s?.revenue_30d)} />
         <Stat icon={TrendingUp} label="Last 7 days" value={inr(s?.revenue_7d)} />
+        <Stat icon={Clock} label="Pending verify" value={inr(s?.pending_revenue)} />
         <Stat icon={ShoppingBag} label="Orders" value={s?.total_orders ?? '—'} />
         <Stat icon={Users} label="Paying Users" value={s?.paying_users ?? '—'} />
       </div>
+
+      {(s?.by_provider || []).length > 0 && (
+        <Card className="border-border/50 bg-card/40 p-4">
+          <div className="mb-3 flex items-center gap-2 text-sm font-medium">
+            <Smartphone className="h-4 w-4 text-primary" /> Revenue by provider
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {s!.by_provider!.map((p) => (
+              <div key={p.provider} className="flex items-center justify-between rounded-md border border-border/50 bg-muted/20 px-3 py-2 text-xs">
+                <span className="font-medium">{PROVIDER_LABEL[p.provider] || p.provider}</span>
+                <div className="text-right">
+                  <div className="font-semibold">{inr(p.revenue)}</div>
+                  <div className="text-muted-foreground">{p.orders} orders</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <div className="grid gap-3 md:grid-cols-2">
         <Card className="border-border/50 bg-card/40 p-4">
@@ -100,7 +127,7 @@ export default function AdminRevenuePage() {
                 <div className="truncate font-medium">{t.email || t.user_id}</div>
                 <div className="truncate text-muted-foreground">{t.product_id} · {new Date(t.purchase_time).toLocaleString()}</div>
               </div>
-              <Badge variant={t.status === 'verified' ? 'default' : 'outline'} className="h-5 px-1.5 text-[10px] capitalize">{t.status}</Badge>
+              <Badge variant={['verified','credited'].includes(t.status) ? 'default' : 'outline'} className="h-5 px-1.5 text-[10px] capitalize">{t.status.replace(/_/g,' ')}</Badge>
               <div className="w-24 text-right font-semibold">{inr(t.paid_amount ?? t.amount)}</div>
             </div>
           ))}
