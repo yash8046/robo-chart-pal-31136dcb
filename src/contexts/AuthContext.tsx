@@ -102,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const enforceBanIfNeeded = useCallback(async (): Promise<boolean> => {
     try {
       const { data, error } = await (supabase as any).rpc('check_my_ban_status');
-      if (error || !data) return false;
+      if (error || !data || data.is_banned !== true) return false;
       // Persist info so /banned can show reason after the signOut wipes session
       try {
         const { setBanInfo } = await import('@/pages/BannedPage');
