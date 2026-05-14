@@ -153,13 +153,23 @@ export default function AdminUsersPage() {
       </Card>
 
       {selected && (
-        <UserDrawer user={selected} onClose={() => setSelected(null)} onMutated={() => { load(); }} />
+        <UserDrawer
+          user={selected}
+          onClose={() => setSelected(null)}
+          onMutated={(patch) => {
+            if (patch) {
+              setSelected((current) => current?.id === selected.id ? { ...current, ...patch } : current);
+              setUsers((current) => current.map((u) => u.id === selected.id ? { ...u, ...patch } : u));
+            }
+            load();
+          }}
+        />
       )}
     </div>
   );
 }
 
-function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () => void; onMutated: () => void }) {
+function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () => void; onMutated: (patch?: Partial<UserRow>) => void }) {
   const [detail, setDetail] = useState<any>(null);
   const [busy, setBusy] = useState(false);
 
@@ -168,6 +178,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
   const [banReason, setBanReason] = useState('');
   const [notif, setNotif] = useState({ title: '', body: '', deepLink: '' });
   const [sendingNotif, setSendingNotif] = useState(false);
+  const [accountStatus, setAccountStatus] = useState({ is_banned: user.is_banned, ban_reason: user.ban_reason });
 
   const sendNotification = async () => {
     const title = notif.title.trim();
