@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { getApiSetting } from "../_shared/apiSettings.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -52,7 +53,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    const keySecret = Deno.env.get("RAZORPAY_KEY_SECRET");
+    const keySecret = await getApiSetting("RAZORPAY_KEY_SECRET");
     if (!keySecret) return json({ error: "Razorpay not configured" }, 500);
 
     const authHeader = req.headers.get("Authorization") || "";
