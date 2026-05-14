@@ -115,7 +115,7 @@ export default function AlgoBotBubble() {
                 onClick={(e) => {
                   e.stopPropagation();
                   setShowGreeting(false);
-                  localStorage.setItem('algobot:greetingDismissed', '1');
+                  sessionStorage.setItem('algobot:greetingDismissed', '1');
                 }}
                 className="absolute top-1 right-1 p-0.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/60"
               >
