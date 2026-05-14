@@ -4,6 +4,8 @@
 //
 // Body: { phase?: 'open'|'close', region?: 'IN'|'US' }
 
+import { getApiSetting } from '../_shared/apiSettings.ts';
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -266,7 +268,7 @@ Return STRICT JSON: {"title":"...","body":"..."}
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'google/gemini-2.5-flash-lite',
+        model: (await getApiSetting('MODEL_NOTIFY_INSIGHT')) || 'google/gemini-2.5-flash-lite',
         messages: [{ role: 'user', content: prompt }],
         response_format: { type: 'json_object' },
       }),

@@ -12,6 +12,7 @@ import {
   checkDailyTokenQuota,
 } from "../_shared/edgeGuard.ts";
 import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
+import { getApiSetting } from "../_shared/apiSettings.ts";
 
 const FN = "ai-analysis";
 const COST = 2;
@@ -224,7 +225,7 @@ Instructions:
 
 Provide your observational analysis as JSON.`;
 
-    const aiModel = "google/gemini-3-flash-preview";
+    const aiModel = (await getApiSetting("MODEL_AI_ANALYSIS")) || "google/gemini-3-flash-preview";
     let response: Response;
     try {
       response = await fetchWithTimeout("https://ai.gateway.lovable.dev/v1/chat/completions", {

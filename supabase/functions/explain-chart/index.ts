@@ -11,6 +11,7 @@ import {
   checkDailyTokenQuota,
 } from "../_shared/edgeGuard.ts";
 import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
+import { getApiSetting } from "../_shared/apiSettings.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -19,7 +20,7 @@ const corsHeaders = {
 };
 
 const FN = "explain-chart";
-const MODEL = "google/gemini-3-flash-preview";
+const DEFAULT_MODEL = "google/gemini-3-flash-preview";
 const COST = 1;
 
 serve(async (req) => {
@@ -28,6 +29,7 @@ serve(async (req) => {
   const startedAt = Date.now();
   const requestId = newRequestId();
   const fp = await getClientFingerprint(req);
+  const MODEL = (await getApiSetting("MODEL_EXPLAIN_CHART")) || DEFAULT_MODEL;
 
   // 1) Authenticate
   const auth = await authenticateRequest(req, corsHeaders);
