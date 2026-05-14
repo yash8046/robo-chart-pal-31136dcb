@@ -94,6 +94,48 @@ export default function AdminApiKeysPage() {
     setSaving(null);
   };
 
+  const [loadingEnv, setLoadingEnv] = useState<string | null>(null);
+  const handleLoadFromEnv = async (key: string) => {
+    setLoadingEnv(key);
+    const { data, error } = await supabase.functions.invoke('admin-api-settings-env', {
+      body: null,
+      method: 'GET',
+      // pass query via headers fallback by using full URL
+    });
+    // supabase-js doesn't support query params on invoke easily; do a direct fetch instead
+    setLoadingEnv(null);
+    try {
+      const session = (await supabase.auth.getSession()).data.session;
+      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-api-settings-env?reveal=${encodeURIComponent(key)}`;
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${session?.access_token || ''}` } });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || res.statusText);
+      if (!json.value) {
+        toast.error('No env value set for this key');
+        return;
+      }
+      setDrafts((d) => ({ ...d, [key]: json.value }));
+      setRevealed((r) => ({ ...r, [key]: true }));
+      toast.success(`Loaded current env value for ${key}. Click Save to persist to DB.`);
+    } catch (e: any) {
+      toast.error(`Reveal failed: ${e.message || e}`);
+    }
+  };
+
+  // --- Health checks ---
+  type HealthCheck = { name: string; category: string; status: 'ok' | 'fail' | 'skipped'; latency_ms: number; http_status?: number; detail?: string };
+  const [health, setHealth] = useState<HealthCheck[] | null>(null);
+  const [healthLoading, setHealthLoading] = useState(false);
+  const [healthAt, setHealthAt] = useState<string | null>(null);
+  const runHealth = async () => {
+    setHealthLoading(true);
+    const { data, error } = await supabase.functions.invoke('admin-api-health');
+    setHealthLoading(false);
+    if (error) { toast.error(`Health check failed: ${error.message}`); return; }
+    setHealth(data?.checks || []);
+    setHealthAt(data?.generated_at || new Date().toISOString());
+  };
+
   if (roleLoading) return null;
 
   if (!isSuperAdmin) {
