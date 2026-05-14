@@ -49,6 +49,10 @@ Deno.serve(async (req) => {
     if (userErr || !userData?.user) return json({ error: "Unauthorized" }, 401);
     const user = userData.user;
 
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data: banned } = await admin.rpc("is_user_banned", { _user_id: user.id });
+    if (banned === true) return json({ error: "Account suspended", code: "account_banned" }, 403);
+
     const body = await req.json().catch(() => ({}));
     const productId: string = body?.productId;
     if (!productId) return json({ error: "productId required" }, 400);

@@ -38,6 +38,14 @@ Deno.serve(async (req) => {
       });
     }
 
+    const { data: banned } = await supabaseAdmin.rpc("is_user_banned", { _user_id: userId });
+    if (banned === true) {
+      return new Response(JSON.stringify({ error: "Account suspended", code: "account_banned" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     await supabaseAdmin.rpc("ensure_credit_balance", { _user_id: userId });
 
     const { data: sub } = await supabaseAdmin

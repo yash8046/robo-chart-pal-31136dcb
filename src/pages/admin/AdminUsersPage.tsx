@@ -244,7 +244,9 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
 
   const handleUnban = async () => {
     setBusy(true);
-    const { error } = await (supabase as any).rpc('admin_unban_user', { _user_id: user.id });
+    const { error } = await supabase.functions.invoke('admin-user-ban', {
+      body: { action: 'unban', user_id: user.id },
+    });
     setBusy(false);
     if (error) {
       toast({ title: 'Unban failed', description: error.message, variant: 'destructive' });
@@ -261,7 +263,9 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
   const handleBan = async () => {
     const reason = banReason.trim() || null;
     setBusy(true);
-    const { error } = await (supabase as any).rpc('admin_ban_user', { _user_id: user.id, _reason: reason, _expires_at: null });
+    const { error } = await supabase.functions.invoke('admin-user-ban', {
+      body: { action: 'ban', user_id: user.id, reason, expires_at: null },
+    });
     setBusy(false);
     if (error) {
       toast({ title: 'Ban failed', description: error.message, variant: 'destructive' });

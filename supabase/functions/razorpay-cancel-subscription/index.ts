@@ -33,14 +33,16 @@ Deno.serve(async (req) => {
     );
     const { data: userData, error: userErr } = await userClient.auth.getUser(token);
     if (userErr || !userData?.user) return json({ error: "Unauthorized" }, 401);
-
-    const body = await req.json().catch(() => ({}));
-    const cancelAtCycleEnd: boolean = body?.cancelAtCycleEnd !== false; // default true
-
     const admin = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+    const { data: banned } = await admin.rpc("is_user_banned", { _user_id: userData.user.id });
+    if (banned === true) return json({ error: "Account suspended", code: "account_banned" }, 403);
+
+    const body = await req.json().catch(() => ({}));
+    const cancelAtCycleEnd: boolean = body?.cancelAtCycleEnd !== false; // default true
+
     const { data: sub } = await admin
       .from("user_subscriptions")
       .select("razorpay_subscription_id")

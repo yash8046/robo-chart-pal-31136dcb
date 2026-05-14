@@ -2354,6 +2354,7 @@ export type Database = {
         Args: { _user_id: string }
         Returns: Json
       }
+      assert_not_banned: { Args: { _user_id?: string }; Returns: undefined }
       assert_permission: { Args: { _permission: string }; Returns: undefined }
       assign_experiment_variant: { Args: { _key: string }; Returns: Json }
       award_xp: { Args: { _amount: number; _user_id: string }; Returns: Json }
@@ -2528,6 +2529,7 @@ export type Database = {
         }
         Returns: number
       }
+      not_banned: { Args: { _user_id?: string }; Returns: boolean }
       place_bracket_order: {
         Args: {
           _entry_price: number

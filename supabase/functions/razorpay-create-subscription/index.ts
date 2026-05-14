@@ -41,6 +41,10 @@ Deno.serve(async (req) => {
     if (userErr || !userData?.user) return json({ error: "Unauthorized" }, 401);
     const user = userData.user;
 
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data: banned } = await admin.rpc("is_user_banned", { _user_id: user.id });
+    if (banned === true) return json({ error: "Account suspended", code: "account_banned" }, 403);
+
     const body = await req.json().catch(() => ({}));
     const productId: string = body?.productId;
     const totalCount: number = Math.min(Math.max(Number(body?.totalCount ?? 12), 1), 60);
@@ -79,7 +83,6 @@ Deno.serve(async (req) => {
     const subscription = await subResp.json();
 
     // Persist mapping early so webhook can resolve user even before activation
-    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     await admin
       .from("user_subscriptions")
       .update({

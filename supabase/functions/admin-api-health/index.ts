@@ -194,6 +194,10 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     const admin = createClient(supabaseUrl, serviceKey);
+    const { data: banned } = await admin.rpc("is_user_banned", { _user_id: userData.user.id });
+    if (banned === true) {
+      return new Response(JSON.stringify({ error: "Account suspended", code: "account_banned" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
     const { data: roleRow } = await admin
       .from("user_roles").select("role")
       .eq("user_id", userData.user.id).eq("role", "super_admin").maybeSingle();

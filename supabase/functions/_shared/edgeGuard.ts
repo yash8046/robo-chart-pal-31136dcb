@@ -31,6 +31,22 @@ export interface AuthResult {
   error: Response | null;
 }
 
+export function bannedResponse(corsHeaders: Record<string, string>): Response {
+  return new Response(JSON.stringify({ error: "Account suspended", code: "account_banned" }), {
+    status: 403,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+export async function isUserBanned(userId: string): Promise<boolean> {
+  const { data, error } = await adminClient().rpc("is_user_banned", { _user_id: userId });
+  if (error) {
+    console.error("[auth] ban check failed:", error.message);
+    return false;
+  }
+  return data === true;
+}
+
 /**
  * Verifies the Bearer JWT and returns the user id from the *token* (never trust
  * a body-supplied user_id). On failure returns a ready-to-return Response.
@@ -62,6 +78,9 @@ export async function authenticateRequest(
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         }),
       };
+    }
+    if (await isUserBanned(data.user.id)) {
+      return { userId: null, error: bannedResponse(corsHeaders) };
     }
     return { userId: data.user.id, error: null };
   } catch (_e) {
