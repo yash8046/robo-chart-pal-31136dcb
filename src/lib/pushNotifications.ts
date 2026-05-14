@@ -161,7 +161,11 @@ async function _initPushNotifications(userId: string) {
     foregroundUnsubscribe = await onForegroundMessage((payload) => {
       const title = payload?.notification?.title || payload?.data?.title || 'Algo Insight';
       const body = payload?.notification?.body || payload?.data?.body || '';
-      toast.message(title, { description: body });
+      const link = payload?.data?.deep_link || payload?.data?.deepLink;
+      toast.message(title, {
+        description: body,
+        action: link ? { label: 'Open', onClick: () => navigateToDeepLink(String(link)) } : undefined,
+      });
     });
   } catch (e) {
     console.warn('[fcm] web init failed', e);
