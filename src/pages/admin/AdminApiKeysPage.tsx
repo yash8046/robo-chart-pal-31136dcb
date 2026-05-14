@@ -97,13 +97,6 @@ export default function AdminApiKeysPage() {
   const [loadingEnv, setLoadingEnv] = useState<string | null>(null);
   const handleLoadFromEnv = async (key: string) => {
     setLoadingEnv(key);
-    const { data, error } = await supabase.functions.invoke('admin-api-settings-env', {
-      body: null,
-      method: 'GET',
-      // pass query via headers fallback by using full URL
-    });
-    // supabase-js doesn't support query params on invoke easily; do a direct fetch instead
-    setLoadingEnv(null);
     try {
       const session = (await supabase.auth.getSession()).data.session;
       const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-api-settings-env?reveal=${encodeURIComponent(key)}`;
@@ -116,9 +109,11 @@ export default function AdminApiKeysPage() {
       }
       setDrafts((d) => ({ ...d, [key]: json.value }));
       setRevealed((r) => ({ ...r, [key]: true }));
-      toast.success(`Loaded current env value for ${key}. Click Save to persist to DB.`);
+      toast.success(`Loaded env value into editor. Click Save to persist.`);
     } catch (e: any) {
       toast.error(`Reveal failed: ${e.message || e}`);
+    } finally {
+      setLoadingEnv(null);
     }
   };
 
