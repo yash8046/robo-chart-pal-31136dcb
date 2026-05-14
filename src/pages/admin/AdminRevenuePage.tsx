@@ -4,13 +4,20 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/hooks/use-toast';
-import { TrendingUp, DollarSign, ShoppingBag, Users, Calendar } from 'lucide-react';
+import { TrendingUp, DollarSign, ShoppingBag, Users, Calendar, Clock, Smartphone } from 'lucide-react';
 
 type Summary = {
   total_revenue: number; revenue_30d: number; revenue_7d: number;
+  pending_revenue?: number;
   total_orders: number; paying_users: number;
   by_product: { product_id: string; type: string; orders: number; revenue: number }[];
+  by_provider?: { provider: string; orders: number; revenue: number }[];
   plans: { plan: string; users: number }[];
+};
+
+const PROVIDER_LABEL: Record<string, string> = {
+  google_play: 'Google Play',
+  razorpay: 'Razorpay',
 };
 type Purchase = { id: string; user_id: string; email: string | null; product_id: string; type: string; paid_amount: number | null; amount: number | null; status: string; purchase_time: string; order_id: string | null };
 
