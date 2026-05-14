@@ -5,9 +5,10 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Search, Loader2, ChevronLeft, ChevronRight, Ban, RotateCcw, CreditCard,
-  ShieldOff, ShieldCheck, AlertTriangle, Trophy, Flame, Award, Sparkles, TrendingUp,
+  ShieldOff, ShieldCheck, AlertTriangle, Trophy, Flame, Award, Sparkles, TrendingUp, Bell, Send,
 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -165,6 +166,39 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
   // edit credits state
   const [credits, setCredits] = useState({ daily: 0, monthly: 0, bonus: 0, purchased: 0 });
   const [banReason, setBanReason] = useState('');
+  const [notif, setNotif] = useState({ title: '', body: '', deepLink: '' });
+  const [sendingNotif, setSendingNotif] = useState(false);
+
+  const sendNotification = async () => {
+    const title = notif.title.trim();
+    const body = notif.body.trim();
+    if (!title || !body) {
+      toast({ title: 'Title and message required', variant: 'destructive' });
+      return;
+    }
+    setSendingNotif(true);
+    const data: Record<string, string> = { source: 'admin' };
+    if (notif.deepLink.trim()) data.deep_link = notif.deepLink.trim();
+    const { data: res, error } = await supabase.functions.invoke('send-push', {
+      body: {
+        user_ids: [user.id],
+        title,
+        body,
+        data,
+        category: 'announcement',
+        ignore_quiet_hours: true,
+        ignore_daily_cap: true,
+      },
+    });
+    setSendingNotif(false);
+    if (error) {
+      toast({ title: 'Send failed', description: error.message, variant: 'destructive' });
+    } else {
+      const sent = (res as any)?.sent ?? 0;
+      toast({ title: 'Notification sent', description: `Push delivered to ${sent} device(s). Saved to inbox.` });
+      setNotif({ title: '', body: '', deepLink: '' });
+    }
+  };
 
   useEffect(() => {
     (async () => {
@@ -299,6 +333,39 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                 )}><ShieldOff className="h-4 w-4" /> Ban user</Button>
               </>
             )}
+          </Card>
+
+          {/* Send Notification */}
+          <Card className="border-white/5 bg-white/[0.02] p-3">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><Bell className="h-4 w-4" /> Send Notification</div>
+            <p className="mb-2 text-[11px] text-muted-foreground">
+              Sends a push + inbox message to this user only. Bypasses quiet hours and daily cap.
+            </p>
+            <Input
+              placeholder="Title"
+              value={notif.title}
+              onChange={(e) => setNotif({ ...notif, title: e.target.value })}
+              maxLength={80}
+              className="mb-2 h-9 border-white/5 bg-transparent"
+            />
+            <Textarea
+              placeholder="Message"
+              value={notif.body}
+              onChange={(e) => setNotif({ ...notif, body: e.target.value })}
+              maxLength={300}
+              rows={3}
+              className="mb-2 border-white/5 bg-transparent"
+            />
+            <Input
+              placeholder="Deep link (optional, e.g. /credits)"
+              value={notif.deepLink}
+              onChange={(e) => setNotif({ ...notif, deepLink: e.target.value })}
+              className="mb-2 h-9 border-white/5 bg-transparent"
+            />
+            <Button size="sm" className="w-full" disabled={sendingNotif} onClick={sendNotification}>
+              {sendingNotif ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              <span className="ml-2">Send notification</span>
+            </Button>
           </Card>
 
           {/* Reset portfolio */}
