@@ -166,6 +166,39 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
   // edit credits state
   const [credits, setCredits] = useState({ daily: 0, monthly: 0, bonus: 0, purchased: 0 });
   const [banReason, setBanReason] = useState('');
+  const [notif, setNotif] = useState({ title: '', body: '', deepLink: '' });
+  const [sendingNotif, setSendingNotif] = useState(false);
+
+  const sendNotification = async () => {
+    const title = notif.title.trim();
+    const body = notif.body.trim();
+    if (!title || !body) {
+      toast({ title: 'Title and message required', variant: 'destructive' });
+      return;
+    }
+    setSendingNotif(true);
+    const data: Record<string, string> = { source: 'admin' };
+    if (notif.deepLink.trim()) data.deep_link = notif.deepLink.trim();
+    const { data: res, error } = await supabase.functions.invoke('send-push', {
+      body: {
+        user_ids: [user.id],
+        title,
+        body,
+        data,
+        category: 'announcement',
+        ignore_quiet_hours: true,
+        ignore_daily_cap: true,
+      },
+    });
+    setSendingNotif(false);
+    if (error) {
+      toast({ title: 'Send failed', description: error.message, variant: 'destructive' });
+    } else {
+      const sent = (res as any)?.sent ?? 0;
+      toast({ title: 'Notification sent', description: `Push delivered to ${sent} device(s). Saved to inbox.` });
+      setNotif({ title: '', body: '', deepLink: '' });
+    }
+  };
 
   useEffect(() => {
     (async () => {
