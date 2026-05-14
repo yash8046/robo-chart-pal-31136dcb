@@ -111,6 +111,31 @@ function fmtTime(h: number, m: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+// Compress sorted hour list into ranges, e.g. [9,10,11,15] → "9-11, 15"
+function compressHours(hours: number[]): string {
+  if (!hours.length) return '—';
+  const sorted = [...hours].sort((a, b) => a - b);
+  const out: string[] = [];
+  let start = sorted[0], prev = sorted[0];
+  for (let i = 1; i <= sorted.length; i++) {
+    const cur = sorted[i];
+    if (cur !== prev + 1) {
+      out.push(start === prev ? `${start}` : `${start}-${prev}`);
+      start = cur;
+    }
+    prev = cur;
+  }
+  return out.join(', ');
+}
+
+const DOW_FULL = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function dowSummary(dow: number[]): string {
+  if (dow.length === 7) return 'every day';
+  if (dow.length === 5 && [1,2,3,4,5].every(d => dow.includes(d))) return 'Mon–Fri';
+  if (dow.length === 2 && dow.includes(0) && dow.includes(6)) return 'Sat–Sun';
+  return dow.map(d => DOW_FULL[d]).join(', ');
+}
+
 
 export default function AdminNotificationsPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -336,10 +361,16 @@ export default function AdminNotificationsPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-md border border-dashed border-border bg-muted/30 px-2 py-1.5 font-mono text-[11px] text-muted-foreground">
-                      Will run at UTC: <span className="text-foreground">
-                        {draftToUtcSchedule(cur) ?? '— invalid minute —'}
-                      </span>
+                    <div className="space-y-1 rounded-md border border-dashed border-border bg-muted/30 px-2 py-1.5 text-[11px]">
+                      <div className="text-foreground">
+                        <span className="text-muted-foreground">IST: </span>
+                        runs at <span className="font-semibold">:{String(parseInt(cur.minute,10) || 0).padStart(2,'0')}</span> past hours{' '}
+                        <span className="font-semibold">{compressHours(cur.hours)}</span>
+                        {' '}({dowSummary(cur.dow)})
+                      </div>
+                      <div className="font-mono text-muted-foreground">
+                        UTC cron: <span className="text-foreground/80">{draftToUtcSchedule(cur) ?? '— invalid minute —'}</span>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
