@@ -188,23 +188,94 @@ export default function AdminApiKeysPage() {
         </header>
         {health && (
           <ul className="divide-y divide-border">
-            {health.map((c) => (
-              <li key={c.name} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-                {c.status === 'ok' && <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />}
-                {c.status === 'fail' && <XCircle className="h-4 w-4 text-destructive shrink-0" />}
-                {c.status === 'skipped' && <MinusCircle className="h-4 w-4 text-muted-foreground shrink-0" />}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">{c.name}</span>
-                    <Badge variant="outline" className="text-[10px] uppercase">{c.category}</Badge>
-                  </div>
-                  {c.detail && <p className="truncate text-xs text-muted-foreground">{c.detail}</p>}
-                </div>
-                <div className="text-xs text-muted-foreground tabular-nums">
-                  {c.http_status ? `${c.http_status} · ` : ''}{c.latency_ms}ms
-                </div>
-              </li>
-            ))}
+            {health.map((c) => {
+              const isOpen = !!expandedHealth[c.name];
+              const hasDetails = !!(c.endpoint || c.raw_body || c.error_stack || c.response_headers);
+              const defaultOpen = c.status === 'fail';
+              const open = expandedHealth[c.name] === undefined ? defaultOpen : isOpen;
+              return (
+                <li key={c.name} className="text-sm">
+                  <button
+                    type="button"
+                    onClick={() => hasDetails && setExpandedHealth((s) => ({ ...s, [c.name]: !open }))}
+                    className={`flex w-full items-center gap-3 px-4 py-2.5 text-left ${hasDetails ? 'hover:bg-muted/40' : 'cursor-default'}`}
+                    disabled={!hasDetails}
+                  >
+                    {c.status === 'ok' && <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />}
+                    {c.status === 'fail' && <XCircle className="h-4 w-4 text-destructive shrink-0" />}
+                    {c.status === 'skipped' && <MinusCircle className="h-4 w-4 text-muted-foreground shrink-0" />}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium">{c.name}</span>
+                        <Badge variant="outline" className="text-[10px] uppercase">{c.category}</Badge>
+                      </div>
+                      {c.detail && <p className="truncate text-xs text-muted-foreground">{c.detail}</p>}
+                    </div>
+                    <div className="text-xs text-muted-foreground tabular-nums shrink-0">
+                      {c.http_status ? `${c.http_status} · ` : ''}{c.latency_ms}ms
+                    </div>
+                    {hasDetails && (
+                      <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform shrink-0 ${open ? 'rotate-180' : ''}`} />
+                    )}
+                  </button>
+
+                  {open && hasDetails && (
+                    <div className="space-y-3 border-t border-border bg-muted/30 px-4 py-3 text-xs">
+                      {(c.endpoint || c.method) && (
+                        <div>
+                          <div className="mb-1 font-semibold text-muted-foreground">Request</div>
+                          <code className="block break-all rounded bg-background px-2 py-1.5 font-mono">
+                            <span className="text-primary">{c.method || 'GET'}</span> {c.endpoint}
+                          </code>
+                        </div>
+                      )}
+
+                      {c.response_headers && Object.keys(c.response_headers).length > 0 && (
+                        <div>
+                          <div className="mb-1 font-semibold text-muted-foreground">Response headers</div>
+                          <pre className="overflow-x-auto rounded bg-background px-2 py-1.5 font-mono text-[11px] leading-relaxed">
+{Object.entries(c.response_headers).map(([k, v]) => `${k}: ${v}`).join('\n')}
+                          </pre>
+                        </div>
+                      )}
+
+                      {c.raw_body && (
+                        <div>
+                          <div className="mb-1 flex items-center justify-between">
+                            <span className="font-semibold text-muted-foreground">Raw response{c.raw_body.length >= 1500 ? ' (truncated)' : ''}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(c.raw_body || '').then(() => toast.success('Copied')); }}
+                              className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+                            >
+                              <Copy className="h-3 w-3" /> Copy
+                            </button>
+                          </div>
+                          <pre className="max-h-64 overflow-auto rounded bg-background px-2 py-1.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-all">
+{c.raw_body}
+                          </pre>
+                        </div>
+                      )}
+
+                      {c.error_stack && (
+                        <div>
+                          <div className="mb-1 font-semibold text-destructive">Error{c.error_name ? ` · ${c.error_name}` : ''}</div>
+                          <pre className="max-h-48 overflow-auto rounded bg-destructive/5 px-2 py-1.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-all text-destructive">
+{c.error_stack}
+                          </pre>
+                        </div>
+                      )}
+
+                      <div className="flex justify-end">
+                        <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); copyDebug(c); }} className="h-7 text-[11px]">
+                          <Copy className="mr-1.5 h-3 w-3" /> Copy full debug JSON
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
         {!health && !healthLoading && (
