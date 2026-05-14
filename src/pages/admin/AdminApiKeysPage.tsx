@@ -30,6 +30,7 @@ export default function AdminApiKeysPage() {
   const { has, loading: roleLoading } = useAdminRole();
   const isSuperAdmin = has('super_admin');
   const [rows, setRows] = useState<ApiSetting[]>([]);
+  const [envFallback, setEnvFallback] = useState<Record<string, { has_env: boolean; masked: string; length: number }>>({});
   const [loading, setLoading] = useState(true);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
@@ -39,16 +40,18 @@ export default function AdminApiKeysPage() {
     if (!isSuperAdmin) return;
     let cancelled = false;
     (async () => {
-      const { data, error } = await supabase
-        .from('api_settings')
-        .select('*')
-        .order('category')
-        .order('key');
+      const [settingsRes, envRes] = await Promise.all([
+        supabase.from('api_settings').select('*').order('category').order('key'),
+        supabase.functions.invoke('admin-api-settings-env'),
+      ]);
       if (cancelled) return;
-      if (error) {
-        toast.error(`Failed to load: ${error.message}`);
+      if (settingsRes.error) {
+        toast.error(`Failed to load: ${settingsRes.error.message}`);
       } else {
-        setRows((data || []) as ApiSetting[]);
+        setRows((settingsRes.data || []) as ApiSetting[]);
+      }
+      if (!envRes.error && envRes.data?.env) {
+        setEnvFallback(envRes.data.env);
       }
       setLoading(false);
     })();
@@ -137,32 +140,45 @@ export default function AdminApiKeysPage() {
                 <div className="divide-y divide-border">
                   {items.map((row) => {
                     const draftValue = drafts[row.key];
-                    const currentValue = draftValue !== undefined ? draftValue : row.value || '';
                     const isDirty = draftValue !== undefined && draftValue !== (row.value || '');
                     const isRevealed = revealed[row.key];
-                    const masked = row.is_secret && !isRevealed && row.value
-                      ? `${'•'.repeat(Math.max(0, Math.min(20, (row.value.length || 12) - 4)))}${row.value.slice(-4)}`
+                    const env = envFallback[row.key];
+                    const hasDbValue = !!row.value;
+                    const usingEnv = !hasDbValue && env?.has_env;
+                    const dbMasked = hasDbValue && row.is_secret && row.value
+                      ? `${'•'.repeat(Math.max(4, Math.min(20, (row.value.length || 12) - 4)))}${row.value.slice(-4)}`
                       : '';
+                    const placeholder = usingEnv
+                      ? `${env.masked} (from env)`
+                      : hasDbValue
+                        ? (row.is_secret ? dbMasked : (row.value || ''))
+                        : 'Not set';
                     return (
                       <div key={row.key} className="grid gap-2 p-4 md:grid-cols-[260px_1fr_auto] md:items-end">
                         <div>
                           <Label htmlFor={row.key} className="font-mono text-xs">{row.key}</Label>
                           {row.description && <p className="mt-1 text-xs text-muted-foreground">{row.description}</p>}
-                          {row.updated_at && row.value && (
-                            <p className="mt-1 text-[10px] text-muted-foreground">Updated {formatDistanceToNow(new Date(row.updated_at))} ago</p>
-                          )}
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                            {hasDbValue ? (
+                              <Badge variant="secondary" className="text-[10px]">DB · Updated {formatDistanceToNow(new Date(row.updated_at))} ago</Badge>
+                            ) : usingEnv ? (
+                              <Badge variant="outline" className="text-[10px]">Using env fallback ({env.length} chars)</Badge>
+                            ) : (
+                              <Badge variant="destructive" className="text-[10px]">Not configured</Badge>
+                            )}
+                          </div>
                         </div>
                         <div className="relative">
                           <Input
                             id={row.key}
                             type={row.is_secret && !isRevealed && draftValue === undefined ? 'password' : 'text'}
-                            placeholder={row.is_secret ? (masked || 'Not set') : 'Not set'}
-                            value={draftValue !== undefined ? draftValue : (row.is_secret && !isRevealed ? '' : (row.value || ''))}
+                            placeholder={placeholder}
+                            value={draftValue !== undefined ? draftValue : (hasDbValue && (!row.is_secret || isRevealed) ? (row.value || '') : '')}
                             onChange={(e) => setDrafts((d) => ({ ...d, [row.key]: e.target.value }))}
                             className="pr-10 font-mono text-xs"
                             autoComplete="off"
                           />
-                          {row.is_secret && (
+                          {row.is_secret && hasDbValue && (
                             <button
                               type="button"
                               onClick={() => setRevealed((r) => ({ ...r, [row.key]: !r[row.key] }))}
