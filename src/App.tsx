@@ -261,6 +261,7 @@ const App = () => {
                  <Route path="security" element={<AdminGuard require="admin"><AdminSecurityPage /></AdminGuard>} />
                 <Route path="health" element={<AdminGuard require="admin"><AdminHealthPage /></AdminGuard>} />
                 <Route path="ads" element={<AdminGuard require="admin"><AdminAdsPage /></AdminGuard>} />
+                <Route path="api-keys" element={<AdminGuard require="super_admin"><AdminApiKeysPage /></AdminGuard>} />
                 <Route path="diagnostics" element={<AdminDiagnosticsPage />} />
               </Route>
               <Route path="/disclaimer" element={<ProtectedRoute><DisclaimerPage /></ProtectedRoute>} />
