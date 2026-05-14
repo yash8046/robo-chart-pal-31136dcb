@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { preloadAdminChunks } from '@/App';
 import { useTheme } from 'next-themes';
 import {
   LayoutDashboard, Users, Flag, Brain, CreditCard, BarChart3, FlaskConical,
@@ -33,6 +34,10 @@ export default function AdminLayout() {
   const location = useLocation();
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
+
+  // Preload all admin route chunks once we're inside the admin shell so
+  // navigating between admin pages is instant (no per-route network fetch).
+  useEffect(() => { preloadAdminChunks(); }, []);
 
   return (
     <div className="min-h-dvh bg-background text-foreground">

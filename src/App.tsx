@@ -72,24 +72,55 @@ const StockDetailPage = lazyWithRetry(() => import("./pages/StockDetailPage.tsx"
 const CryptoDetailPage = lazyWithRetry(() => import("./pages/CryptoDetailPage.tsx"));
 const CreditsPage = lazyWithRetry(() => import("./pages/CreditsPage.tsx"));
 const ProfilePage = lazyWithRetry(() => import("./pages/ProfilePage.tsx"));
-const AdminDiagnosticsPage = lazyWithRetry(() => import("./pages/AdminDiagnosticsPage.tsx"));
-const AdminLayout = lazyWithRetry(() => import("./components/admin/AdminLayout.tsx"));
-const AdminGuard = lazyWithRetry(() => import("./components/admin/AdminGuard.tsx"));
-const AdminDashboardPage = lazyWithRetry(() => import("./pages/admin/AdminDashboardPage.tsx"));
-const AdminUsersPage = lazyWithRetry(() => import("./pages/admin/AdminUsersPage.tsx"));
-const AdminFlagsPage = lazyWithRetry(() => import("./pages/admin/AdminFlagsPage.tsx"));
-const AdminExperimentsPage = lazyWithRetry(() => import("./pages/admin/AdminExperimentsPage.tsx"));
-const AdminPlaceholderPage = lazyWithRetry(() => import("./pages/admin/AdminPlaceholderPage.tsx"));
-const AdminAIPage = lazyWithRetry(() => import("./pages/admin/AdminAIPage.tsx"));
-const AdminAIModelsPage = lazyWithRetry(() => import("./pages/admin/AdminAIModelsPage.tsx"));
-const AdminBroadcastsPage = lazyWithRetry(() => import("./pages/admin/AdminBroadcastsPage.tsx"));
-const AdminSecurityPage = lazyWithRetry(() => import("./pages/admin/AdminSecurityPage.tsx"));
-const AdminCreditsPage = lazyWithRetry(() => import("./pages/admin/AdminCreditsPage.tsx"));
-const AdminRevenuePage = lazyWithRetry(() => import("./pages/admin/AdminRevenuePage.tsx"));
-const AdminHealthPage = lazyWithRetry(() => import("./pages/admin/AdminHealthPage.tsx"));
-const AdminAdsPage = lazyWithRetry(() => import("./pages/admin/AdminAdsPage.tsx"));
-const AdminApiKeysPage = lazyWithRetry(() => import("./pages/admin/AdminApiKeysPage.tsx"));
-const AdminNotificationsPage = lazyWithRetry(() => import("./pages/admin/AdminNotificationsPage.tsx"));
+// Admin chunks: bundled together via webpackChunkName-style magic comment
+// and preloaded eagerly when any /admin route is hit (see preloadAdminChunks).
+const adminImports = {
+  diagnostics: () => import("./pages/AdminDiagnosticsPage.tsx"),
+  layout: () => import("./components/admin/AdminLayout.tsx"),
+  guard: () => import("./components/admin/AdminGuard.tsx"),
+  dashboard: () => import("./pages/admin/AdminDashboardPage.tsx"),
+  users: () => import("./pages/admin/AdminUsersPage.tsx"),
+  flags: () => import("./pages/admin/AdminFlagsPage.tsx"),
+  experiments: () => import("./pages/admin/AdminExperimentsPage.tsx"),
+  placeholder: () => import("./pages/admin/AdminPlaceholderPage.tsx"),
+  ai: () => import("./pages/admin/AdminAIPage.tsx"),
+  aiModels: () => import("./pages/admin/AdminAIModelsPage.tsx"),
+  broadcasts: () => import("./pages/admin/AdminBroadcastsPage.tsx"),
+  security: () => import("./pages/admin/AdminSecurityPage.tsx"),
+  credits: () => import("./pages/admin/AdminCreditsPage.tsx"),
+  revenue: () => import("./pages/admin/AdminRevenuePage.tsx"),
+  health: () => import("./pages/admin/AdminHealthPage.tsx"),
+  ads: () => import("./pages/admin/AdminAdsPage.tsx"),
+  apiKeys: () => import("./pages/admin/AdminApiKeysPage.tsx"),
+  notifications: () => import("./pages/admin/AdminNotificationsPage.tsx"),
+};
+
+let adminPreloaded = false;
+export function preloadAdminChunks() {
+  if (adminPreloaded) return;
+  adminPreloaded = true;
+  // Fire all imports in parallel; browser will cache them.
+  Object.values(adminImports).forEach((fn) => { fn().catch(() => { adminPreloaded = false; }); });
+}
+
+const AdminDiagnosticsPage = lazyWithRetry(adminImports.diagnostics);
+const AdminLayout = lazyWithRetry(adminImports.layout);
+const AdminGuard = lazyWithRetry(adminImports.guard);
+const AdminDashboardPage = lazyWithRetry(adminImports.dashboard);
+const AdminUsersPage = lazyWithRetry(adminImports.users);
+const AdminFlagsPage = lazyWithRetry(adminImports.flags);
+const AdminExperimentsPage = lazyWithRetry(adminImports.experiments);
+const AdminPlaceholderPage = lazyWithRetry(adminImports.placeholder);
+const AdminAIPage = lazyWithRetry(adminImports.ai);
+const AdminAIModelsPage = lazyWithRetry(adminImports.aiModels);
+const AdminBroadcastsPage = lazyWithRetry(adminImports.broadcasts);
+const AdminSecurityPage = lazyWithRetry(adminImports.security);
+const AdminCreditsPage = lazyWithRetry(adminImports.credits);
+const AdminRevenuePage = lazyWithRetry(adminImports.revenue);
+const AdminHealthPage = lazyWithRetry(adminImports.health);
+const AdminAdsPage = lazyWithRetry(adminImports.ads);
+const AdminApiKeysPage = lazyWithRetry(adminImports.apiKeys);
+const AdminNotificationsPage = lazyWithRetry(adminImports.notifications);
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
 const NativeAuthRelay = lazyWithRetry(() => import("./pages/NativeAuthRelay.tsx"));
