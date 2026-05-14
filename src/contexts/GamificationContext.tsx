@@ -47,7 +47,7 @@ export function useGamificationContext() {
       xp: 0, level: 1, tag: 'Novice', progress: 0, xpInLevel: 0, xpToNext: 100,
       achievements: [], unlockedAchievementIds: [], loading: false, trackingVersion: 0,
       celebration: null, xpGainEvent: null,
-      streak: { current: 0, longest: 0, lastActiveDate: null } as any,
+      streak: { currentStreak: 0, longestStreak: 0, lastLoginDate: '', todayCheckedIn: false } as any,
       missions: [],
       awardXP: async () => {}, unlockAchievement: async () => {},
       dismissCelebration: () => {}, dismissXPGain: () => {},
