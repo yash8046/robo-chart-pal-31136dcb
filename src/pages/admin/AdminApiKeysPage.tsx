@@ -156,6 +156,48 @@ export default function AdminApiKeysPage() {
         ⚠️ <strong>Heads up:</strong> Values are stored in the database (encrypted at rest by the platform). Rotate keys here only — never paste them into the codebase.
       </div>
 
+      {/* API Health */}
+      <section className="rounded-lg border border-border bg-card">
+        <header className="flex items-center gap-3 border-b border-border px-4 py-3">
+          <div className="grid h-9 w-9 place-items-center rounded-md bg-primary/10 text-primary">
+            <Activity className="h-4 w-4" />
+          </div>
+          <div className="flex-1">
+            <h2 className="text-sm font-semibold">API Health</h2>
+            <p className="text-xs text-muted-foreground">
+              {healthAt ? `Last checked ${formatDistanceToNow(new Date(healthAt))} ago` : 'Pings each provider with the currently active key.'}
+            </p>
+          </div>
+          <Button size="sm" variant="outline" onClick={runHealth} disabled={healthLoading}>
+            {healthLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <><RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Run</>}
+          </Button>
+        </header>
+        {health && (
+          <ul className="divide-y divide-border">
+            {health.map((c) => (
+              <li key={c.name} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                {c.status === 'ok' && <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />}
+                {c.status === 'fail' && <XCircle className="h-4 w-4 text-destructive shrink-0" />}
+                {c.status === 'skipped' && <MinusCircle className="h-4 w-4 text-muted-foreground shrink-0" />}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">{c.name}</span>
+                    <Badge variant="outline" className="text-[10px] uppercase">{c.category}</Badge>
+                  </div>
+                  {c.detail && <p className="truncate text-xs text-muted-foreground">{c.detail}</p>}
+                </div>
+                <div className="text-xs text-muted-foreground tabular-nums">
+                  {c.http_status ? `${c.http_status} · ` : ''}{c.latency_ms}ms
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!health && !healthLoading && (
+          <p className="px-4 py-6 text-center text-xs text-muted-foreground">Click <strong>Run</strong> to test all integrations.</p>
+        )}
+      </section>
+
       {loading ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
       ) : (
