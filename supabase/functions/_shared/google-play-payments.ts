@@ -360,6 +360,9 @@ async function resolveUserIdFromAuth(authHeader: string) {
   const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
   const { data, error } = await userClient.auth.getUser();
   if (error || !data?.user?.id) throw new Response(JSON.stringify({ error: "Invalid session", success: false, credits_added: 0 }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  const admin = createClient(supabaseUrl, serviceRoleKey);
+  const { data: banned } = await admin.rpc("is_user_banned", { _user_id: data.user.id });
+  if (banned === true) throw new Response(JSON.stringify({ error: "Account suspended", code: "account_banned", success: false, credits_added: 0 }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   return data.user.id;
 }
 
