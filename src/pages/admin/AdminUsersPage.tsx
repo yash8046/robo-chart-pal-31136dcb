@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
   Search, Loader2, ChevronLeft, ChevronRight, Ban, RotateCcw, CreditCard,
-  ShieldOff, ShieldCheck, AlertTriangle,
+  ShieldOff, ShieldCheck, AlertTriangle, Trophy, Flame, Award, Sparkles, TrendingUp,
 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
