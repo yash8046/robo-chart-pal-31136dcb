@@ -12,7 +12,7 @@ type Summary = {
   total_bonus: number; total_purchased: number; used_today: number; used_month: number;
   plans: { plan: string; users: number }[];
 };
-type TopUser = { id: string; email: string; full_name: string | null; plan: string; total_credits: number; used: number };
+type TopUser = { id: string; email: string; full_name: string | null; plan: string; total_credits: number; used?: number };
 type SearchUser = { id: string; email: string; full_name: string | null; plan?: string | null };
 
 export default function AdminCreditsPage() {
@@ -130,7 +130,7 @@ export default function AdminCreditsPage() {
           {top.length === 0 ? (
             <div className="p-8 text-center text-sm text-muted-foreground">{loading ? 'Loading…' : 'No data.'}</div>
           ) : top.map((u) => {
-            const remaining = Math.max(0, (u.total_credits || 0) - (u.used || 0));
+            const available = Math.max(0, u.total_credits || 0);
             return (
               <div key={u.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
@@ -139,8 +139,8 @@ export default function AdminCreditsPage() {
                 </div>
                 <div className="flex items-center gap-3 text-right">
                   <div>
-                    <div className="text-sm font-semibold">{remaining}<span className="ml-1 text-[10px] font-normal text-muted-foreground">remaining</span></div>
-                    <div className="text-[10px] text-muted-foreground">{u.total_credits} issued · {u.used} used</div>
+                    <div className="text-sm font-semibold">{available}<span className="ml-1 text-[10px] font-normal text-muted-foreground">available</span></div>
+                    <div className="text-[10px] text-muted-foreground">Live app balance</div>
                   </div>
                   <Button size="sm" variant="outline" onClick={() => setGrant({ id: u.id, email: u.email, full_name: u.full_name })}>
                     <Plus className="h-3.5 w-3.5" /> Adjust
@@ -188,10 +188,14 @@ function GrantDialog({ user, onClose }: { user: { id: string; email: string; ful
       return;
     }
     setSaving(true);
-    const { error } = await (supabase as any).rpc('admin_grant_credits', { _user_id: user.id, _amount: signedAmount, _reason: reason || null });
+    const { data, error } = await (supabase as any).rpc('admin_grant_credits', { _user_id: user.id, _amount: signedAmount, _reason: reason || null });
     setSaving(false);
     if (error) return toast({ title: 'Adjustment failed', description: error.message, variant: 'destructive' });
-    toast({ title: signedAmount > 0 ? `Granted ${magnitude} credits` : `Deducted ${magnitude} credits` });
+    const nextTotal = data?.balance?.total;
+    toast({
+      title: signedAmount > 0 ? `Granted ${magnitude} credits` : `Deducted ${magnitude} credits`,
+      description: typeof nextTotal === 'number' ? `New app balance: ${nextTotal}` : undefined,
+    });
     onClose(true);
   };
 
