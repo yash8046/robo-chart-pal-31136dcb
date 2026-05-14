@@ -41,6 +41,20 @@ export function GamificationProvider({ children }: { children: ReactNode }) {
 
 export function useGamificationContext() {
   const ctx = useContext(GamificationContext);
-  if (!ctx) throw new Error('useGamificationContext must be used within GamificationProvider');
+  if (!ctx) {
+    // Fallback during HMR / out-of-tree renders — avoids blank screen.
+    return {
+      xp: 0, level: 1, tag: 'Novice', progress: 0, xpInLevel: 0, xpToNext: 100,
+      achievements: [], unlockedAchievementIds: [], loading: false, trackingVersion: 0,
+      celebration: null, xpGainEvent: null,
+      streak: { current: 0, longest: 0, lastActiveDate: null } as any,
+      missions: [],
+      awardXP: async () => {}, unlockAchievement: async () => {},
+      dismissCelebration: () => {}, dismissXPGain: () => {},
+      allAchievements: [] as any,
+      refetchMissions: async () => {},
+      trackFeatureUse: async () => 0,
+    } as any;
+  }
   return ctx;
 }
