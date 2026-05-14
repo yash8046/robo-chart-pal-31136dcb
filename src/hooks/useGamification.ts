@@ -189,27 +189,48 @@ export function useGamification() {
   // Unlock achievement — use a ref for the unlocked list to avoid re-creating this callback on every unlock
   const unlockedRef = useRef(state.unlockedAchievements);
   unlockedRef.current = state.unlockedAchievements;
+  // Synchronous dedupe of in-flight + already-celebrated unlocks (prevents duplicate popups
+  // when unlockAchievement is invoked twice in the same tick before setState commits).
+  const inFlightUnlocksRef = useRef<Set<string>>(new Set());
+  const celebratedRef = useRef<Set<string>>(new Set());
 
   const unlockAchievement = useCallback(async (achievementId: string) => {
     if (!user) return;
     if (unlockedRef.current.includes(achievementId)) return;
+    if (inFlightUnlocksRef.current.has(achievementId)) return;
+    if (celebratedRef.current.has(achievementId)) return;
+    inFlightUnlocksRef.current.add(achievementId);
 
     const achievement = getAchievementById(achievementId);
-    if (!achievement) return;
+    if (!achievement) {
+      inFlightUnlocksRef.current.delete(achievementId);
+      return;
+    }
 
     setState(prev => ({
       ...prev,
-      unlockedAchievements: [...prev.unlockedAchievements, achievementId],
+      unlockedAchievements: prev.unlockedAchievements.includes(achievementId)
+        ? prev.unlockedAchievements
+        : [...prev.unlockedAchievements, achievementId],
     }));
 
+    // Use upsert with onConflict so DB-level race also can't double-insert.
     await supabase.from('user_achievements')
-      .insert({ user_id: user.id, achievement_id: achievementId });
+      .upsert({ user_id: user.id, achievement_id: achievementId }, { onConflict: 'user_id,achievement_id', ignoreDuplicates: true });
 
     await addXPDirect(achievement.xpReward);
+    celebratedRef.current.add(achievementId);
+    inFlightUnlocksRef.current.delete(achievementId);
     setCelebration(prev => {
       const next = { type: 'achievement', achievement } as CelebrationEvent;
       if (prev) {
-        celebrationQueueRef.current.push(next);
+        // Avoid queueing a duplicate of the currently-shown event or one already queued.
+        const isDup =
+          (prev.type === 'achievement' && prev.achievement?.id === achievementId) ||
+          celebrationQueueRef.current.some(
+            e => e.type === 'achievement' && e.achievement?.id === achievementId
+          );
+        if (!isDup) celebrationQueueRef.current.push(next);
         return prev;
       }
       return next;
