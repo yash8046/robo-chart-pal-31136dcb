@@ -48,6 +48,12 @@ let rewardedAdLoaded = false;
 let isAnyAdShowing = false;
 let lastFullscreenAdEndedAt = 0;
 let adSuppressedUntil = 0;
+let isUnauthenticated = true;
+
+/** Called by AuthContext to gate ads on auth state. No ads when user is signed out. */
+export function setAuthenticatedForAds(authed: boolean) {
+  isUnauthenticated = !authed;
+}
 let skipStartupAdsUntil = 0;
 
 // ─── Frequency‑cap state ───
@@ -136,6 +142,7 @@ export function skipStartupAdsFor(ms: number) {
 
 /** Returns true if ads must NOT show right now (auth pages or timed suppression). */
 function isAdSuppressed(): boolean {
+  if (isUnauthenticated) return true;
   if (Date.now() < adSuppressedUntil) return true;
   // STRICT: Never show ads on auth/login/signup pages
   const hash = (typeof window !== 'undefined' && window.location.hash) || '';
