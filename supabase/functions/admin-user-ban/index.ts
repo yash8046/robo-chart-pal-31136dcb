@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, action, database: data, login_blocked: true });
     }
 
-    const { data, error } = await admin.rpc("admin_unban_user", { _user_id: userId });
+    const { data, error } = await userClient.rpc("admin_unban_user", { _user_id: userId });
     if (error) return json({ error: error.message }, 400);
     const { error: authError } = await admin.auth.admin.updateUserById(userId, { ban_duration: "none" } as never);
     if (authError) return json({ error: authError.message, database_unbanned: true }, 500);
