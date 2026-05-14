@@ -67,11 +67,12 @@ export default function ProfilePage() {
       quantity: p.quantity,
     })));
     const totalProfit = stockProfit.totalProfit + cryptoProfit.totalProfit;
+    const safeWatchlist = watchlist ?? [];
     const usSymbols = new Set(
-      watchlist.filter(w => !w.yahooSymbol?.endsWith('.NS') && !w.yahooSymbol?.endsWith('.BO') && !w.yahooSymbol?.startsWith('^')).map(w => w.symbol)
+      safeWatchlist.filter(w => !w.yahooSymbol?.endsWith('.NS') && !w.yahooSymbol?.endsWith('.BO') && !w.yahooSymbol?.startsWith('^')).map(w => w.symbol)
     );
     const inSymbols = new Set(
-      watchlist.filter(w => w.yahooSymbol?.endsWith('.NS') || w.yahooSymbol?.endsWith('.BO')).map(w => w.symbol)
+      safeWatchlist.filter(w => w.yahooSymbol?.endsWith('.NS') || w.yahooSymbol?.endsWith('.BO')).map(w => w.symbol)
     );
     const isUsSymbol = (sym: string) => {
       if (usSymbols.has(sym)) return true;
@@ -96,7 +97,7 @@ export default function ProfilePage() {
       marketsTraded,
       aiInsightUses: user ? getUserCounter(user.id, 'ai_insight_uses') : 0,
       backtestUses: user ? getUserCounter(user.id, 'backtest_uses') : 0,
-      watchlistCount: watchlist.length,
+      watchlistCount: safeWatchlist.length,
       loginStreak: streak.currentStreak,
       learningTermsMastered,
       learningTermsTotal: mastery.length,
