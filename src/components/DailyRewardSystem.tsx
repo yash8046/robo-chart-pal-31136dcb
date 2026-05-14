@@ -24,21 +24,18 @@ export function getRewardDayIndex(canClaimDaily: boolean, lastDailyClaim?: strin
   return getRewardDayIndexFromStreak(canClaimDaily, lastDailyClaim, 0);
 }
 
-export function getRewardDayIndexFromStreak(canClaimDaily: boolean, lastDailyClaim?: string | null, streak = 0) {
-  const today = istToday();
-  const lastClaim = lastDailyClaim ?? '';
-  const yesterday = new Date(Date.now() + 5.5 * 60 * 60 * 1000 - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const validStreak = lastClaim === today || lastClaim === yesterday ? Math.max(0, streak) : 0;
-  if (canClaimDaily) return validStreak > 0 ? validStreak % 7 : 0;
-  return validStreak > 0 ? (validStreak - 1) % 7 : 0;
+// `streak` here is the canonical login streak (e.g. gamification current_streak),
+// which is auto-incremented on app open. We trust it without re-gating on
+// last_daily_claim so the popup matches the rest of the UI before claiming.
+export function getRewardDayIndexFromStreak(canClaimDaily: boolean, _lastDailyClaim?: string | null, streak = 0) {
+  const s = Math.max(0, streak);
+  if (s === 0) return 0;
+  // Streak already reflects today (gamification check-in runs on app open).
+  return (s - 1) % 7;
 }
 
-function getDisplayStreak(canClaimDaily: boolean, lastDailyClaim?: string | null, streak = 0) {
-  const today = istToday();
-  const lastClaim = lastDailyClaim ?? '';
-  const yesterday = new Date(Date.now() + 5.5 * 60 * 60 * 1000 - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const validStreak = lastClaim === today || lastClaim === yesterday ? Math.max(0, streak) : 0;
-  return canClaimDaily ? validStreak + 1 : Math.max(1, validStreak);
+function getDisplayStreak(_canClaimDaily: boolean, _lastDailyClaim?: string | null, streak = 0) {
+  return Math.max(1, streak);
 }
 
 export function RewardStreakCards({
