@@ -21,6 +21,7 @@ const NAV = [
   { to: '/admin/notifications', label: 'Broadcasts', icon: Bell },
   { to: '/admin/security', label: 'Security & Audit', icon: Shield },
   { to: '/admin/health', label: 'System Health', icon: Activity },
+  { to: '/admin/api-keys', label: 'API Keys', icon: KeyRound },
   { to: '/admin/diagnostics', label: 'Order Diagnostics', icon: Settings },
 ];
 
