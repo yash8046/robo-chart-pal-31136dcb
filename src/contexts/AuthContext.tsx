@@ -118,6 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       prevUserId = session?.user?.id ?? null;
+      import('@/lib/adService').then(m => m.setAuthenticatedForAds(!!session?.user)).catch(() => {});
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
