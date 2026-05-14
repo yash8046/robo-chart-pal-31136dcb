@@ -195,12 +195,70 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
         </SheetHeader>
 
         <div className="mt-4 space-y-4">
-          {/* Stats */}
-          <div className="grid grid-cols-2 gap-2">
-            <Stat label="Trades" value={detail?.stats?.trades ?? '—'} />
-            <Stat label="Positions" value={detail?.stats?.positions ?? '—'} />
-            <Stat label="Open Orders" value={detail?.stats?.open_orders ?? '—'} />
-            <Stat label="Total P&L" value={detail?.stats?.total_pnl != null ? `₹${Number(detail.stats.total_pnl).toLocaleString('en-IN')}` : '—'} />
+          {/* Trading Stats */}
+          <div>
+            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <TrendingUp className="h-3 w-3" /> Trading
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Stat label="Trades" value={detail?.stats?.trades ?? '—'} />
+              <Stat label="Open Positions" value={detail?.stats?.positions ?? '—'} />
+              <Stat label="Open Orders" value={detail?.stats?.open_orders ?? '—'} />
+              <Stat
+                label="Total P&L"
+                value={detail?.stats?.total_pnl != null ? `₹${Number(detail.stats.total_pnl).toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
+                tone={detail?.stats?.total_pnl > 0 ? 'gain' : detail?.stats?.total_pnl < 0 ? 'loss' : undefined}
+              />
+              <Stat label="Wins / Losses" value={detail?.stats ? `${detail.stats.winning_trades ?? 0} / ${detail.stats.losing_trades ?? 0}` : '—'} />
+              <Stat
+                label="Volume"
+                value={detail?.stats?.total_volume != null ? `₹${Number(detail.stats.total_volume).toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
+              />
+            </div>
+          </div>
+
+          {/* Gamification */}
+          <div>
+            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <Sparkles className="h-3 w-3" /> Gamification
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Stat
+                label="Level"
+                value={detail?.gamification ? `Lv ${detail.gamification.level}` : '—'}
+                hint={detail?.gamification?.tag}
+                icon={<Trophy className="h-3 w-3 text-warning" />}
+              />
+              <Stat
+                label="XP"
+                value={detail?.gamification?.xp != null ? Number(detail.gamification.xp).toLocaleString() : '—'}
+              />
+              <Stat
+                label="Achievements"
+                value={detail?.gamification?.achievements_unlocked ?? '—'}
+                icon={<Award className="h-3 w-3 text-primary" />}
+              />
+              <Stat
+                label="Current Streak"
+                value={detail?.gamification?.current_streak != null ? `${detail.gamification.current_streak}d` : '—'}
+                hint={detail?.gamification?.longest_streak ? `Best: ${detail.gamification.longest_streak}d` : undefined}
+                icon={<Flame className="h-3 w-3 text-orange-400" />}
+              />
+            </div>
+            {Array.isArray(detail?.gamification?.achievement_ids) && detail.gamification.achievement_ids.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1">
+                {detail.gamification.achievement_ids.slice(0, 12).map((id: string) => (
+                  <Badge key={id} variant="outline" className="border-white/10 text-[10px] capitalize text-muted-foreground">
+                    {id.replace(/_/g, ' ')}
+                  </Badge>
+                ))}
+                {detail.gamification.achievement_ids.length > 12 && (
+                  <Badge variant="outline" className="border-white/10 text-[10px] text-muted-foreground">
+                    +{detail.gamification.achievement_ids.length - 12} more
+                  </Badge>
+                )}
+              </div>
+            )}
           </div>
 
           {user.is_banned && (
