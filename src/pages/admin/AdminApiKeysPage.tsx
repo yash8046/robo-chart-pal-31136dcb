@@ -118,10 +118,19 @@ export default function AdminApiKeysPage() {
   };
 
   // --- Health checks ---
-  type HealthCheck = { name: string; category: string; status: 'ok' | 'fail' | 'skipped'; latency_ms: number; http_status?: number; detail?: string };
+  type HealthCheck = {
+    name: string; category: string;
+    status: 'ok' | 'fail' | 'skipped';
+    latency_ms: number; http_status?: number;
+    endpoint?: string; method?: string;
+    detail?: string; raw_body?: string;
+    response_headers?: Record<string, string>;
+    error_name?: string; error_stack?: string;
+  };
   const [health, setHealth] = useState<HealthCheck[] | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
   const [healthAt, setHealthAt] = useState<string | null>(null);
+  const [expandedHealth, setExpandedHealth] = useState<Record<string, boolean>>({});
   const runHealth = async () => {
     setHealthLoading(true);
     const { data, error } = await supabase.functions.invoke('admin-api-health');
@@ -129,6 +138,11 @@ export default function AdminApiKeysPage() {
     if (error) { toast.error(`Health check failed: ${error.message}`); return; }
     setHealth(data?.checks || []);
     setHealthAt(data?.generated_at || new Date().toISOString());
+  };
+  const copyDebug = async (c: HealthCheck) => {
+    const dump = JSON.stringify(c, null, 2);
+    try { await navigator.clipboard.writeText(dump); toast.success('Debug info copied'); }
+    catch { toast.error('Copy failed'); }
   };
 
   if (roleLoading) return null;
