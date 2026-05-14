@@ -85,17 +85,37 @@ function dowToField(dow: number[]): string {
 }
 
 // IST = UTC + 5:30
-function utcHourToIstLabel(h: number): string {
-  const total = h * 60 + 30;
-  const ist = ((total % (24 * 60)) + 24 * 60) % (24 * 60);
-  const hh = Math.floor(ist / 60);
-  const mm = ist % 60;
-  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+const IST_OFFSET_MIN = 330;
+
+// Convert a UTC cron (hours field + minute) into IST hours + minute
+function utcCronToIst(utcHours: number[], utcMinute: number): { hours: number[]; minute: number } {
+  const istMinute = ((utcMinute + IST_OFFSET_MIN) % 60 + 60) % 60;
+  const hours = utcHours.map(u => {
+    const total = u * 60 + utcMinute + IST_OFFSET_MIN;
+    return ((Math.floor(total / 60) % 24) + 24) % 24;
+  });
+  return { hours: Array.from(new Set(hours)).sort((a, b) => a - b), minute: istMinute };
 }
+
+// Convert IST hours + minute back to UTC cron
+function istToUtcCron(istHours: number[], istMinute: number): { hours: number[]; minute: number } {
+  const utcMinute = ((istMinute - IST_OFFSET_MIN) % 60 + 60) % 60;
+  const hours = istHours.map(h => {
+    const total = h * 60 + istMinute - IST_OFFSET_MIN;
+    return ((Math.floor(total / 60) % 24) + 24) % 24;
+  });
+  return { hours: Array.from(new Set(hours)).sort((a, b) => a - b), minute: utcMinute };
+}
+
+function fmtTime(h: number, m: number): string {
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 
 export default function AdminNotificationsPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
+  // hours + minute are stored in IST in the draft; converted to UTC on save.
   const [drafts, setDrafts] = useState<Record<string, { hours: number[]; dow: number[]; minute: string; active: boolean }>>({});
   const [saving, setSaving] = useState<string | null>(null);
 
@@ -110,12 +130,25 @@ export default function AdminNotificationsPage() {
       const next: typeof drafts = {};
       for (const j of list) {
         const p = parseCron(j.schedule);
-        next[j.jobname] = {
-          hours: expandHours(p.hour),
-          dow: expandDow(p.dow),
-          minute: p.minute,
-          active: j.active,
-        };
+        const utcHours = expandHours(p.hour);
+        const utcMinute = parseInt(p.minute, 10);
+        if (Number.isFinite(utcMinute)) {
+          const ist = utcCronToIst(utcHours, utcMinute);
+          next[j.jobname] = {
+            hours: ist.hours,
+            dow: expandDow(p.dow),
+            minute: String(ist.minute),
+            active: j.active,
+          };
+        } else {
+          // Non-numeric minute (e.g. "*"), keep raw and show UTC hours as-is
+          next[j.jobname] = {
+            hours: utcHours,
+            dow: expandDow(p.dow),
+            minute: p.minute,
+            active: j.active,
+          };
+        }
       }
       setDrafts(next);
     }
@@ -149,6 +182,20 @@ export default function AdminNotificationsPage() {
     });
   };
 
+  // Build the UTC cron expression for the given draft (IST → UTC).
+  const draftToUtcSchedule = (cur: { hours: number[]; dow: number[]; minute: string }): string | null => {
+    const istMinute = parseInt(cur.minute, 10);
+    if (!Number.isFinite(istMinute) || istMinute < 0 || istMinute > 59) return null;
+    const utc = istToUtcCron(cur.hours, istMinute);
+    return buildCron({
+      minute: String(utc.minute),
+      hour: hoursToCronField(utc.hours),
+      dom: '*',
+      month: '*',
+      dow: dowToField(cur.dow),
+    });
+  };
+
   const save = async (job: Job) => {
     const cur = drafts[job.jobname];
     if (!cur) return;
@@ -156,18 +203,11 @@ export default function AdminNotificationsPage() {
       toast.error('Pick at least one hour');
       return;
     }
-    const minute = cur.minute.trim() || '0';
-    if (!/^(\*|\d{1,2}(,\d{1,2})*|\*\/\d+)$/.test(minute)) {
-      toast.error('Invalid minute field');
+    const schedule = draftToUtcSchedule(cur);
+    if (!schedule) {
+      toast.error('Minute must be 0–59');
       return;
     }
-    const schedule = buildCron({
-      minute,
-      hour: hoursToCronField(cur.hours),
-      dom: '*',
-      month: '*',
-      dow: dowToField(cur.dow),
-    });
     setSaving(job.jobname);
     const { error } = await supabase.rpc('admin_update_notification_job' as any, {
       p_jobname: job.jobname,
@@ -178,7 +218,7 @@ export default function AdminNotificationsPage() {
     if (error) {
       toast.error(error.message);
     } else {
-      toast.success(`${job.label} updated → ${schedule}`);
+      toast.success(`${job.label} updated → ${schedule} UTC`);
       load();
     }
   };
@@ -191,7 +231,7 @@ export default function AdminNotificationsPage() {
             <Bell className="h-5 w-5 text-primary" /> Notification Schedules
           </h1>
           <p className="text-sm text-muted-foreground">
-            Control which hours each push notification runs. Schedules are in <strong>UTC</strong> (IST shown for reference).
+            Control which hours each push notification runs. All times shown in <strong>IST</strong> (Asia/Kolkata).
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={load} disabled={loading}>
@@ -235,11 +275,13 @@ export default function AdminNotificationsPage() {
                   <CardContent className="space-y-4">
                     <div>
                       <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                        <Clock className="h-3 w-3" /> Hours (UTC) — tap to toggle
+                        <Clock className="h-3 w-3" /> Hours (IST) — tap to toggle
                       </div>
                       <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-12">
                         {Array.from({ length: 24 }, (_, h) => {
                           const on = cur.hours.includes(h);
+                          const istMin = parseInt(cur.minute, 10);
+                          const minLabel = Number.isFinite(istMin) ? String(istMin).padStart(2, '0') : '00';
                           return (
                             <button
                               key={h}
@@ -249,10 +291,10 @@ export default function AdminNotificationsPage() {
                                   ? 'border-primary bg-primary/15 text-primary font-semibold'
                                   : 'border-border text-muted-foreground hover:bg-foreground/5'
                               }`}
-                              title={`UTC ${String(h).padStart(2, '0')}:00 = IST ${utcHourToIstLabel(h)}`}
+                              title={`IST ${String(h).padStart(2, '0')}:${minLabel}`}
                             >
                               <div>{String(h).padStart(2, '0')}</div>
-                              <div className="text-[9px] opacity-70">{utcHourToIstLabel(h)}</div>
+                              <div className="text-[9px] opacity-70">:{minLabel}</div>
                             </button>
                           );
                         })}
@@ -278,7 +320,7 @@ export default function AdminNotificationsPage() {
                         </div>
                       </div>
                       <div>
-                        <div className="mb-1 text-xs font-medium text-muted-foreground">Minute</div>
+                        <div className="mb-1 text-xs font-medium text-muted-foreground">Minute (IST)</div>
                         <Input
                           value={cur.minute}
                           onChange={(e) => setDrafts(d => ({ ...d, [job.jobname]: { ...cur, minute: e.target.value } }))}
@@ -295,13 +337,8 @@ export default function AdminNotificationsPage() {
                     </div>
 
                     <div className="rounded-md border border-dashed border-border bg-muted/30 px-2 py-1.5 font-mono text-[11px] text-muted-foreground">
-                      Next schedule: <span className="text-foreground">
-                        {buildCron({
-                          minute: cur.minute || '0',
-                          hour: hoursToCronField(cur.hours),
-                          dom: '*', month: '*',
-                          dow: dowToField(cur.dow),
-                        })}
+                      Will run at UTC: <span className="text-foreground">
+                        {draftToUtcSchedule(cur) ?? '— invalid minute —'}
                       </span>
                     </div>
                   </CardContent>
