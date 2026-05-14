@@ -67,11 +67,12 @@ export default function ProfilePage() {
       quantity: p.quantity,
     })));
     const totalProfit = stockProfit.totalProfit + cryptoProfit.totalProfit;
+    const safeWatchlist = watchlist ?? [];
     const usSymbols = new Set(
-      watchlist.filter(w => !w.yahooSymbol?.endsWith('.NS') && !w.yahooSymbol?.endsWith('.BO') && !w.yahooSymbol?.startsWith('^')).map(w => w.symbol)
+      safeWatchlist.filter(w => !w.yahooSymbol?.endsWith('.NS') && !w.yahooSymbol?.endsWith('.BO') && !w.yahooSymbol?.startsWith('^')).map(w => w.symbol)
     );
     const inSymbols = new Set(
-      watchlist.filter(w => w.yahooSymbol?.endsWith('.NS') || w.yahooSymbol?.endsWith('.BO')).map(w => w.symbol)
+      safeWatchlist.filter(w => w.yahooSymbol?.endsWith('.NS') || w.yahooSymbol?.endsWith('.BO')).map(w => w.symbol)
     );
     const isUsSymbol = (sym: string) => {
       if (usSymbols.has(sym)) return true;
