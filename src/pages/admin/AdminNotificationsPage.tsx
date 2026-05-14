@@ -85,13 +85,32 @@ function dowToField(dow: number[]): string {
 }
 
 // IST = UTC + 5:30
-function utcHourToIstLabel(h: number): string {
-  const total = h * 60 + 30;
-  const ist = ((total % (24 * 60)) + 24 * 60) % (24 * 60);
-  const hh = Math.floor(ist / 60);
-  const mm = ist % 60;
-  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+const IST_OFFSET_MIN = 330;
+
+// Convert a UTC cron (hours field + minute) into IST hours + minute
+function utcCronToIst(utcHours: number[], utcMinute: number): { hours: number[]; minute: number } {
+  const istMinute = ((utcMinute + IST_OFFSET_MIN) % 60 + 60) % 60;
+  const hours = utcHours.map(u => {
+    const total = u * 60 + utcMinute + IST_OFFSET_MIN;
+    return ((Math.floor(total / 60) % 24) + 24) % 24;
+  });
+  return { hours: Array.from(new Set(hours)).sort((a, b) => a - b), minute: istMinute };
 }
+
+// Convert IST hours + minute back to UTC cron
+function istToUtcCron(istHours: number[], istMinute: number): { hours: number[]; minute: number } {
+  const utcMinute = ((istMinute - IST_OFFSET_MIN) % 60 + 60) % 60;
+  const hours = istHours.map(h => {
+    const total = h * 60 + istMinute - IST_OFFSET_MIN;
+    return ((Math.floor(total / 60) % 24) + 24) % 24;
+  });
+  return { hours: Array.from(new Set(hours)).sort((a, b) => a - b), minute: utcMinute };
+}
+
+function fmtTime(h: number, m: number): string {
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 
 export default function AdminNotificationsPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
