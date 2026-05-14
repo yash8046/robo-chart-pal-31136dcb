@@ -35,6 +35,10 @@ export default function AdminLayout() {
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
 
+  // Preload all admin route chunks once we're inside the admin shell so
+  // navigating between admin pages is instant (no per-route network fetch).
+  useEffect(() => { preloadAdminChunks(); }, []);
+
   return (
     <div className="min-h-dvh bg-background text-foreground">
       {/* Mobile top bar */}
