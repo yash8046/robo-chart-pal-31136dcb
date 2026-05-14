@@ -180,7 +180,9 @@ serve(async (req) => {
       { role: 'user', content: body.message },
     ];
 
-    const model = mode === 'report' ? 'google/gemini-2.5-pro' : 'google/gemini-3-flash-preview';
+    const model = mode === 'report'
+      ? ((await getApiSetting('MODEL_ALGO_BOT_REPORT')) || 'google/gemini-2.5-pro')
+      : ((await getApiSetting('MODEL_ALGO_BOT_CHAT')) || 'google/gemini-3-flash-preview');
 
     let aiRes: Response;
     try {
