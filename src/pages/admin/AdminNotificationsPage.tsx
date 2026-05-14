@@ -231,7 +231,7 @@ export default function AdminNotificationsPage() {
             <Bell className="h-5 w-5 text-primary" /> Notification Schedules
           </h1>
           <p className="text-sm text-muted-foreground">
-            Control which hours each push notification runs. Schedules are in <strong>UTC</strong> (IST shown for reference).
+            Control which hours each push notification runs. All times shown in <strong>IST</strong> (Asia/Kolkata).
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={load} disabled={loading}>
