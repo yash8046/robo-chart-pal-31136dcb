@@ -385,3 +385,15 @@ export type PresetAvatarId = typeof PRESET_AVATARS[number]['id'];
 export function getAvatarPreset(id: string) {
   return PRESET_AVATARS.find(a => a.id === id) || PRESET_AVATARS[0];
 }
+
+// Random non-default preset id. Used to auto-assign a fun avatar to brand new
+// accounts so they don't all start as the generic "user" silhouette.
+export function pickRandomAvatarPresetId(seed?: string): PresetAvatarId {
+  const pool = PRESET_AVATARS.filter(a => a.id !== 'default');
+  if (seed) {
+    let hash = 0;
+    for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+    return pool[hash % pool.length].id as PresetAvatarId;
+  }
+  return pool[Math.floor(Math.random() * pool.length)].id as PresetAvatarId;
+}
