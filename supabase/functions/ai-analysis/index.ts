@@ -12,6 +12,7 @@ import {
   checkDailyTokenQuota,
 } from "../_shared/edgeGuard.ts";
 import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
+import { getApiSetting } from "../_shared/apiSettings.ts";
 
 const FN = "ai-analysis";
 const COST = 2;
