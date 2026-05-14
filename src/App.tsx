@@ -127,6 +127,7 @@ const NativeAuthRelay = lazyWithRetry(() => import("./pages/NativeAuthRelay.tsx"
 const StockListPage = lazyWithRetry(() => import("./pages/StockListPage.tsx"));
 const CryptoListPage = lazyWithRetry(() => import("./pages/CryptoListPage.tsx"));
 const NotFound = lazyWithRetry(() => import("./pages/NotFound.tsx"));
+const BannedPage = lazyWithRetry(() => import("./pages/BannedPage.tsx"));
 
 function FeatureGate({ flag, children }: { flag: string; children: React.ReactNode }) {
   const enabled = useFeatureEnabled(flag);
