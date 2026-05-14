@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Eye, EyeOff, Save, ShieldAlert, KeyRound, Brain, LineChart, Bell, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Save, ShieldAlert, KeyRound, Brain, LineChart, Bell, Loader2, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDistanceToNow } from 'date-fns';
 
@@ -24,6 +24,7 @@ const CATEGORY_META: Record<string, { label: string; icon: React.ComponentType<{
   ai: { label: 'AI Providers', icon: Brain, description: 'Keys for Lovable AI Gateway, Gemini, OpenAI used by analysis & chat.' },
   market: { label: 'Market Data', icon: LineChart, description: 'Yahoo Finance, Binance and rate-limit configuration.' },
   push: { label: 'Push & FCM', icon: Bell, description: 'Firebase Cloud Messaging and Web Push (VAPID) keys.' },
+  email: { label: 'Email (Resend)', icon: Mail, description: 'Transactional email keys and From address.' },
 };
 
 export default function AdminApiKeysPage() {
