@@ -47,7 +47,7 @@ export default function AdminRevenuePage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Revenue & Subscriptions</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Verified purchases across in-app products and subscriptions.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Confirmed and pending purchases across Google Play and Razorpay.</p>
         </div>
         <Button size="sm" variant="outline" onClick={load} disabled={loading}>Refresh</Button>
       </div>
