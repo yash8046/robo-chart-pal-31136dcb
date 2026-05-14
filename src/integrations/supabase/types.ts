@@ -2375,6 +2375,7 @@ export type Database = {
         Returns: boolean
       }
       check_in_streak: { Args: { _user_id: string }; Returns: Json }
+      check_my_ban_status: { Args: never; Returns: Json }
       check_rate_limit: {
         Args: {
           _key: string

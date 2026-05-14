@@ -98,6 +98,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let prevUserId: string | null = null;
 
+    /**
+     * If the signed-in user is banned, sign them out and route to /banned.
+     * Returns true if the user was banned (caller should stop further setup).
+     */
+    const enforceBanIfNeeded = async (): Promise<boolean> => {
+      try {
+        const { data, error } = await (supabase as any).rpc('check_my_ban_status');
+        if (error || !data) return false;
+        // Persist info so /banned can show reason after the signOut wipes session
+        try {
+          const { setBanInfo } = await import('@/pages/BannedPage');
+          setBanInfo({
+            reason: data.reason ?? null,
+            banned_at: data.banned_at ?? null,
+            expires_at: data.expires_at ?? null,
+          });
+        } catch {}
+        try { await supabase.auth.signOut(); } catch {}
+        try {
+          if (!window.location.hash.startsWith('#/banned')) {
+            window.location.hash = '#/banned';
+          }
+        } catch {}
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       const newUserId = session?.user?.id ?? null;
 
@@ -111,13 +140,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Init push notifications on sign-in (deferred to avoid auth deadlocks)
       if (event === 'SIGNED_IN' && newUserId) {
-        // No startup ad immediately after login/signup; normal navigation ads resume shortly.
-        import('@/lib/adService').then(m => {
-          m.setAuthenticatedForAds(true);
-          m.suppressAdsFor(3_000);
-          m.skipStartupAdsFor(45_000);
-        }).catch(() => {});
-        setTimeout(() => {
+        // Defer ban check so it doesn't deadlock the auth callback.
+        setTimeout(async () => {
+          const banned = await enforceBanIfNeeded();
+          if (banned) return;
+          import('@/lib/adService').then(m => {
+            m.setAuthenticatedForAds(true);
+            m.suppressAdsFor(3_000);
+            m.skipStartupAdsFor(45_000);
+          }).catch(() => {});
           import('@/lib/pushNotifications').then(m => m.initPushNotifications(newUserId)).catch(() => {});
           import('@/lib/analytics').then(m => m.setAnalyticsUserId(newUserId)).catch(() => {});
           assignRandomAvatarIfMissing(session?.user ?? null);
@@ -134,8 +165,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     });
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
       prevUserId = session?.user?.id ?? null;
+      // Re-check ban on every cold start (covers users who were banned while signed in).
+      if (session?.user) {
+        const banned = await enforceBanIfNeeded();
+        if (banned) {
+          setSession(null);
+          setUser(null);
+          setLoading(false);
+          return;
+        }
+      }
       import('@/lib/adService').then(m => m.setAuthenticatedForAds(!!session?.user)).catch(() => {});
       setSession(session);
       setUser(session?.user ?? null);

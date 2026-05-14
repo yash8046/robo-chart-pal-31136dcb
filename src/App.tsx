@@ -127,6 +127,7 @@ const NativeAuthRelay = lazyWithRetry(() => import("./pages/NativeAuthRelay.tsx"
 const StockListPage = lazyWithRetry(() => import("./pages/StockListPage.tsx"));
 const CryptoListPage = lazyWithRetry(() => import("./pages/CryptoListPage.tsx"));
 const NotFound = lazyWithRetry(() => import("./pages/NotFound.tsx"));
+const BannedPage = lazyWithRetry(() => import("./pages/BannedPage.tsx"));
 
 function FeatureGate({ flag, children }: { flag: string; children: React.ReactNode }) {
   const enabled = useFeatureEnabled(flag);
@@ -304,6 +305,7 @@ const App = () => {
               <Route path="/terms" element={<ProtectedRoute><TermsOfService /></ProtectedRoute>} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/auth/callback" element={<AuthCallbackPage />} />
+              <Route path="/banned" element={<BannedPage />} />
               {/* OAuth relay page for native Capacitor → opens here in system browser, handles OAuth, redirects back via deep link */}
               <Route path="/native-auth" element={<NativeAuthRelay />} />
               {/* Catch-all: redirect unknown routes to home */}
