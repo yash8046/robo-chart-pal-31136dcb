@@ -275,11 +275,13 @@ export default function AdminNotificationsPage() {
                   <CardContent className="space-y-4">
                     <div>
                       <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                        <Clock className="h-3 w-3" /> Hours (UTC) — tap to toggle
+                        <Clock className="h-3 w-3" /> Hours (IST) — tap to toggle
                       </div>
                       <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-12">
                         {Array.from({ length: 24 }, (_, h) => {
                           const on = cur.hours.includes(h);
+                          const istMin = parseInt(cur.minute, 10);
+                          const minLabel = Number.isFinite(istMin) ? String(istMin).padStart(2, '0') : '00';
                           return (
                             <button
                               key={h}
@@ -289,10 +291,10 @@ export default function AdminNotificationsPage() {
                                   ? 'border-primary bg-primary/15 text-primary font-semibold'
                                   : 'border-border text-muted-foreground hover:bg-foreground/5'
                               }`}
-                              title={`UTC ${String(h).padStart(2, '0')}:00 = IST ${utcHourToIstLabel(h)}`}
+                              title={`IST ${String(h).padStart(2, '0')}:${minLabel}`}
                             >
                               <div>{String(h).padStart(2, '0')}</div>
-                              <div className="text-[9px] opacity-70">{utcHourToIstLabel(h)}</div>
+                              <div className="text-[9px] opacity-70">:{minLabel}</div>
                             </button>
                           );
                         })}
@@ -318,7 +320,7 @@ export default function AdminNotificationsPage() {
                         </div>
                       </div>
                       <div>
-                        <div className="mb-1 text-xs font-medium text-muted-foreground">Minute</div>
+                        <div className="mb-1 text-xs font-medium text-muted-foreground">Minute (IST)</div>
                         <Input
                           value={cur.minute}
                           onChange={(e) => setDrafts(d => ({ ...d, [job.jobname]: { ...cur, minute: e.target.value } }))}
@@ -335,13 +337,8 @@ export default function AdminNotificationsPage() {
                     </div>
 
                     <div className="rounded-md border border-dashed border-border bg-muted/30 px-2 py-1.5 font-mono text-[11px] text-muted-foreground">
-                      Next schedule: <span className="text-foreground">
-                        {buildCron({
-                          minute: cur.minute || '0',
-                          hour: hoursToCronField(cur.hours),
-                          dom: '*', month: '*',
-                          dow: dowToField(cur.dow),
-                        })}
+                      Will run at UTC: <span className="text-foreground">
+                        {draftToUtcSchedule(cur) ?? '— invalid minute —'}
                       </span>
                     </div>
                   </CardContent>
