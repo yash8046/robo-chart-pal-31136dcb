@@ -1,0 +1,195 @@
+import { useEffect, useMemo, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { useAdminRole } from '@/hooks/useAdminRole';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Eye, EyeOff, Save, ShieldAlert, KeyRound, Brain, LineChart, Bell, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { formatDistanceToNow } from 'date-fns';
+
+interface ApiSetting {
+  key: string;
+  value: string | null;
+  category: string;
+  description: string | null;
+  is_secret: boolean;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+const CATEGORY_META: Record<string, { label: string; icon: React.ComponentType<{ className?: string }>; description: string }> = {
+  razorpay: { label: 'Razorpay', icon: KeyRound, description: 'Payment gateway credentials. Switch test/live mode without redeploying.' },
+  ai: { label: 'AI Providers', icon: Brain, description: 'Keys for Lovable AI Gateway, Gemini, OpenAI used by analysis & chat.' },
+  market: { label: 'Market Data', icon: LineChart, description: 'Yahoo Finance, Binance and rate-limit configuration.' },
+  push: { label: 'Push & FCM', icon: Bell, description: 'Firebase Cloud Messaging and Web Push (VAPID) keys.' },
+};
+
+export default function AdminApiKeysPage() {
+  const { has, loading: roleLoading } = useAdminRole();
+  const isSuperAdmin = has('super_admin');
+  const [rows, setRows] = useState<ApiSetting[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  const [saving, setSaving] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from('api_settings')
+        .select('*')
+        .order('category')
+        .order('key');
+      if (cancelled) return;
+      if (error) {
+        toast.error(`Failed to load: ${error.message}`);
+      } else {
+        setRows((data || []) as ApiSetting[]);
+      }
+      setLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, [isSuperAdmin]);
+
+  const grouped = useMemo(() => {
+    const out: Record<string, ApiSetting[]> = {};
+    for (const r of rows) {
+      (out[r.category] ||= []).push(r);
+    }
+    return out;
+  }, [rows]);
+
+  const handleSave = async (key: string) => {
+    const newValue = drafts[key];
+    if (newValue === undefined) return;
+    setSaving(key);
+    const { data: userData } = await supabase.auth.getUser();
+    const { error } = await supabase
+      .from('api_settings')
+      .update({ value: newValue || null, updated_by: userData.user?.id || null })
+      .eq('key', key);
+    if (error) {
+      toast.error(`Save failed: ${error.message}`);
+    } else {
+      // Audit log (best-effort, don't log the actual value)
+      await supabase.from('admin_audit_logs').insert({
+        action: 'api_settings.update',
+        target_type: 'api_setting',
+        target_id: key,
+        actor_id: userData.user?.id,
+        metadata: { has_value: !!newValue },
+      } as any);
+      setRows((prev) => prev.map((r) => (r.key === key ? { ...r, value: newValue, updated_at: new Date().toISOString() } : r)));
+      setDrafts((d) => { const n = { ...d }; delete n[key]; return n; });
+      toast.success(`Saved ${key}`);
+    }
+    setSaving(null);
+  };
+
+  if (roleLoading) return null;
+
+  if (!isSuperAdmin) {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
+        <ShieldAlert className="h-10 w-10 text-destructive" />
+        <h2 className="text-lg font-semibold">Super Admin only</h2>
+        <p className="max-w-md text-sm text-muted-foreground">This page exposes sensitive API credentials and is restricted to super admins.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">API Keys</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Live-edit third-party credentials. Backend functions read these on the next request — no redeploy needed.
+        </p>
+      </div>
+
+      <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300">
+        ⚠️ <strong>Heads up:</strong> Values are stored in the database (encrypted at rest by the platform). Rotate keys here only — never paste them into the codebase.
+      </div>
+
+      {loading ? (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
+      ) : (
+        <div className="space-y-6">
+          {Object.entries(grouped).map(([category, items]) => {
+            const meta = CATEGORY_META[category] || { label: category, icon: KeyRound, description: '' };
+            const Icon = meta.icon;
+            return (
+              <section key={category} className="rounded-lg border border-border bg-card">
+                <header className="flex items-center gap-3 border-b border-border px-4 py-3">
+                  <div className="grid h-9 w-9 place-items-center rounded-md bg-primary/10 text-primary">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <div className="flex-1">
+                    <h2 className="text-sm font-semibold">{meta.label}</h2>
+                    <p className="text-xs text-muted-foreground">{meta.description}</p>
+                  </div>
+                  <Badge variant="outline" className="text-[10px] uppercase">{items.length} keys</Badge>
+                </header>
+                <div className="divide-y divide-border">
+                  {items.map((row) => {
+                    const draftValue = drafts[row.key];
+                    const currentValue = draftValue !== undefined ? draftValue : row.value || '';
+                    const isDirty = draftValue !== undefined && draftValue !== (row.value || '');
+                    const isRevealed = revealed[row.key];
+                    const masked = row.is_secret && !isRevealed && row.value
+                      ? `${'•'.repeat(Math.max(0, Math.min(20, (row.value.length || 12) - 4)))}${row.value.slice(-4)}`
+                      : '';
+                    return (
+                      <div key={row.key} className="grid gap-2 p-4 md:grid-cols-[260px_1fr_auto] md:items-end">
+                        <div>
+                          <Label htmlFor={row.key} className="font-mono text-xs">{row.key}</Label>
+                          {row.description && <p className="mt-1 text-xs text-muted-foreground">{row.description}</p>}
+                          {row.updated_at && row.value && (
+                            <p className="mt-1 text-[10px] text-muted-foreground">Updated {formatDistanceToNow(new Date(row.updated_at))} ago</p>
+                          )}
+                        </div>
+                        <div className="relative">
+                          <Input
+                            id={row.key}
+                            type={row.is_secret && !isRevealed && draftValue === undefined ? 'password' : 'text'}
+                            placeholder={row.is_secret ? (masked || 'Not set') : 'Not set'}
+                            value={draftValue !== undefined ? draftValue : (row.is_secret && !isRevealed ? '' : (row.value || ''))}
+                            onChange={(e) => setDrafts((d) => ({ ...d, [row.key]: e.target.value }))}
+                            className="pr-10 font-mono text-xs"
+                            autoComplete="off"
+                          />
+                          {row.is_secret && (
+                            <button
+                              type="button"
+                              onClick={() => setRevealed((r) => ({ ...r, [row.key]: !r[row.key] }))}
+                              className="absolute inset-y-0 right-0 grid w-9 place-items-center text-muted-foreground hover:text-foreground"
+                              tabIndex={-1}
+                            >
+                              {isRevealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </button>
+                          )}
+                        </div>
+                        <Button
+                          size="sm"
+                          disabled={!isDirty || saving === row.key}
+                          onClick={() => handleSave(row.key)}
+                          className="md:w-24"
+                        >
+                          {saving === row.key ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Save className="mr-1.5 h-3.5 w-3.5" /> Save</>}
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
