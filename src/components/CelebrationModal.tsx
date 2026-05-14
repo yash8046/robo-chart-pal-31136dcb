@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X, Trophy, Star, Sparkles, Target } from 'lucide-react';
 import type { CelebrationEvent } from '@/hooks/useGamification';
 import { Capacitor } from '@capacitor/core';
@@ -13,15 +13,64 @@ async function triggerHaptic(intensity: 'light' | 'medium' | 'heavy' = 'medium')
   } catch {}
 }
 
+const EXIT_MS = 260;
+
 export default function CelebrationModal({ event, onDismiss }: { event: CelebrationEvent | null; onDismiss: () => void }) {
+  // Keep last event mounted during exit transition for smooth fade-out.
+  const [displayEvent, setDisplayEvent] = useState<CelebrationEvent | null>(event);
+  const [open, setOpen] = useState(!!event);
+  const exitTimerRef = useRef<number | null>(null);
+  const autoTimerRef = useRef<number | null>(null);
+
+  // Sync external event → mount + open. Cancel any pending exit so a new
+  // event doesn't get swallowed mid-fadeout.
+  useEffect(() => {
+    if (event) {
+      if (exitTimerRef.current) { window.clearTimeout(exitTimerRef.current); exitTimerRef.current = null; }
+      setDisplayEvent(event);
+      // Defer to next frame so GlassPopup runs its enter transition.
+      requestAnimationFrame(() => setOpen(true));
+      triggerHaptic(event.type === 'level_up' ? 'heavy' : 'medium');
+    } else if (displayEvent) {
+      // External clear — animate out, then unmount.
+      setOpen(false);
+      exitTimerRef.current = window.setTimeout(() => {
+        setDisplayEvent(null);
+        exitTimerRef.current = null;
+      }, EXIT_MS);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event]);
+
+  // Auto-dismiss after 4s — animates out smoothly then notifies parent.
   useEffect(() => {
     if (!event) return;
-    triggerHaptic(event.type === 'level_up' ? 'heavy' : 'medium');
-    const timer = setTimeout(onDismiss, 4000);
-    return () => clearTimeout(timer);
-  }, [event, onDismiss]);
+    if (autoTimerRef.current) window.clearTimeout(autoTimerRef.current);
+    autoTimerRef.current = window.setTimeout(() => handleDismiss(), 4000);
+    return () => {
+      if (autoTimerRef.current) { window.clearTimeout(autoTimerRef.current); autoTimerRef.current = null; }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event]);
 
-  if (!event) return null;
+  useEffect(() => () => {
+    if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
+    if (autoTimerRef.current) window.clearTimeout(autoTimerRef.current);
+  }, []);
+
+  const handleDismiss = () => {
+    if (!open) return;
+    setOpen(false);
+    if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
+    exitTimerRef.current = window.setTimeout(() => {
+      setDisplayEvent(null);
+      exitTimerRef.current = null;
+      onDismiss();
+    }, EXIT_MS);
+  };
+
+  if (!displayEvent) return null;
+  const ev = displayEvent;
 
   const isLevelUp = event.type === 'level_up';
   const isMission = event.type === 'mission_complete';
