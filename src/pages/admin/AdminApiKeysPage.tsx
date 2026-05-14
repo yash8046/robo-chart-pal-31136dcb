@@ -30,6 +30,7 @@ export default function AdminApiKeysPage() {
   const { has, loading: roleLoading } = useAdminRole();
   const isSuperAdmin = has('super_admin');
   const [rows, setRows] = useState<ApiSetting[]>([]);
+  const [envFallback, setEnvFallback] = useState<Record<string, { has_env: boolean; masked: string; length: number }>>({});
   const [loading, setLoading] = useState(true);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
@@ -39,16 +40,18 @@ export default function AdminApiKeysPage() {
     if (!isSuperAdmin) return;
     let cancelled = false;
     (async () => {
-      const { data, error } = await supabase
-        .from('api_settings')
-        .select('*')
-        .order('category')
-        .order('key');
+      const [settingsRes, envRes] = await Promise.all([
+        supabase.from('api_settings').select('*').order('category').order('key'),
+        supabase.functions.invoke('admin-api-settings-env'),
+      ]);
       if (cancelled) return;
-      if (error) {
-        toast.error(`Failed to load: ${error.message}`);
+      if (settingsRes.error) {
+        toast.error(`Failed to load: ${settingsRes.error.message}`);
       } else {
-        setRows((data || []) as ApiSetting[]);
+        setRows((settingsRes.data || []) as ApiSetting[]);
+      }
+      if (!envRes.error && envRes.data?.env) {
+        setEnvFallback(envRes.data.env);
       }
       setLoading(false);
     })();
