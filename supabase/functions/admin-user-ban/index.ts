@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "ban") {
-      const { data, error } = await admin.rpc("admin_ban_user", {
+      const { data, error } = await userClient.rpc("admin_ban_user", {
         _user_id: userId,
         _reason: reason,
         _expires_at: expiresAt,
