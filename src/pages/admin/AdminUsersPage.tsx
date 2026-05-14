@@ -258,6 +258,22 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
     refreshDetail();
   };
 
+  const handleBan = async () => {
+    const reason = banReason.trim() || null;
+    setBusy(true);
+    const { error } = await (supabase as any).rpc('admin_ban_user', { _user_id: user.id, _reason: reason, _expires_at: null });
+    setBusy(false);
+    if (error) {
+      toast({ title: 'Ban failed', description: error.message, variant: 'destructive' });
+      return;
+    }
+    const patch = { is_banned: true, ban_reason: reason };
+    setAccountStatus(patch);
+    toast({ title: 'User banned', description: 'They will be signed out and blocked from using the app.' });
+    onMutated(patch);
+    refreshDetail();
+  };
+
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent side="right" className="w-full overflow-y-auto border-white/5 bg-background text-foreground sm:max-w-lg">
@@ -366,9 +382,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
             ) : (
               <>
                 <Input placeholder="Reason (optional)" value={banReason} onChange={(e) => setBanReason(e.target.value)} className="mb-2 h-9 border-white/5 bg-transparent" />
-                <Button size="sm" variant="destructive" disabled={busy} className="w-full" onClick={() => run('Ban', () =>
-                  (supabase as any).rpc('admin_ban_user', { _user_id: user.id, _reason: banReason || null, _expires_at: null })
-                , { is_banned: true, ban_reason: banReason || null })}><ShieldOff className="h-4 w-4" /> Ban user</Button>
+                <Button size="sm" variant="destructive" disabled={busy} className="w-full" onClick={handleBan}><ShieldOff className="h-4 w-4" /> Ban user</Button>
               </>
             )}
           </Card>
