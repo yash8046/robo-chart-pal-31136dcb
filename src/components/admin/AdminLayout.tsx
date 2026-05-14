@@ -19,6 +19,7 @@ const NAV = [
   { to: '/admin/revenue', label: 'Revenue', icon: BarChart3 },
   { to: '/admin/experiments', label: 'Experiments', icon: FlaskConical },
   { to: '/admin/notifications', label: 'Broadcasts', icon: Bell },
+  { to: '/admin/notification-schedules', label: 'Notification Schedules', icon: Clock },
   { to: '/admin/security', label: 'Security & Audit', icon: Shield },
   { to: '/admin/health', label: 'System Health', icon: Activity },
   { to: '/admin/api-keys', label: 'API Keys', icon: KeyRound },
