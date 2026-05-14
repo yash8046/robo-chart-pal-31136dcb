@@ -142,10 +142,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Init push notifications on sign-in (deferred to avoid auth deadlocks)
       if (event === 'SIGNED_IN' && newUserId) {
+        setLoading(true);
         // Defer ban check so it doesn't deadlock the auth callback.
         setTimeout(async () => {
           const banned = await enforceBanIfNeeded();
           if (banned) return;
+          prevUserId = newUserId;
+          setSession(session);
+          setUser(session?.user ?? null);
+          setLoading(false);
           import('@/lib/adService').then(m => {
             m.setAuthenticatedForAds(true);
             m.suppressAdsFor(3_000);
@@ -155,6 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           import('@/lib/analytics').then(m => m.setAnalyticsUserId(newUserId)).catch(() => {});
           assignRandomAvatarIfMissing(session?.user ?? null);
         }, 0);
+        return;
       }
       if (event === 'SIGNED_OUT') {
         import('@/lib/adService').then(m => m.setAuthenticatedForAds(false)).catch(() => {});
