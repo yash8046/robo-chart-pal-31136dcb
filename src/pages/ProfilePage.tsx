@@ -97,7 +97,7 @@ export default function ProfilePage() {
       marketsTraded,
       aiInsightUses: user ? getUserCounter(user.id, 'ai_insight_uses') : 0,
       backtestUses: user ? getUserCounter(user.id, 'backtest_uses') : 0,
-      watchlistCount: watchlist.length,
+      watchlistCount: safeWatchlist.length,
       loginStreak: streak.currentStreak,
       learningTermsMastered,
       learningTermsTotal: mastery.length,
