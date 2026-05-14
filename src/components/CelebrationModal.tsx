@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X, Trophy, Star, Sparkles, Target } from 'lucide-react';
 import type { CelebrationEvent } from '@/hooks/useGamification';
 import { Capacitor } from '@capacitor/core';
@@ -13,18 +13,67 @@ async function triggerHaptic(intensity: 'light' | 'medium' | 'heavy' = 'medium')
   } catch {}
 }
 
+const EXIT_MS = 260;
+
 export default function CelebrationModal({ event, onDismiss }: { event: CelebrationEvent | null; onDismiss: () => void }) {
+  // Keep last event mounted during exit transition for smooth fade-out.
+  const [displayEvent, setDisplayEvent] = useState<CelebrationEvent | null>(event);
+  const [open, setOpen] = useState(!!event);
+  const exitTimerRef = useRef<number | null>(null);
+  const autoTimerRef = useRef<number | null>(null);
+
+  // Sync external event → mount + open. Cancel any pending exit so a new
+  // event doesn't get swallowed mid-fadeout.
+  useEffect(() => {
+    if (event) {
+      if (exitTimerRef.current) { window.clearTimeout(exitTimerRef.current); exitTimerRef.current = null; }
+      setDisplayEvent(event);
+      // Defer to next frame so GlassPopup runs its enter transition.
+      requestAnimationFrame(() => setOpen(true));
+      triggerHaptic(event.type === 'level_up' ? 'heavy' : 'medium');
+    } else if (displayEvent) {
+      // External clear — animate out, then unmount.
+      setOpen(false);
+      exitTimerRef.current = window.setTimeout(() => {
+        setDisplayEvent(null);
+        exitTimerRef.current = null;
+      }, EXIT_MS);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event]);
+
+  // Auto-dismiss after 4s — animates out smoothly then notifies parent.
   useEffect(() => {
     if (!event) return;
-    triggerHaptic(event.type === 'level_up' ? 'heavy' : 'medium');
-    const timer = setTimeout(onDismiss, 4000);
-    return () => clearTimeout(timer);
-  }, [event, onDismiss]);
+    if (autoTimerRef.current) window.clearTimeout(autoTimerRef.current);
+    autoTimerRef.current = window.setTimeout(() => handleDismiss(), 4000);
+    return () => {
+      if (autoTimerRef.current) { window.clearTimeout(autoTimerRef.current); autoTimerRef.current = null; }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event]);
 
-  if (!event) return null;
+  useEffect(() => () => {
+    if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
+    if (autoTimerRef.current) window.clearTimeout(autoTimerRef.current);
+  }, []);
 
-  const isLevelUp = event.type === 'level_up';
-  const isMission = event.type === 'mission_complete';
+  const handleDismiss = () => {
+    if (!open) return;
+    setOpen(false);
+    if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
+    exitTimerRef.current = window.setTimeout(() => {
+      setDisplayEvent(null);
+      exitTimerRef.current = null;
+      onDismiss();
+    }, EXIT_MS);
+  };
+
+  if (!displayEvent) return null;
+  const ev = displayEvent;
+
+  const isLevelUp = ev.type === 'level_up';
+  const isMission = ev.type === 'mission_complete';
 
   const iconEl = isLevelUp
     ? <Star className="w-5 h-5 text-primary" fill="currentColor" />
@@ -36,8 +85,8 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
 
   return (
     <GlassPopup
-      open
-      onClose={onDismiss}
+      open={open}
+      onClose={handleDismiss}
       centered
       maxWidth={320}
       showClose={false}
@@ -63,26 +112,26 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
 
         {isLevelUp ? (
           <>
-            <p className="text-3xl font-extrabold text-foreground mb-0.5">Level {event.level}</p>
-            {event.milestone && <p className="text-[11px] text-foreground/50 font-medium">{event.milestone}</p>}
+            <p className="text-3xl font-extrabold text-foreground mb-0.5">Level {ev.level}</p>
+            {ev.milestone && <p className="text-[11px] text-foreground/50 font-medium">{ev.milestone}</p>}
           </>
         ) : isMission ? (
           <>
-            <p className="text-base font-bold text-foreground">{event.missionTitle}</p>
+            <p className="text-base font-bold text-foreground">{ev.missionTitle}</p>
             <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-bold"
               style={{ background: 'hsl(var(--primary) / 0.12)', color: 'hsl(var(--primary))' }}
             >
-              +{event.xpGained} XP
+              +{ev.xpGained} XP
             </div>
           </>
         ) : (
           <>
-            <p className="text-base font-bold text-foreground">{event.achievement?.title}</p>
-            <p className="text-[11px] text-foreground/50 mt-0.5">{event.achievement?.description}</p>
+            <p className="text-base font-bold text-foreground">{ev.achievement?.title}</p>
+            <p className="text-[11px] text-foreground/50 mt-0.5">{ev.achievement?.description}</p>
             <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-bold"
               style={{ background: 'hsl(var(--primary) / 0.12)', color: 'hsl(var(--primary))' }}
             >
-              +{event.achievement?.xpReward} XP
+              +{ev.achievement?.xpReward} XP
             </div>
           </>
         )}
@@ -98,7 +147,7 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
         </div>
 
         <button
-          onClick={onDismiss}
+          onClick={handleDismiss}
           className="mt-3 text-[10px] text-foreground/30 hover:text-foreground/60 transition-colors"
         >
           Tap to dismiss
