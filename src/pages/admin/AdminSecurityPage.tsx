@@ -186,7 +186,9 @@ function BansTab() {
 
   const unban = async (userId: string) => {
     setBusy(userId);
-    const { error } = await (supabase as any).rpc('admin_unban_user', { _user_id: userId });
+    const { error } = await supabase.functions.invoke('admin-user-ban', {
+      body: { action: 'unban', user_id: userId },
+    });
     if (error) toast({ title: 'Failed', description: error.message, variant: 'destructive' });
     else { toast({ title: 'User unbanned' }); load(); }
     setBusy(null);
