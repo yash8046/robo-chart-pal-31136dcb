@@ -4,6 +4,8 @@
 //
 // Body: { phase?: 'open'|'close', region?: 'IN'|'US' }
 
+import { getApiSetting } from '../_shared/apiSettings.ts';
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
