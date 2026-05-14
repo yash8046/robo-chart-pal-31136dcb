@@ -142,6 +142,7 @@ export function skipStartupAdsFor(ms: number) {
 
 /** Returns true if ads must NOT show right now (auth pages or timed suppression). */
 function isAdSuppressed(): boolean {
+  if (isUnauthenticated) return true;
   if (Date.now() < adSuppressedUntil) return true;
   // STRICT: Never show ads on auth/login/signup pages
   const hash = (typeof window !== 'undefined' && window.location.hash) || '';
