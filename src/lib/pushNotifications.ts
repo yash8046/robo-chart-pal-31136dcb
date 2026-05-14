@@ -6,6 +6,30 @@ import { isFeatureEnabled } from '@/lib/featureFlags';
 
 type Platform = 'android' | 'ios' | 'web';
 
+/**
+ * Navigate to an in-app deep link from a notification payload.
+ * Accepts either an in-app path ("/credits", "credits", "#/credits")
+ * or a full URL on the same origin. Uses HashRouter so we update
+ * `window.location.hash` to keep the SPA router in sync.
+ */
+function navigateToDeepLink(link: string) {
+  if (!link) return;
+  try {
+    let path = String(link).trim();
+    if (/^https?:\/\//i.test(path)) {
+      try {
+        const u = new URL(path);
+        path = (u.hash ? u.hash.replace(/^#/, '') : u.pathname + u.search) || '/';
+      } catch { /* ignore */ }
+    }
+    if (path.startsWith('#')) path = path.slice(1);
+    if (!path.startsWith('/')) path = '/' + path;
+    window.location.hash = '#' + path;
+  } catch (e) {
+    console.warn('[fcm] deep link nav failed', e);
+  }
+}
+
 async function saveToken(userId: string, token: string, platform: Platform) {
   try {
     await (supabase as any).rpc('register_device_token', {
