@@ -73,6 +73,23 @@ function resetUserScopedState() {
   } as any);
 }
 
+/**
+ * On first sign-in (or for legacy accounts still on 'default'), pick a random
+ * preset avatar so each account starts with a unique look. The user can change
+ * it any time from the avatar picker.
+ */
+async function assignRandomAvatarIfMissing(user: User | null) {
+  if (!user) return;
+  try {
+    const current = (user.user_metadata as { avatar_preset?: string } | null)?.avatar_preset;
+    if (current && current !== 'default') return;
+    const { pickRandomAvatarPresetId } = await import('@/lib/gamificationEngine');
+    const next = pickRandomAvatarPresetId(user.id);
+    await supabase.auth.updateUser({ data: { avatar_preset: next } });
+    await supabase.from('profiles').update({ avatar_preset: next }).eq('id', user.id);
+  } catch {}
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -103,6 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setTimeout(() => {
           import('@/lib/pushNotifications').then(m => m.initPushNotifications(newUserId)).catch(() => {});
           import('@/lib/analytics').then(m => m.setAnalyticsUserId(newUserId)).catch(() => {});
+          assignRandomAvatarIfMissing(session?.user ?? null);
         }, 0);
       }
       if (event === 'SIGNED_OUT') {
