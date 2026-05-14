@@ -375,6 +375,14 @@ Deno.serve(async (req: Request) => {
           status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
+      if (!isServiceRole) {
+        const { data: banned } = await supabase.rpc("is_user_banned", { _user_id: verifiedUserId });
+        if (banned === true) {
+          return new Response(JSON.stringify({ error: "Account suspended", code: "account_banned" }), {
+            status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+      }
 
       const result = await processSip(supabase, plan);
       return new Response(JSON.stringify({ planId, ...result }), {

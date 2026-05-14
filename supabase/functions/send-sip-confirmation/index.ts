@@ -57,6 +57,15 @@ Deno.serve(async (req) => {
       });
     }
 
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data: banned } = await admin.rpc("is_user_banned", { _user_id: user.id });
+    if (banned === true) {
+      return new Response(JSON.stringify({ error: "Account suspended", code: "account_banned" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const body = (await req.json()) as SipEmailPayload;
     const { symbol, amount, startDate } = body;
 
