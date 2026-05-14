@@ -1,64 +1,71 @@
-## Goal
-Replace the Experiments placeholder with a working A/B testing system: create experiments with variants, assign users into sticky cohorts, track exposures + conversions, and view results in admin.
+## Admin API Keys Manager
 
-## Data model (new tables)
+A new **Super Admin → API Keys** page where you can view, edit, and rotate all third-party API credentials live — no redeploy needed. Edge functions read from the database first and fall back to environment secrets.
 
-```text
-experiments
-  id, key (unique), name, description, hypothesis,
-  status ('draft'|'running'|'paused'|'completed'),
-  traffic_percentage (0-100),
-  primary_metric (text key, e.g. 'credits_purchase'),
-  start_at, end_at, created_by, created_at, updated_at
+### What you get
 
-experiment_variants
-  id, experiment_id, key, name, weight (int), is_control,
-  payload jsonb (optional config delivered to client)
+A new admin page at `/admin/api-keys` with 4 collapsible sections:
 
-experiment_assignments  (sticky cohort, append-only-ish)
-  id, experiment_id, user_id, variant_id, assigned_at
-  unique(experiment_id, user_id)
+1. **Razorpay** — Key ID, Key Secret, Webhook Secret, Mode (test/live)
+2. **AI Providers** — Lovable AI key, Gemini key, OpenAI key, default model
+3. **Market Data** — Yahoo Finance base URL, Binance base URL, request timeout, rate limit per minute
+4. **Push / FCM** — FCM server key, FCM project ID, VAPID public key
 
-experiment_events  (exposures + conversions)
-  id, experiment_id, variant_id, user_id,
-  event_type ('exposure'|'conversion'),
-  metric_key text null, value numeric default 1,
-  metadata jsonb, created_at
+Each field:
+- Masked by default (`••••••1234`), click eye to reveal
+- "Save" button per section with confirmation toast
+- "Test connection" button per section (calls a small ping edge function)
+- Last-updated timestamp + which admin updated it
+- Every change written to `admin_audit_logs`
+
+### Security model
+
+- New table `api_settings` (key, value, category, updated_by, updated_at)
+- RLS: **super_admin only** can read/write (your existing `has_role(uid, 'super_admin')`)
+- Service role (edge functions) can read all values
+- Anon/authenticated users blocked entirely
+- Audit log entry on every save (without logging the secret value itself — only the key name)
+
+### Edge function integration
+
+A new helper `supabase/functions/_shared/apiSettings.ts`:
+
+```ts
+getApiSetting(key: string): Promise<string | null>
+// Reads from api_settings table first, falls back to Deno.env
 ```
 
-RLS: admins read all (`panel.read.experiments`), users read own assignments, service role writes events. Add `panel.read.experiments` + `panel.write.experiments` permissions for admin/super_admin.
+Updated functions to use the helper (env fallback preserved):
+- `razorpay-create-order`, `razorpay-verify-payment`, `razorpay-webhook`
+- `ai-analysis`, `algo-bot`, `explain-chart`
+- `yahoo-finance`, `market-movers`
+- `send-push`
 
-## RPCs (security definer)
-- `admin_list_experiments()` → list with rollup counts (assignments, exposures, conversions per variant).
-- `admin_upsert_experiment(payload jsonb)` → create/update experiment + variants atomically.
-- `admin_set_experiment_status(_id, _status)`
-- `admin_delete_experiment(_id)` (super_admin)
-- `admin_experiment_results(_id)` → per-variant: assigned, exposures, conversions, conversion rate, lift vs control.
-- `assign_experiment_variant(_key)` → returns sticky variant for `auth.uid()` using deterministic hash + weights, respects `traffic_percentage` and status.
-- `record_experiment_event(_experiment_key, _event_type, _metric_key, _value, _metadata)` → writes to `experiment_events`; idempotent for exposure (one per user per day per experiment).
+In-memory cache (60s) inside the helper so we don't hit the DB on every request.
 
-## Admin UI (`/admin/experiments`)
-- List view: table of experiments with status pill, traffic %, # variants, exposures, conversion rate, control vs winning variant.
-- "New experiment" sheet: name, key, description, hypothesis, traffic %, primary metric, variants list (key, name, weight, is_control toggle, payload JSON).
-- Row click → detail drawer:
-  - Status controls (Draft → Running → Paused → Completed) with audit log.
-  - Variants table with live results (assigned, exposures, conversion rate, lift %).
-  - Edit / Delete (super_admin only for delete).
-- All mutations call RPCs, refresh on success, toast errors.
+### Files
 
-## Client SDK helper (`src/lib/experiments.ts`)
-- `useExperiment(key)` hook: calls `assign_experiment_variant`, caches result in memory + sessionStorage so SSR/refresh stays sticky, fires `record_experiment_event('exposure')` once per session.
-- `trackConversion(key, metric?, value?)` helper.
+**New**
+- `supabase/migrations/...` — `api_settings` table + RLS + seed rows
+- `supabase/functions/_shared/apiSettings.ts` — helper
+- `supabase/functions/admin-test-api/index.ts` — connection test (super_admin gated)
+- `src/pages/admin/AdminApiKeysPage.tsx` — UI
+- `src/components/admin/MaskedKeyInput.tsx` — reusable masked input
 
-Not wired into any feature yet — just the platform. Future features can call `useExperiment('onboarding_v2')`.
+**Edited**
+- `src/App.tsx` — add `/admin/api-keys` route
+- `src/pages/admin/AdminDashboardPage.tsx` — add nav link
+- `supabase/functions/razorpay-*` etc. — swap `Deno.env.get` calls for `getApiSetting`
 
-## Files
-- `supabase/migrations/<ts>_experiments.sql` — tables, RLS, permissions, RPCs, indexes.
-- `src/pages/admin/AdminExperimentsPage.tsx` — list + detail drawer + create sheet.
-- `src/lib/experiments.ts` — client SDK.
-- `src/App.tsx` — swap `<AdminPlaceholderPage>` → `<AdminExperimentsPage>` (wrapped in `AdminGuard require="admin"`).
+### Trade-offs you should know
 
-## Out of scope
-- Statistical significance computation (will show raw rates + lift; add Bayesian/p-value later).
-- Segment targeting beyond global traffic %.
-- Mutual exclusion between experiments.
+⚠️ **Storing secrets in the database is less secure than Supabase Secrets**, because:
+- Anyone with the super_admin role can read them in plaintext from the UI
+- A future SQL injection or RLS misconfiguration would expose them
+- The DB backup contains them in cleartext
+
+For a single-founder app this is usually fine. If you ever add more admins, consider tightening to a `super_admin_keys` role distinct from regular admin.
+
+### After approval
+
+I'll run the migration, then write all the code in one pass. You'll be able to swap test→live Razorpay keys from the admin page without redeploying.
