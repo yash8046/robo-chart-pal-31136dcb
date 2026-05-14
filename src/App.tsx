@@ -87,6 +87,7 @@ const AdminCreditsPage = lazyWithRetry(() => import("./pages/admin/AdminCreditsP
 const AdminRevenuePage = lazyWithRetry(() => import("./pages/admin/AdminRevenuePage.tsx"));
 const AdminHealthPage = lazyWithRetry(() => import("./pages/admin/AdminHealthPage.tsx"));
 const AdminAdsPage = lazyWithRetry(() => import("./pages/admin/AdminAdsPage.tsx"));
+const AdminApiKeysPage = lazyWithRetry(() => import("./pages/admin/AdminApiKeysPage.tsx"));
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
 const NativeAuthRelay = lazyWithRetry(() => import("./pages/NativeAuthRelay.tsx"));
