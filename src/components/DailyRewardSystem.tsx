@@ -134,14 +134,19 @@ export function DailyRewardPopup() {
   const { user } = useAuth();
   const { fetchCredits } = useCredits();
   const { canClaimDaily, subscription, loading, refetch } = useSubscription();
+  const { streak: gamificationStreak } = useGamificationContext();
   const [open, setOpen] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [spark, setSpark] = useState(false);
 
   const today = useMemo(() => istToday(), []);
-  const currentDayIndex = getRewardDayIndexFromStreak(canClaimDaily, subscription?.last_daily_claim, subscription?.daily_reward_streak ?? 0);
-  const displayStreak = getDisplayStreak(canClaimDaily, subscription?.last_daily_claim, subscription?.daily_reward_streak ?? 0);
+  const effectiveStreak = Math.max(
+    Number(subscription?.daily_reward_streak ?? 0),
+    Number(gamificationStreak?.currentStreak ?? 0),
+  );
+  const currentDayIndex = getRewardDayIndexFromStreak(canClaimDaily, subscription?.last_daily_claim, effectiveStreak);
+  const displayStreak = getDisplayStreak(canClaimDaily, subscription?.last_daily_claim, effectiveStreak);
   const seenKey = user ? `daily_reward_popup_seen:${user.id}:${today}` : '';
 
   useEffect(() => {
