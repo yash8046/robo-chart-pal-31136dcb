@@ -127,7 +127,7 @@ export default function AdminRevenuePage() {
                 <div className="truncate font-medium">{t.email || t.user_id}</div>
                 <div className="truncate text-muted-foreground">{t.product_id} · {new Date(t.purchase_time).toLocaleString()}</div>
               </div>
-              <Badge variant={t.status === 'verified' ? 'default' : 'outline'} className="h-5 px-1.5 text-[10px] capitalize">{t.status}</Badge>
+              <Badge variant={['verified','credited'].includes(t.status) ? 'default' : 'outline'} className="h-5 px-1.5 text-[10px] capitalize">{t.status.replace(/_/g,' ')}</Badge>
               <div className="w-24 text-right font-semibold">{inr(t.paid_amount ?? t.amount)}</div>
             </div>
           ))}
