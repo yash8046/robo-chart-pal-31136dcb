@@ -361,10 +361,16 @@ export default function AdminNotificationsPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-md border border-dashed border-border bg-muted/30 px-2 py-1.5 font-mono text-[11px] text-muted-foreground">
-                      Will run at UTC: <span className="text-foreground">
-                        {draftToUtcSchedule(cur) ?? '— invalid minute —'}
-                      </span>
+                    <div className="space-y-1 rounded-md border border-dashed border-border bg-muted/30 px-2 py-1.5 text-[11px]">
+                      <div className="text-foreground">
+                        <span className="text-muted-foreground">IST: </span>
+                        runs at <span className="font-semibold">:{String(parseInt(cur.minute,10) || 0).padStart(2,'0')}</span> past hours{' '}
+                        <span className="font-semibold">{compressHours(cur.hours)}</span>
+                        {' '}({dowSummary(cur.dow)})
+                      </div>
+                      <div className="font-mono text-muted-foreground">
+                        UTC cron: <span className="text-foreground/80">{draftToUtcSchedule(cur) ?? '— invalid minute —'}</span>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
