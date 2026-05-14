@@ -305,6 +305,7 @@ const App = () => {
               <Route path="/terms" element={<ProtectedRoute><TermsOfService /></ProtectedRoute>} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/auth/callback" element={<AuthCallbackPage />} />
+              <Route path="/banned" element={<BannedPage />} />
               {/* OAuth relay page for native Capacitor → opens here in system browser, handles OAuth, redirects back via deep link */}
               <Route path="/native-auth" element={<NativeAuthRelay />} />
               {/* Catch-all: redirect unknown routes to home */}
