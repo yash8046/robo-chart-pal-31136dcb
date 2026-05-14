@@ -103,6 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setTimeout(() => {
           import('@/lib/pushNotifications').then(m => m.initPushNotifications(newUserId)).catch(() => {});
           import('@/lib/analytics').then(m => m.setAnalyticsUserId(newUserId)).catch(() => {});
+          assignRandomAvatarIfMissing(session?.user ?? null);
         }, 0);
       }
       if (event === 'SIGNED_OUT') {
