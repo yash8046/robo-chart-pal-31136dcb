@@ -88,6 +88,7 @@ const AdminRevenuePage = lazyWithRetry(() => import("./pages/admin/AdminRevenueP
 const AdminHealthPage = lazyWithRetry(() => import("./pages/admin/AdminHealthPage.tsx"));
 const AdminAdsPage = lazyWithRetry(() => import("./pages/admin/AdminAdsPage.tsx"));
 const AdminApiKeysPage = lazyWithRetry(() => import("./pages/admin/AdminApiKeysPage.tsx"));
+const AdminNotificationsPage = lazyWithRetry(() => import("./pages/admin/AdminNotificationsPage.tsx"));
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
 const NativeAuthRelay = lazyWithRetry(() => import("./pages/NativeAuthRelay.tsx"));
@@ -262,6 +263,7 @@ const App = () => {
                 <Route path="health" element={<AdminGuard require="admin"><AdminHealthPage /></AdminGuard>} />
                 <Route path="ads" element={<AdminGuard require="admin"><AdminAdsPage /></AdminGuard>} />
                 <Route path="api-keys" element={<AdminGuard require="super_admin"><AdminApiKeysPage /></AdminGuard>} />
+                <Route path="notification-schedules" element={<AdminGuard require="super_admin"><AdminNotificationsPage /></AdminGuard>} />
                 <Route path="diagnostics" element={<AdminDiagnosticsPage />} />
               </Route>
               <Route path="/disclaimer" element={<ProtectedRoute><DisclaimerPage /></ProtectedRoute>} />

@@ -1110,6 +1110,33 @@ export type Database = {
         }
         Relationships: []
       }
+      notification_job_meta: {
+        Row: {
+          category: string
+          created_at: string
+          description: string | null
+          job_name: string
+          label: string
+          updated_at: string
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          description?: string | null
+          job_name: string
+          label: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          description?: string | null
+          job_name?: string
+          label?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       notification_preferences: {
         Row: {
           ai_insights: boolean
@@ -2248,6 +2275,20 @@ export type Database = {
         }[]
       }
       admin_list_experiments: { Args: never; Returns: Json }
+      admin_list_notification_jobs: {
+        Args: never
+        Returns: {
+          active: boolean
+          category: string
+          command: string
+          description: string
+          jobid: number
+          jobname: string
+          label: string
+          managed: boolean
+          schedule: string
+        }[]
+      }
       admin_list_users: {
         Args: { _limit?: number; _offset?: number; _search?: string }
         Returns: Json
@@ -2303,6 +2344,10 @@ export type Database = {
       }
       admin_top_credit_users: { Args: { _limit?: number }; Returns: Json }
       admin_unban_user: { Args: { _user_id: string }; Returns: Json }
+      admin_update_notification_job: {
+        Args: { p_active?: boolean; p_jobname: string; p_schedule?: string }
+        Returns: Json
+      }
       admin_upsert_experiment: { Args: { _payload: Json }; Returns: Json }
       admin_user_detail: { Args: { _user_id: string }; Returns: Json }
       allocate_daily_subscription_credits: {
