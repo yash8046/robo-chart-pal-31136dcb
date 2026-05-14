@@ -196,6 +196,9 @@ export function useGamification() {
 
   const unlockAchievement = useCallback(async (achievementId: string) => {
     if (!user) return;
+    // Wait until the initial DB load completes — otherwise unlockedRef is empty
+    // and we'd re-celebrate already-earned achievements (e.g. profile_visit, streak_7).
+    if (loading || !fetchedRef.current) return;
     if (unlockedRef.current.includes(achievementId)) return;
     if (inFlightUnlocksRef.current.has(achievementId)) return;
     if (celebratedRef.current.has(achievementId)) return;
@@ -207,6 +210,26 @@ export function useGamification() {
       return;
     }
 
+    // DB-level dedupe: real INSERT (not upsert) — if a row already exists,
+    // the unique constraint will return code 23505 and we skip the celebration.
+    const { error: insertErr } = await supabase
+      .from('user_achievements')
+      .insert({ user_id: user.id, achievement_id: achievementId });
+
+    const alreadyExisted = !!insertErr && (insertErr as any).code === '23505';
+    if (alreadyExisted) {
+      // Mark as unlocked locally so future calls short-circuit, but DON'T celebrate or re-award XP.
+      setState(prev => ({
+        ...prev,
+        unlockedAchievements: prev.unlockedAchievements.includes(achievementId)
+          ? prev.unlockedAchievements
+          : [...prev.unlockedAchievements, achievementId],
+      }));
+      celebratedRef.current.add(achievementId);
+      inFlightUnlocksRef.current.delete(achievementId);
+      return;
+    }
+
     setState(prev => ({
       ...prev,
       unlockedAchievements: prev.unlockedAchievements.includes(achievementId)
@@ -214,17 +237,12 @@ export function useGamification() {
         : [...prev.unlockedAchievements, achievementId],
     }));
 
-    // Use upsert with onConflict so DB-level race also can't double-insert.
-    await supabase.from('user_achievements')
-      .upsert({ user_id: user.id, achievement_id: achievementId }, { onConflict: 'user_id,achievement_id', ignoreDuplicates: true });
-
     await addXPDirect(achievement.xpReward);
     celebratedRef.current.add(achievementId);
     inFlightUnlocksRef.current.delete(achievementId);
     setCelebration(prev => {
       const next = { type: 'achievement', achievement } as CelebrationEvent;
       if (prev) {
-        // Avoid queueing a duplicate of the currently-shown event or one already queued.
         const isDup =
           (prev.type === 'achievement' && prev.achievement?.id === achievementId) ||
           celebrationQueueRef.current.some(
@@ -235,7 +253,7 @@ export function useGamification() {
       }
       return next;
     });
-  }, [user, addXPDirect]);
+  }, [user, loading, addXPDirect]);
 
   const trackFeatureUse = useCallback(async (key: TrackingKey) => {
     if (!user) return 0;
