@@ -81,6 +81,7 @@ const AdminFlagsPage = lazyWithRetry(() => import("./pages/admin/AdminFlagsPage.
 const AdminExperimentsPage = lazyWithRetry(() => import("./pages/admin/AdminExperimentsPage.tsx"));
 const AdminPlaceholderPage = lazyWithRetry(() => import("./pages/admin/AdminPlaceholderPage.tsx"));
 const AdminAIPage = lazyWithRetry(() => import("./pages/admin/AdminAIPage.tsx"));
+const AdminAIModelsPage = lazyWithRetry(() => import("./pages/admin/AdminAIModelsPage.tsx"));
 const AdminBroadcastsPage = lazyWithRetry(() => import("./pages/admin/AdminBroadcastsPage.tsx"));
 const AdminSecurityPage = lazyWithRetry(() => import("./pages/admin/AdminSecurityPage.tsx"));
 const AdminCreditsPage = lazyWithRetry(() => import("./pages/admin/AdminCreditsPage.tsx"));
@@ -264,6 +265,7 @@ const App = () => {
                 <Route path="ads" element={<AdminGuard require="admin"><AdminAdsPage /></AdminGuard>} />
                 <Route path="api-keys" element={<AdminGuard require="super_admin"><AdminApiKeysPage /></AdminGuard>} />
                 <Route path="notification-schedules" element={<AdminGuard require="super_admin"><AdminNotificationsPage /></AdminGuard>} />
+                <Route path="ai-models" element={<AdminGuard require="super_admin"><AdminAIModelsPage /></AdminGuard>} />
                 <Route path="diagnostics" element={<AdminDiagnosticsPage />} />
               </Route>
               <Route path="/disclaimer" element={<ProtectedRoute><DisclaimerPage /></ProtectedRoute>} />
