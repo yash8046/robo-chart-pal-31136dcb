@@ -21,6 +21,8 @@ project_id = "wfqgedgfwyfnqporblww"
     verify_jwt = false
   [functions.send-push]
     verify_jwt = false
+  [functions.admin-user-ban]
+    verify_jwt = false
   [functions.notify-market-insight]
     verify_jwt = false
   [functions.notify-education]
