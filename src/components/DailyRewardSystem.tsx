@@ -5,6 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import { useSubscription } from '@/hooks/useSubscription';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import AnimatedNumber from '@/components/AnimatedNumber';
@@ -23,21 +24,18 @@ export function getRewardDayIndex(canClaimDaily: boolean, lastDailyClaim?: strin
   return getRewardDayIndexFromStreak(canClaimDaily, lastDailyClaim, 0);
 }
 
-export function getRewardDayIndexFromStreak(canClaimDaily: boolean, lastDailyClaim?: string | null, streak = 0) {
-  const today = istToday();
-  const lastClaim = lastDailyClaim ?? '';
-  const yesterday = new Date(Date.now() + 5.5 * 60 * 60 * 1000 - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const validStreak = lastClaim === today || lastClaim === yesterday ? Math.max(0, streak) : 0;
-  if (canClaimDaily) return validStreak > 0 ? validStreak % 7 : 0;
-  return validStreak > 0 ? (validStreak - 1) % 7 : 0;
+// `streak` here is the canonical login streak (e.g. gamification current_streak),
+// which is auto-incremented on app open. We trust it without re-gating on
+// last_daily_claim so the popup matches the rest of the UI before claiming.
+export function getRewardDayIndexFromStreak(canClaimDaily: boolean, _lastDailyClaim?: string | null, streak = 0) {
+  const s = Math.max(0, streak);
+  if (s === 0) return 0;
+  // Streak already reflects today (gamification check-in runs on app open).
+  return (s - 1) % 7;
 }
 
-function getDisplayStreak(canClaimDaily: boolean, lastDailyClaim?: string | null, streak = 0) {
-  const today = istToday();
-  const lastClaim = lastDailyClaim ?? '';
-  const yesterday = new Date(Date.now() + 5.5 * 60 * 60 * 1000 - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const validStreak = lastClaim === today || lastClaim === yesterday ? Math.max(0, streak) : 0;
-  return canClaimDaily ? validStreak + 1 : Math.max(1, validStreak);
+function getDisplayStreak(_canClaimDaily: boolean, _lastDailyClaim?: string | null, streak = 0) {
+  return Math.max(1, streak);
 }
 
 export function RewardStreakCards({
@@ -136,14 +134,19 @@ export function DailyRewardPopup() {
   const { user } = useAuth();
   const { fetchCredits } = useCredits();
   const { canClaimDaily, subscription, loading, refetch } = useSubscription();
+  const { streak: gamificationStreak } = useGamificationContext();
   const [open, setOpen] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [spark, setSpark] = useState(false);
 
   const today = useMemo(() => istToday(), []);
-  const currentDayIndex = getRewardDayIndexFromStreak(canClaimDaily, subscription?.last_daily_claim, subscription?.daily_reward_streak ?? 0);
-  const displayStreak = getDisplayStreak(canClaimDaily, subscription?.last_daily_claim, subscription?.daily_reward_streak ?? 0);
+  const effectiveStreak = Math.max(
+    Number(subscription?.daily_reward_streak ?? 0),
+    Number(gamificationStreak?.currentStreak ?? 0),
+  );
+  const currentDayIndex = getRewardDayIndexFromStreak(canClaimDaily, subscription?.last_daily_claim, effectiveStreak);
+  const displayStreak = getDisplayStreak(canClaimDaily, subscription?.last_daily_claim, effectiveStreak);
   const seenKey = user ? `daily_reward_popup_seen:${user.id}:${today}` : '';
 
   useEffect(() => {

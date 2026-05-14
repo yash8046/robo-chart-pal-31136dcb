@@ -13,6 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { CreditsHeaderTotal, DAILY_REWARD_AMOUNTS, getRewardDayIndexFromStreak, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 import GlassPopup from '@/components/ui/glass-popup';
 import { haptics } from '@/lib/haptics';
 
@@ -153,8 +154,13 @@ export default function CreditsPage() {
   const [forceUpdate, setForceUpdate] = useState(false);
   const [purchaseCelebration, setPurchaseCelebration] = useState<{ title: string; subtitle: string; creditsAdded?: number } | null>(null);
 
-  const streakDay = getRewardDayIndexFromStreak(canClaimDaily, subscription?.last_daily_claim, subscription?.daily_reward_streak ?? 0);
-  const displayStreak = Math.min(7, Math.max(1, streakDay + 1));
+  const { streak: gamificationStreak } = useGamificationContext();
+  const effectiveStreak = Math.max(
+    Number(subscription?.daily_reward_streak ?? 0),
+    Number(gamificationStreak?.currentStreak ?? 0),
+  );
+  const streakDay = getRewardDayIndexFromStreak(canClaimDaily, subscription?.last_daily_claim, effectiveStreak);
+  const displayStreak = Math.min(7, Math.max(1, effectiveStreak || 1));
 
   const [countdown, setCountdown] = useState('');
   useEffect(() => {
