@@ -333,10 +333,10 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
             )}
           </div>
 
-          {user.is_banned && (
+          {accountStatus.is_banned && (
             <Card className="flex items-start gap-2 border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              <div><div className="font-semibold">Banned</div><div>{user.ban_reason || 'No reason provided'}</div></div>
+              <div><div className="font-semibold">Banned</div><div>{accountStatus.ban_reason || 'No reason provided'}</div></div>
             </Card>
           )}
 
@@ -359,16 +359,16 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
           {/* Ban */}
           <Card className="border-white/5 bg-white/[0.02] p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><Ban className="h-4 w-4" /> Account Status</div>
-            {user.is_banned ? (
-              <Button size="sm" variant="outline" disabled={busy} className="w-full" onClick={() => run('Unban', () =>
-                (supabase as any).rpc('admin_unban_user', { _user_id: user.id })
-              )}><ShieldCheck className="h-4 w-4" /> Unban user</Button>
+            {accountStatus.is_banned ? (
+              <Button size="sm" variant="outline" disabled={busy} className="w-full" onClick={handleUnban}>
+                <ShieldCheck className="h-4 w-4" /> Unban user
+              </Button>
             ) : (
               <>
                 <Input placeholder="Reason (optional)" value={banReason} onChange={(e) => setBanReason(e.target.value)} className="mb-2 h-9 border-white/5 bg-transparent" />
                 <Button size="sm" variant="destructive" disabled={busy} className="w-full" onClick={() => run('Ban', () =>
                   (supabase as any).rpc('admin_ban_user', { _user_id: user.id, _reason: banReason || null, _expires_at: null })
-                )}><ShieldOff className="h-4 w-4" /> Ban user</Button>
+                , { is_banned: true, ban_reason: banReason || null })}><ShieldOff className="h-4 w-4" /> Ban user</Button>
               </>
             )}
           </Card>
