@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Eye, EyeOff, Save, ShieldAlert, KeyRound, Brain, LineChart, Bell, Loader2, Mail, Download, Activity, CheckCircle2, XCircle, MinusCircle, RefreshCw } from 'lucide-react';
+import { Eye, EyeOff, Save, ShieldAlert, KeyRound, Brain, LineChart, Bell, Loader2, Mail, Download, Activity, CheckCircle2, XCircle, MinusCircle, RefreshCw, ChevronDown, Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDistanceToNow } from 'date-fns';
 
