@@ -69,6 +69,13 @@ Deno.serve(async (req) => {
     if (userErr || !userData?.user) return json({ error: "Unauthorized" }, 401);
     const user = userData.user;
 
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+    const { data: banned } = await admin.rpc("is_user_banned", { _user_id: user.id });
+    if (banned === true) return json({ error: "Account suspended", code: "account_banned" }, 403);
+
     const body = await req.json().catch(() => ({}));
     const {
       razorpay_order_id,
@@ -94,11 +101,6 @@ Deno.serve(async (req) => {
     const credits = isTopup ? TOPUP_CREDITS[productId] : sub!.monthly;
 
     // Use service role to invoke ledger / process functions
-    const admin = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    );
-
     const expiresAt = sub
       ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
       : null;
