@@ -48,6 +48,12 @@ let rewardedAdLoaded = false;
 let isAnyAdShowing = false;
 let lastFullscreenAdEndedAt = 0;
 let adSuppressedUntil = 0;
+let isUnauthenticated = true;
+
+/** Called by AuthContext to gate ads on auth state. No ads when user is signed out. */
+export function setAuthenticatedForAds(authed: boolean) {
+  isUnauthenticated = !authed;
+}
 let skipStartupAdsUntil = 0;
 
 // ─── Frequency‑cap state ───
