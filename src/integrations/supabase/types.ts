@@ -2455,6 +2455,13 @@ export type Database = {
     Functions: {
       _uuid_advisory_key: { Args: { _id: string }; Returns: number }
       admin_ai_usage_summary: { Args: { _days?: number }; Returns: Json }
+      admin_assign_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: Json
+      }
       admin_ban_user: {
         Args: { _expires_at?: string; _reason?: string; _user_id: string }
         Returns: Json
@@ -2531,6 +2538,10 @@ export type Database = {
           schedule: string
         }[]
       }
+      admin_list_user_roles: {
+        Args: { _user_id: string }
+        Returns: Database["public"]["Enums"]["app_role"][]
+      }
       admin_list_users: {
         Args: { _limit?: number; _offset?: number; _search?: string }
         Returns: Json
@@ -2568,6 +2579,13 @@ export type Database = {
       admin_revenue_summary:
         | { Args: never; Returns: Json }
         | { Args: { _include_test?: boolean }; Returns: Json }
+      admin_revoke_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: Json
+      }
       admin_send_broadcast: {
         Args: {
           _body: string
