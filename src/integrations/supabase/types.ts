@@ -2595,6 +2595,10 @@ export type Database = {
         Args: { _plan: string; _user_id: string }
         Returns: Json
       }
+      admin_set_tester: {
+        Args: { _is_tester: boolean; _note?: string; _user_id: string }
+        Returns: Json
+      }
       admin_top_credit_users: { Args: { _limit?: number }; Returns: Json }
       admin_unban_user: { Args: { _user_id: string }; Returns: Json }
       admin_update_notification_job: {
