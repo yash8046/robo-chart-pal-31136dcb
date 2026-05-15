@@ -123,6 +123,14 @@ export function useNotifications() {
             .slice(0, 50);
         })
       )
+      .on('postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
+        (payload) => setPersonalItems((prev) => prev.map(n => n.id === (payload.new as any).id ? { ...n, ...(payload.new as NotificationRow) } : n))
+      )
+      .on('postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
+        (payload) => setPersonalItems((prev) => prev.filter(n => n.id !== (payload.old as any).id))
+      )
       .subscribe();
 
     // Realtime for broadcast notifications (all inserts, no user filter)
