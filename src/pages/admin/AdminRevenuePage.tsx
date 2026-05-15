@@ -68,7 +68,7 @@ export default function AdminRevenuePage() {
     setLoading(true);
     const [sum, rec] = await Promise.all([
       (supabase as any).rpc('admin_revenue_summary', { _include_test: includeTest }),
-      (supabase as any).rpc('admin_recent_purchases', { _limit: 100, _include_test: true, _filter: filter }),
+      (supabase as any).rpc('admin_recent_purchases', { _limit: 100, _include_test: includeTest, _filter: filter }),
     ]);
     if (sum.error) toast({ title: 'Failed to load', description: sum.error.message, variant: 'destructive' });
     else setS(sum.data);
