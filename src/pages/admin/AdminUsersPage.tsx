@@ -239,7 +239,11 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
     const { data, error } = await fn();
     setBusy(false);
     if (error) toast({ title: `${label} failed`, description: error.message, variant: 'destructive' });
-    else { toast({ title: `${label} ok`, description: typeof data === 'object' ? JSON.stringify(data) : undefined }); onMutated(patch); }
+    else {
+      toast({ title: `${label} ok`, description: typeof data === 'object' ? JSON.stringify(data) : undefined });
+      onMutated(patch);
+      refreshDetail();
+    }
   };
 
   const handleUnban = async () => {
