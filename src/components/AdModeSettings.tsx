@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import {
   Megaphone, Check, Zap, Gauge, Snail, ChevronDown, ChevronUp,
   Settings2, Play, RotateCcw, Bug, Sparkles,
@@ -13,6 +14,7 @@ import {
 import { Slider } from '@/components/ui/slider';
 import { Input } from '@/components/ui/input';
 import { resetAdEngineStats, getAdEngineStats } from '@/services/adDecisionEngine';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 
 const PRESET_OPTIONS: { id: PresetMode; label: string; desc: string; icon: React.ReactNode }[] = [
   { id: 'easy',       label: 'Easy',       desc: 'Low friction · user-friendly',   icon: <Snail className="w-3.5 h-3.5" /> },
