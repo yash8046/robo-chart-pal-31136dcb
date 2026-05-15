@@ -148,7 +148,40 @@ export default function AdModeSettings() {
       <Card title="Global Feature Flags" icon={<Sparkles className="w-4 h-4 text-primary" />}>
         <div className="divide-y divide-border/40">
           {(Object.keys(FLAG_LABELS) as (keyof FeatureFlags)[]).map((k) => (
-            <Toggle key={k} on={flags[k]} onChange={(v) => updateFeatureFlag(k, v)} label={FLAG_LABELS[k]} />
+            <Toggle
+              key={k}
+              on={k === 'adsEnabled' ? (flags[k] && !remoteAdsKilled) : flags[k]}
+              onChange={async (v) => {
+                updateFeatureFlag(k, v);
+                if (k === 'adsEnabled') {
+                  // Push to remote so ALL devices honor it (this admin toggle is otherwise local)
+                  try {
+                    const { supabase } = await import('@/integrations/supabase/client');
+                    const { flagStore } = await import('@/lib/featureFlags');
+                    const kill = !v;
+                    const { data, error } = await (supabase as any)
+                      .from('feature_flags')
+                      .upsert({
+                        key: 'ads_global_kill',
+                        name: 'Ads Global Kill Switch',
+                        description: 'When enabled, disables all ads across the entire app for every user.',
+                        category: 'ads',
+                        enabled: kill,
+                        is_kill_switch: true,
+                      }, { onConflict: 'key' })
+                      .select()
+                      .single();
+                    if (error) throw error;
+                    if (data) flagStore.upsertLocal(data);
+                    toast.success(kill ? 'Ads disabled globally' : 'Ads enabled globally');
+                  } catch (e: any) {
+                    toast.error(`Failed to sync remotely: ${e?.message ?? 'unknown'}`);
+                  }
+                }
+              }}
+              label={FLAG_LABELS[k]}
+              sub={k === 'adsEnabled' ? 'Master kill switch — synced to all users in real time' : undefined}
+            />
           ))}
         </div>
       </Card>
