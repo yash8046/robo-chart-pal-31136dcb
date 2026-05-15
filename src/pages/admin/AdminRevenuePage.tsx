@@ -120,8 +120,8 @@ export default function AdminRevenuePage() {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <Stat icon={ShieldCheck} label="Verified Purchases" value={s?.verified_count ?? '—'} />
-        <Stat icon={FlaskConical} label="Test Transactions" value={s?.test_orders ?? '—'} />
-        <Stat icon={FlaskConical} label="Test Revenue (excluded)" value={inr(s?.test_revenue)} />
+        {includeTest && <Stat icon={FlaskConical} label="Test Transactions" value={s?.test_orders ?? '—'} />}
+        {includeTest && <Stat icon={FlaskConical} label="Test Revenue (excluded)" value={inr(s?.test_revenue)} />}
       </div>
 
       {(s?.by_provider || []).length > 0 && (
