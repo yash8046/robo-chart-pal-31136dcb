@@ -412,7 +412,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                   const pct = total > 0 ? Math.round((unlocked / total) * 100) : 0;
                   return `${unlocked}/${total}`;
                 })()}
-                hint={detail?.gamification ? `${Math.round(((Number(detail?.gamification?.achievements_unlocked ?? (Array.isArray(detail?.gamification?.achievement_ids) ? detail.gamification.achievement_ids.length : 0)) || 0) / 20) * 100)}% complete` : undefined}
+                hint={detail?.gamification ? `${Math.round(((Number(detail?.gamification?.achievements_unlocked ?? (Array.isArray(detail?.gamification?.achievement_ids) ? detail.gamification.achievement_ids.length : 0)) || 0) / 107) * 100)}% complete` : undefined}
                 icon={<Award className="h-3 w-3 text-primary" />}
               />
               <Stat
