@@ -64,6 +64,8 @@ function routeMatches(patterns?: string[]): boolean {
 
 // ─── Feature flag mapping ─────────────────────────────────────────────────
 function flagForPlacement(placement: AdPlacement, flags: FeatureFlags, cfg: PlacementConfig): boolean {
+  // Remote kill switch (admin) — overrides everything
+  if (isFeatureEnabled('ads_global_kill', false)) return false;
   if (!flags.adsEnabled) return false;
 
   // Master type flags
