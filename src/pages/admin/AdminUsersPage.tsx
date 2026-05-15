@@ -9,7 +9,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Textarea } from '@/components/ui/textarea';
 import {
   Search, Loader2, ChevronLeft, ChevronRight, Ban, RotateCcw, CreditCard,
-  ShieldOff, ShieldCheck, AlertTriangle, Trophy, Flame, Award, Sparkles, TrendingUp, Bell, Send, Crown,
+  ShieldOff, ShieldCheck, AlertTriangle, Trophy, Flame, Award, Sparkles, TrendingUp, Bell, Send, Crown, FlaskConical,
 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -181,6 +181,39 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
   const [sendingNotif, setSendingNotif] = useState(false);
   const [accountStatus, setAccountStatus] = useState({ is_banned: user.is_banned, ban_reason: user.ban_reason });
   const [pendingPlan, setPendingPlan] = useState<{ key: string; label: string } | null>(null);
+  const [isTester, setIsTester] = useState<boolean | null>(null);
+  const [testerNote, setTesterNote] = useState('');
+
+  const loadTester = useCallback(async () => {
+    const { data } = await (supabase as any)
+      .from('purchase_testers')
+      .select('user_id, note')
+      .eq('user_id', user.id)
+      .maybeSingle();
+    setIsTester(!!data);
+    setTesterNote(data?.note ?? '');
+  }, [user.id]);
+
+  useEffect(() => { loadTester(); }, [loadTester]);
+
+  const toggleTester = async (next: boolean) => {
+    setBusy(true);
+    const { error } = await (supabase as any).rpc('admin_set_tester', {
+      _user_id: user.id, _is_tester: next, _note: next ? (testerNote.trim() || null) : null,
+    });
+    setBusy(false);
+    if (error) {
+      toast({ title: next ? 'Mark tester failed' : 'Unmark tester failed', description: error.message, variant: 'destructive' });
+      return;
+    }
+    setIsTester(next);
+    toast({
+      title: next ? 'Marked as tester' : 'Unmarked as tester',
+      description: next ? 'Past purchases reclassified as test/sandbox.' : 'Future purchases will count as real.',
+    });
+    onMutated();
+  };
+
 
   const sendNotification = async () => {
     const title = notif.title.trim();
@@ -429,9 +462,45 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
             )}
           </Card>
 
+          {/* Tester flag */}
+          <Card className="border-white/5 bg-white/[0.02] p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <FlaskConical className="h-4 w-4" /> Purchase Tester
+              </div>
+              {isTester && (
+                <Badge variant="outline" className="border-amber-500/40 text-[10px] uppercase text-amber-400">Tester</Badge>
+              )}
+            </div>
+            <p className="mb-2 text-[11px] text-muted-foreground">
+              When enabled, all purchases by this user are tagged as test/sandbox and excluded from real revenue.
+              Toggling on also reclassifies their existing purchases.
+            </p>
+            {!isTester && (
+              <Input
+                placeholder="Note (optional, e.g. 'QA account')"
+                value={testerNote}
+                onChange={(e) => setTesterNote(e.target.value)}
+                className="mb-2 h-9 border-white/5 bg-transparent"
+              />
+            )}
+            {isTester === null ? (
+              <Button size="sm" variant="outline" className="w-full" disabled><Loader2 className="h-4 w-4 animate-spin" /></Button>
+            ) : isTester ? (
+              <Button size="sm" variant="outline" className="w-full" disabled={busy} onClick={() => toggleTester(false)}>
+                Unmark as tester
+              </Button>
+            ) : (
+              <Button size="sm" className="w-full" disabled={busy} onClick={() => toggleTester(true)}>
+                Mark as tester
+              </Button>
+            )}
+          </Card>
+
           {/* Send Notification */}
           <Card className="border-white/5 bg-white/[0.02] p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><Bell className="h-4 w-4" /> Send Notification</div>
+
             <p className="mb-2 text-[11px] text-muted-foreground">
               Sends a push + inbox message to this user only. Bypasses quiet hours and daily cap.
             </p>
