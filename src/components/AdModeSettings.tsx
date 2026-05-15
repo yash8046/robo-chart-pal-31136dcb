@@ -150,42 +150,43 @@ export default function AdModeSettings() {
       {/* Global Feature Flags */}
       <Card title="Global Feature Flags" icon={<Sparkles className="w-4 h-4 text-primary" />}>
         <div className="divide-y divide-border/40">
-          {(Object.keys(FLAG_LABELS) as (keyof FeatureFlags)[]).map((k) => (
-            <Toggle
-              key={k}
-              on={k === 'adsEnabled' ? (flags[k] && !remoteAdsKilled) : flags[k]}
-              onChange={async (v) => {
-                updateFeatureFlag(k, v);
-                if (k === 'adsEnabled') {
-                  // Push to remote so ALL devices honor it (this admin toggle is otherwise local)
+          {(Object.keys(FLAG_LABELS) as (keyof FeatureFlags)[]).map((k) => {
+            const killKey = FLAG_KILL_MAP[k];
+            const killed = remoteKills[killKey] === true;
+            return (
+              <Toggle
+                key={k}
+                on={flags[k] && !killed}
+                onChange={async (v) => {
+                  updateFeatureFlag(k, v);
+                  // Push to remote kill switch so ALL devices honor this in real time
                   try {
                     const { supabase } = await import('@/integrations/supabase/client');
                     const { flagStore } = await import('@/lib/featureFlags');
-                    const kill = !v;
                     const { data, error } = await (supabase as any)
                       .from('feature_flags')
                       .upsert({
-                        key: 'ads_global_kill',
-                        name: 'Ads Global Kill Switch',
-                        description: 'When enabled, disables all ads across the entire app for every user.',
+                        key: killKey,
+                        name: `${FLAG_LABELS[k]} Kill Switch`,
+                        description: `When enabled, disables ${FLAG_LABELS[k].toLowerCase()} across the entire app for every user.`,
                         category: 'ads',
-                        enabled: kill,
+                        enabled: !v,
                         is_kill_switch: true,
                       }, { onConflict: 'key' })
                       .select()
                       .single();
                     if (error) throw error;
                     if (data) flagStore.upsertLocal(data);
-                    toast.success(kill ? 'Ads disabled globally' : 'Ads enabled globally');
+                    toast.success(v ? `${FLAG_LABELS[k]} enabled globally` : `${FLAG_LABELS[k]} disabled globally`);
                   } catch (e: any) {
                     toast.error(`Failed to sync remotely: ${e?.message ?? 'unknown'}`);
                   }
-                }
-              }}
-              label={FLAG_LABELS[k]}
-              sub={k === 'adsEnabled' ? 'Master kill switch — synced to all users in real time' : undefined}
-            />
-          ))}
+                }}
+                label={FLAG_LABELS[k]}
+                sub="Synced to all users in real time"
+              />
+            );
+          })}
         </div>
       </Card>
 
