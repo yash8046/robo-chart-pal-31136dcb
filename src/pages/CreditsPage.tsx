@@ -370,7 +370,7 @@ export default function CreditsPage() {
         toast.success(`${displayPrice} purchase successful! +${purchasedAmount} credits added`);
         setPurchaseCelebration({ title: 'Credits Added', subtitle: `${displayPrice} purchase complete`, creditsAdded: purchasedAmount });
       } else if (verified.pending || verified.pendingVerification) {
-        toast.info('Payment received. Credits will be added shortly.');
+        toast.info('Payment received. Credits will appear shortly.');
       } else {
         toast.error('Purchase failed. Please contact support.');
       }
