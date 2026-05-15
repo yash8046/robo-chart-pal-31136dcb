@@ -1,38 +1,74 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Input } from '@/components/ui/input';
 import { toast } from '@/hooks/use-toast';
-import { TrendingUp, DollarSign, ShoppingBag, Users, Calendar, Clock, Smartphone } from 'lucide-react';
+import { TrendingUp, DollarSign, ShoppingBag, Users, Calendar, Clock, Smartphone, ShieldCheck, FlaskConical } from 'lucide-react';
 
 type Summary = {
+  include_test?: boolean;
   total_revenue: number; revenue_30d: number; revenue_7d: number;
   pending_revenue?: number;
+  test_revenue?: number; test_orders?: number; verified_count?: number;
   total_orders: number; paying_users: number;
   by_product: { product_id: string; type: string; orders: number; revenue: number }[];
   by_provider?: { provider: string; orders: number; revenue: number }[];
   plans: { plan: string; users: number; monthly_revenue?: number }[];
 };
 
-const PROVIDER_LABEL: Record<string, string> = {
-  google_play: 'Google Play',
-  razorpay: 'Razorpay',
+type Purchase = {
+  id: string; user_id: string; email: string | null; product_id: string; type: string;
+  paid_amount: number | null; amount: number | null; status: string; purchase_time: string;
+  order_id: string | null;
+  environment?: 'test' | 'production'; purchase_type?: 'sandbox' | 'real';
+  is_test?: boolean; verified_server_side?: boolean; platform?: string;
 };
-type Purchase = { id: string; user_id: string; email: string | null; product_id: string; type: string; paid_amount: number | null; amount: number | null; status: string; purchase_time: string; order_id: string | null };
 
-const inr = (n: number | null | undefined) => n == null ? '—' : `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const PROVIDER_LABEL: Record<string, string> = {
+  google_play: 'Google Play', playstore: 'Play Store', appstore: 'App Store',
+  razorpay: 'Razorpay', stripe: 'Stripe',
+};
+
+const FILTERS: { key: string; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'production', label: 'Production' },
+  { key: 'test', label: 'Test' },
+  { key: 'sandbox', label: 'Sandbox' },
+  { key: 'playstore', label: 'Play Store' },
+  { key: 'appstore', label: 'App Store' },
+  { key: 'razorpay', label: 'Razorpay' },
+  { key: 'stripe', label: 'Stripe' },
+];
+
+const inr = (n: number | null | undefined) =>
+  n == null ? '—' : `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+
+function EnvBadge({ p }: { p: Purchase }) {
+  if (p.purchase_type === 'sandbox') {
+    return <Badge className="h-5 bg-amber-500/15 px-1.5 text-[10px] text-amber-400 hover:bg-amber-500/20">SANDBOX</Badge>;
+  }
+  if (p.is_test || p.environment === 'test') {
+    return <Badge className="h-5 bg-orange-500/15 px-1.5 text-[10px] text-orange-400 hover:bg-orange-500/20">TEST</Badge>;
+  }
+  return <Badge className="h-5 bg-emerald-500/15 px-1.5 text-[10px] text-emerald-400 hover:bg-emerald-500/20">PRODUCTION</Badge>;
+}
 
 export default function AdminRevenuePage() {
   const [s, setS] = useState<Summary | null>(null);
   const [recent, setRecent] = useState<Purchase[]>([]);
   const [loading, setLoading] = useState(true);
+  const [includeTest, setIncludeTest] = useState(false);
+  const [filter, setFilter] = useState<string>('all');
+  const [search, setSearch] = useState('');
 
   const load = async () => {
     setLoading(true);
     const [sum, rec] = await Promise.all([
-      (supabase as any).rpc('admin_revenue_summary'),
-      (supabase as any).rpc('admin_recent_purchases', { _limit: 50 }),
+      (supabase as any).rpc('admin_revenue_summary', { _include_test: includeTest }),
+      (supabase as any).rpc('admin_recent_purchases', { _limit: 100, _include_test: true, _filter: filter }),
     ]);
     if (sum.error) toast({ title: 'Failed to load', description: sum.error.message, variant: 'destructive' });
     else setS(sum.data);
@@ -40,25 +76,52 @@ export default function AdminRevenuePage() {
     else setRecent(rec.data || []);
     setLoading(false);
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [includeTest, filter]);
+
+  const filteredRecent = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return recent;
+    return recent.filter(t =>
+      (t.email || '').toLowerCase().includes(q) ||
+      t.product_id.toLowerCase().includes(q) ||
+      (t.order_id || '').toLowerCase().includes(q) ||
+      (t.user_id || '').toLowerCase().includes(q)
+    );
+  }, [recent, search]);
+
+  const productionRows = filteredRecent.filter(t => !t.is_test && t.environment !== 'test');
+  const testRows = filteredRecent.filter(t => t.is_test || t.environment === 'test');
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Revenue & Subscriptions</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Confirmed and pending purchases across Google Play and Razorpay.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Production purchases drive analytics. Test/sandbox purchases are excluded by default.</p>
         </div>
-        <Button size="sm" variant="outline" onClick={load} disabled={loading}>Refresh</Button>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 rounded-md border border-border/50 bg-card/40 px-3 py-1.5 text-xs">
+            <FlaskConical className="h-3.5 w-3.5 text-amber-400" />
+            <span className="text-muted-foreground">Show test</span>
+            <Switch checked={includeTest} onCheckedChange={setIncludeTest} />
+          </div>
+          <Button size="sm" variant="outline" onClick={load} disabled={loading}>Refresh</Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
-        <Stat icon={DollarSign} label="Total Revenue" value={inr(s?.total_revenue)} />
+        <Stat icon={DollarSign} label={includeTest ? 'Total Revenue' : 'Real Revenue'} value={inr(s?.total_revenue)} />
         <Stat icon={Calendar} label="Last 30 days" value={inr(s?.revenue_30d)} />
         <Stat icon={TrendingUp} label="Last 7 days" value={inr(s?.revenue_7d)} />
         <Stat icon={Clock} label="Pending verify" value={inr(s?.pending_revenue)} />
         <Stat icon={ShoppingBag} label="Orders" value={s?.total_orders ?? '—'} />
         <Stat icon={Users} label="Paying Users" value={s?.paying_users ?? '—'} />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <Stat icon={ShieldCheck} label="Verified Purchases" value={s?.verified_count ?? '—'} />
+        <Stat icon={FlaskConical} label="Test Transactions" value={s?.test_orders ?? '—'} />
+        <Stat icon={FlaskConical} label="Test Revenue (excluded)" value={inr(s?.test_revenue)} />
       </div>
 
       {(s?.by_provider || []).length > 0 && (
@@ -120,22 +183,66 @@ export default function AdminRevenuePage() {
       </div>
 
       <Card className="border-border/50 bg-card/40">
-        <div className="border-b border-border/50 px-4 py-3 text-sm font-medium">Recent transactions</div>
-        <div className="divide-y divide-border/50">
-          {recent.length === 0 ? (
-            <div className="p-8 text-center text-sm text-muted-foreground">{loading ? 'Loading…' : 'No transactions yet.'}</div>
-          ) : recent.map((t) => (
-            <div key={t.id} className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">{t.email || t.user_id}</div>
-                <div className="truncate text-muted-foreground">{t.product_id} · {new Date(t.purchase_time).toLocaleString()}</div>
-              </div>
-              <Badge variant={['verified','credited'].includes(t.status) ? 'default' : 'outline'} className="h-5 px-1.5 text-[10px] capitalize">{t.status.replace(/_/g,' ')}</Badge>
-              <div className="w-24 text-right font-semibold">{inr(t.paid_amount ?? t.amount)}</div>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 px-4 py-3">
+          <div className="text-sm font-medium">Transactions</div>
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search email, product, order…"
+            className="h-8 w-56 text-xs"
+          />
+        </div>
+        <div className="flex flex-wrap gap-1.5 border-b border-border/50 px-4 py-2">
+          {FILTERS.map(f => (
+            <Button
+              key={f.key}
+              size="sm"
+              variant={filter === f.key ? 'default' : 'outline'}
+              className="h-7 px-2 text-[11px]"
+              onClick={() => setFilter(f.key)}
+            >
+              {f.label}
+            </Button>
           ))}
         </div>
+
+        <Section title="Production purchases" rows={productionRows} loading={loading} empty="No production transactions." />
+        <Section title="Test / sandbox purchases" rows={testRows} loading={loading} empty="No test transactions." muted />
       </Card>
+    </div>
+  );
+}
+
+function Section({ title, rows, loading, empty, muted }: { title: string; rows: Purchase[]; loading: boolean; empty: string; muted?: boolean }) {
+  return (
+    <div>
+      <div className={`px-4 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide ${muted ? 'text-amber-400/80' : 'text-emerald-400/80'}`}>
+        {title} <span className="ml-1 text-muted-foreground">({rows.length})</span>
+      </div>
+      <div className="divide-y divide-border/50">
+        {rows.length === 0 ? (
+          <div className="p-6 text-center text-xs text-muted-foreground">{loading ? 'Loading…' : empty}</div>
+        ) : rows.map((t) => (
+          <div key={t.id} className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="truncate font-medium">{t.email || t.user_id}</span>
+                <EnvBadge p={t} />
+                {t.verified_server_side && (
+                  <ShieldCheck className="h-3 w-3 text-emerald-400" aria-label="Verified server-side" />
+                )}
+              </div>
+              <div className="truncate text-muted-foreground">
+                {t.product_id} · {PROVIDER_LABEL[t.platform || ''] || t.platform || '—'} · {new Date(t.purchase_time).toLocaleString()}
+              </div>
+            </div>
+            <Badge variant={['verified','credited'].includes(t.status) ? 'default' : 'outline'} className="h-5 px-1.5 text-[10px] capitalize">
+              {t.status.replace(/_/g,' ')}
+            </Badge>
+            <div className="w-24 text-right font-semibold">{inr(t.paid_amount ?? t.amount)}</div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
