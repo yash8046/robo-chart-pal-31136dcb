@@ -462,9 +462,45 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
             )}
           </Card>
 
+          {/* Tester flag */}
+          <Card className="border-white/5 bg-white/[0.02] p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <FlaskConical className="h-4 w-4" /> Purchase Tester
+              </div>
+              {isTester && (
+                <Badge variant="outline" className="border-amber-500/40 text-[10px] uppercase text-amber-400">Tester</Badge>
+              )}
+            </div>
+            <p className="mb-2 text-[11px] text-muted-foreground">
+              When enabled, all purchases by this user are tagged as test/sandbox and excluded from real revenue.
+              Toggling on also reclassifies their existing purchases.
+            </p>
+            {!isTester && (
+              <Input
+                placeholder="Note (optional, e.g. 'QA account')"
+                value={testerNote}
+                onChange={(e) => setTesterNote(e.target.value)}
+                className="mb-2 h-9 border-white/5 bg-transparent"
+              />
+            )}
+            {isTester === null ? (
+              <Button size="sm" variant="outline" className="w-full" disabled><Loader2 className="h-4 w-4 animate-spin" /></Button>
+            ) : isTester ? (
+              <Button size="sm" variant="outline" className="w-full" disabled={busy} onClick={() => toggleTester(false)}>
+                Unmark as tester
+              </Button>
+            ) : (
+              <Button size="sm" className="w-full" disabled={busy} onClick={() => toggleTester(true)}>
+                Mark as tester
+              </Button>
+            )}
+          </Card>
+
           {/* Send Notification */}
           <Card className="border-white/5 bg-white/[0.02] p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><Bell className="h-4 w-4" /> Send Notification</div>
+
             <p className="mb-2 text-[11px] text-muted-foreground">
               Sends a push + inbox message to this user only. Bypasses quiet hours and daily cap.
             </p>
