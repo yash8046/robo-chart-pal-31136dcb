@@ -406,7 +406,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               <Stat
                 label="Achievements"
                 value={(() => {
-                  const total = 20;
+                  const total = 107;
                   const unlocked = Number(detail?.gamification?.achievements_unlocked ?? (Array.isArray(detail?.gamification?.achievement_ids) ? detail.gamification.achievement_ids.length : 0)) || 0;
                   if (!detail?.gamification) return '—';
                   const pct = total > 0 ? Math.round((unlocked / total) * 100) : 0;
