@@ -87,6 +87,7 @@ export default function AdModeSettings() {
 
   const [expanded, setExpanded] = useState<AdPlacement | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const remoteAdsKilled = useFeatureEnabled('ads_global_kill', false);
 
   const intensity = useMemo(
     () => estimateMonetizationIntensity({ preset, global, flags, placements }),
