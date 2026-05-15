@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Search, Loader2, ChevronLeft, ChevronRight, Ban, RotateCcw, CreditCard,
@@ -179,6 +180,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
   const [notif, setNotif] = useState({ title: '', body: '', deepLink: '' });
   const [sendingNotif, setSendingNotif] = useState(false);
   const [accountStatus, setAccountStatus] = useState({ is_banned: user.is_banned, ban_reason: user.ban_reason });
+  const [pendingPlan, setPendingPlan] = useState<{ key: string; label: string } | null>(null);
 
   const sendNotification = async () => {
     const title = notif.title.trim();
@@ -405,12 +407,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                     size="sm"
                     variant={current ? 'secondary' : p.variant}
                     disabled={busy || current}
-                    onClick={() => {
-                      if (!confirm(`Change plan to ${p.label}? This resets monthly credits.`)) return;
-                      run(`Set plan ${p.label}`, () =>
-                        (supabase as any).rpc('admin_set_plan', { _user_id: user.id, _plan: p.key })
-                      );
-                    }}
+                    onClick={() => setPendingPlan({ key: p.key, label: p.label })}
                   >
                     {current ? `✓ ${p.label}` : p.label}
                   </Button>
@@ -478,6 +475,34 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
           <p className="pt-2 text-center text-[10px] text-muted-foreground">Impersonate user — coming soon</p>
         </div>
       </SheetContent>
+
+      <AlertDialog open={!!pendingPlan} onOpenChange={(o) => !o && setPendingPlan(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Change plan to {pendingPlan?.label}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will immediately switch <span className="font-medium text-foreground">{user.email}</span> to{' '}
+              <span className="font-medium text-foreground">{pendingPlan?.label}</span>, reset their monthly credits,
+              and start a fresh 30-day billing cycle.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!pendingPlan) return;
+                const p = pendingPlan;
+                setPendingPlan(null);
+                run(`Set plan ${p.label}`, () =>
+                  (supabase as any).rpc('admin_set_plan', { _user_id: user.id, _plan: p.key })
+                );
+              }}
+            >
+              Confirm change
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Sheet>
   );
 }
