@@ -192,22 +192,24 @@ export default function AdminRevenuePage() {
             className="h-8 w-56 text-xs"
           />
         </div>
-        <div className="flex flex-wrap gap-1.5 border-b border-border/50 px-4 py-2">
-          {FILTERS.map(f => (
-            <Button
-              key={f.key}
-              size="sm"
-              variant={filter === f.key ? 'default' : 'outline'}
-              className="h-7 px-2 text-[11px]"
-              onClick={() => setFilter(f.key)}
-            >
-              {f.label}
-            </Button>
-          ))}
-        </div>
+        {includeTest && (
+          <div className="flex flex-wrap gap-1.5 border-b border-border/50 px-4 py-2">
+            {FILTERS.map(f => (
+              <Button
+                key={f.key}
+                size="sm"
+                variant={filter === f.key ? 'default' : 'outline'}
+                className="h-7 px-2 text-[11px]"
+                onClick={() => setFilter(f.key)}
+              >
+                {f.label}
+              </Button>
+            ))}
+          </div>
+        )}
 
         <Section title="Production purchases" rows={productionRows} loading={loading} empty="No production transactions." />
-        <Section title="Test / sandbox purchases" rows={testRows} loading={loading} empty="No test transactions." muted />
+        {includeTest && <Section title="Test / sandbox purchases" rows={testRows} loading={loading} empty="No test transactions." muted />}
       </Card>
     </div>
   );
