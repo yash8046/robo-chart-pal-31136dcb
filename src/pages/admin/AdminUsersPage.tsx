@@ -475,6 +475,34 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
           <p className="pt-2 text-center text-[10px] text-muted-foreground">Impersonate user — coming soon</p>
         </div>
       </SheetContent>
+
+      <AlertDialog open={!!pendingPlan} onOpenChange={(o) => !o && setPendingPlan(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Change plan to {pendingPlan?.label}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will immediately switch <span className="font-medium text-foreground">{user.email}</span> to{' '}
+              <span className="font-medium text-foreground">{pendingPlan?.label}</span>, reset their monthly credits,
+              and start a fresh 30-day billing cycle.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!pendingPlan) return;
+                const p = pendingPlan;
+                setPendingPlan(null);
+                run(`Set plan ${p.label}`, () =>
+                  (supabase as any).rpc('admin_set_plan', { _user_id: user.id, _plan: p.key })
+                );
+              }}
+            >
+              Confirm change
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Sheet>
   );
 }
