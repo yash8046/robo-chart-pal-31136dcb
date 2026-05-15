@@ -406,7 +406,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               {(['daily', 'monthly', 'bonus', 'purchased'] as const).map((k) => (
                 <label key={k} className="block text-xs">
                   <span className="capitalize text-muted-foreground">{k}</span>
-                  <Input type="number" value={credits[k]} onChange={(e) => setCredits({ ...credits, [k]: parseInt(e.target.value || '0') })} className="mt-1 h-9 border-white/5 bg-transparent" />
+                  <Input type="number" inputMode="numeric" value={Number.isFinite(credits[k]) ? credits[k] : 0} onChange={(e) => { const v = e.target.value; setCredits({ ...credits, [k]: v === '' ? 0 : Math.max(0, parseInt(v, 10) || 0) }); }} onFocus={(e) => e.currentTarget.select()} className="mt-1 h-9 border-white/5 bg-transparent" />
                 </label>
               ))}
             </div>
