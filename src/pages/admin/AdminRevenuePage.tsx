@@ -68,7 +68,7 @@ export default function AdminRevenuePage() {
     setLoading(true);
     const [sum, rec] = await Promise.all([
       (supabase as any).rpc('admin_revenue_summary', { _include_test: includeTest }),
-      (supabase as any).rpc('admin_recent_purchases', { _limit: 100, _include_test: true, _filter: filter }),
+      (supabase as any).rpc('admin_recent_purchases', { _limit: 100, _include_test: includeTest, _filter: filter }),
     ]);
     if (sum.error) toast({ title: 'Failed to load', description: sum.error.message, variant: 'destructive' });
     else setS(sum.data);
@@ -103,7 +103,7 @@ export default function AdminRevenuePage() {
           <div className="flex items-center gap-2 rounded-md border border-border/50 bg-card/40 px-3 py-1.5 text-xs">
             <FlaskConical className="h-3.5 w-3.5 text-amber-400" />
             <span className="text-muted-foreground">Show test</span>
-            <Switch checked={includeTest} onCheckedChange={setIncludeTest} />
+            <Switch checked={includeTest} onCheckedChange={(v) => { setIncludeTest(v); if (!v) setFilter('all'); }} />
           </div>
           <Button size="sm" variant="outline" onClick={load} disabled={loading}>Refresh</Button>
         </div>
@@ -120,8 +120,8 @@ export default function AdminRevenuePage() {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <Stat icon={ShieldCheck} label="Verified Purchases" value={s?.verified_count ?? '—'} />
-        <Stat icon={FlaskConical} label="Test Transactions" value={s?.test_orders ?? '—'} />
-        <Stat icon={FlaskConical} label="Test Revenue (excluded)" value={inr(s?.test_revenue)} />
+        {includeTest && <Stat icon={FlaskConical} label="Test Transactions" value={s?.test_orders ?? '—'} />}
+        {includeTest && <Stat icon={FlaskConical} label="Test Revenue (excluded)" value={inr(s?.test_revenue)} />}
       </div>
 
       {(s?.by_provider || []).length > 0 && (
@@ -192,22 +192,24 @@ export default function AdminRevenuePage() {
             className="h-8 w-56 text-xs"
           />
         </div>
-        <div className="flex flex-wrap gap-1.5 border-b border-border/50 px-4 py-2">
-          {FILTERS.map(f => (
-            <Button
-              key={f.key}
-              size="sm"
-              variant={filter === f.key ? 'default' : 'outline'}
-              className="h-7 px-2 text-[11px]"
-              onClick={() => setFilter(f.key)}
-            >
-              {f.label}
-            </Button>
-          ))}
-        </div>
+        {includeTest && (
+          <div className="flex flex-wrap gap-1.5 border-b border-border/50 px-4 py-2">
+            {FILTERS.map(f => (
+              <Button
+                key={f.key}
+                size="sm"
+                variant={filter === f.key ? 'default' : 'outline'}
+                className="h-7 px-2 text-[11px]"
+                onClick={() => setFilter(f.key)}
+              >
+                {f.label}
+              </Button>
+            ))}
+          </div>
+        )}
 
         <Section title="Production purchases" rows={productionRows} loading={loading} empty="No production transactions." />
-        <Section title="Test / sandbox purchases" rows={testRows} loading={loading} empty="No test transactions." muted />
+        {includeTest && <Section title="Test / sandbox purchases" rows={testRows} loading={loading} empty="No test transactions." muted />}
       </Card>
     </div>
   );
