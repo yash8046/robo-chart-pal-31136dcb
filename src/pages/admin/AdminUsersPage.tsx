@@ -192,6 +192,36 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
   const [pendingPlan, setPendingPlan] = useState<{ key: string; label: string } | null>(null);
   const [isTester, setIsTester] = useState<boolean | null>(null);
   const [testerNote, setTesterNote] = useState('');
+  const { isSuperAdmin } = useAdminRole();
+  const [userRoles, setUserRoles] = useState<AppRole[] | null>(null);
+  const [roleBusy, setRoleBusy] = useState<AppRole | null>(null);
+
+  const loadUserRoles = useCallback(async () => {
+    const { data, error } = await (supabase as any).rpc('admin_list_user_roles', { _user_id: user.id });
+    if (error) { setUserRoles([]); return; }
+    const rs: AppRole[] = Array.isArray(data)
+      ? data.map((r: any) => (typeof r === 'string' ? r : r.admin_list_user_roles)).filter(Boolean)
+      : [];
+    setUserRoles(rs);
+  }, [user.id]);
+
+  useEffect(() => { loadUserRoles(); }, [loadUserRoles]);
+
+  const toggleRole = async (role: AppRole, assign: boolean) => {
+    setRoleBusy(role);
+    const { error } = await (supabase as any).rpc(
+      assign ? 'admin_assign_role' : 'admin_revoke_role',
+      { _user_id: user.id, _role: role },
+    );
+    setRoleBusy(null);
+    if (error) {
+      toast({ title: assign ? 'Assign failed' : 'Revoke failed', description: error.message, variant: 'destructive' });
+      return;
+    }
+    toast({ title: assign ? `Role granted: ${role}` : `Role revoked: ${role}` });
+    loadUserRoles();
+    onMutated();
+  };
 
   const loadTester = useCallback(async () => {
     const { data } = await (supabase as any)
