@@ -2342,6 +2342,10 @@ export type Database = {
         Args: { _id: string; _status: string }
         Returns: undefined
       }
+      admin_set_plan: {
+        Args: { _plan: string; _user_id: string }
+        Returns: Json
+      }
       admin_top_credit_users: { Args: { _limit?: number }; Returns: Json }
       admin_unban_user: { Args: { _user_id: string }; Returns: Json }
       admin_update_notification_job: {
