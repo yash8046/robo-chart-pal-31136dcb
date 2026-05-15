@@ -376,7 +376,44 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
             )}>Save credits</Button>
           </Card>
 
-          {/* Ban */}
+          {/* Plan */}
+          <Card className="border-white/5 bg-white/[0.02] p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-semibold"><Crown className="h-4 w-4" /> Subscription Plan</div>
+              <Badge variant="outline" className="capitalize border-white/10 text-[10px]">
+                {detail?.subscription?.plan ?? user.plan ?? '—'}
+              </Badge>
+            </div>
+            <p className="mb-2 text-[11px] text-muted-foreground">
+              Changes plan immediately, resets monthly credits, and starts a new 30-day cycle.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { key: 'starter', label: 'Free', variant: 'outline' as const },
+                { key: 'starter_plus', label: 'Starter (₹99)', variant: 'outline' as const },
+                { key: 'trader', label: 'Trader (₹299)', variant: 'outline' as const },
+                { key: 'pro', label: 'Pro (₹599)', variant: 'default' as const },
+              ].map((p) => {
+                const current = (detail?.subscription?.plan ?? user.plan) === p.key;
+                return (
+                  <Button
+                    key={p.key}
+                    size="sm"
+                    variant={current ? 'secondary' : p.variant}
+                    disabled={busy || current}
+                    onClick={() => {
+                      if (!confirm(`Change plan to ${p.label}? This resets monthly credits.`)) return;
+                      run(`Set plan ${p.label}`, () =>
+                        (supabase as any).rpc('admin_set_plan', { _user_id: user.id, _plan: p.key })
+                      );
+                    }}
+                  >
+                    {current ? `✓ ${p.label}` : p.label}
+                  </Button>
+                );
+              })}
+            </div>
+          </Card>
           <Card className="border-white/5 bg-white/[0.02] p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><Ban className="h-4 w-4" /> Account Status</div>
             {accountStatus.is_banned ? (
