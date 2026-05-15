@@ -174,6 +174,8 @@ function shouldSuppressAds(): boolean {
 }
 
 function canUseAds(): boolean {
+  // Remote kill switch — if admin flips this on, no ads anywhere
+  if (isFeatureEnabled('ads_global_kill', false)) return false;
   return isNative() && isInitialized && isFeatureEnabled('ad_mode', true) && !shouldSuppressAds();
 }
 
