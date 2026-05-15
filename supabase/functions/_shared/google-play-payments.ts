@@ -622,6 +622,67 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
 
   console.log("payment DB insert/update success", { purchaseToken: input.purchaseToken, productId: input.productId, creditsAdded: data?.creditsAdded ?? data?.credits_added, alreadyProcessed: data?.alreadyProcessed ?? data?.duplicate, ms: Date.now() - startedAt });
 
+  // Server-side environment / test classification — never trust the client.
+  // Google Play marks license-tester / sandbox purchases via:
+  //   - subscriptionsv2: presence of `testPurchase` object (or empty {})
+  //   - products v3:    `purchaseType === 0` (TEST), `=== 1` (PROMO)
+  // Anything else is a real production purchase.
+  try {
+    const isTestSub = input.productType === "subs" && verified?.testPurchase !== undefined;
+    const isTestProd = input.productType === "inapp" && Number(verified?.purchaseType) === 0;
+    const isPromo = input.productType === "inapp" && Number(verified?.purchaseType) === 1;
+    const isTest = Boolean(isTestSub || isTestProd);
+    const purchaseType = isTest ? "sandbox" : (isPromo ? "real" : "real");
+    const environment = isTest ? "test" : "production";
+
+    await admin.from("purchases").update({
+      environment,
+      purchase_type: purchaseType,
+      is_test: isTest,
+      verified_server_side: true,
+      platform: "playstore",
+      raw_provider_response: verified ?? null,
+    }).eq("purchase_token", input.purchaseToken);
+
+    await admin.from("google_play_purchases").update({
+      environment,
+      purchase_type: purchaseType,
+      is_test: isTest,
+      verified_server_side: true,
+      raw_provider_response: verified ?? null,
+    }).eq("purchase_token", input.purchaseToken);
+
+    if (input.productType === "subs") {
+      await admin.from("user_subscriptions").update({
+        environment,
+        is_test: isTest,
+        platform: "playstore",
+      }).eq("user_id", input.userId);
+    }
+
+    if (isTest) {
+      console.log("server-side test purchase detected", {
+        purchaseToken: input.purchaseToken,
+        productId: input.productId,
+        userId: input.userId,
+      });
+    }
+  } catch (classifyErr) {
+    console.error("environment_classify_failed", {
+      purchaseToken: input.purchaseToken,
+      error: classifyErr instanceof Error ? classifyErr.message : String(classifyErr),
+    });
+    // Fraud-safe log
+    await admin.from("purchase_fraud_log").insert({
+      user_id: input.userId,
+      purchase_token: input.purchaseToken,
+      product_id: input.productId,
+      reason: "environment_classification_failed",
+      severity: "warn",
+      details: { error: classifyErr instanceof Error ? classifyErr.message : String(classifyErr) },
+    }).then(() => {}, () => {});
+  }
+
   // Append immutable ledger entry. Only fires for fresh, non-duplicate grants.
   // Failures here are logged but never block the payment response — reconciliation
   // will surface any missing entries.
