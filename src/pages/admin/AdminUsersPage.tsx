@@ -494,6 +494,52 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               })}
             </div>
           </Card>
+
+          {/* Roles (super admin only) */}
+          {isSuperAdmin && (
+            <Card className="border-white/5 bg-white/[0.02] p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <div className="flex items-center gap-2 text-sm font-semibold"><ShieldPlus className="h-4 w-4" /> Admin Roles</div>
+                {userRoles && userRoles.length > 0 && (
+                  <Badge variant="outline" className="border-primary/40 text-[10px] uppercase text-primary">{userRoles.length} active</Badge>
+                )}
+              </div>
+              <p className="mb-3 text-[11px] text-muted-foreground">
+                Grant or revoke admin panel roles for this user. Changes are audited.
+              </p>
+              {userRoles === null ? (
+                <div className="grid place-items-center py-3"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
+              ) : (
+                <div className="space-y-1.5">
+                  {ASSIGNABLE_ROLES.map((r) => {
+                    const has = userRoles.includes(r.key);
+                    const isBusy = roleBusy === r.key;
+                    return (
+                      <div key={r.key} className="flex items-center gap-2 rounded-md border border-white/5 bg-white/[0.02] px-2.5 py-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 text-xs font-medium">
+                            {r.label}
+                            {has && <Badge variant="outline" className="h-4 border-emerald-500/30 px-1 text-[9px] uppercase text-emerald-400">Active</Badge>}
+                          </div>
+                          <div className="truncate text-[10px] text-muted-foreground">{r.description}</div>
+                        </div>
+                        {has ? (
+                          <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" disabled={isBusy} onClick={() => toggleRole(r.key, false)}>
+                            {isBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <><XIcon className="h-3 w-3" /> Revoke</>}
+                          </Button>
+                        ) : (
+                          <Button size="sm" className="h-7 px-2 text-[11px]" disabled={isBusy} onClick={() => toggleRole(r.key, true)}>
+                            {isBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Assign'}
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Card>
+          )}
+
           <Card className="border-white/5 bg-white/[0.02] p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><Ban className="h-4 w-4" /> Account Status</div>
             {accountStatus.is_banned ? (
