@@ -181,6 +181,39 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
   const [sendingNotif, setSendingNotif] = useState(false);
   const [accountStatus, setAccountStatus] = useState({ is_banned: user.is_banned, ban_reason: user.ban_reason });
   const [pendingPlan, setPendingPlan] = useState<{ key: string; label: string } | null>(null);
+  const [isTester, setIsTester] = useState<boolean | null>(null);
+  const [testerNote, setTesterNote] = useState('');
+
+  const loadTester = useCallback(async () => {
+    const { data } = await (supabase as any)
+      .from('purchase_testers')
+      .select('user_id, note')
+      .eq('user_id', user.id)
+      .maybeSingle();
+    setIsTester(!!data);
+    setTesterNote(data?.note ?? '');
+  }, [user.id]);
+
+  useEffect(() => { loadTester(); }, [loadTester]);
+
+  const toggleTester = async (next: boolean) => {
+    setBusy(true);
+    const { error } = await (supabase as any).rpc('admin_set_tester', {
+      _user_id: user.id, _is_tester: next, _note: next ? (testerNote.trim() || null) : null,
+    });
+    setBusy(false);
+    if (error) {
+      toast({ title: next ? 'Mark tester failed' : 'Unmark tester failed', description: error.message, variant: 'destructive' });
+      return;
+    }
+    setIsTester(next);
+    toast({
+      title: next ? 'Marked as tester' : 'Unmarked as tester',
+      description: next ? 'Past purchases reclassified as test/sandbox.' : 'Future purchases will count as real.',
+    });
+    onMutated();
+  };
+
 
   const sendNotification = async () => {
     const title = notif.title.trim();
