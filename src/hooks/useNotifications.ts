@@ -123,6 +123,14 @@ export function useNotifications() {
             .slice(0, 50);
         })
       )
+      .on('postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
+        (payload) => setPersonalItems((prev) => prev.map(n => n.id === (payload.new as any).id ? { ...n, ...(payload.new as NotificationRow) } : n))
+      )
+      .on('postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
+        (payload) => setPersonalItems((prev) => prev.filter(n => n.id !== (payload.old as any).id))
+      )
       .subscribe();
 
     // Realtime for broadcast notifications (all inserts, no user filter)
@@ -159,29 +167,49 @@ export function useNotifications() {
   const unread = items.filter((n) => !n.read).length;
 
   const markRead = useCallback(async (id: string) => {
+    if (!user) return;
     // Check if it's a broadcast
     const item = items.find(n => n.id === id);
     if (item?._broadcast) {
       setBroadcastReadIds(prev => new Set([...prev, id]));
       setBroadcastItems(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
-      if (user) {
-        await supabase.from('broadcast_notification_reads').upsert(
-          { broadcast_id: id, user_id: user.id },
-          { onConflict: 'broadcast_id,user_id' }
-        );
+      const { error } = await supabase.from('broadcast_notification_reads').upsert(
+        { broadcast_id: id, user_id: user.id },
+        { onConflict: 'broadcast_id,user_id' }
+      );
+      if (error) {
+        console.error('[notifications] markRead broadcast failed:', error);
+        await fetchAll();
       }
     } else {
       setPersonalItems(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
-      await supabase.from('notifications').update({ read: true }).eq('id', id);
+      const { data, error } = await supabase
+        .from('notifications')
+        .update({ read: true })
+        .eq('id', id)
+        .eq('user_id', user.id)
+        .select('id');
+      if (error || !data || data.length === 0) {
+        console.error('[notifications] markRead failed (no rows updated):', error);
+        await fetchAll();
+      }
     }
-  }, [items, user]);
+  }, [items, user, fetchAll]);
 
   const markAllRead = useCallback(async () => {
     if (!user) return;
 
-    // Mark all personal as read
+    // Mark all personal as read (optimistic)
     setPersonalItems(prev => prev.map(n => ({ ...n, read: true })));
-    await supabase.from('notifications').update({ read: true }).eq('user_id', user.id).eq('read', false);
+    const { error: pErr } = await supabase
+      .from('notifications')
+      .update({ read: true })
+      .eq('user_id', user.id)
+      .eq('read', false)
+      .select('id');
+    if (pErr) {
+      console.error('[notifications] markAllRead personal failed:', pErr);
+    }
 
     // Mark all unread broadcasts as read
     const unreadBroadcasts = broadcastItems.filter(n => !n.read);
@@ -191,13 +219,17 @@ export function useNotifications() {
       setBroadcastItems(prev => prev.map(n => ({ ...n, read: true })));
       const rows = unreadBroadcasts.map(n => ({ broadcast_id: n.id, user_id: user.id }));
       for (let i = 0; i < rows.length; i += 500) {
-        await supabase.from('broadcast_notification_reads').upsert(
+        const { error } = await supabase.from('broadcast_notification_reads').upsert(
           rows.slice(i, i + 500),
           { onConflict: 'broadcast_id,user_id' }
         );
+        if (error) console.error('[notifications] markAllRead broadcast failed:', error);
       }
     }
-  }, [user, broadcastItems, broadcastReadIds]);
+
+    // Re-sync from server to confirm persistence
+    await fetchAll();
+  }, [user, broadcastItems, broadcastReadIds, fetchAll]);
 
   const remove = useCallback(async (id: string) => {
     const item = items.find(n => n.id === id);
