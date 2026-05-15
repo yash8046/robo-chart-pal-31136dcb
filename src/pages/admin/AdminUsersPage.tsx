@@ -9,10 +9,19 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Textarea } from '@/components/ui/textarea';
 import {
   Search, Loader2, ChevronLeft, ChevronRight, Ban, RotateCcw, CreditCard,
-  ShieldOff, ShieldCheck, AlertTriangle, Trophy, Flame, Award, Sparkles, TrendingUp, Bell, Send, Crown, FlaskConical,
+  ShieldOff, ShieldCheck, AlertTriangle, Trophy, Flame, Award, Sparkles, TrendingUp, Bell, Send, Crown, FlaskConical, ShieldPlus, X as XIcon,
 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { useAdminRole, type AppRole } from '@/hooks/useAdminRole';
+
+const ASSIGNABLE_ROLES: { key: AppRole; label: string; description: string }[] = [
+  { key: 'super_admin', label: 'Super Admin', description: 'Full access incl. role management' },
+  { key: 'admin', label: 'Admin', description: 'General admin panel access' },
+  { key: 'moderator', label: 'Moderator', description: 'Moderation actions' },
+  { key: 'support', label: 'Support', description: 'Read-only support tooling' },
+  { key: 'analyst', label: 'Analyst', description: 'Analytics & dashboards' },
+];
 
 interface UserRow {
   id: string;
