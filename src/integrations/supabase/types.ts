@@ -1535,6 +1535,27 @@ export type Database = {
         }
         Relationships: []
       }
+      purchase_testers: {
+        Row: {
+          added_by: string | null
+          created_at: string
+          note: string | null
+          user_id: string
+        }
+        Insert: {
+          added_by?: string | null
+          created_at?: string
+          note?: string | null
+          user_id: string
+        }
+        Update: {
+          added_by?: string | null
+          created_at?: string
+          note?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       purchases: {
         Row: {
           amount: number | null
