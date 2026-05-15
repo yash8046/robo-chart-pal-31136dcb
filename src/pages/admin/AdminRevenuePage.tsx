@@ -103,7 +103,7 @@ export default function AdminRevenuePage() {
           <div className="flex items-center gap-2 rounded-md border border-border/50 bg-card/40 px-3 py-1.5 text-xs">
             <FlaskConical className="h-3.5 w-3.5 text-amber-400" />
             <span className="text-muted-foreground">Show test</span>
-            <Switch checked={includeTest} onCheckedChange={setIncludeTest} />
+            <Switch checked={includeTest} onCheckedChange={(v) => { setIncludeTest(v); if (!v) setFilter('all'); }} />
           </div>
           <Button size="sm" variant="outline" onClick={load} disabled={loading}>Refresh</Button>
         </div>
