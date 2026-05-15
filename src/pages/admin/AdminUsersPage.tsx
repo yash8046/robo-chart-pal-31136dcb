@@ -396,7 +396,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                 { key: 'starter', label: 'Free', variant: 'outline' as const },
                 { key: 'starter_plus', label: 'Starter (₹99)', variant: 'outline' as const },
                 { key: 'trader', label: 'Trader (₹299)', variant: 'outline' as const },
-                { key: 'pro', label: 'Pro (₹599)', variant: 'default' as const },
+                { key: 'pro', label: 'Pro (₹499)', variant: 'default' as const },
               ].map((p) => {
                 const current = (detail?.subscription?.plan ?? user.plan) === p.key;
                 return (
