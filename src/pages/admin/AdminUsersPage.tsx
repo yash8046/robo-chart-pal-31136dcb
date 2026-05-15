@@ -180,6 +180,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
   const [notif, setNotif] = useState({ title: '', body: '', deepLink: '' });
   const [sendingNotif, setSendingNotif] = useState(false);
   const [accountStatus, setAccountStatus] = useState({ is_banned: user.is_banned, ban_reason: user.ban_reason });
+  const [pendingPlan, setPendingPlan] = useState<{ key: string; label: string } | null>(null);
 
   const sendNotification = async () => {
     const title = notif.title.trim();
