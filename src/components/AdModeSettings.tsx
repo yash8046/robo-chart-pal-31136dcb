@@ -46,6 +46,18 @@ const FLAG_LABELS: Record<keyof FeatureFlags, string> = {
   aiFeatureRewardAdsEnabled: 'AI Reward Ads',
 };
 
+const FLAG_KILL_MAP: Record<keyof FeatureFlags, string> = {
+  adsEnabled: 'ads_global_kill',
+  interstitialsEnabled: 'ads_interstitials_kill',
+  rewardedAdsEnabled: 'ads_rewarded_kill',
+  startupAdsEnabled: 'ads_startup_kill',
+  resumeAdsEnabled: 'ads_resume_kill',
+  navigationAdsEnabled: 'ads_navigation_kill',
+  tradeAdsEnabled: 'ads_trade_kill',
+  preActionAdsEnabled: 'ads_pre_action_kill',
+  aiFeatureRewardAdsEnabled: 'ads_ai_reward_kill',
+};
+
 function Card({ children, title, icon }: { children: React.ReactNode; title: string; icon?: React.ReactNode }) {
   return (
     <div className="rounded-2xl p-3.5" style={{
