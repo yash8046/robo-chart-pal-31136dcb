@@ -12,7 +12,7 @@ type Summary = {
   total_orders: number; paying_users: number;
   by_product: { product_id: string; type: string; orders: number; revenue: number }[];
   by_provider?: { provider: string; orders: number; revenue: number }[];
-  plans: { plan: string; users: number }[];
+  plans: { plan: string; users: number; monthly_revenue?: number }[];
 };
 
 const PROVIDER_LABEL: Record<string, string> = {
@@ -109,7 +109,10 @@ export default function AdminRevenuePage() {
             ) : s!.plans.map((p) => (
               <div key={p.plan} className="flex items-center justify-between rounded-md border border-border/50 bg-muted/20 px-3 py-2 text-xs">
                 <span className="font-medium capitalize">{p.plan}</span>
-                <span className="text-muted-foreground">{p.users} users</span>
+                <div className="text-right">
+                  <div className="font-semibold">{inr(p.monthly_revenue)}</div>
+                  <div className="text-muted-foreground">{p.users} users</div>
+                </div>
               </div>
             ))}
           </div>
