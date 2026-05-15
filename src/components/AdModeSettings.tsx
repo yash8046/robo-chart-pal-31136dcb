@@ -99,7 +99,12 @@ export default function AdModeSettings() {
 
   const [expanded, setExpanded] = useState<AdPlacement | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const remoteAdsKilled = useFeatureEnabled('ads_global_kill', false);
+  const allFlags = useAllFlags();
+  const remoteKills = useMemo(() => {
+    const out: Record<string, boolean> = {};
+    Object.values(FLAG_KILL_MAP).forEach((k) => { out[k] = allFlags[k]?.enabled === true; });
+    return out;
+  }, [allFlags]);
 
   const intensity = useMemo(
     () => estimateMonetizationIntensity({ preset, global, flags, placements }),
