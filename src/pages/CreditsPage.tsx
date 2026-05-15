@@ -273,14 +273,18 @@ export default function CreditsPage() {
         await fetchCredits();
         await refetch();
         const creditedAmount = Number(verified.creditsAdded ?? verified.credits_added ?? 0);
-        if (creditedAmount > 0 && verified.pendingVerification) {
-          toast.success('Payment received. Credits added. Verification in progress.');
-          setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Credits added while verification continues.', creditsAdded: creditedAmount });
+        if (creditedAmount > 0) {
+          // Credits + plan activated. Server-side verification continues silently in background.
+          toast.success('Plan activated! Credits added.');
+          setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Your subscription is ready.', creditsAdded: creditedAmount });
+        } else if (verified.duplicate) {
+          toast.success('Plan already verified.');
+          setPurchaseCelebration({ title: 'Plan Already Active', subtitle: 'Your subscription is ready.' });
         } else if (verified.pending || verified.pendingVerification) {
-          toast.info('Payment received. Credits added. Verification in progress.');
+          toast.info('Payment received. Credits will appear shortly.');
         } else {
-          toast.success(verified.duplicate ? 'Plan already verified.' : 'Plan verified and credits added.');
-          setPurchaseCelebration({ title: verified.duplicate ? 'Plan Already Active' : 'Plan Activated', subtitle: 'Your subscription is ready.', creditsAdded: creditedAmount > 0 ? creditedAmount : undefined });
+          toast.success('Plan verified and credits added.');
+          setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Your subscription is ready.' });
         }
       }
     } catch (error) {
