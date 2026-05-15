@@ -407,12 +407,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                     size="sm"
                     variant={current ? 'secondary' : p.variant}
                     disabled={busy || current}
-                    onClick={() => {
-                      if (!confirm(`Change plan to ${p.label}? This resets monthly credits.`)) return;
-                      run(`Set plan ${p.label}`, () =>
-                        (supabase as any).rpc('admin_set_plan', { _user_id: user.id, _plan: p.key })
-                      );
-                    }}
+                    onClick={() => setPendingPlan({ key: p.key, label: p.label })}
                   >
                     {current ? `✓ ${p.label}` : p.label}
                   </Button>
