@@ -185,25 +185,33 @@ export function DailyRewardPopup() {
   const handleClaim = useCallback(async () => {
     if (claiming || !canClaimDaily) return;
     setClaiming(true);
+
+    // Optimistic UI: show celebration immediately so the modal feels instant.
+    setSpark(true);
+    setClaimedDay(currentDayIndex);
+
     try {
       const { data, error } = await supabase.functions.invoke('claim-daily-credits');
       if (data?.claimed || error?.context?.status === 429) {
         toast.info('Already claimed today. Come back tomorrow.');
-        setClaimedDay(currentDayIndex);
         close();
       } else if (error || data?.error) {
+        // Roll back optimistic state on real failure
+        setClaimedDay(null);
+        setSpark(false);
         toast.error(data?.error || 'Could not claim credits. Try again later.');
         return;
       } else {
-        setSpark(true);
-        setClaimedDay(currentDayIndex);
         toast.success(`Claimed ${data.added ?? DAILY_REWARD_AMOUNTS[currentDayIndex]} credits!`);
-        await fetchCredits();
-        window.setTimeout(close, 900);
+        // Close immediately — refetches run in the background
+        window.setTimeout(close, 600);
       }
-      await refetch();
       if (seenKey) localStorage.setItem(seenKey, '1');
+      // Background refresh — don't block the UI
+      Promise.all([fetchCredits(), refetch()]).catch(() => {});
     } catch {
+      setClaimedDay(null);
+      setSpark(false);
       toast.error('Something went wrong.');
     } finally {
       setClaiming(false);

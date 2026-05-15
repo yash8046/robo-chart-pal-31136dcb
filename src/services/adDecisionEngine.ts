@@ -63,27 +63,44 @@ function routeMatches(patterns?: string[]): boolean {
 }
 
 // ─── Feature flag mapping ─────────────────────────────────────────────────
+// Remote kill-switch keys for each global flag (admin-controlled, real-time).
+// If the kill flag is enabled in feature_flags, it OVERRIDES the local flag.
+const FLAG_KILL_MAP: Record<keyof FeatureFlags, string> = {
+  adsEnabled: 'ads_global_kill',
+  interstitialsEnabled: 'ads_interstitials_kill',
+  rewardedAdsEnabled: 'ads_rewarded_kill',
+  startupAdsEnabled: 'ads_startup_kill',
+  resumeAdsEnabled: 'ads_resume_kill',
+  navigationAdsEnabled: 'ads_navigation_kill',
+  tradeAdsEnabled: 'ads_trade_kill',
+  preActionAdsEnabled: 'ads_pre_action_kill',
+  aiFeatureRewardAdsEnabled: 'ads_ai_reward_kill',
+};
+
+function effectiveFlag(key: keyof FeatureFlags, local: boolean): boolean {
+  if (isFeatureEnabled(FLAG_KILL_MAP[key], false)) return false;
+  return local;
+}
+
 function flagForPlacement(placement: AdPlacement, flags: FeatureFlags, cfg: PlacementConfig): boolean {
-  // Remote kill switch (admin) — overrides everything
-  if (isFeatureEnabled('ads_global_kill', false)) return false;
-  if (!flags.adsEnabled) return false;
+  if (!effectiveFlag('adsEnabled', flags.adsEnabled)) return false;
 
   // Master type flags
-  if (cfg.adType === 'interstitial' && !flags.interstitialsEnabled) return false;
-  if (cfg.adType === 'rewarded' && !flags.rewardedAdsEnabled) return false;
-  if (cfg.adType === 'rewarded_interstitial' && !flags.interstitialsEnabled) return false;
+  if (cfg.adType === 'interstitial' && !effectiveFlag('interstitialsEnabled', flags.interstitialsEnabled)) return false;
+  if (cfg.adType === 'rewarded' && !effectiveFlag('rewardedAdsEnabled', flags.rewardedAdsEnabled)) return false;
+  if (cfg.adType === 'rewarded_interstitial' && !effectiveFlag('interstitialsEnabled', flags.interstitialsEnabled)) return false;
 
   switch (placement) {
-    case 'startup': return flags.startupAdsEnabled;
-    case 'resume': return flags.resumeAdsEnabled;
-    case 'navigation': return flags.navigationAdsEnabled;
-    case 'post_trade': return flags.tradeAdsEnabled;
-    case 'pre_action': return flags.preActionAdsEnabled;
+    case 'startup': return effectiveFlag('startupAdsEnabled', flags.startupAdsEnabled);
+    case 'resume': return effectiveFlag('resumeAdsEnabled', flags.resumeAdsEnabled);
+    case 'navigation': return effectiveFlag('navigationAdsEnabled', flags.navigationAdsEnabled);
+    case 'post_trade': return effectiveFlag('tradeAdsEnabled', flags.tradeAdsEnabled);
+    case 'pre_action': return effectiveFlag('preActionAdsEnabled', flags.preActionAdsEnabled);
     case 'reward_ai_signal':
     case 'reward_chart_explain':
     case 'reward_strategy':
     case 'reward_credits':
-      return flags.aiFeatureRewardAdsEnabled;
+      return effectiveFlag('aiFeatureRewardAdsEnabled', flags.aiFeatureRewardAdsEnabled);
   }
 }
 
