@@ -872,55 +872,73 @@ export type Database = {
           acknowledged: boolean
           consumed: boolean
           created_at: string
+          environment: string
           expires_at: string | null
           id: string
+          is_test: boolean
           order_id: string | null
           paid_amount: number | null
+          platform: string
           product_id: string
           product_type: string
           purchase_state: string
           purchase_token: string
+          purchase_type: string
           quantity: number
+          raw_provider_response: Json | null
           raw_response: Json
           updated_at: string
           user_id: string
           verified_at: string | null
+          verified_server_side: boolean
         }
         Insert: {
           acknowledged?: boolean
           consumed?: boolean
           created_at?: string
+          environment?: string
           expires_at?: string | null
           id?: string
+          is_test?: boolean
           order_id?: string | null
           paid_amount?: number | null
+          platform?: string
           product_id: string
           product_type: string
           purchase_state?: string
           purchase_token: string
+          purchase_type?: string
           quantity?: number
+          raw_provider_response?: Json | null
           raw_response?: Json
           updated_at?: string
           user_id: string
           verified_at?: string | null
+          verified_server_side?: boolean
         }
         Update: {
           acknowledged?: boolean
           consumed?: boolean
           created_at?: string
+          environment?: string
           expires_at?: string | null
           id?: string
+          is_test?: boolean
           order_id?: string | null
           paid_amount?: number | null
+          platform?: string
           product_id?: string
           product_type?: string
           purchase_state?: string
           purchase_token?: string
+          purchase_type?: string
           quantity?: number
+          raw_provider_response?: Json | null
           raw_response?: Json
           updated_at?: string
           user_id?: string
           verified_at?: string | null
+          verified_server_side?: boolean
         }
         Relationships: []
       }
@@ -1484,57 +1502,108 @@ export type Database = {
         }
         Relationships: []
       }
+      purchase_fraud_log: {
+        Row: {
+          created_at: string
+          details: Json
+          id: string
+          product_id: string | null
+          purchase_token: string | null
+          reason: string
+          severity: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          details?: Json
+          id?: string
+          product_id?: string | null
+          purchase_token?: string | null
+          reason: string
+          severity?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          details?: Json
+          id?: string
+          product_id?: string | null
+          purchase_token?: string | null
+          reason?: string
+          severity?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       purchases: {
         Row: {
           amount: number | null
           created_at: string
+          environment: string
           expiry_time: string | null
           id: string
+          is_test: boolean
           order_id: string | null
           paid_amount: number | null
+          platform: string | null
           product_id: string
           purchase_time: string
           purchase_token: string
+          purchase_type: string
           quantity: number
+          raw_provider_response: Json | null
           raw_response: Json
           status: string
           type: string
           updated_at: string
           user_id: string
+          verified_server_side: boolean
         }
         Insert: {
           amount?: number | null
           created_at?: string
+          environment?: string
           expiry_time?: string | null
           id?: string
+          is_test?: boolean
           order_id?: string | null
           paid_amount?: number | null
+          platform?: string | null
           product_id: string
           purchase_time: string
           purchase_token: string
+          purchase_type?: string
           quantity?: number
+          raw_provider_response?: Json | null
           raw_response?: Json
           status?: string
           type: string
           updated_at?: string
           user_id: string
+          verified_server_side?: boolean
         }
         Update: {
           amount?: number | null
           created_at?: string
+          environment?: string
           expiry_time?: string | null
           id?: string
+          is_test?: boolean
           order_id?: string | null
           paid_amount?: number | null
+          platform?: string | null
           product_id?: string
           purchase_time?: string
           purchase_token?: string
+          purchase_type?: string
           quantity?: number
+          raw_provider_response?: Json | null
           raw_response?: Json
           status?: string
           type?: string
           updated_at?: string
           user_id?: string
+          verified_server_side?: boolean
         }
         Relationships: []
       }
@@ -2040,11 +2109,14 @@ export type Database = {
           daily_insight_count: number
           daily_reward_streak: number
           daily_us_insight_count: number
+          environment: string
           id: string
+          is_test: boolean
           last_daily_claim: string | null
           monthly_credits: number
           monthly_credits_used: number
           plan: string
+          platform: string | null
           purchased_credits: number
           razorpay_customer_id: string | null
           razorpay_subscription_id: string | null
@@ -2066,11 +2138,14 @@ export type Database = {
           daily_insight_count?: number
           daily_reward_streak?: number
           daily_us_insight_count?: number
+          environment?: string
           id?: string
+          is_test?: boolean
           last_daily_claim?: string | null
           monthly_credits?: number
           monthly_credits_used?: number
           plan?: string
+          platform?: string | null
           purchased_credits?: number
           razorpay_customer_id?: string | null
           razorpay_subscription_id?: string | null
@@ -2092,11 +2167,14 @@ export type Database = {
           daily_insight_count?: number
           daily_reward_streak?: number
           daily_us_insight_count?: number
+          environment?: string
           id?: string
+          is_test?: boolean
           last_daily_claim?: string | null
           monthly_credits?: number
           monthly_credits_used?: number
           plan?: string
+          platform?: string | null
           purchased_credits?: number
           razorpay_customer_id?: string | null
           razorpay_subscription_id?: string | null
@@ -2208,7 +2286,150 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      production_purchases: {
+        Row: {
+          amount: number | null
+          created_at: string | null
+          environment: string | null
+          expiry_time: string | null
+          id: string | null
+          is_test: boolean | null
+          order_id: string | null
+          paid_amount: number | null
+          platform: string | null
+          product_id: string | null
+          purchase_time: string | null
+          purchase_token: string | null
+          purchase_type: string | null
+          quantity: number | null
+          raw_provider_response: Json | null
+          raw_response: Json | null
+          status: string | null
+          type: string | null
+          updated_at: string | null
+          user_id: string | null
+          verified_server_side: boolean | null
+        }
+        Insert: {
+          amount?: number | null
+          created_at?: string | null
+          environment?: string | null
+          expiry_time?: string | null
+          id?: string | null
+          is_test?: boolean | null
+          order_id?: string | null
+          paid_amount?: number | null
+          platform?: string | null
+          product_id?: string | null
+          purchase_time?: string | null
+          purchase_token?: string | null
+          purchase_type?: string | null
+          quantity?: number | null
+          raw_provider_response?: Json | null
+          raw_response?: Json | null
+          status?: string | null
+          type?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+          verified_server_side?: boolean | null
+        }
+        Update: {
+          amount?: number | null
+          created_at?: string | null
+          environment?: string | null
+          expiry_time?: string | null
+          id?: string | null
+          is_test?: boolean | null
+          order_id?: string | null
+          paid_amount?: number | null
+          platform?: string | null
+          product_id?: string | null
+          purchase_time?: string | null
+          purchase_token?: string | null
+          purchase_type?: string | null
+          quantity?: number | null
+          raw_provider_response?: Json | null
+          raw_response?: Json | null
+          status?: string | null
+          type?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+          verified_server_side?: boolean | null
+        }
+        Relationships: []
+      }
+      sandbox_purchases: {
+        Row: {
+          amount: number | null
+          created_at: string | null
+          environment: string | null
+          expiry_time: string | null
+          id: string | null
+          is_test: boolean | null
+          order_id: string | null
+          paid_amount: number | null
+          platform: string | null
+          product_id: string | null
+          purchase_time: string | null
+          purchase_token: string | null
+          purchase_type: string | null
+          quantity: number | null
+          raw_provider_response: Json | null
+          raw_response: Json | null
+          status: string | null
+          type: string | null
+          updated_at: string | null
+          user_id: string | null
+          verified_server_side: boolean | null
+        }
+        Insert: {
+          amount?: number | null
+          created_at?: string | null
+          environment?: string | null
+          expiry_time?: string | null
+          id?: string | null
+          is_test?: boolean | null
+          order_id?: string | null
+          paid_amount?: number | null
+          platform?: string | null
+          product_id?: string | null
+          purchase_time?: string | null
+          purchase_token?: string | null
+          purchase_type?: string | null
+          quantity?: number | null
+          raw_provider_response?: Json | null
+          raw_response?: Json | null
+          status?: string | null
+          type?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+          verified_server_side?: boolean | null
+        }
+        Update: {
+          amount?: number | null
+          created_at?: string | null
+          environment?: string | null
+          expiry_time?: string | null
+          id?: string | null
+          is_test?: boolean | null
+          order_id?: string | null
+          paid_amount?: number | null
+          platform?: string | null
+          product_id?: string | null
+          purchase_time?: string | null
+          purchase_token?: string | null
+          purchase_type?: string | null
+          quantity?: number | null
+          raw_provider_response?: Json | null
+          raw_response?: Json | null
+          status?: string | null
+          type?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+          verified_server_side?: boolean | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       _uuid_advisory_key: { Args: { _id: string }; Returns: number }
@@ -2310,7 +2531,12 @@ export type Database = {
           user_id: string
         }[]
       }
-      admin_recent_purchases: { Args: { _limit?: number }; Returns: Json }
+      admin_recent_purchases:
+        | { Args: { _limit?: number }; Returns: Json }
+        | {
+            Args: { _filter?: string; _include_test?: boolean; _limit?: number }
+            Returns: Json
+          }
       admin_reset_portfolio: { Args: { _user_id: string }; Returns: Json }
       admin_resolve_abuse_report:
         | { Args: { _id: string; _notes?: string }; Returns: Json }
@@ -2318,7 +2544,9 @@ export type Database = {
             Args: { _id: string; _notes?: string; _status: string }
             Returns: undefined
           }
-      admin_revenue_summary: { Args: never; Returns: Json }
+      admin_revenue_summary:
+        | { Args: never; Returns: Json }
+        | { Args: { _include_test?: boolean }; Returns: Json }
       admin_send_broadcast: {
         Args: {
           _body: string
