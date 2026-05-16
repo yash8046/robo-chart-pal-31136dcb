@@ -88,7 +88,9 @@ export default function SplashOverlay() {
     if (!isNative) return false;
     return !sessionStorage.getItem(SESSION_KEY);
   });
-  const [progress, setProgress] = useState(8);
+  // Start where the inline boot-splash progress bar left off (~62%) so the
+  // loading bar feels already-in-motion — no reset when React takes over.
+  const [progress, setProgress] = useState(62);
   const [mountedAt] = useState(() => Date.now());
   const [mode] = useState<Mode>(() => readThemeMode());
   const C = PALETTES[mode];
@@ -194,14 +196,23 @@ export default function SplashOverlay() {
     });
   }, []);
 
-  // Always tear down the inline #boot-splash once React has mounted, even when
-  // we skip the animated overlay (e.g. returning from a session-cached splash).
+  // Tear down the inline #boot-splash AFTER React has painted its first frame
+  // of the animated overlay. Double-rAF guarantees the overlay is on screen
+  // before we fade the boot layer — no flash of native dark frame between them.
   useEffect(() => {
     const boot = document.getElementById('boot-splash');
     if (!boot) return;
-    boot.classList.add('hide');
-    const t = setTimeout(() => boot.remove(), 360);
-    return () => clearTimeout(t);
+    const r1 = requestAnimationFrame(() => {
+      const r2 = requestAnimationFrame(() => {
+        boot.classList.add('hide');
+        window.setTimeout(() => boot.remove(), 420);
+      });
+      (window as any).__bs_r2 = r2;
+    });
+    return () => {
+      cancelAnimationFrame(r1);
+      cancelAnimationFrame((window as any).__bs_r2 || 0);
+    };
   }, []);
 
   // Smooth eased fake-progress — creeps to 90% while we preload, then jumps to
@@ -347,11 +358,12 @@ export default function SplashOverlay() {
             }}
           />
 
-          {/* Logo */}
+          {/* Logo — enters at the *exact* resting state of the inline
+              boot-splash logo so the handoff is invisible. No fade-in. */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.78, y: 6 }}
+            initial={{ opacity: 1, scale: 1, y: 0 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0 }}
             className="relative flex flex-col items-center gap-4"
           >
             <motion.div
@@ -373,9 +385,9 @@ export default function SplashOverlay() {
               <Zap className="w-14 h-14" strokeWidth={2.2} style={{ color: C.teal, filter: `drop-shadow(0 0 10px ${C.teal})` }} />
             </motion.div>
             <motion.div
-              initial={{ opacity: 0, y: 6 }}
+              initial={{ opacity: 1, y: 0 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3, duration: 0.5 }}
+              transition={{ duration: 0 }}
               className="flex flex-col items-center gap-1.5"
             >
               <span
