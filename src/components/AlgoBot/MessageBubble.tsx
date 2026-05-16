@@ -23,7 +23,7 @@ function MessageBubbleImpl({ msg }: { msg: BotMessage }) {
 
   return (
     <div
-      className={`flex gap-2 algo-msg-enter ${isUser ? 'justify-end' : 'justify-start'}`}
+      className={`flex gap-2 anim-rise-in ${isUser ? 'justify-end' : 'justify-start'}`}
       style={{ contain: 'content' }}
     >
       {!isUser && (
