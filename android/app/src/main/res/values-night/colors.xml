@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Force LIGHT splash even in system DARK mode — product decision:
-         the cold-start + splash must always be the cream surface. -->
-    <color name="splash_background">#F4F7FB</color>
-    <color name="splash_background_dark">#F4F7FB</color>
+    <!-- DARK splash surface. Auto-selected when device is in DARK system mode. -->
+    <color name="splash_background">#111827</color>
 </resources>

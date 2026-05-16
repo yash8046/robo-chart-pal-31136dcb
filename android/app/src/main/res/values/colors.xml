@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Splash is ALWAYS the light cream surface, regardless of system theme. -->
+    <!-- LIGHT (default) splash surface. Used when device is in LIGHT system mode. -->
     <color name="splash_background">#F4F7FB</color>
-    <color name="splash_background_dark">#F4F7FB</color>
 </resources>
