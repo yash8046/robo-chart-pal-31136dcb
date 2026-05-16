@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Brand neutral fintech surface. Applied at EVERY layer so the cold-start
-         can never reveal a black frame:
+    <!-- Native splash frame background. Applied at every layer behind the
+         full-screen splash image so Android never reveals a black/navy frame:
          - Android 12+ windowSplashScreenBackground (values-v31/styles.xml)
          - launch_background.xml (pre-Android 12 launch theme)
          - AppTheme + AppTheme.NoActionBar android:windowBackground
          - WebView background (Capacitor config backgroundColor)
          - <html>/<body> + #boot-splash + SplashOverlay dark variant -->
-    <color name="splash_background">#111827</color>
+    <color name="splash_background">#EAF6F8</color>
 </resources>
