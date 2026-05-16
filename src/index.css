@@ -566,3 +566,50 @@ html.is-native [contenteditable="true"] {
 }
 
 
+
+/* ============================================================================
+   Premium motion primitives — GPU-only (transform + opacity), <180ms.
+   Safe for Android WebView: no blur, no shadow, no width/height, no layout.
+   Easing token: var(--ease-out-soft) = a calm spring-out curve used app-wide.
+   ============================================================================ */
+:root {
+  --ease-out-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-out-snap: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Page-level enter used by PageTransition on native. 160ms, single frame budget. */
+@keyframes native-page-enter-kf {
+  from { opacity: 0; transform: translate3d(0, 4px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.native-page-enter {
+  animation: native-page-enter-kf 160ms var(--ease-out-soft) both;
+  /* will-change is auto-removed when animation ends (per spec) */
+  will-change: opacity, transform;
+}
+
+/* Reusable opt-in utilities for cards, lists, modals, tab content, etc. */
+@keyframes anim-fade-in-kf { from { opacity: 0 } to { opacity: 1 } }
+@keyframes anim-rise-in-kf {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.anim-fade-in { animation: anim-fade-in-kf 140ms var(--ease-out-soft) both; }
+.anim-rise-in { animation: anim-rise-in-kf 180ms var(--ease-out-soft) both; }
+
+/* Tap feedback: subtle press-down. Pair with `active:` Tailwind variants:
+   <button class="anim-press"> → scales to 0.97 on touch, springs back.
+   Uses transform only → composited, never triggers layout. */
+.anim-press {
+  transition: transform 120ms var(--ease-out-snap);
+  transform: translateZ(0);
+}
+.anim-press:active { transform: scale(0.97) translateZ(0); }
+
+/* Respect users who request reduced motion (Android accessibility) */
+@media (prefers-reduced-motion: reduce) {
+  .native-page-enter,
+  .anim-fade-in,
+  .anim-rise-in { animation: none !important; }
+  .anim-press { transition: none !important; }
+}
