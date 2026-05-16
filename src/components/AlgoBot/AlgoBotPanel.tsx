@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { X, Send, StopCircle, Sparkles, Trash2, Coins } from 'lucide-react';
 import AlgoBotFace from './AlgoBotFace';
 import { useAlgoBot, COST_BY_MODE, type BotMode, type BotCard } from '@/hooks/useAlgoBot';
