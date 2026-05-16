@@ -42,18 +42,48 @@ export default function AdminLayout() {
   // Close drawer on route change (mobile UX)
   useEffect(() => { setOpen(false); }, [location.pathname]);
 
-  // Lock body scroll + handle Escape while drawer is open on mobile
+  // Lock body scroll + handle Escape while drawer is open on mobile.
+  // On Android Capacitor WebView, `overflow:hidden` on body alone does NOT
+  // prevent touch scrolling — we must pin the body via position:fixed and
+  // restore the scroll position when closing.
   useEffect(() => {
     if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    const prevOverscroll = document.body.style.overscrollBehavior;
-    document.body.style.overflow = 'hidden';
-    document.body.style.overscrollBehavior = 'contain';
+    const scrollY = window.scrollY;
+    const body = document.body;
+    const html = document.documentElement;
+    const prev = {
+      bodyPosition: body.style.position,
+      bodyTop: body.style.top,
+      bodyLeft: body.style.left,
+      bodyRight: body.style.right,
+      bodyWidth: body.style.width,
+      bodyOverflow: body.style.overflow,
+      bodyOverscroll: body.style.overscrollBehavior,
+      htmlOverflow: html.style.overflow,
+      htmlOverscroll: html.style.overscrollBehavior,
+    };
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.left = '0';
+    body.style.right = '0';
+    body.style.width = '100%';
+    body.style.overflow = 'hidden';
+    body.style.overscrollBehavior = 'none';
+    html.style.overflow = 'hidden';
+    html.style.overscrollBehavior = 'none';
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     window.addEventListener('keydown', onKey);
     return () => {
-      document.body.style.overflow = prevOverflow;
-      document.body.style.overscrollBehavior = prevOverscroll;
+      body.style.position = prev.bodyPosition;
+      body.style.top = prev.bodyTop;
+      body.style.left = prev.bodyLeft;
+      body.style.right = prev.bodyRight;
+      body.style.width = prev.bodyWidth;
+      body.style.overflow = prev.bodyOverflow;
+      body.style.overscrollBehavior = prev.bodyOverscroll;
+      html.style.overflow = prev.htmlOverflow;
+      html.style.overscrollBehavior = prev.htmlOverscroll;
+      window.scrollTo(0, scrollY);
       window.removeEventListener('keydown', onKey);
     };
   }, [open]);
@@ -80,7 +110,9 @@ export default function AdminLayout() {
         {open && (
           <div
             onClick={() => setOpen(false)}
+            onTouchMove={(e) => e.preventDefault()}
             className="fixed inset-0 z-40 bg-black/60 md:hidden animate-in fade-in duration-150"
+            style={{ touchAction: 'none', overscrollBehavior: 'contain' }}
             aria-hidden="true"
           />
         )}
