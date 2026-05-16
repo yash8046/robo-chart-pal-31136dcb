@@ -48,7 +48,7 @@ public class MainActivity extends BridgeActivity {
         // window hierarchy it shows brand color instead of the default white/black.
         WebView wv = getBridge().getWebView();
         if (wv != null) {
-            wv.setBackgroundColor(brandBg);
+            wv.setBackgroundColor(BRAND_BG);
         }
 
         applySafeAreaInsetsToWebView();
