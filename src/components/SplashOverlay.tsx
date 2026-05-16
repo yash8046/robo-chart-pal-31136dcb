@@ -8,15 +8,60 @@ const SESSION_KEY = 'algoinsight_splash_shown_v3';
 const MIN_VISIBLE_MS = 900;
 const MAX_VISIBLE_MS = 4500;
 
-// Brand palette — sourced from index.css design tokens to stay consistent
-// with the dashboard, charts, and buttons.
-const BRAND = {
-  bg: '#0B0F1A',          // luxury dark bg (matches core memory + native splash)
-  teal: '#2DD4BF',        // primary (hsl(172 66% 50%)) — dashboard accent
-  tealDeep: '#14B8A6',
-  gain: '#22C55E',
-  loss: '#EF4444',
-};
+// Brand palette per theme. Sourced from index.css design tokens.
+const PALETTES = {
+  dark: {
+    bg: '#0B0F1A',
+    surface: 'rgba(255,255,255,0.04)',
+    grid: 'rgba(255,255,255,0.06)',
+    teal: '#2DD4BF',
+    tealDeep: '#14B8A6',
+    tealHaloA: 'rgba(45,212,191,0.40)',
+    tealHaloB: 'rgba(45,212,191,0.08)',
+    tileBg: 'linear-gradient(135deg, rgba(45,212,191,0.22), rgba(20,184,166,0.10))',
+    tileBorder: 'rgba(45,212,191,0.30)',
+    title: '#FFFFFF',
+    subtitle: 'rgba(255,255,255,0.45)',
+    caption: 'rgba(255,255,255,0.40)',
+    progressTrack: 'rgba(255,255,255,0.08)',
+    gain: '#22C55E',
+    loss: '#EF4444',
+    bgGradient:
+      'radial-gradient(circle at 50% 35%, rgba(45,212,191,0.22) 0%, rgba(45,212,191,0) 55%),' +
+      'radial-gradient(circle at 50% 78%, rgba(20,184,166,0.10) 0%, rgba(20,184,166,0) 60%),' +
+      '#0B0F1A',
+  },
+  light: {
+    bg: '#F4F7FB',
+    surface: 'rgba(15,23,42,0.04)',
+    grid: 'rgba(15,23,42,0.06)',
+    teal: '#14B8A6',
+    tealDeep: '#0D9488',
+    tealHaloA: 'rgba(20,184,166,0.30)',
+    tealHaloB: 'rgba(20,184,166,0.06)',
+    tileBg: 'linear-gradient(135deg, rgba(20,184,166,0.18), rgba(45,212,191,0.08))',
+    tileBorder: 'rgba(20,184,166,0.35)',
+    title: '#0F172A',
+    subtitle: 'rgba(15,23,42,0.55)',
+    caption: 'rgba(15,23,42,0.50)',
+    progressTrack: 'rgba(15,23,42,0.08)',
+    gain: '#16A34A',
+    loss: '#DC2626',
+    bgGradient:
+      'radial-gradient(circle at 50% 35%, rgba(20,184,166,0.20) 0%, rgba(20,184,166,0) 55%),' +
+      'radial-gradient(circle at 50% 78%, rgba(45,212,191,0.10) 0%, rgba(45,212,191,0) 60%),' +
+      '#F4F7FB',
+  },
+} as const;
+
+type Mode = keyof typeof PALETTES;
+function readThemeMode(): Mode {
+  try {
+    return localStorage.getItem('algoinsight-theme') === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
 
 /**
  * Premium animated splash overlay. Branded to match Algo Insight:
