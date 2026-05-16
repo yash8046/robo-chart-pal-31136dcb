@@ -7,30 +7,31 @@ import {
   Bell, Shield, Activity, Settings, Menu, X, Search, ArrowLeft, LogOut, Sun, Moon, Megaphone, KeyRound, Clock, Cpu,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useAdminRole } from '@/hooks/useAdminRole';
+import { useAdminRole, type AppRole } from '@/hooks/useAdminRole';
 import { Badge } from '@/components/ui/badge';
 
-const NAV = [
+const NAV: Array<{ to: string; label: string; icon: any; end?: boolean; require?: AppRole }> = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/admin/users', label: 'Users', icon: Users },
   { to: '/admin/flags', label: 'Feature Flags', icon: Flag },
   { to: '/admin/ai', label: 'AI Control', icon: Brain },
-  { to: '/admin/ai-models', label: 'AI Models', icon: Cpu },
-  { to: '/admin/credits', label: 'Credits', icon: CreditCard },
-  { to: '/admin/ads', label: 'Ad Monetization', icon: Megaphone },
-  { to: '/admin/revenue', label: 'Revenue', icon: BarChart3 },
+  { to: '/admin/ai-models', label: 'AI Models', icon: Cpu, require: 'super_admin' },
+  { to: '/admin/credits', label: 'Credits', icon: CreditCard, require: 'admin' },
+  { to: '/admin/ads', label: 'Ad Monetization', icon: Megaphone, require: 'admin' },
+  { to: '/admin/revenue', label: 'Revenue', icon: BarChart3, require: 'admin' },
   { to: '/admin/experiments', label: 'Experiments', icon: FlaskConical },
-  { to: '/admin/notifications', label: 'Broadcasts', icon: Bell },
-  { to: '/admin/notification-schedules', label: 'Notification Schedules', icon: Clock },
-  { to: '/admin/security', label: 'Security & Audit', icon: Shield },
-  { to: '/admin/health', label: 'System Health', icon: Activity },
-  { to: '/admin/api-keys', label: 'API Keys', icon: KeyRound },
+  { to: '/admin/notifications', label: 'Broadcasts', icon: Bell, require: 'admin' },
+  { to: '/admin/notification-schedules', label: 'Notification Schedules', icon: Clock, require: 'super_admin' },
+  { to: '/admin/security', label: 'Security & Audit', icon: Shield, require: 'admin' },
+  { to: '/admin/health', label: 'System Health', icon: Activity, require: 'admin' },
+  { to: '/admin/api-keys', label: 'API Keys', icon: KeyRound, require: 'super_admin' },
   { to: '/admin/diagnostics', label: 'Order Diagnostics', icon: Settings },
 ];
 
 export default function AdminLayout() {
   const [open, setOpen] = useState(false);
-  const { roles } = useAdminRole();
+  const { roles, has } = useAdminRole();
+  const visibleNav = NAV.filter((item) => !item.require || has(item.require));
   const location = useLocation();
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
@@ -154,7 +155,7 @@ export default function AdminLayout() {
             </div>
 
             <nav className="space-y-0.5 px-2 pb-4">
-              {NAV.map(({ to, label, icon: Icon, end }) => (
+              {visibleNav.map(({ to, label, icon: Icon, end }) => (
                 <NavLink
                   key={to}
                   to={to}
