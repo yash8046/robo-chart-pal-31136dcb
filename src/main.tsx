@@ -4,6 +4,7 @@ import "./index.css";
 import { initAdMob, showResumeInterstitialAd, suppressAdsFor, recordAppBackgrounded } from "./lib/adService";
 import { initBilling, recoverPendingPurchases } from "./lib/billingService";
 import { Capacitor } from "@capacitor/core";
+import { SplashScreen } from "@capacitor/splash-screen";
 
 if (window.location.pathname.startsWith('/admin') && !window.location.hash) {
   window.history.replaceState(null, '', `/#${window.location.pathname}${window.location.search}`);
@@ -16,6 +17,32 @@ if (import.meta.env.PROD && Capacitor.isNativePlatform()) {
   console.debug = noop;
   console.info = noop;
 }
+
+function installNativeSplashFailsafe() {
+  if (!Capacitor.isNativePlatform()) return;
+
+  let isHidden = false;
+  const hideSplash = async (source: string) => {
+    if (isHidden) return;
+
+    try {
+      await SplashScreen.hide({ fadeOutDuration: 200 });
+      isHidden = true;
+    } catch (error) {
+      console.error(`Failed to hide splash screen (${source}):`, error);
+    }
+  };
+
+  window.requestAnimationFrame(() => {
+    hideSplash("first-paint");
+  });
+
+  window.setTimeout(() => {
+    hideSplash("failsafe-timeout");
+  }, 3000);
+}
+
+installNativeSplashFailsafe();
 
 // Configure native status bar on Android/iOS
 async function configureStatusBar() {
