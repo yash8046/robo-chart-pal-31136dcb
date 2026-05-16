@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Zap } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useAuth } from '@/contexts/AuthContext';
+import { SplashScreen } from '@capacitor/splash-screen';
 
 const SESSION_KEY = 'algoinsight_splash_shown_v3';
 const MIN_VISIBLE_MS = 900;
@@ -83,6 +84,23 @@ export default function SplashOverlay() {
   const [mode] = useState<Mode>(() => readThemeMode());
   const C = PALETTES[mode];
 
+  // Seamless native → React handoff: keep Capacitor's native splash shield
+  // visible until this overlay exists in the DOM and Chromium has painted it.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    let cancelled = false;
+    const raf = window.requestAnimationFrame(() => {
+      if (cancelled) return;
+      SplashScreen.hide({ fadeOutDuration: 200 }).catch(() => {});
+    });
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf);
+    };
+  }, []);
+
   // Take over from the native + inline splash on first paint.
   useEffect(() => {
     if (!show) return;
@@ -90,11 +108,6 @@ export default function SplashOverlay() {
     if (boot) {
       boot.classList.add('hide');
       setTimeout(() => boot.remove(), 360);
-    }
-    if (Capacitor.isNativePlatform()) {
-      import('@capacitor/splash-screen')
-        .then(({ SplashScreen }) => SplashScreen.hide({ fadeOutDuration: 200 }))
-        .catch(() => {});
     }
   }, [show]);
 
