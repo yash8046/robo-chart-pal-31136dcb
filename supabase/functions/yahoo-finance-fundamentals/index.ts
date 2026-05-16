@@ -7,6 +7,14 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+// Every upstream (Yahoo, Screener, Stooq) can hang for minutes. Without a
+// per-request timeout the whole function sits idle until the 150s platform
+// IDLE_TIMEOUT fires. 6s per call keeps the worst case well under that.
+const FETCH_TIMEOUT_MS = 6000;
+function fetchWithTimeout(input: string, init: RequestInit = {}, ms = FETCH_TIMEOUT_MS) {
+  return fetch(input, { ...init, signal: AbortSignal.timeout(ms) });
+}
+
 async function persistFundamentals(supabase: any, inputSymbol: string, sourceSymbol: string, data: any) {
   const requiredMissing = [
     data.peRatio == null ? "PE Ratio" : null,
