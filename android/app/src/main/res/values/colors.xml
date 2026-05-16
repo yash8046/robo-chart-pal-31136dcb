@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- LIGHT (default) splash surface. Used when the device is in LIGHT
-         system UI mode. Matches the cream background of the JS splash and
-         <html>/<body> default so there is zero brightness jump when the
-         WebView paints its first frame.
-         Dark-mode equivalent lives in values-night/colors.xml. -->
+    <!-- Splash is ALWAYS the light cream surface, regardless of system theme. -->
     <color name="splash_background">#F4F7FB</color>
-    <color name="splash_background_dark">#111827</color>
+    <color name="splash_background_dark">#F4F7FB</color>
 </resources>
