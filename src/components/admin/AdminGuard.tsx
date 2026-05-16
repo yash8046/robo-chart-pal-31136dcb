@@ -43,12 +43,9 @@ export default function AdminGuard({ children, require }: { children: React.Reac
   }
 
   if (require && !has(require)) {
-    return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 p-6 text-center">
-        <ShieldAlert className="h-10 w-10 text-destructive" />
-        <p className="text-sm text-muted-foreground">You don't have permission for this section.</p>
-      </div>
-    );
+    // Hide the section entirely for roles that lack permission — redirect to
+    // the admin dashboard instead of showing a "permission denied" message.
+    return <Navigate to="/admin" replace />;
   }
   return <>{children}</>;
 }
