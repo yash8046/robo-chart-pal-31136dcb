@@ -63,8 +63,8 @@ function readThemeMode(): Mode {
     const stored = localStorage.getItem('algoinsight-theme'); // 'light' | 'dark' | 'system' | null
     if (stored === 'dark') return 'dark';
     if (stored === 'light') return 'light';
-    // No explicit pref (or 'system') — follow the OS to match the native
-    // cold-start frame (values-night/ vs values/ splash_background).
+    // No explicit pref (or 'system') — follow the OS, matching MainActivity's
+    // explicit runtime launch-theme resolver.
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
       return 'dark';
     }
