@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { GamificationProvider } from "@/contexts/GamificationContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AppSkeleton from "@/components/AppSkeleton";
+import SplashOverlay from "@/components/SplashOverlay";
 
 import LimitOrderWatcher from "@/components/LimitOrderWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
@@ -251,6 +252,7 @@ const App = () => {
         <Toaster />
         <Sonner />
         <AuthProvider>
+          <SplashOverlay />
           <GamificationProvider>
         
         <LimitOrderWatcher />
