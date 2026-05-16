@@ -4,6 +4,10 @@ import { Activity, Bitcoin, CandlestickChart, Briefcase, FlaskConical } from 'lu
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { Capacitor } from '@capacitor/core';
+
+// Cache once — Capacitor platform never changes at runtime.
+const IS_NATIVE = Capacitor.isNativePlatform();
 
 const tabs = [
   { to: '/', label: 'Stocks', icon: Activity },
