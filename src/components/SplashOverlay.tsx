@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Zap } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
+import { SplashScreen as CapSplashScreen } from '@capacitor/splash-screen';
 import { useAuth } from '@/contexts/AuthContext';
 
 const SESSION_KEY = 'algoinsight_splash_shown_v3';
