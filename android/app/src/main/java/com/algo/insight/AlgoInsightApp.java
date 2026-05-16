@@ -6,8 +6,6 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import android.util.Log;
 
-import androidx.appcompat.app.AppCompatDelegate;
-
 import com.google.android.gms.ads.MobileAds;
 
 /**
@@ -30,13 +28,6 @@ public class AlgoInsightApp extends Application {
 
     @Override
     public void onCreate() {
-        // CRITICAL: Apply the user-selected app theme BEFORE anything else so
-        // Android resolves values/ vs values-night/ resources (including the
-        // splash window theme & @color/splash_background) using the app theme,
-        // not the device system theme. This runs before MainActivity exists,
-        // before the splash window is drawn, on every cold start.
-        applyStoredNightMode();
-
         super.onCreate();
 
         adsThread = new HandlerThread("ads-init");
@@ -58,29 +49,5 @@ public class AlgoInsightApp extends Application {
 
     public AppOpenAdManager getAppOpenAdManager() {
         return appOpenAdManager;
-    }
-
-    /**
-     * Reads the persisted app theme written by ThemePrefsPlugin and forces the
-     * AppCompat night-mode for the whole process. This makes Android resolve
-     * the launch theme (values vs values-night) using the in-app selection so
-     * the very first OS-painted splash frame matches the user's choice — even
-     * when it differs from the device system theme.
-     */
-    private void applyStoredNightMode() {
-        try {
-            String theme = ThemePrefsPlugin.readTheme(this); // "light" | "dark" | "system"
-            int mode;
-            if ("dark".equals(theme)) {
-                mode = AppCompatDelegate.MODE_NIGHT_YES;
-            } else if ("light".equals(theme)) {
-                mode = AppCompatDelegate.MODE_NIGHT_NO;
-            } else {
-                mode = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
-            }
-            AppCompatDelegate.setDefaultNightMode(mode);
-        } catch (Throwable t) {
-            Log.e(TAG, "applyStoredNightMode failed", t);
-        }
     }
 }
