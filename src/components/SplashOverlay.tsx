@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 
 const SESSION_KEY = 'algoinsight_splash_shown_v3';
 const MIN_VISIBLE_MS = 900;
-const NATIVE_FRAME_PROGRESS = 56;
+const NATIVE_FRAME_PROGRESS = 40;
 // Generous safety cap — we'd rather hold the branded splash a bit longer than
 // flash a half-loaded dashboard at the user.
 const MAX_VISIBLE_MS = 7000;
