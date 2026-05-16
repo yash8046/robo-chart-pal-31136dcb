@@ -314,6 +314,7 @@ const App = () => {
               {/* Catch-all: redirect unknown routes to home */}
               <Route path="*" element={<NotFound />} />
             </Routes>
+            </RouteFade>
           </Suspense>
           <MobileBottomNav />
           <AlgoBotBubble />
