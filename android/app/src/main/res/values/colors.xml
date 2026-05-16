@@ -7,5 +7,5 @@
          - AppTheme + AppTheme.NoActionBar android:windowBackground
          - WebView background (Capacitor config backgroundColor)
          - <html>/<body> + #boot-splash + SplashOverlay dark variant -->
-    <color name="splash_background">#EAF6F8</color>
+    <color name="splash_background">#F4F7FC</color>
 </resources>
