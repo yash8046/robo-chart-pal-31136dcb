@@ -55,11 +55,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppOpenAdPlugin.class);
         registerPlugin(GoogleAuthPlugin.class);
         registerPlugin(ThemePrefsPlugin.class);
-        EdgeToEdge.enable(
-            this,
-            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        );
+        SystemBarStyle barStyle = useDarkTheme
+            ? SystemBarStyle.dark(Color.TRANSPARENT)
+            : SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT);
+        EdgeToEdge.enable(this, barStyle, barStyle);
         super.onCreate(savedInstanceState);
         ActionBar actionBar = getSupportActionBar();
         if (actionBar != null) {
