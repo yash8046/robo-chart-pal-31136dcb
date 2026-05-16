@@ -137,11 +137,21 @@
 
   * {
     @apply border-border;
+    -webkit-tap-highlight-color: transparent;
   }
 
   html, body, #root {
     @apply h-full m-0 p-0;
     transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  body {
+    overscroll-behavior-y: none;
+  }
+
+  .scroll-container,
+  [data-scroll-container] {
+    -webkit-overflow-scrolling: touch;
   }
 
   * {
