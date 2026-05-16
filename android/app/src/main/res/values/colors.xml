@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="splash_background">#FFFFFF</color>
+    <!-- Premium dark background used by Android window + native splash + JS splash overlay.
+         Must match capacitor.config.ts SplashScreen.backgroundColor and the inline splash
+         in index.html / src/components/SplashOverlay.tsx to eliminate any white flash. -->
+    <color name="splash_background">#0B0F1A</color>
 </resources>
