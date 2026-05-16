@@ -230,6 +230,23 @@
     font-family: 'Poppins', system-ui, sans-serif;
   }
 
+  /* Native-grade scrolling: momentum on iOS, contained overscroll on Android,
+     and a forced GPU compositor layer so scroll never repaints sibling content. */
+  .native-scroll {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    will-change: scroll-position;
+    transform: translateZ(0);
+  }
+  .native-scroll-x {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    will-change: scroll-position;
+    transform: translateZ(0);
+  }
+
   .text-gain {
     color: hsl(var(--gain));
   }
