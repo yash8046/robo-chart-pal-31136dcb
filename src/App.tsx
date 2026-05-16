@@ -263,7 +263,7 @@ const App = () => {
         <HashRouter>
           <StatusBarGuard />
           
-          <Suspense fallback={<AppSkeleton />}>
+          <Suspense fallback={null}>
             <Routes>
               <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
               <Route path="/portfolio" element={<ProtectedRoute><Portfolio /></ProtectedRoute>} />
