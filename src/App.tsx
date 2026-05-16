@@ -10,6 +10,7 @@ import { GamificationProvider } from "@/contexts/GamificationContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AppSkeleton from "@/components/AppSkeleton";
 import SplashOverlay from "@/components/SplashOverlay";
+import { Capacitor } from "@capacitor/core";
 
 import LimitOrderWatcher from "@/components/LimitOrderWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
