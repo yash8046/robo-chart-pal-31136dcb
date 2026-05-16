@@ -208,7 +208,7 @@ export default function SplashOverlay() {
       if (dismissTimer) clearTimeout(dismissTimer);
       clearTimeout(safety);
     };
-  }, [loading, mountedAt, show]);
+  }, [loading, assetsReady, mountedAt, show]);
 
   return (
     <AnimatePresence>
