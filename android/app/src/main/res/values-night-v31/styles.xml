@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Night mode must still use the same supplied splash frame; otherwise
-         Android would show a different first frame before the web handoff. -->
+    <!-- Night mode must still use the same supplied frame 0; otherwise Android
+         would show a different native state before the web continuation. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_frame</item>
         <item name="windowSplashScreenIconBackgroundColor">@color/splash_background</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
         <item name="android:windowBackground">@drawable/launch_background</item>
