@@ -9,7 +9,22 @@ import SplashScreen from "./components/SplashScreen";
  * and lazy-loads the entire main application as a separate chunk that
  * downloads in the background while the splash plays.
  */
-const MainApp = lazy(() => import("./MainApp"));
+const MainApp = lazy(async () => {
+  try {
+    return await import("./MainApp");
+  } catch (err: any) {
+    // Chunk fetch failed (slow Android WebView, stale hash, offline). Force a
+    // one-time reload so the splash doesn't hang forever.
+    const KEY = "__mainapp_reload_at__";
+    const last = Number(sessionStorage.getItem(KEY) || 0);
+    if (typeof window !== "undefined" && Date.now() - last > 10_000) {
+      sessionStorage.setItem(KEY, String(Date.now()));
+      window.location.reload();
+      return new Promise(() => ({})) as any;
+    }
+    throw err;
+  }
+});
 
 /**
  * Fires the "app-ready" signal as soon as the MainApp chunk has loaded and
