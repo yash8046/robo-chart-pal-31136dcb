@@ -57,7 +57,11 @@ export function useAdminRole() {
 
   const isAdmin = roles.length > 0;
   const isSuperAdmin = roles.includes('super_admin');
-  const has = (r: AppRole) => roles.includes(r) || isSuperAdmin;
+  const has = (r: AppRole | AppRole[]) => {
+    if (isSuperAdmin) return true;
+    if (Array.isArray(r)) return r.some((x) => roles.includes(x));
+    return roles.includes(r);
+  };
 
   return { roles, isAdmin, isSuperAdmin, has, loading };
 }
