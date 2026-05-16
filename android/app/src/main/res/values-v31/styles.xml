@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Android 12+ system splash is the exact static frame 0. The animated
-         web splash starts from the next timeline segment, not from this frame. -->
+    <!-- Android 12+ system splash. Pure brand-coloured surface with a transparent
+         "icon" so users only ever see the deep navy background before the JS
+         splash takes over. iconBackgroundColor + animationDuration:0 fully
+         suppress the bouncing-icon animation. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_frame</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
         <item name="windowSplashScreenIconBackgroundColor">@color/splash_background</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
-        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowBackground">@color/splash_background</item>
         <item name="android:colorBackground">@color/splash_background</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>

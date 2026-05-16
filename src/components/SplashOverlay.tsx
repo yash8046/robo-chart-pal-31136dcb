@@ -7,7 +7,6 @@ import { useAuth } from '@/contexts/AuthContext';
 
 const SESSION_KEY = 'algoinsight_splash_shown_v3';
 const MIN_VISIBLE_MS = 900;
-const NATIVE_FRAME_PROGRESS = 40;
 // Generous safety cap — we'd rather hold the branded splash a bit longer than
 // flash a half-loaded dashboard at the user.
 const MAX_VISIBLE_MS = 7000;
@@ -89,12 +88,7 @@ export default function SplashOverlay() {
     if (!isNative) return false;
     return !sessionStorage.getItem(SESSION_KEY);
   });
-  // Start where the native splash frame leaves off (~40%) so the
-  // loading bar feels already-in-motion — no reset when React takes over.
-  const [progress, setProgress] = useState(NATIVE_FRAME_PROGRESS);
-  const [bootLayerPresent, setBootLayerPresent] = useState(() =>
-    typeof document !== 'undefined' && !!document.getElementById('boot-splash')
-  );
+  const [progress, setProgress] = useState(8);
   const [mountedAt] = useState(() => Date.now());
   const [mode] = useState<Mode>(() => readThemeMode());
   const C = PALETTES[mode];
@@ -194,43 +188,21 @@ export default function SplashOverlay() {
     if (!Capacitor.isNativePlatform()) return;
 
     requestAnimationFrame(() => {
-      CapSplashScreen.hide({ fadeOutDuration: 0 }).catch((e) =>
+      CapSplashScreen.hide({ fadeOutDuration: 200 }).catch((e) =>
         console.error('Splash hide failed:', e)
       );
     });
   }, []);
 
-  // The inline #boot-splash is the visual continuation layer: native draws
-  // static frame 0, then this CSS layer continues from that exact progress.
-  // Do not remove it while the splash is showing, or React would re-render
-  // frame 0 and create the duplicated "second splash" effect.
+  // Always tear down the inline #boot-splash once React has mounted, even when
+  // we skip the animated overlay (e.g. returning from a session-cached splash).
   useEffect(() => {
     const boot = document.getElementById('boot-splash');
     if (!boot) return;
-    setBootLayerPresent(true);
-    if (isNative && show) return;
-
-    const r1 = requestAnimationFrame(() => {
-      const r2 = requestAnimationFrame(() => {
-        boot.classList.add('hide');
-        window.setTimeout(() => {
-          boot.remove();
-          setBootLayerPresent(false);
-        }, 420);
-      });
-      (window as any).__bs_r2 = r2;
-    });
-    return () => {
-      cancelAnimationFrame(r1);
-      cancelAnimationFrame((window as any).__bs_r2 || 0);
-    };
-  }, [isNative, show]);
-
-  useEffect(() => {
-    const boot = document.getElementById('boot-splash');
-    if (!boot || !show) return;
-    boot.style.setProperty('--boot-progress', `${Math.max(NATIVE_FRAME_PROGRESS, Math.round(progress))}%`);
-  }, [progress, show]);
+    boot.classList.add('hide');
+    const t = setTimeout(() => boot.remove(), 360);
+    return () => clearTimeout(t);
+  }, []);
 
   // Smooth eased fake-progress — creeps to 90% while we preload, then jumps to
   // 100% when everything is ready. The bar is a true progress signal, not fake.
@@ -277,8 +249,7 @@ export default function SplashOverlay() {
           transition={{ duration: 0.4, ease: 'easeOut' }}
           className="fixed inset-0 z-[2147483647] flex flex-col items-center justify-center overflow-hidden"
           style={{
-            background: bootLayerPresent ? 'transparent' : "#F4F7FC url('/splash-frame.jpg') center center / cover no-repeat",
-            visibility: bootLayerPresent ? 'hidden' : 'visible',
+            background: C.bgGradient,
             paddingTop: 'env(safe-area-inset-top)',
             paddingBottom: 'env(safe-area-inset-bottom)',
           }}
@@ -286,7 +257,7 @@ export default function SplashOverlay() {
           {/* Subtle grid backdrop — TradingView vibe. Pure CSS, zero JS cost. */}
           <div
             aria-hidden
-            className="absolute inset-0 pointer-events-none opacity-0"
+            className="absolute inset-0 pointer-events-none opacity-[0.18]"
             style={{
               backgroundImage:
                 `linear-gradient(${C.grid} 1px, transparent 1px),` +
@@ -299,7 +270,7 @@ export default function SplashOverlay() {
 
           {/* Animated candlestick + price line band */}
           <svg
-            className="absolute inset-x-0 w-full pointer-events-none opacity-0"
+            className="absolute inset-x-0 w-full pointer-events-none"
             style={{ top: '58%', height: '160px' }}
             viewBox="0 0 400 120"
             preserveAspectRatio="none"
@@ -365,10 +336,10 @@ export default function SplashOverlay() {
 
           {/* Soft halo behind the logo */}
           <motion.div
-            initial={{ opacity: 0, scale: 1.1 }}
-            animate={{ opacity: 0, scale: 1.1 }}
+            initial={{ opacity: 0, scale: 0.7 }}
+            animate={{ opacity: [0, 0.65, 0.45], scale: [0.7, 1.25, 1.1] }}
             transition={{ duration: 1.8, ease: 'easeOut', repeat: Infinity, repeatType: 'reverse' }}
-            className="absolute w-[320px] h-[320px] rounded-full pointer-events-none opacity-0"
+            className="absolute w-[320px] h-[320px] rounded-full pointer-events-none"
             style={{
               background: `radial-gradient(circle, ${C.tealHaloA} 0%, ${C.tealHaloB} 45%, transparent 70%)`,
               filter: 'blur(28px)',
@@ -376,13 +347,12 @@ export default function SplashOverlay() {
             }}
           />
 
-          {/* Logo — enters at the *exact* resting state of the inline
-              boot-splash logo so the handoff is invisible. No fade-in. */}
+          {/* Logo */}
           <motion.div
-            initial={{ opacity: 0, scale: 1, y: 0 }}
-            animate={{ opacity: 0, scale: 1, y: 0 }}
-            transition={{ duration: 0 }}
-            className="relative flex flex-col items-center gap-4 opacity-0"
+            initial={{ opacity: 0, scale: 0.78, y: 6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+            className="relative flex flex-col items-center gap-4"
           >
             <motion.div
               animate={{
@@ -403,9 +373,9 @@ export default function SplashOverlay() {
               <Zap className="w-14 h-14" strokeWidth={2.2} style={{ color: C.teal, filter: `drop-shadow(0 0 10px ${C.teal})` }} />
             </motion.div>
             <motion.div
-              initial={{ opacity: 1, y: 0 }}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0 }}
+              transition={{ delay: 0.3, duration: 0.5 }}
               className="flex flex-col items-center gap-1.5"
             >
               <span
@@ -425,8 +395,8 @@ export default function SplashOverlay() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.5, duration: 0.4 }}
-            className="absolute bottom-[15.25%] w-[190px] h-[3px] rounded-full overflow-hidden"
-            style={{ background: 'transparent' }}
+            className="absolute bottom-[16%] w-[180px] h-[3px] rounded-full overflow-hidden"
+            style={{ background: C.progressTrack }}
           >
             <div
               className="h-full rounded-full"
@@ -442,9 +412,9 @@ export default function SplashOverlay() {
 
           <motion.span
             initial={{ opacity: 0 }}
-            animate={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
             transition={{ delay: 0.8 }}
-            className="absolute bottom-[10.5%] text-[10.5px] tracking-[0.18em] uppercase opacity-0"
+            className="absolute bottom-[10.5%] text-[10.5px] tracking-[0.18em] uppercase"
             style={{ color: C.caption }}
           >
             Loading market intelligence

@@ -7,11 +7,12 @@ const config: CapacitorConfig = {
   appId: 'com.algo.insight',
   appName: 'Algo Insight',
   webDir: 'dist',
-  // Matches the attached native splash frame so the WebView surface never
-  // exposes a different color during the native → web handoff.
-  backgroundColor: '#F4F7FC',
+  // Paints the WebView surface BEFORE any HTML is parsed. Identical to
+  // windowBackground + splash_background to eliminate the black cold-start
+  // frame between the native splash dismiss and React's first paint.
+  backgroundColor: '#111827',
   android: {
-    backgroundColor: '#F4F7FC',
+    backgroundColor: '#111827',
   },
   server: {
     androidScheme: 'https',
@@ -20,8 +21,8 @@ const config: CapacitorConfig = {
     SplashScreen: {
       launchShowDuration: 3000,
       launchAutoHide: false,
-      launchFadeOutDuration: 0,
-      backgroundColor: '#F4F7FC',
+      launchFadeOutDuration: 250,
+      backgroundColor: '#111827',
       androidSplashResourceName: 'splash',
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,

@@ -26,184 +26,8 @@
   <meta property="og:description" content="AlgoInsight - AI-powered market research and analysis dashboard. Simulation trading only.">
   <meta name="twitter:description" content="AlgoInsight - AI-powered market research and analysis dashboard. Simulation trading only.">
   <link rel="icon" type="image/png" href="/favicon.png">
-  <meta name="theme-color" content="#F4F7FC" />
-  <style>
-    html, body { background: #F4F7FC; margin: 0; }
-    html.bs-dark, html.bs-dark body { background: #F4F7FC; }
-
-    /* ============================================================
-       Inline boot splash — paints on the FIRST WebView frame so the
-       native cold-start surface (solid navy / cream) is replaced by
-       a *moving* branded scene with zero gap. Positions, palette,
-       and the centered logo match SplashOverlay.tsx exactly so when
-       React mounts there is no jump, only a smooth handoff.
-       Pure CSS (transform/opacity) — 60fps safe on Android WebView.
-       ============================================================ */
-    #boot-splash {
-      position: fixed; inset: 0; z-index: 2147483647;
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      overflow: hidden;
-      padding-top: env(safe-area-inset-top);
-      padding-bottom: env(safe-area-inset-bottom);
-      background: #F4F7FC url('/splash-frame.jpg') center center / cover no-repeat;
-      transition: opacity 380ms ease-out;
-      will-change: opacity;
-      contain: layout paint;
-    }
-    html.bs-dark #boot-splash { background: #F4F7FC url('/splash-frame.jpg') center center / cover no-repeat; }
-    #boot-splash.hide { opacity: 0; pointer-events: none; }
-
-    /* Native splash is static frame 0; web starts at frame 1. No tonal cover,
-       no duplicate intro, no white/native reset between Android and WebView. */
-    #boot-splash .bs-tonal {
-      position: absolute; inset: 0; pointer-events: none;
-      background: transparent;
-      opacity: 0;
-      animation: none;
-      will-change: opacity;
-    }
-    html.bs-dark #boot-splash .bs-tonal { display: none; }
-    @keyframes bs-tonal-out { to { opacity: 0; } }
-
-    #boot-splash .bs-tonal,
-    #boot-splash .bs-halo,
-    #boot-splash .bs-logo,
-    #boot-splash .bs-caption { display: none; }
-
-    /* Soft pulsing halo behind the logo — starts on first paint */
-    #boot-splash .bs-halo {
-      position: absolute;
-      width: 320px; height: 320px; border-radius: 9999px;
-      background: radial-gradient(circle, rgba(20,184,166,0.30) 0%, rgba(20,184,166,0.06) 45%, transparent 70%);
-      filter: blur(28px);
-      transform: translateZ(0) scale(0.7);
-      opacity: 0;
-      animation: bs-halo 1800ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
-                 bs-halo-pulse 2400ms ease-in-out 1200ms infinite alternate;
-      will-change: transform, opacity;
-    }
-    html.bs-dark #boot-splash .bs-halo {
-      background: radial-gradient(circle, rgba(45,212,191,0.40) 0%, rgba(45,212,191,0.08) 45%, transparent 70%);
-    }
-
-    /* Logo tile — same 22px radius / padding as React splash */
-    #boot-splash .bs-logo {
-      position: relative;
-      display: flex; flex-direction: column; align-items: center;
-      gap: 16px;
-      transform: translate3d(0,6px,0) scale(0.92);
-      opacity: 0;
-      animation: bs-logo 620ms cubic-bezier(0.16, 1, 0.3, 1) 80ms forwards;
-      will-change: transform, opacity;
-    }
-    #boot-splash .bs-tile {
-      padding: 20px;
-      border-radius: 22px;
-      border: 1px solid rgba(20,184,166,0.35);
-      background: linear-gradient(135deg, rgba(20,184,166,0.18), rgba(45,212,191,0.08));
-      display: flex; align-items: center; justify-content: center;
-      animation: bs-glow 2400ms ease-in-out 600ms infinite alternate;
-      will-change: box-shadow;
-    }
-    html.bs-dark #boot-splash .bs-tile {
-      border-color: rgba(45,212,191,0.30);
-      background: linear-gradient(135deg, rgba(45,212,191,0.22), rgba(20,184,166,0.10));
-    }
-    #boot-splash .bs-tile svg {
-      width: 56px; height: 56px;
-      color: #14B8A6;
-      filter: drop-shadow(0 0 10px #14B8A6);
-    }
-    html.bs-dark #boot-splash .bs-tile svg { color: #2DD4BF; filter: drop-shadow(0 0 10px #2DD4BF); }
-
-    #boot-splash .bs-word {
-      font-family: Poppins, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      font-weight: 700;
-      font-size: 26px;
-      letter-spacing: -0.01em;
-      color: #0F172A;
-    }
-    html.bs-dark #boot-splash .bs-word { color: #FFFFFF; }
-    #boot-splash .bs-word em { font-style: normal; color: #14B8A6; }
-    html.bs-dark #boot-splash .bs-word em { color: #2DD4BF; }
-    #boot-splash .bs-sub {
-      margin-top: 6px;
-      font-family: Poppins, system-ui, sans-serif;
-      font-size: 10.5px;
-      letter-spacing: 0.28em;
-      text-transform: uppercase;
-      color: rgba(15,23,42,0.55);
-    }
-    html.bs-dark #boot-splash .bs-sub { color: rgba(255,255,255,0.45); }
-
-    /* Progress track — already in motion when SplashOverlay takes over */
-    #boot-splash .bs-track {
-      position: absolute;
-      bottom: 16%;
-      width: 180px; height: 3px;
-      border-radius: 9999px;
-      background: transparent;
-      overflow: hidden;
-      opacity: 1;
-      animation: none;
-    }
-    html.bs-dark #boot-splash .bs-track { background: rgba(255,255,255,0.08); }
-    #boot-splash .bs-fill {
-      height: 100%;
-      width: var(--boot-progress, 40%);
-      border-radius: 9999px;
-      background: linear-gradient(90deg, #14B8A6, #0D9488);
-      box-shadow: 0 0 10px #14B8A6;
-      transition: width 180ms ease-out;
-      animation: bs-fill 1800ms cubic-bezier(0.22, 1, 0.36, 1) 1ms forwards;
-      will-change: width;
-    }
-    html.bs-dark #boot-splash .bs-fill {
-      background: linear-gradient(90deg, #2DD4BF, #14B8A6);
-      box-shadow: 0 0 10px #2DD4BF;
-    }
-    #boot-splash .bs-caption {
-      position: absolute;
-      bottom: 10.5%;
-      font-family: Poppins, system-ui, sans-serif;
-      font-size: 10.5px;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: rgba(15,23,42,0.50);
-      opacity: 0;
-      animation: bs-fade 400ms ease-out 600ms forwards;
-    }
-    html.bs-dark #boot-splash .bs-caption { color: rgba(255,255,255,0.40); }
-
-    @keyframes bs-halo {
-      0%   { opacity: 0;    transform: translateZ(0) scale(0.70); }
-      60%  { opacity: 0.65; transform: translateZ(0) scale(1.25); }
-      100% { opacity: 0.45; transform: translateZ(0) scale(1.10); }
-    }
-    @keyframes bs-halo-pulse {
-      from { opacity: 0.45; transform: translateZ(0) scale(1.10); }
-      to   { opacity: 0.62; transform: translateZ(0) scale(1.18); }
-    }
-    @keyframes bs-logo {
-      to { opacity: 1; transform: translate3d(0,0,0) scale(1); }
-    }
-    @keyframes bs-glow {
-      from { box-shadow: 0 0 0px rgba(20,184,166,0.06); }
-      to   { box-shadow: 0 0 56px rgba(20,184,166,0.40); }
-    }
-    @keyframes bs-fade { to { opacity: 1; } }
-    @keyframes bs-fill { to { width: 76%; } }
-
-    @media (prefers-reduced-motion: reduce) {
-      #boot-splash .bs-halo,
-      #boot-splash .bs-logo,
-      #boot-splash .bs-tile,
-      #boot-splash .bs-track,
-      #boot-splash .bs-fill,
-      #boot-splash .bs-caption { animation: none !important; opacity: 1 !important; transform: none !important; }
-    }
-  </style>
+  <meta name="theme-color" content="#111827" />
+  <style>html, body { background: #F4F7FB; margin: 0; } html.bs-dark, html.bs-dark body { background: #111827; }</style>
   <script>
     // Apply the user's persisted theme BEFORE the splash paints so light-mode
     // users never see a dark flash (and vice-versa). next-themes stores the
@@ -213,9 +37,9 @@
         var t = localStorage.getItem('algoinsight-theme');
         if (t === 'dark') {
           document.documentElement.classList.add('bs-dark');
-          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#F4F7FC');
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#111827');
         } else {
-          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#F4F7FC');
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#F4F7FB');
         }
       } catch (e) {}
     })();
@@ -224,28 +48,6 @@
 
   <body>
     <div id="root"></div>
-    <!-- Inline boot splash: paints on the first WebView frame so the native
-         cold-start surface is replaced immediately by a moving branded scene.
-         React's <SplashOverlay/> mounts on top with identical positions and
-         fades this layer out — one continuous animation, no visual jump. -->
-    <div id="boot-splash" aria-hidden="true">
-      <div class="bs-tonal"></div>
-      <div class="bs-halo"></div>
-      <div class="bs-logo">
-        <div class="bs-tile">
-          <!-- Lucide "Zap" icon path, inlined to avoid any JS/font dependency -->
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-          </svg>
-        </div>
-        <div style="display:flex;flex-direction:column;align-items:center;">
-          <span class="bs-word">Algo<em>Insight</em></span>
-          <span class="bs-sub">AI Market Analysis</span>
-        </div>
-      </div>
-      <div class="bs-track"><div class="bs-fill"></div></div>
-      <span class="bs-caption">Loading market intelligence</span>
-    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
