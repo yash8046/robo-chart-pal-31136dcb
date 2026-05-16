@@ -27,61 +27,7 @@
   <meta name="twitter:description" content="AlgoInsight - AI-powered market research and analysis dashboard. Simulation trading only.">
   <link rel="icon" type="image/png" href="/favicon.png">
   <meta name="theme-color" content="#111827" />
-  <style>
-    /* Pre-React splash. Two themes (default = light to match app default).
-       The dark variant matches the native Android splash for a seamless
-       hand-off; the light variant is applied via JS the moment we can read
-       the persisted next-themes preference. */
-    html, body { background: #F4F7FB; margin: 0; }
-    #boot-splash {
-      position: fixed; inset: 0; z-index: 2147483646;
-      display: flex; align-items: center; justify-content: center;
-      transition: background 280ms ease-out, opacity 320ms ease-out;
-      /* LIGHT (default) */
-      background:
-        radial-gradient(circle at 50% 38%, rgba(20,184,166,0.18) 0%, rgba(20,184,166,0) 55%),
-        radial-gradient(circle at 50% 75%, rgba(45,212,191,0.10) 0%, rgba(45,212,191,0) 60%),
-        #F4F7FB;
-    }
-    #boot-splash.hide { opacity: 0; pointer-events: none; }
-    #boot-splash .tile {
-      width: 96px; height: 96px; border-radius: 22px;
-      display: flex; align-items: center; justify-content: center;
-      animation: bs-pulse 1.6s ease-in-out infinite;
-      /* LIGHT (default) */
-      background: linear-gradient(135deg, rgba(20,184,166,0.18), rgba(45,212,191,0.08));
-      border: 1px solid rgba(20,184,166,0.35);
-      box-shadow: 0 10px 30px rgba(15,23,42,0.10), 0 0 0 1px rgba(255,255,255,0.6) inset;
-    }
-    #boot-splash .bolt {
-      width: 44px; height: 44px;
-      color: #14B8A6; /* light */
-      filter: drop-shadow(0 0 10px rgba(20,184,166,0.45));
-    }
-
-    /* DARK variant */
-    html.bs-dark, html.bs-dark body { background: #111827; }
-    #boot-splash.dark {
-      background:
-        radial-gradient(circle at 50% 38%, rgba(45,212,191,0.20) 0%, rgba(45,212,191,0) 55%),
-        radial-gradient(circle at 50% 75%, rgba(20,184,166,0.10) 0%, rgba(20,184,166,0) 60%),
-        #111827;
-    }
-    #boot-splash.dark .tile {
-      background: linear-gradient(135deg, rgba(45,212,191,0.22), rgba(20,184,166,0.10));
-      border: 1px solid rgba(45,212,191,0.30);
-      box-shadow: 0 0 0 1px rgba(255,255,255,0.04) inset, 0 0 60px rgba(45,212,191,0.30);
-    }
-    #boot-splash.dark .bolt {
-      color: #2DD4BF;
-      filter: drop-shadow(0 0 14px rgba(45,212,191,0.65));
-    }
-
-    @keyframes bs-pulse {
-      0%,100% { transform: scale(1); }
-      50%     { transform: scale(1.05); }
-    }
-  </style>
+  <style>html, body { background: #F4F7FB; margin: 0; } html.bs-dark, html.bs-dark body { background: #111827; }</style>
   <script>
     // Apply the user's persisted theme BEFORE the splash paints so light-mode
     // users never see a dark flash (and vice-versa). next-themes stores the
@@ -101,21 +47,6 @@
 </head>
 
   <body>
-    <div id="boot-splash" aria-hidden="true">
-      <div class="tile">
-        <svg class="bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-      </div>
-    </div>
-    <script>
-      // Sync boot-splash variant with the persisted theme on first paint.
-      (function () {
-        try {
-          var t = localStorage.getItem('algoinsight-theme');
-          var el = document.getElementById('boot-splash');
-          if (el && t === 'dark') el.classList.add('dark');
-        } catch (e) {}
-      })();
-    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
