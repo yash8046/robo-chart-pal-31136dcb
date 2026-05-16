@@ -88,7 +88,9 @@ export default function SplashOverlay() {
     if (!isNative) return false;
     return !sessionStorage.getItem(SESSION_KEY);
   });
-  const [progress, setProgress] = useState(8);
+  // Start where the inline boot-splash progress bar left off (~62%) so the
+  // loading bar feels already-in-motion — no reset when React takes over.
+  const [progress, setProgress] = useState(62);
   const [mountedAt] = useState(() => Date.now());
   const [mode] = useState<Mode>(() => readThemeMode());
   const C = PALETTES[mode];
