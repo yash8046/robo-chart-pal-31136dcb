@@ -10,22 +10,27 @@ import { cn } from '@/lib/utils';
 import { useAdminRole, type AppRole } from '@/hooks/useAdminRole';
 import { Badge } from '@/components/ui/badge';
 
-const NAV: Array<{ to: string; label: string; icon: any; end?: boolean; require?: AppRole }> = [
+// Role access matrix (super_admin always allowed via has()):
+//   admin     → all sections except super_admin-only (API Keys, AI Models, Notification Schedules)
+//   moderator → Dashboard, Users, Broadcasts, Security & Audit
+//   support   → Dashboard, Users, Order Diagnostics
+//   analyst   → Dashboard, AI Control, Experiments, Revenue, System Health
+const NAV: Array<{ to: string; label: string; icon: any; end?: boolean; require?: AppRole | AppRole[] }> = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/admin/users', label: 'Users', icon: Users },
-  { to: '/admin/flags', label: 'Feature Flags', icon: Flag },
-  { to: '/admin/ai', label: 'AI Control', icon: Brain },
+  { to: '/admin/users', label: 'Users', icon: Users, require: ['admin', 'moderator', 'support'] },
+  { to: '/admin/flags', label: 'Feature Flags', icon: Flag, require: 'admin' },
+  { to: '/admin/ai', label: 'AI Control', icon: Brain, require: ['admin', 'analyst'] },
   { to: '/admin/ai-models', label: 'AI Models', icon: Cpu, require: 'super_admin' },
   { to: '/admin/credits', label: 'Credits', icon: CreditCard, require: 'admin' },
   { to: '/admin/ads', label: 'Ad Monetization', icon: Megaphone, require: 'admin' },
-  { to: '/admin/revenue', label: 'Revenue', icon: BarChart3, require: 'admin' },
-  { to: '/admin/experiments', label: 'Experiments', icon: FlaskConical },
-  { to: '/admin/notifications', label: 'Broadcasts', icon: Bell, require: 'admin' },
+  { to: '/admin/revenue', label: 'Revenue', icon: BarChart3, require: ['admin', 'analyst'] },
+  { to: '/admin/experiments', label: 'Experiments', icon: FlaskConical, require: ['admin', 'analyst'] },
+  { to: '/admin/notifications', label: 'Broadcasts', icon: Bell, require: ['admin', 'moderator'] },
   { to: '/admin/notification-schedules', label: 'Notification Schedules', icon: Clock, require: 'super_admin' },
-  { to: '/admin/security', label: 'Security & Audit', icon: Shield, require: 'admin' },
-  { to: '/admin/health', label: 'System Health', icon: Activity, require: 'admin' },
+  { to: '/admin/security', label: 'Security & Audit', icon: Shield, require: ['admin', 'moderator'] },
+  { to: '/admin/health', label: 'System Health', icon: Activity, require: ['admin', 'analyst'] },
   { to: '/admin/api-keys', label: 'API Keys', icon: KeyRound, require: 'super_admin' },
-  { to: '/admin/diagnostics', label: 'Order Diagnostics', icon: Settings },
+  { to: '/admin/diagnostics', label: 'Order Diagnostics', icon: Settings, require: ['admin', 'support'] },
 ];
 
 export default function AdminLayout() {
