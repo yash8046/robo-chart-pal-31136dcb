@@ -4,6 +4,10 @@ import { Activity, Bitcoin, CandlestickChart, Briefcase, FlaskConical } from 'lu
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { Capacitor } from '@capacitor/core';
+
+// Cache once — Capacitor platform never changes at runtime.
+const IS_NATIVE = Capacitor.isNativePlatform();
 
 const tabs = [
   { to: '/', label: 'Stocks', icon: Activity },
@@ -50,12 +54,18 @@ export default function MobileBottomNav() {
         data-tour="bottom-nav"
         className="pointer-events-auto relative w-full max-w-[430px] sm:max-w-[560px] lg:max-w-[620px] rounded-full overflow-hidden"
         style={{
-          background: 'linear-gradient(180deg, hsl(var(--card) / 0.78) 0%, hsl(var(--background) / 0.9) 100%)',
-          backdropFilter: 'blur(36px) saturate(1.8)',
-          WebkitBackdropFilter: 'blur(36px) saturate(1.8)',
+          // On Android WebView, backdrop-filter rasterizes on the main thread
+          // every frame the nav is on screen — that's the #1 cause of delayed
+          // tap response. Use a solid background on native, glass on web.
+          background: IS_NATIVE
+            ? 'hsl(var(--card))'
+            : 'linear-gradient(180deg, hsl(var(--card) / 0.78) 0%, hsl(var(--background) / 0.9) 100%)',
+          backdropFilter: IS_NATIVE ? 'none' : 'blur(36px) saturate(1.8)',
+          WebkitBackdropFilter: IS_NATIVE ? 'none' : 'blur(36px) saturate(1.8)',
           border: '1px solid hsl(var(--border) / 0.22)',
-          boxShadow:
-            '0 12px 40px hsl(var(--background) / 0.55), 0 2px 12px hsl(var(--background) / 0.35), inset 0 1px 0 hsl(var(--foreground) / 0.06), inset 0 -1px 0 hsl(var(--background) / 0.4)',
+          boxShadow: IS_NATIVE
+            ? '0 6px 20px hsl(var(--background) / 0.45)'
+            : '0 12px 40px hsl(var(--background) / 0.55), 0 2px 12px hsl(var(--background) / 0.35), inset 0 1px 0 hsl(var(--foreground) / 0.06), inset 0 -1px 0 hsl(var(--background) / 0.4)',
         }}
       >
         {/* Subtle top highlight */}
@@ -74,32 +84,42 @@ export default function MobileBottomNav() {
                 key={tab.to}
                 to={tab.to}
                 className="relative flex-1 flex flex-col items-center justify-center min-h-[52px] sm:min-h-[58px] group"
-                style={{ WebkitTapHighlightColor: 'transparent' }}
+                style={{ WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation' }}
               >
-                {/* Active glowing pill */}
+                {/* Active pill */}
                 <div
-                  className="absolute inset-x-1 inset-y-0.5 rounded-full transition-all duration-300 ease-out"
+                  className="absolute inset-x-1 inset-y-0.5 rounded-full"
                   style={{
                     background: isActive
                       ? 'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(var(--accent) / 0.14) 100%)'
                       : 'transparent',
-                    boxShadow: isActive
+                    // Drop multi-layer glow on native — composites every frame on WebView.
+                    boxShadow: isActive && !IS_NATIVE
                       ? '0 0 24px hsl(var(--primary) / 0.22), inset 0 1px 0 hsl(var(--foreground) / 0.08), inset 0 0 0 1px hsl(var(--primary) / 0.18)'
-                      : 'none',
+                      : isActive
+                        ? 'inset 0 0 0 1px hsl(var(--primary) / 0.28)'
+                        : 'none',
                     opacity: isActive ? 1 : 0,
                     transform: isActive ? 'scale(1)' : 'scale(0.85)',
+                    transition: IS_NATIVE
+                      ? 'opacity 140ms linear, transform 140ms linear'
+                      : 'all 300ms cubic-bezier(0.4,0,0.2,1)',
                   }}
                 />
 
                 {/* Icon */}
                 <tab.icon
-                  className="relative z-10 transition-all duration-300 ease-out"
+                  className="relative z-10"
                   style={{
                     width: isActive ? 22 : 20,
                     height: isActive ? 22 : 20,
                     color: isActive ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
-                    filter: isActive ? 'drop-shadow(0 0 8px hsl(var(--primary) / 0.55))' : 'none',
+                    // filter:drop-shadow is a separate raster pass — expensive on Android WebView.
+                    filter: isActive && !IS_NATIVE ? 'drop-shadow(0 0 8px hsl(var(--primary) / 0.55))' : 'none',
                     transform: `translateY(${isActive ? -1 : 0}px)`,
+                    transition: IS_NATIVE
+                      ? 'color 140ms linear, transform 140ms linear'
+                      : 'all 300ms cubic-bezier(0.4,0,0.2,1)',
                   }}
                   strokeWidth={isActive ? 2.3 : 1.8}
                 />

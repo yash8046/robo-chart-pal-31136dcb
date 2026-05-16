@@ -231,11 +231,16 @@ function StatusBarGuard() {
       .catch(() => {});
   }, [loading, location.pathname, user]);
 
-  // Show interstitial ad every 3rd authenticated route change
+  // Show interstitial ad every 3rd authenticated route change.
+  // Defer to after the new route has painted — running synchronously on
+  // pathname change blocks the first frame of the new screen on Android WebView.
   useEffect(() => {
     if (!loading && user && location.pathname !== prevPathRef.current) {
       prevPathRef.current = location.pathname;
-      trackNavigationForAd();
+      const schedule: (cb: () => void) => void =
+        (window as any).requestIdleCallback?.bind(window) ??
+        ((cb: () => void) => setTimeout(cb, 200));
+      schedule(() => { trackNavigationForAd(); });
     }
   }, [loading, location.pathname, user]);
 
