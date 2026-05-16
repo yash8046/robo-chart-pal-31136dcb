@@ -268,6 +268,7 @@ const Index = () => {
                   <Zap className="w-3.5 h-3.5" />
                   <span className="text-xs font-mono font-bold">{credits === null ? '…' : credits}</span>
                 </Link>
+                <NotificationCenter />
                 <button
                   type="button"
                   onClick={() => setSidebarOpen(true)}
