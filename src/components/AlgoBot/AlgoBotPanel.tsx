@@ -110,150 +110,144 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
 
   const autoUpgraded = effectiveMode !== pickedMode;
 
+  if (!mounted) return null;
+
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            key="bg"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            className="fixed inset-0 z-[180] bg-black/40 backdrop-blur-sm"
-            onClick={onClose}
-          />
-          <motion.div
-            key="panel"
-            initial={{ y: '100%', opacity: 0.6 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: '100%', opacity: 0.6 }}
-            transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-            className="fixed left-0 right-0 bottom-0 z-[181] mx-auto sm:right-4 sm:left-auto sm:bottom-4 sm:max-w-md sm:rounded-2xl rounded-t-2xl border border-border/60 bg-background shadow-2xl flex flex-col"
-            style={{
-              height: 'min(88dvh, 720px)',
-              paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-            }}
+    <>
+      <div
+        onClick={onClose}
+        className="fixed inset-0 z-[180] bg-black/40"
+        style={{
+          opacity: visible ? 1 : 0,
+          transition: 'opacity 160ms linear',
+          willChange: 'opacity',
+        }}
+      />
+      <div
+        className="fixed left-0 right-0 bottom-0 z-[181] mx-auto sm:right-4 sm:left-auto sm:bottom-4 sm:max-w-md sm:rounded-2xl rounded-t-2xl border border-border/60 bg-background shadow-2xl flex flex-col"
+        style={{
+          height: 'min(88dvh, 720px)',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+          transform: visible ? 'translate3d(0,0,0)' : 'translate3d(0,100%,0)',
+          opacity: visible ? 1 : 0,
+          transition: 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms linear',
+          willChange: 'transform, opacity',
+          contain: 'layout paint' as any,
+        }}
+      >
+        {/* Header */}
+        <div className="flex items-center gap-2 px-3 py-2.5 border-b border-border/60">
+          <div className="relative">
+            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary via-primary/70 to-primary/30 flex items-center justify-center shadow-[0_0_14px_hsl(var(--primary)/0.5)] text-primary-foreground">
+              <AlgoBotFace size={26} />
+            </div>
+            <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-background" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+              Algo Bot
+              <Sparkles className="w-3 h-3 text-primary" />
+            </div>
+            <div className="text-[10px] text-muted-foreground">AI copilot · paper trading</div>
+          </div>
+          <div className="flex items-center gap-1 rounded-full bg-primary/10 border border-primary/30 px-2 py-1 text-[11px] text-primary">
+            <Coins className="w-3 h-3" />
+            <span className="font-medium">{credits ?? '—'}</span>
+          </div>
+          <button
+            onClick={clearHistory}
+            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+            title="Clear history"
+            aria-label="Clear history"
           >
-            {/* Header */}
-            <div className="flex items-center gap-2 px-3 py-2.5 border-b border-border/60">
-              <div className="relative">
-                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary via-primary/70 to-primary/30 flex items-center justify-center shadow-[0_0_14px_hsl(var(--primary)/0.5)] text-primary-foreground">
-                  <AlgoBotFace size={26} />
-                </div>
-                <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-background" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                  Algo Bot
-                  <Sparkles className="w-3 h-3 text-primary" />
-                </div>
-                <div className="text-[10px] text-muted-foreground">AI copilot · paper trading</div>
-              </div>
-              <div className="flex items-center gap-1 rounded-full bg-primary/10 border border-primary/30 px-2 py-1 text-[11px] text-primary">
-                <Coins className="w-3 h-3" />
-                <span className="font-medium">{credits ?? '—'}</span>
-              </div>
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Disclaimer */}
+        <div className="px-3 py-1.5 text-[10px] text-muted-foreground bg-muted/30 border-b border-border/60">
+          AI Insight — educational only. Not financial advice.
+        </div>
+
+        {/* Messages — defer heavy paint until shell finishes sliding in */}
+        <div
+          ref={scrollRef}
+          className="flex-1 overflow-y-auto px-3 py-3 space-y-3 overscroll-contain"
+          style={{ WebkitOverflowScrolling: 'touch', contain: 'layout paint' as any }}
+        >
+          {contentReady && messages.length === 0 && <EmptyState />}
+          {contentReady && messages.map((m) => (
+            <MessageBubble key={m.id} msg={m} />
+          ))}
+        </div>
+
+        {/* Composer */}
+        <div className="border-t border-border/60 px-3 py-2 space-y-2">
+          {contentReady && <QuickActions onPick={handleQuickAction} disabled={streaming} />}
+          <div className="flex items-end gap-2">
+            <textarea
+              rows={1}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSend();
+                }
+              }}
+              placeholder="Ask Algo Bot anything…"
+              className="flex-1 resize-none rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 max-h-32"
+            />
+            {streaming ? (
               <button
-                onClick={clearHistory}
-                className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
-                title="Clear history"
-                aria-label="Clear history"
+                onClick={cancel}
+                className="shrink-0 w-10 h-10 rounded-full bg-rose-500 text-white flex items-center justify-center shadow-lg active:scale-95 transition-transform"
+                aria-label="Stop"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <StopCircle className="w-4 h-4" />
               </button>
+            ) : (
               <button
-                onClick={onClose}
-                className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
-                aria-label="Close"
+                onClick={handleSend}
+                disabled={!input.trim() || (credits ?? 0) < effectiveCost}
+                className="shrink-0 w-10 h-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-[0_0_14px_hsl(var(--primary)/0.45)] active:scale-95 transition-transform disabled:opacity-40 disabled:shadow-none"
+                aria-label="Send"
               >
-                <X className="w-4 h-4" />
+                <Send className="w-4 h-4" />
               </button>
-            </div>
-
-            {/* Disclaimer */}
-            <div className="px-3 py-1.5 text-[10px] text-muted-foreground bg-muted/30 border-b border-border/60">
-              AI Insight — educational only. Not financial advice.
-            </div>
-
-
-
-            {/* Messages */}
-            <div
-              ref={scrollRef}
-              className="flex-1 overflow-y-auto px-3 py-3 space-y-3 overscroll-contain"
-              style={{ WebkitOverflowScrolling: 'touch', contain: 'layout paint' as any }}
-            >
-              {messages.length === 0 && (
-                <EmptyState />
-              )}
-              {messages.map((m) => (
-                <MessageBubble key={m.id} msg={m} />
-              ))}
-            </div>
-
-            {/* Composer */}
-            <div className="border-t border-border/60 px-3 py-2 space-y-2">
-              <QuickActions onPick={handleQuickAction} disabled={streaming} />
-              <div className="flex items-end gap-2">
-                <textarea
-                  rows={1}
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSend();
-                    }
-                  }}
-                  placeholder="Ask Algo Bot anything…"
-                  className="flex-1 resize-none rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 max-h-32"
-                />
-                {streaming ? (
-                  <button
-                    onClick={cancel}
-                    className="shrink-0 w-10 h-10 rounded-full bg-rose-500 text-white flex items-center justify-center shadow-lg active:scale-95 transition-transform"
-                    aria-label="Stop"
-                  >
-                    <StopCircle className="w-4 h-4" />
-                  </button>
-                ) : (
-                  <button
-                    onClick={handleSend}
-                    disabled={!input.trim() || (credits ?? 0) < effectiveCost}
-                    className="shrink-0 w-10 h-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-[0_0_14px_hsl(var(--primary)/0.45)] active:scale-95 transition-transform disabled:opacity-40 disabled:shadow-none"
-                    aria-label="Send"
-                  >
-                    <Send className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-              <div className="flex items-center justify-between text-[9px] text-muted-foreground">
-                <span className={autoUpgraded ? 'text-amber-400' : ''}>
-                  {autoUpgraded ? `Auto-upgraded → ${effectiveMode}` : 'Cost is auto-detected from your prompt'}
-                </span>
-                <span>
-                  Est. {effectiveCost} credit{effectiveCost > 1 ? 's' : ''} · {credits ?? 0} available
-                </span>
-              </div>
-            </div>
-          </motion.div>
-          <CreditConfirmPopup
-            open={!!pendingConfirm}
-            onClose={() => setPendingConfirm(null)}
-            onConfirm={() => {
-              if (!pendingConfirm) return;
-              const p = pendingConfirm;
-              setPendingConfirm(null);
-              dispatchSend(p.text, p.mode, p.cards);
-            }}
-            credits={credits}
-            cost={pendingConfirm ? COST_BY_MODE[pendingConfirm.mode] : 3}
-            featureName="Generate Advanced AI Report"
-          />
-        </>
-      )}
-    </AnimatePresence>
+            )}
+          </div>
+          <div className="flex items-center justify-between text-[9px] text-muted-foreground">
+            <span className={autoUpgraded ? 'text-amber-400' : ''}>
+              {autoUpgraded ? `Auto-upgraded → ${effectiveMode}` : 'Cost is auto-detected from your prompt'}
+            </span>
+            <span>
+              Est. {effectiveCost} credit{effectiveCost > 1 ? 's' : ''} · {credits ?? 0} available
+            </span>
+          </div>
+        </div>
+      </div>
+      <CreditConfirmPopup
+        open={!!pendingConfirm}
+        onClose={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          if (!pendingConfirm) return;
+          const p = pendingConfirm;
+          setPendingConfirm(null);
+          dispatchSend(p.text, p.mode, p.cards);
+        }}
+        credits={credits}
+        cost={pendingConfirm ? COST_BY_MODE[pendingConfirm.mode] : 3}
+        featureName="Generate Advanced AI Report"
+      />
+    </>
   );
 }
 
