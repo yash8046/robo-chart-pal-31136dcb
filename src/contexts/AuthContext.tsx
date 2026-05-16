@@ -4,6 +4,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 
+const AUTH_BOOT_TIMEOUT_MS = 3500;
+
 interface AuthContextType {
   user: User | null;
   session: Session | null;
@@ -128,6 +130,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let prevUserId: string | null = null;
+    let mounted = true;
+
+    const applySession = (nextSession: Session | null) => {
+      if (!mounted) return;
+      prevUserId = nextSession?.user?.id ?? null;
+      setSession(nextSession);
+      setUser(nextSession?.user ?? null);
+      setLoading(false);
+    };
+
+    const bootTimeout = window.setTimeout(() => {
+      // Never leave Android/WebView trapped behind the preload skeleton if
+      // storage/session restoration or the first backend call is slow.
+      if (mounted) setLoading(false);
+    }, AUTH_BOOT_TIMEOUT_MS);
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       const newUserId = session?.user?.id ?? null;
@@ -142,15 +159,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Init push notifications on sign-in (deferred to avoid auth deadlocks)
       if (event === 'SIGNED_IN' && newUserId) {
-        setLoading(true);
-        // Defer ban check so it doesn't deadlock the auth callback.
+        applySession(session);
+        // Defer ban check so it doesn't deadlock the auth callback or block UI.
         setTimeout(async () => {
           const banned = await enforceBanIfNeeded();
           if (banned) return;
-          prevUserId = newUserId;
-          setSession(session);
-          setUser(session?.user ?? null);
-          setLoading(false);
           import('@/lib/adService').then(m => {
             m.setAuthenticatedForAds(true);
             m.suppressAdsFor(3_000);
@@ -167,31 +180,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         import('@/lib/analytics').then(m => m.setAnalyticsUserId(null)).catch(() => {});
       }
 
-      prevUserId = newUserId;
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
+      applySession(session);
     });
 
     supabase.auth.getSession().then(async ({ data: { session } }) => {
-      prevUserId = session?.user?.id ?? null;
-      // Re-check ban on every cold start (covers users who were banned while signed in).
-      if (session?.user) {
-        const banned = await enforceBanIfNeeded();
-        if (banned) {
-          setSession(null);
-          setUser(null);
-          setLoading(false);
-          return;
-        }
-      }
+      applySession(session);
+      window.clearTimeout(bootTimeout);
+      // Re-check ban on every cold start, but never block first render.
+      if (session?.user) setTimeout(() => enforceBanIfNeeded(), 0);
       import('@/lib/adService').then(m => m.setAuthenticatedForAds(!!session?.user)).catch(() => {});
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
+    }).catch(() => {
+      applySession(null);
+      window.clearTimeout(bootTimeout);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      mounted = false;
+      window.clearTimeout(bootTimeout);
+      subscription.unsubscribe();
+    };
   }, [enforceBanIfNeeded]);
 
   useEffect(() => {
