@@ -18,28 +18,18 @@ if (import.meta.env.PROD && Capacitor.isNativePlatform()) {
   console.info = noop;
 }
 
+/**
+ * Failsafe-only: SplashOverlay owns the precise handoff (paints a static logo,
+ * then calls SplashScreen.hide(), then triggers animations). This timeout only
+ * fires if React fails to mount within 4s — guarantees the native shield drops.
+ */
 function installNativeSplashFailsafe() {
   if (!Capacitor.isNativePlatform()) return;
-
-  let isHidden = false;
-  const hideSplash = async (source: string) => {
-    if (isHidden) return;
-
-    try {
-      await SplashScreen.hide({ fadeOutDuration: 200 });
-      isHidden = true;
-    } catch (error) {
-      console.error(`Failed to hide splash screen (${source}):`, error);
-    }
-  };
-
-  window.requestAnimationFrame(() => {
-    hideSplash("first-paint");
-  });
-
   window.setTimeout(() => {
-    hideSplash("failsafe-timeout");
-  }, 3000);
+    SplashScreen.hide({ fadeOutDuration: 200 }).catch((e) =>
+      console.error("Splash failsafe hide failed:", e)
+    );
+  }, 4000);
 }
 
 installNativeSplashFailsafe();
