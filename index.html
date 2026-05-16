@@ -63,18 +63,12 @@
     }
     #boot-splash.hide { opacity: 0; pointer-events: none; }
 
-    /* Tonal warm-up: light-theme users see the navy native cold-start frame
-       first; this layer holds that navy on top of the cream splash and gently
-       fades out, producing a smooth brightness interpolation (no abrupt jump). */
-    #boot-splash .bs-tonal {
-      position: absolute; inset: 0; pointer-events: none;
-      background: #111827;
-      opacity: 1;
-      animation: bs-tonal-out 650ms cubic-bezier(0.22, 1, 0.36, 1) 40ms forwards;
-      will-change: opacity;
-    }
-    html.bs-dark #boot-splash .bs-tonal { display: none; }
-    @keyframes bs-tonal-out { to { opacity: 0; } }
+    /* Tonal warm-up DISABLED: native cold-start now picks dark/light from the
+       system theme (values/ vs values-night/ splash_background) and the JS
+       splash matches it on the first paint — so there is no navy-to-cream
+       interpolation to perform anymore. Keep the node for backwards-compat
+       but render nothing. */
+    #boot-splash .bs-tonal { display: none; }
 
     /* Soft pulsing halo behind the logo — starts on first paint */
     #boot-splash .bs-halo {
