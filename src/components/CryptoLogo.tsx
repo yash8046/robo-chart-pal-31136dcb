@@ -99,18 +99,23 @@ function gradientFor(asset: string) {
   return PALETTE[Math.abs(h) % PALETTE.length];
 }
 
-export default function CryptoLogo({ baseAsset, size = 36, className = '', neutralBackground = false }: Props) {
+function CryptoLogoBase({ baseAsset, size = 36, className = '', neutralBackground = false }: Props) {
   const asset = cleanAsset(baseAsset);
   const sources = useMemo(() => SOURCES(asset), [asset]);
   const cached = resolved[asset];
   const cachedIsFallback = cached === '__fallback__';
   const cachedIndex = cached && !cachedIsFallback ? sources.indexOf(cached) : -1;
-  const [stage, setStage] = useState(cachedIsFallback ? sources.length : (cachedIndex >= 0 ? cachedIndex : 0));
-  const [loaded, setLoaded] = useState(false);
+  const hasResolvedUrl = cachedIndex >= 0;
+  const [stage, setStage] = useState(cachedIsFallback ? sources.length : (hasResolvedUrl ? cachedIndex : 0));
+  const [loaded, setLoaded] = useState(hasResolvedUrl);
   const [reloadKey, setReloadKey] = useState(0);
   const mounted = useRef(true);
 
   useEffect(() => () => { mounted.current = false; }, []);
+
+  useEffect(() => {
+    if (hasResolvedUrl) pinCryptoImage(sources[cachedIndex]);
+  }, [hasResolvedUrl, cachedIndex, sources]);
 
   useEffect(() => {
     const onSeeded = (e: Event) => {
@@ -133,6 +138,9 @@ export default function CryptoLogo({ baseAsset, size = 36, className = '', neutr
   const showImage = stage < sources.length;
   const [from, to] = gradientFor(asset);
   const dim = { width: size, height: size };
+  const currentSrc = showImage ? sources[stage] : '';
+  const isKnownGood = hasResolvedUrl && currentSrc === cached;
+  const imgVisible = loaded || isKnownGood;
 
   return (
     <div
@@ -142,12 +150,14 @@ export default function CryptoLogo({ baseAsset, size = 36, className = '', neutr
         background: neutralBackground ? 'hsl(var(--card) / 0.55)' : `linear-gradient(135deg, ${from} 0%, ${to} 100%)`,
       }}
     >
-      <span
-        className="absolute inset-0 flex items-center justify-center font-bold text-white tracking-tight select-none"
-        style={{ fontSize: Math.max(9, Math.round(size * 0.32)) }}
-      >
-        {asset.slice(0, 4)}
-      </span>
+      {!imgVisible && (
+        <span
+          className="absolute inset-0 flex items-center justify-center font-bold text-white tracking-tight select-none"
+          style={{ fontSize: Math.max(9, Math.round(size * 0.32)) }}
+        >
+          {asset.slice(0, 4)}
+        </span>
+      )}
 
       {showImage && (
         <img
@@ -156,14 +166,16 @@ export default function CryptoLogo({ baseAsset, size = 36, className = '', neutr
           alt={asset}
           width={size}
           height={size}
-          loading="lazy"
-          decoding="async"
+          loading="eager"
+          decoding={isKnownGood ? 'sync' : 'async'}
+          fetchPriority={isKnownGood ? 'high' : 'auto'}
           draggable={false}
-          className={`relative w-full h-full object-contain transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+          className={`relative w-full h-full object-contain ${isKnownGood ? '' : 'transition-opacity duration-300'} ${imgVisible ? 'opacity-100' : 'opacity-0'}`}
           onLoad={() => {
             if (!mounted.current) return;
             setLoaded(true);
             resolved[asset] = sources[stage];
+            pinCryptoImage(sources[stage]);
             persist();
             if (stage >= STORAGE_STAGE_COUNT) requestServerSeed(asset, sources.slice(STORAGE_STAGE_COUNT));
           }}
@@ -183,3 +195,5 @@ export default function CryptoLogo({ baseAsset, size = 36, className = '', neutr
     </div>
   );
 }
+
+export default memo(CryptoLogoBase);
