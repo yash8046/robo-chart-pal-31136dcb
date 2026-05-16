@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 
 const SESSION_KEY = 'algoinsight_splash_shown_v3';
 const MIN_VISIBLE_MS = 900;
+const NATIVE_FRAME_PROGRESS = 56;
 // Generous safety cap — we'd rather hold the branded splash a bit longer than
 // flash a half-loaded dashboard at the user.
 const MAX_VISIBLE_MS = 7000;
@@ -88,9 +89,9 @@ export default function SplashOverlay() {
     if (!isNative) return false;
     return !sessionStorage.getItem(SESSION_KEY);
   });
-  // Start where the inline boot-splash progress bar left off (~62%) so the
+  // Start where the native + inline splash frame leaves off (~56%) so the
   // loading bar feels already-in-motion — no reset when React takes over.
-  const [progress, setProgress] = useState(62);
+  const [progress, setProgress] = useState(NATIVE_FRAME_PROGRESS);
   const [mountedAt] = useState(() => Date.now());
   const [mode] = useState<Mode>(() => readThemeMode());
   const C = PALETTES[mode];
@@ -190,7 +191,7 @@ export default function SplashOverlay() {
     if (!Capacitor.isNativePlatform()) return;
 
     requestAnimationFrame(() => {
-      CapSplashScreen.hide({ fadeOutDuration: 200 }).catch((e) =>
+      CapSplashScreen.hide({ fadeOutDuration: 0 }).catch((e) =>
         console.error('Splash hide failed:', e)
       );
     });
