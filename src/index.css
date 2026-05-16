@@ -565,18 +565,4 @@ html.is-native [contenteditable="true"] {
   user-select: text;
 }
 
-/* 6. Reduce motion on Android — keep transforms/opacity but trim durations. */
-html.is-android *,
-html.is-android *::before,
-html.is-android *::after {
-  animation-duration: 0.001ms !important;
-  animation-iteration-count: 1 !important;
-}
-html.is-android .animate-pulse,
-html.is-android .animate-pulse-slow,
-html.is-android .animate-spin,
-html.is-android .animate-bounce,
-html.is-android [class*="animate-in"],
-html.is-android [class*="animate-out"] {
-  animation-duration: 600ms !important;
-}
+
