@@ -16,18 +16,28 @@ import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    // Splash + cold-start surface is ALWAYS the light cream brand color,
-    // independent of system Day/Night. Matches values/colors.xml +
-    // values-night/colors.xml splash_background and the JS splash.
-    private static final int BRAND_BG = Color.parseColor("#F4F7FB");
+    // Cold-start surface follows the SYSTEM Day/Night setting so the splash
+    // matches the user's device theme. The app theme defaults to "system" on
+    // first launch (see ThemeProvider) so this is also the correct surface
+    // for the React splash until the user explicitly overrides the theme.
+    private static final int BRAND_BG_DARK  = Color.parseColor("#111827");
+    private static final int BRAND_BG_LIGHT = Color.parseColor("#F4F7FB");
+
+    private int resolveBrandBg() {
+        int mode = getResources().getConfiguration().uiMode
+            & Configuration.UI_MODE_NIGHT_MASK;
+        return mode == Configuration.UI_MODE_NIGHT_YES ? BRAND_BG_DARK : BRAND_BG_LIGHT;
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
 
-        // Paint the very first frame of the Activity window with the brand
-        // surface so users never see a black/white system default flash.
-        getWindow().setBackgroundDrawable(new ColorDrawable(BRAND_BG));
+        final int brandBg = resolveBrandBg();
+
+        // Paint the very first frame of the Activity window with the resolved
+        // brand surface so users never see a black/white system default flash.
+        getWindow().setBackgroundDrawable(new ColorDrawable(brandBg));
 
         // Register custom plugins before super.onCreate
         registerPlugin(BillingPlugin.class);
