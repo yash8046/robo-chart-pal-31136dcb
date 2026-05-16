@@ -276,6 +276,10 @@ const App = () => {
     setupDeepLinkListener();
     initNativeGoogleAuth();
 
+    // Warm up every user-reachable route chunk during idle time so subsequent
+    // navigations land instantly — no Suspense fallback, no transition flash.
+    preloadAllRouteChunks();
+
     // Intercept OAuth error fragments that HashRouter would treat as routes
     const hash = window.location.hash;
     if (hash && hash.includes('error=')) {
