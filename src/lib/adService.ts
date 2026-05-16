@@ -15,7 +15,7 @@ import {
   shouldShowStartupAd as engineShouldShowStartupAd,
   shouldShowResumeAd as engineShouldShowResumeAd,
 } from '@/services/adDecisionEngine';
-import { getAdConfig } from '@/config/adSystem';
+import { getAdConfig, useAdSystem } from '@/config/adSystem';
 import type { AdPlacement } from '@/config/adSystem';
 
 interface AppOpenAdPlugin {
@@ -29,6 +29,24 @@ const AppOpenAd = registerPlugin<AppOpenAdPlugin>('AppOpenAd');
 export async function syncAppOpenAdFree(adFree: boolean): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
   try { await AppOpenAd.setAdFree({ adFree }); } catch {}
+}
+
+/**
+ * Effective ad-free: true if user is pro, OR the admin "Master Ads" toggle is off,
+ * OR the remote `ads_global_kill` flag is on. Used to fully suppress native App Open ads
+ * (which fire from the Android lifecycle and otherwise bypass JS gates).
+ */
+function isEffectivelyAdFree(): boolean {
+  if (isAdFreeCached()) return true;
+  if (isFeatureEnabled('ads_global_kill', false)) return true;
+  try {
+    if (getAdConfig().flags.adsEnabled === false) return true;
+  } catch {}
+  return false;
+}
+
+async function syncEffectiveAdFree(): Promise<void> {
+  await syncAppOpenAdFree(isEffectivelyAdFree());
 }
 
 export interface AdResult {
@@ -176,6 +194,8 @@ function shouldSuppressAds(): boolean {
 function canUseAds(): boolean {
   // Remote kill switch — if admin flips this on, no ads anywhere
   if (isFeatureEnabled('ads_global_kill', false)) return false;
+  // Admin "Master Ads" toggle (local persisted config) — hard off when disabled
+  try { if (getAdConfig().flags.adsEnabled === false) return false; } catch {}
   return isNative() && isInitialized && isFeatureEnabled('ad_mode', true) && !shouldSuppressAds();
 }
 
@@ -258,10 +278,14 @@ export async function initAdMob(): Promise<void> {
   // immediately when a non-pro user signs in after a pro user.
   // Per-show checks in canUseAds() still respect ad-free entitlement.
 
-  // Sync ad-free flag to native App Open Ad manager — first from cache (fast),
-  // then re-sync after backend resolves (authoritative).
-  syncAppOpenAdFree(isAdFreeCached());
-  isAdFreeUser().then((adFree) => syncAppOpenAdFree(adFree)).catch(() => {});
+  // Sync effective ad-free flag to native App Open Ad manager — first from cache (fast),
+  // then re-sync after backend resolves (authoritative). Includes the admin Master Ads
+  // toggle and the remote `ads_global_kill` flag.
+  syncEffectiveAdFree();
+  isAdFreeUser().then(() => syncEffectiveAdFree()).catch(() => {});
+
+  // Re-sync whenever the admin toggles the Master Ads (or any ad-config) switch.
+  try { useAdSystem.subscribe(() => { syncEffectiveAdFree(); }); } catch {}
 
   try {
     await AdMob.initialize({ initializeForTesting: USE_TEST_ADS });
@@ -283,8 +307,8 @@ export async function refreshAdsForCurrentUser(): Promise<void> {
   await initAdMob();
   // Re-evaluate ad-free status (e.g. after sign-in or plan change)
   try {
-    const adFree = await isAdFreeUser();
-    await syncAppOpenAdFree(adFree);
+    await isAdFreeUser();
+    await syncEffectiveAdFree();
   } catch {}
   preloadAds();
 }
