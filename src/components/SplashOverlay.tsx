@@ -80,6 +80,8 @@ export default function SplashOverlay() {
   });
   const [progress, setProgress] = useState(8);
   const [mountedAt] = useState(() => Date.now());
+  const [mode] = useState<Mode>(() => readThemeMode());
+  const C = PALETTES[mode];
 
   // Take over from the native + inline splash on first paint.
   useEffect(() => {
