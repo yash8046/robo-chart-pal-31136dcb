@@ -16,30 +16,18 @@ import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    // Day/Night brand surfaces. Resolved at runtime against the system UI
-    // mode so the cold-start frame matches the user's device theme exactly.
-    //  - DARK system  -> deep navy fintech surface (#111827)
-    //  - LIGHT system -> cream surface (#F4F7FB)
-    // Matches values/colors.xml + values-night/colors.xml splash_background.
-    private static final int BRAND_BG_DARK  = Color.parseColor("#111827");
-    private static final int BRAND_BG_LIGHT = Color.parseColor("#F4F7FB");
-
-    private int resolveBrandBg() {
-        int mode = getResources().getConfiguration().uiMode
-            & Configuration.UI_MODE_NIGHT_MASK;
-        return mode == Configuration.UI_MODE_NIGHT_YES ? BRAND_BG_DARK : BRAND_BG_LIGHT;
-    }
+    // Splash + cold-start surface is ALWAYS the light cream brand color,
+    // independent of system Day/Night. Matches values/colors.xml +
+    // values-night/colors.xml splash_background and the JS splash.
+    private static final int BRAND_BG = Color.parseColor("#F4F7FB");
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
 
-        final int brandBg = resolveBrandBg();
-
-        // Guarantee the very first frame of the Activity window is branded.
-        // Picks the dark/light variant from the SYSTEM theme so the user
-        // never sees a wrong-mode flash before the WebView paints.
-        getWindow().setBackgroundDrawable(new ColorDrawable(brandBg));
+        // Paint the very first frame of the Activity window with the brand
+        // surface so users never see a black/white system default flash.
+        getWindow().setBackgroundDrawable(new ColorDrawable(BRAND_BG));
 
         // Register custom plugins before super.onCreate
         registerPlugin(BillingPlugin.class);
