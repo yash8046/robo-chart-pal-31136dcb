@@ -287,6 +287,7 @@ const MANUAL_LOGO_SYMBOLS = new Set([
   'TATASTEEL', 'COALINDIA', 'ASIANPAINT', 'NESTLEIND', 'JSWSTEEL', 'CIPLA', 'TECHM',
   'TATACOMM', 'ABCAPITAL',
   'WAAREEENER', 'TVSELECT', 'OLAELEC', 'IRMENERGY', 'SYLPH',
+  'V', 'VISA',
 ]);
 
 async function requestServerSeed(sym: string, domain: string | null, name?: string) {
