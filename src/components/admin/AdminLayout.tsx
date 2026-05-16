@@ -39,6 +39,25 @@ export default function AdminLayout() {
   // navigating between admin pages is instant (no per-route network fetch).
   useEffect(() => { preloadAdminChunks(); }, []);
 
+  // Close drawer on route change (mobile UX)
+  useEffect(() => { setOpen(false); }, [location.pathname]);
+
+  // Lock body scroll + handle Escape while drawer is open on mobile
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    const prevOverscroll = document.body.style.overscrollBehavior;
+    document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'contain';
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.body.style.overscrollBehavior = prevOverscroll;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
   return (
     <div className="min-h-dvh bg-background text-foreground">
       {/* Mobile top bar */}
@@ -47,7 +66,7 @@ export default function AdminLayout() {
         style={{ paddingTop: 'env(safe-area-inset-top)', height: 'calc(3.5rem + env(safe-area-inset-top))' }}
       >
         <div className="flex items-center gap-2">
-          <button onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center rounded-md hover:bg-foreground/5"><Menu className="h-5 w-5" /></button>
+          <button onClick={() => setOpen(true)} aria-label="Open menu" className="grid h-10 w-10 place-items-center rounded-md hover:bg-foreground/5"><Menu className="h-5 w-5" /></button>
           <Link to="/admin" className="font-semibold tracking-tight">Algo Admin</Link>
         </div>
         <div className="flex items-center gap-1">
@@ -57,50 +76,74 @@ export default function AdminLayout() {
       </header>
 
       <div className="flex">
-        {/* Sidebar */}
+        {/* Overlay — placed before the drawer so the drawer sits above it */}
+        {open && (
+          <div
+            onClick={() => setOpen(false)}
+            className="fixed inset-0 z-40 bg-black/60 md:hidden animate-in fade-in duration-150"
+            aria-hidden="true"
+          />
+        )}
+
+        {/* Sidebar drawer */}
         <aside
           className={cn(
-            'fixed inset-y-0 left-0 z-50 w-64 transform border-r border-border bg-background/95 backdrop-blur-xl transition-transform md:sticky md:top-0 md:h-dvh md:translate-x-0',
+            'fixed inset-y-0 left-0 z-50 flex w-[82%] max-w-[20rem] flex-col border-r border-border bg-background/95 backdrop-blur-xl shadow-2xl transition-transform duration-200 ease-out',
+            'md:sticky md:top-0 md:z-30 md:h-dvh md:w-64 md:max-w-none md:translate-x-0 md:shadow-none',
             open ? 'translate-x-0' : '-translate-x-full',
           )}
-          style={{ paddingTop: 'env(safe-area-inset-top)' }}
+          style={{ height: '100dvh', overscrollBehavior: 'contain' }}
+          aria-hidden={!open}
         >
-          <div className="flex h-14 items-center justify-between border-b border-border px-4">
+          <div
+            className="flex shrink-0 items-center justify-between border-b border-border px-4"
+            style={{ paddingTop: 'env(safe-area-inset-top)', height: 'calc(3.5rem + env(safe-area-inset-top))' }}
+          >
             <Link to="/admin" className="flex items-center gap-2">
               <div className="grid h-7 w-7 place-items-center rounded-md bg-gradient-to-br from-primary to-primary/40 text-xs font-bold text-primary-foreground">A</div>
               <span className="text-sm font-semibold tracking-tight">Algo Admin</span>
             </Link>
             <div className="flex items-center gap-1">
               <button onClick={() => setTheme(isDark ? 'light' : 'dark')} className="hidden h-9 w-9 place-items-center rounded-md hover:bg-foreground/5 md:grid" aria-label="Toggle theme">{isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>
-              <button onClick={() => setOpen(false)} className="grid h-9 w-9 place-items-center rounded-md hover:bg-foreground/5 md:hidden"><X className="h-4 w-4" /></button>
+              <button onClick={() => setOpen(false)} aria-label="Close menu" className="grid h-9 w-9 place-items-center rounded-md hover:bg-foreground/5 md:hidden"><X className="h-4 w-4" /></button>
             </div>
           </div>
 
-          <div className="px-3 py-3">
-            <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              <Search className="h-3.5 w-3.5" /> <span>Search…</span>
-              <kbd className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px]">⌘K</kbd>
+          {/* Scrollable middle area */}
+          <div
+            className="flex-1 overflow-y-auto overscroll-contain"
+            style={{ WebkitOverflowScrolling: 'touch' }}
+          >
+            <div className="px-3 py-3">
+              <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                <Search className="h-3.5 w-3.5" /> <span>Search…</span>
+                <kbd className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px]">⌘K</kbd>
+              </div>
             </div>
+
+            <nav className="space-y-0.5 px-2 pb-4">
+              {NAV.map(({ to, label, icon: Icon, end }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end as any}
+                  onClick={() => setOpen(false)}
+                  className={({ isActive }) => cn(
+                    'flex min-h-[44px] items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                    isActive ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground',
+                  )}
+                >
+                  <Icon className="h-4 w-4 shrink-0" /> <span className="truncate">{label}</span>
+                </NavLink>
+              ))}
+            </nav>
           </div>
 
-          <nav className="space-y-0.5 px-2 pb-4">
-            {NAV.map(({ to, label, icon: Icon, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end as any}
-                onClick={() => setOpen(false)}
-                className={({ isActive }) => cn(
-                  'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-                  isActive ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground',
-                )}
-              >
-                <Icon className="h-4 w-4" /> {label}
-              </NavLink>
-            ))}
-          </nav>
-
-          <div className="absolute inset-x-0 bottom-0 border-t border-border p-3">
+          {/* Footer pinned via flex (not absolute) so it never overlaps nav */}
+          <div
+            className="shrink-0 border-t border-border p-3"
+            style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
+          >
             <div className="flex items-center gap-2 rounded-md bg-muted/40 px-3 py-2 text-xs">
               <div className="grid h-7 w-7 place-items-center rounded-full bg-primary/20 text-[10px] font-semibold text-primary">SA</div>
               <div className="flex-1 truncate">
@@ -115,8 +158,6 @@ export default function AdminLayout() {
             </div>
           </div>
         </aside>
-
-        {open && <div onClick={() => setOpen(false)} className="fixed inset-0 z-40 bg-black/60 md:hidden" />}
 
         <main className="min-h-dvh flex-1 overflow-x-hidden">
           <div className="mx-auto max-w-7xl px-4 py-4 md:px-6 md:py-6" key={location.pathname}>
