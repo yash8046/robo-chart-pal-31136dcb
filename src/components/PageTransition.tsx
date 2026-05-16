@@ -1,26 +1,47 @@
 import { ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "react-router-dom";
+import { Capacitor } from "@capacitor/core";
 
 /**
- * Premium native-feel page transition.
+ * Page transition wrapper.
  *
- * Design choices:
- *  - Cross-fade with a micro-scale (0.985 → 1) instead of a slide. Slides
- *    visually expose chunk-load gaps (the "abrupt pop" feel on first nav);
- *    a fade with subtle scale reads as instant *and* premium, matching
- *    iOS modal / Robinhood / Cash App navigation.
- *  - 200ms in, 160ms out with cubic-bezier(0.32, 0.72, 0, 1) — Apple's
- *    "spring-out" curve. Fast enough to feel snappy on Android WebView,
- *    slow enough to read as motion.
- *  - Only `opacity` + `transform` animate → composited, zero layout cost.
- *  - `mode="popLayout"` lets the outgoing page detach from layout so the
- *    incoming page can take its place without a reflow flash.
- *  - `willChange` is set ONLY during the active transition window via
- *    onAnimationStart/Complete to avoid permanent compositor layers.
+ * WEB: Premium cross-fade with micro-scale (Apple spring-out curve).
+ *
+ * NATIVE (Android/iOS WebView): Transitions are DISABLED. Reasoning:
+ *  - `AnimatePresence mode="popLayout"` keeps BOTH the outgoing and incoming
+ *    route mounted simultaneously during the exit animation. On Android
+ *    System WebView this doubles render work at the exact moment the user
+ *    expects feedback, producing the "delayed tab response" the user reports.
+ *  - WebView's compositor cannot animate opacity+transform cheaply when the
+ *    subtree contains charts/tables (common on this app's screens).
+ *  - YouTube/Twitter/Instagram apps also use instant tab swaps, not cross-fades.
+ *  Result: tab tap → new screen on the very next frame.
  */
+const IS_NATIVE = Capacitor.isNativePlatform();
+
 export default function PageTransition({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+
+  if (IS_NATIVE) {
+    // Instant swap — matches native tab-switch feel.
+    return (
+      <div
+        style={{
+          position: "relative",
+          width: "100%",
+          height: "100%",
+          flex: "1 1 auto",
+          minHeight: 0,
+          display: "flex",
+          flexDirection: "column",
+          background: "hsl(var(--background))",
+        }}
+      >
+        {children}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -30,7 +51,6 @@ export default function PageTransition({ children }: { children: ReactNode }) {
         height: "100%",
         flex: "1 1 auto",
         minHeight: 0,
-        // Stabilize background to prevent any white/black flash between routes.
         background: "hsl(var(--background))",
       }}
     >
@@ -48,7 +68,6 @@ export default function PageTransition({ children }: { children: ReactNode }) {
             if (e?.currentTarget?.style) e.currentTarget.style.willChange = "transform, opacity";
           }}
           onAnimationComplete={(_, info?: any) => {
-            // Clear will-change after the animation settles to release the GPU layer.
             const el = (info?.currentTarget ?? null) as HTMLElement | null;
             if (el) el.style.willChange = "auto";
           }}
@@ -58,7 +77,6 @@ export default function PageTransition({ children }: { children: ReactNode }) {
             display: "flex",
             flexDirection: "column",
             transformOrigin: "center top",
-            // Hint the compositor to use its own layer for this subtree.
             backfaceVisibility: "hidden",
           }}
         >
