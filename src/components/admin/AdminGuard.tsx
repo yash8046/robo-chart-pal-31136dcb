@@ -6,7 +6,7 @@ import { ShieldAlert, LogOut, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
 
-export default function AdminGuard({ children, require }: { children: React.ReactNode; require?: AppRole }) {
+export default function AdminGuard({ children, require }: { children: React.ReactNode; require?: AppRole | AppRole[] }) {
   const { isAdmin, has, loading } = useAdminRole();
   const { user, loading: authLoading, signOut } = useAuth();
   const navigate = useNavigate();
