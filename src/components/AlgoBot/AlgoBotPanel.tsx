@@ -148,7 +148,11 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
 
 
             {/* Messages */}
-            <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+            <div
+              ref={scrollRef}
+              className="flex-1 overflow-y-auto px-3 py-3 space-y-3 overscroll-contain"
+              style={{ WebkitOverflowScrolling: 'touch', contain: 'strict' as any }}
+            >
               {messages.length === 0 && (
                 <EmptyState />
               )}
