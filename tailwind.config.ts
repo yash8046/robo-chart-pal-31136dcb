@@ -70,6 +70,12 @@ export default {
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
       },
+      transitionTimingFunction: {
+        // Material Design "Fast Out, Slow In" — used for native-feeling motion.
+        material: "cubic-bezier(0.4, 0.0, 0.2, 1)",
+        "material-decel": "cubic-bezier(0.0, 0.0, 0.2, 1)",
+        "material-accel": "cubic-bezier(0.4, 0.0, 1, 1)",
+      },
       keyframes: {
         "accordion-down": {
           from: { height: "0" },
