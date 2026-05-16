@@ -902,7 +902,7 @@ interface Props {
   className?: string;
 }
 
-export default function StockLogo({ symbol, name, size = 'md', className = '' }: Props) {
+export default memo(function StockLogo({ symbol, name, size = 'md', className = '' }: Props) {
   const sym = cleanSymbol(symbol);
   const domain = getDomain(symbol);
   const builtInLogo = getBuiltInLogo(symbol);
@@ -918,14 +918,22 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   const cached = resolved[sym];
   const cachedIsFallback = cached === '__fallback__';
   const cachedIndex = cached && !cachedIsFallback ? sources.indexOf(cached) : -1;
+  const hasResolvedUrl = cachedIndex >= 0;
 
   const [stage, setStage] = useState<number>(
-    cachedIsFallback ? sources.length : (cachedIndex >= 0 ? cachedIndex : 0)
+    cachedIsFallback ? sources.length : (hasResolvedUrl ? cachedIndex : 0)
   );
-  const [loaded, setLoaded] = useState(false);
+  // If we already know the URL works, start fully loaded — no skeleton, no fade.
+  const [loaded, setLoaded] = useState(hasResolvedUrl);
   const [reloadKey, setReloadKey] = useState(0);
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
+
+  // Pin the resolved image in module memory so the WebView keeps the decoded
+  // bitmap alive across route changes — eliminates re-fetch / re-decode flicker.
+  useEffect(() => {
+    if (hasResolvedUrl) pinImageInMemory(sources[cachedIndex]);
+  }, [hasResolvedUrl, cachedIndex, sources]);
 
   // Listen for server-seed completion events from other instances
   useEffect(() => {
@@ -961,18 +969,14 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
     `${sizeMap.box} rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden ` +
     `transition-transform duration-200 ease-out group-hover:scale-[1.04] ${className}`;
 
-  // Storage-uploaded logos always take priority (user's manual uploads).
-  // Built-in SVG logos are only used as fallback when all Storage URLs fail.
-
   // ---- Image attempt ---------------------------------------------------
   if (stage < sources.length) {
     const src = sources[stage];
     const renderPx = sizeMap.px * 3; // 3x for retina sharpness
     const isLastStage = stage === sources.length - 1;
-    // Anti-flicker: when we have a confirmed cached resolution, render the image
-    // immediately without the skeleton fade — it has already been served at least once.
-    const skipSkeleton = !!cached && !cachedIsFallback && src === cached;
-    const showImage = loaded || skipSkeleton;
+    // If this exact URL was resolved before, render instantly — no skeleton, no fade.
+    const isKnownGood = hasResolvedUrl && src === cached;
+    const showImage = loaded || isKnownGood;
 
     return (
       <div
@@ -993,10 +997,11 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
           alt={name || symbol}
           width={renderPx}
           height={renderPx}
-          loading="lazy"
-          decoding="async"
+          loading="eager"
+          decoding={isKnownGood ? 'sync' : 'async'}
+          fetchPriority={isKnownGood ? 'high' : 'auto'}
           draggable={false}
-          className={`relative w-full h-full object-contain p-[2px] transition-opacity duration-150 ${showImage ? 'opacity-100' : 'opacity-0'}`}
+          className={`relative w-full h-full object-contain p-[2px] ${isKnownGood ? '' : 'transition-opacity duration-150'} ${showImage ? 'opacity-100' : 'opacity-0'}`}
           onLoad={(e) => {
             const img = e.currentTarget;
             // Reject tiny favicons (<24px) — Google sometimes returns 16x16
@@ -1008,6 +1013,7 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
             if (!mounted.current) return;
             setLoaded(true);
             resolved[sym] = src;
+            pinImageInMemory(src);
             persist();
           }}
           onError={() => {
@@ -1017,8 +1023,6 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
             if (next >= sources.length) {
               resolved[sym] = '__fallback__';
               persist();
-              // Last resort: ask the server (Firecrawl + Wikipedia)
-              // to seed a high-quality logo for this symbol.
               if (domain || name) requestServerSeed(sym, domain, name);
             }
           }}
@@ -1028,7 +1032,6 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
   }
 
   // ---- Beautiful generated fallback -----------------------------------
-  // If we have a built-in SVG, prefer it over gradient initials
   if (builtInLogo) {
     return (
       <div
@@ -1056,4 +1059,4 @@ export default function StockLogo({ symbol, name, size = 'md', className = '' }:
       <span className="drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)]">{initials}</span>
     </div>
   );
-}
+});
