@@ -264,6 +264,7 @@ const App = () => {
           <StatusBarGuard />
           
           <Suspense fallback={null}>
+            <RouteFade>
             <Routes>
               <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
               <Route path="/portfolio" element={<ProtectedRoute><Portfolio /></ProtectedRoute>} />
