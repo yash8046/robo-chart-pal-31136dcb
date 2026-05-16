@@ -246,10 +246,10 @@ export default function CryptoPage() {
             {/* Brand row */}
             <div className="flex items-center justify-between mb-2.5">
               <div className="flex items-center gap-1.5">
-                <div className="p-1 rounded-lg bg-warning/10">
-                  <Bitcoin className="w-4 h-4 text-warning" />
+                <div className="p-1 rounded-lg bg-primary/10">
+                  <Zap className="w-4 h-4 text-primary" />
                 </div>
-                <span className="text-base font-bold text-foreground tracking-tight">Crypto</span>
+                <span className="text-base font-bold text-foreground tracking-tight">AlgoInsight</span>
               </div>
               <div className="flex items-center gap-2">
                 <Link
