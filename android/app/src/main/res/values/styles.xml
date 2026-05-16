@@ -10,6 +10,8 @@
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@color/splash_background</item>
+        <item name="android:colorBackground">@color/splash_background</item>
+        <item name="colorBackgroundFloating">@color/splash_background</item>
         <item name="colorPrimary">@color/splash_background</item>
         <item name="colorPrimaryDark">@color/splash_background</item>
         <item name="colorAccent">@android:color/white</item>
@@ -28,6 +30,8 @@
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@color/splash_background</item>
+        <item name="android:colorBackground">@color/splash_background</item>
+        <item name="colorBackgroundFloating">@color/splash_background</item>
         <item name="android:statusBarColor">@color/splash_background</item>
         <item name="android:navigationBarColor">@color/splash_background</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>

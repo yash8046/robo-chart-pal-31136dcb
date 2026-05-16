@@ -91,11 +91,6 @@ export default function SplashOverlay() {
       boot.classList.add('hide');
       setTimeout(() => boot.remove(), 360);
     }
-    if (Capacitor.isNativePlatform()) {
-      import('@capacitor/splash-screen')
-        .then(({ SplashScreen }) => SplashScreen.hide({ fadeOutDuration: 200 }))
-        .catch(() => {});
-    }
   }, [show]);
 
   // Smooth eased fake-progress until auth resolves.

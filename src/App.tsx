@@ -23,6 +23,8 @@ import { useTradingStore } from "@/stores/tradingStore";
 import { useCryptoStore } from "@/stores/cryptoStore";
 import { supabase } from "@/integrations/supabase/client";
 import { flagStore, useFeatureEnabled } from "@/lib/featureFlags";
+import { Capacitor } from "@capacitor/core";
+import { SplashScreen } from "@capacitor/splash-screen";
 
 /**
  * Wraps dynamic import() to recover from stale chunk hashes after a redeploy.
@@ -241,6 +243,21 @@ const App = () => {
       // Clear the error hash and go to root
       window.location.hash = '/';
     }
+  }, []);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    let cancelled = false;
+    const frame = window.requestAnimationFrame(() => {
+      if (cancelled) return;
+      SplashScreen.hide({ fadeOutDuration: 200 }).catch(() => {});
+    });
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frame);
+    };
   }, []);
 
   const standaloneRoute = standaloneRouteMap[window.location.pathname as keyof typeof standaloneRouteMap];
