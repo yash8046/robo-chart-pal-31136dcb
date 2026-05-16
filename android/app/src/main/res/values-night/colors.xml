@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DARK splash surface. Used automatically when the device is in DARK
+         system UI mode (Android Day/Night resource resolution). Matches the
+         deep-navy background of the dark JS splash so the native cold-start
+         frame and the React splash are visually identical. -->
+    <color name="splash_background">#111827</color>
+    <color name="splash_background_dark">#111827</color>
+</resources>
