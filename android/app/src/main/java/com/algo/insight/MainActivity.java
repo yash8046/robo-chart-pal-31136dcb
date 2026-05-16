@@ -1,5 +1,6 @@
 package com.algo.insight;
 
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
@@ -15,19 +16,30 @@ import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    // Brand neutral fintech surface. MUST match colors.xml splash_background,
-    // capacitor.config backgroundColor, and the JS splash first frame.
-    private static final int BRAND_BG = Color.parseColor("#111827");
+    // Day/Night brand surfaces. Resolved at runtime against the system UI
+    // mode so the cold-start frame matches the user's device theme exactly.
+    //  - DARK system  -> deep navy fintech surface (#111827)
+    //  - LIGHT system -> cream surface (#F4F7FB)
+    // Matches values/colors.xml + values-night/colors.xml splash_background.
+    private static final int BRAND_BG_DARK  = Color.parseColor("#111827");
+    private static final int BRAND_BG_LIGHT = Color.parseColor("#F4F7FB");
+
+    private int resolveBrandBg() {
+        int mode = getResources().getConfiguration().uiMode
+            & Configuration.UI_MODE_NIGHT_MASK;
+        return mode == Configuration.UI_MODE_NIGHT_YES ? BRAND_BG_DARK : BRAND_BG_LIGHT;
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
 
+        final int brandBg = resolveBrandBg();
+
         // Guarantee the very first frame of the Activity window is branded.
-        // Even if a theme attribute is dropped by a vendor ROM, this paints
-        // the window surface to BRAND_BG before any view is inflated — fully
-        // eliminates the black cold-start frame on Android 12/13/14.
-        getWindow().setBackgroundDrawable(new ColorDrawable(BRAND_BG));
+        // Picks the dark/light variant from the SYSTEM theme so the user
+        // never sees a wrong-mode flash before the WebView paints.
+        getWindow().setBackgroundDrawable(new ColorDrawable(brandBg));
 
         // Register custom plugins before super.onCreate
         registerPlugin(BillingPlugin.class);
@@ -48,7 +60,7 @@ public class MainActivity extends BridgeActivity {
         // window hierarchy it shows brand color instead of the default white/black.
         WebView wv = getBridge().getWebView();
         if (wv != null) {
-            wv.setBackgroundColor(BRAND_BG);
+            wv.setBackgroundColor(brandBg);
         }
 
         applySafeAreaInsetsToWebView();

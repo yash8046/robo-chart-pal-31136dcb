@@ -60,7 +60,15 @@ const PALETTES = {
 type Mode = keyof typeof PALETTES;
 function readThemeMode(): Mode {
   try {
-    return localStorage.getItem('algoinsight-theme') === 'dark' ? 'dark' : 'light';
+    const stored = localStorage.getItem('algoinsight-theme'); // 'light' | 'dark' | 'system' | null
+    if (stored === 'dark') return 'dark';
+    if (stored === 'light') return 'light';
+    // No explicit pref (or 'system') — follow the OS so the splash matches
+    // the native cold-start frame (values-night/ vs values/ splash_background).
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+      return 'dark';
+    }
+    return 'light';
   } catch {
     return 'light';
   }
