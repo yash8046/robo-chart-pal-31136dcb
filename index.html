@@ -203,24 +203,10 @@
     }
   </style>
   <script>
-    // Pick splash theme BEFORE first paint to match the native cold-start frame.
-    //   1. If the user has a persisted app theme -> use it (continuity).
-    //   2. Otherwise -> follow the SYSTEM theme (same signal Android used to
-    //      pick values/ vs values-night/ splash_background), so the React
-    //      splash and the native splash are visually identical.
+    // Splash is ALWAYS the light cream surface — never apply bs-dark on boot.
     (function () {
       try {
-        var stored = localStorage.getItem('algoinsight-theme'); // 'light' | 'dark' | 'system' | null
-        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var isDark =
-          stored === 'dark' ||
-          ((stored === null || stored === 'system') && prefersDark);
-        if (isDark) {
-          document.documentElement.classList.add('bs-dark');
-          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#111827');
-        } else {
-          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#F4F7FB');
-        }
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#F4F7FB');
       } catch (e) {}
     })();
   </script>
