@@ -358,11 +358,12 @@ export default function SplashOverlay() {
             }}
           />
 
-          {/* Logo */}
+          {/* Logo — enters at the *exact* resting state of the inline
+              boot-splash logo so the handoff is invisible. No fade-in. */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.78, y: 6 }}
+            initial={{ opacity: 1, scale: 1, y: 0 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0 }}
             className="relative flex flex-col items-center gap-4"
           >
             <motion.div
