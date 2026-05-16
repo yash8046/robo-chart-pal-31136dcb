@@ -133,6 +133,10 @@
     --app-safe-area-inset-right: env(safe-area-inset-right, 0px);
     --app-safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
     --app-safe-area-inset-left: env(safe-area-inset-left, 0px);
+    /* Material Design "Fast Out, Slow In" — native-feeling easing curve. */
+    --ease-material: cubic-bezier(0.4, 0.0, 0.2, 1);
+    --ease-material-decel: cubic-bezier(0.0, 0.0, 0.2, 1);
+    --ease-material-accel: cubic-bezier(0.4, 0.0, 1, 1);
   }
 
   * {
@@ -147,7 +151,7 @@
     height: 100dvh;
     max-width: 100%;
     overflow-x: hidden;
-    transition: background-color 0.3s ease, color 0.3s ease;
+    transition: background-color 0.25s var(--ease-material), color 0.25s var(--ease-material);
   }
 
   body {
@@ -161,8 +165,8 @@
 
   * {
     transition-property: background-color, border-color, color, fill, stroke;
-    transition-duration: 0.3s;
-    transition-timing-function: ease;
+    transition-duration: 0.25s;
+    transition-timing-function: var(--ease-material);
   }
 
   /* Android fallback: when env(safe-area-inset-top) is 0 on older WebViews,
