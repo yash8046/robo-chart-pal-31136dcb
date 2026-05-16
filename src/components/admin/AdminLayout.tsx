@@ -155,7 +155,7 @@ export default function AdminLayout() {
             </div>
 
             <nav className="space-y-0.5 px-2 pb-4">
-              {NAV.map(({ to, label, icon: Icon, end }) => (
+              {visibleNav.map(({ to, label, icon: Icon, end }) => (
                 <NavLink
                   key={to}
                   to={to}
