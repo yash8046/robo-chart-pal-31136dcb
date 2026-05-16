@@ -1,4 +1,6 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Capacitor } from "@capacitor/core";
+import { SplashScreen as CapacitorSplashScreen } from "@capacitor/splash-screen";
 import SplashScreen from "./components/SplashScreen";
 
 /**
@@ -40,14 +42,54 @@ const NotifyReady = () => {
   return null;
 };
 
-const App = () => (
-  <>
-    <SplashScreen />
-    <Suspense fallback={null}>
-      <NotifyReady />
-      <MainApp />
-    </Suspense>
-  </>
-);
+const hideSplash = async () => {
+  try {
+    if (Capacitor.isNativePlatform()) {
+      await CapacitorSplashScreen.hide({ fadeOutDuration: 200 });
+    }
+  } catch (error) {
+    console.error("Capacitor Splash Screen Error:", error);
+  }
+};
+
+const App = () => {
+  const [isReady, setIsReady] = useState(false);
+
+  useEffect(() => {
+    let isHidden = false;
+
+    const forceHideSplash = async () => {
+      if (isHidden) return;
+      try {
+        await hideSplash();
+      } finally {
+        isHidden = true;
+        (window as any).__algoinsightReady__ = true;
+        window.dispatchEvent(new Event("algoinsight:app-ready"));
+        setIsReady(true);
+      }
+    };
+
+    requestAnimationFrame(() => {
+      forceHideSplash();
+    });
+
+    const timeout = window.setTimeout(() => {
+      forceHideSplash();
+    }, 2500);
+
+    return () => window.clearTimeout(timeout);
+  }, []);
+
+  return (
+    <>
+      {!isReady && <SplashScreen />}
+      <Suspense fallback={null}>
+        <NotifyReady />
+        <MainApp />
+      </Suspense>
+    </>
+  );
+};
 
 export default App;
