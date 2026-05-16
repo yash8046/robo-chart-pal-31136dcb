@@ -285,10 +285,7 @@ export async function initAdMob(): Promise<void> {
   isAdFreeUser().then(() => syncEffectiveAdFree()).catch(() => {});
 
   // Re-sync whenever the admin toggles the Master Ads (or any ad-config) switch.
-  try {
-    const { useAdSystem } = require('@/config/adSystem');
-    useAdSystem.subscribe(() => { syncEffectiveAdFree(); });
-  } catch {}
+  try { useAdSystem.subscribe(() => { syncEffectiveAdFree(); }); } catch {}
 
   try {
     await AdMob.initialize({ initializeForTesting: USE_TEST_ADS });
