@@ -10,6 +10,7 @@ import { GamificationProvider } from "@/contexts/GamificationContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AppSkeleton from "@/components/AppSkeleton";
 import SplashOverlay from "@/components/SplashOverlay";
+import PageTransition from "@/components/PageTransition";
 import { Capacitor } from "@capacitor/core";
 
 import LimitOrderWatcher from "@/components/LimitOrderWatcher";
@@ -222,20 +223,7 @@ function StatusBarGuard() {
   return null;
 }
 
-/**
- * Lightweight route transition wrapper. Re-keys on pathname change so the new
- * page tree mounts with a short opacity fade — purely GPU-composited, no
- * layout thrash. Uses `display: contents` so the wrapper itself is invisible
- * to flex/grid parents (pages keep their own h-[100dvh] layouts intact),
- * while the inner key bump still triggers React's mount animation on children
- * that opt-in via `animate-fade-in`.
- */
-function RouteTransition({ children }: { children: React.ReactNode }) {
-  const { pathname } = useLocation();
-  // `display:contents` keeps DOM layout identical to having no wrapper;
-  // the `key` forces a remount so animate-fade-in classes on the page replay.
-  return <div key={pathname} style={{ display: 'contents' }}>{children}</div>;
-}
+// Page transitions are handled by <PageTransition /> from PageTransition.tsx.
 
 const App = () => {
   useEffect(() => {
@@ -280,7 +268,7 @@ const App = () => {
           <StatusBarGuard />
           
           <Suspense fallback={null}>
-            <RouteTransition>
+            <PageTransition>
               <Routes>
               <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
               <Route path="/portfolio" element={<ProtectedRoute><Portfolio /></ProtectedRoute>} />
@@ -330,7 +318,7 @@ const App = () => {
               {/* Catch-all: redirect unknown routes to home */}
               <Route path="*" element={<NotFound />} />
               </Routes>
-            </RouteTransition>
+            </PageTransition>
           </Suspense>
           <MobileBottomNav />
           <AlgoBotBubble />
