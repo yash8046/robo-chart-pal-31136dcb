@@ -287,6 +287,7 @@ const MANUAL_LOGO_SYMBOLS = new Set([
   'TATASTEEL', 'COALINDIA', 'ASIANPAINT', 'NESTLEIND', 'JSWSTEEL', 'CIPLA', 'TECHM',
   'TATACOMM', 'ABCAPITAL',
   'WAAREEENER', 'TVSELECT', 'OLAELEC', 'IRMENERGY', 'SYLPH',
+  'V', 'VISA',
 ]);
 
 async function requestServerSeed(sym: string, domain: string | null, name?: string) {
@@ -327,7 +328,7 @@ function pickGradient(seed: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
-type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | 'bajajfin' | 'bajajauto' | 'tcs' | 'hdfcbank' | 'kotakbank' | 'tatamotors' | 'ntpc' | 'titan' | 'nvda' | 'amzn' | 'meta' | 'msft' | 'googl' | 'tsla' | 'nflx' | 'wipro' | 'sunpharma' | 'hcltech' | 'maruti' | 'adanient' | 'hindunilvr' | 'itc' | 'powergrid' | 'tatasteel' | 'coalindia' | 'asianpaint' | 'nestleind' | 'jswsteel' | 'cipla' | 'techm' | 'tatacomm' | 'abcapital';
+type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | 'bajajfin' | 'bajajauto' | 'tcs' | 'hdfcbank' | 'kotakbank' | 'tatamotors' | 'ntpc' | 'titan' | 'nvda' | 'amzn' | 'meta' | 'msft' | 'googl' | 'tsla' | 'nflx' | 'wipro' | 'sunpharma' | 'hcltech' | 'maruti' | 'adanient' | 'hindunilvr' | 'itc' | 'powergrid' | 'tatasteel' | 'coalindia' | 'asianpaint' | 'nestleind' | 'jswsteel' | 'cipla' | 'techm' | 'tatacomm' | 'abcapital' | 'visa';
 
 function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
   const sym = cleanSymbol(symbol);
@@ -349,6 +350,7 @@ function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
     COALINDIA: 'coalindia', ASIANPAINT: 'asianpaint', NESTLEIND: 'nestleind',
     JSWSTEEL: 'jswsteel', CIPLA: 'cipla', TECHM: 'techm',
     TATACOMM: 'tatacomm', ABCAPITAL: 'abcapital',
+    V: 'visa', VISA: 'visa',
   };
   return map[sym] || null;
 }
@@ -888,6 +890,30 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
           <path d="M32 18 L36 24 L28 14 Z" fill="#F7C948" />
         </g>
         <text x="32" y="50" textAnchor="middle" dominantBaseline="middle" fill="#C0392B" fontFamily="Inter, Arial, sans-serif" fontSize="5.5" fontWeight="800" letterSpacing="0.2">AB CAPITAL</text>
+      </svg>
+    );
+  }
+
+  if (kind === 'visa') {
+    // Visa — signature navy field with white wordmark and gold accent bar
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#1A1F71" />
+        <text
+          x="32"
+          y="36"
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fill="#FFFFFF"
+          fontFamily="Inter, Arial, sans-serif"
+          fontSize="18"
+          fontWeight="900"
+          fontStyle="italic"
+          letterSpacing="-0.5"
+        >
+          VISA
+        </text>
+        <rect x="14" y="46" width="36" height="2.5" rx="1.25" fill="#F7B600" />
       </svg>
     );
   }
