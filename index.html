@@ -28,42 +28,44 @@
   <link rel="icon" type="image/png" href="/favicon.png">
   <meta name="theme-color" content="#0B0F1A" />
   <style>
-    /* Premium pre-React splash — paints instantly, eliminates any white flash
-       between the native Capacitor splash and the React app mounting.
-       Removed from the DOM by SplashOverlay once it has rendered its first frame. */
+    /* Pre-React splash — paints instantly, matches the native splash background
+       EXACTLY (#0B0F1A) and the React SplashOverlay's first frame, so the
+       hand-off native → JS is visually a single continuous splash. */
     html, body { background: #0B0F1A; margin: 0; }
     #boot-splash {
       position: fixed; inset: 0; z-index: 2147483646;
       background:
-        radial-gradient(circle at 50% 40%, rgba(56,189,248,0.18) 0%, rgba(56,189,248,0) 55%),
-        radial-gradient(circle at 50% 60%, rgba(168,85,247,0.12) 0%, rgba(168,85,247,0) 60%),
+        radial-gradient(circle at 50% 38%, rgba(45,212,191,0.20) 0%, rgba(45,212,191,0) 55%),
+        radial-gradient(circle at 50% 75%, rgba(20,184,166,0.10) 0%, rgba(20,184,166,0) 60%),
         #0B0F1A;
       display: flex; align-items: center; justify-content: center;
-      transition: opacity 350ms ease-out;
+      transition: opacity 320ms ease-out;
     }
     #boot-splash.hide { opacity: 0; pointer-events: none; }
-    #boot-splash .ring {
-      width: 96px; height: 96px; border-radius: 24px;
-      background: linear-gradient(135deg, rgba(56,189,248,0.18), rgba(168,85,247,0.18));
-      border: 1px solid rgba(255,255,255,0.08);
-      box-shadow: 0 0 60px rgba(56,189,248,0.25);
+    #boot-splash .tile {
+      width: 96px; height: 96px; border-radius: 22px;
+      background: linear-gradient(135deg, rgba(45,212,191,0.22), rgba(20,184,166,0.10));
+      border: 1px solid rgba(45,212,191,0.30);
+      box-shadow:
+        0 0 0 1px rgba(255,255,255,0.04) inset,
+        0 0 60px rgba(45,212,191,0.30);
       display: flex; align-items: center; justify-content: center;
       animation: bs-pulse 1.6s ease-in-out infinite;
     }
     #boot-splash .bolt {
-      width: 44px; height: 44px; color: #38BDF8;
-      filter: drop-shadow(0 0 12px rgba(56,189,248,0.55));
+      width: 44px; height: 44px; color: #2DD4BF;
+      filter: drop-shadow(0 0 14px rgba(45,212,191,0.65));
     }
     @keyframes bs-pulse {
-      0%,100% { transform: scale(1); box-shadow: 0 0 40px rgba(56,189,248,0.25); }
-      50%     { transform: scale(1.06); box-shadow: 0 0 80px rgba(56,189,248,0.45); }
+      0%,100% { transform: scale(1);    box-shadow: 0 0 0 1px rgba(255,255,255,0.04) inset, 0 0 40px rgba(45,212,191,0.25); }
+      50%     { transform: scale(1.05); box-shadow: 0 0 0 1px rgba(255,255,255,0.04) inset, 0 0 80px rgba(45,212,191,0.50); }
     }
   </style>
 </head>
 
   <body>
     <div id="boot-splash" aria-hidden="true">
-      <div class="ring">
+      <div class="tile">
         <svg class="bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
       </div>
     </div>
