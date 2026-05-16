@@ -278,10 +278,17 @@ export async function initAdMob(): Promise<void> {
   // immediately when a non-pro user signs in after a pro user.
   // Per-show checks in canUseAds() still respect ad-free entitlement.
 
-  // Sync ad-free flag to native App Open Ad manager — first from cache (fast),
-  // then re-sync after backend resolves (authoritative).
-  syncAppOpenAdFree(isAdFreeCached());
-  isAdFreeUser().then((adFree) => syncAppOpenAdFree(adFree)).catch(() => {});
+  // Sync effective ad-free flag to native App Open Ad manager — first from cache (fast),
+  // then re-sync after backend resolves (authoritative). Includes the admin Master Ads
+  // toggle and the remote `ads_global_kill` flag.
+  syncEffectiveAdFree();
+  isAdFreeUser().then(() => syncEffectiveAdFree()).catch(() => {});
+
+  // Re-sync whenever the admin toggles the Master Ads (or any ad-config) switch.
+  try {
+    const { useAdSystem } = require('@/config/adSystem');
+    useAdSystem.subscribe(() => { syncEffectiveAdFree(); });
+  } catch {}
 
   try {
     await AdMob.initialize({ initializeForTesting: USE_TEST_ADS });
