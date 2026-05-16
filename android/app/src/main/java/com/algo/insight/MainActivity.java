@@ -17,7 +17,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     // Native splash base surface. MUST match colors.xml splash_background,
     // capacitor.config backgroundColor, and the JS splash first frame.
-    private static final int BRAND_BG = Color.parseColor("#EAF6F8");
+    private static final int BRAND_BG = Color.parseColor("#F4F7FC");
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
