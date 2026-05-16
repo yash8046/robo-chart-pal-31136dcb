@@ -995,10 +995,10 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
     `${sizeMap.box} rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden ` +
     `transition-transform duration-200 ease-out group-hover:scale-[1.04] ${className}`;
 
-  // ---- Built-in SVG logo takes priority over storage ------------------
-  // Storage objects can be served with content-disposition:attachment which
-  // makes <img> render blank; built-in inline SVGs are guaranteed to paint.
-  if (builtInLogo) {
+  // ---- Built-in SVG logo takes priority only for MANUAL_LOGO_SYMBOLS ---
+  // (e.g. VISA whose storage object is served as attachment). For all other
+  // tickers, storage logos remain the primary source.
+  if (builtInLogo && MANUAL_LOGO_SYMBOLS.has(sym)) {
     return (
       <div
         className={`${containerBase} bg-background ring-1 ring-white/10 shadow-[0_2px_10px_rgba(0,0,0,0.25)]`}
