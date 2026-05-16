@@ -385,9 +385,9 @@ export default function SplashOverlay() {
               <Zap className="w-14 h-14" strokeWidth={2.2} style={{ color: C.teal, filter: `drop-shadow(0 0 10px ${C.teal})` }} />
             </motion.div>
             <motion.div
-              initial={{ opacity: 0, y: 6 }}
+              initial={{ opacity: 1, y: 0 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3, duration: 0.5 }}
+              transition={{ duration: 0 }}
               className="flex flex-col items-center gap-1.5"
             >
               <span
