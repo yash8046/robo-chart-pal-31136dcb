@@ -84,6 +84,46 @@ export default function SplashOverlay() {
   const [mode] = useState<Mode>(() => readThemeMode());
   const C = PALETTES[mode];
 
+  // Seamless handoff: render the static centered logo on the very first frame
+  // (matches the native Android 12 splash icon position), wait for the browser
+  // to commit that paint, THEN drop the native shield, THEN start animations.
+  // User sees one continuous static logo, no flash.
+  const [startAnimation, setStartAnimation] = useState(false);
+  const handoffDone = useRef(false);
+
+  useLayoutEffect(() => {
+    if (handoffDone.current) return;
+    handoffDone.current = true;
+
+    let cancelled = false;
+    const beginAnimations = () => {
+      if (!cancelled) setStartAnimation(true);
+    };
+
+    // Two rAFs guarantees the static logo paint has been committed to the GPU
+    // before we ask the OS to drop its shield.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(async () => {
+        if (cancelled) return;
+        if (Capacitor.isNativePlatform()) {
+          try {
+            await CapSplashScreen.hide({ fadeOutDuration: 200 });
+          } catch (e) {
+            console.error('Splash handoff hide failed:', e);
+          }
+        }
+        beginAnimations();
+      });
+    });
+
+    // Hard fallback in case rAF never runs (tab hidden, etc.)
+    const fallback = window.setTimeout(beginAnimations, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(fallback);
+    };
+  }, []);
+
   // Always tear down the inline #boot-splash once React has mounted, even when
   // we skip the animated overlay (e.g. returning from a session-cached splash).
   // Otherwise the pre-React HTML splash stays on top of the app and looks blank.
@@ -95,18 +135,19 @@ export default function SplashOverlay() {
     return () => clearTimeout(t);
   }, []);
 
-  // Smooth eased fake-progress until auth resolves.
+  // Smooth eased fake-progress until auth resolves. Gated on handoff so the
+  // progress bar doesn't tick forward during the static pre-animation frame.
   useEffect(() => {
-    if (!show) return;
+    if (!show || !startAnimation) return;
     const id = setInterval(() => {
       setProgress((p) => (p < 90 ? p + (90 - p) * 0.08 : p));
     }, 90);
     return () => clearInterval(id);
-  }, [show]);
+  }, [show, startAnimation]);
 
   // Dismiss when auth resolves (min visible + hard max-timeout safety net).
   useEffect(() => {
-    if (!show) return;
+    if (!show || !startAnimation) return;
     const elapsed = Date.now() - mountedAt;
     let dismissTimer: number | undefined;
     if (!loading) {
@@ -125,7 +166,7 @@ export default function SplashOverlay() {
       if (dismissTimer) clearTimeout(dismissTimer);
       clearTimeout(safety);
     };
-  }, [loading, mountedAt, show]);
+  }, [loading, mountedAt, show, startAnimation]);
 
   return (
     <AnimatePresence>
