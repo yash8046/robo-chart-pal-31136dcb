@@ -132,6 +132,51 @@ const CryptoListPage = lazyWithRetry(() => import("./pages/CryptoListPage.tsx"))
 const NotFound = lazyWithRetry(() => import("./pages/NotFound.tsx"));
 const BannedPage = lazyWithRetry(() => import("./pages/BannedPage.tsx"));
 
+/**
+ * Map of every user-facing route → its dynamic import factory.
+ * Used by `preloadAllRouteChunks` to warm chunks during idle time so subsequent
+ * navigations are instant (no Suspense fallback, no PageTransition flash).
+ */
+const routeImports: Record<string, () => Promise<unknown>> = {
+  "/": () => import("./pages/Index.tsx"),
+  "/portfolio": () => import("./pages/Portfolio.tsx"),
+  "/portfolio/performance": () => import("./pages/PortfolioPerformancePage.tsx"),
+  "/portfolio/stocks/performance": () => import("./pages/StockPerformancePage.tsx"),
+  "/portfolio/crypto/performance": () => import("./pages/CryptoPerformancePage.tsx"),
+  "/crypto": () => import("./pages/CryptoPage.tsx"),
+  "/charts": () => import("./pages/ChartsPage.tsx"),
+  "/backtest": () => import("./pages/BacktestPage.tsx"),
+  "/sip": () => import("./pages/SipPage.tsx"),
+  "/stock-detail": () => import("./pages/StockDetailPage.tsx"),
+  "/crypto-detail": () => import("./pages/CryptoDetailPage.tsx"),
+  "/credits": () => import("./pages/CreditsPage.tsx"),
+  "/profile": () => import("./pages/ProfilePage.tsx"),
+  "/stock-list": () => import("./pages/StockListPage.tsx"),
+  "/crypto-list": () => import("./pages/CryptoListPage.tsx"),
+};
+
+let allRoutesPreloaded = false;
+function preloadAllRouteChunks() {
+  if (allRoutesPreloaded) return;
+  allRoutesPreloaded = true;
+  const schedule: (cb: () => void) => void =
+    (window as any).requestIdleCallback?.bind(window) ??
+    ((cb: () => void) => setTimeout(cb, 300));
+  const factories = Object.values(routeImports);
+  // Warm in small batches so we don't saturate the WebView's HTTP/2 pipe.
+  let i = 0;
+  const step = () => {
+    schedule(() => {
+      const batch = factories.slice(i, i + 3);
+      batch.forEach((fn) => { fn().catch(() => {}); });
+      i += 3;
+      if (i < factories.length) step();
+    });
+  };
+  step();
+}
+
+
 function FeatureGate({ flag, children }: { flag: string; children: React.ReactNode }) {
   const enabled = useFeatureEnabled(flag);
   return enabled ? <>{children}</> : <NotFound />;
@@ -230,6 +275,10 @@ const App = () => {
     document.title = "AlgoInsight v4.1 — AI Market Analysis";
     setupDeepLinkListener();
     initNativeGoogleAuth();
+
+    // Warm up every user-reachable route chunk during idle time so subsequent
+    // navigations land instantly — no Suspense fallback, no transition flash.
+    preloadAllRouteChunks();
 
     // Intercept OAuth error fragments that HashRouter would treat as routes
     const hash = window.location.hash;
