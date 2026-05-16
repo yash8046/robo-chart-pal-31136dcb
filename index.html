@@ -203,10 +203,20 @@
     }
   </style>
   <script>
-    // Splash is ALWAYS the light cream surface — never apply bs-dark on boot.
+    // Splash theme follows the user's stored app theme; falls back to the
+    // SYSTEM theme (prefers-color-scheme) — matches what Android picked for
+    // values/ vs values-night/ splash_background, so no flash.
     (function () {
       try {
-        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#F4F7FB');
+        var stored = localStorage.getItem('algoinsight-theme'); // 'light' | 'dark' | 'system' | null
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var isDark = stored === 'dark' || ((stored === null || stored === 'system') && prefersDark);
+        if (isDark) {
+          document.documentElement.classList.add('bs-dark');
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#111827');
+        } else {
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#F4F7FB');
+        }
       } catch (e) {}
     })();
   </script>
