@@ -59,4 +59,28 @@ public class AlgoInsightApp extends Application {
     public AppOpenAdManager getAppOpenAdManager() {
         return appOpenAdManager;
     }
+
+    /**
+     * Reads the persisted app theme written by ThemePrefsPlugin and forces the
+     * AppCompat night-mode for the whole process. This makes Android resolve
+     * the launch theme (values vs values-night) using the in-app selection so
+     * the very first OS-painted splash frame matches the user's choice — even
+     * when it differs from the device system theme.
+     */
+    private void applyStoredNightMode() {
+        try {
+            String theme = ThemePrefsPlugin.readTheme(this); // "light" | "dark" | "system"
+            int mode;
+            if ("dark".equals(theme)) {
+                mode = AppCompatDelegate.MODE_NIGHT_YES;
+            } else if ("light".equals(theme)) {
+                mode = AppCompatDelegate.MODE_NIGHT_NO;
+            } else {
+                mode = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
+            }
+            AppCompatDelegate.setDefaultNightMode(mode);
+        } catch (Throwable t) {
+            Log.e(TAG, "applyStoredNightMode failed", t);
+        }
+    }
 }
