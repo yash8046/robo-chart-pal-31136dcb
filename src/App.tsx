@@ -221,6 +221,21 @@ function StatusBarGuard() {
   return null;
 }
 
+/**
+ * Lightweight route transition wrapper. Re-keys on pathname change so the new
+ * page tree mounts with a short opacity fade — purely GPU-composited, no
+ * layout thrash. Uses `display: contents` so the wrapper itself is invisible
+ * to flex/grid parents (pages keep their own h-[100dvh] layouts intact),
+ * while the inner key bump still triggers React's mount animation on children
+ * that opt-in via `animate-fade-in`.
+ */
+function RouteTransition({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation();
+  // `display:contents` keeps DOM layout identical to having no wrapper;
+  // the `key` forces a remount so animate-fade-in classes on the page replay.
+  return <div key={pathname} style={{ display: 'contents' }}>{children}</div>;
+}
+
 const App = () => {
   useEffect(() => {
     document.title = "AlgoInsight v4.1 — AI Market Analysis";
