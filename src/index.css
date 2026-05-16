@@ -246,19 +246,18 @@
 
   /* Native-grade scrolling: momentum on iOS, contained overscroll on Android,
      and a forced GPU compositor layer so scroll never repaints sibling content. */
+  /* Native-grade scrolling: momentum on iOS, contained overscroll on Android.
+     NOTE: `will-change: scroll-position` is intentionally omitted — always-on
+     will-change creates permanent compositor layers and HURTS perf in WebView. */
   .native-scroll {
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
-    will-change: scroll-position;
-    transform: translateZ(0);
   }
   .native-scroll-x {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-x: contain;
-    will-change: scroll-position;
-    transform: translateZ(0);
   }
 
   .text-gain {
