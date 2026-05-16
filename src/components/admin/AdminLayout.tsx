@@ -110,7 +110,9 @@ export default function AdminLayout() {
         {open && (
           <div
             onClick={() => setOpen(false)}
+            onTouchMove={(e) => e.preventDefault()}
             className="fixed inset-0 z-40 bg-black/60 md:hidden animate-in fade-in duration-150"
+            style={{ touchAction: 'none', overscrollBehavior: 'contain' }}
             aria-hidden="true"
           />
         )}
