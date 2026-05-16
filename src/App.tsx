@@ -221,19 +221,6 @@ function StatusBarGuard() {
   return null;
 }
 
-/**
- * Lightweight route transition: re-keys content on path change so the new page
- * mounts with a GPU-only opacity fade. No layout thrash, no Suspense flash.
- */
-function RouteFade({ children }: { children: React.ReactNode }) {
-  const { pathname } = useLocation();
-  return (
-    <div key={pathname} className="route-fade contents">
-      {children}
-    </div>
-  );
-}
-
 const App = () => {
   useEffect(() => {
     document.title = "AlgoInsight v4.1 — AI Market Analysis";
