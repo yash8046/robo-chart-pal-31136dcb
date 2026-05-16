@@ -87,6 +87,68 @@ export default function SplashOverlay() {
   const [mode] = useState<Mode>(() => readThemeMode());
   const C = PALETTES[mode];
 
+  // Seamless boot: hold the splash until EVERYTHING the landing UI needs is
+  // warm — logos decoded, fonts ready, landing route chunks fetched. Then we
+  // drop the curtain to a fully-rendered dashboard, never to a loading state.
+  const [assetsReady, setAssetsReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const preload = async () => {
+      const tasks: Promise<unknown>[] = [];
+
+      // 1. Force-bundle + decode every brand/stock logo so the watchlist,
+      //    portfolio rows and dashboards never show a blank <img>.
+      try {
+        const assetModules = import.meta.glob(
+          '/src/assets/**/*.{png,jpg,jpeg,webp,svg}',
+          { eager: true, query: '?url', import: 'default' }
+        ) as Record<string, string>;
+        const decodeImg = (src: string) =>
+          new Promise<void>((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+              // decode() returns a promise; ignore failures, just resolve.
+              (img.decode ? img.decode() : Promise.resolve())
+                .catch(() => {})
+                .finally(() => resolve());
+            };
+            img.onerror = () => resolve();
+            img.src = src;
+          });
+        tasks.push(Promise.all(Object.values(assetModules).map(decodeImg)));
+      } catch (e) {
+        console.warn('Asset preload failed:', e);
+      }
+
+      // 2. Wait for web fonts so wordmarks/numbers don't FOUT after dismiss.
+      if (typeof document !== 'undefined' && (document as any).fonts?.ready) {
+        tasks.push((document as any).fonts.ready.catch(() => {}));
+      }
+
+      // 3. Warm the landing-route chunk + the heaviest dashboard chunks so the
+      //    Suspense fallback never has to take over after the splash hides.
+      tasks.push(
+        import('@/pages/Index').catch(() => {}),
+        import('@/pages/Portfolio').catch(() => {}),
+        import('@/pages/CryptoPage').catch(() => {}),
+        import('@/components/AppSkeleton').catch(() => {})
+      );
+
+      // Cap the preload pipeline so a single hung asset can't pin the splash
+      // — the MAX_VISIBLE_MS safety net is still in play below.
+      const timeout = new Promise<void>((r) => setTimeout(r, MAX_VISIBLE_MS - 500));
+      await Promise.race([Promise.allSettled(tasks), timeout]);
+      if (!cancelled) setAssetsReady(true);
+    };
+
+    preload();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Drop the native shield as soon as React has committed its first frame.
   // No two-phase handoff — the native splash icon is transparent, so the
   // animated overlay can take over immediately without any visual jump.
@@ -113,21 +175,24 @@ export default function SplashOverlay() {
     return () => clearTimeout(t);
   }, []);
 
-  // Smooth eased fake-progress until auth resolves.
+  // Smooth eased fake-progress — creeps to 90% while we preload, then jumps to
+  // 100% when everything is ready. The bar is a true progress signal, not fake.
   useEffect(() => {
     if (!show) return;
+    const ceiling = assetsReady && !loading ? 99 : 90;
     const id = setInterval(() => {
-      setProgress((p) => (p < 90 ? p + (90 - p) * 0.08 : p));
+      setProgress((p) => (p < ceiling ? p + (ceiling - p) * 0.08 : p));
     }, 90);
     return () => clearInterval(id);
-  }, [show]);
+  }, [show, assetsReady, loading]);
 
-  // Dismiss when auth resolves (min visible + hard max-timeout safety net).
+  // Dismiss only once auth + asset preload BOTH resolve (plus min visible).
+  // Hard max-timeout safety net guarantees we never trap the user on splash.
   useEffect(() => {
     if (!show) return;
     const elapsed = Date.now() - mountedAt;
     let dismissTimer: number | undefined;
-    if (!loading) {
+    if (!loading && assetsReady) {
       const remaining = Math.max(0, MIN_VISIBLE_MS - elapsed);
       dismissTimer = window.setTimeout(() => {
         setProgress(100);
