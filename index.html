@@ -209,13 +209,19 @@
     }
   </style>
   <script>
-    // Apply the user's persisted theme BEFORE the splash paints so light-mode
-    // users never see a dark flash (and vice-versa). next-themes stores the
-    // value as a plain string under our custom key.
+    // Pick splash theme BEFORE first paint to match the native cold-start frame.
+    //   1. If the user has a persisted app theme -> use it (continuity).
+    //   2. Otherwise -> follow the SYSTEM theme (same signal Android used to
+    //      pick values/ vs values-night/ splash_background), so the React
+    //      splash and the native splash are visually identical.
     (function () {
       try {
-        var t = localStorage.getItem('algoinsight-theme');
-        if (t === 'dark') {
+        var stored = localStorage.getItem('algoinsight-theme'); // 'light' | 'dark' | 'system' | null
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var isDark =
+          stored === 'dark' ||
+          ((stored === null || stored === 'system') && prefersDark);
+        if (isDark) {
           document.documentElement.classList.add('bs-dark');
           document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#111827');
         } else {
