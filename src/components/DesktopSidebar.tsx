@@ -5,7 +5,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import AchievementIcon from '@/components/AchievementIcon';
 import { useState } from 'react';
 import ProfileSidebar from '@/components/ProfileSidebar';
-import NotificationCenter from '@/components/NotificationCenter';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 
 const NAV_ITEMS = [
