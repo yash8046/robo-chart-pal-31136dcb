@@ -7,21 +7,24 @@ const config: CapacitorConfig = {
   appId: 'com.algo.insight',
   appName: 'Algo Insight',
   webDir: 'dist',
+  // Paints the WebView surface BEFORE any HTML is parsed. Identical to
+  // windowBackground + splash_background to eliminate the black cold-start
+  // frame between the native splash dismiss and React's first paint.
+  backgroundColor: '#111827',
+  android: {
+    backgroundColor: '#111827',
+  },
   server: {
-    // For dev: uncomment below line and replace with your sandbox URL
-    // url: 'https://a7e49e9c-df92-462b-b2eb-f8503170d316.lovableproject.com?forceHideBadge=true',
-    // For production: comment out the url above
     androidScheme: 'https',
   },
   plugins: {
     SplashScreen: {
-      // Hard fallback only — we hide manually from JS once the custom splash mounts.
       launchShowDuration: 3000,
       launchAutoHide: false,
       launchFadeOutDuration: 250,
-      backgroundColor: "#0B0F1A",
-      androidSplashResourceName: "launch_background",
-      androidScaleType: "CENTER_CROP",
+      backgroundColor: '#111827',
+      androidSplashResourceName: 'launch_background',
+      androidScaleType: 'CENTER_CROP',
       showSpinner: false,
       splashFullScreen: true,
       splashImmersive: true,
@@ -29,7 +32,7 @@ const config: CapacitorConfig = {
     },
     FirebaseAuthentication: {
       skipNativeAuth: false,
-      providers: ["google.com"],
+      providers: ['google.com'],
       googleClientId: GOOGLE_WEB_CLIENT_ID,
     },
   },

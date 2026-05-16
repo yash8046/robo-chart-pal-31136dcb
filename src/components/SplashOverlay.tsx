@@ -11,7 +11,7 @@ const MAX_VISIBLE_MS = 4500;
 // Brand palette per theme. Sourced from index.css design tokens.
 const PALETTES = {
   dark: {
-    bg: '#0B0F1A',
+    bg: '#111827',
     surface: 'rgba(255,255,255,0.04)',
     grid: 'rgba(255,255,255,0.06)',
     teal: '#2DD4BF',
@@ -29,7 +29,7 @@ const PALETTES = {
     bgGradient:
       'radial-gradient(circle at 50% 35%, rgba(45,212,191,0.22) 0%, rgba(45,212,191,0) 55%),' +
       'radial-gradient(circle at 50% 78%, rgba(20,184,166,0.10) 0%, rgba(20,184,166,0) 60%),' +
-      '#0B0F1A',
+      '#111827',
   },
   light: {
     bg: '#F4F7FB',
