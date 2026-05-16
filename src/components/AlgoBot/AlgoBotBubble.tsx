@@ -6,7 +6,16 @@ import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 
-const AlgoBotPanel = lazy(() => import('./AlgoBotPanel'));
+const AlgoBotPanel = lazy(() =>
+  import('./AlgoBotPanel').catch((err) => {
+    // Stale chunk after redeploy — reload once to fetch the new bundle.
+    if (!sessionStorage.getItem('chunk_reload_AlgoBotPanel')) {
+      sessionStorage.setItem('chunk_reload_AlgoBotPanel', '1');
+      window.location.reload();
+    }
+    throw err;
+  })
+);
 
 // Charts is a focused trading workspace — the bubble was overlapping the
 // floating drawing toolbar / edit toolbar, so we hide it there entirely.
