@@ -194,14 +194,23 @@ export default function SplashOverlay() {
     });
   }, []);
 
-  // Always tear down the inline #boot-splash once React has mounted, even when
-  // we skip the animated overlay (e.g. returning from a session-cached splash).
+  // Tear down the inline #boot-splash AFTER React has painted its first frame
+  // of the animated overlay. Double-rAF guarantees the overlay is on screen
+  // before we fade the boot layer — no flash of native dark frame between them.
   useEffect(() => {
     const boot = document.getElementById('boot-splash');
     if (!boot) return;
-    boot.classList.add('hide');
-    const t = setTimeout(() => boot.remove(), 360);
-    return () => clearTimeout(t);
+    const r1 = requestAnimationFrame(() => {
+      const r2 = requestAnimationFrame(() => {
+        boot.classList.add('hide');
+        window.setTimeout(() => boot.remove(), 420);
+      });
+      (window as any).__bs_r2 = r2;
+    });
+    return () => {
+      cancelAnimationFrame(r1);
+      cancelAnimationFrame((window as any).__bs_r2 || 0);
+    };
   }, []);
 
   // Smooth eased fake-progress — creeps to 90% while we preload, then jumps to
