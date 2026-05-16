@@ -13,8 +13,8 @@ export async function exitFullscreenStatusBar() {
   try {
     const { StatusBar, Style } = await import("@capacitor/status-bar");
     await StatusBar.show();
-    await StatusBar.setOverlaysWebView({ overlay: false });
-    await StatusBar.setBackgroundColor({ color: "#0B0F1A" });
+    await StatusBar.setOverlaysWebView({ overlay: true });
+    await StatusBar.setBackgroundColor({ color: "#00000000" });
     await StatusBar.setStyle({ style: Style.Dark });
   } catch {}
 }
