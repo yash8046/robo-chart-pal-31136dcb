@@ -83,15 +83,16 @@ export default function SplashOverlay() {
   const [mode] = useState<Mode>(() => readThemeMode());
   const C = PALETTES[mode];
 
-  // Take over from the native + inline splash on first paint.
+  // Always tear down the inline #boot-splash once React has mounted, even when
+  // we skip the animated overlay (e.g. returning from a session-cached splash).
+  // Otherwise the pre-React HTML splash stays on top of the app and looks blank.
   useEffect(() => {
-    if (!show) return;
     const boot = document.getElementById('boot-splash');
-    if (boot) {
-      boot.classList.add('hide');
-      setTimeout(() => boot.remove(), 360);
-    }
-  }, [show]);
+    if (!boot) return;
+    boot.classList.add('hide');
+    const t = setTimeout(() => boot.remove(), 360);
+    return () => clearTimeout(t);
+  }, []);
 
   // Smooth eased fake-progress until auth resolves.
   useEffect(() => {
