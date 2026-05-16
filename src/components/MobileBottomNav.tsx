@@ -84,7 +84,7 @@ export default function MobileBottomNav() {
                 key={tab.to}
                 to={tab.to}
                 className="relative flex-1 flex flex-col items-center justify-center min-h-[52px] sm:min-h-[58px] group"
-                style={{ WebkitTapHighlightColor: 'transparent' }}
+                style={{ WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation' }}
               >
                 {/* Active pill */}
                 <div
