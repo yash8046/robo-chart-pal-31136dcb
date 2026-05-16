@@ -4,7 +4,7 @@ import AppSkeleton from '@/components/AppSkeleton';
 import AuthPage from '@/pages/AuthPage';
 import { ShieldAlert, LogOut, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
 
 export default function AdminGuard({ children, require }: { children: React.ReactNode; require?: AppRole | AppRole[] }) {
   const { isAdmin, has, loading } = useAdminRole();
