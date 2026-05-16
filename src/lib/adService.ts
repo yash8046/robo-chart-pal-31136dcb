@@ -15,7 +15,7 @@ import {
   shouldShowStartupAd as engineShouldShowStartupAd,
   shouldShowResumeAd as engineShouldShowResumeAd,
 } from '@/services/adDecisionEngine';
-import { getAdConfig } from '@/config/adSystem';
+import { getAdConfig, useAdSystem } from '@/config/adSystem';
 import type { AdPlacement } from '@/config/adSystem';
 
 interface AppOpenAdPlugin {
