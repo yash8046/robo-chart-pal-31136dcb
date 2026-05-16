@@ -894,6 +894,30 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
     );
   }
 
+  if (kind === 'visa') {
+    // Visa — signature navy field with white wordmark and gold accent bar
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#1A1F71" />
+        <text
+          x="32"
+          y="36"
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fill="#FFFFFF"
+          fontFamily="Inter, Arial, sans-serif"
+          fontSize="18"
+          fontWeight="900"
+          fontStyle="italic"
+          letterSpacing="-0.5"
+        >
+          VISA
+        </text>
+        <rect x="14" y="46" width="36" height="2.5" rx="1.25" fill="#F7B600" />
+      </svg>
+    );
+  }
+
   return null;
 }
 
