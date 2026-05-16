@@ -99,6 +99,9 @@ export default function SplashOverlay() {
   const [assetsReady, setAssetsReady] = useState(false);
 
   useEffect(() => {
+    // Web build: nothing to bridge — mark assets ready immediately so any
+    // legacy dismiss path that still depends on this flag resolves.
+    if (!isNative) { setAssetsReady(true); return; }
     let cancelled = false;
 
     const preload = async () => {
