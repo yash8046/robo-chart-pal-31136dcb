@@ -24,9 +24,15 @@ export default function PageTransition({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
 
   if (IS_NATIVE) {
-    // Instant swap — matches native tab-switch feel.
+    // Premium-but-safe: incoming-only fade + 4px rise. No AnimatePresence,
+    // no exit anim → outgoing route unmounts instantly (zero double-mount cost,
+    // which was the source of the previous tap-delay regression).
+    // Pure opacity + transform → composited on the GPU, ~140ms, single frame budget.
+    // `key={pathname}` remounts the wrapper so the CSS animation re-fires on every route.
     return (
       <div
+        key={pathname}
+        className="native-page-enter"
         style={{
           position: "relative",
           width: "100%",

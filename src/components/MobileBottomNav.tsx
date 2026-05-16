@@ -83,7 +83,7 @@ export default function MobileBottomNav() {
               <Link
                 key={tab.to}
                 to={tab.to}
-                className="relative flex-1 flex flex-col items-center justify-center min-h-[52px] sm:min-h-[58px] group"
+                className="relative flex-1 flex flex-col items-center justify-center min-h-[52px] sm:min-h-[58px] group anim-press"
                 style={{ WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation' }}
               >
                 {/* Active pill */}
@@ -102,7 +102,7 @@ export default function MobileBottomNav() {
                     opacity: isActive ? 1 : 0,
                     transform: isActive ? 'scale(1)' : 'scale(0.85)',
                     transition: IS_NATIVE
-                      ? 'opacity 140ms linear, transform 140ms linear'
+                      ? 'opacity 180ms var(--ease-out-soft), transform 180ms var(--ease-out-soft)'
                       : 'all 300ms cubic-bezier(0.4,0,0.2,1)',
                   }}
                 />
@@ -118,7 +118,7 @@ export default function MobileBottomNav() {
                     filter: isActive && !IS_NATIVE ? 'drop-shadow(0 0 8px hsl(var(--primary) / 0.55))' : 'none',
                     transform: `translateY(${isActive ? -1 : 0}px)`,
                     transition: IS_NATIVE
-                      ? 'color 140ms linear, transform 140ms linear'
+                      ? 'color 180ms var(--ease-out-soft), transform 180ms var(--ease-out-soft)'
                       : 'all 300ms cubic-bezier(0.4,0,0.2,1)',
                   }}
                   strokeWidth={isActive ? 2.3 : 1.8}
