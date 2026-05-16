@@ -140,10 +140,7 @@ export default function SplashOverlay() {
           transition={{ duration: 0.4, ease: 'easeOut' }}
           className="fixed inset-0 z-[2147483647] flex flex-col items-center justify-center overflow-hidden"
           style={{
-            background:
-              `radial-gradient(circle at 50% 35%, rgba(45,212,191,0.22) 0%, rgba(45,212,191,0) 55%),` +
-              `radial-gradient(circle at 50% 78%, rgba(20,184,166,0.10) 0%, rgba(20,184,166,0) 60%),` +
-              BRAND.bg,
+            background: C.bgGradient,
             paddingTop: 'env(safe-area-inset-top)',
             paddingBottom: 'env(safe-area-inset-bottom)',
           }}
@@ -154,13 +151,11 @@ export default function SplashOverlay() {
             className="absolute inset-0 pointer-events-none opacity-[0.18]"
             style={{
               backgroundImage:
-                'linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px),' +
-                'linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px)',
+                `linear-gradient(${C.grid} 1px, transparent 1px),` +
+                `linear-gradient(90deg, ${C.grid} 1px, transparent 1px)`,
               backgroundSize: '40px 40px',
-              maskImage:
-                'radial-gradient(ellipse at center, #000 30%, transparent 75%)',
-              WebkitMaskImage:
-                'radial-gradient(ellipse at center, #000 30%, transparent 75%)',
+              maskImage: 'radial-gradient(ellipse at center, #000 30%, transparent 75%)',
+              WebkitMaskImage: 'radial-gradient(ellipse at center, #000 30%, transparent 75%)',
             }}
           />
 
@@ -173,13 +168,13 @@ export default function SplashOverlay() {
           >
             <defs>
               <linearGradient id="ai-line" x1="0" x2="1" y1="0" y2="0">
-                <stop offset="0%" stopColor={BRAND.teal} stopOpacity="0" />
-                <stop offset="50%" stopColor={BRAND.teal} stopOpacity="1" />
-                <stop offset="100%" stopColor={BRAND.tealDeep} stopOpacity="0" />
+                <stop offset="0%" stopColor={C.teal} stopOpacity="0" />
+                <stop offset="50%" stopColor={C.teal} stopOpacity="1" />
+                <stop offset="100%" stopColor={C.tealDeep} stopOpacity="0" />
               </linearGradient>
               <linearGradient id="ai-fill" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor={BRAND.teal} stopOpacity="0.32" />
-                <stop offset="100%" stopColor={BRAND.teal} stopOpacity="0" />
+                <stop offset="0%" stopColor={C.teal} stopOpacity="0.32" />
+                <stop offset="100%" stopColor={C.teal} stopOpacity="0" />
               </linearGradient>
             </defs>
 
@@ -195,7 +190,7 @@ export default function SplashOverlay() {
               { x: 310, o: 28, c: 36, h: 22, l: 42, up: false },
               { x: 350, o: 36, c: 18, h: 12, l: 40, up: true  },
             ].map((cs, i) => {
-              const color = cs.up ? BRAND.gain : BRAND.loss;
+              const color = cs.up ? C.gain : C.loss;
               const top = Math.min(cs.o, cs.c);
               const h = Math.abs(cs.c - cs.o);
               return (
@@ -228,7 +223,7 @@ export default function SplashOverlay() {
               initial={{ pathLength: 0 }}
               animate={{ pathLength: 1 }}
               transition={{ duration: 1.6, ease: 'easeInOut' }}
-              style={{ filter: `drop-shadow(0 0 6px ${BRAND.teal})` }}
+              style={{ filter: `drop-shadow(0 0 6px ${C.teal})` }}
             />
           </svg>
 
@@ -239,8 +234,7 @@ export default function SplashOverlay() {
             transition={{ duration: 1.8, ease: 'easeOut', repeat: Infinity, repeatType: 'reverse' }}
             className="absolute w-[320px] h-[320px] rounded-full pointer-events-none"
             style={{
-              background:
-                `radial-gradient(circle, rgba(45,212,191,0.40) 0%, rgba(45,212,191,0.08) 45%, transparent 70%)`,
+              background: `radial-gradient(circle, ${C.tealHaloA} 0%, ${C.tealHaloB} 45%, transparent 70%)`,
               filter: 'blur(28px)',
               willChange: 'transform, opacity',
             }}
@@ -256,20 +250,20 @@ export default function SplashOverlay() {
             <motion.div
               animate={{
                 boxShadow: [
-                  `0 0 0px rgba(45,212,191,0)`,
-                  `0 0 56px rgba(45,212,191,0.55)`,
-                  `0 0 32px rgba(45,212,191,0.32)`,
+                  `0 0 0px ${C.tealHaloB}`,
+                  `0 0 56px ${C.tealHaloA}`,
+                  `0 0 32px ${C.tealHaloB}`,
                 ],
               }}
               transition={{ duration: 1.8, ease: 'easeInOut', repeat: Infinity, repeatType: 'reverse' }}
               className="p-5 rounded-[22px] border backdrop-blur-xl"
               style={{
-                background: `linear-gradient(135deg, rgba(45,212,191,0.22), rgba(20,184,166,0.10))`,
-                borderColor: 'rgba(45,212,191,0.30)',
+                background: C.tileBg,
+                borderColor: C.tileBorder,
                 willChange: 'transform, box-shadow',
               }}
             >
-              <Zap className="w-14 h-14" strokeWidth={2.2} style={{ color: BRAND.teal, filter: `drop-shadow(0 0 10px ${BRAND.teal})` }} />
+              <Zap className="w-14 h-14" strokeWidth={2.2} style={{ color: C.teal, filter: `drop-shadow(0 0 10px ${C.teal})` }} />
             </motion.div>
             <motion.div
               initial={{ opacity: 0, y: 6 }}
@@ -278,12 +272,12 @@ export default function SplashOverlay() {
               className="flex flex-col items-center gap-1.5"
             >
               <span
-                className="text-[26px] font-bold tracking-tight text-white"
-                style={{ fontFamily: 'Poppins, system-ui, sans-serif' }}
+                className="text-[26px] font-bold tracking-tight"
+                style={{ fontFamily: 'Poppins, system-ui, sans-serif', color: C.title }}
               >
-                Algo<span style={{ color: BRAND.teal }}>Insight</span>
+                Algo<span style={{ color: C.teal }}>Insight</span>
               </span>
-              <span className="text-[10.5px] uppercase tracking-[0.28em] text-white/45">
+              <span className="text-[10.5px] uppercase tracking-[0.28em]" style={{ color: C.subtitle }}>
                 AI Market Analysis
               </span>
             </motion.div>
@@ -295,14 +289,14 @@ export default function SplashOverlay() {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.5, duration: 0.4 }}
             className="absolute bottom-[16%] w-[180px] h-[3px] rounded-full overflow-hidden"
-            style={{ background: 'rgba(255,255,255,0.08)' }}
+            style={{ background: C.progressTrack }}
           >
             <div
               className="h-full rounded-full"
               style={{
                 width: `${progress}%`,
-                background: `linear-gradient(90deg, ${BRAND.teal}, ${BRAND.tealDeep})`,
-                boxShadow: `0 0 10px ${BRAND.teal}`,
+                background: `linear-gradient(90deg, ${C.teal}, ${C.tealDeep})`,
+                boxShadow: `0 0 10px ${C.teal}`,
                 transition: 'width 200ms ease-out',
                 willChange: 'width',
               }}
