@@ -62,9 +62,14 @@ export function useAlgoBot() {
     setMessages(loadHistory(user?.id));
   }, [user?.id]);
 
+  // PERF: writing localStorage on every streamed token is the single biggest
+  // source of chat jank (sync JSON.stringify of full history per token, then
+  // a synchronous write that blocks the main thread for ~5-20ms on Android).
+  // Skip writes entirely while streaming — flush once when streaming stops.
   useEffect(() => {
+    if (streaming) return;
     saveHistory(user?.id, messages);
-  }, [messages, user?.id]);
+  }, [messages, user?.id, streaming]);
 
   const clearHistory = useCallback(() => {
     setMessages([]);
