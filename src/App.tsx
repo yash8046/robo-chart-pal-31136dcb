@@ -268,7 +268,7 @@ const App = () => {
           <StatusBarGuard />
           
           <Suspense fallback={null}>
-            <RouteTransition>
+            <PageTransition>
               <Routes>
               <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
               <Route path="/portfolio" element={<ProtectedRoute><Portfolio /></ProtectedRoute>} />
@@ -318,7 +318,7 @@ const App = () => {
               {/* Catch-all: redirect unknown routes to home */}
               <Route path="*" element={<NotFound />} />
               </Routes>
-            </RouteTransition>
+            </PageTransition>
           </Suspense>
           <MobileBottomNav />
           <AlgoBotBubble />
