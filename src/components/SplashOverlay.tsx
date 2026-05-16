@@ -307,7 +307,8 @@ export default function SplashOverlay() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.8 }}
-            className="absolute bottom-[10.5%] text-[10.5px] tracking-[0.18em] uppercase text-white/40"
+            className="absolute bottom-[10.5%] text-[10.5px] tracking-[0.18em] uppercase"
+            style={{ color: C.caption }}
           >
             Loading market intelligence
           </motion.span>
