@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import SplashScreen from "./components/SplashScreen";
 
 /**
@@ -8,16 +8,43 @@ import SplashScreen from "./components/SplashScreen";
  * (so the very first frame paints instantly against a near-zero JS payload)
  * and lazy-loads the entire main application as a separate chunk that
  * downloads in the background while the splash plays.
- *
- * Do NOT add heavy imports here — every byte added pushes back the moment
- * the user sees the first painted pixel on a cold start.
  */
-const MainApp = lazy(() => import("./MainApp"));
+const MainApp = lazy(async () => {
+  try {
+    return await import("./MainApp");
+  } catch (err: any) {
+    // Chunk fetch failed (slow Android WebView, stale hash, offline). Force a
+    // one-time reload so the splash doesn't hang forever.
+    const KEY = "__mainapp_reload_at__";
+    const last = Number(sessionStorage.getItem(KEY) || 0);
+    if (typeof window !== "undefined" && Date.now() - last > 10_000) {
+      sessionStorage.setItem(KEY, String(Date.now()));
+      window.location.reload();
+      return new Promise(() => ({})) as any;
+    }
+    throw err;
+  }
+});
+
+/**
+ * Fires the "app-ready" signal as soon as the MainApp chunk has loaded and
+ * React commits this sibling — BEFORE any heavy provider tree mounts. This
+ * guarantees the splash always dismisses even if a provider deep inside
+ * MainApp stalls or throws on a slow Android WebView.
+ */
+const NotifyReady = () => {
+  useEffect(() => {
+    (window as any).__algoinsightReady__ = true;
+    window.dispatchEvent(new Event("algoinsight:app-ready"));
+  }, []);
+  return null;
+};
 
 const App = () => (
   <>
     <SplashScreen />
     <Suspense fallback={null}>
+      <NotifyReady />
       <MainApp />
     </Suspense>
   </>
