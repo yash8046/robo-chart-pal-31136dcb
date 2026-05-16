@@ -151,10 +151,11 @@
     html.bs-dark #boot-splash .bs-track { background: rgba(255,255,255,0.08); }
     #boot-splash .bs-fill {
       height: 100%;
-      width: 40%;
+      width: var(--boot-progress, 40%);
       border-radius: 9999px;
       background: linear-gradient(90deg, #14B8A6, #0D9488);
       box-shadow: 0 0 10px #14B8A6;
+      transition: width 180ms ease-out;
       animation: bs-fill 1800ms cubic-bezier(0.22, 1, 0.36, 1) 1ms forwards;
       will-change: width;
     }
