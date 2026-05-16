@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Zap } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { SplashScreen as CapSplashScreen } from '@capacitor/splash-screen';
 import { useAuth } from '@/contexts/AuthContext';
+import splashLogo from '@/assets/splash_foreground.png';
 
 const SESSION_KEY = 'algoinsight_splash_shown_v3';
 const MIN_VISIBLE_MS = 900;
 const MAX_VISIBLE_MS = 4500;
+// EXACT native brand color (mirrors @color/splash_background = #111827)
+const NATIVE_SPLASH_BG = '#111827';
 
 // Brand palette per theme. Sourced from index.css design tokens.
 const PALETTES = {
