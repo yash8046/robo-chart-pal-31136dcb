@@ -54,12 +54,18 @@ export default function MobileBottomNav() {
         data-tour="bottom-nav"
         className="pointer-events-auto relative w-full max-w-[430px] sm:max-w-[560px] lg:max-w-[620px] rounded-full overflow-hidden"
         style={{
-          background: 'linear-gradient(180deg, hsl(var(--card) / 0.78) 0%, hsl(var(--background) / 0.9) 100%)',
-          backdropFilter: 'blur(36px) saturate(1.8)',
-          WebkitBackdropFilter: 'blur(36px) saturate(1.8)',
+          // On Android WebView, backdrop-filter rasterizes on the main thread
+          // every frame the nav is on screen — that's the #1 cause of delayed
+          // tap response. Use a solid background on native, glass on web.
+          background: IS_NATIVE
+            ? 'hsl(var(--card))'
+            : 'linear-gradient(180deg, hsl(var(--card) / 0.78) 0%, hsl(var(--background) / 0.9) 100%)',
+          backdropFilter: IS_NATIVE ? 'none' : 'blur(36px) saturate(1.8)',
+          WebkitBackdropFilter: IS_NATIVE ? 'none' : 'blur(36px) saturate(1.8)',
           border: '1px solid hsl(var(--border) / 0.22)',
-          boxShadow:
-            '0 12px 40px hsl(var(--background) / 0.55), 0 2px 12px hsl(var(--background) / 0.35), inset 0 1px 0 hsl(var(--foreground) / 0.06), inset 0 -1px 0 hsl(var(--background) / 0.4)',
+          boxShadow: IS_NATIVE
+            ? '0 6px 20px hsl(var(--background) / 0.45)'
+            : '0 12px 40px hsl(var(--background) / 0.55), 0 2px 12px hsl(var(--background) / 0.35), inset 0 1px 0 hsl(var(--foreground) / 0.06), inset 0 -1px 0 hsl(var(--background) / 0.4)',
         }}
       >
         {/* Subtle top highlight */}
