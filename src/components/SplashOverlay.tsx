@@ -127,13 +127,33 @@ export default function SplashOverlay() {
         tasks.push((document as any).fonts.ready.catch(() => {}));
       }
 
-      // 3. Warm the landing-route chunk + the heaviest dashboard chunks so the
-      //    Suspense fallback never has to take over after the splash hides.
+      // 3. Warm every user-facing route chunk so navigation feels instant —
+      //    no Suspense fallback flashes anywhere in the app after dismiss.
       tasks.push(
+        import('@/components/AppSkeleton').catch(() => {}),
+        // Core dashboards
         import('@/pages/Index').catch(() => {}),
         import('@/pages/Portfolio').catch(() => {}),
         import('@/pages/CryptoPage').catch(() => {}),
-        import('@/components/AppSkeleton').catch(() => {})
+        import('@/pages/ChartsPage').catch(() => {}),
+        import('@/pages/BacktestPage').catch(() => {}),
+        import('@/pages/SipPage').catch(() => {}),
+        import('@/pages/ProfilePage').catch(() => {}),
+        import('@/pages/CreditsPage').catch(() => {}),
+        // Detail + list pages (most frequent drill-downs)
+        import('@/pages/StockDetailPage').catch(() => {}),
+        import('@/pages/CryptoDetailPage').catch(() => {}),
+        import('@/pages/StockListPage').catch(() => {}),
+        import('@/pages/CryptoListPage').catch(() => {}),
+        // Performance pages
+        import('@/pages/PortfolioPerformancePage').catch(() => {}),
+        import('@/pages/StockPerformancePage').catch(() => {}),
+        import('@/pages/CryptoPerformancePage').catch(() => {}),
+        // Static / secondary pages
+        import('@/pages/DisclaimerPage').catch(() => {}),
+        import('@/pages/PrivacyPolicy').catch(() => {}),
+        import('@/pages/TermsOfService').catch(() => {}),
+        import('@/pages/NotFound').catch(() => {})
       );
 
       // Cap the preload pipeline so a single hung asset can't pin the splash
