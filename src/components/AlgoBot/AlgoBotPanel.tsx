@@ -26,10 +26,25 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   }, [input, pickedMode]);
   const effectiveCost = COST_BY_MODE[effectiveMode];
 
+  // PERF: auto-scroll on every streamed token forces a sync layout/reflow.
+  // Coalesce to one rAF, and skip the scroll if the user has scrolled up
+  // (lets them read previous messages without being yanked back down).
+  const scrollPending = useRef(0);
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
+    if (scrollPending.current) return;
+    scrollPending.current = requestAnimationFrame(() => {
+      scrollPending.current = 0;
+      const el = scrollRef.current;
+      if (!el) return;
+      const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+      if (distanceFromBottom < 120) el.scrollTop = el.scrollHeight;
+    });
+    return () => {
+      if (scrollPending.current) {
+        cancelAnimationFrame(scrollPending.current);
+        scrollPending.current = 0;
+      }
+    };
   }, [messages, open]);
 
   const dispatchSend = (text: string, mode: BotMode, cards?: BotCard[]) => {
