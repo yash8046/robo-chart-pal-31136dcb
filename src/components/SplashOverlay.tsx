@@ -78,8 +78,14 @@ function readThemeMode(): Mode {
  */
 export default function SplashOverlay() {
   const { loading } = useAuth();
+  // Splash + preload pipeline is a NATIVE-only experience. On the web build
+  // the boot is already fast (no Chromium cold start to bridge), and the
+  // eager asset/route preload was occasionally hanging behind a stuck font
+  // or network resource — pinning the splash indefinitely. Skip it entirely.
+  const isNative = typeof window !== 'undefined' && Capacitor.isNativePlatform();
   const [show, setShow] = useState(() => {
     if (typeof window === 'undefined') return false;
+    if (!isNative) return false;
     return !sessionStorage.getItem(SESSION_KEY);
   });
   const [progress, setProgress] = useState(8);
@@ -93,6 +99,9 @@ export default function SplashOverlay() {
   const [assetsReady, setAssetsReady] = useState(false);
 
   useEffect(() => {
+    // Web build: nothing to bridge — mark assets ready immediately so any
+    // legacy dismiss path that still depends on this flag resolves.
+    if (!isNative) { setAssetsReady(true); return; }
     let cancelled = false;
 
     const preload = async () => {
