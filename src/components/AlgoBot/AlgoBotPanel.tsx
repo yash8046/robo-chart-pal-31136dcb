@@ -26,10 +26,25 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   }, [input, pickedMode]);
   const effectiveCost = COST_BY_MODE[effectiveMode];
 
+  // PERF: auto-scroll on every streamed token forces a sync layout/reflow.
+  // Coalesce to one rAF, and skip the scroll if the user has scrolled up
+  // (lets them read previous messages without being yanked back down).
+  const scrollPending = useRef(0);
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
+    if (scrollPending.current) return;
+    scrollPending.current = requestAnimationFrame(() => {
+      scrollPending.current = 0;
+      const el = scrollRef.current;
+      if (!el) return;
+      const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+      if (distanceFromBottom < 120) el.scrollTop = el.scrollHeight;
+    });
+    return () => {
+      if (scrollPending.current) {
+        cancelAnimationFrame(scrollPending.current);
+        scrollPending.current = 0;
+      }
+    };
   }, [messages, open]);
 
   const dispatchSend = (text: string, mode: BotMode, cards?: BotCard[]) => {
@@ -83,7 +98,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: '100%', opacity: 0.6 }}
             transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-            className="fixed left-0 right-0 bottom-0 z-[181] mx-auto sm:right-4 sm:left-auto sm:bottom-4 sm:max-w-md sm:rounded-2xl rounded-t-2xl border border-border/60 bg-background/95 backdrop-blur-xl shadow-2xl flex flex-col"
+            className="fixed left-0 right-0 bottom-0 z-[181] mx-auto sm:right-4 sm:left-auto sm:bottom-4 sm:max-w-md sm:rounded-2xl rounded-t-2xl border border-border/60 bg-background shadow-2xl flex flex-col"
             style={{
               height: 'min(88dvh, 720px)',
               paddingBottom: 'env(safe-area-inset-bottom, 0px)',
@@ -133,7 +148,11 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
 
 
             {/* Messages */}
-            <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+            <div
+              ref={scrollRef}
+              className="flex-1 overflow-y-auto px-3 py-3 space-y-3 overscroll-contain"
+              style={{ WebkitOverflowScrolling: 'touch', contain: 'layout paint' as any }}
+            >
               {messages.length === 0 && (
                 <EmptyState />
               )}

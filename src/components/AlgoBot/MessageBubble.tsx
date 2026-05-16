@@ -1,24 +1,33 @@
+import { memo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { User } from 'lucide-react';
 import AlgoBotFace from './AlgoBotFace';
-import { motion } from 'framer-motion';
 import type { BotMessage } from '@/hooks/useAlgoBot';
 import PortfolioHealthCard from './cards/PortfolioHealthCard';
 import RedFlagCard from './cards/RedFlagCard';
 
-export default function MessageBubble({ msg }: { msg: BotMessage }) {
+/**
+ * PERF: This bubble re-renders on every streamed token of the *currently
+ * streaming* message. We:
+ *  - React.memo with a custom comparator so non-streaming bubbles never
+ *    re-render when a sibling streams.
+ *  - Drop framer-motion entry animation (cheap CSS fade-in instead) — motion
+ *    layout-effects + AnimatePresence measurements are the #1 source of
+ *    chat jank on Android WebView.
+ *  - Drop `backdrop-blur` on the bubble surface — every paint within a
+ *    blurred region forces a full GPU compositing pass on Android.
+ */
+function MessageBubbleImpl({ msg }: { msg: BotMessage }) {
   const isUser = msg.role === 'user';
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.18 }}
-      className={`flex gap-2 ${isUser ? 'justify-end' : 'justify-start'}`}
+    <div
+      className={`flex gap-2 anim-rise-in ${isUser ? 'justify-end' : 'justify-start'}`}
+      style={{ contain: 'content' }}
     >
       {!isUser && (
-        <div className="shrink-0 w-7 h-7 rounded-full bg-gradient-to-br from-primary to-primary/40 flex items-center justify-center shadow-[0_0_12px_hsl(var(--primary)/0.4)] text-primary-foreground">
+        <div className="shrink-0 w-7 h-7 rounded-full bg-gradient-to-br from-primary to-primary/40 flex items-center justify-center text-primary-foreground">
           <AlgoBotFace size={18} />
         </div>
       )}
@@ -32,8 +41,8 @@ export default function MessageBubble({ msg }: { msg: BotMessage }) {
           <div
             className={
               isUser
-                ? 'rounded-2xl rounded-tr-sm bg-primary text-primary-foreground px-3 py-2 text-sm shadow-sm'
-                : 'rounded-2xl rounded-tl-sm bg-card/80 backdrop-blur border border-border/60 px-3 py-2 text-sm text-foreground'
+                ? 'rounded-2xl rounded-tr-sm bg-primary text-primary-foreground px-3 py-2 text-sm'
+                : 'rounded-2xl rounded-tl-sm bg-card/95 border border-border/60 px-3 py-2 text-sm text-foreground'
             }
           >
             {msg.streaming && !msg.content ? (
@@ -57,9 +66,24 @@ export default function MessageBubble({ msg }: { msg: BotMessage }) {
           <User className="w-3.5 h-3.5 text-muted-foreground" />
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }
+
+// Re-render only when the message's *visible* state actually changes.
+// Cards arrays are set once at creation, so reference equality is enough.
+const MessageBubble = memo(MessageBubbleImpl, (prev, next) => {
+  const a = prev.msg, b = next.msg;
+  return (
+    a.id === b.id &&
+    a.content === b.content &&
+    a.streaming === b.streaming &&
+    a.cards === b.cards &&
+    a.cost === b.cost
+  );
+});
+
+export default MessageBubble;
 
 function TypingDots() {
   return (
