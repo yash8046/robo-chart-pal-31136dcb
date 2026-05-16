@@ -89,7 +89,7 @@ export default function SplashOverlay() {
     if (!isNative) return false;
     return !sessionStorage.getItem(SESSION_KEY);
   });
-  // Start where the native + inline splash frame leaves off (~56%) so the
+  // Start where the native splash frame leaves off (~40%) so the
   // loading bar feels already-in-motion — no reset when React takes over.
   const [progress, setProgress] = useState(NATIVE_FRAME_PROGRESS);
   const [bootLayerPresent, setBootLayerPresent] = useState(() =>
@@ -277,7 +277,8 @@ export default function SplashOverlay() {
           transition={{ duration: 0.4, ease: 'easeOut' }}
           className="fixed inset-0 z-[2147483647] flex flex-col items-center justify-center overflow-hidden"
           style={{
-            background: "#EAF6F8 url('/splash-frame.jpg') center center / cover no-repeat",
+            background: bootLayerPresent ? 'transparent' : "#F4F7FC url('/splash-frame.jpg') center center / cover no-repeat",
+            visibility: bootLayerPresent ? 'hidden' : 'visible',
             paddingTop: 'env(safe-area-inset-top)',
             paddingBottom: 'env(safe-area-inset-bottom)',
           }}
