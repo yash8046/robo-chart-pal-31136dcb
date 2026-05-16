@@ -7,6 +7,14 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+// Every upstream (Yahoo, Screener, Stooq) can hang for minutes. Without a
+// per-request timeout the whole function sits idle until the 150s platform
+// IDLE_TIMEOUT fires. 6s per call keeps the worst case well under that.
+const FETCH_TIMEOUT_MS = 6000;
+function fetchWithTimeout(input: string, init: RequestInit = {}, ms = FETCH_TIMEOUT_MS) {
+  return fetch(input, { ...init, signal: AbortSignal.timeout(ms) });
+}
+
 async function persistFundamentals(supabase: any, inputSymbol: string, sourceSymbol: string, data: any) {
   const requiredMissing = [
     data.peRatio == null ? "PE Ratio" : null,
@@ -47,7 +55,7 @@ function extractRatio(html: string, label: string) {
 async function fetchScreenerFundamentals(symbol: string) {
   const base = symbol.replace(/\.NS$|\.BO$/i, "").replace(/&/g, "").replace(/[^A-Z0-9-]/gi, "").toUpperCase();
   if (!base || /^[A-Z]{1,5}$/.test(base)) return null;
-  const res = await fetch(`https://www.screener.in/company/${encodeURIComponent(base)}/consolidated/`, {
+  const res = await fetchWithTimeout(`https://www.screener.in/company/${encodeURIComponent(base)}/consolidated/`, {
     headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentals/1.0" },
   });
   if (!res.ok) return null;
@@ -79,7 +87,7 @@ async function fetchStooqFundamentals(symbol: string) {
   // f=sp2pee — symbol, P/E, EPS. Then a separate call for marketCap (m1) + dividend (d).
   const url = `https://stooq.com/q/l/?s=${encodeURIComponent(stooqSymbol)}&f=sd2t2ohlcvpedym1&h&e=csv`;
   try {
-    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentals/1.0" } });
+    const res = await fetchWithTimeout(url, { headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentals/1.0" } });
     if (!res.ok) return null;
     const text = await res.text();
     const lines = text.trim().split(/\r?\n/);
@@ -120,7 +128,7 @@ async function fetchYahooTimeseriesFundamentals(symbol: string) {
   const period2 = Math.floor(Date.now() / 1000);
   const period1 = period2 - 3 * 365 * 24 * 60 * 60;
   const url = `https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(cleanSymbol)}?type=${types}&merge=false&period1=${period1}&period2=${period2}`;
-  const data = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentals/1.0" } })
+  const data = await fetchWithTimeout(url, { headers: { "User-Agent": "Mozilla/5.0 AlgoInsightFundamentals/1.0" } })
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null);
   const result = data?.timeseries?.result;
@@ -222,7 +230,7 @@ serve(async (req) => {
     };
 
     const fetchJson = async (url: string) => {
-      const response = await fetch(url, { headers: requestHeaders });
+      const response = await fetchWithTimeout(url, { headers: requestHeaders });
       if (!response.ok) return null;
       return response.json().catch(() => null);
     };
