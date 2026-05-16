@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Zap } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { SplashScreen as CapSplashScreen } from '@capacitor/splash-screen';
 import { useAuth } from '@/contexts/AuthContext';
+import splashLogo from '@/assets/splash_foreground.png';
 
 const SESSION_KEY = 'algoinsight_splash_shown_v3';
 const MIN_VISIBLE_MS = 900;
 const MAX_VISIBLE_MS = 4500;
+// EXACT native brand color (mirrors @color/splash_background = #111827)
+const NATIVE_SPLASH_BG = '#111827';
 
 // Brand palette per theme. Sourced from index.css design tokens.
 const PALETTES = {
@@ -176,19 +178,35 @@ export default function SplashOverlay() {
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.4, ease: 'easeOut' }}
-          className="fixed inset-0 z-[2147483647] flex flex-col items-center justify-center overflow-hidden"
+          className="fixed inset-0 z-[2147483647] overflow-hidden"
           style={{
-            background: C.bgGradient,
+            // PHASE 1: solid native brand color — identical to the Android
+            // windowSplashScreenBackground. PHASE 2 layers the gradient on top.
+            background: NATIVE_SPLASH_BG,
             paddingTop: 'env(safe-area-inset-top)',
             paddingBottom: 'env(safe-area-inset-bottom)',
           }}
         >
-          {/* Subtle grid backdrop — only after handoff, so the static first
-              frame matches the bare native splash background exactly. */}
+          {/* Gradient backdrop — fades in only after handoff. */}
           {startAnimation && (
-            <div
+            <motion.div
               aria-hidden
-              className="absolute inset-0 pointer-events-none opacity-[0.18]"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.5, ease: 'easeOut' }}
+              className="absolute inset-0 pointer-events-none"
+              style={{ background: C.bgGradient }}
+            />
+          )}
+
+          {/* Subtle grid backdrop — post-handoff only. */}
+          {startAnimation && (
+            <motion.div
+              aria-hidden
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.18 }}
+              transition={{ duration: 0.6, delay: 0.05 }}
+              className="absolute inset-0 pointer-events-none"
               style={{
                 backgroundImage:
                   `linear-gradient(${C.grid} 1px, transparent 1px),` +
@@ -274,7 +292,7 @@ export default function SplashOverlay() {
               initial={{ opacity: 0, scale: 0.7 }}
               animate={{ opacity: [0, 0.65, 0.45], scale: [0.7, 1.25, 1.1] }}
               transition={{ duration: 1.8, ease: 'easeOut', repeat: Infinity, repeatType: 'reverse' }}
-              className="absolute w-[320px] h-[320px] rounded-full pointer-events-none"
+              className="absolute top-1/2 left-1/2 w-[320px] h-[320px] rounded-full pointer-events-none -translate-x-1/2 -translate-y-1/2"
               style={{
                 background: `radial-gradient(circle, ${C.tealHaloA} 0%, ${C.tealHaloB} 45%, transparent 70%)`,
                 filter: 'blur(28px)',
@@ -283,52 +301,62 @@ export default function SplashOverlay() {
             />
           )}
 
-          {/* Logo — ALWAYS rendered in its final static position so the very
-              first React paint matches the native splash icon placement. The
-              entrance animation is intentionally suppressed; once the native
-              shield drops, only the ambient glow + caption fade in around it. */}
-          <div className="relative flex flex-col items-center gap-4">
+          {/* LOGO — the bedrock of the seamless handoff.
+              Rendered with EXACTLY the same geometry as Android 12's default
+              splash icon (192dp centered). Stays put across both phases so
+              the user perceives a single continuous logo. Phase 2 only adds a
+              gentle scale/glow pulse around this exact center point. */}
+          <motion.img
+            src={splashLogo}
+            alt="Algo Insight"
+            draggable={false}
+            initial={false}
+            animate={
+              startAnimation
+                ? { scale: [1, 1.06, 1] }
+                : { scale: 1 }
+            }
+            transition={
+              startAnimation
+                ? { duration: 2.4, ease: 'easeInOut', repeat: Infinity, repeatType: 'reverse' }
+                : { duration: 0 }
+            }
+            style={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              width: 192,
+              height: 192,
+              objectFit: 'contain',
+              transform: 'translate(-50%, -50%)',
+              transformOrigin: 'center center',
+              willChange: 'transform',
+              filter: startAnimation ? `drop-shadow(0 0 24px ${C.tealHaloA})` : 'none',
+              transition: 'filter 400ms ease-out',
+            }}
+          />
+
+          {/* Wordmark — appears below the logo only in Phase 2, anchored so it
+              never reflows the centered icon. */}
+          {startAnimation && (
             <motion.div
-              animate={
-                startAnimation
-                  ? {
-                      boxShadow: [
-                        `0 0 0px ${C.tealHaloB}`,
-                        `0 0 56px ${C.tealHaloA}`,
-                        `0 0 32px ${C.tealHaloB}`,
-                      ],
-                    }
-                  : undefined
-              }
-              transition={{ duration: 1.8, ease: 'easeInOut', repeat: Infinity, repeatType: 'reverse' }}
-              className="p-5 rounded-[22px] border backdrop-blur-xl"
-              style={{
-                background: C.tileBg,
-                borderColor: C.tileBorder,
-                willChange: 'transform, box-shadow',
-              }}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.25, duration: 0.5 }}
+              className="absolute left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5"
+              style={{ top: 'calc(50% + 120px)' }}
             >
-              <Zap className="w-14 h-14" strokeWidth={2.2} style={{ color: C.teal, filter: `drop-shadow(0 0 10px ${C.teal})` }} />
-            </motion.div>
-            {startAnimation && (
-              <motion.div
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.15, duration: 0.5 }}
-                className="flex flex-col items-center gap-1.5"
+              <span
+                className="text-[26px] font-bold tracking-tight"
+                style={{ fontFamily: 'Poppins, system-ui, sans-serif', color: C.title }}
               >
-                <span
-                  className="text-[26px] font-bold tracking-tight"
-                  style={{ fontFamily: 'Poppins, system-ui, sans-serif', color: C.title }}
-                >
-                  Algo<span style={{ color: C.teal }}>Insight</span>
-                </span>
-                <span className="text-[10.5px] uppercase tracking-[0.28em]" style={{ color: C.subtitle }}>
-                  AI Market Analysis
-                </span>
-              </motion.div>
-            )}
-          </div>
+                Algo<span style={{ color: C.teal }}>Insight</span>
+              </span>
+              <span className="text-[10.5px] uppercase tracking-[0.28em]" style={{ color: C.subtitle }}>
+                AI Market Analysis
+              </span>
+            </motion.div>
+          )}
 
           {/* Progress strip — post-handoff only */}
           {startAnimation && (
@@ -336,7 +364,7 @@ export default function SplashOverlay() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.4, duration: 0.4 }}
-              className="absolute bottom-[16%] w-[180px] h-[3px] rounded-full overflow-hidden"
+              className="absolute bottom-[16%] left-1/2 -translate-x-1/2 w-[180px] h-[3px] rounded-full overflow-hidden"
               style={{ background: C.progressTrack }}
             >
               <div
@@ -357,7 +385,7 @@ export default function SplashOverlay() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.6 }}
-              className="absolute bottom-[10.5%] text-[10.5px] tracking-[0.18em] uppercase"
+              className="absolute bottom-[10.5%] left-1/2 -translate-x-1/2 text-[10.5px] tracking-[0.18em] uppercase"
               style={{ color: C.caption }}
             >
               Loading market intelligence
