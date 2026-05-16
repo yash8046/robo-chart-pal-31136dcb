@@ -16,14 +16,20 @@ import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    // Cold-start surface follows the SYSTEM Day/Night setting so the splash
-    // matches the user's device theme. The app theme defaults to "system" on
-    // first launch (see ThemeProvider) so this is also the correct surface
-    // for the React splash until the user explicitly overrides the theme.
+    // True cold-start theme awareness:
+    //   1. Read the user's last-selected app theme from SharedPreferences
+    //      (written synchronously by ThemePrefsPlugin from JS).
+    //   2. If "system" or unset, fall back to the device Day/Night setting.
+    //   3. Paint the resolved brand surface as the FIRST Activity-window frame
+    //      and the FIRST WebView surface — before super.onCreate, before any
+    //      Capacitor/WebView init, before React mounts.
     private static final int BRAND_BG_DARK  = Color.parseColor("#111827");
     private static final int BRAND_BG_LIGHT = Color.parseColor("#F4F7FB");
 
     private int resolveBrandBg() {
+        String stored = ThemePrefsPlugin.readTheme(this); // "light" | "dark" | "system"
+        if ("dark".equals(stored)) return BRAND_BG_DARK;
+        if ("light".equals(stored)) return BRAND_BG_LIGHT;
         int mode = getResources().getConfiguration().uiMode
             & Configuration.UI_MODE_NIGHT_MASK;
         return mode == Configuration.UI_MODE_NIGHT_YES ? BRAND_BG_DARK : BRAND_BG_LIGHT;
@@ -43,6 +49,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BillingPlugin.class);
         registerPlugin(AppOpenAdPlugin.class);
         registerPlugin(GoogleAuthPlugin.class);
+        registerPlugin(ThemePrefsPlugin.class);
         EdgeToEdge.enable(
             this,
             SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),

@@ -10,6 +10,7 @@ import { GamificationProvider } from "@/contexts/GamificationContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AppSkeleton from "@/components/AppSkeleton";
 import SplashOverlay from "@/components/SplashOverlay";
+import NativeThemeSync from "@/components/NativeThemeSync";
 import PageTransition from "@/components/PageTransition";
 import { Capacitor } from "@capacitor/core";
 
@@ -311,6 +312,7 @@ const App = () => {
         <Sonner />
         <AuthProvider>
           {Capacitor.isNativePlatform() && <SplashOverlay />}
+          <NativeThemeSync />
           <GamificationProvider>
         
         <LimitOrderWatcher />
