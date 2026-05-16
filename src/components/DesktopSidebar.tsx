@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import AchievementIcon from '@/components/AchievementIcon';
 import { useState } from 'react';
 import ProfileSidebar from '@/components/ProfileSidebar';
+import NotificationCenter from '@/components/NotificationCenter';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 
 const NAV_ITEMS = [
@@ -80,8 +81,16 @@ export default function DesktopSidebar() {
           ))}
         </nav>
 
-        {/* Profile Footer */}
-        <div className="border-t border-sidebar-border/30 p-5">
+        {/* Notifications + Profile Footer */}
+        <div className="border-t border-sidebar-border/30 p-5 space-y-3">
+          <div className="flex items-center gap-3 h-10">
+            <div className="w-9 h-9 flex items-center justify-center flex-shrink-0">
+              <NotificationCenter />
+            </div>
+            <span className="opacity-0 translate-x-2 group-hover/sidebar:opacity-100 group-hover/sidebar:translate-x-0 group-focus-within/sidebar:opacity-100 group-focus-within/sidebar:translate-x-0 transition-all duration-200 whitespace-nowrap text-[13px] font-medium text-sidebar-foreground/70">
+              Notifications
+            </span>
+          </div>
           <button
             onClick={() => setSidebarOpen(true)}
             title={displayName}
