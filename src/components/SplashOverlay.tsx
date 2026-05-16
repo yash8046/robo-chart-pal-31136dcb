@@ -348,8 +348,8 @@ export default function SplashOverlay() {
 
           {/* Soft halo behind the logo */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.7 }}
-            animate={{ opacity: [0, 0.65, 0.45], scale: [0.7, 1.25, 1.1] }}
+            initial={{ opacity: 0, scale: 1.1 }}
+            animate={{ opacity: 0, scale: 1.1 }}
             transition={{ duration: 1.8, ease: 'easeOut', repeat: Infinity, repeatType: 'reverse' }}
             className="absolute w-[320px] h-[320px] rounded-full pointer-events-none opacity-0"
             style={{
@@ -362,8 +362,8 @@ export default function SplashOverlay() {
           {/* Logo — enters at the *exact* resting state of the inline
               boot-splash logo so the handoff is invisible. No fade-in. */}
           <motion.div
-            initial={{ opacity: 1, scale: 1, y: 0 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
+            initial={{ opacity: 0, scale: 1, y: 0 }}
+            animate={{ opacity: 0, scale: 1, y: 0 }}
             transition={{ duration: 0 }}
             className="relative flex flex-col items-center gap-4 opacity-0"
           >
@@ -408,7 +408,7 @@ export default function SplashOverlay() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.5, duration: 0.4 }}
-            className="absolute bottom-[16%] w-[180px] h-[3px] rounded-full overflow-hidden"
+            className="absolute bottom-[15.25%] w-[190px] h-[3px] rounded-full overflow-hidden"
             style={{ background: 'transparent' }}
           >
             <div
@@ -425,7 +425,7 @@ export default function SplashOverlay() {
 
           <motion.span
             initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
+            animate={{ opacity: 0 }}
             transition={{ delay: 0.8 }}
             className="absolute bottom-[10.5%] text-[10.5px] tracking-[0.18em] uppercase opacity-0"
             style={{ color: C.caption }}
