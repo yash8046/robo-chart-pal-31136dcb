@@ -18,6 +18,38 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   const [pendingConfirm, setPendingConfirm] = useState<null | { text: string; mode: BotMode; cards?: BotCard[] }>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // Mount/unmount with animation lifecycle.
+  // - `mounted`: keep nodes in the DOM during exit transition
+  // - `visible`: drives the CSS transform/opacity (set on next frame for clean enter)
+  // - `contentReady`: defer heavy chat content paint until after the shell finishes sliding in
+  const [mounted, setMounted] = useState(open);
+  const [visible, setVisible] = useState(false);
+  const [contentReady, setContentReady] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      setContentReady(false);
+      // double rAF -> guarantees initial styles flushed before transitioning
+      const r1 = requestAnimationFrame(() => {
+        const r2 = requestAnimationFrame(() => setVisible(true));
+        (window as any).__abp_r2 = r2;
+      });
+      // Mount messages/composer after the open transition (~200ms)
+      const t = window.setTimeout(() => setContentReady(true), 220);
+      return () => {
+        cancelAnimationFrame(r1);
+        cancelAnimationFrame((window as any).__abp_r2 || 0);
+        clearTimeout(t);
+      };
+    } else if (mounted) {
+      setVisible(false);
+      const t = window.setTimeout(() => setMounted(false), 200);
+      return () => clearTimeout(t);
+    }
+  }, [open]);
+
+
   // Live classification — auto-upgrades the displayed cost as the user types.
   const effectiveMode = useMemo<BotMode>(() => {
     if (!input.trim()) return pickedMode;
