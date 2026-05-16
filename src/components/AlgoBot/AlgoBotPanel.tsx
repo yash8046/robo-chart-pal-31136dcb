@@ -98,7 +98,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: '100%', opacity: 0.6 }}
             transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-            className="fixed left-0 right-0 bottom-0 z-[181] mx-auto sm:right-4 sm:left-auto sm:bottom-4 sm:max-w-md sm:rounded-2xl rounded-t-2xl border border-border/60 bg-background/95 backdrop-blur-xl shadow-2xl flex flex-col"
+            className="fixed left-0 right-0 bottom-0 z-[181] mx-auto sm:right-4 sm:left-auto sm:bottom-4 sm:max-w-md sm:rounded-2xl rounded-t-2xl border border-border/60 bg-background shadow-2xl flex flex-col"
             style={{
               height: 'min(88dvh, 720px)',
               paddingBottom: 'env(safe-area-inset-bottom, 0px)',
