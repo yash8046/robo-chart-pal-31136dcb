@@ -10,9 +10,9 @@ const config: CapacitorConfig = {
   // Paints the WebView surface BEFORE any HTML is parsed. Identical to
   // windowBackground + splash_background to eliminate the black cold-start
   // frame between the native splash dismiss and React's first paint.
-  backgroundColor: '#111827',
+  backgroundColor: '#F4F7FB',
   android: {
-    backgroundColor: '#111827',
+    backgroundColor: '#F4F7FB',
   },
   server: {
     androidScheme: 'https',
@@ -22,7 +22,7 @@ const config: CapacitorConfig = {
       launchShowDuration: 3000,
       launchAutoHide: false,
       launchFadeOutDuration: 250,
-      backgroundColor: '#111827',
+      backgroundColor: '#F4F7FB',
       androidSplashResourceName: 'splash',
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,
