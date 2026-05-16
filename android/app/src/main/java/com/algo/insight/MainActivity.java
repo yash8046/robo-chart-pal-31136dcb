@@ -1,5 +1,7 @@
 package com.algo.insight;
 
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.webkit.WebView;
 import android.view.View;
@@ -13,9 +15,20 @@ import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    // Brand neutral fintech surface. MUST match colors.xml splash_background,
+    // capacitor.config backgroundColor, and the JS splash first frame.
+    private static final int BRAND_BG = Color.parseColor("#111827");
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        // Guarantee the very first frame of the Activity window is branded.
+        // Even if a theme attribute is dropped by a vendor ROM, this paints
+        // the window surface to BRAND_BG before any view is inflated — fully
+        // eliminates the black cold-start frame on Android 12/13/14.
+        getWindow().setBackgroundDrawable(new ColorDrawable(BRAND_BG));
+
         // Register custom plugins before super.onCreate
         registerPlugin(BillingPlugin.class);
         registerPlugin(AppOpenAdPlugin.class);
@@ -30,6 +43,14 @@ public class MainActivity extends BridgeActivity {
         if (actionBar != null) {
             actionBar.hide();
         }
+
+        // Paint the WebView surface so the moment Capacitor attaches it to the
+        // window hierarchy it shows brand color instead of the default white/black.
+        WebView wv = getBridge().getWebView();
+        if (wv != null) {
+            wv.setBackgroundColor(BRAND_BG);
+        }
+
         applySafeAreaInsetsToWebView();
     }
 
