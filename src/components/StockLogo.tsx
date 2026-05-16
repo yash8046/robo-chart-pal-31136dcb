@@ -1,5 +1,19 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, memo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+
+/**
+ * Module-level in-memory image cache.
+ * Holds decoded HTMLImageElement references so the WebView keeps the bitmap
+ * in renderer memory (no re-decode, no re-fetch) across route changes.
+ */
+const imageMemoryCache = new Map<string, HTMLImageElement>();
+function pinImageInMemory(url: string) {
+  if (imageMemoryCache.has(url)) return;
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = url;
+  imageMemoryCache.set(url, img);
+}
 
 /**
  * Premium stock logo system.
