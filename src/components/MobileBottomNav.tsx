@@ -86,30 +86,40 @@ export default function MobileBottomNav() {
                 className="relative flex-1 flex flex-col items-center justify-center min-h-[52px] sm:min-h-[58px] group"
                 style={{ WebkitTapHighlightColor: 'transparent' }}
               >
-                {/* Active glowing pill */}
+                {/* Active pill */}
                 <div
-                  className="absolute inset-x-1 inset-y-0.5 rounded-full transition-all duration-300 ease-out"
+                  className="absolute inset-x-1 inset-y-0.5 rounded-full"
                   style={{
                     background: isActive
                       ? 'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(var(--accent) / 0.14) 100%)'
                       : 'transparent',
-                    boxShadow: isActive
+                    // Drop multi-layer glow on native — composites every frame on WebView.
+                    boxShadow: isActive && !IS_NATIVE
                       ? '0 0 24px hsl(var(--primary) / 0.22), inset 0 1px 0 hsl(var(--foreground) / 0.08), inset 0 0 0 1px hsl(var(--primary) / 0.18)'
-                      : 'none',
+                      : isActive
+                        ? 'inset 0 0 0 1px hsl(var(--primary) / 0.28)'
+                        : 'none',
                     opacity: isActive ? 1 : 0,
                     transform: isActive ? 'scale(1)' : 'scale(0.85)',
+                    transition: IS_NATIVE
+                      ? 'opacity 140ms linear, transform 140ms linear'
+                      : 'all 300ms cubic-bezier(0.4,0,0.2,1)',
                   }}
                 />
 
                 {/* Icon */}
                 <tab.icon
-                  className="relative z-10 transition-all duration-300 ease-out"
+                  className="relative z-10"
                   style={{
                     width: isActive ? 22 : 20,
                     height: isActive ? 22 : 20,
                     color: isActive ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
-                    filter: isActive ? 'drop-shadow(0 0 8px hsl(var(--primary) / 0.55))' : 'none',
+                    // filter:drop-shadow is a separate raster pass — expensive on Android WebView.
+                    filter: isActive && !IS_NATIVE ? 'drop-shadow(0 0 8px hsl(var(--primary) / 0.55))' : 'none',
                     transform: `translateY(${isActive ? -1 : 0}px)`,
+                    transition: IS_NATIVE
+                      ? 'color 140ms linear, transform 140ms linear'
+                      : 'all 300ms cubic-bezier(0.4,0,0.2,1)',
                   }}
                   strokeWidth={isActive ? 2.3 : 1.8}
                 />
