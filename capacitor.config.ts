@@ -9,9 +9,9 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   // Matches the attached native splash frame so the WebView surface never
   // exposes a different color during the native → web handoff.
-  backgroundColor: '#EAF6F8',
+  backgroundColor: '#F4F7FC',
   android: {
-    backgroundColor: '#EAF6F8',
+    backgroundColor: '#F4F7FC',
   },
   server: {
     androidScheme: 'https',
@@ -21,7 +21,7 @@ const config: CapacitorConfig = {
       launchShowDuration: 3000,
       launchAutoHide: false,
       launchFadeOutDuration: 0,
-      backgroundColor: '#EAF6F8',
+      backgroundColor: '#F4F7FC',
       androidSplashResourceName: 'splash',
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,
