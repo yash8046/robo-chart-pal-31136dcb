@@ -31,6 +31,24 @@ export async function syncAppOpenAdFree(adFree: boolean): Promise<void> {
   try { await AppOpenAd.setAdFree({ adFree }); } catch {}
 }
 
+/**
+ * Effective ad-free: true if user is pro, OR the admin "Master Ads" toggle is off,
+ * OR the remote `ads_global_kill` flag is on. Used to fully suppress native App Open ads
+ * (which fire from the Android lifecycle and otherwise bypass JS gates).
+ */
+function isEffectivelyAdFree(): boolean {
+  if (isAdFreeCached()) return true;
+  if (isFeatureEnabled('ads_global_kill', false)) return true;
+  try {
+    if (getAdConfig().flags.adsEnabled === false) return true;
+  } catch {}
+  return false;
+}
+
+async function syncEffectiveAdFree(): Promise<void> {
+  await syncAppOpenAdFree(isEffectivelyAdFree());
+}
+
 export interface AdResult {
   granted: boolean;
   adShown: boolean;
