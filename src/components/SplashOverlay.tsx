@@ -1,15 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Zap } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { SplashScreen as CapSplashScreen } from '@capacitor/splash-screen';
 import { useAuth } from '@/contexts/AuthContext';
-import splashLogo from '@/assets/splash_foreground.png';
 
 const SESSION_KEY = 'algoinsight_splash_shown_v3';
 const MIN_VISIBLE_MS = 900;
 const MAX_VISIBLE_MS = 4500;
-// EXACT native brand color (mirrors @color/splash_background = #111827)
-const NATIVE_SPLASH_BG = '#111827';
 
 // Brand palette per theme. Sourced from index.css design tokens.
 const PALETTES = {
@@ -72,8 +70,9 @@ function readThemeMode(): Mode {
  * sweeping price line, neon glow, fintech progress strip. Uses transform/opacity
  * only so it stays 60fps on low-end Android.
  *
- * Renders over the inline #boot-splash and hides the native Capacitor splash
- * as soon as it paints — single continuous splash experience.
+ * The Android native splash uses a transparent icon on a solid brand bg, so
+ * when this overlay mounts the user just sees a single brand-colored surface
+ * morph into the full branded animation — no logo flash, no jump.
  */
 export default function SplashOverlay() {
   const { loading } = useAuth();
@@ -86,49 +85,24 @@ export default function SplashOverlay() {
   const [mode] = useState<Mode>(() => readThemeMode());
   const C = PALETTES[mode];
 
-  // Seamless handoff: render the static centered logo on the very first frame
-  // (matches the native Android 12 splash icon position), wait for the browser
-  // to commit that paint, THEN drop the native shield, THEN start animations.
-  // User sees one continuous static logo, no flash.
-  const [startAnimation, setStartAnimation] = useState(false);
-  const handoffDone = useRef(false);
-
+  // Drop the native shield as soon as React has committed its first frame.
+  // No two-phase handoff — the native splash icon is transparent, so the
+  // animated overlay can take over immediately without any visual jump.
+  const hideDone = useRef(false);
   useLayoutEffect(() => {
-    if (handoffDone.current) return;
-    handoffDone.current = true;
+    if (hideDone.current) return;
+    hideDone.current = true;
+    if (!Capacitor.isNativePlatform()) return;
 
-    let cancelled = false;
-    const beginAnimations = () => {
-      if (!cancelled) setStartAnimation(true);
-    };
-
-    // Two rAFs guarantees the static logo paint has been committed to the GPU
-    // before we ask the OS to drop its shield.
     requestAnimationFrame(() => {
-      requestAnimationFrame(async () => {
-        if (cancelled) return;
-        if (Capacitor.isNativePlatform()) {
-          try {
-            await CapSplashScreen.hide({ fadeOutDuration: 200 });
-          } catch (e) {
-            console.error('Splash handoff hide failed:', e);
-          }
-        }
-        beginAnimations();
-      });
+      CapSplashScreen.hide({ fadeOutDuration: 200 }).catch((e) =>
+        console.error('Splash hide failed:', e)
+      );
     });
-
-    // Hard fallback in case rAF never runs (tab hidden, etc.)
-    const fallback = window.setTimeout(beginAnimations, 600);
-    return () => {
-      cancelled = true;
-      clearTimeout(fallback);
-    };
   }, []);
 
   // Always tear down the inline #boot-splash once React has mounted, even when
   // we skip the animated overlay (e.g. returning from a session-cached splash).
-  // Otherwise the pre-React HTML splash stays on top of the app and looks blank.
   useEffect(() => {
     const boot = document.getElementById('boot-splash');
     if (!boot) return;
@@ -137,19 +111,18 @@ export default function SplashOverlay() {
     return () => clearTimeout(t);
   }, []);
 
-  // Smooth eased fake-progress until auth resolves. Gated on handoff so the
-  // progress bar doesn't tick forward during the static pre-animation frame.
+  // Smooth eased fake-progress until auth resolves.
   useEffect(() => {
-    if (!show || !startAnimation) return;
+    if (!show) return;
     const id = setInterval(() => {
       setProgress((p) => (p < 90 ? p + (90 - p) * 0.08 : p));
     }, 90);
     return () => clearInterval(id);
-  }, [show, startAnimation]);
+  }, [show]);
 
   // Dismiss when auth resolves (min visible + hard max-timeout safety net).
   useEffect(() => {
-    if (!show || !startAnimation) return;
+    if (!show) return;
     const elapsed = Date.now() - mountedAt;
     let dismissTimer: number | undefined;
     if (!loading) {
@@ -168,7 +141,7 @@ export default function SplashOverlay() {
       if (dismissTimer) clearTimeout(dismissTimer);
       clearTimeout(safety);
     };
-  }, [loading, mountedAt, show, startAnimation]);
+  }, [loading, mountedAt, show]);
 
   return (
     <AnimatePresence>
@@ -178,173 +151,136 @@ export default function SplashOverlay() {
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.4, ease: 'easeOut' }}
-          className="fixed inset-0 z-[2147483647] overflow-hidden"
+          className="fixed inset-0 z-[2147483647] flex flex-col items-center justify-center overflow-hidden"
           style={{
-            // PHASE 1: solid native brand color — identical to the Android
-            // windowSplashScreenBackground. PHASE 2 layers the gradient on top.
-            background: NATIVE_SPLASH_BG,
+            background: C.bgGradient,
             paddingTop: 'env(safe-area-inset-top)',
             paddingBottom: 'env(safe-area-inset-bottom)',
           }}
         >
-          {/* Gradient backdrop — fades in only after handoff. */}
-          {startAnimation && (
-            <motion.div
-              aria-hidden
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.5, ease: 'easeOut' }}
-              className="absolute inset-0 pointer-events-none"
-              style={{ background: C.bgGradient }}
-            />
-          )}
-
-          {/* Subtle grid backdrop — post-handoff only. */}
-          {startAnimation && (
-            <motion.div
-              aria-hidden
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 0.18 }}
-              transition={{ duration: 0.6, delay: 0.05 }}
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                backgroundImage:
-                  `linear-gradient(${C.grid} 1px, transparent 1px),` +
-                  `linear-gradient(90deg, ${C.grid} 1px, transparent 1px)`,
-                backgroundSize: '40px 40px',
-                maskImage: 'radial-gradient(ellipse at center, #000 30%, transparent 75%)',
-                WebkitMaskImage: 'radial-gradient(ellipse at center, #000 30%, transparent 75%)',
-              }}
-            />
-          )}
-
-          {/* Animated candlestick + price line band — post-handoff only */}
-          {startAnimation && (
-            <svg
-              className="absolute inset-x-0 w-full pointer-events-none"
-              style={{ top: '58%', height: '160px' }}
-              viewBox="0 0 400 120"
-              preserveAspectRatio="none"
-            >
-              <defs>
-                <linearGradient id="ai-line" x1="0" x2="1" y1="0" y2="0">
-                  <stop offset="0%" stopColor={C.teal} stopOpacity="0" />
-                  <stop offset="50%" stopColor={C.teal} stopOpacity="1" />
-                  <stop offset="100%" stopColor={C.tealDeep} stopOpacity="0" />
-                </linearGradient>
-                <linearGradient id="ai-fill" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stopColor={C.teal} stopOpacity="0.32" />
-                  <stop offset="100%" stopColor={C.teal} stopOpacity="0" />
-                </linearGradient>
-              </defs>
-
-              {[
-                { x: 30,  o: 80, c: 62, h: 56, l: 86, up: true  },
-                { x: 70,  o: 62, c: 70, h: 58, l: 76, up: false },
-                { x: 110, o: 70, c: 52, h: 48, l: 74, up: true  },
-                { x: 150, o: 52, c: 58, h: 48, l: 64, up: false },
-                { x: 190, o: 58, c: 40, h: 34, l: 62, up: true  },
-                { x: 230, o: 40, c: 48, h: 34, l: 54, up: false },
-                { x: 270, o: 48, c: 28, h: 22, l: 52, up: true  },
-                { x: 310, o: 28, c: 36, h: 22, l: 42, up: false },
-                { x: 350, o: 36, c: 18, h: 12, l: 40, up: true  },
-              ].map((cs, i) => {
-                const color = cs.up ? C.gain : C.loss;
-                const top = Math.min(cs.o, cs.c);
-                const h = Math.abs(cs.c - cs.o);
-                return (
-                  <motion.g
-                    key={i}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 0.55, y: 0 }}
-                    transition={{ delay: 0.25 + i * 0.05, duration: 0.4 }}
-                  >
-                    <line x1={cs.x} x2={cs.x} y1={cs.h} y2={cs.l} stroke={color} strokeWidth="1" opacity="0.7" />
-                    <rect x={cs.x - 4} y={top} width="8" height={Math.max(h, 2)} fill={color} rx="1" />
-                  </motion.g>
-                );
-              })}
-
-              <motion.path
-                d="M0,90 L40,72 L80,80 L120,55 L160,66 L200,40 L240,52 L280,28 L320,40 L360,16 L400,28 L400,120 L0,120 Z"
-                fill="url(#ai-fill)"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 1.1, delay: 0.3 }}
-              />
-              <motion.path
-                d="M0,90 L40,72 L80,80 L120,55 L160,66 L200,40 L240,52 L280,28 L320,40 L360,16 L400,28"
-                fill="none"
-                stroke="url(#ai-line)"
-                strokeWidth="2"
-                strokeLinecap="round"
-                initial={{ pathLength: 0 }}
-                animate={{ pathLength: 1 }}
-                transition={{ duration: 1.6, ease: 'easeInOut' }}
-                style={{ filter: `drop-shadow(0 0 6px ${C.teal})` }}
-              />
-            </svg>
-          )}
-
-          {/* Halo behind logo — post-handoff only */}
-          {startAnimation && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.7 }}
-              animate={{ opacity: [0, 0.65, 0.45], scale: [0.7, 1.25, 1.1] }}
-              transition={{ duration: 1.8, ease: 'easeOut', repeat: Infinity, repeatType: 'reverse' }}
-              className="absolute top-1/2 left-1/2 w-[320px] h-[320px] rounded-full pointer-events-none -translate-x-1/2 -translate-y-1/2"
-              style={{
-                background: `radial-gradient(circle, ${C.tealHaloA} 0%, ${C.tealHaloB} 45%, transparent 70%)`,
-                filter: 'blur(28px)',
-                willChange: 'transform, opacity',
-              }}
-            />
-          )}
-
-          {/* LOGO — the bedrock of the seamless handoff.
-              Rendered with EXACTLY the same geometry as Android 12's default
-              splash icon (192dp centered). Stays put across both phases so
-              the user perceives a single continuous logo. Phase 2 only adds a
-              gentle scale/glow pulse around this exact center point. */}
-          <motion.img
-            src={splashLogo}
-            alt="Algo Insight"
-            draggable={false}
-            initial={false}
-            animate={
-              startAnimation
-                ? { scale: [1, 1.06, 1] }
-                : { scale: 1 }
-            }
-            transition={
-              startAnimation
-                ? { duration: 2.4, ease: 'easeInOut', repeat: Infinity, repeatType: 'reverse' }
-                : { duration: 0 }
-            }
+          {/* Subtle grid backdrop — TradingView vibe. Pure CSS, zero JS cost. */}
+          <div
+            aria-hidden
+            className="absolute inset-0 pointer-events-none opacity-[0.18]"
             style={{
-              position: 'absolute',
-              top: '50%',
-              left: '50%',
-              width: 192,
-              height: 192,
-              objectFit: 'contain',
-              transform: 'translate(-50%, -50%)',
-              transformOrigin: 'center center',
-              willChange: 'transform',
-              filter: startAnimation ? `drop-shadow(0 0 24px ${C.tealHaloA})` : 'none',
-              transition: 'filter 400ms ease-out',
+              backgroundImage:
+                `linear-gradient(${C.grid} 1px, transparent 1px),` +
+                `linear-gradient(90deg, ${C.grid} 1px, transparent 1px)`,
+              backgroundSize: '40px 40px',
+              maskImage: 'radial-gradient(ellipse at center, #000 30%, transparent 75%)',
+              WebkitMaskImage: 'radial-gradient(ellipse at center, #000 30%, transparent 75%)',
             }}
           />
 
-          {/* Wordmark — appears below the logo only in Phase 2, anchored so it
-              never reflows the centered icon. */}
-          {startAnimation && (
+          {/* Animated candlestick + price line band */}
+          <svg
+            className="absolute inset-x-0 w-full pointer-events-none"
+            style={{ top: '58%', height: '160px' }}
+            viewBox="0 0 400 120"
+            preserveAspectRatio="none"
+          >
+            <defs>
+              <linearGradient id="ai-line" x1="0" x2="1" y1="0" y2="0">
+                <stop offset="0%" stopColor={C.teal} stopOpacity="0" />
+                <stop offset="50%" stopColor={C.teal} stopOpacity="1" />
+                <stop offset="100%" stopColor={C.tealDeep} stopOpacity="0" />
+              </linearGradient>
+              <linearGradient id="ai-fill" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor={C.teal} stopOpacity="0.32" />
+                <stop offset="100%" stopColor={C.teal} stopOpacity="0" />
+              </linearGradient>
+            </defs>
+
+            {[
+              { x: 30,  o: 80, c: 62, h: 56, l: 86, up: true  },
+              { x: 70,  o: 62, c: 70, h: 58, l: 76, up: false },
+              { x: 110, o: 70, c: 52, h: 48, l: 74, up: true  },
+              { x: 150, o: 52, c: 58, h: 48, l: 64, up: false },
+              { x: 190, o: 58, c: 40, h: 34, l: 62, up: true  },
+              { x: 230, o: 40, c: 48, h: 34, l: 54, up: false },
+              { x: 270, o: 48, c: 28, h: 22, l: 52, up: true  },
+              { x: 310, o: 28, c: 36, h: 22, l: 42, up: false },
+              { x: 350, o: 36, c: 18, h: 12, l: 40, up: true  },
+            ].map((cs, i) => {
+              const color = cs.up ? C.gain : C.loss;
+              const top = Math.min(cs.o, cs.c);
+              const h = Math.abs(cs.c - cs.o);
+              return (
+                <motion.g
+                  key={i}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 0.55, y: 0 }}
+                  transition={{ delay: 0.25 + i * 0.05, duration: 0.4 }}
+                >
+                  <line x1={cs.x} x2={cs.x} y1={cs.h} y2={cs.l} stroke={color} strokeWidth="1" opacity="0.7" />
+                  <rect x={cs.x - 4} y={top} width="8" height={Math.max(h, 2)} fill={color} rx="1" />
+                </motion.g>
+              );
+            })}
+
+            <motion.path
+              d="M0,90 L40,72 L80,80 L120,55 L160,66 L200,40 L240,52 L280,28 L320,40 L360,16 L400,28 L400,120 L0,120 Z"
+              fill="url(#ai-fill)"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 1.1, delay: 0.3 }}
+            />
+            <motion.path
+              d="M0,90 L40,72 L80,80 L120,55 L160,66 L200,40 L240,52 L280,28 L320,40 L360,16 L400,28"
+              fill="none"
+              stroke="url(#ai-line)"
+              strokeWidth="2"
+              strokeLinecap="round"
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={{ duration: 1.6, ease: 'easeInOut' }}
+              style={{ filter: `drop-shadow(0 0 6px ${C.teal})` }}
+            />
+          </svg>
+
+          {/* Soft halo behind the logo */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.7 }}
+            animate={{ opacity: [0, 0.65, 0.45], scale: [0.7, 1.25, 1.1] }}
+            transition={{ duration: 1.8, ease: 'easeOut', repeat: Infinity, repeatType: 'reverse' }}
+            className="absolute w-[320px] h-[320px] rounded-full pointer-events-none"
+            style={{
+              background: `radial-gradient(circle, ${C.tealHaloA} 0%, ${C.tealHaloB} 45%, transparent 70%)`,
+              filter: 'blur(28px)',
+              willChange: 'transform, opacity',
+            }}
+          />
+
+          {/* Logo */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.78, y: 6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+            className="relative flex flex-col items-center gap-4"
+          >
             <motion.div
-              initial={{ opacity: 0, y: 8 }}
+              animate={{
+                boxShadow: [
+                  `0 0 0px ${C.tealHaloB}`,
+                  `0 0 56px ${C.tealHaloA}`,
+                  `0 0 32px ${C.tealHaloB}`,
+                ],
+              }}
+              transition={{ duration: 1.8, ease: 'easeInOut', repeat: Infinity, repeatType: 'reverse' }}
+              className="p-5 rounded-[22px] border backdrop-blur-xl"
+              style={{
+                background: C.tileBg,
+                borderColor: C.tileBorder,
+                willChange: 'transform, box-shadow',
+              }}
+            >
+              <Zap className="w-14 h-14" strokeWidth={2.2} style={{ color: C.teal, filter: `drop-shadow(0 0 10px ${C.teal})` }} />
+            </motion.div>
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.25, duration: 0.5 }}
-              className="absolute left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5"
-              style={{ top: 'calc(50% + 120px)' }}
+              transition={{ delay: 0.3, duration: 0.5 }}
+              className="flex flex-col items-center gap-1.5"
             >
               <span
                 className="text-[26px] font-bold tracking-tight"
@@ -356,41 +292,37 @@ export default function SplashOverlay() {
                 AI Market Analysis
               </span>
             </motion.div>
-          )}
+          </motion.div>
 
-          {/* Progress strip — post-handoff only */}
-          {startAnimation && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.4, duration: 0.4 }}
-              className="absolute bottom-[16%] left-1/2 -translate-x-1/2 w-[180px] h-[3px] rounded-full overflow-hidden"
-              style={{ background: C.progressTrack }}
-            >
-              <div
-                className="h-full rounded-full"
-                style={{
-                  width: `${progress}%`,
-                  background: `linear-gradient(90deg, ${C.teal}, ${C.tealDeep})`,
-                  boxShadow: `0 0 10px ${C.teal}`,
-                  transition: 'width 200ms ease-out',
-                  willChange: 'width',
-                }}
-              />
-            </motion.div>
-          )}
+          {/* Progress strip */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.5, duration: 0.4 }}
+            className="absolute bottom-[16%] w-[180px] h-[3px] rounded-full overflow-hidden"
+            style={{ background: C.progressTrack }}
+          >
+            <div
+              className="h-full rounded-full"
+              style={{
+                width: `${progress}%`,
+                background: `linear-gradient(90deg, ${C.teal}, ${C.tealDeep})`,
+                boxShadow: `0 0 10px ${C.teal}`,
+                transition: 'width 200ms ease-out',
+                willChange: 'width',
+              }}
+            />
+          </motion.div>
 
-          {startAnimation && (
-            <motion.span
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.6 }}
-              className="absolute bottom-[10.5%] left-1/2 -translate-x-1/2 text-[10.5px] tracking-[0.18em] uppercase"
-              style={{ color: C.caption }}
-            >
-              Loading market intelligence
-            </motion.span>
-          )}
+          <motion.span
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.8 }}
+            className="absolute bottom-[10.5%] text-[10.5px] tracking-[0.18em] uppercase"
+            style={{ color: C.caption }}
+          >
+            Loading market intelligence
+          </motion.span>
         </motion.div>
       )}
     </AnimatePresence>
