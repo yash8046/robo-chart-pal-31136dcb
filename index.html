@@ -63,11 +63,8 @@
     }
     #boot-splash.hide { opacity: 0; pointer-events: none; }
 
-    /* Tonal warm-up DISABLED: native cold-start now picks dark/light from the
-       system theme (values/ vs values-night/ splash_background) and the JS
-       splash matches it on the first paint — so there is no navy-to-cream
-       interpolation to perform anymore. Keep the node for backwards-compat
-       but render nothing. */
+    /* Tonal warm-up disabled: native cold-start, inline boot splash, and React
+       splash now resolve the same explicit app theme value. */
     #boot-splash .bs-tonal { display: none; }
 
     /* Soft pulsing halo behind the logo — starts on first paint */
