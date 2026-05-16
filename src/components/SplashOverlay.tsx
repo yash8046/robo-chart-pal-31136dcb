@@ -92,6 +92,9 @@ export default function SplashOverlay() {
   // Start where the native + inline splash frame leaves off (~56%) so the
   // loading bar feels already-in-motion — no reset when React takes over.
   const [progress, setProgress] = useState(NATIVE_FRAME_PROGRESS);
+  const [bootLayerPresent, setBootLayerPresent] = useState(() =>
+    typeof document !== 'undefined' && !!document.getElementById('boot-splash')
+  );
   const [mountedAt] = useState(() => Date.now());
   const [mode] = useState<Mode>(() => readThemeMode());
   const C = PALETTES[mode];
@@ -197,16 +200,23 @@ export default function SplashOverlay() {
     });
   }, []);
 
-  // Tear down the inline #boot-splash AFTER React has painted its first frame
-  // of the animated overlay. Double-rAF guarantees the overlay is on screen
-  // before we fade the boot layer — no flash of native dark frame between them.
+  // The inline #boot-splash is the visual continuation layer: native draws
+  // static frame 0, then this CSS layer continues from that exact progress.
+  // Do not remove it while the splash is showing, or React would re-render
+  // frame 0 and create the duplicated "second splash" effect.
   useEffect(() => {
     const boot = document.getElementById('boot-splash');
     if (!boot) return;
+    setBootLayerPresent(true);
+    if (isNative && show) return;
+
     const r1 = requestAnimationFrame(() => {
       const r2 = requestAnimationFrame(() => {
         boot.classList.add('hide');
-        window.setTimeout(() => boot.remove(), 420);
+        window.setTimeout(() => {
+          boot.remove();
+          setBootLayerPresent(false);
+        }, 420);
       });
       (window as any).__bs_r2 = r2;
     });
@@ -214,7 +224,13 @@ export default function SplashOverlay() {
       cancelAnimationFrame(r1);
       cancelAnimationFrame((window as any).__bs_r2 || 0);
     };
-  }, []);
+  }, [isNative, show]);
+
+  useEffect(() => {
+    const boot = document.getElementById('boot-splash');
+    if (!boot || !show) return;
+    boot.style.setProperty('--boot-progress', `${Math.max(NATIVE_FRAME_PROGRESS, Math.round(progress))}%`);
+  }, [progress, show]);
 
   // Smooth eased fake-progress — creeps to 90% while we preload, then jumps to
   // 100% when everything is ready. The bar is a true progress signal, not fake.
