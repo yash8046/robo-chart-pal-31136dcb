@@ -203,16 +203,25 @@
     }
   </style>
   <script>
-    // Splash theme follows the user's stored app theme; falls back to the
-    // SYSTEM theme (prefers-color-scheme) — matches what Android picked for
-    // values/ vs values-night/ splash_background, so no flash.
+    // CRITICAL: Apply persisted app theme to <html> BEFORE React / next-themes
+    // mounts. Guarantees the user's stored choice (light/dark) always wins
+    // over the OS prefers-color-scheme on reload — no flash, no revert.
     (function () {
       try {
         var stored = localStorage.getItem('algoinsight-theme'); // 'light' | 'dark' | 'system' | null
         var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var isDark = stored === 'dark' || ((stored === null || stored === 'system') && prefersDark);
-        if (isDark) {
-          document.documentElement.classList.add('bs-dark');
+        var resolved;
+        if (stored === 'light' || stored === 'dark') {
+          resolved = stored;
+        } else {
+          resolved = prefersDark ? 'dark' : 'light';
+        }
+        var root = document.documentElement;
+        root.classList.remove('light', 'dark');
+        root.classList.add(resolved);
+        root.style.colorScheme = resolved;
+        if (resolved === 'dark') {
+          root.classList.add('bs-dark');
           document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#111827');
         } else {
           document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#F4F7FB');
