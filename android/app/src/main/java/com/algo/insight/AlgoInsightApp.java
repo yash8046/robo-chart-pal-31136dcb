@@ -6,6 +6,8 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import android.util.Log;
 
+import androidx.appcompat.app.AppCompatDelegate;
+
 import com.google.android.gms.ads.MobileAds;
 
 /**
