@@ -7,15 +7,15 @@
 	},
 	"plugins": {
 		"SplashScreen": {
-			"launchShowDuration": 2000,
-			"launchAutoHide": true,
-			"launchFadeOutDuration": 400,
+			"launchShowDuration": 3000,
+			"launchAutoHide": false,
+			"launchFadeOutDuration": 250,
 			"backgroundColor": "#0B0F1A",
-			"androidSplashResourceName": "splash",
+			"androidSplashResourceName": "launch_background",
 			"androidScaleType": "CENTER_CROP",
 			"showSpinner": false,
-			"splashFullScreen": false,
-			"splashImmersive": false,
+			"splashFullScreen": true,
+			"splashImmersive": true,
 			"useDialog": false
 		},
 		"FirebaseAuthentication": {

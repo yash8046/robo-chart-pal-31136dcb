@@ -15,15 +15,16 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 2000,
-       launchAutoHide: true,
-      launchFadeOutDuration: 400,
+      // Hard fallback only — we hide manually from JS once the custom splash mounts.
+      launchShowDuration: 3000,
+      launchAutoHide: false,
+      launchFadeOutDuration: 250,
       backgroundColor: "#0B0F1A",
-      androidSplashResourceName: "splash",
+      androidSplashResourceName: "launch_background",
       androidScaleType: "CENTER_CROP",
       showSpinner: false,
-      splashFullScreen: false,
-      splashImmersive: false,
+      splashFullScreen: true,
+      splashImmersive: true,
       useDialog: false,
     },
     FirebaseAuthentication: {
