@@ -30,7 +30,8 @@ const NAV: Array<{ to: string; label: string; icon: any; end?: boolean; require?
 
 export default function AdminLayout() {
   const [open, setOpen] = useState(false);
-  const { roles } = useAdminRole();
+  const { roles, has } = useAdminRole();
+  const visibleNav = NAV.filter((item) => !item.require || has(item.require));
   const location = useLocation();
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
