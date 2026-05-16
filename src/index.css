@@ -146,16 +146,16 @@
 
   html, body, #root {
     @apply m-0 p-0;
-    width: 100vw;
+    width: 100%;
     height: 100vh;
     height: 100dvh;
     max-width: 100%;
     overflow-x: hidden;
-    transition: background-color 0.25s var(--ease-material), color 0.25s var(--ease-material);
   }
 
   body {
     overscroll-behavior-y: none;
+    transition: background-color 0.25s var(--ease-material), color 0.25s var(--ease-material);
   }
 
   .scroll-container,
@@ -163,7 +163,11 @@
     -webkit-overflow-scrolling: touch;
   }
 
-  * {
+  /* Scoped theme transitions — applied only to surfaces, not every node.
+     A universal `*` transition causes massive Android WebView jank during scroll
+     because every node enters the transition pipeline on any style change. */
+  .theme-transition,
+  [data-theme-transition] {
     transition-property: background-color, border-color, color, fill, stroke;
     transition-duration: 0.25s;
     transition-timing-function: var(--ease-material);
@@ -183,6 +187,12 @@
       radial-gradient(ellipse 80% 50% at 50% -10%, hsl(172 66% 50% / 0.04), transparent),
       radial-gradient(ellipse 60% 40% at 80% 100%, hsl(222 70% 30% / 0.06), transparent);
     background-attachment: fixed;
+  }
+
+  /* Android WebView repaints fixed backgrounds on every scroll frame — kill it. */
+  html.is-native body {
+    background-attachment: scroll;
+    background-image: none;
   }
 
   .light body {
@@ -236,19 +246,18 @@
 
   /* Native-grade scrolling: momentum on iOS, contained overscroll on Android,
      and a forced GPU compositor layer so scroll never repaints sibling content. */
+  /* Native-grade scrolling: momentum on iOS, contained overscroll on Android.
+     NOTE: `will-change: scroll-position` is intentionally omitted — always-on
+     will-change creates permanent compositor layers and HURTS perf in WebView. */
   .native-scroll {
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
-    will-change: scroll-position;
-    transform: translateZ(0);
   }
   .native-scroll-x {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-x: contain;
-    will-change: scroll-position;
-    transform: translateZ(0);
   }
 
   .text-gain {
@@ -491,4 +500,69 @@ body.charts-fullscreen [data-bottom-dock][data-compact="true"] {
     display: none !important;
   }
 }
+
+/* ============================================================================
+   CAPACITOR ANDROID/iOS WEBVIEW PERFORMANCE OVERRIDES
+   Applied only when running inside a native WebView (html.is-native).
+   Goal: 60fps scroll, low input latency, no compositor thrash.
+   ============================================================================ */
+html.is-native {
+  /* Tell the WebView to scroll on the compositor, not the main thread. */
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 1. Backdrop-filter is the #1 Android WebView jank source.
+      Replace blur with a solid (slightly translucent) background. */
+html.is-native .glass-card,
+html.is-native .glass-card-strong,
+html.is-native .glass-surface,
+html.is-native .glass-input {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.is-native .glass-card,
+html.is-native .glass-card-strong {
+  background: hsl(var(--card-bg)) !important;
+}
+html.is-native .glass-surface {
+  background: hsl(var(--card-bg) / 0.96) !important;
+}
+html.is-native .glass-input {
+  background: hsl(var(--bg-secondary)) !important;
+}
+
+/* 2. Kill backdrop-blur on every utility class instance (sheets, modals, overlays). */
+html.is-native [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 3. Glow box-shadows are cheap but multi-layer shadows on scrollable cards
+      cause repaints. Soften to a single shadow on native. */
+html.is-native .glow-primary,
+html.is-native .glow-gain,
+html.is-native .glow-loss {
+  box-shadow: none !important;
+}
+
+/* 4. Reward-card filters trigger compositor rasterization. */
+html.is-native .reward-card-locked {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  filter: none !important;
+}
+
+/* 5. Prevent text selection callout / long-press lag on Android. */
+html.is-native body {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+html.is-native input,
+html.is-native textarea,
+html.is-native [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 

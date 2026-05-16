@@ -6,6 +6,14 @@ import { initBilling, recoverPendingPurchases } from "./lib/billingService";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 
+// Tag <html> so CSS can swap expensive effects for cheap fallbacks on Android/iOS WebView.
+// This is THE single biggest perceived-perf win for Capacitor: kills backdrop-blur,
+// background-attachment:fixed, universal `*` transitions, and always-on will-change.
+if (Capacitor.isNativePlatform()) {
+  document.documentElement.classList.add('is-native');
+  if (Capacitor.getPlatform() === 'android') document.documentElement.classList.add('is-android');
+}
+
 if (window.location.pathname.startsWith('/admin') && !window.location.hash) {
   window.history.replaceState(null, '', `/#${window.location.pathname}${window.location.search}`);
 }
