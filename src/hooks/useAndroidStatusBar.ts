@@ -28,10 +28,10 @@ export function useAndroidStatusBar(fullscreen = false) {
           // True immersive: hide status bar entirely
           await StatusBar.hide();
         } else {
-          // Restore status bar below system UI
+          // Edge-to-edge: WebView draws under a transparent status bar.
           await StatusBar.show();
-          await StatusBar.setOverlaysWebView({ overlay: false });
-          await StatusBar.setBackgroundColor({ color: "#0B0F1A" });
+          await StatusBar.setOverlaysWebView({ overlay: true });
+          await StatusBar.setBackgroundColor({ color: "#00000000" });
           await StatusBar.setStyle({ style: Style.Dark });
         }
       } catch {

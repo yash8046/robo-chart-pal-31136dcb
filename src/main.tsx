@@ -39,8 +39,10 @@ async function configureStatusBar() {
   if (!Capacitor.isNativePlatform()) return;
   try {
     const { StatusBar, Style } = await import("@capacitor/status-bar");
-    await StatusBar.setOverlaysWebView({ overlay: false });
-    await StatusBar.setBackgroundColor({ color: "#0B0F1A" });
+    // Edge-to-edge: WebView paints UNDER the (transparent) status bar.
+    // Pages add `pt-[max(0.5rem,env(safe-area-inset-top))]` to clear it.
+    await StatusBar.setOverlaysWebView({ overlay: true });
+    await StatusBar.setBackgroundColor({ color: "#00000000" });
     await StatusBar.setStyle({ style: Style.Dark });
   } catch (e) {
     // Plugin not available on web — ignore
