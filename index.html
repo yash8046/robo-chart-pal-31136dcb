@@ -219,7 +219,27 @@
         }
       } catch (e) {}
     })();
+
+    // Splash is a NATIVE-only experience. On the web build there is no
+    // Chromium cold-start to bridge, so the inline #boot-splash + React
+    // SplashOverlay would just add a flash before the app appears. Detect
+    // Capacitor (its native bridge injects window.Capacitor synchronously
+    // before any script runs) and strip the boot splash on web.
+    (function () {
+      var isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+      if (!isNative) {
+        document.documentElement.classList.add('no-splash');
+        document.addEventListener('DOMContentLoaded', function () {
+          var bs = document.getElementById('boot-splash');
+          if (bs) bs.remove();
+        });
+      }
+    })();
   </script>
+  <style>
+    /* Hide boot splash instantly on web — before DOMContentLoaded fires. */
+    html.no-splash #boot-splash { display: none !important; }
+  </style>
 </head>
 
   <body>
