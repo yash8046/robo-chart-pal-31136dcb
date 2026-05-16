@@ -194,6 +194,8 @@ function shouldSuppressAds(): boolean {
 function canUseAds(): boolean {
   // Remote kill switch — if admin flips this on, no ads anywhere
   if (isFeatureEnabled('ads_global_kill', false)) return false;
+  // Admin "Master Ads" toggle (local persisted config) — hard off when disabled
+  try { if (getAdConfig().flags.adsEnabled === false) return false; } catch {}
   return isNative() && isInitialized && isFeatureEnabled('ad_mode', true) && !shouldSuppressAds();
 }
 
