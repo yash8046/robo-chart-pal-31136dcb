@@ -1,4 +1,4 @@
-import { useEffect, useRef, lazy, Suspense } from "react";
+import { useEffect, useLayoutEffect, useRef, lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HashRouter, Route, Routes, useLocation } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
@@ -245,18 +245,28 @@ const App = () => {
     }
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
 
     let cancelled = false;
-    const frame = window.requestAnimationFrame(() => {
+    const hideNativeSplash = () => {
       if (cancelled) return;
       SplashScreen.hide({ fadeOutDuration: 200 }).catch(() => {});
-    });
+    };
+
+    // Do NOT wait for requestAnimationFrame here. On Android 12+, Capacitor's
+    // launch splash uses a native pre-draw gate while launchAutoHide is false;
+    // waiting for rAF can deadlock because WebView drawing is blocked until the
+    // splash is hidden. At this point React has committed the DOM, so the first
+    // WebView frame after native release already contains the branded splash.
+    hideNativeSplash();
+    const retries = [80, 250, 800, 1600].map((delay) =>
+      window.setTimeout(hideNativeSplash, delay)
+    );
 
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(frame);
+      retries.forEach(window.clearTimeout);
     };
   }, []);
 
