@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Premium dark background used by Android window + native splash + JS splash overlay.
-         Must match capacitor.config.ts SplashScreen.backgroundColor and the inline splash
-         in index.html / src/components/SplashOverlay.tsx to eliminate any white flash. -->
-    <color name="splash_background">#0B0F1A</color>
+    <!-- Brand neutral fintech surface. Applied at EVERY layer so the cold-start
+         can never reveal a black frame:
+         - Android 12+ windowSplashScreenBackground (values-v31/styles.xml)
+         - launch_background.xml (pre-Android 12 launch theme)
+         - AppTheme + AppTheme.NoActionBar android:windowBackground
+         - WebView background (Capacitor config backgroundColor)
+         - <html>/<body> + #boot-splash + SplashOverlay dark variant -->
+    <color name="splash_background">#111827</color>
 </resources>
