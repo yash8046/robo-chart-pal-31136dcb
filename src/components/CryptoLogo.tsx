@@ -1,5 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, memo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+
+// Module-level in-memory cache — keeps decoded bitmaps alive across navigations.
+const cryptoImageMemoryCache = new Map<string, HTMLImageElement>();
+function pinCryptoImage(url: string) {
+  if (cryptoImageMemoryCache.has(url)) return;
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = url;
+  cryptoImageMemoryCache.set(url, img);
+}
 
 /**
  * Crypto asset logo with Cloud storage first, then CDN fallback.
