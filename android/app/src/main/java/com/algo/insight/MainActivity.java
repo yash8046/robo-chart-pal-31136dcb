@@ -16,30 +16,35 @@ import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    // True cold-start theme awareness:
+    // Runtime-selected splash architecture:
     //   1. Read the user's last-selected app theme from SharedPreferences
     //      (written synchronously by ThemePrefsPlugin from JS).
-    //   2. If "system" or unset, fall back to the device Day/Night setting.
-    //   3. Paint the resolved brand surface as the FIRST Activity-window frame
-    //      and the FIRST WebView surface — before super.onCreate, before any
-    //      Capacitor/WebView init, before React mounts.
+    //   2. Resolve "light" and "dark" explicitly; only "system" consults the
+    //      Android system setting.
+    //   3. Apply the matching explicit launch theme BEFORE super.onCreate so
+    //      Capacitor and the native splash handoff use the same brand surface.
     private static final int BRAND_BG_DARK  = Color.parseColor("#111827");
     private static final int BRAND_BG_LIGHT = Color.parseColor("#F4F7FB");
 
-    private int resolveBrandBg() {
+    private boolean shouldUseDarkTheme() {
         String stored = ThemePrefsPlugin.readTheme(this); // "light" | "dark" | "system"
-        if ("dark".equals(stored)) return BRAND_BG_DARK;
-        if ("light".equals(stored)) return BRAND_BG_LIGHT;
+        if ("dark".equals(stored)) return true;
+        if ("light".equals(stored)) return false;
         int mode = getResources().getConfiguration().uiMode
             & Configuration.UI_MODE_NIGHT_MASK;
-        return mode == Configuration.UI_MODE_NIGHT_YES ? BRAND_BG_DARK : BRAND_BG_LIGHT;
+        return mode == Configuration.UI_MODE_NIGHT_YES;
     }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        final boolean useDarkTheme = shouldUseDarkTheme();
+        final int brandBg = useDarkTheme ? BRAND_BG_DARK : BRAND_BG_LIGHT;
 
-        final int brandBg = resolveBrandBg();
+        setTheme(useDarkTheme
+            ? R.style.Theme_AlgoInsight_Launch_Dark
+            : R.style.Theme_AlgoInsight_Launch_Light);
+
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         // Paint the very first frame of the Activity window with the resolved
         // brand surface so users never see a black/white system default flash.
