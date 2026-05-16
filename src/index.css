@@ -501,3 +501,82 @@ body.charts-fullscreen [data-bottom-dock][data-compact="true"] {
   }
 }
 
+/* ============================================================================
+   CAPACITOR ANDROID/iOS WEBVIEW PERFORMANCE OVERRIDES
+   Applied only when running inside a native WebView (html.is-native).
+   Goal: 60fps scroll, low input latency, no compositor thrash.
+   ============================================================================ */
+html.is-native {
+  /* Tell the WebView to scroll on the compositor, not the main thread. */
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 1. Backdrop-filter is the #1 Android WebView jank source.
+      Replace blur with a solid (slightly translucent) background. */
+html.is-native .glass-card,
+html.is-native .glass-card-strong,
+html.is-native .glass-surface,
+html.is-native .glass-input {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.is-native .glass-card,
+html.is-native .glass-card-strong {
+  background: hsl(var(--card-bg)) !important;
+}
+html.is-native .glass-surface {
+  background: hsl(var(--card-bg) / 0.96) !important;
+}
+html.is-native .glass-input {
+  background: hsl(var(--bg-secondary)) !important;
+}
+
+/* 2. Kill backdrop-blur on every utility class instance (sheets, modals, overlays). */
+html.is-native [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 3. Glow box-shadows are cheap but multi-layer shadows on scrollable cards
+      cause repaints. Soften to a single shadow on native. */
+html.is-native .glow-primary,
+html.is-native .glow-gain,
+html.is-native .glow-loss {
+  box-shadow: none !important;
+}
+
+/* 4. Reward-card filters trigger compositor rasterization. */
+html.is-native .reward-card-locked {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  filter: none !important;
+}
+
+/* 5. Prevent text selection callout / long-press lag on Android. */
+html.is-native body {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+html.is-native input,
+html.is-native textarea,
+html.is-native [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* 6. Reduce motion on Android — keep transforms/opacity but trim durations. */
+html.is-android *,
+html.is-android *::before,
+html.is-android *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+}
+html.is-android .animate-pulse,
+html.is-android .animate-pulse-slow,
+html.is-android .animate-spin,
+html.is-android .animate-bounce,
+html.is-android [class*="animate-in"],
+html.is-android [class*="animate-out"] {
+  animation-duration: 600ms !important;
+}
