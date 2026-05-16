@@ -307,8 +307,8 @@ export async function refreshAdsForCurrentUser(): Promise<void> {
   await initAdMob();
   // Re-evaluate ad-free status (e.g. after sign-in or plan change)
   try {
-    const adFree = await isAdFreeUser();
-    await syncAppOpenAdFree(adFree);
+    await isAdFreeUser();
+    await syncEffectiveAdFree();
   } catch {}
   preloadAds();
 }
