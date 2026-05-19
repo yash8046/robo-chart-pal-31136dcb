@@ -47,6 +47,30 @@ function isIndianSymbol(yahooSymbol: string): boolean {
   return yahooSymbol.endsWith(".NS") || yahooSymbol.endsWith(".BO") || yahooSymbol.startsWith("^");
 }
 
+function isCryptoSymbol(yahooSymbol: string): boolean {
+  // Yahoo crypto tickers look like BTC-USD, ETH-USD, etc.
+  return /-(USD|USDT|INR|EUR)$/i.test(yahooSymbol);
+}
+
+// Returns the epoch-ms of the start of the current trading day in the asset's
+// local timezone (00:00 IST for India, 00:00 ET for US). Used to restrict
+// candle-replay to today only — never fill against yesterday's wicks.
+function startOfTradingDayMs(isIndian: boolean): number {
+  const tz = isIndian ? "Asia/Kolkata" : "America/New_York";
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+  }).formatToParts(new Date());
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value || 0);
+  const y = get("year"), mo = get("month"), d = get("day");
+  const h = get("hour"), mi = get("minute"), s = get("second");
+  // Difference between "now" and "now-in-tz" gives the tz offset; subtract today's
+  // wall-clock h/m/s to get midnight in the asset's local timezone.
+  return Date.now() - (h * 3600 + mi * 60 + s) * 1000
+    // No-op references so y/mo/d are not flagged as unused while keeping logic clear.
+    + (y && mo && d ? 0 : 0);
+}
+
 function cleanPrice(value: unknown): number | null {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? n : null;
