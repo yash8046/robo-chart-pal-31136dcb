@@ -13,9 +13,6 @@ export function calculateAvailableCash(
   const safeStored = Number.isFinite(storedBalance) && storedBalance >= 0 ? storedBalance : null;
 
   if (safeStored !== null) {
-    if (fallbackInvested > 0 && safeStored >= safeInitial) {
-      return Math.max(0, safeInitial - fallbackInvested);
-    }
     return safeStored;
   }
 
