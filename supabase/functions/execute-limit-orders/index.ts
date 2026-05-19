@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { getYahooBase } from "../_shared/apiSettings.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -55,7 +56,7 @@ async function fetchYahooPrice(symbol: string): Promise<{ price: number | null; 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PRICE_TIMEOUT_MS);
   try {
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1m&range=1d&includePrePost=false&_=${Date.now()}`;
+    const url = `${await getYahooBase()}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1m&range=1d&includePrePost=false&_=${Date.now()}`;
     const res = await fetch(url, {
       signal: controller.signal,
       headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
@@ -83,7 +84,7 @@ async function fetchYahooBand(symbol: string): Promise<{ high: number | null; lo
   const timeout = setTimeout(() => controller.abort(), PRICE_TIMEOUT_MS);
   try {
     // 2m interval × 1h range → up to ~30 candles. Falls back to meta price if empty.
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=2m&range=1h&includePrePost=false&_=${Date.now()}`;
+    const url = `${await getYahooBase()}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=2m&range=1h&includePrePost=false&_=${Date.now()}`;
     const res = await fetch(url, {
       signal: controller.signal,
       headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },

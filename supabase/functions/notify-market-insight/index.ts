@@ -4,7 +4,7 @@
 //
 // Body: { phase?: 'open'|'close', region?: 'IN'|'US' }
 
-import { getApiSetting } from '../_shared/apiSettings.ts';
+import { getApiSetting, getYahooBase } from '../_shared/apiSettings.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -162,7 +162,7 @@ function sparkline(seed: number, up = true) {
 }
 
 async function fetchIndexMeta(symbol: string) {
-  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`,
+  const r = await fetch(`${await getYahooBase()}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`,
     { headers: { 'User-Agent': 'Mozilla/5.0' } });
   if (!r.ok) return null;
   const j = await r.json();
@@ -174,7 +174,7 @@ async function fetchMovers(region: Region) {
   const names = region === 'US' ? US_NAMES : NSE_NAMES;
   const suffix = region === 'US' ? '' : '.NS';
   const symbols = pool.map((s) => `${s}${suffix}`).join(',');
-  const url = `https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symbols}&range=1d&interval=1d`;
+  const url = `${await getYahooBase()}/v8/finance/spark?symbols=${symbols}&range=1d&interval=1d`;
   const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
 
   const results: { symbol: string; name: string; change: number }[] = [];

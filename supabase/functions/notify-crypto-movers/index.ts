@@ -3,6 +3,7 @@
 // is intentionally scheduled in "dormant" hours when stock markets are closed.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { getBinanceBase } from "../_shared/apiSettings.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -28,7 +29,7 @@ const ALLOWED_BASES = new Set([
 ]);
 
 async function fetchBinance24h(): Promise<Mover[]> {
-  const res = await fetch("https://api.binance.com/api/v3/ticker/24hr");
+  const res = await fetch(`${await getBinanceBase()}/api/v3/ticker/24hr`);
   if (!res.ok) throw new Error(`binance ${res.status}`);
   const data = await res.json();
   const movers: Mover[] = [];

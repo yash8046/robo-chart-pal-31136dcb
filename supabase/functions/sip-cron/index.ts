@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { getBinanceBase } from "../_shared/apiSettings.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -34,7 +35,7 @@ async function fetchLivePrice(symbol: string, assetType: string, stockMarket: "I
   try {
     if (assetType === "crypto") {
       const pair = symbol.endsWith("USDT") ? symbol : `${symbol}USDT`;
-      const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${pair}`);
+      const r = await fetch(`${await getBinanceBase()}/api/v3/ticker/price?symbol=${pair}`);
       if (r.ok) {
         const d = await r.json();
         const usdPrice = Number(d.price) || 0;

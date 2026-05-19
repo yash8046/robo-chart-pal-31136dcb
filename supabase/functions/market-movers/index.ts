@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { getYahooBase } from "../_shared/apiSettings.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -103,7 +104,7 @@ serve(async (req) => {
 
     const symbols = pool.map(s => `${s}${suffix}`).join(",");
     // Fetch intraday spark data so we can render mini sparkline charts on each card.
-    const url = `https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symbols}&range=1d&interval=5m`;
+    const url = `${await getYahooBase()}/v8/finance/spark?symbols=${symbols}&range=1d&interval=5m`;
 
     const response = await fetchWithTimeout(url);
 
@@ -167,7 +168,7 @@ async function fetchIndividual(symbols: string[], suffix: string, names: Record<
     await Promise.all(batch.map(async (sym) => {
     try {
       // Use intraday range so we also get a sparkline series, not just the meta price.
-      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${sym}${suffix}?interval=5m&range=1d`;
+      const url = `${await getYahooBase()}/v8/finance/chart/${sym}${suffix}?interval=5m&range=1d`;
       const resp = await fetchWithTimeout(url, 3000);
       if (!resp.ok) return;
       const data = await resp.json();

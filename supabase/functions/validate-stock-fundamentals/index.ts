@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { getYahooBase } from "../_shared/apiSettings.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -129,7 +130,7 @@ async function fetchYahooTimeseriesFundamentals(candidate: string): Promise<Fund
   ].join(",");
   const period2 = Math.floor(Date.now() / 1000);
   const period1 = period2 - 3 * 365 * 24 * 60 * 60;
-  const data = await fetchJson(`https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(cleanSymbol)}?type=${types}&merge=false&period1=${period1}&period2=${period2}`);
+  const data = await fetchJson(`${await getYahooBase()}/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(cleanSymbol)}?type=${types}&merge=false&period1=${period1}&period2=${period2}`);
   const result = data?.timeseries?.result;
   if (!Array.isArray(result)) return null;
   const latestRaw = (field: string) => {
