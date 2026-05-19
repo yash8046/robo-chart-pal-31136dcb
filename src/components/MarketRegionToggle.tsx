@@ -54,7 +54,7 @@ export default function MarketRegionToggle() {
       {open && (
         <div className="absolute right-0 top-full mt-1.5 z-50 glass-card-strong rounded-2xl shadow-2xl shadow-black/40 overflow-hidden min-w-[170px] animate-fade-slide-up">
           {/* Region options */}
-          {MARKETS.filter((m) => usEnabled || m.value !== 'US').map(m => (
+          {MARKETS.filter((m) => (m.value === 'US' ? usEnabled : inEnabled)).map(m => (
             <button
               key={m.value}
               onClick={() => { setMarketRegion(m.value); if (m.value === 'US') setOpen(false); }}
