@@ -104,7 +104,7 @@ serve(async (req) => {
 
     const symbols = pool.map(s => `${s}${suffix}`).join(",");
     // Fetch intraday spark data so we can render mini sparkline charts on each card.
-    const url = `https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symbols}&range=1d&interval=5m`;
+    const url = `${await getYahooBase()}/v8/finance/spark?symbols=${symbols}&range=1d&interval=5m`;
 
     const response = await fetchWithTimeout(url);
 
