@@ -2662,8 +2662,11 @@ export type Database = {
         Returns: Json
       }
       cleanup_ai_rate_limits: { Args: never; Returns: number }
+      cleanup_cron_job_run_details: { Args: never; Returns: undefined }
       cleanup_expired_idempotency_keys: { Args: never; Returns: number }
       cleanup_old_notifications: { Args: never; Returns: undefined }
+      cleanup_order_execution_events: { Args: never; Returns: undefined }
+      cleanup_pg_net_responses: { Args: never; Returns: undefined }
       consume_credits: {
         Args: {
           _amount: number
