@@ -47,3 +47,15 @@ export async function getApiSetting(key: string): Promise<string | null> {
 export function invalidateApiSetting(key: string) {
   cache.delete(key);
 }
+
+/** Yahoo Finance base URL (admin-swappable). Strips trailing slashes. */
+export async function getYahooBase(): Promise<string> {
+  const v = (await getApiSetting('YAHOO_FINANCE_BASE')) || 'https://query1.finance.yahoo.com';
+  return v.replace(/\/+$/, '');
+}
+
+/** Binance REST base URL (admin-swappable). Strips trailing slashes. */
+export async function getBinanceBase(): Promise<string> {
+  const v = (await getApiSetting('BINANCE_BASE')) || 'https://api.binance.com';
+  return v.replace(/\/+$/, '');
+}
