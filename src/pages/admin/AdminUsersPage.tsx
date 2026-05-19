@@ -472,7 +472,31 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               </Badge>
             </div>
             <p className="mb-2 text-[11px] text-muted-foreground">
-              Changes plan immediately, resets monthly credits, and starts a new 30-day cycle.
+              Pick a plan and choose how long to grant it. Resets monthly credits and starts a new billing cycle.
+            </p>
+            <div className="mb-3 grid grid-cols-[1fr_auto] gap-2">
+              <Input
+                type="number"
+                min={1}
+                max={planDuration.unit === 'months' ? 120 : 3650}
+                value={planDuration.amount}
+                onChange={(e) => setPlanDuration((d) => ({ ...d, amount: Math.max(1, parseInt(e.target.value, 10) || 1) }))}
+                className="h-9 border-white/5 bg-transparent"
+              />
+              <div className="flex gap-1">
+                {(['days', 'months'] as const).map((u) => (
+                  <Button
+                    key={u}
+                    size="sm"
+                    variant={planDuration.unit === u ? 'secondary' : 'outline'}
+                    className="h-9 capitalize"
+                    onClick={() => setPlanDuration((d) => ({ ...d, unit: u }))}
+                  >{u}</Button>
+                ))}
+              </div>
+            </div>
+            <p className="mb-2 text-[10px] text-muted-foreground">
+              Cycle ends in ~{planDuration.unit === 'months' ? planDuration.amount * 30 : planDuration.amount} day(s).
             </p>
             <div className="grid grid-cols-2 gap-2">
               {[
@@ -487,7 +511,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                     key={p.key}
                     size="sm"
                     variant={current ? 'secondary' : p.variant}
-                    disabled={busy || current}
+                    disabled={busy}
                     onClick={() => setPendingPlan({ key: p.key, label: p.label })}
                   >
                     {current ? `✓ ${p.label}` : p.label}
@@ -495,6 +519,60 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                 );
               })}
             </div>
+          </Card>
+
+          {/* Bonus Cash */}
+          <Card className="border-white/5 bg-white/[0.02] p-3">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
+              <CreditCard className="h-4 w-4" /> Add Bonus Cash
+            </div>
+            <p className="mb-2 text-[11px] text-muted-foreground">
+              Credits ₹ to the user's paper-trading balance (e.g. after a big loss). Use negative to deduct.
+            </p>
+            <div className="mb-2 grid grid-cols-2 gap-2">
+              {(['stock', 'crypto'] as const).map((m) => (
+                <Button
+                  key={m}
+                  size="sm"
+                  variant={bonusCash.market === m ? 'secondary' : 'outline'}
+                  className="capitalize"
+                  onClick={() => setBonusCash((b) => ({ ...b, market: m }))}
+                >{m}</Button>
+              ))}
+            </div>
+            <Input
+              type="number"
+              inputMode="numeric"
+              value={bonusCash.amount}
+              onChange={(e) => setBonusCash((b) => ({ ...b, amount: parseInt(e.target.value, 10) || 0 }))}
+              placeholder="Amount in ₹ (e.g. 100000 for 1 lakh)"
+              className="mb-2 h-9 border-white/5 bg-transparent"
+            />
+            <Input
+              value={bonusCash.note}
+              onChange={(e) => setBonusCash((b) => ({ ...b, note: e.target.value }))}
+              placeholder="Note (optional, e.g. '10L loss compensation')"
+              className="mb-2 h-9 border-white/5 bg-transparent"
+            />
+            <Button
+              size="sm"
+              className="w-full"
+              disabled={busy || !bonusCash.amount}
+              onClick={() => {
+                const sign = bonusCash.amount >= 0 ? '+' : '';
+                if (!confirm(`${sign}₹${bonusCash.amount.toLocaleString('en-IN')} to ${user.email}'s ${bonusCash.market} balance?`)) return;
+                run('Add bonus cash', () =>
+                  (supabase as any).rpc('admin_add_bonus_cash', {
+                    _user_id: user.id,
+                    _market: bonusCash.market,
+                    _amount: bonusCash.amount,
+                    _note: bonusCash.note.trim() || null,
+                  })
+                );
+              }}
+            >
+              {bonusCash.amount >= 0 ? 'Add' : 'Deduct'} ₹{Math.abs(bonusCash.amount).toLocaleString('en-IN')}
+            </Button>
           </Card>
 
           {/* Roles (super admin only) */}
