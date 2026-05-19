@@ -113,15 +113,36 @@ Deno.serve(async (req) => {
   let runId: string | null = null;
   let pendingCount = 0;
 
+  // COST OPTIMIZATION: Only persist meaningful events to DB.
+  // High-frequency noise (market_check, trigger_compare not_triggered, price_fetch,
+  // fx_rate, pending_orders_loaded, market_closed_skip, ioc_*, expiry, timeout_no_fill)
+  // is logged to console only. This eliminates ~95% of order_execution_events writes.
+  const PERSIST_STAGES = new Set([
+    "rpc_result",
+    "notification_sent",
+    "notification_error",
+    "price_invalid",
+    "order_unhandled_error",
+    "force_rejected",
+  ]);
+  const PERSIST_TRIGGER_RESULTS = new Set(["triggered", "filled", "failed"]);
+
   const trace = async (payload: Record<string, unknown>) => {
     logTrace({ run_id: runId, ...payload });
     if (!runId) return;
+    const stage = String(payload.stage || "unknown");
+    const trig = payload.trigger_result ? String(payload.trigger_result) : "";
+    const shouldPersist =
+      PERSIST_STAGES.has(stage) ||
+      PERSIST_TRIGGER_RESULTS.has(trig) ||
+      !!payload.error;
+    if (!shouldPersist) return;
     try {
       await supabase.from("order_execution_events").insert({
         run_id: runId,
         order_id: payload.order_id ?? null,
         user_id: payload.user_id ?? null,
-        stage: String(payload.stage || "unknown"),
+        stage,
         symbol: payload.symbol ?? null,
         yahoo_symbol: payload.yahoo_symbol ?? null,
         side: payload.side ?? null,
