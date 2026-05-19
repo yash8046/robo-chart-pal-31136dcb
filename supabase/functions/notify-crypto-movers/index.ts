@@ -116,6 +116,11 @@ Deno.serve(async (req) => {
     const title = `${emoji} Top ${label} (24h)`;
     const bodyText = formatList(top, type);
 
+    // Standout = best gainer or worst loser (top[0] after sort)
+    const star = top[0];
+    const deepLink = star ? `/crypto/${encodeURIComponent(star.symbol)}` : undefined;
+    const ctaLabel = `Tap to view ${star?.base ?? ''} analysis`;
+
     const { data: pushResult, error } = await supabase.functions.invoke("send-push", {
       body: {
         all_users: true,
@@ -125,6 +130,9 @@ Deno.serve(async (req) => {
         phase: `crypto_${type}`,
         data: {
           type: `crypto_${type}`,
+          url: deepLink,
+          deep_link: deepLink,
+          cta: ctaLabel,
           dedupe_key: `crypto_${type}:${new Date().toISOString().slice(0, 13)}`,
         },
       },
