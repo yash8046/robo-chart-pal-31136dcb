@@ -37,8 +37,10 @@ export default function AdminHealthPage() {
   const [broadcastCount, setBroadcastCount] = useState(0);
   const [tokenCount, setTokenCount] = useState(0);
   const [aiTotals, setAiTotals] = useState({ total: 0, errors: 0, tokens: 0 });
+  const [cronTotals, setCronTotals] = useState({ total: 0, filled: 0, errors: 0 });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -46,7 +48,7 @@ export default function AdminHealthPage() {
     try {
       const cutoff = since24h();
 
-      const [aiRes, runRes, bcRes, tokRes] = await Promise.all([
+      const [aiRes, runRes, runs24hRes, bcRes, tokRes] = await Promise.all([
         supabase
           .from('ai_usage')
           .select('function_name,status,latency_ms,total_tokens')
@@ -58,6 +60,11 @@ export default function AdminHealthPage() {
           .order('started_at', { ascending: false })
           .limit(10),
         supabase
+          .from('order_execution_runs')
+          .select('id,status,error_count,filled_count,triggered_count', { count: 'exact' })
+          .gte('started_at', cutoff)
+          .limit(5000),
+        supabase
           .from('broadcast_notifications')
           .select('id', { count: 'exact', head: true })
           .gte('created_at', cutoff),
@@ -65,6 +72,7 @@ export default function AdminHealthPage() {
           .from('device_tokens')
           .select('id', { count: 'exact', head: true }),
       ]);
+
 
       if (aiRes.error) throw aiRes.error;
       if (runRes.error) throw runRes.error;
@@ -91,9 +99,21 @@ export default function AdminHealthPage() {
       setFnUsage(aggregated);
       setAiTotals({ total, errors, tokens });
       setRuns((runRes.data as RunSummary[]) || []);
+
+      // Aggregate cron edge function activity from order_execution_runs (real backend work)
+      const cronRows = (runs24hRes.data as Array<{ status: string; error_count: number; filled_count: number }>) || [];
+      const cronTotal = runs24hRes.count ?? cronRows.length;
+      const cronFilled = cronRows.reduce((sum, r) => sum + (r.filled_count || 0), 0);
+      const cronErrors = cronRows.reduce(
+        (sum, r) => sum + (r.error_count || 0) + (r.status === 'failed' ? 1 : 0),
+        0,
+      );
+      setCronTotals({ total: cronTotal, filled: cronFilled, errors: cronErrors });
+
       setBroadcastCount(bcRes.count || 0);
       setTokenCount(tokRes.count || 0);
       setUpdatedAt(new Date());
+
     } catch (e: any) {
       setErrorMsg(e?.message || 'Failed to load health metrics');
     } finally {
@@ -144,18 +164,19 @@ export default function AdminHealthPage() {
         />
         <StatusCard
           icon={Zap}
-          title="Edge Functions"
-          value={`${edgeErrorRate.toFixed(1)}% errors`}
-          healthy={edgeHealthy}
-          sub={`${aiTotals.total.toLocaleString()} calls · ${aiTotals.tokens.toLocaleString()} tokens`}
+          title="Edge Functions (Cron)"
+          value={`${cronTotals.total.toLocaleString()} runs`}
+          healthy={cronTotals.errors === 0}
+          sub={`${cronTotals.filled} orders filled · ${cronTotals.errors} errors`}
         />
         <StatusCard
           icon={Activity}
-          title="Order Execution"
-          value={lastRun ? lastRun.status : 'No runs'}
-          healthy={ordersHealthy}
-          sub={lastRun ? `Last run ${new Date(lastRun.started_at).toLocaleTimeString()}` : 'No recent activity'}
+          title="AI Gateway"
+          value={aiTotals.total === 0 ? 'Idle' : `${edgeErrorRate.toFixed(1)}% errors`}
+          healthy={edgeHealthy}
+          sub={`${aiTotals.total.toLocaleString()} calls · ${aiTotals.tokens.toLocaleString()} tokens`}
         />
+
         <StatusCard
           icon={Bell}
           title="Push Broadcasts"
@@ -165,14 +186,17 @@ export default function AdminHealthPage() {
         />
       </div>
 
-      {/* Edge function breakdown */}
+      {/* AI function breakdown (Lovable AI gateway only) */}
       <Card className="p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Edge Function Activity (24h)</h2>
+          <h2 className="text-sm font-semibold">AI Function Activity (24h)</h2>
           <Badge variant="outline" className="text-xs">{fnUsage.length} active</Badge>
         </div>
         {fnUsage.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">No edge function calls in the last 24 hours.</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            No AI calls in the last 24 hours. Scheduled edge function activity (limit orders, notifications, etc.) is shown above and in the runs list below.
+          </p>
+
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
