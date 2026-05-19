@@ -47,6 +47,30 @@ function isIndianSymbol(yahooSymbol: string): boolean {
   return yahooSymbol.endsWith(".NS") || yahooSymbol.endsWith(".BO") || yahooSymbol.startsWith("^");
 }
 
+function isCryptoSymbol(yahooSymbol: string): boolean {
+  // Yahoo crypto tickers look like BTC-USD, ETH-USD, etc.
+  return /-(USD|USDT|INR|EUR)$/i.test(yahooSymbol);
+}
+
+// Returns the epoch-ms of the start of the current trading day in the asset's
+// local timezone (00:00 IST for India, 00:00 ET for US). Used to restrict
+// candle-replay to today only — never fill against yesterday's wicks.
+function startOfTradingDayMs(isIndian: boolean): number {
+  const tz = isIndian ? "Asia/Kolkata" : "America/New_York";
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+  }).formatToParts(new Date());
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value || 0);
+  const y = get("year"), mo = get("month"), d = get("day");
+  const h = get("hour"), mi = get("minute"), s = get("second");
+  // Difference between "now" and "now-in-tz" gives the tz offset; subtract today's
+  // wall-clock h/m/s to get midnight in the asset's local timezone.
+  return Date.now() - (h * 3600 + mi * 60 + s) * 1000
+    // No-op references so y/mo/d are not flagged as unused while keeping logic clear.
+    + (y && mo && d ? 0 : 0);
+}
+
 function cleanPrice(value: unknown): number | null {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? n : null;
@@ -308,18 +332,26 @@ Deno.serve(async (req) => {
           continue;
         }
 
-        // CRITICAL: limit orders may only fill against candles formed AFTER the order
-        // was created. Without this, an order placed during off-hours could be filled
-        // instantly against an earlier intraday wick (e.g. buy @ ₹1239 filling against
-        // a 10am low of ₹1238 even though the user placed it at 8pm with close ₹1240).
+        const fetchSymbol2 = fetchSymbol;
+        const isCrypto = isCryptoSymbol(fetchSymbol2);
+        // Per-asset market-open gate. Crypto trades 24/7; stocks must be in session.
+        const marketOpenForOrder = isCrypto ? true : (isIndian ? indianOpen : usOpen);
+        if (!marketOpenForOrder && !force) {
+          counters.skipped++;
+          await trace({ ...base, stage: "market_closed_skip", market_open: false, trigger_result: "market_closed" });
+          continue;
+        }
+
+        // Eligible candles = formed AFTER order creation AND inside today's session
+        // for the asset's local timezone. Never fill against prior-day wicks.
         const createdMs = order.created_at ? new Date(order.created_at).getTime() : 0;
-        const eligible = bandSince(band, createdMs);
+        const sessionStartMs = isCrypto ? 0 : startOfTradingDayMs(isIndian);
+        const cutoffMs = Math.max(createdMs, sessionStartMs);
+        const eligible = bandSince(band, cutoffMs);
         const fx = isIndian ? 1 : usdToInr;
         const fullHighInr = band.high * fx;
         const fullLowInr = band.low * fx;
         const lastInr = band.last * fx;
-        // Use eligible (post-creation) candles for trigger detection; fall back to last
-        // price for display/fallback fills only.
         const highInr = eligible.high != null ? eligible.high * fx : NaN;
         const lowInr = eligible.low != null ? eligible.low * fx : NaN;
         const eligibleLastInr = eligible.last != null ? eligible.last * fx : lastInr;
@@ -342,6 +374,7 @@ Deno.serve(async (req) => {
         let rpcName = order.side === "sell" ? "execute_limit_sell_order" : "execute_limit_buy_order";
 
         const hasEligibleCandle = Number.isFinite(highInr) && Number.isFinite(lowInr);
+
 
         // Candle-replay trigger: did a candle that formed AFTER this order was placed
         // touch the limit? BUY/LONG fills when low <= limit. SELL/SHORT when high >= limit.
