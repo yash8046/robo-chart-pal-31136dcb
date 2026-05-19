@@ -720,11 +720,11 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
       <AlertDialog open={!!pendingPlan} onOpenChange={(o) => !o && setPendingPlan(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Change plan to {pendingPlan?.label}?</AlertDialogTitle>
+            <AlertDialogTitle>Grant {pendingPlan?.label} for {planDuration.amount} {planDuration.unit}?</AlertDialogTitle>
             <AlertDialogDescription>
               This will immediately switch <span className="font-medium text-foreground">{user.email}</span> to{' '}
               <span className="font-medium text-foreground">{pendingPlan?.label}</span>, reset their monthly credits,
-              and start a fresh 30-day billing cycle.
+              and start a fresh billing cycle ending in ~{planDuration.unit === 'months' ? planDuration.amount * 30 : planDuration.amount} day(s).
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -733,9 +733,10 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               onClick={() => {
                 if (!pendingPlan) return;
                 const p = pendingPlan;
+                const days = planDuration.unit === 'months' ? planDuration.amount * 30 : planDuration.amount;
                 setPendingPlan(null);
                 run(`Set plan ${p.label}`, () =>
-                  (supabase as any).rpc('admin_set_plan', { _user_id: user.id, _plan: p.key })
+                  (supabase as any).rpc('admin_set_plan', { _user_id: user.id, _plan: p.key, _duration_days: days })
                 );
               }}
             >
