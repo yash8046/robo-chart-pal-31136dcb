@@ -79,41 +79,63 @@ async function fetchYahooPrice(symbol: string): Promise<{ price: number | null; 
 // at ANY point during the past hour (wick included), we fill at the limit price.
 // Works 24/7 for stocks (returns last available band when market is closed)
 // and for crypto (BTC-USD, ETH-USD, etc. via Yahoo).
-async function fetchYahooBand(symbol: string): Promise<{ high: number | null; low: number | null; last: number | null; error?: string }> {
+type Candle = { ts: number; high: number; low: number; close: number };
+type Band = { high: number | null; low: number | null; last: number | null; candles: Candle[]; metaPrice: number | null; error?: string };
+
+async function fetchYahooBand(symbol: string): Promise<Band> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PRICE_TIMEOUT_MS);
   try {
-    // 2m interval × 1h range → up to ~30 candles. Falls back to meta price if empty.
-    const url = `${await getYahooBase()}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=2m&range=1h&includePrePost=false&_=${Date.now()}`;
+    // 2m interval × 1d range → covers latest session. We filter per-order by created_at below.
+    const url = `${await getYahooBase()}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=2m&range=1d&includePrePost=false&_=${Date.now()}`;
     const res = await fetch(url, {
       signal: controller.signal,
       headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
     });
     const text = await res.text();
-    if (!res.ok) return { high: null, low: null, last: null, error: `Yahoo ${res.status}: ${text.slice(0, 160)}` };
+    if (!res.ok) return { high: null, low: null, last: null, candles: [], metaPrice: null, error: `Yahoo ${res.status}: ${text.slice(0, 160)}` };
     const data = JSON.parse(text);
     const result = data?.chart?.result?.[0];
     const meta = result?.meta;
+    const ts: number[] = (result?.timestamp ?? []) as number[];
     const quote = result?.indicators?.quote?.[0];
-    const highs: number[] = (quote?.high ?? []).filter((v: unknown) => typeof v === "number" && Number.isFinite(v) && (v as number) > 0);
-    const lows: number[] = (quote?.low ?? []).filter((v: unknown) => typeof v === "number" && Number.isFinite(v) && (v as number) > 0);
-    const closes: number[] = (quote?.close ?? []).filter((v: unknown) => typeof v === "number" && Number.isFinite(v) && (v as number) > 0);
-
-    const metaPrice = cleanPrice(meta?.regularMarketPrice ?? meta?.previousClose);
-    if (!highs.length || !lows.length) {
-      // Market closed / no recent candles → use meta price as a single-point band.
-      if (metaPrice) return { high: metaPrice, low: metaPrice, last: metaPrice };
-      return { high: null, low: null, last: null, error: "no candles and no meta price" };
+    const hi = quote?.high ?? [];
+    const lo = quote?.low ?? [];
+    const cl = quote?.close ?? [];
+    const candles: Candle[] = [];
+    for (let i = 0; i < ts.length; i++) {
+      const h = Number(hi[i]); const l = Number(lo[i]); const c = Number(cl[i]);
+      if (Number.isFinite(h) && Number.isFinite(l) && h > 0 && l > 0) {
+        candles.push({ ts: Number(ts[i]) * 1000, high: h, low: l, close: Number.isFinite(c) && c > 0 ? c : (h + l) / 2 });
+      }
     }
-    const high = Math.max(...highs);
-    const low = Math.min(...lows);
-    const last = closes.length ? closes[closes.length - 1] : metaPrice;
-    return { high, low, last };
+    const metaPrice = cleanPrice(meta?.regularMarketPrice ?? meta?.previousClose);
+    if (!candles.length) {
+      if (metaPrice) return { high: metaPrice, low: metaPrice, last: metaPrice, candles: [], metaPrice };
+      return { high: null, low: null, last: null, candles: [], metaPrice: null, error: "no candles and no meta price" };
+    }
+    const high = Math.max(...candles.map((c) => c.high));
+    const low = Math.min(...candles.map((c) => c.low));
+    const last = candles[candles.length - 1].close;
+    return { high, low, last, candles, metaPrice };
   } catch (e) {
-    return { high: null, low: null, last: null, error: e instanceof Error ? e.message : String(e) };
+    return { high: null, low: null, last: null, candles: [], metaPrice: null, error: e instanceof Error ? e.message : String(e) };
   } finally {
     clearTimeout(timeout);
   }
+}
+
+// Compute the high/low band ONLY from candles formed strictly after a reference time
+// (typically the order's created_at). This prevents a limit placed during off-hours
+// from being immediately filled against stale intraday wicks from earlier in the day.
+function bandSince(band: Band, sinceMs: number): { high: number | null; low: number | null; last: number | null } {
+  const eligible = band.candles.filter((c) => c.ts > sinceMs);
+  if (!eligible.length) return { high: null, low: null, last: null };
+  return {
+    high: Math.max(...eligible.map((c) => c.high)),
+    low: Math.min(...eligible.map((c) => c.low)),
+    last: eligible[eligible.length - 1].close,
+  };
 }
 
 async function fetchUsdToInr(): Promise<number> {
@@ -286,10 +308,21 @@ Deno.serve(async (req) => {
           continue;
         }
 
+        // CRITICAL: limit orders may only fill against candles formed AFTER the order
+        // was created. Without this, an order placed during off-hours could be filled
+        // instantly against an earlier intraday wick (e.g. buy @ ₹1239 filling against
+        // a 10am low of ₹1238 even though the user placed it at 8pm with close ₹1240).
+        const createdMs = order.created_at ? new Date(order.created_at).getTime() : 0;
+        const eligible = bandSince(band, createdMs);
         const fx = isIndian ? 1 : usdToInr;
-        const highInr = band.high * fx;
-        const lowInr = band.low * fx;
+        const fullHighInr = band.high * fx;
+        const fullLowInr = band.low * fx;
         const lastInr = band.last * fx;
+        // Use eligible (post-creation) candles for trigger detection; fall back to last
+        // price for display/fallback fills only.
+        const highInr = eligible.high != null ? eligible.high * fx : NaN;
+        const lowInr = eligible.low != null ? eligible.low * fx : NaN;
+        const eligibleLastInr = eligible.last != null ? eligible.last * fx : lastInr;
         if (!Number.isFinite(lastInr) || lastInr <= 0) {
           counters.errors++;
           await trace({ ...base, stage: "price_invalid", current_price: lastInr, trigger_result: "nan_or_zero" });
@@ -305,30 +338,35 @@ Deno.serve(async (req) => {
 
         let triggered = false;
         let reason = "limit_triggered";
-        let fillPrice = lastInr;
+        let fillPrice = eligibleLastInr;
         let rpcName = order.side === "sell" ? "execute_limit_sell_order" : "execute_limit_buy_order";
 
-        // Candle-replay trigger: did the wick touch the limit during the last hour?
-        // BUY/LONG fills when low <= limit. SELL/SHORT fills when high >= limit.
-        // When triggered by wick, fill at the user's limit price (best realistic fill).
+        const hasEligibleCandle = Number.isFinite(highInr) && Number.isFinite(lowInr);
+
+        // Candle-replay trigger: did a candle that formed AFTER this order was placed
+        // touch the limit? BUY/LONG fills when low <= limit. SELL/SHORT when high >= limit.
         if (order.order_category === "stop_loss" || order.order_category === "target") {
           rpcName = "execute_bracket_leg";
-          if (order.order_category === "stop_loss") {
-            triggered = order.side === "sell" ? lowInr <= order.limit_price : highInr >= order.limit_price;
-          } else {
-            triggered = order.side === "sell" ? highInr >= order.limit_price : lowInr <= order.limit_price;
+          if (hasEligibleCandle) {
+            if (order.order_category === "stop_loss") {
+              triggered = order.side === "sell" ? lowInr <= order.limit_price : highInr >= order.limit_price;
+            } else {
+              triggered = order.side === "sell" ? highInr >= order.limit_price : lowInr <= order.limit_price;
+            }
           }
           reason = `${order.order_category}_triggered`;
           if (triggered) fillPrice = Number(order.limit_price);
         } else {
-          const limitTriggered = order.side === "sell" ? highInr >= order.limit_price : lowInr <= order.limit_price;
+          const limitTriggered = hasEligibleCandle
+            && (order.side === "sell" ? highInr >= order.limit_price : lowInr <= order.limit_price);
           const timedOut = !!order.timeout_at && now >= new Date(order.timeout_at).getTime();
           const isIOC = order.time_in_force === "IOC";
           const useFallback = !limitTriggered && (timedOut || isIOC) && order.allow_market_fallback;
           triggered = force || limitTriggered || useFallback;
           reason = force ? "force_fill" : useFallback ? (timedOut ? "timeout_market_fill" : "market_fallback") : "limit_triggered";
           if (limitTriggered && !force) fillPrice = Number(order.limit_price);
-          // force or market fallback → fill at current last price
+          // force or market fallback → fill at current last price (lastInr already set above)
+          if (useFallback || force) fillPrice = lastInr;
 
           if (!triggered && isIOC) {
             const { error } = await supabase.rpc("expire_limit_order", { _user_id: order.user_id, _order_id: order.id, _reason: "ioc_not_triggered" });
@@ -344,11 +382,12 @@ Deno.serve(async (req) => {
           }
         }
 
-        await trace({ ...base, stage: "trigger_compare", current_price: fillPrice, trigger_result: triggered ? "triggered" : "not_triggered", metadata: { high: highInr, low: lowInr, last: lastInr } } as any);
+        await trace({ ...base, stage: "trigger_compare", current_price: fillPrice, trigger_result: triggered ? "triggered" : "not_triggered", metadata: { eligible_high: highInr, eligible_low: lowInr, last: lastInr, full_high: fullHighInr, full_low: fullLowInr, has_eligible_candle: hasEligibleCandle, order_created_at: order.created_at } } as any);
 
         if (!triggered) {
           counters.skipped++;
-          results.push(`${order.symbol}: limit ₹${order.limit_price} vs band [${lowInr.toFixed(2)}–${highInr.toFixed(2)}] — not triggered`);
+          const bandLabel = hasEligibleCandle ? `[${lowInr.toFixed(2)}–${highInr.toFixed(2)}]` : "no candles since order placed";
+          results.push(`${order.symbol}: limit ₹${order.limit_price} vs ${bandLabel} — not triggered`);
           continue;
         }
 
