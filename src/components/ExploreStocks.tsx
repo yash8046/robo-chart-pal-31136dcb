@@ -105,7 +105,7 @@ export default function ExploreStocks() {
     } finally {
       setLoading(false);
     }
-  }, [usEnabled]);
+  }, [usEnabled, inEnabled]);
 
   useEffect(() => {
     fetchMovers();
