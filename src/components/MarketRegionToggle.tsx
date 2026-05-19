@@ -16,13 +16,15 @@ export default function MarketRegionToggle() {
   const [exchange, setExchange] = useState<Exchange>('NSE');
   const ref = useRef<HTMLDivElement>(null);
   const usEnabled = useFeatureEnabled('us_market_enabled');
+  const inEnabled = useFeatureEnabled('india_market_enabled', true);
 
   const selected = MARKETS.find(m => m.value === marketRegion) || MARKETS[0];
   const exchangeLabel = marketRegion === 'IN' ? exchange : 'NYSE';
 
   useEffect(() => {
-    if (!usEnabled && marketRegion === 'US') setMarketRegion('IN');
-  }, [marketRegion, setMarketRegion, usEnabled]);
+    if (!usEnabled && marketRegion === 'US' && inEnabled) setMarketRegion('IN');
+    if (!inEnabled && marketRegion === 'IN' && usEnabled) setMarketRegion('US');
+  }, [marketRegion, setMarketRegion, usEnabled, inEnabled]);
 
   useEffect(() => {
     if (!open) return;
