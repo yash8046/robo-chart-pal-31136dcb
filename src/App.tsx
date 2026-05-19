@@ -338,9 +338,9 @@ const App = () => {
               
               <Route path="/sip" element={<ProtectedRoute><SipPage /></ProtectedRoute>} />
               <Route path="/stock/:symbol" element={<ProtectedRoute><StockDetailPage /></ProtectedRoute>} />
-              <Route path="/recommendations" element={<ProtectedRoute><StockListPage mode="recommendations" /></ProtectedRoute>} />
-              <Route path="/gainers" element={<ProtectedRoute><StockListPage mode="gainers" /></ProtectedRoute>} />
-              <Route path="/losers" element={<ProtectedRoute><StockListPage mode="losers" /></ProtectedRoute>} />
+              <Route path="/recommendations" element={<ProtectedRoute><FeatureGate flag="india_market_enabled"><StockListPage mode="recommendations" /></FeatureGate></ProtectedRoute>} />
+              <Route path="/gainers" element={<ProtectedRoute><FeatureGate flag="india_market_enabled"><StockListPage mode="gainers" /></FeatureGate></ProtectedRoute>} />
+              <Route path="/losers" element={<ProtectedRoute><FeatureGate flag="india_market_enabled"><StockListPage mode="losers" /></FeatureGate></ProtectedRoute>} />
               <Route path="/us-market" element={<ProtectedRoute><FeatureGate flag="us_market_enabled"><StockListPage mode="us-market" /></FeatureGate></ProtectedRoute>} />
               <Route path="/crypto/:pair" element={<ProtectedRoute><FeatureGate flag="crypto_enabled"><CryptoDetailPage /></FeatureGate></ProtectedRoute>} />
               <Route path="/crypto-recommendations" element={<ProtectedRoute><FeatureGate flag="crypto_enabled"><CryptoListPage /></FeatureGate></ProtectedRoute>} />

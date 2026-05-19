@@ -16,13 +16,15 @@ export default function MarketRegionToggle() {
   const [exchange, setExchange] = useState<Exchange>('NSE');
   const ref = useRef<HTMLDivElement>(null);
   const usEnabled = useFeatureEnabled('us_market_enabled');
+  const inEnabled = useFeatureEnabled('india_market_enabled', true);
 
   const selected = MARKETS.find(m => m.value === marketRegion) || MARKETS[0];
   const exchangeLabel = marketRegion === 'IN' ? exchange : 'NYSE';
 
   useEffect(() => {
-    if (!usEnabled && marketRegion === 'US') setMarketRegion('IN');
-  }, [marketRegion, setMarketRegion, usEnabled]);
+    if (!usEnabled && marketRegion === 'US' && inEnabled) setMarketRegion('IN');
+    if (!inEnabled && marketRegion === 'IN' && usEnabled) setMarketRegion('US');
+  }, [marketRegion, setMarketRegion, usEnabled, inEnabled]);
 
   useEffect(() => {
     if (!open) return;
@@ -52,7 +54,7 @@ export default function MarketRegionToggle() {
       {open && (
         <div className="absolute right-0 top-full mt-1.5 z-50 glass-card-strong rounded-2xl shadow-2xl shadow-black/40 overflow-hidden min-w-[170px] animate-fade-slide-up">
           {/* Region options */}
-          {MARKETS.filter((m) => usEnabled || m.value !== 'US').map(m => (
+          {MARKETS.filter((m) => (m.value === 'US' ? usEnabled : inEnabled)).map(m => (
             <button
               key={m.value}
               onClick={() => { setMarketRegion(m.value); if (m.value === 'US') setOpen(false); }}
