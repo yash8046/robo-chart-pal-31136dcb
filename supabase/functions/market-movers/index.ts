@@ -168,7 +168,7 @@ async function fetchIndividual(symbols: string[], suffix: string, names: Record<
     await Promise.all(batch.map(async (sym) => {
     try {
       // Use intraday range so we also get a sparkline series, not just the meta price.
-      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${sym}${suffix}?interval=5m&range=1d`;
+      const url = `${await getYahooBase()}/v8/finance/chart/${sym}${suffix}?interval=5m&range=1d`;
       const resp = await fetchWithTimeout(url, 3000);
       if (!resp.ok) return;
       const data = await resp.json();
