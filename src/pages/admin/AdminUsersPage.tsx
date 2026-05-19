@@ -527,19 +527,8 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               <CreditCard className="h-4 w-4" /> Add Bonus Cash
             </div>
             <p className="mb-2 text-[11px] text-muted-foreground">
-              Credits ₹ to the user's paper-trading balance (e.g. after a big loss). Use negative to deduct.
+              Credits ₹ to the user's unified paper-trading wallet (shared by stocks & crypto). Use negative to deduct.
             </p>
-            <div className="mb-2 grid grid-cols-2 gap-2">
-              {(['stock', 'crypto'] as const).map((m) => (
-                <Button
-                  key={m}
-                  size="sm"
-                  variant={bonusCash.market === m ? 'secondary' : 'outline'}
-                  className="capitalize"
-                  onClick={() => setBonusCash((b) => ({ ...b, market: m }))}
-                >{m}</Button>
-              ))}
-            </div>
             <Input
               type="number"
               inputMode="numeric"
@@ -560,11 +549,11 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               disabled={busy || !bonusCash.amount}
               onClick={() => {
                 const sign = bonusCash.amount >= 0 ? '+' : '';
-                if (!confirm(`${sign}₹${bonusCash.amount.toLocaleString('en-IN')} to ${user.email}'s ${bonusCash.market} balance?`)) return;
+                if (!confirm(`${sign}₹${bonusCash.amount.toLocaleString('en-IN')} to ${user.email}'s wallet?`)) return;
                 run('Add bonus cash', () =>
                   (supabase as any).rpc('admin_add_bonus_cash', {
                     _user_id: user.id,
-                    _market: bonusCash.market,
+                    _market: 'stock',
                     _amount: bonusCash.amount,
                     _note: bonusCash.note.trim() || null,
                   })
