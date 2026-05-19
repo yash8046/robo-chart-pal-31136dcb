@@ -152,6 +152,18 @@ Deno.serve(async (req) => {
       const title = `${emoji} Top ${market} ${label}`;
       const bodyText = formatMoversList(movers, currency, task.type) + closingSuffix;
 
+      // Pick the standout mover for deep link:
+      // - Gainers: highest % change (most profitable)
+      // - Losers: most negative % change (worst performer)
+      const sorted = [...movers].sort((a, b) =>
+        task.type === "gainers" ? b.change - a.change : a.change - b.change
+      );
+      const star = sorted[0];
+      const deepLink = star?.symbol ? `/stock/${encodeURIComponent(star.symbol)}` : undefined;
+      const ctaLabel = task.type === "gainers"
+        ? `Tap to view ${star.name} analysis`
+        : `Tap to view ${star.name} analysis`;
+
       const { data: pushResult, error } = await supabase.functions.invoke("send-push", {
         body: {
           all_users: true,
@@ -162,6 +174,9 @@ Deno.serve(async (req) => {
           data: {
             type: `top_${task.type}`,
             region: task.region,
+            url: deepLink,
+            deep_link: deepLink,
+            cta: ctaLabel,
             dedupe_key: `top_${task.type}:${task.region}:${new Date().toISOString().slice(0, 13)}`,
           },
         },
