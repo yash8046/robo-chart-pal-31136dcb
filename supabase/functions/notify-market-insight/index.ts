@@ -174,7 +174,7 @@ async function fetchMovers(region: Region) {
   const names = region === 'US' ? US_NAMES : NSE_NAMES;
   const suffix = region === 'US' ? '' : '.NS';
   const symbols = pool.map((s) => `${s}${suffix}`).join(',');
-  const url = `https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symbols}&range=1d&interval=1d`;
+  const url = `${await getYahooBase()}/v8/finance/spark?symbols=${symbols}&range=1d&interval=1d`;
   const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
 
   const results: { symbol: string; name: string; change: number }[] = [];
