@@ -188,7 +188,7 @@ export default function ExploreStocks() {
 
   return (
     <div className="space-y-6">
-      <MarketSection market="IN" label="India" exchange="NSE" gainers={markets.IN.gainers} losers={markets.IN.losers} />
+      {inEnabled && <MarketSection market="IN" label="India" exchange="NSE" gainers={markets.IN.gainers} losers={markets.IN.losers} />}
       {usEnabled && <MarketSection market="US" label="US" exchange="NYSE · NASDAQ" gainers={markets.US.gainers} losers={markets.US.losers} />}
     </div>
   );
