@@ -99,9 +99,21 @@ export default function AdminHealthPage() {
       setFnUsage(aggregated);
       setAiTotals({ total, errors, tokens });
       setRuns((runRes.data as RunSummary[]) || []);
+
+      // Aggregate cron edge function activity from order_execution_runs (real backend work)
+      const cronRows = (runs24hRes.data as Array<{ status: string; error_count: number; filled_count: number }>) || [];
+      const cronTotal = runs24hRes.count ?? cronRows.length;
+      const cronFilled = cronRows.reduce((sum, r) => sum + (r.filled_count || 0), 0);
+      const cronErrors = cronRows.reduce(
+        (sum, r) => sum + (r.error_count || 0) + (r.status === 'failed' ? 1 : 0),
+        0,
+      );
+      setCronTotals({ total: cronTotal, filled: cronFilled, errors: cronErrors });
+
       setBroadcastCount(bcRes.count || 0);
       setTokenCount(tokRes.count || 0);
       setUpdatedAt(new Date());
+
     } catch (e: any) {
       setErrorMsg(e?.message || 'Failed to load health metrics');
     } finally {
