@@ -308,10 +308,21 @@ Deno.serve(async (req) => {
           continue;
         }
 
+        // CRITICAL: limit orders may only fill against candles formed AFTER the order
+        // was created. Without this, an order placed during off-hours could be filled
+        // instantly against an earlier intraday wick (e.g. buy @ ₹1239 filling against
+        // a 10am low of ₹1238 even though the user placed it at 8pm with close ₹1240).
+        const createdMs = order.created_at ? new Date(order.created_at).getTime() : 0;
+        const eligible = bandSince(band, createdMs);
         const fx = isIndian ? 1 : usdToInr;
-        const highInr = band.high * fx;
-        const lowInr = band.low * fx;
+        const fullHighInr = band.high * fx;
+        const fullLowInr = band.low * fx;
         const lastInr = band.last * fx;
+        // Use eligible (post-creation) candles for trigger detection; fall back to last
+        // price for display/fallback fills only.
+        const highInr = eligible.high != null ? eligible.high * fx : NaN;
+        const lowInr = eligible.low != null ? eligible.low * fx : NaN;
+        const eligibleLastInr = eligible.last != null ? eligible.last * fx : lastInr;
         if (!Number.isFinite(lastInr) || lastInr <= 0) {
           counters.errors++;
           await trace({ ...base, stage: "price_invalid", current_price: lastInr, trigger_result: "nan_or_zero" });
