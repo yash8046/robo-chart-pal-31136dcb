@@ -73,6 +73,48 @@ async function fetchYahooPrice(symbol: string): Promise<{ price: number | null; 
   }
 }
 
+// Fetches highest-high, lowest-low and last close over the last ~hour.
+// Used for "candle replay" trigger detection: if an order's limit was touched
+// at ANY point during the past hour (wick included), we fill at the limit price.
+// Works 24/7 for stocks (returns last available band when market is closed)
+// and for crypto (BTC-USD, ETH-USD, etc. via Yahoo).
+async function fetchYahooBand(symbol: string): Promise<{ high: number | null; low: number | null; last: number | null; error?: string }> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), PRICE_TIMEOUT_MS);
+  try {
+    // 2m interval × 1h range → up to ~30 candles. Falls back to meta price if empty.
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=2m&range=1h&includePrePost=false&_=${Date.now()}`;
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+    });
+    const text = await res.text();
+    if (!res.ok) return { high: null, low: null, last: null, error: `Yahoo ${res.status}: ${text.slice(0, 160)}` };
+    const data = JSON.parse(text);
+    const result = data?.chart?.result?.[0];
+    const meta = result?.meta;
+    const quote = result?.indicators?.quote?.[0];
+    const highs: number[] = (quote?.high ?? []).filter((v: unknown) => typeof v === "number" && Number.isFinite(v) && (v as number) > 0);
+    const lows: number[] = (quote?.low ?? []).filter((v: unknown) => typeof v === "number" && Number.isFinite(v) && (v as number) > 0);
+    const closes: number[] = (quote?.close ?? []).filter((v: unknown) => typeof v === "number" && Number.isFinite(v) && (v as number) > 0);
+
+    const metaPrice = cleanPrice(meta?.regularMarketPrice ?? meta?.previousClose);
+    if (!highs.length || !lows.length) {
+      // Market closed / no recent candles → use meta price as a single-point band.
+      if (metaPrice) return { high: metaPrice, low: metaPrice, last: metaPrice };
+      return { high: null, low: null, last: null, error: "no candles and no meta price" };
+    }
+    const high = Math.max(...highs);
+    const low = Math.min(...lows);
+    const last = closes.length ? closes[closes.length - 1] : metaPrice;
+    return { high, low, last };
+  } catch (e) {
+    return { high: null, low: null, last: null, error: e instanceof Error ? e.message : String(e) };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function fetchUsdToInr(): Promise<number> {
   const { price } = await fetchYahooPrice("USDINR=X");
   return price && price > 50 ? price : 85.5;
