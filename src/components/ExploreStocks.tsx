@@ -39,6 +39,7 @@ function persistMoversCache() {
 export default function ExploreStocks() {
   const navigate = useNavigate();
   const usEnabled = useFeatureEnabled('us_market_enabled');
+  const inEnabled = useFeatureEnabled('india_market_enabled', true);
   const [markets, setMarkets] = useState<Record<MarketKey, MarketMovers>>({
     IN: { gainers: [], losers: [] },
     US: { gainers: [], losers: [] },
