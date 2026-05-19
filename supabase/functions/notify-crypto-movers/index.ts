@@ -3,6 +3,7 @@
 // is intentionally scheduled in "dormant" hours when stock markets are closed.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { getBinanceBase } from "../_shared/apiSettings.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
