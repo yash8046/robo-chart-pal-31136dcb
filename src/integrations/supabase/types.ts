@@ -2454,6 +2454,15 @@ export type Database = {
     }
     Functions: {
       _uuid_advisory_key: { Args: { _id: string }; Returns: number }
+      admin_add_bonus_cash: {
+        Args: {
+          _amount: number
+          _market: string
+          _note?: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       admin_ai_usage_summary: { Args: { _days?: number }; Returns: Json }
       admin_assign_role: {
         Args: {
@@ -2609,10 +2618,12 @@ export type Database = {
         Args: { _id: string; _status: string }
         Returns: undefined
       }
-      admin_set_plan: {
-        Args: { _plan: string; _user_id: string }
-        Returns: Json
-      }
+      admin_set_plan:
+        | { Args: { _plan: string; _user_id: string }; Returns: Json }
+        | {
+            Args: { _duration_days?: number; _plan: string; _user_id: string }
+            Returns: Json
+          }
       admin_set_tester: {
         Args: { _is_tester: boolean; _note?: string; _user_id: string }
         Returns: Json
