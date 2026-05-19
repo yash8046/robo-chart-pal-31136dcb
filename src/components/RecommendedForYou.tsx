@@ -27,11 +27,16 @@ export default function RecommendedForYou() {
   const navigate = useNavigate();
   const { recommendations } = usePersonalization();
   const usMarketEnabled = useFeatureEnabled('us_market_enabled');
+  const inMarketEnabled = useFeatureEnabled('india_market_enabled', true);
   const [liveStocks, setLiveStocks] = useState<RecommendationGridStock[]>([]);
 
   const visibleRecommendations = useMemo(
-    () => recommendations.filter((stock) => usMarketEnabled || !US_RECOMMENDATION_SYMBOLS.has(stock.symbol.toUpperCase())),
-    [recommendations, usMarketEnabled],
+    () => recommendations.filter((stock) => {
+      const isUs = US_RECOMMENDATION_SYMBOLS.has(stock.symbol.toUpperCase());
+      if (isUs) return usMarketEnabled;
+      return inMarketEnabled;
+    }),
+    [recommendations, usMarketEnabled, inMarketEnabled],
   );
 
   const fallbackStocks = useMemo<RecommendationGridStock[]>(() => visibleRecommendations.map((stock) => ({
