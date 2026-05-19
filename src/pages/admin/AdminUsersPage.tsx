@@ -550,14 +550,23 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               onClick={() => {
                 const sign = bonusCash.amount >= 0 ? '+' : '';
                 if (!confirm(`${sign}₹${bonusCash.amount.toLocaleString('en-IN')} to ${user.email}'s wallet?`)) return;
-                run('Add bonus cash', () =>
-                  (supabase as any).rpc('admin_add_bonus_cash', {
+                run('Add bonus cash', async () => {
+                  const res: any = await (supabase as any).rpc('admin_add_bonus_cash', {
                     _user_id: user.id,
                     _market: 'stock',
                     _amount: bonusCash.amount,
                     _note: bonusCash.note.trim() || null,
-                  })
-                );
+                  });
+                  // If admin targeted themselves, refresh local balance immediately
+                  const { data: auth } = await supabase.auth.getUser();
+                  if (auth?.user?.id === user.id) {
+                    const newBalance = Number(res?.data?.new_balance ?? NaN);
+                    if (Number.isFinite(newBalance)) {
+                      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
+                    }
+                  }
+                  return res;
+                });
               }}
             >
               {bonusCash.amount >= 0 ? 'Add' : 'Deduct'} ₹{Math.abs(bonusCash.amount).toLocaleString('en-IN')}
