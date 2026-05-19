@@ -219,16 +219,13 @@ Deno.serve(async (req) => {
 
     await trace({ stage: "cron_start", force, indian_market_open: indianOpen, us_market_open: usOpen });
 
-    if (!force && !indianOpen && !usOpen) {
-      counters.skipped++;
-      await trace({ stage: "market_closed_skip", trigger_result: "all_markets_closed" });
-      await supabase.from("order_execution_runs").update({
-        finished_at: new Date().toISOString(),
-        skipped_count: counters.skipped,
-        status: "skipped",
-      }).eq("id", runId);
-      return jsonResponse({ message: "All markets closed, skipping", run_id: runId, results: [] });
-    }
+    // NOTE: Runs 24/7 — uses last-hour OHLC band to fill orders that were
+    // triggered intra-hour for stocks (when market was open) AND crypto (always live).
+    // No market-open gating here; the candle replay handles closed-market windows
+    // by returning a single-point band (last close), which simply won't trigger
+    // anything new.
+
+
 
     const { data: orders, error: fetchErr } = await supabase
       .from("limit_orders")
