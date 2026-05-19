@@ -332,18 +332,26 @@ Deno.serve(async (req) => {
           continue;
         }
 
-        // CRITICAL: limit orders may only fill against candles formed AFTER the order
-        // was created. Without this, an order placed during off-hours could be filled
-        // instantly against an earlier intraday wick (e.g. buy @ ₹1239 filling against
-        // a 10am low of ₹1238 even though the user placed it at 8pm with close ₹1240).
+        const fetchSymbol2 = fetchSymbol;
+        const isCrypto = isCryptoSymbol(fetchSymbol2);
+        // Per-asset market-open gate. Crypto trades 24/7; stocks must be in session.
+        const marketOpenForOrder = isCrypto ? true : (isIndian ? indianOpen : usOpen);
+        if (!marketOpenForOrder && !force) {
+          counters.skipped++;
+          await trace({ ...base, stage: "market_closed_skip", market_open: false, trigger_result: "market_closed" });
+          continue;
+        }
+
+        // Eligible candles = formed AFTER order creation AND inside today's session
+        // for the asset's local timezone. Never fill against prior-day wicks.
         const createdMs = order.created_at ? new Date(order.created_at).getTime() : 0;
-        const eligible = bandSince(band, createdMs);
+        const sessionStartMs = isCrypto ? 0 : startOfTradingDayMs(isIndian);
+        const cutoffMs = Math.max(createdMs, sessionStartMs);
+        const eligible = bandSince(band, cutoffMs);
         const fx = isIndian ? 1 : usdToInr;
         const fullHighInr = band.high * fx;
         const fullLowInr = band.low * fx;
         const lastInr = band.last * fx;
-        // Use eligible (post-creation) candles for trigger detection; fall back to last
-        // price for display/fallback fills only.
         const highInr = eligible.high != null ? eligible.high * fx : NaN;
         const lowInr = eligible.low != null ? eligible.low * fx : NaN;
         const eligibleLastInr = eligible.last != null ? eligible.last * fx : lastInr;
@@ -366,6 +374,7 @@ Deno.serve(async (req) => {
         let rpcName = order.side === "sell" ? "execute_limit_sell_order" : "execute_limit_buy_order";
 
         const hasEligibleCandle = Number.isFinite(highInr) && Number.isFinite(lowInr);
+
 
         // Candle-replay trigger: did a candle that formed AFTER this order was placed
         // touch the limit? BUY/LONG fills when low <= limit. SELL/SHORT when high >= limit.
