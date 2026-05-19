@@ -4,7 +4,7 @@
 //
 // Body: { phase?: 'open'|'close', region?: 'IN'|'US' }
 
-import { getApiSetting } from '../_shared/apiSettings.ts';
+import { getApiSetting, getYahooBase } from '../_shared/apiSettings.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
