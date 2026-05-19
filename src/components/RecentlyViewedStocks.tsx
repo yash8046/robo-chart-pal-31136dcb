@@ -45,15 +45,22 @@ export default function RecentlyViewedStocks() {
   const navigate = useNavigate();
   const { recentlyViewed } = usePersonalization();
   const usMarketEnabled = useFeatureEnabled('us_market_enabled');
+  const inMarketEnabled = useFeatureEnabled('india_market_enabled', true);
   const [regions, setRegions] = useState<Record<string, 'IN' | 'US'>>(symbolRegionCache || {});
   useEffect(() => {
-    if (usMarketEnabled) return;
+    if (usMarketEnabled && inMarketEnabled) return;
     let active = true;
     loadSymbolRegions().then((m) => { if (active) setRegions(m); }).catch(() => {});
     return () => { active = false; };
-  }, [usMarketEnabled]);
+  }, [usMarketEnabled, inMarketEnabled]);
   const visibleItems = recentlyViewed
-    .filter((stock) => usMarketEnabled || regions[stock.symbol.toUpperCase()] !== 'US')
+    .filter((stock) => {
+      const region = regions[stock.symbol.toUpperCase()];
+      if (region === 'US') return usMarketEnabled;
+      if (region === 'IN') return inMarketEnabled;
+      // Unknown region — default to IN behavior
+      return inMarketEnabled;
+    })
     .slice(0, 6);
 
   if (visibleItems.length === 0) return null;

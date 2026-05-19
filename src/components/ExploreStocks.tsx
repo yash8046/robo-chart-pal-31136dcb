@@ -39,6 +39,7 @@ function persistMoversCache() {
 export default function ExploreStocks() {
   const navigate = useNavigate();
   const usEnabled = useFeatureEnabled('us_market_enabled');
+  const inEnabled = useFeatureEnabled('india_market_enabled', true);
   const [markets, setMarkets] = useState<Record<MarketKey, MarketMovers>>({
     IN: { gainers: [], losers: [] },
     US: { gainers: [], losers: [] },
@@ -71,7 +72,7 @@ export default function ExploreStocks() {
 
     try {
       const [inRes, usRes] = await Promise.allSettled([
-        supabase.functions.invoke('market-movers', { body: { count: 8, market: 'IN' } }),
+        inEnabled ? supabase.functions.invoke('market-movers', { body: { count: 8, market: 'IN' } }) : Promise.resolve({ data: null }),
         usEnabled ? supabase.functions.invoke('market-movers', { body: { count: 8, market: 'US' } }) : Promise.resolve({ data: null }),
       ]);
 
@@ -104,7 +105,7 @@ export default function ExploreStocks() {
     } finally {
       setLoading(false);
     }
-  }, [usEnabled]);
+  }, [usEnabled, inEnabled]);
 
   useEffect(() => {
     fetchMovers();
@@ -187,7 +188,7 @@ export default function ExploreStocks() {
 
   return (
     <div className="space-y-6">
-      <MarketSection market="IN" label="India" exchange="NSE" gainers={markets.IN.gainers} losers={markets.IN.losers} />
+      {inEnabled && <MarketSection market="IN" label="India" exchange="NSE" gainers={markets.IN.gainers} losers={markets.IN.losers} />}
       {usEnabled && <MarketSection market="US" label="US" exchange="NYSE · NASDAQ" gainers={markets.US.gainers} losers={markets.US.losers} />}
     </div>
   );
