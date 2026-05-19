@@ -72,7 +72,7 @@ export default function ExploreStocks() {
 
     try {
       const [inRes, usRes] = await Promise.allSettled([
-        supabase.functions.invoke('market-movers', { body: { count: 8, market: 'IN' } }),
+        inEnabled ? supabase.functions.invoke('market-movers', { body: { count: 8, market: 'IN' } }) : Promise.resolve({ data: null }),
         usEnabled ? supabase.functions.invoke('market-movers', { body: { count: 8, market: 'US' } }) : Promise.resolve({ data: null }),
       ]);
 
