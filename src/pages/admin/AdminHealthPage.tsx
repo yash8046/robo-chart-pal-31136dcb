@@ -186,14 +186,17 @@ export default function AdminHealthPage() {
         />
       </div>
 
-      {/* Edge function breakdown */}
+      {/* AI function breakdown (Lovable AI gateway only) */}
       <Card className="p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Edge Function Activity (24h)</h2>
+          <h2 className="text-sm font-semibold">AI Function Activity (24h)</h2>
           <Badge variant="outline" className="text-xs">{fnUsage.length} active</Badge>
         </div>
         {fnUsage.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">No edge function calls in the last 24 hours.</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            No AI calls in the last 24 hours. Scheduled edge function activity (limit orders, notifications, etc.) is shown above and in the runs list below.
+          </p>
+
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
