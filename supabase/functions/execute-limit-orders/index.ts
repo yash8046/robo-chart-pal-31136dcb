@@ -73,6 +73,48 @@ async function fetchYahooPrice(symbol: string): Promise<{ price: number | null; 
   }
 }
 
+// Fetches highest-high, lowest-low and last close over the last ~hour.
+// Used for "candle replay" trigger detection: if an order's limit was touched
+// at ANY point during the past hour (wick included), we fill at the limit price.
+// Works 24/7 for stocks (returns last available band when market is closed)
+// and for crypto (BTC-USD, ETH-USD, etc. via Yahoo).
+async function fetchYahooBand(symbol: string): Promise<{ high: number | null; low: number | null; last: number | null; error?: string }> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), PRICE_TIMEOUT_MS);
+  try {
+    // 2m interval × 1h range → up to ~30 candles. Falls back to meta price if empty.
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=2m&range=1h&includePrePost=false&_=${Date.now()}`;
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+    });
+    const text = await res.text();
+    if (!res.ok) return { high: null, low: null, last: null, error: `Yahoo ${res.status}: ${text.slice(0, 160)}` };
+    const data = JSON.parse(text);
+    const result = data?.chart?.result?.[0];
+    const meta = result?.meta;
+    const quote = result?.indicators?.quote?.[0];
+    const highs: number[] = (quote?.high ?? []).filter((v: unknown) => typeof v === "number" && Number.isFinite(v) && (v as number) > 0);
+    const lows: number[] = (quote?.low ?? []).filter((v: unknown) => typeof v === "number" && Number.isFinite(v) && (v as number) > 0);
+    const closes: number[] = (quote?.close ?? []).filter((v: unknown) => typeof v === "number" && Number.isFinite(v) && (v as number) > 0);
+
+    const metaPrice = cleanPrice(meta?.regularMarketPrice ?? meta?.previousClose);
+    if (!highs.length || !lows.length) {
+      // Market closed / no recent candles → use meta price as a single-point band.
+      if (metaPrice) return { high: metaPrice, low: metaPrice, last: metaPrice };
+      return { high: null, low: null, last: null, error: "no candles and no meta price" };
+    }
+    const high = Math.max(...highs);
+    const low = Math.min(...lows);
+    const last = closes.length ? closes[closes.length - 1] : metaPrice;
+    return { high, low, last };
+  } catch (e) {
+    return { high: null, low: null, last: null, error: e instanceof Error ? e.message : String(e) };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function fetchUsdToInr(): Promise<number> {
   const { price } = await fetchYahooPrice("USDINR=X");
   return price && price > 50 ? price : 85.5;
@@ -177,16 +219,13 @@ Deno.serve(async (req) => {
 
     await trace({ stage: "cron_start", force, indian_market_open: indianOpen, us_market_open: usOpen });
 
-    if (!force && !indianOpen && !usOpen) {
-      counters.skipped++;
-      await trace({ stage: "market_closed_skip", trigger_result: "all_markets_closed" });
-      await supabase.from("order_execution_runs").update({
-        finished_at: new Date().toISOString(),
-        skipped_count: counters.skipped,
-        status: "skipped",
-      }).eq("id", runId);
-      return jsonResponse({ message: "All markets closed, skipping", run_id: runId, results: [] });
-    }
+    // NOTE: Runs 24/7 — uses last-hour OHLC band to fill orders that were
+    // triggered intra-hour for stocks (when market was open) AND crypto (always live).
+    // No market-open gating here; the candle replay handles closed-market windows
+    // by returning a single-point band (last close), which simply won't trigger
+    // anything new.
+
+
 
     const { data: orders, error: fetchErr } = await supabase
       .from("limit_orders")
@@ -214,20 +253,19 @@ Deno.serve(async (req) => {
     await trace({ stage: "fx_rate", symbol: "USDINR=X", current_price: usdToInr });
 
     const now = Date.now();
-    const priceCache = new Map<string, { price: number | null; error?: string }>();
-    const getPrice = async (symbol: string) => {
-      if (priceCache.has(symbol)) return priceCache.get(symbol)!;
-      const quote = await fetchYahooPrice(symbol);
-      priceCache.set(symbol, quote);
-      await trace({ stage: "price_fetch", symbol, current_price: quote.price, error: quote.error });
-      return quote;
+    const bandCache = new Map<string, { high: number | null; low: number | null; last: number | null; error?: string }>();
+    const getBand = async (symbol: string) => {
+      if (bandCache.has(symbol)) return bandCache.get(symbol)!;
+      const band = await fetchYahooBand(symbol);
+      bandCache.set(symbol, band);
+      await trace({ stage: "price_fetch", symbol, current_price: band.last, error: band.error });
+      return band;
     };
 
     for (const order of orders) {
       try {
         const fetchSymbol = order.yahoo_symbol || order.symbol;
         const isIndian = isIndianSymbol(fetchSymbol);
-        const marketOpen = force || (isIndian ? indianOpen : usOpen);
         const base = {
           order_id: order.id,
           user_id: order.user_id,
@@ -236,100 +274,98 @@ Deno.serve(async (req) => {
           side: order.side,
           order_category: order.order_category,
           limit_price: order.limit_price,
-          market_open: marketOpen,
+          market_open: true, // 24/7 mode: candle replay always evaluates
         };
 
-        if (!marketOpen) {
-          counters.skipped++;
-          results.push(`${order.symbol}: market closed, skipping`);
-          await trace({ ...base, stage: "market_check", trigger_result: "market_closed" });
-          continue;
-        }
-
-        const quote = await getPrice(fetchSymbol);
-        if (!quote.price) {
+        const band = await getBand(fetchSymbol);
+        if (band.high == null || band.low == null || band.last == null) {
           counters.errors++;
           results.push(`${order.symbol}: no price data`);
-          await trace({ ...base, stage: "price_invalid", trigger_result: "no_price", error: quote.error });
+          await trace({ ...base, stage: "price_invalid", trigger_result: "no_price", error: band.error });
           continue;
         }
 
-        const currentPriceInr = isIndian ? quote.price : quote.price * usdToInr;
-        if (!Number.isFinite(currentPriceInr) || currentPriceInr <= 0) {
+        const fx = isIndian ? 1 : usdToInr;
+        const highInr = band.high * fx;
+        const lowInr = band.low * fx;
+        const lastInr = band.last * fx;
+        if (!Number.isFinite(lastInr) || lastInr <= 0) {
           counters.errors++;
-          await trace({ ...base, stage: "price_invalid", current_price: currentPriceInr, trigger_result: "nan_or_zero" });
-          continue;
-        }
-
-        if (order.time_in_force === "IOC" && !force && !marketOpen) {
-          const { error } = await supabase.rpc("expire_limit_order", { _user_id: order.user_id, _order_id: order.id, _reason: "ioc_market_closed" });
-          counters.skipped++;
-          await trace({ ...base, stage: "ioc_expire", current_price: currentPriceInr, error: error?.message });
+          await trace({ ...base, stage: "price_invalid", current_price: lastInr, trigger_result: "nan_or_zero" });
           continue;
         }
 
         if (order.expires_at && now >= new Date(order.expires_at).getTime()) {
           const { error } = await supabase.rpc("expire_limit_order", { _user_id: order.user_id, _order_id: order.id, _reason: "expired_eod" });
           counters.skipped++;
-          await trace({ ...base, stage: "expiry", current_price: currentPriceInr, error: error?.message });
+          await trace({ ...base, stage: "expiry", current_price: lastInr, error: error?.message });
           continue;
         }
 
         let triggered = false;
         let reason = "limit_triggered";
+        let fillPrice = lastInr;
         let rpcName = order.side === "sell" ? "execute_limit_sell_order" : "execute_limit_buy_order";
 
+        // Candle-replay trigger: did the wick touch the limit during the last hour?
+        // BUY/LONG fills when low <= limit. SELL/SHORT fills when high >= limit.
+        // When triggered by wick, fill at the user's limit price (best realistic fill).
         if (order.order_category === "stop_loss" || order.order_category === "target") {
           rpcName = "execute_bracket_leg";
           if (order.order_category === "stop_loss") {
-            triggered = order.side === "sell" ? currentPriceInr <= order.limit_price : currentPriceInr >= order.limit_price;
+            triggered = order.side === "sell" ? lowInr <= order.limit_price : highInr >= order.limit_price;
           } else {
-            triggered = order.side === "sell" ? currentPriceInr >= order.limit_price : currentPriceInr <= order.limit_price;
+            triggered = order.side === "sell" ? highInr >= order.limit_price : lowInr <= order.limit_price;
           }
           reason = `${order.order_category}_triggered`;
+          if (triggered) fillPrice = Number(order.limit_price);
         } else {
-          const limitTriggered = order.side === "sell" ? currentPriceInr >= order.limit_price : currentPriceInr <= order.limit_price;
+          const limitTriggered = order.side === "sell" ? highInr >= order.limit_price : lowInr <= order.limit_price;
           const timedOut = !!order.timeout_at && now >= new Date(order.timeout_at).getTime();
           const isIOC = order.time_in_force === "IOC";
           const useFallback = !limitTriggered && (timedOut || isIOC) && order.allow_market_fallback;
           triggered = force || limitTriggered || useFallback;
           reason = force ? "force_fill" : useFallback ? (timedOut ? "timeout_market_fill" : "market_fallback") : "limit_triggered";
+          if (limitTriggered && !force) fillPrice = Number(order.limit_price);
+          // force or market fallback → fill at current last price
 
           if (!triggered && isIOC) {
             const { error } = await supabase.rpc("expire_limit_order", { _user_id: order.user_id, _order_id: order.id, _reason: "ioc_not_triggered" });
             counters.skipped++;
-            await trace({ ...base, stage: "ioc_not_triggered", current_price: currentPriceInr, trigger_result: "expired", error: error?.message });
+            await trace({ ...base, stage: "ioc_not_triggered", current_price: lastInr, trigger_result: "expired", error: error?.message });
             continue;
           }
           if (!triggered && timedOut && !order.allow_market_fallback) {
             const { error } = await supabase.rpc("expire_limit_order", { _user_id: order.user_id, _order_id: order.id, _reason: "timeout_no_fill" });
             counters.skipped++;
-            await trace({ ...base, stage: "timeout_no_fill", current_price: currentPriceInr, trigger_result: "expired", error: error?.message });
+            await trace({ ...base, stage: "timeout_no_fill", current_price: lastInr, trigger_result: "expired", error: error?.message });
             continue;
           }
         }
 
-        await trace({ ...base, stage: "trigger_compare", current_price: currentPriceInr, trigger_result: triggered ? "triggered" : "not_triggered" });
+        await trace({ ...base, stage: "trigger_compare", current_price: fillPrice, trigger_result: triggered ? "triggered" : "not_triggered", metadata: { high: highInr, low: lowInr, last: lastInr } } as any);
 
         if (!triggered) {
           counters.skipped++;
-          results.push(`${order.symbol}: limit ₹${order.limit_price} vs current ₹${currentPriceInr.toFixed(2)} — not triggered`);
+          results.push(`${order.symbol}: limit ₹${order.limit_price} vs band [${lowInr.toFixed(2)}–${highInr.toFixed(2)}] — not triggered`);
           continue;
         }
+
+
 
         counters.triggered++;
         const { data: result, error } = await supabase.rpc(rpcName, {
           _user_id: order.user_id,
           _order_id: order.id,
-          _current_price: currentPriceInr,
+          _current_price: fillPrice,
           _reason: reason,
         });
 
         const filled = result?.result === "success";
         if (filled) counters.filled++;
         else counters.failed++;
-        results.push(`${order.symbol}: ${rpcName} @ ₹${currentPriceInr.toFixed(2)} → ${filled ? "FILLED" : "FAILED"} (${reason}) ${error ? `ERR: ${error.message}` : ""}`);
-        await trace({ ...base, stage: "rpc_result", current_price: currentPriceInr, trigger_result: filled ? "filled" : "failed", rpc_name: rpcName, rpc_result: result, error: error?.message });
+        results.push(`${order.symbol}: ${rpcName} @ ₹${fillPrice.toFixed(2)} → ${filled ? "FILLED" : "FAILED"} (${reason}) ${error ? `ERR: ${error.message}` : ""}`);
+        await trace({ ...base, stage: "rpc_result", current_price: fillPrice, trigger_result: filled ? "filled" : "failed", rpc_name: rpcName, rpc_result: result, error: error?.message });
 
         if (!filled) continue;
 
@@ -338,8 +374,8 @@ Deno.serve(async (req) => {
           const label = order.order_category === "stop_loss" ? "Stop Loss" : order.order_category === "target" ? "Target Profit" : "Order";
           const title = isBracket ? `${label} Hit: ${order.stock_name || order.symbol}` : `Order Executed: ${order.stock_name || order.symbol}`;
           const body = isBracket
-            ? `${label} triggered at ₹${currentPriceInr.toFixed(2)} for ${order.quantity} units${result?.pnl != null ? ` | P&L: ₹${Number(result.pnl).toFixed(2)}` : ""}`
-            : `Your ${order.side === "sell" ? "SHORT" : "LONG"} order for ${order.quantity} units filled at ₹${currentPriceInr.toFixed(2)}`;
+            ? `${label} triggered at ₹${fillPrice.toFixed(2)} for ${order.quantity} units${result?.pnl != null ? ` | P&L: ₹${Number(result.pnl).toFixed(2)}` : ""}`
+            : `Your ${order.side === "sell" ? "SHORT" : "LONG"} order for ${order.quantity} units filled at ₹${fillPrice.toFixed(2)}`;
 
           // NOTE: Do NOT insert into `notifications` here — `send-push` writes
           // the in-app center row itself. Inserting twice produced DUPLICATE
@@ -358,18 +394,18 @@ Deno.serve(async (req) => {
                 type: isBracket ? "bracket_order_filled" : "limit_order_filled",
                 symbol: order.symbol,
                 category: order.order_category,
-                price: String(currentPriceInr),
+                price: String(fillPrice),
                 orderId: order.id,
                 dedupe_key: `${isBracket ? "bracket" : "limit"}_fill:${order.id}`,
                 url: `/#/stocks/${encodeURIComponent(order.symbol)}`,
               },
             },
           });
-          await trace({ ...base, stage: "notification_sent", current_price: currentPriceInr, rpc_result: pushResult, error: pushError?.message });
+          await trace({ ...base, stage: "notification_sent", current_price: fillPrice, rpc_result: pushResult, error: pushError?.message });
         } catch (e) {
           counters.errors++;
           results.push(`${order.symbol}: notification failed: ${e}`);
-          await trace({ ...base, stage: "notification_error", current_price: currentPriceInr, error: e instanceof Error ? e.message : String(e) });
+          await trace({ ...base, stage: "notification_error", current_price: fillPrice, error: e instanceof Error ? e.message : String(e) });
         }
       } catch (orderErr) {
         counters.errors++;
