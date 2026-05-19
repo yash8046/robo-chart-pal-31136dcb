@@ -357,15 +357,15 @@ Deno.serve(async (req) => {
         const { data: result, error } = await supabase.rpc(rpcName, {
           _user_id: order.user_id,
           _order_id: order.id,
-          _current_price: currentPriceInr,
+          _current_price: fillPrice,
           _reason: reason,
         });
 
         const filled = result?.result === "success";
         if (filled) counters.filled++;
         else counters.failed++;
-        results.push(`${order.symbol}: ${rpcName} @ ₹${currentPriceInr.toFixed(2)} → ${filled ? "FILLED" : "FAILED"} (${reason}) ${error ? `ERR: ${error.message}` : ""}`);
-        await trace({ ...base, stage: "rpc_result", current_price: currentPriceInr, trigger_result: filled ? "filled" : "failed", rpc_name: rpcName, rpc_result: result, error: error?.message });
+        results.push(`${order.symbol}: ${rpcName} @ ₹${fillPrice.toFixed(2)} → ${filled ? "FILLED" : "FAILED"} (${reason}) ${error ? `ERR: ${error.message}` : ""}`);
+        await trace({ ...base, stage: "rpc_result", current_price: fillPrice, trigger_result: filled ? "filled" : "failed", rpc_name: rpcName, rpc_result: result, error: error?.message });
 
         if (!filled) continue;
 
@@ -374,8 +374,8 @@ Deno.serve(async (req) => {
           const label = order.order_category === "stop_loss" ? "Stop Loss" : order.order_category === "target" ? "Target Profit" : "Order";
           const title = isBracket ? `${label} Hit: ${order.stock_name || order.symbol}` : `Order Executed: ${order.stock_name || order.symbol}`;
           const body = isBracket
-            ? `${label} triggered at ₹${currentPriceInr.toFixed(2)} for ${order.quantity} units${result?.pnl != null ? ` | P&L: ₹${Number(result.pnl).toFixed(2)}` : ""}`
-            : `Your ${order.side === "sell" ? "SHORT" : "LONG"} order for ${order.quantity} units filled at ₹${currentPriceInr.toFixed(2)}`;
+            ? `${label} triggered at ₹${fillPrice.toFixed(2)} for ${order.quantity} units${result?.pnl != null ? ` | P&L: ₹${Number(result.pnl).toFixed(2)}` : ""}`
+            : `Your ${order.side === "sell" ? "SHORT" : "LONG"} order for ${order.quantity} units filled at ₹${fillPrice.toFixed(2)}`;
 
           // NOTE: Do NOT insert into `notifications` here — `send-push` writes
           // the in-app center row itself. Inserting twice produced DUPLICATE
@@ -394,18 +394,18 @@ Deno.serve(async (req) => {
                 type: isBracket ? "bracket_order_filled" : "limit_order_filled",
                 symbol: order.symbol,
                 category: order.order_category,
-                price: String(currentPriceInr),
+                price: String(fillPrice),
                 orderId: order.id,
                 dedupe_key: `${isBracket ? "bracket" : "limit"}_fill:${order.id}`,
                 url: `/#/stocks/${encodeURIComponent(order.symbol)}`,
               },
             },
           });
-          await trace({ ...base, stage: "notification_sent", current_price: currentPriceInr, rpc_result: pushResult, error: pushError?.message });
+          await trace({ ...base, stage: "notification_sent", current_price: fillPrice, rpc_result: pushResult, error: pushError?.message });
         } catch (e) {
           counters.errors++;
           results.push(`${order.symbol}: notification failed: ${e}`);
-          await trace({ ...base, stage: "notification_error", current_price: currentPriceInr, error: e instanceof Error ? e.message : String(e) });
+          await trace({ ...base, stage: "notification_error", current_price: fillPrice, error: e instanceof Error ? e.message : String(e) });
         }
       } catch (orderErr) {
         counters.errors++;
