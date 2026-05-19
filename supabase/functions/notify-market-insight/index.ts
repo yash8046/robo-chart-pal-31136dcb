@@ -162,7 +162,7 @@ function sparkline(seed: number, up = true) {
 }
 
 async function fetchIndexMeta(symbol: string) {
-  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`,
+  const r = await fetch(`${await getYahooBase()}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`,
     { headers: { 'User-Agent': 'Mozilla/5.0' } });
   if (!r.ok) return null;
   const j = await r.json();
