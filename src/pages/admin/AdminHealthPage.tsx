@@ -164,18 +164,19 @@ export default function AdminHealthPage() {
         />
         <StatusCard
           icon={Zap}
-          title="Edge Functions"
-          value={`${edgeErrorRate.toFixed(1)}% errors`}
-          healthy={edgeHealthy}
-          sub={`${aiTotals.total.toLocaleString()} calls · ${aiTotals.tokens.toLocaleString()} tokens`}
+          title="Edge Functions (Cron)"
+          value={`${cronTotals.total.toLocaleString()} runs`}
+          healthy={cronTotals.errors === 0}
+          sub={`${cronTotals.filled} orders filled · ${cronTotals.errors} errors`}
         />
         <StatusCard
           icon={Activity}
-          title="Order Execution"
-          value={lastRun ? lastRun.status : 'No runs'}
-          healthy={ordersHealthy}
-          sub={lastRun ? `Last run ${new Date(lastRun.started_at).toLocaleTimeString()}` : 'No recent activity'}
+          title="AI Gateway"
+          value={aiTotals.total === 0 ? 'Idle' : `${edgeErrorRate.toFixed(1)}% errors`}
+          healthy={edgeHealthy}
+          sub={`${aiTotals.total.toLocaleString()} calls · ${aiTotals.tokens.toLocaleString()} tokens`}
         />
+
         <StatusCard
           icon={Bell}
           title="Push Broadcasts"
