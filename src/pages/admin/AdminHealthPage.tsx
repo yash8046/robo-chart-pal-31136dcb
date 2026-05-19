@@ -46,7 +46,7 @@ export default function AdminHealthPage() {
     try {
       const cutoff = since24h();
 
-      const [aiRes, runRes, bcRes, tokRes] = await Promise.all([
+      const [aiRes, runRes, runs24hRes, bcRes, tokRes] = await Promise.all([
         supabase
           .from('ai_usage')
           .select('function_name,status,latency_ms,total_tokens')
@@ -58,6 +58,11 @@ export default function AdminHealthPage() {
           .order('started_at', { ascending: false })
           .limit(10),
         supabase
+          .from('order_execution_runs')
+          .select('id,status,error_count,filled_count,triggered_count', { count: 'exact' })
+          .gte('started_at', cutoff)
+          .limit(5000),
+        supabase
           .from('broadcast_notifications')
           .select('id', { count: 'exact', head: true })
           .gte('created_at', cutoff),
@@ -65,6 +70,7 @@ export default function AdminHealthPage() {
           .from('device_tokens')
           .select('id', { count: 'exact', head: true }),
       ]);
+
 
       if (aiRes.error) throw aiRes.error;
       if (runRes.error) throw runRes.error;
