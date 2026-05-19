@@ -338,30 +338,35 @@ Deno.serve(async (req) => {
 
         let triggered = false;
         let reason = "limit_triggered";
-        let fillPrice = lastInr;
+        let fillPrice = eligibleLastInr;
         let rpcName = order.side === "sell" ? "execute_limit_sell_order" : "execute_limit_buy_order";
 
-        // Candle-replay trigger: did the wick touch the limit during the last hour?
-        // BUY/LONG fills when low <= limit. SELL/SHORT fills when high >= limit.
-        // When triggered by wick, fill at the user's limit price (best realistic fill).
+        const hasEligibleCandle = Number.isFinite(highInr) && Number.isFinite(lowInr);
+
+        // Candle-replay trigger: did a candle that formed AFTER this order was placed
+        // touch the limit? BUY/LONG fills when low <= limit. SELL/SHORT when high >= limit.
         if (order.order_category === "stop_loss" || order.order_category === "target") {
           rpcName = "execute_bracket_leg";
-          if (order.order_category === "stop_loss") {
-            triggered = order.side === "sell" ? lowInr <= order.limit_price : highInr >= order.limit_price;
-          } else {
-            triggered = order.side === "sell" ? highInr >= order.limit_price : lowInr <= order.limit_price;
+          if (hasEligibleCandle) {
+            if (order.order_category === "stop_loss") {
+              triggered = order.side === "sell" ? lowInr <= order.limit_price : highInr >= order.limit_price;
+            } else {
+              triggered = order.side === "sell" ? highInr >= order.limit_price : lowInr <= order.limit_price;
+            }
           }
           reason = `${order.order_category}_triggered`;
           if (triggered) fillPrice = Number(order.limit_price);
         } else {
-          const limitTriggered = order.side === "sell" ? highInr >= order.limit_price : lowInr <= order.limit_price;
+          const limitTriggered = hasEligibleCandle
+            && (order.side === "sell" ? highInr >= order.limit_price : lowInr <= order.limit_price);
           const timedOut = !!order.timeout_at && now >= new Date(order.timeout_at).getTime();
           const isIOC = order.time_in_force === "IOC";
           const useFallback = !limitTriggered && (timedOut || isIOC) && order.allow_market_fallback;
           triggered = force || limitTriggered || useFallback;
           reason = force ? "force_fill" : useFallback ? (timedOut ? "timeout_market_fill" : "market_fallback") : "limit_triggered";
           if (limitTriggered && !force) fillPrice = Number(order.limit_price);
-          // force or market fallback → fill at current last price
+          // force or market fallback → fill at current last price (lastInr already set above)
+          if (useFallback || force) fillPrice = lastInr;
 
           if (!triggered && isIOC) {
             const { error } = await supabase.rpc("expire_limit_order", { _user_id: order.user_id, _order_id: order.id, _reason: "ioc_not_triggered" });
@@ -377,11 +382,12 @@ Deno.serve(async (req) => {
           }
         }
 
-        await trace({ ...base, stage: "trigger_compare", current_price: fillPrice, trigger_result: triggered ? "triggered" : "not_triggered", metadata: { high: highInr, low: lowInr, last: lastInr } } as any);
+        await trace({ ...base, stage: "trigger_compare", current_price: fillPrice, trigger_result: triggered ? "triggered" : "not_triggered", metadata: { eligible_high: highInr, eligible_low: lowInr, last: lastInr, full_high: fullHighInr, full_low: fullLowInr, has_eligible_candle: hasEligibleCandle, order_created_at: order.created_at } } as any);
 
         if (!triggered) {
           counters.skipped++;
-          results.push(`${order.symbol}: limit ₹${order.limit_price} vs band [${lowInr.toFixed(2)}–${highInr.toFixed(2)}] — not triggered`);
+          const bandLabel = hasEligibleCandle ? `[${lowInr.toFixed(2)}–${highInr.toFixed(2)}]` : "no candles since order placed";
+          results.push(`${order.symbol}: limit ₹${order.limit_price} vs ${bandLabel} — not triggered`);
           continue;
         }
 
