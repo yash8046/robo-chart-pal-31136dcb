@@ -79,41 +79,63 @@ async function fetchYahooPrice(symbol: string): Promise<{ price: number | null; 
 // at ANY point during the past hour (wick included), we fill at the limit price.
 // Works 24/7 for stocks (returns last available band when market is closed)
 // and for crypto (BTC-USD, ETH-USD, etc. via Yahoo).
-async function fetchYahooBand(symbol: string): Promise<{ high: number | null; low: number | null; last: number | null; error?: string }> {
+type Candle = { ts: number; high: number; low: number; close: number };
+type Band = { high: number | null; low: number | null; last: number | null; candles: Candle[]; metaPrice: number | null; error?: string };
+
+async function fetchYahooBand(symbol: string): Promise<Band> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PRICE_TIMEOUT_MS);
   try {
-    // 2m interval × 1h range → up to ~30 candles. Falls back to meta price if empty.
-    const url = `${await getYahooBase()}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=2m&range=1h&includePrePost=false&_=${Date.now()}`;
+    // 2m interval × 1d range → covers latest session. We filter per-order by created_at below.
+    const url = `${await getYahooBase()}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=2m&range=1d&includePrePost=false&_=${Date.now()}`;
     const res = await fetch(url, {
       signal: controller.signal,
       headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
     });
     const text = await res.text();
-    if (!res.ok) return { high: null, low: null, last: null, error: `Yahoo ${res.status}: ${text.slice(0, 160)}` };
+    if (!res.ok) return { high: null, low: null, last: null, candles: [], metaPrice: null, error: `Yahoo ${res.status}: ${text.slice(0, 160)}` };
     const data = JSON.parse(text);
     const result = data?.chart?.result?.[0];
     const meta = result?.meta;
+    const ts: number[] = (result?.timestamp ?? []) as number[];
     const quote = result?.indicators?.quote?.[0];
-    const highs: number[] = (quote?.high ?? []).filter((v: unknown) => typeof v === "number" && Number.isFinite(v) && (v as number) > 0);
-    const lows: number[] = (quote?.low ?? []).filter((v: unknown) => typeof v === "number" && Number.isFinite(v) && (v as number) > 0);
-    const closes: number[] = (quote?.close ?? []).filter((v: unknown) => typeof v === "number" && Number.isFinite(v) && (v as number) > 0);
-
-    const metaPrice = cleanPrice(meta?.regularMarketPrice ?? meta?.previousClose);
-    if (!highs.length || !lows.length) {
-      // Market closed / no recent candles → use meta price as a single-point band.
-      if (metaPrice) return { high: metaPrice, low: metaPrice, last: metaPrice };
-      return { high: null, low: null, last: null, error: "no candles and no meta price" };
+    const hi = quote?.high ?? [];
+    const lo = quote?.low ?? [];
+    const cl = quote?.close ?? [];
+    const candles: Candle[] = [];
+    for (let i = 0; i < ts.length; i++) {
+      const h = Number(hi[i]); const l = Number(lo[i]); const c = Number(cl[i]);
+      if (Number.isFinite(h) && Number.isFinite(l) && h > 0 && l > 0) {
+        candles.push({ ts: Number(ts[i]) * 1000, high: h, low: l, close: Number.isFinite(c) && c > 0 ? c : (h + l) / 2 });
+      }
     }
-    const high = Math.max(...highs);
-    const low = Math.min(...lows);
-    const last = closes.length ? closes[closes.length - 1] : metaPrice;
-    return { high, low, last };
+    const metaPrice = cleanPrice(meta?.regularMarketPrice ?? meta?.previousClose);
+    if (!candles.length) {
+      if (metaPrice) return { high: metaPrice, low: metaPrice, last: metaPrice, candles: [], metaPrice };
+      return { high: null, low: null, last: null, candles: [], metaPrice: null, error: "no candles and no meta price" };
+    }
+    const high = Math.max(...candles.map((c) => c.high));
+    const low = Math.min(...candles.map((c) => c.low));
+    const last = candles[candles.length - 1].close;
+    return { high, low, last, candles, metaPrice };
   } catch (e) {
-    return { high: null, low: null, last: null, error: e instanceof Error ? e.message : String(e) };
+    return { high: null, low: null, last: null, candles: [], metaPrice: null, error: e instanceof Error ? e.message : String(e) };
   } finally {
     clearTimeout(timeout);
   }
+}
+
+// Compute the high/low band ONLY from candles formed strictly after a reference time
+// (typically the order's created_at). This prevents a limit placed during off-hours
+// from being immediately filled against stale intraday wicks from earlier in the day.
+function bandSince(band: Band, sinceMs: number): { high: number | null; low: number | null; last: number | null } {
+  const eligible = band.candles.filter((c) => c.ts > sinceMs);
+  if (!eligible.length) return { high: null, low: null, last: null };
+  return {
+    high: Math.max(...eligible.map((c) => c.high)),
+    low: Math.min(...eligible.map((c) => c.low)),
+    last: eligible[eligible.length - 1].close,
+  };
 }
 
 async function fetchUsdToInr(): Promise<number> {
