@@ -37,8 +37,10 @@ export default function AdminHealthPage() {
   const [broadcastCount, setBroadcastCount] = useState(0);
   const [tokenCount, setTokenCount] = useState(0);
   const [aiTotals, setAiTotals] = useState({ total: 0, errors: 0, tokens: 0 });
+  const [cronTotals, setCronTotals] = useState({ total: 0, filled: 0, errors: 0 });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+
 
   const load = useCallback(async () => {
     setLoading(true);
