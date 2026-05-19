@@ -119,7 +119,7 @@ export default function NotificationCenter() {
               </p>
             </div>
           ) : (
-            <div className="px-3 py-3 space-y-4">
+            <div className="px-3 py-3 space-y-4 pb-[max(2rem,calc(env(safe-area-inset-bottom)+5.5rem))]">
               {(['Today', 'Yesterday', 'Earlier'] as const).map((section) => grouped[section]?.length ? (
                 <div key={section} className="space-y-2">
                   <div className="flex items-center justify-between px-1">
