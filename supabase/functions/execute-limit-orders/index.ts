@@ -84,7 +84,7 @@ async function fetchYahooBand(symbol: string): Promise<{ high: number | null; lo
   const timeout = setTimeout(() => controller.abort(), PRICE_TIMEOUT_MS);
   try {
     // 2m interval × 1h range → up to ~30 candles. Falls back to meta price if empty.
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=2m&range=1h&includePrePost=false&_=${Date.now()}`;
+    const url = `${await getYahooBase()}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=2m&range=1h&includePrePost=false&_=${Date.now()}`;
     const res = await fetch(url, {
       signal: controller.signal,
       headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
