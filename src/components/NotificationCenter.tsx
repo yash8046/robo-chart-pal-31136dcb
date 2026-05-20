@@ -169,6 +169,7 @@ export default function NotificationCenter() {
                           <span className="text-[9px] text-muted-foreground/60">·</span>
                           <span className="text-[9px] text-muted-foreground/60">{timeAgo(n.created_at)}</span>
                           <div className="ml-auto flex items-center gap-1.5">
+                            {change !== null && <span className={`text-[10px] font-black ${change >= 0 ? 'text-gain' : 'text-loss'}`}>{change >= 0 ? '+' : ''}{change.toFixed(1)}%</span>}
                             {!n.read && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
                             <button
                               onClick={(e) => { e.stopPropagation(); setExpandedIds((s) => { const n2 = new Set(s); n2.has(n.id) ? n2.delete(n.id) : n2.add(n.id); return n2; }); }}
@@ -185,7 +186,7 @@ export default function NotificationCenter() {
                           <p className="mt-1.5 text-[10px] font-bold text-primary truncate">{n.data?.cta || 'Tap to view full analysis'}</p>
                         )}
                       </div>
-                      {change !== null && <span className={`shrink-0 text-[11px] font-black ${change >= 0 ? 'text-gain' : 'text-loss'}`}>{change >= 0 ? '+' : ''}{change.toFixed(1)}%</span>}
+                      </div>
                       <button
                         onClick={(e) => { e.stopPropagation(); remove(n.id); }}
                         className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
