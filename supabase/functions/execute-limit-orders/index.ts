@@ -470,7 +470,9 @@ Deno.serve(async (req) => {
                 price: String(fillPrice),
                 orderId: order.id,
                 dedupe_key: `${isBracket ? "bracket" : "limit"}_fill:${order.id}`,
-                url: `/#/stocks/${encodeURIComponent(order.symbol)}`,
+                url: /(USDT|USDC|BUSD|FDUSD|TUSD)$/i.test(order.symbol)
+                  ? `/crypto/${encodeURIComponent(order.symbol)}`
+                  : `/stock/${encodeURIComponent(order.symbol)}`,
               },
             },
           });
