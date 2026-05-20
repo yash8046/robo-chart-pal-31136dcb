@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Clock3, XCircle, Zap, Shield, Hourglass, AlertTriangle, CalendarClock, Target, Pencil, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import StockLogo from '@/components/StockLogo';
 import { useTradingStore } from '@/stores/tradingStore';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+
 
 const formatINR = (value: number) => `₹${value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
