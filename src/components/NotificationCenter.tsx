@@ -170,11 +170,13 @@ export default function NotificationCenter() {
                           <span className="text-[9px] text-muted-foreground/60">{timeAgo(n.created_at)}</span>
                           {!n.read && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-primary" />}
                         </div>
-                        <p className="text-[13px] font-black text-foreground leading-snug line-clamp-1">{n.title}</p>
-                        <p className="text-[11px] text-muted-foreground/85 leading-snug mt-0.5 line-clamp-1">{n.body}</p>
-                        {n.data?.url ? (
+                        <p className={`text-[13px] font-black text-foreground leading-snug ${expandedIds.has(n.id) ? '' : 'line-clamp-1'}`}>{n.title}</p>
+                        <p className={`text-[11px] text-muted-foreground/85 leading-snug mt-0.5 ${expandedIds.has(n.id) ? 'whitespace-pre-wrap' : 'line-clamp-1'}`}>{n.body}</p>
+                        {isActionableUrl(n.data?.url) ? (
                           <p className="mt-1.5 text-[10px] font-bold text-primary">{n.data?.cta || 'Tap to view full analysis'}</p>
-                        ) : null}
+                        ) : (
+                          <p className="mt-1.5 text-[10px] font-bold text-muted-foreground/70">{expandedIds.has(n.id) ? 'Tap to collapse' : 'Tap to read more'}</p>
+                        )}
                       </div>
                       {change !== null && <span className={`shrink-0 text-[11px] font-black ${change >= 0 ? 'text-gain' : 'text-loss'}`}>{change >= 0 ? '+' : ''}{change.toFixed(1)}%</span>}
                       <button
