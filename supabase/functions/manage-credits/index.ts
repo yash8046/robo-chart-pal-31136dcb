@@ -35,17 +35,14 @@ serve(async (req) => {
     }
 
     const admin = createClient(supabaseUrl, serviceRoleKey);
-    const token = authHeader.replace("Bearer ", "").trim();
     const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
 
-    // Try getClaims first (works with signing-keys system), fall back to getUser
     let userId: string | undefined;
-    const { data: claimsData, error: claimsError } = await userClient.auth.getClaims(token);
-    if (!claimsError && claimsData?.claims?.sub) {
-      userId = claimsData.claims.sub as string;
-    } else {
+    try {
       const { data: userData } = await userClient.auth.getUser();
       userId = userData?.user?.id;
+    } catch (e) {
+      console.error("getUser threw:", e);
     }
     if (!userId) {
       return new Response(JSON.stringify({ error: "Invalid token" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
