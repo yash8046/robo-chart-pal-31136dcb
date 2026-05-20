@@ -4,6 +4,9 @@ import { Zap } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { SplashScreen as CapSplashScreen } from '@capacitor/splash-screen';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTradingStore } from '@/stores/tradingStore';
+import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+
 
 const SESSION_KEY = 'algoinsight_splash_shown_v3';
 const MIN_VISIBLE_MS = 900;
@@ -85,7 +88,7 @@ function readThemeMode(): Mode {
  * morph into the full branded animation — no logo flash, no jump.
  */
 export default function SplashOverlay() {
-  const { loading } = useAuth();
+  const { loading, user } = useAuth();
   // Splash + preload pipeline is a NATIVE-only experience. On the web build
   // the boot is already fast (no Chromium cold start to bridge), and the
   // eager asset/route preload was occasionally hanging behind a stuck font
@@ -187,6 +190,56 @@ export default function SplashOverlay() {
       cancelled = true;
     };
   }, []);
+
+  // Pre-warm the user's watchlist + live prices BEFORE the home page renders,
+  // so the dashboard appears with fresh prices already populated — no empty
+  // rows, no flash from 0 to value. Runs once auth resolves on both web and
+  // native. Fully best-effort: any failure is silent and the dashboard will
+  // refresh prices itself on mount.
+  const pricesPrefetched = useRef(false);
+  useEffect(() => {
+    if (loading || !user || pricesPrefetched.current) return;
+    pricesPrefetched.current = true;
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const store = useTradingStore.getState();
+        if (!store.watchlistLoaded) {
+          await store.loadUserWatchlist();
+        }
+        const watchlist = useTradingStore.getState().watchlist;
+        if (!watchlist.length) return;
+
+        // Fetch in parallel batches of 5 — same shape as the live Watchlist
+        // refresh loop, so we hit the same Yahoo edge function cache.
+        for (let i = 0; i < watchlist.length; i += 5) {
+          if (cancelled) return;
+          const batch = watchlist.slice(i, i + 5);
+          await Promise.allSettled(
+            batch.map(async (item) => {
+              try {
+                const data = await fetchYahooFinanceData(item.symbol, '1D');
+                if (data?.regularMarketPrice) {
+                  useTradingStore.getState().updatePrice(
+                    item.symbol,
+                    data.regularMarketPrice,
+                    data.previousClose || data.regularMarketPrice
+                  );
+                }
+              } catch {
+                /* silent — Watchlist will retry on mount */
+              }
+            })
+          );
+        }
+      } catch (e) {
+        console.warn('Watchlist price prefetch failed:', e);
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [loading, user]);
 
   // Drop the native shield as soon as React has committed its first frame.
   // No two-phase handoff — the native splash icon is transparent, so the
