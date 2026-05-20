@@ -214,6 +214,8 @@ function recordAdImpression() {
 function onFullscreenAdClosed() {
   isAnyAdShowing = false;
   lastFullscreenAdEndedAt = Date.now();
+  // Occasionally surface a minimal upgrade/rate nudge after an ad closes.
+  import('@/lib/postAdPromo').then(({ maybeShowPostAdPromo }) => maybeShowPostAdPromo()).catch(() => {});
 }
 
 async function waitFor(predicate: () => boolean, timeoutMs: number, intervalMs = 150): Promise<boolean> {

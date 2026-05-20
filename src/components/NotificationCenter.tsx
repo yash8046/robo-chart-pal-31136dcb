@@ -1,4 +1,4 @@
-import { Bell, Check, Trash2, TrendingUp, GraduationCap, AlertTriangle, Wallet, Megaphone, Flame, Brain, Newspaper, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { Bell, Check, Trash2, TrendingUp, GraduationCap, AlertTriangle, Wallet, Megaphone, Flame, Brain, Newspaper, ArrowUpRight, ArrowDownRight, ChevronDown } from 'lucide-react';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useNotifications, type NotificationRow } from '@/hooks/useNotifications';
@@ -175,7 +175,13 @@ export default function NotificationCenter() {
                         {isActionableUrl(n.data?.url) ? (
                           <p className="mt-1.5 text-[10px] font-bold text-primary">{n.data?.cta || 'Tap to view full analysis'}</p>
                         ) : (
-                          <p className="mt-1.5 text-[10px] font-bold text-muted-foreground/70">{expandedIds.has(n.id) ? 'Tap to collapse' : 'Tap to read more'}</p>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); onClick(n); }}
+                            className="mt-1.5 inline-flex items-center gap-0.5 text-muted-foreground/70 hover:text-foreground transition-colors"
+                            aria-label={expandedIds.has(n.id) ? 'Collapse' : 'Expand'}
+                          >
+                            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${expandedIds.has(n.id) ? 'rotate-180' : ''}`} />
+                          </button>
                         )}
                       </div>
                       {change !== null && <span className={`shrink-0 text-[11px] font-black ${change >= 0 ? 'text-gain' : 'text-loss'}`}>{change >= 0 ? '+' : ''}{change.toFixed(1)}%</span>}
