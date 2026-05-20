@@ -96,7 +96,12 @@ const TONE_CLASSES: Record<BadgeSpec['tone'], string> = {
 };
 
 export default function OpenOrders() {
+  const navigate = useNavigate();
   const { limitOrders, cancelLimitOrder, modifySlTp } = useTradingStore();
+  const goToStock = (symbol: string) => {
+    if (!symbol) return;
+    navigate(`/stock/${encodeURIComponent(symbol)}`);
+  };
   const openOrders = limitOrders.filter((order) =>
     (order.status === 'pending' || order.status === 'open') &&
     order.orderCategory !== 'stop_loss' && order.orderCategory !== 'target'
