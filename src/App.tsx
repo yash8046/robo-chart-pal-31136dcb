@@ -18,6 +18,7 @@ import LimitOrderWatcher from "@/components/LimitOrderWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
 import AlgoBotBubble from "./components/AlgoBot/AlgoBotBubble";
 import { DailyRewardPopup } from "@/components/DailyRewardSystem";
+import TestPopupTrigger from "@/components/TestPopupTrigger";
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
 import { setupDeepLinkListener, initNativeGoogleAuth } from "@/lib/capacitorAuth";
 import { refreshAdsForCurrentUser, showStartupInterstitialAd, trackNavigationForAd } from "@/lib/adService";
@@ -317,6 +318,7 @@ const App = () => {
         
         <LimitOrderWatcher />
         {!standaloneRoute && <DailyRewardPopup />}
+        {!standaloneRoute && <TestPopupTrigger />}
         {standaloneRoute ? (
           <Suspense fallback={<AppSkeleton />}>{standaloneRoute}</Suspense>
         ) : (
