@@ -168,24 +168,22 @@ export default function NotificationCenter() {
                           <span className={`text-[9px] uppercase tracking-wide font-black ${meta.color}`}>{badge}</span>
                           <span className="text-[9px] text-muted-foreground/60">·</span>
                           <span className="text-[9px] text-muted-foreground/60">{timeAgo(n.created_at)}</span>
-                          {!n.read && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-primary" />}
+                          <div className="ml-auto flex items-center gap-1.5">
+                            {!n.read && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
+                            <button
+                              onClick={(e) => { e.stopPropagation(); setExpandedIds((s) => { const n2 = new Set(s); n2.has(n.id) ? n2.delete(n.id) : n2.add(n.id); return n2; }); }}
+                              className="-mr-1 -my-0.5 p-0.5 rounded-full text-muted-foreground/60 hover:text-foreground hover:bg-foreground/5 transition-colors"
+                              aria-label={expandedIds.has(n.id) ? 'Collapse' : 'Expand'}
+                            >
+                              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${expandedIds.has(n.id) ? 'rotate-180' : ''}`} />
+                            </button>
+                          </div>
                         </div>
                         <p className={`text-[13px] font-black text-foreground leading-snug ${expandedIds.has(n.id) ? '' : 'line-clamp-1'}`}>{n.title}</p>
                         <p className={`text-[11px] text-muted-foreground/85 leading-snug mt-0.5 ${expandedIds.has(n.id) ? 'whitespace-pre-wrap' : 'line-clamp-1'}`}>{n.body}</p>
-                        <div className="mt-1.5 flex items-center justify-between gap-2">
-                          {isActionableUrl(n.data?.url) ? (
-                            <span className="text-[10px] font-bold text-primary truncate">{n.data?.cta || 'Tap to view full analysis'}</span>
-                          ) : (
-                            <span />
-                          )}
-                          <button
-                            onClick={(e) => { e.stopPropagation(); setExpandedIds((s) => { const n2 = new Set(s); n2.has(n.id) ? n2.delete(n.id) : n2.add(n.id); return n2; }); }}
-                            className="shrink-0 -mr-1 -my-1 p-1 rounded-full text-muted-foreground/60 hover:text-foreground hover:bg-foreground/5 transition-colors"
-                            aria-label={expandedIds.has(n.id) ? 'Collapse' : 'Expand'}
-                          >
-                            <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${expandedIds.has(n.id) ? 'rotate-180' : ''}`} />
-                          </button>
-                        </div>
+                        {isActionableUrl(n.data?.url) && (
+                          <p className="mt-1.5 text-[10px] font-bold text-primary truncate">{n.data?.cta || 'Tap to view full analysis'}</p>
+                        )}
                       </div>
                       {change !== null && <span className={`shrink-0 text-[11px] font-black ${change >= 0 ? 'text-gain' : 'text-loss'}`}>{change >= 0 ? '+' : ''}{change.toFixed(1)}%</span>}
                       <button
