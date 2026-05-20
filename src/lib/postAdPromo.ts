@@ -74,11 +74,12 @@ async function openPlayStore() {
   }
 }
 
-function pickPromo(): 'upgrade' | 'rate' | null {
-  const proAvailable = !isAdFreeCached() && !isUpgradeDismissed();
-  const rateAvailable = !hasRated();
-  if (proAvailable && rateAvailable) return Math.random() < 0.55 ? 'upgrade' : 'rate';
-  if (proAvailable) return 'upgrade';
+function pickPromo(wasTrade: boolean): 'upgrade' | 'rate' | null {
+  const upgradeAvailable = !isAdFreeCached() && !isUpgradeDismissed();
+  // Rate prompt only after a buy/sell ad, never after generic ad closes.
+  const rateAvailable = wasTrade && !hasRated();
+  if (upgradeAvailable && rateAvailable) return Math.random() < 0.5 ? 'upgrade' : 'rate';
+  if (upgradeAvailable) return 'upgrade';
   if (rateAvailable) return 'rate';
   return null;
 }
@@ -112,14 +113,15 @@ function showRateToast() {
 }
 
 /** Called after a fullscreen ad is dismissed. Maybe shows a gentle nudge. */
-export function maybeShowPostAdPromo() {
+export function maybeShowPostAdPromo(opts: { wasTrade?: boolean } = {}) {
   try {
+    const wasTrade = !!opts.wasTrade;
     const last = readNum(LS_LAST_SHOWN);
     if (last > 0 && Date.now() - last < MIN_GAP_MS) return;
     if (getDayCount() >= PER_DAY_CAP) return;
     if (Math.random() > SHOW_PROBABILITY) return;
 
-    const which = pickPromo();
+    const which = pickPromo(wasTrade);
     if (!which) return;
 
     setTimeout(() => {
