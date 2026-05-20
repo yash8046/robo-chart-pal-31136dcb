@@ -33,9 +33,14 @@ export default function TestPopupTrigger() {
   const toggleRef = useRef<'rate' | 'upgrade'>('rate');
   const suppressRef = useRef(false);
 
+  const kindRef = useRef<Kind>(null);
+  kindRef.current = kind;
+
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (suppressRef.current) return;
+      // If a popup is already open, ignore all clicks (popup is portaled to body)
+      if (kindRef.current !== null) return;
       const t = e.target as HTMLElement | null;
       if (t?.closest('[data-test-popup]')) return;
       const next = toggleRef.current;
