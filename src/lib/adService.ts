@@ -211,11 +211,16 @@ function recordAdImpression() {
   lastAdShownAt = Date.now();
 }
 
+let nextAdIsTrade = false;
 function onFullscreenAdClosed() {
   isAnyAdShowing = false;
   lastFullscreenAdEndedAt = Date.now();
-  // Occasionally surface a minimal upgrade/rate nudge after an ad closes.
-  import('@/lib/postAdPromo').then(({ maybeShowPostAdPromo }) => maybeShowPostAdPromo()).catch(() => {});
+  const wasTrade = nextAdIsTrade;
+  nextAdIsTrade = false;
+  // Occasionally surface a minimal upgrade nudge after any ad; rate prompt only after trades.
+  import('@/lib/postAdPromo')
+    .then(({ maybeShowPostAdPromo }) => maybeShowPostAdPromo({ wasTrade }))
+    .catch(() => {});
 }
 
 async function waitFor(predicate: () => boolean, timeoutMs: number, intervalMs = 150): Promise<boolean> {
@@ -434,6 +439,7 @@ export async function showAdAfterAction(delayMs?: number, placement: AdPlacement
   const cfgPlacement = getAdConfig().placements[placement];
   const wait = delayMs ?? cfgPlacement?.delayMs ?? 2500;
   await new Promise((resolve) => setTimeout(resolve, wait));
+  if (placement === 'post_trade') nextAdIsTrade = true;
   return showInterstitialAd(placement);
 }
 
