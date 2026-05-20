@@ -120,34 +120,16 @@ export default function SplashOverlay() {
     const preload = async () => {
       const tasks: Promise<unknown>[] = [];
 
-      // 1. Force-bundle + decode every brand/stock logo so the watchlist,
-      //    portfolio rows and dashboards never show a blank <img>.
-      try {
-        const assetModules = import.meta.glob(
-          '/src/assets/**/*.{png,jpg,jpeg,webp,svg}',
-          { eager: true, query: '?url', import: 'default' }
-        ) as Record<string, string>;
-        const decodeImg = (src: string) =>
-          new Promise<void>((resolve) => {
-            const img = new Image();
-            img.onload = () => {
-              // decode() returns a promise; ignore failures, just resolve.
-              (img.decode ? img.decode() : Promise.resolve())
-                .catch(() => {})
-                .finally(() => resolve());
-            };
-            img.onerror = () => resolve();
-            img.src = src;
-          });
-        tasks.push(Promise.all(Object.values(assetModules).map(decodeImg)));
-      } catch (e) {
-        console.warn('Asset preload failed:', e);
-      }
+      // NOTE: We intentionally do NOT eagerly import/decode every brand logo
+      // here. On low-memory Android devices, decoding ~20+ PNGs in parallel
+      // crashes the WebView render process ("App keeps stopping" right after
+      // splash). Logos load lazily when their components render — fast enough.
 
-      // 2. Wait for web fonts so wordmarks/numbers don't FOUT after dismiss.
+      // Wait for web fonts so wordmarks/numbers don't FOUT after dismiss.
       if (typeof document !== 'undefined' && (document as any).fonts?.ready) {
         tasks.push((document as any).fonts.ready.catch(() => {}));
       }
+
 
       // 3. Warm every user-facing route chunk so navigation feels instant —
       //    no Suspense fallback flashes anywhere in the app after dismiss.
