@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Clock3, XCircle, Zap, Shield, Hourglass, AlertTriangle, CalendarClock, Target, Pencil, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import StockLogo from '@/components/StockLogo';
 import { useTradingStore } from '@/stores/tradingStore';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+
 
 const formatINR = (value: number) => `₹${value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -94,7 +96,12 @@ const TONE_CLASSES: Record<BadgeSpec['tone'], string> = {
 };
 
 export default function OpenOrders() {
+  const navigate = useNavigate();
   const { limitOrders, cancelLimitOrder, modifySlTp } = useTradingStore();
+  const goToStock = (symbol: string) => {
+    if (!symbol) return;
+    navigate(`/stock/${encodeURIComponent(symbol)}`);
+  };
   const openOrders = limitOrders.filter((order) =>
     (order.status === 'pending' || order.status === 'open') &&
     order.orderCategory !== 'stop_loss' && order.orderCategory !== 'target'
@@ -210,7 +217,14 @@ export default function OpenOrders() {
           return (
             <div key={order.id} className="glass-surface rounded-2xl p-3">
               <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2.5">
+                <div
+                  className="flex min-w-0 items-center gap-2.5 cursor-pointer active:opacity-70"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => goToStock(order.symbol)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') goToStock(order.symbol); }}
+                >
+
                   <StockLogo symbol={order.symbol} name={order.stockName} size="sm" />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -317,7 +331,14 @@ export default function OpenOrders() {
           return (
             <div key={groupId} className="glass-surface rounded-2xl p-3 border border-accent/10">
               <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2.5">
+                <div
+                  className="flex min-w-0 items-center gap-2.5 cursor-pointer active:opacity-70"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => goToStock(sym)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') goToStock(sym); }}
+                >
+
                   <StockLogo symbol={sym} name={name} size="sm" />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
