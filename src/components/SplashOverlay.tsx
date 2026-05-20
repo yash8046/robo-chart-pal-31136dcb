@@ -88,7 +88,7 @@ function readThemeMode(): Mode {
  * morph into the full branded animation — no logo flash, no jump.
  */
 export default function SplashOverlay() {
-  const { loading } = useAuth();
+  const { loading, user } = useAuth();
   // Splash + preload pipeline is a NATIVE-only experience. On the web build
   // the boot is already fast (no Chromium cold start to bridge), and the
   // eager asset/route preload was occasionally hanging behind a stuck font
