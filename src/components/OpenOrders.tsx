@@ -331,7 +331,14 @@ export default function OpenOrders() {
           return (
             <div key={groupId} className="glass-surface rounded-2xl p-3 border border-accent/10">
               <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2.5">
+                <div
+                  className="flex min-w-0 items-center gap-2.5 cursor-pointer active:opacity-70"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => goToStock(sym)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') goToStock(sym); }}
+                >
+
                   <StockLogo symbol={sym} name={name} size="sm" />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
