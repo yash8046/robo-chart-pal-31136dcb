@@ -60,7 +60,7 @@ export default function PageTransition({ children }: { children: ReactNode }) {
         background: "hsl(var(--background))",
       }}
     >
-      <AnimatePresence mode="popLayout" initial={false}>
+      <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={pathname}
           initial={{ opacity: 0, scale: 0.985 }}
