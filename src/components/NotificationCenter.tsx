@@ -172,17 +172,20 @@ export default function NotificationCenter() {
                         </div>
                         <p className={`text-[13px] font-black text-foreground leading-snug ${expandedIds.has(n.id) ? '' : 'line-clamp-1'}`}>{n.title}</p>
                         <p className={`text-[11px] text-muted-foreground/85 leading-snug mt-0.5 ${expandedIds.has(n.id) ? 'whitespace-pre-wrap' : 'line-clamp-1'}`}>{n.body}</p>
-                        {isActionableUrl(n.data?.url) ? (
-                          <p className="mt-1.5 text-[10px] font-bold text-primary">{n.data?.cta || 'Tap to view full analysis'}</p>
-                        ) : (
+                        <div className="mt-1.5 flex items-center justify-between gap-2">
+                          {isActionableUrl(n.data?.url) ? (
+                            <span className="text-[10px] font-bold text-primary truncate">{n.data?.cta || 'Tap to view full analysis'}</span>
+                          ) : (
+                            <span />
+                          )}
                           <button
-                            onClick={(e) => { e.stopPropagation(); onClick(n); }}
-                            className="mt-1.5 inline-flex items-center gap-0.5 text-muted-foreground/70 hover:text-foreground transition-colors"
+                            onClick={(e) => { e.stopPropagation(); toggleExpanded(n.id); }}
+                            className="shrink-0 -mr-1 -my-1 p-1 rounded-full text-muted-foreground/60 hover:text-foreground hover:bg-foreground/5 transition-colors"
                             aria-label={expandedIds.has(n.id) ? 'Collapse' : 'Expand'}
                           >
-                            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${expandedIds.has(n.id) ? 'rotate-180' : ''}`} />
+                            <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${expandedIds.has(n.id) ? 'rotate-180' : ''}`} />
                           </button>
-                        )}
+                        </div>
                       </div>
                       {change !== null && <span className={`shrink-0 text-[11px] font-black ${change >= 0 ? 'text-gain' : 'text-loss'}`}>{change >= 0 ? '+' : ''}{change.toFixed(1)}%</span>}
                       <button
