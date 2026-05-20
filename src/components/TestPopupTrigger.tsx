@@ -5,9 +5,27 @@
  */
 import { useEffect, useState, useRef } from 'react';
 import { Star, Sparkles, Crown, Check } from 'lucide-react';
-import GlassPopup from '@/components/ui/glass-popup';
+import GlassPopup, { GlassButton } from '@/components/ui/glass-popup';
 
 type Kind = 'rate' | 'upgrade' | null;
+
+const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.algo.insight';
+const PLAY_STORE_MARKET = 'market://details?id=com.algo.insight';
+
+function openPlayStore() {
+  // Try native market scheme first (on Android), then web fallback
+  try {
+    window.location.href = PLAY_STORE_MARKET;
+  } catch {}
+  setTimeout(() => {
+    window.open(PLAY_STORE_URL, '_blank', 'noopener,noreferrer');
+  }, 250);
+}
+
+function goToUpgrade() {
+  // HashRouter — navigate to credits/upgrade page
+  window.location.hash = '#/credits';
+}
 
 export default function TestPopupTrigger() {
   const [kind, setKind] = useState<Kind>(null);
@@ -18,7 +36,6 @@ export default function TestPopupTrigger() {
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (suppressRef.current) return;
-      // Ignore clicks inside our own popups
       const t = e.target as HTMLElement | null;
       if (t?.closest('[data-test-popup]')) return;
       const next = toggleRef.current;
@@ -31,7 +48,6 @@ export default function TestPopupTrigger() {
   }, []);
 
   const close = () => {
-    // Prevent the closing click from immediately reopening
     suppressRef.current = true;
     setKind(null);
     setTimeout(() => { suppressRef.current = false; }, 350);
@@ -45,7 +61,7 @@ export default function TestPopupTrigger() {
         onClose={close}
         title="Enjoying AlgoInsight?"
         subtitle="Your rating helps other traders find us"
-        icon={<Star className="w-5 h-5 text-yellow-400" fill="currentColor" />}
+        icon={<Star className="w-5 h-5 text-warning" fill="currentColor" />}
         centered
         maxWidth={340}
       >
@@ -59,27 +75,24 @@ export default function TestPopupTrigger() {
               >
                 <Star
                   className="w-8 h-8"
-                  fill={n <= rating ? 'hsl(48 96% 53%)' : 'transparent'}
-                  stroke={n <= rating ? 'hsl(48 96% 53%)' : 'hsl(var(--muted-foreground))'}
+                  fill={n <= rating ? 'hsl(var(--warning))' : 'transparent'}
+                  stroke={n <= rating ? 'hsl(var(--warning))' : 'hsl(var(--muted-foreground))'}
                   strokeWidth={1.5}
                 />
               </button>
             ))}
           </div>
-          <div className="flex gap-2 w-full">
+          <div className="flex flex-col gap-2 w-full">
+            <GlassButton
+              onClick={() => { openPlayStore(); close(); }}
+            >
+              <Star className="w-3.5 h-3.5" fill="currentColor" /> Rate on Play Store
+            </GlassButton>
             <button
               onClick={close}
-              className="flex-1 py-2.5 rounded-xl text-[13px] font-medium text-muted-foreground"
-              style={{ background: 'hsl(var(--bg-secondary) / 0.6)', border: '1px solid hsl(var(--border-color))' }}
+              className="w-full py-2 text-[12px] font-medium text-muted-foreground transition-colors"
             >
               Maybe later
-            </button>
-            <button
-              onClick={close}
-              className="flex-1 py-2.5 rounded-xl text-[13px] font-semibold text-white"
-              style={{ background: 'linear-gradient(135deg, hsl(48 96% 53%), hsl(38 92% 50%))' }}
-            >
-              Rate on Play Store
             </button>
           </div>
         </div>
@@ -91,7 +104,7 @@ export default function TestPopupTrigger() {
         onClose={close}
         title="Upgrade to Pro"
         subtitle="Unlock the full power of AlgoInsight"
-        icon={<Crown className="w-5 h-5 text-amber-400" />}
+        icon={<Crown className="w-5 h-5 text-warning" />}
         centered
         maxWidth={340}
       >
@@ -105,27 +118,24 @@ export default function TestPopupTrigger() {
             ].map((f) => (
               <div key={f} className="flex items-center gap-2 text-[12px] text-foreground">
                 <div className="w-5 h-5 rounded-full flex items-center justify-center"
-                  style={{ background: 'hsl(142 76% 36% / 0.18)' }}>
-                  <Check className="w-3 h-3" style={{ color: 'hsl(142 76% 46%)' }} strokeWidth={3} />
+                  style={{ background: 'hsl(var(--gain) / 0.18)' }}>
+                  <Check className="w-3 h-3 text-gain" strokeWidth={3} />
                 </div>
                 {f}
               </div>
             ))}
           </div>
-          <div className="flex gap-2 w-full mt-2">
+          <div className="flex flex-col gap-2 w-full mt-2">
+            <GlassButton
+              onClick={() => { goToUpgrade(); close(); }}
+            >
+              <Sparkles className="w-3.5 h-3.5" /> Upgrade Now
+            </GlassButton>
             <button
               onClick={close}
-              className="flex-1 py-2.5 rounded-xl text-[13px] font-medium text-muted-foreground"
-              style={{ background: 'hsl(var(--bg-secondary) / 0.6)', border: '1px solid hsl(var(--border-color))' }}
+              className="w-full py-2 text-[12px] font-medium text-muted-foreground transition-colors"
             >
               Not now
-            </button>
-            <button
-              onClick={close}
-              className="flex-1 py-2.5 rounded-xl text-[13px] font-semibold text-white flex items-center justify-center gap-1"
-              style={{ background: 'linear-gradient(135deg, hsl(280 80% 55%), hsl(220 90% 55%))' }}
-            >
-              <Sparkles className="w-3.5 h-3.5" /> Upgrade
             </button>
           </div>
         </div>
