@@ -179,7 +179,7 @@ export default function NotificationCenter() {
                             <span />
                           )}
                           <button
-                            onClick={(e) => { e.stopPropagation(); toggleExpanded(n.id); }}
+                            onClick={(e) => { e.stopPropagation(); setExpandedIds((s) => { const n2 = new Set(s); n2.has(n.id) ? n2.delete(n.id) : n2.add(n.id); return n2; }); }}
                             className="shrink-0 -mr-1 -my-1 p-1 rounded-full text-muted-foreground/60 hover:text-foreground hover:bg-foreground/5 transition-colors"
                             aria-label={expandedIds.has(n.id) ? 'Collapse' : 'Expand'}
                           >
