@@ -45,11 +45,19 @@ function groupLabel(iso: string) {
   return 'Earlier';
 }
 
+function isActionableUrl(url: unknown): url is string {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed === '/' || trimmed === '#' || trimmed === '#/') return false;
+  return true;
+}
+
 export default function NotificationCenter() {
   const { items, unread, markRead, markAllRead, remove } = useNotifications();
   const { trackFeatureUse } = useGamificationContext();
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -69,7 +77,17 @@ export default function NotificationCenter() {
   const onClick = (n: NotificationRow) => {
     if (!n.read) markRead(n.id);
     const url = n.data?.url;
-    if (typeof url === 'string') { setOpen(false); navigate(url); }
+    if (isActionableUrl(url)) {
+      setOpen(false);
+      navigate(url);
+      return;
+    }
+    // No deeplink — toggle expansion to reveal full content
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(n.id)) next.delete(n.id); else next.add(n.id);
+      return next;
+    });
   };
 
   return (
