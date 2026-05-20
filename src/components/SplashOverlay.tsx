@@ -241,7 +241,7 @@ export default function SplashOverlay() {
     return () => { cancelled = true; };
   }, [loading, user]);
 
-
+  // Drop the native shield as soon as React has committed its first frame.
   // No two-phase handoff — the native splash icon is transparent, so the
   // animated overlay can take over immediately without any visual jump.
   const hideDone = useRef(false);
