@@ -13,12 +13,15 @@ const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.algo.i
 const PLAY_STORE_MARKET = 'market://details?id=com.algo.insight';
 
 function openPlayStore() {
-  // Try native market scheme first (on Android), then web fallback
-  try {
-    window.location.href = PLAY_STORE_MARKET;
-  } catch {}
+  // Try native market scheme first (works on Android device)
+  try { window.location.href = PLAY_STORE_MARKET; } catch {}
+  // Break out of preview iframe so Play Store isn't blocked by X-Frame-Options
   setTimeout(() => {
-    window.open(PLAY_STORE_URL, '_blank', 'noopener,noreferrer');
+    try {
+      (window.top ?? window).open(PLAY_STORE_URL, '_blank', 'noopener,noreferrer');
+    } catch {
+      window.open(PLAY_STORE_URL, '_blank', 'noopener,noreferrer');
+    }
   }, 250);
 }
 
