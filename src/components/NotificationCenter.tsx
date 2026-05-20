@@ -186,7 +186,7 @@ export default function NotificationCenter() {
                           <p className="mt-1.5 text-[10px] font-bold text-primary truncate">{n.data?.cta || 'Tap to view full analysis'}</p>
                         )}
                       </div>
-                      </div>
+
                       <button
                         onClick={(e) => { e.stopPropagation(); remove(n.id); }}
                         className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
