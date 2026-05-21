@@ -28,7 +28,7 @@ export const PLAN_LIMITS = {
     label: 'Free',
     price: '₹0',
     priceNum: 0,
-    dailyCredits: 5,
+    dailyCredits: 0,
     monthlyCredits: 0,
     bonusCredits: 10,
     maxDailyInsights: 3,
