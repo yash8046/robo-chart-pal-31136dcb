@@ -7,7 +7,7 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { formatINR } from '@/lib/exchangeRate';
-import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
+import { trackActionForAd } from '@/lib/adService';
 
 interface Props {
   open: boolean;
@@ -163,7 +163,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
       if (tradeCount >= 100) unlockAchievement('trades_100');
       unlockAchievement('crypto_trader');
 
-      showRewardedInterstitialAfterExecution(2500).catch(() => {});
+      trackActionForAd("order");
       setTimeout(() => { onClose(); }, 1800);
     } catch (err: any) {
       toast.error(err?.message || 'Order failed. Try again.');

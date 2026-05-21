@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { BookmarkPlus, BookmarkCheck, FlaskConical, TrendingUp, TrendingDown, Zap, Shield, Target, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
-import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
+import { trackActionForAd } from '@/lib/adService';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { haptics } from '@/lib/haptics';
 import {
@@ -107,7 +107,7 @@ export default function TradePanel() {
         setStopLossPrice('');
         setTargetPrice('');
         toast.success('Bracket order placed — SL & TP active');
-        showRewardedInterstitialAfterExecution(2500).catch(() => {});
+        trackActionForAd("order");
       } catch (err: any) {
         toast.error(err?.message || 'Bracket order failed');
       }
@@ -161,7 +161,7 @@ export default function TradePanel() {
       } else {
         toast.success(`${side === 'buy' ? 'Long' : 'Short'} simulated`);
       }
-      showRewardedInterstitialAfterExecution(2500).catch(() => {});
+      trackActionForAd("order");
     } catch (err: any) {
       toast.error(err?.message || 'Trade failed. Please try again.');
     }

@@ -6,7 +6,7 @@ import { useSipTransactions } from '@/hooks/useSipData';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
+import { trackActionForAd } from '@/lib/adService';
 import { haptics } from '@/lib/haptics';
 import { supabase } from '@/integrations/supabase/client';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
@@ -304,7 +304,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
         triggerHaptic();
         toast.success('Bracket order placed — SL & TP are now active!');
         awardXP('TRADE_EXECUTED');
-        showRewardedInterstitialAfterExecution(2500).catch(() => {});
+        trackActionForAd("order");
         setTimeout(() => { onClose(); }, 1800);
         return;
       }
@@ -351,7 +351,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       if (tradeCount >= 50) unlockAchievement('trades_50');
       if (tradeCount >= 100) unlockAchievement('trades_100');
 
-      showRewardedInterstitialAfterExecution(2500).catch(() => {});
+      trackActionForAd("order");
       setTimeout(() => { onClose(); }, 1800);
     } catch (err: any) {
       toast.error(err?.message || 'Order failed. Try again.');

@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
-import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
+import { trackActionForAd } from '@/lib/adService';
 import { haptics } from '@/lib/haptics';
 
 interface Props {
@@ -53,7 +53,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
       setQuantity('');
       haptics.heavy();
       toast.success(`${tradeSide === 'buy' ? 'Buy' : 'Sell'} order executed`);
-      showRewardedInterstitialAfterExecution(2500).catch(() => {});
+      trackActionForAd("order");
     } catch (err: any) {
       toast.error(err?.message || 'Trade failed. Please try again.');
       return;
