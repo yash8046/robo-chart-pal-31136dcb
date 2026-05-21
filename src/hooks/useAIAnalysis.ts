@@ -56,6 +56,7 @@ export interface AIAnalysisResult {
   priceRange: PriceRange | null;
   timeHorizon: TimeHorizon | null;
   volatilityCategory: 'low' | 'medium' | 'high' | null;
+  aiTier?: 'free' | 'standard' | 'advanced' | null;
   timestamp: number;
 }
 
@@ -127,6 +128,7 @@ export function useAIAnalysis() {
         priceRange: data.priceRange || null,
         timeHorizon: data.timeHorizon || null,
         volatilityCategory: data.volatilityCategory || null,
+        aiTier: data.aiTier || null,
         timestamp: Date.now(),
       };
 

@@ -18,6 +18,7 @@ export interface BotMessage {
   ts: number;
   streaming?: boolean;
   cost?: number;
+  aiTier?: 'free' | 'standard' | 'advanced' | null;
 }
 
 export type BotCard =
@@ -175,12 +176,16 @@ export function useAlgoBot() {
         // Server confirmed deduction — instantly sync local credits from response headers.
         const remainingHeader = resp.headers.get('X-Credits-Remaining');
         const costHeader = resp.headers.get('X-Credits-Cost');
+        const tierHeader = resp.headers.get('X-Ai-Tier') as BotMessage['aiTier'] | null;
         const remaining = remainingHeader ? parseInt(remainingHeader, 10) : NaN;
         if (!Number.isNaN(remaining)) {
           setCreditsLocal(remaining);
         } else {
           const c = costHeader ? parseInt(costHeader, 10) : cost;
           adjustCreditsLocal(-(Number.isNaN(c) ? cost : c));
+        }
+        if (tierHeader) {
+          setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, aiTier: tierHeader } : m)));
         }
 
         const reader = resp.body.getReader();
