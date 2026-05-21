@@ -116,6 +116,30 @@ async function notifyLimitFill(args: {
   });
 }
 
+async function notifyBracketFill(args: {
+  symbol: string; leg: 'stop_loss' | 'target'; quantity: number;
+  triggerPrice: number; fillPrice: number; pnl: number; orderId: string;
+}) {
+  const { symbol, leg, quantity, triggerPrice, fillPrice, pnl, orderId } = args;
+  const name = await getFirstName();
+  const ticker = displayStockSymbol(symbol);
+  const label = leg === 'stop_loss' ? 'Stop Loss' : 'Target Profit';
+  const title = `Hi ${name}, ${label} triggered: ${ticker}`;
+  const body = `${quantity} share${quantity === 1 ? '' : 's'} exited @ ${formatINR(fillPrice)} (trigger ${formatINR(triggerPrice)}) · P&L: ${formatINR(pnl)}`;
+  await sendPush({
+    title, body, category: 'price_alert',
+    data: {
+      type: leg === 'stop_loss' ? 'stop_loss_triggered' : 'target_triggered',
+      symbol, quantity: String(quantity),
+      trigger_price: String(triggerPrice), fill_price: String(fillPrice),
+      pnl: String(pnl), dedupe_key: `bracket_fill:${orderId}`,
+      url: `/#/stocks/${encodeURIComponent(symbol)}`,
+    },
+  });
+}
+
+
+
 
 export interface Position {
   id: string;
@@ -889,8 +913,18 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
               description: `${displayStockSymbol(order.symbol)} exited at ${formatINR(currentPriceInr)} · P&L: ${formatINR(result.pnl)}`,
             });
           } catch {}
+          notifyBracketFill({
+            symbol: order.symbol,
+            leg: order.orderCategory === 'stop_loss' ? 'stop_loss' : 'target',
+            quantity: order.quantity,
+            triggerPrice: order.limitPrice,
+            fillPrice: currentPriceInr,
+            pnl: Number(result?.pnl ?? 0),
+            orderId: order.id,
+          });
         }
         return filled;
+
       }
 
       // ── Regular limit orders ──
