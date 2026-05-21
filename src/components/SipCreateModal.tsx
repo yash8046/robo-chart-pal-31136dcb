@@ -5,7 +5,7 @@ import { useCreateSip, useSipPlans } from '@/hooks/useSipData';
 import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { showAdBeforeAction } from '@/lib/adService';
+import { trackActionForAd } from '@/lib/adService';
 import { STOCK_CANDIDATES } from '@/lib/recentlyViewedStocks';
 import StockLogo from '@/components/StockLogo';
 
@@ -108,6 +108,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       start_date: buildStartDate(),
     }, {
       onSuccess: () => {
+        trackActionForAd('sip');
         onClose();
       },
       onError: (error: Error) => {
