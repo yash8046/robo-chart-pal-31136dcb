@@ -43,7 +43,13 @@ export default function SwipeableNotification({ onDelete, children }: Props) {
     if (cardRef.current) {
       cardRef.current.style.transform = `translate3d(${x}px, 0, 0)`;
     }
+    // Only show the delete layer once the card has actually moved left.
+    setRevealed((prev) => {
+      const next = x < -0.5;
+      return prev === next ? prev : next;
+    });
   };
+
 
   const setSpring = (on: boolean) => {
     if (cardRef.current) {
