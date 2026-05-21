@@ -545,7 +545,7 @@ export default function TradingChart({
         </div>
         {/* Chart fills remaining space */}
         <div className="chart-container-debug relative flex-1 min-h-0 overflow-hidden">
-          <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
+          <div ref={chartRef} className="chart-gpu absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
           <SlTpChartLines series={seriesApi} symbol={selectedSymbol} />
           <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
             <ChartOverlay
