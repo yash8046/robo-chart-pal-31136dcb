@@ -12,6 +12,7 @@ import {
 } from "../_shared/edgeGuard.ts";
 import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
 import { getApiSetting } from "../_shared/apiSettings.ts";
+import { getAiTierForUser } from "../_shared/aiTier.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -83,24 +84,35 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) return jsonResponse({ error: "AI service not configured" }, 503);
 
+    // Plan tier → model + prompt depth. Free keeps the existing default.
+    const tierCfg = await getAiTierForUser(userId);
+    const effectiveModel = tierCfg.model || MODEL;
+    const wordCap = tierCfg.tier === 'advanced' ? 600 : tierCfg.tier === 'standard' ? 400 : 200;
+
     const indicatorContext = indicators
       ? `Current indicators: RSI=${indicators.rsi ?? "N/A"}, MACD=${indicators.macd ?? "N/A"}.`
       : "";
 
-    const systemPrompt = `You are a financial educator explaining chart patterns to beginners. 
+    const tierExtraSections = tierCfg.tier === 'advanced'
+      ? `\n5. Pattern Recognition — explicitly name any candlestick or chart patterns suggested by the indicator state\n6. Multi-Timeframe Context — how the higher timeframe bias likely interacts\n7. Volatility & Risk Envelope — describe current ATR-implied range\n8. Watch-list — 3 specific things that would invalidate the read`
+      : tierCfg.tier === 'standard'
+      ? `\n5. Pattern Recognition — name any candlestick or chart patterns suggested\n6. Volatility note — describe current ATR-implied range`
+      : '';
+
+    const systemPrompt = `You are a financial educator explaining chart patterns to beginners.
 You must:
 - Explain what the chart is showing in plain, simple English
 - Describe the current trend (bullish, bearish, or sideways)
 - Explain any notable patterns visible
 - Describe what key indicators suggest about momentum
 - Mention support and resistance concepts if relevant
-- Keep it under 200 words
+- Keep it under ${wordCap} words
 - Use sections with clear headings
 - NEVER give buy/sell advice or price predictions
 - NEVER say "buy now", "sell immediately", or "guaranteed"
 - Always remind this is educational, not financial advice
 
-Format with ** for headings and clear paragraphs separated by double newlines.`;
+Format with ** for headings and clear paragraphs separated by double newlines.${tierCfg.promptAddendum}`;
 
     const userPrompt = `Explain the current chart for ${symbol} (${mode === "stocks" ? "Indian Stock Market" : "Cryptocurrency"}). ${indicatorContext}
 
@@ -108,7 +120,7 @@ Provide a beginner-friendly explanation covering:
 1. Current Trend - What direction is the price moving?
 2. Key Observations - What stands out on this chart?
 3. Indicator Insights - What do the indicators suggest about momentum?
-4. Important Levels - Any notable support/resistance areas?
+4. Important Levels - Any notable support/resistance areas?${tierExtraSections}
 
 Keep it educational and easy to understand.`;
 
@@ -119,13 +131,13 @@ Keep it educational and easy to understand.`;
         method: "POST",
         headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: MODEL,
+          model: effectiveModel,
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt },
           ],
         }),
-        timeoutMs: 25000,
+        timeoutMs: tierCfg.tier === 'advanced' ? 40000 : 25000,
       });
     } catch (e) {
       const isTimeout = e instanceof TimeoutError;
@@ -185,10 +197,12 @@ Keep it educational and easy to understand.`;
 
     return new Response(JSON.stringify({
       explanation,
+      aiTier: tierCfg.tier,
+      aiTierLabel: tierCfg.label,
       credits_remaining: consume.total,
       credits_consumed: consume.ok ? COST : 0,
       request_id: requestId,
-    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json", "X-Ai-Tier": tierCfg.tier } });
   } catch (e) {
     console.error("explain-chart error:", e);
     logAiUsage({ user_id: userId, function_name: FN, model: MODEL, status: "error",

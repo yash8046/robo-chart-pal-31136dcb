@@ -13,6 +13,7 @@ import {
 } from "../_shared/edgeGuard.ts";
 import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
 import { getApiSetting } from "../_shared/apiSettings.ts";
+import { getAiTierForUser } from "../_shared/aiTier.ts";
 
 const FN = "ai-analysis";
 const COST = 2;
@@ -81,8 +82,12 @@ serve(async (req) => {
     const currencyLabel = displayCurrencyLabel || (isIndian ? 'INR (₹)' : 'USD ($)');
     const currencySymbol = displayCurrencySymbol || (currencyLabel.includes('₹') ? '₹' : '$');
 
-    // Check cache first. Currency is part of the key so old USD text is not reused for INR display.
-    const cacheKey = `${pair}-${timeframe}-${currencySymbol}`;
+    // Resolve user's plan tier — picks model + prompt depth. Free users keep current defaults.
+    const tierCfg = await getAiTierForUser(userId);
+
+    // Check cache first. Currency AND tier are part of the key so paid users don't read
+    // back a free-tier cached blob (and vice-versa).
+    const cacheKey = `${pair}-${timeframe}-${currencySymbol}-${tierCfg.tier}`;
     const { data: cached } = await supabase
       .from('ai_insights_cache')
       .select('result')
@@ -94,9 +99,11 @@ serve(async (req) => {
       console.log(`Cache hit for ${cacheKey}`);
       logAiUsage({ user_id: userId, function_name: FN, mode: assetType, status: "success",
         latency_ms: Date.now() - startedAt, request_id: requestId, credits_cost: 0,
-        metadata: { pair, timeframe, cache_hit: true }, ...fpToLog(fp) });
-      return new Response(JSON.stringify(cached.result), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        metadata: { pair, timeframe, cache_hit: true, tier: tierCfg.tier }, ...fpToLog(fp) });
+      // Ensure aiTier is present even when reading a payload written before tiering existed.
+      const payload = { aiTier: tierCfg.tier, aiTierLabel: tierCfg.label, ...(cached.result as Record<string, unknown>) };
+      return new Response(JSON.stringify(payload), {
+        headers: { ...corsHeaders, "Content-Type": "application/json", "X-Ai-Tier": tierCfg.tier },
       });
     }
 
@@ -225,7 +232,9 @@ Instructions:
 
 Provide your observational analysis as JSON.`;
 
-    const aiModel = (await getApiSetting("MODEL_AI_ANALYSIS")) || "google/gemini-3-flash-preview";
+    const baseModel = (await getApiSetting("MODEL_AI_ANALYSIS")) || "google/gemini-3-flash-preview";
+    const aiModel = tierCfg.model || baseModel;
+    const finalSystemPrompt = systemPrompt + tierCfg.promptAddendum;
     let response: Response;
     try {
       response = await fetchWithTimeout("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -234,11 +243,11 @@ Provide your observational analysis as JSON.`;
         body: JSON.stringify({
           model: aiModel,
           messages: [
-            { role: "system", content: systemPrompt },
+            { role: "system", content: finalSystemPrompt },
             { role: "user", content: userPrompt },
           ],
         }),
-        timeoutMs: 30000,
+        timeoutMs: tierCfg.tier === "advanced" ? 45000 : 30000,
       });
     } catch (e) {
       const isTimeout = e instanceof TimeoutError;
@@ -318,7 +327,7 @@ Provide your observational analysis as JSON.`;
     }
     if (!aiAnalysis.volatilityCategory) aiAnalysis.volatilityCategory = "medium";
 
-    const resultPayload = buildResultPayload(ruleSignal, aiAnalysis, !aiUsable);
+    const resultPayload = { ...buildResultPayload(ruleSignal, aiAnalysis, !aiUsable), aiTier: tierCfg.tier, aiTierLabel: tierCfg.label };
 
     if (aiUsable) {
       await supabase
@@ -336,7 +345,7 @@ Provide your observational analysis as JSON.`;
       credits_consumed: consumeRes.ok ? COST : 0,
       credits_remaining: consumeRes.total,
       request_id: requestId,
-    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json", "X-Ai-Tier": tierCfg.tier } });
 
 
   } catch (e) {

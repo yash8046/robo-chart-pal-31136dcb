@@ -12,6 +12,7 @@ import {
 } from "../_shared/edgeGuard.ts";
 import { precheckBalance, consumeAfterSuccess, aiIdempotencyKey } from "../_shared/aiCredits.ts";
 import { getApiSetting } from "../_shared/apiSettings.ts";
+import { getAiTierForUser } from "../_shared/aiTier.ts";
 
 const FN = "algo-bot";
 
@@ -167,23 +168,30 @@ serve(async (req) => {
       return jsonResponse({ error: 'DAILY_AI_LIMIT_REACHED' }, 429);
     }
 
+    const tierCfg = await getAiTierForUser(userId);
+
+    const baseChatWords = mode === 'report' ? 500 : mode === 'analyze' ? 275 : 150;
+    const targetWords = Math.round(baseChatWords * tierCfg.wordTarget[mode]);
+
     const contextBlock = body.portfolioSummary ? `\n\nUSER PORTFOLIO CONTEXT (current snapshot):\n${body.portfolioSummary}` : '';
     const flagsBlock = body.redFlagsSummary ? `\n\nDETECTED RED FLAGS (rule-based pre-pass):\n${body.redFlagsSummary}` : '';
     const modeNote = mode === 'report'
-      ? '\n\nThe user requested a DETAILED REPORT. Use markdown headings, sections, and tables. ~500 words. End with an "AI Insight — educational only" disclaimer line.'
+      ? `\n\nThe user requested a DETAILED REPORT. Use markdown headings, sections, and tables. ~${targetWords} words. End with an "AI Insight — educational only" disclaimer line.`
       : mode === 'analyze'
-      ? '\n\nThe user requested ANALYSIS. Be specific to their portfolio data. Use sections + bullets. ~250-300 words.'
-      : '\n\nKeep replies under 150 words. Direct, friendly, educational.';
+      ? `\n\nThe user requested ANALYSIS. Be specific to their portfolio data. Use sections + bullets. ~${targetWords} words.`
+      : `\n\nKeep replies under ${targetWords} words. Direct, friendly, educational.`;
 
     const messages = [
-      { role: 'system', content: SYSTEM_PROMPT + contextBlock + flagsBlock + modeNote },
+      { role: 'system', content: SYSTEM_PROMPT + tierCfg.promptAddendum + contextBlock + flagsBlock + modeNote },
       ...(body.history || []).slice(-8),
       { role: 'user', content: body.message },
     ];
 
+    const baseChatModel = (await getApiSetting('MODEL_ALGO_BOT_CHAT')) || 'google/gemini-3-flash-preview';
+    const baseReportModel = (await getApiSetting('MODEL_ALGO_BOT_REPORT')) || 'google/gemini-2.5-pro';
     const model = mode === 'report'
-      ? ((await getApiSetting('MODEL_ALGO_BOT_REPORT')) || 'google/gemini-2.5-pro')
-      : ((await getApiSetting('MODEL_ALGO_BOT_CHAT')) || 'google/gemini-3-flash-preview');
+      ? (tierCfg.reportModel || baseReportModel)
+      : (tierCfg.chatModel || baseChatModel);
 
     let aiRes: Response;
     try {
@@ -241,7 +249,10 @@ serve(async (req) => {
         'X-Credits-Cost': String(cost),
         'X-Credits-Remaining': String(consumeRes.total ?? ''),
         'X-Algo-Bot-Mode': mode,
+        'X-Ai-Tier': tierCfg.tier,
+        'X-Ai-Tier-Label': tierCfg.label,
         'X-Request-Id': requestId,
+        'Access-Control-Expose-Headers': 'X-Credits-Cost, X-Credits-Remaining, X-Algo-Bot-Mode, X-Ai-Tier, X-Ai-Tier-Label, X-Request-Id',
       },
     });
   } catch (e) {
