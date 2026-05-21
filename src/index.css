@@ -613,3 +613,52 @@ html.is-native [contenteditable="true"] {
   .anim-rise-in { animation: none !important; }
   .anim-press { transition: none !important; }
 }
+
+/* ──────────────────────────────────────────────────────────────────
+   Android WebView performance fallbacks
+   - GPU-promote sheets so the slide-in is composited, not rasterized.
+   - GPU-promote scroll containers + use native overscroll behavior.
+   - During chart pan/zoom, disable expensive overlay effects so the
+     compositor only blits the canvas. Re-enabled when idle.
+   ────────────────────────────────────────────────────────────────── */
+.sheet-gpu {
+  transform: translateZ(0);
+  will-change: transform;
+  backface-visibility: hidden;
+  /* Keyboard / inner scroll should never reflow surrounding chrome */
+  contain: layout paint;
+}
+
+.notif-scroll-gpu {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  transform: translateZ(0);
+  contain: layout paint;
+}
+.notif-scroll-gpu > [data-radix-scroll-area-viewport] {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  transform: translateZ(0);
+}
+
+/* Chart canvas wrapper: own layer + strict containment so overlay paints
+   don't invalidate the canvas layer. Apply to the absolute-positioned
+   chart container that hosts <canvas>. */
+.chart-gpu {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  contain: strict;
+  touch-action: none;
+}
+
+/* While a chart pan/zoom is in flight, kill expensive effects on overlays
+   that sit above the canvas — shadows, blurs, scale transitions. Toggled
+   via `data-interacting="true"` from chart pointer handlers. */
+[data-interacting="true"] .chart-overlay-fx,
+[data-interacting="true"] .chart-overlay-fx * {
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: none !important;
+  animation: none !important;
+}
