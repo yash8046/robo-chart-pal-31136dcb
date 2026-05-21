@@ -908,10 +908,7 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
     );
   }
 
-        </svg>
-      </svg>
-    );
-  }
+
 
 
   return null;
