@@ -1,6 +1,7 @@
-import { useEffect, useRef, useCallback, type ReactNode } from 'react';
+import { useEffect, useRef, useCallback, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { IS_NATIVE } from '@/lib/isNative';
 
 interface GlassPopupProps {
   open: boolean;
@@ -25,6 +26,14 @@ const POPUP_BG = 'linear-gradient(180deg, hsl(var(--card-bg) / 0.98) 0%, hsl(var
 const POPUP_BORDER = 'hsl(var(--border-color))';
 const POPUP_SHADOW = '0 10px 40px hsl(var(--foreground) / 0.18), 0 0 0 0.5px hsl(var(--background) / 0.22) inset';
 
+// Native WebViews repaint backdrop-filter every frame — kill it.
+const BACKDROP_BLUR = IS_NATIVE ? 'none' : 'blur(4px)';
+const CARD_BLUR = IS_NATIVE ? 'none' : 'blur(25px) saturate(140%)';
+// Shorter, GPU-only exit on native for buttery 60fps dismiss.
+const ENTER_MS = IS_NATIVE ? 180 : 250;
+const EXIT_MS = IS_NATIVE ? 160 : 200;
+const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
+
 export default function GlassPopup({
   open,
   onClose,
@@ -44,6 +53,30 @@ export default function GlassPopup({
   const cardRef = useRef<HTMLDivElement>(null);
   const dragStartY = useRef<number | null>(null);
   const dragOffset = useRef(0);
+
+  // Keep the popup mounted during exit so the close animation actually plays.
+  const [mounted, setMounted] = useState(open);
+  const [visible, setVisible] = useState(open);
+  const exitTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      if (exitTimer.current) { window.clearTimeout(exitTimer.current); exitTimer.current = null; }
+      setMounted(true);
+      // next frame so the enter animation runs from initial state
+      requestAnimationFrame(() => setVisible(true));
+    } else if (mounted) {
+      setVisible(false);
+      exitTimer.current = window.setTimeout(() => {
+        setMounted(false);
+        exitTimer.current = null;
+      }, EXIT_MS);
+    }
+    return () => {
+      if (exitTimer.current) { window.clearTimeout(exitTimer.current); exitTimer.current = null; }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -65,7 +98,7 @@ export default function GlassPopup({
     if (dy < 0) return;
     dragOffset.current = dy;
     if (cardRef.current) {
-      cardRef.current.style.transform = `translateY(${dy}px)`;
+      cardRef.current.style.transform = `translateX(-50%) translateY(${dy}px)`;
       cardRef.current.style.opacity = String(Math.max(0.3, 1 - dy / 300));
     }
   }, [centered, swipeToClose]);
@@ -75,18 +108,27 @@ export default function GlassPopup({
     if (dragOffset.current > 80) {
       onClose();
     } else if (cardRef.current) {
-      cardRef.current.style.transform = '';
+      cardRef.current.style.transition = `transform 180ms ${EASE}, opacity 180ms ${EASE}`;
+      cardRef.current.style.transform = 'translateX(-50%)';
       cardRef.current.style.opacity = '';
+      window.setTimeout(() => {
+        if (cardRef.current) cardRef.current.style.transition = '';
+      }, 200);
     }
     dragStartY.current = null;
     dragOffset.current = 0;
   }, [centered, onClose, swipeToClose]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const positionStyle: React.CSSProperties = centered
-    ? { top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }
-    : { bottom: bottomOffset, left: '50%', transform: 'translateX(-50%)' };
+    ? { top: '50%', left: '50%' }
+    : { bottom: bottomOffset, left: '50%' };
+
+  // Enter/exit transforms — opacity + translate only (no scale/blur jank on Android).
+  const cardTransform = centered
+    ? (visible ? 'translate(-50%, -50%)' : 'translate(-50%, calc(-50% + 8px))')
+    : (visible ? 'translateX(-50%) translateY(0)' : 'translateX(-50%) translateY(16px)');
 
   return createPortal(
     <>
@@ -96,9 +138,11 @@ export default function GlassPopup({
         style={{
           zIndex,
           background: 'hsl(var(--background) / 0.64)',
-          backdropFilter: 'blur(4px)',
-          WebkitBackdropFilter: 'blur(4px)',
-          animation: 'gp-fade-in 200ms ease-out',
+          backdropFilter: BACKDROP_BLUR,
+          WebkitBackdropFilter: BACKDROP_BLUR,
+          opacity: visible ? 1 : 0,
+          transition: `opacity ${visible ? ENTER_MS : EXIT_MS}ms ease-out`,
+          willChange: 'opacity',
         }}
         onClick={closeOnBackdrop ? onClose : undefined}
       />
@@ -112,14 +156,15 @@ export default function GlassPopup({
           maxWidth,
           ...positionStyle,
           background: POPUP_BG,
-          backdropFilter: 'blur(25px) saturate(140%)',
-          WebkitBackdropFilter: 'blur(25px) saturate(140%)',
+          backdropFilter: CARD_BLUR,
+          WebkitBackdropFilter: CARD_BLUR,
           border: `1px solid ${POPUP_BORDER}`,
           borderRadius: 18,
           boxShadow: POPUP_SHADOW,
-          animation: centered
-            ? 'gp-scale-in 250ms cubic-bezier(0.16, 1, 0.3, 1)'
-            : 'gp-slide-up 250ms cubic-bezier(0.16, 1, 0.3, 1)',
+          opacity: visible ? 1 : 0,
+          transform: cardTransform,
+          transition: `transform ${visible ? ENTER_MS : EXIT_MS}ms ${EASE}, opacity ${visible ? ENTER_MS : EXIT_MS}ms ease-out`,
+          willChange: 'transform, opacity',
         }}
         onClick={e => e.stopPropagation()}
         onTouchStart={onTouchStart}
@@ -177,21 +222,6 @@ export default function GlassPopup({
           {children}
         </div>
       </div>
-
-      <style>{`
-        @keyframes gp-fade-in {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        @keyframes gp-slide-up {
-          from { opacity: 0; transform: translateX(-50%) translateY(24px) scale(0.97); }
-          to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
-        }
-        @keyframes gp-scale-in {
-          from { opacity: 0; transform: translate(-50%, -50%) scale(0.95); }
-          to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-        }
-      `}</style>
     </>,
     document.body
   );
