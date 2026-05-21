@@ -328,7 +328,12 @@ function pickGradient(seed: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
-type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | 'bajajfin' | 'bajajauto' | 'tcs' | 'hdfcbank' | 'kotakbank' | 'tatamotors' | 'ntpc' | 'titan' | 'nvda' | 'amzn' | 'meta' | 'msft' | 'googl' | 'tsla' | 'nflx' | 'wipro' | 'sunpharma' | 'hcltech' | 'maruti' | 'adanient' | 'hindunilvr' | 'itc' | 'powergrid' | 'tatasteel' | 'coalindia' | 'asianpaint' | 'nestleind' | 'jswsteel' | 'cipla' | 'techm' | 'tatacomm' | 'abcapital' | 'visa';
+type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | 'bajajfin' | 'bajajauto' | 'tcs' | 'hdfcbank' | 'kotakbank' | 'tatamotors' | 'ntpc' | 'titan' | 'nvda' | 'amzn' | 'meta' | 'msft' | 'googl' | 'tsla' | 'nflx' | 'wipro' | 'sunpharma' | 'hcltech' | 'maruti' | 'adanient' | 'hindunilvr' | 'itc' | 'powergrid' | 'tatasteel' | 'coalindia' | 'asianpaint' | 'nestleind' | 'jswsteel' | 'cipla' | 'techm' | 'tatacomm' | 'abcapital' | 'visa'
+  | 'aal' | 'dal' | 'ual' | 'luv' | 'ba' | 'jpm' | 'bac' | 'wfc' | 'gs' | 'ms'
+  | 'axp' | 'mastercard' | 'pypl' | 'coin' | 'hood' | 'sofi' | 'pltr' | 'snow' | 'crm' | 'adbe'
+  | 'orcl' | 'csco' | 'ibm' | 'intc' | 'amd' | 'qcom' | 'avgo' | 'ko' | 'pep' | 'wmt'
+  | 'cost' | 'tgt' | 'hd' | 'nke' | 'sbux' | 'mcd' | 'dis' | 'spot' | 'uber' | 'jnj'
+  | 'pfe' | 'lly' | 'unh' | 'cvs' | 'baba' | 'tsm' | 'paytm' | 'irctc' | 'lici' | 'nykaa';
 
 function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
   const sym = cleanSymbol(symbol);
@@ -351,9 +356,53 @@ function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
     JSWSTEEL: 'jswsteel', CIPLA: 'cipla', TECHM: 'techm',
     TATACOMM: 'tatacomm', ABCAPITAL: 'abcapital',
     V: 'visa', VISA: 'visa',
+    // ---- 50 new brand wordmarks ----
+    AAL: 'aal', DAL: 'dal', UAL: 'ual', LUV: 'luv', BA: 'ba',
+    JPM: 'jpm', BAC: 'bac', WFC: 'wfc', GS: 'gs', MS: 'ms',
+    AXP: 'axp', MA: 'mastercard', MASTERCARD: 'mastercard',
+    PYPL: 'pypl', COIN: 'coin', HOOD: 'hood', SOFI: 'sofi', PLTR: 'pltr',
+    SNOW: 'snow', CRM: 'crm', ADBE: 'adbe', ORCL: 'orcl', CSCO: 'csco',
+    IBM: 'ibm', INTC: 'intc', AMD: 'amd', QCOM: 'qcom', AVGO: 'avgo',
+    KO: 'ko', PEP: 'pep', WMT: 'wmt', COST: 'cost', TGT: 'tgt',
+    HD: 'hd', NKE: 'nke', SBUX: 'sbux', MCD: 'mcd', DIS: 'dis',
+    SPOT: 'spot', UBER: 'uber', JNJ: 'jnj', PFE: 'pfe', LLY: 'lly',
+    UNH: 'unh', CVS: 'cvs', BABA: 'baba', TSM: 'tsm',
+    PAYTM: 'paytm', IRCTC: 'irctc', LICI: 'lici', NYKAA: 'nykaa',
   };
   return map[sym] || null;
 }
+
+// Compact reusable wordmark renderer for simple text-on-brand-color logos.
+// Mirrors the look of the existing hand-coded marks (TCS, AMZN, NFLX, etc.).
+function Wordmark({
+  bg, fg = '#FFFFFF', text, size = 14, accent, accentColor,
+  sub, subColor, italic, weight = 900, letterSpacing = -0.3,
+}: {
+  bg: string; fg?: string; text: string; size?: number;
+  accent?: boolean; accentColor?: string;
+  sub?: string; subColor?: string; italic?: boolean;
+  weight?: number; letterSpacing?: number;
+}) {
+  return (
+    <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+      <rect width="64" height="64" rx="14" fill={bg} />
+      <text
+        x="32" y={sub ? 28 : 36} textAnchor="middle" dominantBaseline="middle"
+        fill={fg} fontFamily="Inter, Arial, sans-serif"
+        fontSize={size} fontWeight={weight} fontStyle={italic ? 'italic' : 'normal'}
+        letterSpacing={letterSpacing}
+      >{text}</text>
+      {accent && <rect x="14" y={sub ? 36 : 44} width="36" height="2.5" rx="1.25" fill={accentColor || fg} opacity="0.85" />}
+      {sub && (
+        <text x="32" y={46} textAnchor="middle" dominantBaseline="middle"
+          fill={subColor || fg} fontFamily="Inter, Arial, sans-serif"
+          fontSize="7" fontWeight="700" letterSpacing="0.6" opacity="0.85"
+        >{sub}</text>
+      )}
+    </svg>
+  );
+}
+
 
 function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuiltInLogo>> }) {
   if (kind === 'axis') {
