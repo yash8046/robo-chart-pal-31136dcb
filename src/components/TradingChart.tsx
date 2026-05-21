@@ -303,10 +303,19 @@ export default function TradingChart({
 
       let disposed = false;
       let resizeRaf: number | null = null;
+      let lastW = 0;
+      let lastH = 0;
       const resizeChart = () => {
         if (disposed || !chartRef.current) return;
+        const w = chartRef.current.clientWidth;
+        const h = chartRef.current.clientHeight;
+        // Skip redundant applyOptions — ResizeObserver can fire on subpixel
+        // changes that don't actually need a chart redraw. Major savings on
+        // Android during keyboard show/hide and orientation changes.
+        if (w === lastW && h === lastH) return;
+        lastW = w; lastH = h;
         try {
-          chart.applyOptions({ width: chartRef.current.clientWidth, height: chartRef.current.clientHeight });
+          chart.applyOptions({ width: w, height: h });
         } catch {}
       };
       const scheduleResize = () => {
