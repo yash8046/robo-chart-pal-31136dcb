@@ -195,8 +195,8 @@ export default function NotificationCenter() {
                             </button>
                           </div>
                         </div>
-                        <p className={`text-[13px] font-black text-foreground leading-snug ${expandedIds.has(n.id) ? '' : 'line-clamp-1'}`}>{n.title}</p>
-                        <p className={`text-[11px] text-muted-foreground/85 leading-snug mt-0.5 ${expandedIds.has(n.id) ? 'whitespace-pre-wrap' : 'line-clamp-1'}`}>{n.body}</p>
+                        <p className={`text-[13px] font-black text-foreground leading-snug ${expandedIds.has(n.id) ? '' : 'line-clamp-1'}`}>{stripName(n.title, firstName)}</p>
+                        <p className={`text-[11px] text-muted-foreground/85 leading-snug mt-0.5 ${expandedIds.has(n.id) ? 'whitespace-pre-wrap' : 'line-clamp-1'}`}>{stripName(n.body, firstName)}</p>
                         {isActionableUrl(n.data?.url) && (
                           <p className="mt-1.5 text-[10px] font-bold text-primary truncate">{n.data?.cta || 'Tap to view full analysis'}</p>
                         )}
