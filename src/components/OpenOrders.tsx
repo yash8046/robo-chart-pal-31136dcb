@@ -5,6 +5,8 @@ import { toast } from 'sonner';
 import StockLogo from '@/components/StockLogo';
 import { useTradingStore } from '@/stores/tradingStore';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { isStockMarketOpen } from '@/lib/tradePriceSafety';
+
 
 
 const formatINR = (value: number) => `₹${value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -52,6 +54,7 @@ type OrderUiState =
 function classifyOrder(
   order: { timeoutAt?: number | null; expiresAt?: number | null; allowMarketFallback?: boolean },
   now: number,
+  marketOpen: boolean,
 ): OrderUiState {
   const timeoutMs = order.timeoutAt ? order.timeoutAt - now : null;
   const expiryMs = order.expiresAt ? order.expiresAt - now : null;
@@ -60,12 +63,19 @@ function classifyOrder(
   if (timeoutMs !== null && timeoutMs <= 0 && !order.allowMarketFallback) {
     return { kind: 'auto_cancel' };
   }
-  if (order.timeoutAt == null && order.expiresAt == null) return { kind: 'queued' };
+  // No deadlines → queued during a holiday/weekend. If market is open right
+  // now, treat as a normal waiting order so the user sees "waiting to hit target".
+  if (order.timeoutAt == null && order.expiresAt == null) {
+    if (marketOpen) return { kind: 'pending', timeoutMs: null, expiryMs: null };
+    return { kind: 'queued' };
+  }
   if (timeoutMs !== null && timeoutMs > 0 && order.allowMarketFallback) {
     return { kind: 'fallback_soon', msLeft: timeoutMs, expiryMs };
   }
   return { kind: 'pending', timeoutMs, expiryMs };
 }
+
+
 
 interface BadgeSpec {
   label: string;
@@ -84,7 +94,8 @@ function badgeFor(state: OrderUiState): BadgeSpec {
     case 'fallback_soon':
       return { label: 'Fallback armed', tone: 'warning', Icon: Zap };
     case 'pending':
-      return { label: 'Working', tone: 'pending', Icon: Hourglass };
+      return { label: 'Waiting to hit target', tone: 'pending', Icon: Hourglass };
+
   }
 }
 
@@ -135,9 +146,13 @@ export default function OpenOrders() {
   if (openOrders.length === 0 && bracketGroups.length === 0) return null;
 
   const handleCancel = async (orderId: string) => {
+    const order = openOrders.find((o) => o.id === orderId);
     try {
       await cancelLimitOrder(orderId);
-      toast.success('Limit order cancelled. Locked funds released.');
+      const msg = order?.side === 'sell'
+        ? 'Limit order cancelled. Shares released back to your holdings.'
+        : 'Limit order cancelled. Funds released back to your balance.';
+      toast.success(msg);
     } catch (err: any) {
       toast.error(err?.message || 'Could not cancel order');
     }
@@ -155,7 +170,9 @@ export default function OpenOrders() {
 
       <div className="space-y-2">
         {openOrders.map((order) => {
-          const state = classifyOrder(order, now);
+          const marketOpen = isStockMarketOpen(order.yahooSymbol || order.symbol);
+          const state = classifyOrder(order, now, marketOpen);
+
           const badge = badgeFor(state);
           const BadgeIcon = badge.Icon;
 
