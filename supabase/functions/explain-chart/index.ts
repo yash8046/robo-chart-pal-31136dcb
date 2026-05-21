@@ -131,13 +131,13 @@ Keep it educational and easy to understand.`;
         method: "POST",
         headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: MODEL,
+          model: effectiveModel,
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt },
           ],
         }),
-        timeoutMs: 25000,
+        timeoutMs: tierCfg.tier === 'advanced' ? 40000 : 25000,
       });
     } catch (e) {
       const isTimeout = e instanceof TimeoutError;
@@ -197,10 +197,12 @@ Keep it educational and easy to understand.`;
 
     return new Response(JSON.stringify({
       explanation,
+      aiTier: tierCfg.tier,
+      aiTierLabel: tierCfg.label,
       credits_remaining: consume.total,
       credits_consumed: consume.ok ? COST : 0,
       request_id: requestId,
-    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json", "X-Ai-Tier": tierCfg.tier } });
   } catch (e) {
     console.error("explain-chart error:", e);
     logAiUsage({ user_id: userId, function_name: FN, model: MODEL, status: "error",
