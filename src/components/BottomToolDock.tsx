@@ -115,7 +115,19 @@ export default function BottomToolDock({
   const effectiveBottomOffset = isFullscreen ? 0 : bottomOffset;
   const safeTopInset = 'var(--app-safe-area-inset-top, env(safe-area-inset-top, 0px))';
   const safeRightInset = 'var(--app-safe-area-inset-right, env(safe-area-inset-right, 0px))';
-  const safeBottomInset = 'var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))';
+  // If the app's MobileBottomNav is rendered below us, IT owns the safe-area
+  // inset. Adding our own would create a visible gap (Android gesture nav).
+  const [hasBottomNavBelow, setHasBottomNavBelow] = useState(false);
+  useEffect(() => {
+    const check = () => setHasBottomNavBelow(!!document.querySelector('[data-mobile-bottom-nav]'));
+    check();
+    const obs = new MutationObserver(check);
+    obs.observe(document.body, { childList: true, subtree: true });
+    return () => obs.disconnect();
+  }, []);
+  const safeBottomInset = hasBottomNavBelow
+    ? '0px'
+    : 'var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))';
   const safeLeftInset = 'var(--app-safe-area-inset-left, env(safe-area-inset-left, 0px))';
 
   // Keep the full dock visible in fullscreen so chart tools stay immediately accessible.
