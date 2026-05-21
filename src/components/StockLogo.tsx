@@ -208,6 +208,20 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   BABA: 'alibabagroup.com', JD: 'jd.com', PDD: 'pddholdings.com', BIDU: 'home.baidu.com',
   NIO: 'nio.com', LI: 'lixiang.com', XPEV: 'xpeng.com', TM: 'toyota-global.com',
   HMC: 'global.honda', SONY: 'sony.com', NTES: 'ir.netease.com', TSM: 'tsmc.com',
+  // ----- US (50 more originals) -----
+  SMCI: 'supermicro.com', MRVL: 'marvell.com', CEG: 'constellationenergy.com', VST: 'vistracorp.com',
+  APP: 'applovin.com', DELL: 'dell.com', HPQ: 'hp.com', HPE: 'hpe.com',
+  WMB: 'williams.com', TRV: 'travelers.com', PRU: 'prudential.com', MET: 'metlife.com',
+  AIG: 'aig.com', ALL: 'allstate.com', HIG: 'thehartford.com', STT: 'statestreet.com',
+  BK: 'bnymellon.com', NTRS: 'northerntrust.com', TFC: 'truist.com', FIS: 'fisglobal.com',
+  FISV: 'fiserv.com', GPN: 'globalpayments.com', MSCI: 'msci.com', SPGI: 'spglobal.com',
+  MCO: 'moodys.com', NDAQ: 'nasdaq.com', CME: 'cmegroup.com', CBOE: 'cboe.com',
+  FICO: 'fico.com', ANSS: 'ansys.com', PTC: 'ptc.com', TYL: 'tylertech.com',
+  TDY: 'teledyne.com', ROP: 'ropertech.com', RSG: 'republicservices.com', WM: 'wm.com',
+  XYL: 'xylem.com', DOV: 'dovercorporation.com', PH: 'parker.com', IR: 'irco.com',
+  ETR: 'entergy.com', XEL: 'xcelenergy.com', AEP: 'aep.com', D: 'dominionenergy.com',
+  PCG: 'pgecorp.com', EXC: 'exeloncorp.com', SRE: 'sempra.com', WEC: 'wecenergygroup.com',
+  VLO: 'valero.com', MPC: 'marathonpetroleum.com', DVN: 'devonenergy.com', FANG: 'diamondbackenergy.com',
 };
 
 const STORAGE_KEY = 'stock-logo-resolved-v21';
