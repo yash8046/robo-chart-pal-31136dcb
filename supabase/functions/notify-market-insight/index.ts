@@ -151,8 +151,8 @@ function getClosedDayTip(region: Region, reason: string): { title: string; body:
   const closedReason = reason === 'holiday' ? 'holiday' : 'the weekend';
 
   return {
-    title: `${flag} ${tip.title} {name}`,
-    body: `${marketName} markets closed for ${closedReason}. ${tip.body}`,
+    title: `${flag} ${tip.title}`,
+    body: `Hey {name}, ${marketName.toLowerCase()} markets are closed for ${closedReason}. ${tip.body}`,
     cta: tip.cta,
   };
 }
