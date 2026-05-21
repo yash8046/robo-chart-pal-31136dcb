@@ -2,62 +2,49 @@ import { useEffect, useState } from 'react';
 import { Brain, Sparkles } from 'lucide-react';
 
 /**
- * Live "Analyzing" state shown while insight loads.
- * - Animated sweeping speedometer needle (mimics confidence gauge)
- * - ChatGPT-style typewriter cycling through analysis steps
- * - Pulsing brand glow
- * Purely visual — no data dependency.
+ * Live "Analyzing" state shown while AI insight loads.
+ *
+ * - CSS-keyframed needle sweep (0 → 100, repeat). Pure GPU transform, so
+ *   it stays buttery on Android WebView and never looks "jaggy".
+ * - Typewriter status text (fast, cycling).
+ * - Full insight skeleton beneath: mimics the gauge card, reasoning card
+ *   and factor rows that arrive once the response lands.
+ *
+ * Identical layout is used by AI Market Insight (stocks + crypto) and the
+ * Explain Chart sheet, so the experience matches across surfaces.
  */
 
 const STEPS = [
   'Pulling live market data…',
-  'Computing RSI, MACD & EMA confluence…',
-  'Scanning Bollinger bands and ATR volatility…',
-  'Reading sentiment from news & social signals…',
-  'Mapping support and resistance zones…',
-  'Cross-checking multi-indicator agreement…',
+  'Computing RSI · MACD · EMA…',
+  'Scanning Bollinger bands & ATR…',
+  'Reading sentiment signals…',
+  'Mapping support & resistance…',
+  'Cross-checking confluence…',
   'Drafting your insight…',
 ];
 
+const SWEEP_MS = 1400;
+
 function AnimatedGauge() {
-  const [val, setVal] = useState(10);
-  useEffect(() => {
-    let raf = 0;
-    const start = performance.now();
-    const tick = (t: number) => {
-      const elapsed = (t - start) / 1000;
-      const v = 50 + Math.sin(elapsed * 1.6) * 42;
-      setVal(v);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-
-  const angle = -90 + (val / 100) * 180;
-  const color = val > 60 ? 'hsl(142 71% 45%)' : val < 40 ? 'hsl(0 72% 51%)' : 'hsl(38 92% 50%)';
-
-  // Geometry (large viewBox + geometricPrecision = no visible pixel steps when scaled)
-  const VB = 400; // viewBox width
+  // viewBox is large so geometricPrecision rendering stays crisp at any size.
+  const VB = 400;
   const CX = 200;
   const CY = 200;
   const R = 150;
   const STROKE = 22;
-  const ARC_LEN = Math.PI * R; // exact arc length for clean dash math
-  const startX = CX + R * Math.cos(Math.PI); // 50
-  const startY = CY + R * Math.sin(Math.PI); // 200
-  const endX = CX + R * Math.cos(0); // 350
-  const endY = CY + R * Math.sin(0); // 200
-  const arcPath = `M ${startX} ${startY} A ${R} ${R} 0 0 1 ${endX} ${endY}`;
+  const ARC_LEN = Math.PI * R;
+  const arcPath = `M ${CX - R} ${CY} A ${R} ${R} 0 0 1 ${CX + R} ${CY}`;
 
   return (
-    <div className="relative mx-auto" style={{ width: 160, height: 96 }}>
-      {/* Soft ambient glow behind gauge — removes the rectangular "box" feeling */}
+    <div className="relative mx-auto" style={{ width: 168, height: 102 }}>
+      {/* Soft ambient halo — no rectangular edges */}
       <div
-        className="absolute inset-0 rounded-full blur-2xl opacity-40 pointer-events-none"
+        className="absolute inset-0 rounded-full opacity-50 pointer-events-none"
         style={{
           background:
-            'radial-gradient(closest-side, hsl(var(--primary) / 0.35), transparent 70%)',
+            'radial-gradient(closest-side, hsl(var(--primary) / 0.28), transparent 72%)',
+          filter: 'blur(14px)',
         }}
       />
       <svg
@@ -72,10 +59,6 @@ function AnimatedGauge() {
             <stop offset="50%" stopColor="hsl(38 92% 55%)" />
             <stop offset="100%" stopColor="hsl(142 71% 50%)" />
           </linearGradient>
-          <radialGradient id="hubGrad" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="hsl(0 0% 100% / 0.95)" />
-            <stop offset="100%" stopColor={color} />
-          </radialGradient>
         </defs>
 
         {/* Track */}
@@ -85,9 +68,8 @@ function AnimatedGauge() {
           stroke="hsl(var(--foreground) / 0.08)"
           strokeWidth={STROKE}
           strokeLinecap="round"
-          vectorEffect="non-scaling-stroke"
         />
-        {/* Gradient progress arc */}
+        {/* Progress arc — dashoffset animates 0 → 100 */}
         <path
           d={arcPath}
           fill="none"
@@ -95,32 +77,35 @@ function AnimatedGauge() {
           strokeWidth={STROKE}
           strokeLinecap="round"
           strokeDasharray={ARC_LEN}
-          strokeDashoffset={ARC_LEN - (val / 100) * ARC_LEN}
-          style={{ transition: 'stroke-dashoffset 80ms linear' }}
+          style={{
+            animation: `gaugeFill ${SWEEP_MS}ms cubic-bezier(0.4, 0, 0.2, 1) infinite`,
+            // CSS var consumed by keyframes below
+            ['--arc-len' as any]: `${ARC_LEN}`,
+          }}
         />
-        {/* Needle */}
+        {/* Needle — rotates from -90° (left/low) to +90° (right/high) */}
         <g
-          transform={`rotate(${angle} ${CX} ${CY})`}
-          style={{ transition: 'transform 80ms linear' }}
+          style={{
+            transformOrigin: `${CX}px ${CY}px`,
+            animation: `needleSweep ${SWEEP_MS}ms cubic-bezier(0.4, 0, 0.2, 1) infinite`,
+          }}
         >
           <line
             x1={CX}
             y1={CY}
             x2={CX}
             y2={CY - R + 14}
-            stroke={color}
+            stroke="hsl(var(--primary))"
             strokeWidth="6"
             strokeLinecap="round"
           />
+          <circle cx={CX} cy={CY} r="14" fill="hsl(var(--primary))" />
+          <circle cx={CX} cy={CY} r="5" fill="hsl(var(--background))" />
         </g>
-        {/* Hub */}
-        <circle cx={CX} cy={CY} r="14" fill="url(#hubGrad)" />
-        <circle cx={CX} cy={CY} r="5" fill="hsl(var(--background))" />
       </svg>
     </div>
   );
 }
-
 
 function Typewriter() {
   const [stepIdx, setStepIdx] = useState(0);
@@ -132,11 +117,11 @@ function Typewriter() {
     let timeout: number;
 
     if (!deleting && charIdx < current.length) {
-      timeout = window.setTimeout(() => setCharIdx(c => c + 1), 28 + Math.random() * 30);
+      timeout = window.setTimeout(() => setCharIdx(c => c + 1), 16 + Math.random() * 18);
     } else if (!deleting && charIdx >= current.length) {
-      timeout = window.setTimeout(() => setDeleting(true), 900);
+      timeout = window.setTimeout(() => setDeleting(true), 500);
     } else if (deleting && charIdx > 0) {
-      timeout = window.setTimeout(() => setCharIdx(c => c - 1), 12);
+      timeout = window.setTimeout(() => setCharIdx(c => c - 1), 8);
     } else {
       setDeleting(false);
       setStepIdx(i => (i + 1) % STEPS.length);
@@ -156,9 +141,42 @@ function Typewriter() {
   );
 }
 
+/** A single shimmering placeholder bar. */
+function ShimmerBar({ width, delay = 0, height = 10 }: { width: string; delay?: number; height?: number }) {
+  return (
+    <div
+      className="rounded-full overflow-hidden"
+      style={{
+        width,
+        height,
+        background:
+          'linear-gradient(90deg, hsl(var(--foreground) / 0.04) 0%, hsl(var(--foreground) / 0.13) 50%, hsl(var(--foreground) / 0.04) 100%)',
+        backgroundSize: '200% 100%',
+        animation: `shimmer 1.3s ease-in-out ${delay}s infinite`,
+      }}
+    />
+  );
+}
+
+/** Placeholder for a content card. */
+function SkeletonCard({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div
+      className={`rounded-xl p-3 ${className}`}
+      style={{
+        background: 'hsl(var(--foreground) / 0.02)',
+        border: '1px solid hsl(var(--foreground) / 0.06)',
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
 export default function AnalysisSkeleton() {
   return (
-    <div className="space-y-4 animate-in fade-in-0 duration-300 py-2">
+    <div className="space-y-3 animate-in fade-in-0 duration-300 py-2">
+      {/* Header */}
       <div className="flex items-center justify-center gap-2">
         <div className="relative">
           <div className="w-7 h-7 rounded-lg bg-primary/15 flex items-center justify-center">
@@ -166,39 +184,81 @@ export default function AnalysisSkeleton() {
           </div>
           <div
             className="absolute inset-0 rounded-lg animate-ping"
-            style={{ background: 'hsl(var(--primary) / 0.25)', animationDuration: '1.6s' }}
+            style={{ background: 'hsl(var(--primary) / 0.25)', animationDuration: '1.4s' }}
           />
         </div>
-        <span className="text-[12px] font-bold text-foreground tracking-tight">
-          Analyzing
-        </span>
+        <span className="text-[12px] font-bold text-foreground tracking-tight">Analyzing</span>
         <Sparkles className="w-3 h-3 text-primary animate-pulse" />
       </div>
 
-      <AnimatedGauge />
+      {/* Hero gauge card */}
+      <SkeletonCard className="flex flex-col items-center gap-2 py-4">
+        <AnimatedGauge />
+        <Typewriter />
+      </SkeletonCard>
 
-      <Typewriter />
+      {/* Signal banner skeleton */}
+      <SkeletonCard className="flex items-center gap-3">
+        <div
+          className="w-9 h-9 rounded-xl shrink-0"
+          style={{
+            background:
+              'linear-gradient(135deg, hsl(var(--primary) / 0.22), hsl(var(--primary) / 0.06))',
+            animation: 'shimmer 1.3s ease-in-out infinite',
+            backgroundSize: '200% 100%',
+          }}
+        />
+        <div className="flex-1 space-y-1.5">
+          <ShimmerBar width="42%" height={9} />
+          <ShimmerBar width="68%" height={7} delay={0.1} />
+        </div>
+        <div
+          className="h-5 w-12 rounded-full"
+          style={{
+            background:
+              'linear-gradient(90deg, hsl(var(--foreground) / 0.04), hsl(var(--foreground) / 0.12), hsl(var(--foreground) / 0.04))',
+            backgroundSize: '200% 100%',
+            animation: 'shimmer 1.3s ease-in-out 0.15s infinite',
+          }}
+        />
+      </SkeletonCard>
 
-      <div className="space-y-2 px-1">
-        {[100, 88, 72].map((w, i) => (
-          <div
-            key={i}
-            className="h-2.5 rounded-full overflow-hidden"
-            style={{
-              width: `${w}%`,
-              background:
-                'linear-gradient(90deg, hsl(0 0% 100% / 0.04) 0%, hsl(0 0% 100% / 0.12) 50%, hsl(0 0% 100% / 0.04) 100%)',
-              backgroundSize: '200% 100%',
-              animation: `shimmer 1.6s ease-in-out ${i * 0.15}s infinite`,
-            }}
-          />
-        ))}
+      {/* Reasoning paragraph skeleton */}
+      <SkeletonCard className="space-y-2">
+        <ShimmerBar width="100%" height={8} />
+        <ShimmerBar width="94%" height={8} delay={0.08} />
+        <ShimmerBar width="88%" height={8} delay={0.16} />
+        <ShimmerBar width="62%" height={8} delay={0.24} />
+      </SkeletonCard>
+
+      {/* Two-column key factors skeleton */}
+      <div className="grid grid-cols-2 gap-2">
+        <SkeletonCard className="space-y-1.5">
+          <ShimmerBar width="50%" height={7} />
+          <ShimmerBar width="86%" height={6} delay={0.1} />
+          <ShimmerBar width="72%" height={6} delay={0.2} />
+        </SkeletonCard>
+        <SkeletonCard className="space-y-1.5">
+          <ShimmerBar width="50%" height={7} delay={0.05} />
+          <ShimmerBar width="80%" height={6} delay={0.15} />
+          <ShimmerBar width="64%" height={6} delay={0.25} />
+        </SkeletonCard>
       </div>
 
       <style>{`
         @keyframes shimmer {
           0% { background-position: 200% 0; }
           100% { background-position: -200% 0; }
+        }
+        @keyframes needleSweep {
+          0%   { transform: rotate(-90deg); }
+          50%  { transform: rotate(90deg); }
+          100% { transform: rotate(-90deg); }
+        }
+        @keyframes gaugeFill {
+          0%   { stroke-dashoffset: var(--arc-len); }
+          50%  { stroke-dashoffset: 0; }
+          100% { stroke-dashoffset: var(--arc-len); }
         }
       `}</style>
     </div>
