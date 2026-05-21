@@ -36,12 +36,20 @@ export default function SwipeableNotification({ onDelete, children }: Props) {
   const pointerIdRef = useRef<number | null>(null);
 
   const [collapsing, setCollapsing] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+
 
   const applyTransform = (x: number) => {
     if (cardRef.current) {
       cardRef.current.style.transform = `translate3d(${x}px, 0, 0)`;
     }
+    // Only show the delete layer once the card has actually moved left.
+    setRevealed((prev) => {
+      const next = x < -0.5;
+      return prev === next ? prev : next;
+    });
   };
+
 
   const setSpring = (on: boolean) => {
     if (cardRef.current) {
@@ -155,10 +163,14 @@ export default function SwipeableNotification({ onDelete, children }: Props) {
       <button
         onClick={onActionClick}
         aria-label="Delete"
-        className="absolute inset-y-0 right-0 flex items-center justify-center gap-1 bg-destructive/90 active:bg-destructive text-destructive-foreground"
+        className={`absolute inset-y-0 right-0 flex items-center justify-center gap-1 bg-destructive/90 active:bg-destructive text-destructive-foreground transition-opacity duration-150 ${
+          revealed ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
         style={{ width: ACTION_WIDTH }}
         tabIndex={-1}
+        aria-hidden={!revealed}
       >
+
         <Trash2 className="w-4 h-4" />
         <span className="text-[11px] font-bold uppercase tracking-wider">Delete</span>
       </button>
