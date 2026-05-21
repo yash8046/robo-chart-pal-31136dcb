@@ -33,6 +33,25 @@ export default function AuthCallbackPage() {
           throw new Error('No authentication session was returned.');
         }
 
+        // Fire-and-forget welcome email (idempotency key prevents duplicates).
+        try {
+          const { data: userData } = await supabase.auth.getUser();
+          const user = userData?.user;
+          if (user?.id && user?.email) {
+            const name = (user.user_metadata?.full_name || '').toString().split(' ')[0] || undefined;
+            supabase.functions.invoke('send-transactional-email', {
+              body: {
+                templateName: 'welcome',
+                recipientEmail: user.email,
+                idempotencyKey: `welcome-${user.id}`,
+                templateData: name ? { name } : {},
+              },
+            }).catch((e) => console.warn('welcome email enqueue failed', e));
+          }
+        } catch (e) {
+          console.warn('welcome email skipped', e);
+        }
+
         if (isNativeBridge) {
           setStatus('redirecting');
           const deepLink = `com.algo.insight://auth/callback#access_token=${encodeURIComponent(accessToken)}&refresh_token=${encodeURIComponent(refreshToken)}`;
