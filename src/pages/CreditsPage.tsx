@@ -199,20 +199,23 @@ export default function CreditsPage() {
   const handleClaimDaily = async () => {
     if (claiming || !canClaimDaily) return;
     setClaiming(true);
+    // Optimistic UI — mark today claimed immediately, refetch in background.
+    setClaimedDay(streakDay);
     try {
       const { data, error } = await supabase.functions.invoke('claim-daily-credits');
       if (data?.claimed || error?.context?.status === 429) {
         toast.info('Already claimed today. Come back tomorrow.');
-        setClaimedDay(streakDay);
-        await Promise.all([fetchCredits(), refetch()]);
       } else if (error || data?.error) {
+        // Roll back optimistic state on real failure
+        setClaimedDay(null);
         toast.error(data?.error || 'Could not claim credits. Try again later.');
       } else {
         toast.success(`Claimed ${data.added} credits!`);
-        setClaimedDay(streakDay);
-        await Promise.all([fetchCredits(), refetch()]);
       }
+      // Fire-and-forget refresh; don't block the spinner on it.
+      Promise.all([fetchCredits(), refetch()]).catch(() => {});
     } catch {
+      setClaimedDay(null);
       toast.error('Something went wrong.');
     } finally {
       setClaiming(false);
