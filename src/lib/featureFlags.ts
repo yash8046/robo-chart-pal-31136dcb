@@ -26,6 +26,7 @@ const FALLBACK_ENABLED: Record<string, boolean> = {
   algo_bot_enabled: true,
   explain_chart_enabled: true,
   signup_enabled: true,
+  email_verification_enabled: true,
   push_notifications_enabled: true,
   experimental_ui: false,
 };

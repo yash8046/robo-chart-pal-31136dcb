@@ -19,6 +19,7 @@ export default function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const signupEnabled = useFeatureEnabled('signup_enabled');
+  const emailVerificationEnabled = useFeatureEnabled('email_verification_enabled');
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,7 +106,11 @@ export default function AuthPage() {
           },
         });
         if (error) throw error;
-        toast.success('Check your inbox to verify your email!');
+        if (emailVerificationEnabled) {
+          toast.success('Check your inbox to verify your email!');
+        } else {
+          toast.success('Account created!');
+        }
       }
     } catch (error: any) {
       toast.error(error.message);
