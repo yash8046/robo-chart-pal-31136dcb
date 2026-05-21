@@ -30,6 +30,7 @@ const SheetOverlay = React.forwardRef<
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName;
 
 const sheetVariants = cva(
+  // GPU-promote on native so the slide-in is composited (no per-frame raster).
   "fixed z-50 gap-4 bg-background p-6 shadow-lg transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:duration-500",
   {
     variants: {
@@ -52,13 +53,24 @@ interface SheetContentProps
   extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
     VariantProps<typeof sheetVariants> {}
 
+// On Android WebView, `backdrop-blur` re-rasterizes every frame during the
+// sheet slide, causing visible jank. Use a solid scrim on native and keep the
+// blur for the web preview where compositors handle it efficiently.
+const closeBtnClass = IS_NATIVE
+  ? "absolute right-3 top-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] z-10 flex h-9 w-9 items-center justify-center rounded-full bg-background/90 opacity-90 ring-offset-background transition-opacity data-[state=open]:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none sm:right-4 sm:top-4 sm:h-auto sm:w-auto sm:rounded-sm sm:bg-transparent"
+  : "absolute right-3 top-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] z-10 flex h-9 w-9 items-center justify-center rounded-full bg-background/80 opacity-80 ring-offset-background backdrop-blur transition-opacity data-[state=open]:bg-secondary hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none sm:right-4 sm:top-4 sm:h-auto sm:w-auto sm:rounded-sm sm:bg-transparent sm:backdrop-blur-0";
+
 const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
   ({ side = "right", className, children, ...props }, ref) => (
     <SheetPortal>
       <SheetOverlay />
-      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
+      <SheetPrimitive.Content
+        ref={ref}
+        className={cn(sheetVariants({ side }), IS_NATIVE && "sheet-gpu", className)}
+        {...props}
+      >
         {children}
-        <SheetPrimitive.Close className="absolute right-3 top-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] z-10 flex h-9 w-9 items-center justify-center rounded-full bg-background/80 opacity-80 ring-offset-background backdrop-blur transition-opacity data-[state=open]:bg-secondary hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none sm:right-4 sm:top-4 sm:h-auto sm:w-auto sm:rounded-sm sm:bg-transparent sm:backdrop-blur-0">
+        <SheetPrimitive.Close className={closeBtnClass}>
           <X className="h-4 w-4" />
           <span className="sr-only">Close</span>
         </SheetPrimitive.Close>
