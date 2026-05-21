@@ -287,7 +287,7 @@ export default function SplashOverlay() {
     if (!show) return;
     const elapsed = Date.now() - mountedAt;
     let dismissTimer: number | undefined;
-    if (!loading && assetsReady) {
+    if (!loading && assetsReady && pricesReady) {
       const remaining = Math.max(0, MIN_VISIBLE_MS - elapsed);
       dismissTimer = window.setTimeout(() => {
         setProgress(100);
@@ -303,7 +303,7 @@ export default function SplashOverlay() {
       if (dismissTimer) clearTimeout(dismissTimer);
       clearTimeout(safety);
     };
-  }, [loading, assetsReady, mountedAt, show]);
+  }, [loading, assetsReady, pricesReady, mountedAt, show]);
 
   return (
     <AnimatePresence>
