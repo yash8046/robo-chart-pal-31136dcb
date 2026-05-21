@@ -6,6 +6,7 @@ import { useRewardedAd } from '@/hooks/useRewardedAd';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { createPortal } from 'react-dom';
+import AnalysisSkeleton from '@/components/AnalysisSkeleton';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useFeatureEnabled } from '@/lib/featureFlags';
@@ -276,24 +277,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
               <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4 min-h-0 scrollbar-thin"
                 style={{ WebkitOverflowScrolling: 'touch' as any }}
               >
-                {loading && (
-                  <div className="flex flex-col items-center justify-center py-8 gap-2.5">
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center"
-                      style={{
-                        background: 'hsl(var(--primary) / 0.1)',
-                        border: '1px solid hsl(var(--primary) / 0.15)',
-                      }}
-                    >
-                      <RefreshCw className="w-5 h-5 text-primary animate-spin" />
-                    </div>
-                    <span className="text-[11px] text-foreground/50">Analyzing patterns...</span>
-                    <div className="w-32 h-0.5 rounded-full overflow-hidden bg-muted/60">
-                      <div className="h-full rounded-full animate-[loading-bar_2s_ease-in-out_infinite]"
-                        style={{ background: 'linear-gradient(90deg, transparent, hsl(var(--primary)), transparent)', width: '40%' }}
-                      />
-                    </div>
-                  </div>
-                )}
+                {loading && <AnalysisSkeleton />}
 
                 {explanation && !loading && (
                   <div className="space-y-2.5">
