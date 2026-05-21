@@ -38,11 +38,20 @@ serve(async (req) => {
     const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
 
     let userId: string | undefined;
+    const token = authHeader.replace("Bearer ", "");
     try {
-      const { data: userData } = await userClient.auth.getUser();
-      userId = userData?.user?.id;
+      const { data: claimsData } = await userClient.auth.getClaims(token);
+      userId = claimsData?.claims?.sub;
     } catch (e) {
-      console.error("getUser threw:", e);
+      console.error("getClaims threw:", e);
+    }
+    if (!userId) {
+      try {
+        const { data: userData } = await userClient.auth.getUser(token);
+        userId = userData?.user?.id;
+      } catch (e) {
+        console.error("getUser fallback threw:", e);
+      }
     }
     if (!userId) {
       return new Response(JSON.stringify({ error: "Invalid token" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
