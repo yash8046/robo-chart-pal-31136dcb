@@ -81,21 +81,22 @@ export default function AdminDashboardPage() {
         </Section>
 
         <Section title="AI Engine" icon={Brain}>
-          <Row label="Cache entries" value={a.cache_entries} />
-          <Row label="Cached 24h" value={a.cache_24h} />
-          <Row label="Avg credit balance" value={c.avg_balance} />
+          <Row label="Requests (24h)" value={a.requests_24h} />
+          <Row label="Success (24h)" value={a.success_24h} />
+          <Row label="Errors (24h)" value={a.errors_24h} danger={!!a.errors_24h} />
+          <Row label="Tokens (24h)" value={Number(a.tokens_24h || 0).toLocaleString('en-IN')} />
+          <Row label="Cost USD (24h)" value={`$${Number(a.cost_usd_24h || 0).toFixed(2)}`} />
         </Section>
 
         <Section title="Credits" icon={CreditCard}>
-          <Row label="Subscribers" value={c.subscribers} />
-          <Row label="Avg balance / user" value={c.avg_balance} />
+          <Row label="Total balance" value={Number(c.total_balance || 0).toLocaleString('en-IN')} />
+          <Row label="Spent (24h)" value={Number(c.spent_24h || 0).toLocaleString('en-IN')} />
         </Section>
 
         <Section title="System Health" icon={Activity}>
-          <Row label="Order runs (24h)" value={s.order_runs_24h} />
-          <Row label="Order failures (24h)" value={s.order_run_errors_24h} danger={!!s.order_run_errors_24h} />
-          <Row label="Push tokens" value={s.push_tokens} />
-          <Row label="Notifications (24h)" value={s.notifications_24h} />
+          <Row label="Banned users" value={s.banned_users} />
+          <Row label="Open abuse reports" value={s.open_abuse_reports} danger={!!s.open_abuse_reports} />
+          <Row label="Failed payments (24h)" value={s.failed_payments_24h} danger={!!s.failed_payments_24h} />
         </Section>
       </div>
 
@@ -106,7 +107,7 @@ export default function AdminDashboardPage() {
             <h3 className="text-sm font-semibold">AI Insight</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               {u.new_24h > 0 ? `${u.new_24h} new signups in the last 24h. ` : 'No new signups in the last 24h. '}
-              {s.order_run_errors_24h > 0 ? `⚠️ ${s.order_run_errors_24h} order run failure(s) detected.` : 'All order runs healthy.'}
+              {s.order_run_errors_24h > 0 ? `⚠️ ${s.order_run_errors_24h} order run failure(s) detected.` : (s.failed_payments_24h > 0 ? `⚠️ ${s.failed_payments_24h} failed payment(s) in last 24h.` : 'All systems healthy.')}
             </p>
           </div>
         </div>
