@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { showRewardedAd, showAdAfterAction } from '@/lib/adService';
+import { showRewardedAd, showAdAfterAction, trackActionForAd } from '@/lib/adService';
 import { useCredits } from '@/hooks/useCredits';
 import { refreshCredits } from '@/hooks/useCredits';
 import { toast } from 'sonner';
@@ -47,7 +47,7 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
         // Best-effort sync with server-side balance
         refreshCredits().catch(() => {});
       }
-      showAdAfterAction(2000).catch(() => {});
+      trackActionForAd(featureName);
     } finally {
       pendingRef.current = false;
     }
