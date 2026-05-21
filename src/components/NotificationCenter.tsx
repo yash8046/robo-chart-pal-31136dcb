@@ -6,6 +6,19 @@ import { useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 import { exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { useAuth } from '@/contexts/AuthContext';
+
+function deriveFirstName(user: any): string {
+  const meta = (user?.user_metadata ?? {}) as { full_name?: string; name?: string };
+  const raw = (meta.full_name || meta.name || user?.email?.split('@')[0] || 'there').toString().trim();
+  return raw.split(/\s+/)[0] || 'there';
+}
+
+function stripName(text: string | null | undefined, name: string): string {
+  if (!text) return text ?? '';
+  // Replace any {name} / { name } / {NAME} variants
+  return text.replace(/\{\s*name\s*\}/gi, name);
+}
 
 const CATEGORY_META: Record<string, { icon: any; color: string; label: string; glow: string }> = {
   market_insight: { icon: TrendingUp, color: 'text-primary', label: 'Market', glow: 'bg-primary/10 border-primary/20' },
@@ -54,6 +67,8 @@ function isActionableUrl(url: unknown): url is string {
 
 export default function NotificationCenter() {
   const { items, unread, markRead, markAllRead, remove } = useNotifications();
+  const { user } = useAuth();
+  const firstName = useMemo(() => deriveFirstName(user), [user]);
   const { trackFeatureUse } = useGamificationContext();
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -180,8 +195,8 @@ export default function NotificationCenter() {
                             </button>
                           </div>
                         </div>
-                        <p className={`text-[13px] font-black text-foreground leading-snug ${expandedIds.has(n.id) ? '' : 'line-clamp-1'}`}>{n.title}</p>
-                        <p className={`text-[11px] text-muted-foreground/85 leading-snug mt-0.5 ${expandedIds.has(n.id) ? 'whitespace-pre-wrap' : 'line-clamp-1'}`}>{n.body}</p>
+                        <p className={`text-[13px] font-black text-foreground leading-snug ${expandedIds.has(n.id) ? '' : 'line-clamp-1'}`}>{stripName(n.title, firstName)}</p>
+                        <p className={`text-[11px] text-muted-foreground/85 leading-snug mt-0.5 ${expandedIds.has(n.id) ? 'whitespace-pre-wrap' : 'line-clamp-1'}`}>{stripName(n.body, firstName)}</p>
                         {isActionableUrl(n.data?.url) && (
                           <p className="mt-1.5 text-[10px] font-bold text-primary truncate">{n.data?.cta || 'Tap to view full analysis'}</p>
                         )}
