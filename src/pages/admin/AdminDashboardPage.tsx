@@ -107,7 +107,7 @@ export default function AdminDashboardPage() {
             <h3 className="text-sm font-semibold">AI Insight</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               {u.new_24h > 0 ? `${u.new_24h} new signups in the last 24h. ` : 'No new signups in the last 24h. '}
-              {s.order_run_errors_24h > 0 ? `⚠️ ${s.order_run_errors_24h} order run failure(s) detected.` : 'All order runs healthy.'}
+              {s.order_run_errors_24h > 0 ? `⚠️ ${s.order_run_errors_24h} order run failure(s) detected.` : (s.failed_payments_24h > 0 ? `⚠️ ${s.failed_payments_24h} failed payment(s) in last 24h.` : 'All systems healthy.')}
             </p>
           </div>
         </div>
