@@ -815,7 +815,7 @@ export default function TradingChart({
         }}
       >
         <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
-          <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
+          <div ref={chartRef} className="chart-gpu absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
           {!minimal && (
             <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
               <ChartOverlay
