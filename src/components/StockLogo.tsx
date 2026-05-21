@@ -350,7 +350,7 @@ function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
     COALINDIA: 'coalindia', ASIANPAINT: 'asianpaint', NESTLEIND: 'nestleind',
     JSWSTEEL: 'jswsteel', CIPLA: 'cipla', TECHM: 'techm',
     TATACOMM: 'tatacomm', ABCAPITAL: 'abcapital',
-    V: 'visa', VISA: 'visa',
+    // V / VISA intentionally omitted — uses official SVG from Storage.
   };
   return map[sym] || null;
 }
