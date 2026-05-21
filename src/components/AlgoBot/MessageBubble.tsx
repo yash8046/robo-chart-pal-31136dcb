@@ -6,6 +6,7 @@ import AlgoBotFace from './AlgoBotFace';
 import type { BotMessage } from '@/hooks/useAlgoBot';
 import PortfolioHealthCard from './cards/PortfolioHealthCard';
 import RedFlagCard from './cards/RedFlagCard';
+import AiTierBadge from '@/components/AiTierBadge';
 
 /**
  * PERF: This bubble re-renders on every streamed token of the *currently
@@ -51,6 +52,9 @@ function MessageBubbleImpl({ msg }: { msg: BotMessage }) {
               <div className="whitespace-pre-wrap leading-relaxed">{msg.content}</div>
             ) : (
               <div className="prose prose-sm dark:prose-invert max-w-none prose-p:my-1.5 prose-headings:my-2 prose-ul:my-1.5 prose-li:my-0 prose-strong:text-foreground prose-headings:text-foreground prose-p:text-foreground prose-li:text-foreground">
+                {!msg.streaming && msg.aiTier && msg.aiTier !== 'free' && (
+                  <div className="mb-1.5 -mt-0.5"><AiTierBadge tier={msg.aiTier} /></div>
+                )}
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
                 {msg.streaming && <span className="inline-block w-1 h-3 bg-primary ml-0.5 animate-pulse rounded-sm" />}
               </div>
@@ -79,7 +83,8 @@ const MessageBubble = memo(MessageBubbleImpl, (prev, next) => {
     a.content === b.content &&
     a.streaming === b.streaming &&
     a.cards === b.cards &&
-    a.cost === b.cost
+    a.cost === b.cost &&
+    a.aiTier === b.aiTier
   );
 });
 

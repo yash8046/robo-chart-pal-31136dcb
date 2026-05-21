@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback } from 'react';
 import { Sparkles, RefreshCw, X, Info, ChevronDown, ChevronUp, Brain } from 'lucide-react';
+import AiTierBadge from '@/components/AiTierBadge';
 import { supabase } from '@/integrations/supabase/client';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
@@ -43,6 +44,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
   const [minimized, setMinimized] = useState(false);
   const [loading, setLoading] = useState(false);
   const [explanation, setExplanation] = useState<string | null>(null);
+  const [aiTier, setAiTier] = useState<'free' | 'standard' | 'advanced' | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('Explain Chart', 1);
   const { trackFeatureUse } = useGamificationContext();
@@ -78,6 +80,7 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
         return;
       }
       setExplanation(data.explanation);
+      setAiTier(data.aiTier ?? null);
       trackFeatureUse('explain_chart_uses').catch(() => {});
     } catch (err: any) {
       console.error('Explain chart error:', err);
@@ -245,9 +248,12 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
                   <Brain className="w-4 h-4 text-primary" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h3 className="text-[13px] font-semibold text-foreground tracking-tight truncate">
-                    {symbol} Analysis
-                  </h3>
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="text-[13px] font-semibold text-foreground tracking-tight truncate">
+                      {symbol} Analysis
+                    </h3>
+                    <AiTierBadge tier={aiTier ?? 'free'} showFreeHint={!!explanation} />
+                  </div>
                   <p className="text-[10px] text-foreground/40">AI-powered insights</p>
                 </div>
                 <button

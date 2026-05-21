@@ -1,4 +1,5 @@
 import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Shield, Target, AlertTriangle, Sparkles, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info, ChevronDown, ChevronUp, Zap } from 'lucide-react';
+import AiTierBadge from '@/components/AiTierBadge';
 import InfoButton from '@/components/InfoButton';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
@@ -421,7 +422,10 @@ export default function CryptoAISignals() {
             <Brain className="w-4 h-4 text-primary relative z-10" />
           </div>
           <div>
-            <div className="text-[13px] font-bold text-foreground tracking-tight">AI Market Insight</div>
+            <div className="flex items-center gap-1.5">
+              <div className="text-[13px] font-bold text-foreground tracking-tight">AI Market Insight</div>
+              <AiTierBadge tier={(result as any)?.aiTier ?? 'free'} showFreeHint={!!result} />
+            </div>
             <div className="text-[9px] text-muted-foreground/60 font-mono uppercase tracking-wider">Observational · Non-Advisory</div>
           </div>
         </div>
