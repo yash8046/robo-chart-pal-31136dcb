@@ -451,12 +451,21 @@ const ACTION_AD_STORAGE_KEY = 'algoinsight_action_ad_counter_v1';
 let actionCounter: number = (() => {
   try { return Number(localStorage.getItem(ACTION_AD_STORAGE_KEY) || 0) || 0; } catch { return 0; }
 })();
-const ACTION_AD_THRESHOLD = 4;
+const ACTION_AD_THRESHOLD_DEFAULT = 4;
+
+function getActionAdThreshold(): number {
+  try {
+    const n = getAdConfig().placements.navigation?.navigationThreshold;
+    if (typeof n === 'number' && n >= 1) return n;
+  } catch {}
+  return ACTION_AD_THRESHOLD_DEFAULT;
+}
 
 export function trackActionForAd(_action?: string, delayMs = 1500): void {
+  if (!canUseAds()) return;
   actionCounter += 1;
   try { localStorage.setItem(ACTION_AD_STORAGE_KEY, String(actionCounter)); } catch {}
-  if (actionCounter >= ACTION_AD_THRESHOLD) {
+  if (actionCounter >= getActionAdThreshold()) {
     actionCounter = 0;
     try { localStorage.setItem(ACTION_AD_STORAGE_KEY, '0'); } catch {}
     showAdAfterAction(delayMs, 'post_trade').catch(() => {});
@@ -464,7 +473,7 @@ export function trackActionForAd(_action?: string, delayMs = 1500): void {
 }
 
 export function getActionAdCounter(): { count: number; threshold: number } {
-  return { count: actionCounter, threshold: ACTION_AD_THRESHOLD };
+  return { count: actionCounter, threshold: getActionAdThreshold() };
 }
 
 /** @deprecated — Use showAdAfterAction instead. Kept for backward compat. */
