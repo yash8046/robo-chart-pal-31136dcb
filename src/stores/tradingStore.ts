@@ -913,8 +913,18 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
               description: `${displayStockSymbol(order.symbol)} exited at ${formatINR(currentPriceInr)} · P&L: ${formatINR(result.pnl)}`,
             });
           } catch {}
+          notifyBracketFill({
+            symbol: order.symbol,
+            leg: order.orderCategory === 'stop_loss' ? 'stop_loss' : 'target',
+            quantity: order.quantity,
+            triggerPrice: order.limitPrice,
+            fillPrice: currentPriceInr,
+            pnl: Number(result?.pnl ?? 0),
+            orderId: order.id,
+          });
         }
         return filled;
+
       }
 
       // ── Regular limit orders ──
