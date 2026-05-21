@@ -236,11 +236,19 @@ async function aiSummary(phase: Phase, region: Region, movers: any) {
   const topLose = movers.losers[0];
   const symbols = [topGain?.symbol, topLose?.symbol].filter(Boolean);
 
+  const gainerTxt = topGain ? `${topGain.name} (+${topGain.change.toFixed(2)}%)` : null;
+  const loserTxt = topLose ? `${topLose.name} (${topLose.change.toFixed(2)}%)` : null;
+
+  // Fallback body always uses REAL data — never placeholders.
+  const moversTxt = gainerTxt && loserTxt
+    ? ` Top gainer: ${gainerTxt}. Top loser: ${loserTxt}.`
+    : gainerTxt ? ` Top gainer: ${gainerTxt}.`
+    : loserTxt ? ` Top loser: ${loserTxt}.`
+    : '';
+
   const fallback = {
-    title: `${flag} 🔔 ${titlePrefix}`,
-    body: bellBody + (topGain && topLose
-      ? ` · Top: ${topGain.name} +${topGain.change.toFixed(1)}%, ${topLose.name} ${topLose.change.toFixed(1)}%`
-      : ''),
+    title: `${flag} 🔔 ${titlePrefix} for {name}`,
+    body: (bellBody + '.' + moversTxt).slice(0, 178),
     change: typeof primaryChange === 'number' ? primaryChange : null,
     badge: phase === 'open' ? 'Open' : 'Close',
     importance: Math.min(99, Math.max(60, Math.round(Math.abs(primaryChange ?? 0) * 16 + 60))),
@@ -249,20 +257,29 @@ async function aiSummary(phase: Phase, region: Region, movers: any) {
     sparkline: sparkline(Math.abs(primaryChange ?? 1) + 3, (primaryChange ?? 0) >= 0),
   };
 
-  if (!apiKey) return { ...fallback, body: fallback.body.slice(0, 160) };
+  if (!apiKey) return fallback;
+
+  // Detect unfilled placeholders so we never ship the AI's template tokens.
+  const looksLikePlaceholder = (s: string) =>
+    /\[[^\]]+\]|\bX\.X+\b|\bY\.Y+\b|\{(?!name\})[^}]+\}|\bTop\s+(Gainer|Loser)\s+Name\b/i.test(s);
 
   try {
     const marketName = region === 'US' ? 'US' : 'Indian';
+    const gainersList = movers.gainers.map((g: any) => `${g.name} ${g.change >= 0 ? '+' : ''}${g.change.toFixed(2)}%`).join(', ');
+    const losersList = movers.losers.map((l: any) => `${l.name} ${l.change.toFixed(2)}%`).join(', ');
+
     const prompt = `You are a non-advisory market commentator for ${marketName} stocks. Write ONE high-retention push notification.
 Phase: ${titlePrefix} (${region})
 ${idx1Txt}
 ${idx2Txt}
-Top gainers: ${movers.gainers.map((g: any) => `${g.name} ${g.change >= 0 ? '+' : ''}${g.change.toFixed(1)}%`).join(', ')}
-Top losers: ${movers.losers.map((l: any) => `${l.name} ${l.change.toFixed(1)}%`).join(', ')}
+Top gainers: ${gainersList}
+Top losers: ${losersList}
 
 Return STRICT JSON: {"title":"...","body":"..."}
-- title: max 55 chars, start with ${flag} 🔔 and say ${titlePrefix}.
-- body: max 150 chars, MUST include both ${idx1Name} and ${idx2Name} levels AND mention the top gainer and top loser by name with %. Observational tone, no advice, no buy/sell/target words.`;
+- title: max 55 chars. MUST start with "${flag} 🔔 ${titlePrefix} for {name}" exactly. Keep the literal token {name} — do NOT replace it.
+- body: max 170 chars. MUST include real ${idx1Name} and ${idx2Name} levels AND mention the top gainer "${topGain?.name ?? ''}" and top loser "${topLose?.name ?? ''}" by their REAL names and REAL % values shown above.
+- ABSOLUTELY FORBIDDEN in title or body: square brackets like [Top Gainer Name], the strings "X.XX", "Y.YY", "Top Gainer Name", "Top Loser Name", or any other placeholder tokens. Use the actual values only.
+- Observational tone, no advice, no buy/sell/target words.`;
 
     const r = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
@@ -278,8 +295,23 @@ Return STRICT JSON: {"title":"...","body":"..."}
     const txt = j.choices?.[0]?.message?.content;
     if (!txt) return fallback;
     const parsed = JSON.parse(txt);
-    if (parsed.title && parsed.body) return { ...fallback, title: String(parsed.title).slice(0, 70), body: String(parsed.body).slice(0, 160) };
-    return fallback;
+    if (!parsed?.title || !parsed?.body) return fallback;
+
+    let aiTitle = String(parsed.title).slice(0, 70);
+    let aiBody = String(parsed.body).slice(0, 180);
+
+    // Reject AI output containing unfilled placeholders.
+    if (looksLikePlaceholder(aiTitle) || looksLikePlaceholder(aiBody)) {
+      console.warn('[notify-market-insight] AI returned placeholders, using fallback');
+      return fallback;
+    }
+
+    // Ensure {name} token is present in title for personalization.
+    if (!aiTitle.includes('{name}')) {
+      aiTitle = `${aiTitle} for {name}`.slice(0, 70);
+    }
+
+    return { ...fallback, title: aiTitle, body: aiBody };
   } catch (e) {
     console.warn('[notify-market-insight] AI failed', e);
     return fallback;
