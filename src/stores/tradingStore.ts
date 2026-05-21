@@ -722,6 +722,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const userId = await getUserId();
     if (!userId) return false;
 
+    const order = get().limitOrders.find((o) => o.id === orderId);
+
     const { data, error } = await (supabase as any).rpc('cancel_limit_order', {
       _user_id: userId,
       _order_id: orderId,
@@ -731,8 +733,16 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
     await get().loadFromDB();
     window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
+    if (order && order.orderCategory !== 'stop_loss' && order.orderCategory !== 'target') {
+      notifyLimitCancelled({
+        symbol: order.symbol, side: order.side, quantity: order.quantity,
+        limitPrice: order.limitPrice, orderId: order.id, reason: 'user_cancelled',
+        toastMsg: 'You cancelled this limit order',
+      });
+    }
     return true;
   },
+
 
   checkLimitOrders: async () => {
     const userId = await getUserId();
