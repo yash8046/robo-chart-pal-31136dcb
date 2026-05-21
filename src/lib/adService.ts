@@ -443,6 +443,30 @@ export async function showAdAfterAction(delayMs?: number, placement: AdPlacement
   return showInterstitialAd(placement);
 }
 
+// ─── Unified action counter — every Nth meaningful action fires ONE interstitial ───
+// "Meaningful actions" = AI insight clicks (stocks/crypto), Explain Chart, every
+// buy/sell/bracket/limit order, SIP creation. Goal: show ~1 ad per 4 actions
+// instead of an ad after each one (which felt spammy).
+const ACTION_AD_STORAGE_KEY = 'algoinsight_action_ad_counter_v1';
+let actionCounter: number = (() => {
+  try { return Number(localStorage.getItem(ACTION_AD_STORAGE_KEY) || 0) || 0; } catch { return 0; }
+})();
+const ACTION_AD_THRESHOLD = 4;
+
+export function trackActionForAd(_action?: string, delayMs = 1500): void {
+  actionCounter += 1;
+  try { localStorage.setItem(ACTION_AD_STORAGE_KEY, String(actionCounter)); } catch {}
+  if (actionCounter >= ACTION_AD_THRESHOLD) {
+    actionCounter = 0;
+    try { localStorage.setItem(ACTION_AD_STORAGE_KEY, '0'); } catch {}
+    showAdAfterAction(delayMs, 'post_trade').catch(() => {});
+  }
+}
+
+export function getActionAdCounter(): { count: number; threshold: number } {
+  return { count: actionCounter, threshold: ACTION_AD_THRESHOLD };
+}
+
 /** @deprecated — Use showAdAfterAction instead. Kept for backward compat. */
 export async function showAdBeforeAction(): Promise<AdResult> {
   return showAdAfterAction(undefined, 'pre_action');
