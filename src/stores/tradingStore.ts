@@ -709,9 +709,14 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
 
     await get().loadFromDB();
+    notifyLimitPlaced({
+      symbol, stockName, side: 'sell', quantity, limitPrice,
+      orderId: String(data?.order_id || data?.id || `${symbol}-${Date.now()}`),
+    });
     await get().checkLimitOrders();
     return true;
   },
+
 
   cancelLimitOrder: async (orderId) => {
     const userId = await getUserId();
