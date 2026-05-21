@@ -6,6 +6,19 @@ import { useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 import { exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { useAuth } from '@/contexts/AuthContext';
+
+function deriveFirstName(user: any): string {
+  const meta = (user?.user_metadata ?? {}) as { full_name?: string; name?: string };
+  const raw = (meta.full_name || meta.name || user?.email?.split('@')[0] || 'there').toString().trim();
+  return raw.split(/\s+/)[0] || 'there';
+}
+
+function stripName(text: string | null | undefined, name: string): string {
+  if (!text) return text ?? '';
+  // Replace any {name} / { name } / {NAME} variants
+  return text.replace(/\{\s*name\s*\}/gi, name);
+}
 
 const CATEGORY_META: Record<string, { icon: any; color: string; label: string; glow: string }> = {
   market_insight: { icon: TrendingUp, color: 'text-primary', label: 'Market', glow: 'bg-primary/10 border-primary/20' },
