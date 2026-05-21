@@ -333,7 +333,13 @@ type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drred
   | 'axp' | 'mastercard' | 'pypl' | 'coin' | 'hood' | 'sofi' | 'pltr' | 'snow' | 'crm' | 'adbe'
   | 'orcl' | 'csco' | 'ibm' | 'intc' | 'amd' | 'qcom' | 'avgo' | 'ko' | 'pep' | 'wmt'
   | 'cost' | 'tgt' | 'hd' | 'nke' | 'sbux' | 'mcd' | 'dis' | 'spot' | 'uber' | 'jnj'
-  | 'pfe' | 'lly' | 'unh' | 'cvs' | 'baba' | 'tsm' | 'paytm' | 'irctc' | 'lici' | 'nykaa';
+  | 'pfe' | 'lly' | 'unh' | 'cvs' | 'baba' | 'tsm' | 'paytm' | 'irctc' | 'lici' | 'nykaa'
+  // ---- 50 more (batch 2) ----
+  | 'ge' | 'ford' | 'gm' | 'att' | 'vz' | 'tmus' | 'cmcsa' | 'xom' | 'cvx' | 'cop'
+  | 'oxy' | 'blk' | 'schw' | 'citi' | 'usb' | 'pnc' | 'brkb' | 'cat' | 'deere' | 'hon'
+  | 'rtx' | 'lmt' | 'noc' | 'mmm' | 'dg' | 'dltr' | 'kr' | 'mdlz' | 'mo' | 'pm'
+  | 'cl' | 'el' | 'abt' | 'mrk' | 'bmy' | 'amgn' | 'gild' | 'dhr' | 'tmo' | 'abbv'
+  | 'amt' | 'pld' | 'btc' | 'eth' | 'bnb' | 'sol' | 'doge' | 'xrp' | 'ada' | 'matic';
 
 function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
   const sym = cleanSymbol(symbol);
