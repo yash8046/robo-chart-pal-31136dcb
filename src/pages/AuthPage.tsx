@@ -19,6 +19,7 @@ export default function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const signupEnabled = useFeatureEnabled('signup_enabled');
+  const emailVerificationEnabled = useFeatureEnabled('email_verification_enabled');
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
