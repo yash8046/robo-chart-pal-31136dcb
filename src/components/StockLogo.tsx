@@ -211,7 +211,7 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
 };
 
 const STORAGE_KEY = 'stock-logo-resolved-v21';
-const STORAGE_ASSET_VERSION = '20260516-visa-official-svg';
+const STORAGE_ASSET_VERSION = '20260521-visa-official-svg';
 const BUCKET = 'stock-logos';
 const ROOT_STORAGE_PRIORITY_SYMBOLS = new Set(['SBIN', 'BAJFINANCE', 'BAJAJ_AUTO', 'SUNPHARMA']);
 
