@@ -198,6 +198,45 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
   const { isSuperAdmin } = useAdminRole();
   const [userRoles, setUserRoles] = useState<AppRole[] | null>(null);
   const [roleBusy, setRoleBusy] = useState<AppRole | null>(null);
+  const [pwMode, setPwMode] = useState<'email' | 'manual'>('email');
+  const [manualPw, setManualPw] = useState('');
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwLink, setPwLink] = useState<string | null>(null);
+
+  const handleSendResetEmail = async () => {
+    setPwBusy(true);
+    setPwLink(null);
+    const { data, error } = await supabase.functions.invoke('admin-reset-password', {
+      body: { user_id: user.id, mode: 'send_email', redirect_to: `${window.location.origin}/reset-password` },
+    });
+    setPwBusy(false);
+    if (error) {
+      toast({ title: 'Reset email failed', description: error.message, variant: 'destructive' });
+      return;
+    }
+    const link = (data as any)?.action_link ?? null;
+    setPwLink(link);
+    toast({ title: 'Password reset email sent', description: user.email });
+  };
+
+  const handleSetPassword = async () => {
+    if (manualPw.length < 8) {
+      toast({ title: 'Password too short', description: 'Minimum 8 characters.', variant: 'destructive' });
+      return;
+    }
+    if (!confirm(`Set a new password for ${user.email}? They will be able to sign in with it immediately.`)) return;
+    setPwBusy(true);
+    const { error } = await supabase.functions.invoke('admin-reset-password', {
+      body: { user_id: user.id, mode: 'set_password', new_password: manualPw },
+    });
+    setPwBusy(false);
+    if (error) {
+      toast({ title: 'Set password failed', description: error.message, variant: 'destructive' });
+      return;
+    }
+    toast({ title: 'Password updated', description: 'Share the new password securely with the user.' });
+    setManualPw('');
+  };
 
   const loadUserRoles = useCallback(async () => {
     const { data, error } = await (supabase as any).rpc('admin_list_user_roles', { _user_id: user.id });
