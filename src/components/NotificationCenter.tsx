@@ -1,4 +1,4 @@
-import { Bell, Check, Trash2, TrendingUp, GraduationCap, AlertTriangle, Wallet, Megaphone, Flame, Brain, Newspaper, ArrowUpRight, ArrowDownRight, ChevronDown } from 'lucide-react';
+import { Bell, Check, TrendingUp, GraduationCap, AlertTriangle, Wallet, Megaphone, Flame, Brain, Newspaper, ArrowUpRight, ArrowDownRight, ChevronDown } from 'lucide-react';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useNotifications, type NotificationRow } from '@/hooks/useNotifications';
@@ -8,6 +8,7 @@ import { exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { IS_NATIVE } from '@/lib/isNative';
+import SwipeableNotification from '@/components/SwipeableNotification';
 
 function deriveFirstName(user: any): string {
   const meta = (user?.user_metadata ?? {}) as { full_name?: string; name?: string };
@@ -141,13 +142,6 @@ const NotificationItem = memo(function NotificationItem({
           )}
         </div>
 
-        <button
-          onClick={(e) => { e.stopPropagation(); onRemove(n.id); }}
-          className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
-          aria-label="Delete"
-        >
-          <Trash2 className="w-3 h-3" />
-        </button>
       </div>
     </div>
   );
@@ -259,15 +253,16 @@ export default function NotificationCenter() {
                     <span className="text-[9px] text-muted-foreground/60">{grouped[section].length}</span>
                   </div>
                   {grouped[section].map((n) => (
-                    <NotificationItem
-                      key={n.id}
-                      n={n}
-                      firstName={firstName}
-                      expanded={expandedIds.has(n.id)}
-                      onClick={onClick}
-                      onToggleExpand={onToggleExpand}
-                      onRemove={remove}
-                    />
+                    <SwipeableNotification key={n.id} onDelete={() => remove(n.id)}>
+                      <NotificationItem
+                        n={n}
+                        firstName={firstName}
+                        expanded={expandedIds.has(n.id)}
+                        onClick={onClick}
+                        onToggleExpand={onToggleExpand}
+                        onRemove={remove}
+                      />
+                    </SwipeableNotification>
                   ))}
                 </div>
               ) : null)}
