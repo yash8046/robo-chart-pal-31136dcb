@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   Search, Loader2, ChevronLeft, ChevronRight, Ban, RotateCcw, CreditCard,
   ShieldOff, ShieldCheck, AlertTriangle, Trophy, Flame, Award, Sparkles, TrendingUp, Bell, Send, Crown, FlaskConical, ShieldPlus, X as XIcon,
+  KeyRound, Mail, Copy,
 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -197,6 +198,45 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
   const { isSuperAdmin } = useAdminRole();
   const [userRoles, setUserRoles] = useState<AppRole[] | null>(null);
   const [roleBusy, setRoleBusy] = useState<AppRole | null>(null);
+  const [pwMode, setPwMode] = useState<'email' | 'manual'>('email');
+  const [manualPw, setManualPw] = useState('');
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwLink, setPwLink] = useState<string | null>(null);
+
+  const handleSendResetEmail = async () => {
+    setPwBusy(true);
+    setPwLink(null);
+    const { data, error } = await supabase.functions.invoke('admin-reset-password', {
+      body: { user_id: user.id, mode: 'send_email', redirect_to: `${window.location.origin}/reset-password` },
+    });
+    setPwBusy(false);
+    if (error) {
+      toast({ title: 'Reset email failed', description: error.message, variant: 'destructive' });
+      return;
+    }
+    const link = (data as any)?.action_link ?? null;
+    setPwLink(link);
+    toast({ title: 'Password reset email sent', description: user.email });
+  };
+
+  const handleSetPassword = async () => {
+    if (manualPw.length < 8) {
+      toast({ title: 'Password too short', description: 'Minimum 8 characters.', variant: 'destructive' });
+      return;
+    }
+    if (!confirm(`Set a new password for ${user.email}? They will be able to sign in with it immediately.`)) return;
+    setPwBusy(true);
+    const { error } = await supabase.functions.invoke('admin-reset-password', {
+      body: { user_id: user.id, mode: 'set_password', new_password: manualPw },
+    });
+    setPwBusy(false);
+    if (error) {
+      toast({ title: 'Set password failed', description: error.message, variant: 'destructive' });
+      return;
+    }
+    toast({ title: 'Password updated', description: 'Share the new password securely with the user.' });
+    setManualPw('');
+  };
 
   const loadUserRoles = useCallback(async () => {
     const { data, error } = await (supabase as any).rpc('admin_list_user_roles', { _user_id: user.id });
@@ -631,6 +671,96 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               </>
             )}
           </Card>
+
+          {/* Password Reset */}
+          <Card className="border-white/5 bg-white/[0.02] p-3">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
+              <KeyRound className="h-4 w-4" /> Password Reset
+            </div>
+            <p className="mb-2 text-[11px] text-muted-foreground">
+              Send a recovery email to the user, or set a temporary password manually and share it securely.
+            </p>
+            <div className="mb-3 flex gap-1">
+              {(['email', 'manual'] as const).map((m) => (
+                <Button
+                  key={m}
+                  size="sm"
+                  variant={pwMode === m ? 'secondary' : 'outline'}
+                  className="h-8 flex-1 capitalize"
+                  onClick={() => { setPwMode(m); setPwLink(null); }}
+                >
+                  {m === 'email' ? <><Mail className="h-3.5 w-3.5" /> Email link</> : <><KeyRound className="h-3.5 w-3.5" /> Set password</>}
+                </Button>
+              ))}
+            </div>
+            {pwMode === 'email' ? (
+              <>
+                <Button size="sm" className="w-full" disabled={pwBusy} onClick={handleSendResetEmail}>
+                  {pwBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  <span className="ml-2">Send reset email to {user.email}</span>
+                </Button>
+                {pwLink && (
+                  <div className="mt-2 rounded-md border border-white/10 bg-white/[0.03] p-2">
+                    <div className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Recovery link (admin copy)</div>
+                    <div className="flex items-center gap-2">
+                      <code className="flex-1 truncate text-[10px] text-muted-foreground">{pwLink}</code>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2"
+                        onClick={() => { navigator.clipboard.writeText(pwLink); toast({ title: 'Link copied' }); }}
+                      >
+                        <Copy className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <Input
+                  type="text"
+                  placeholder="New password (min 8 chars)"
+                  value={manualPw}
+                  onChange={(e) => setManualPw(e.target.value)}
+                  className="mb-2 h-9 border-white/5 bg-transparent font-mono"
+                />
+                <div className="mb-2 flex gap-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 flex-1 text-[11px]"
+                    onClick={() => {
+                      const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                      let p = '';
+                      const arr = new Uint32Array(14);
+                      crypto.getRandomValues(arr);
+                      for (let i = 0; i < arr.length; i++) p += chars[arr[i] % chars.length];
+                      setManualPw(p);
+                    }}
+                  >
+                    Generate strong password
+                  </Button>
+                  {manualPw && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2"
+                      onClick={() => { navigator.clipboard.writeText(manualPw); toast({ title: 'Password copied' }); }}
+                    >
+                      <Copy className="h-3 w-3" />
+                    </Button>
+                  )}
+                </div>
+                <Button size="sm" variant="destructive" className="w-full" disabled={pwBusy || manualPw.length < 8} onClick={handleSetPassword}>
+                  {pwBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+                  <span className="ml-2">Set new password</span>
+                </Button>
+              </>
+            )}
+          </Card>
+
+
 
           {/* Tester flag */}
           <Card className="border-white/5 bg-white/[0.02] p-3">
