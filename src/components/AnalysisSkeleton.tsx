@@ -2,16 +2,15 @@ import { useEffect, useState } from 'react';
 import { Brain, Sparkles } from 'lucide-react';
 
 /**
- * Live "Analyzing" state shown while AI insight loads.
+ * Live "Analyzing" state — same animation used by Explain Chart and the
+ * AI Market Insight on stock & crypto detail pages.
  *
- * - CSS-keyframed needle sweep (0 → 100, repeat). Pure GPU transform, so
- *   it stays buttery on Android WebView and never looks "jaggy".
- * - Typewriter status text (fast, cycling).
- * - Full insight skeleton beneath: mimics the gauge card, reasoning card
- *   and factor rows that arrive once the response lands.
+ * Header: CSS-keyframed needle sweep (low → high) + typewriter status.
+ * Body:   skeleton cards whose count/shape mirror the eventual result.
  *
- * Identical layout is used by AI Market Insight (stocks + crypto) and the
- * Explain Chart sheet, so the experience matches across surfaces.
+ * - variant="compact" → Explain Chart sheet (a few paragraph rows).
+ * - variant="insight" → AI Insight panel (5 cards matching the real layout:
+ *   confidence gauge, signal banner, sentiment, support/resistance, factors).
  */
 
 const STEPS = [
@@ -27,7 +26,6 @@ const STEPS = [
 const SWEEP_MS = 1400;
 
 function AnimatedGauge() {
-  // viewBox is large so geometricPrecision rendering stays crisp at any size.
   const VB = 400;
   const CX = 200;
   const CY = 200;
@@ -38,7 +36,6 @@ function AnimatedGauge() {
 
   return (
     <div className="relative mx-auto" style={{ width: 168, height: 102 }}>
-      {/* Soft ambient halo — no rectangular edges */}
       <div
         className="absolute inset-0 rounded-full opacity-50 pointer-events-none"
         style={{
@@ -61,7 +58,6 @@ function AnimatedGauge() {
           </linearGradient>
         </defs>
 
-        {/* Track */}
         <path
           d={arcPath}
           fill="none"
@@ -69,7 +65,6 @@ function AnimatedGauge() {
           strokeWidth={STROKE}
           strokeLinecap="round"
         />
-        {/* Progress arc — dashoffset animates 0 → 100 */}
         <path
           d={arcPath}
           fill="none"
@@ -79,11 +74,9 @@ function AnimatedGauge() {
           strokeDasharray={ARC_LEN}
           style={{
             animation: `gaugeFill ${SWEEP_MS}ms cubic-bezier(0.4, 0, 0.2, 1) infinite`,
-            // CSS var consumed by keyframes below
             ['--arc-len' as any]: `${ARC_LEN}`,
           }}
         />
-        {/* Needle — rotates from -90° (left/low) to +90° (right/high) */}
         <g
           style={{
             transformOrigin: `${CX}px ${CY}px`,
@@ -141,7 +134,6 @@ function Typewriter() {
   );
 }
 
-/** A single shimmering placeholder bar. */
 function ShimmerBar({ width, delay = 0, height = 10 }: { width: string; delay?: number; height?: number }) {
   return (
     <div
@@ -158,7 +150,6 @@ function ShimmerBar({ width, delay = 0, height = 10 }: { width: string; delay?: 
   );
 }
 
-/** Placeholder for a content card. */
 function SkeletonCard({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return (
     <div
@@ -173,10 +164,9 @@ function SkeletonCard({ children, className = '' }: { children: React.ReactNode;
   );
 }
 
-export default function AnalysisSkeleton() {
+function AnimatingHeader() {
   return (
-    <div className="space-y-3 animate-in fade-in-0 duration-300 py-2">
-      {/* Header */}
+    <>
       <div className="flex items-center justify-center gap-2">
         <div className="relative">
           <div className="w-7 h-7 rounded-lg bg-primary/15 flex items-center justify-center">
@@ -190,60 +180,116 @@ export default function AnalysisSkeleton() {
         <span className="text-[12px] font-bold text-foreground tracking-tight">Analyzing</span>
         <Sparkles className="w-3 h-3 text-primary animate-pulse" />
       </div>
-
-      {/* Hero gauge card */}
       <SkeletonCard className="flex flex-col items-center gap-2 py-4">
         <AnimatedGauge />
         <Typewriter />
       </SkeletonCard>
+    </>
+  );
+}
 
-      {/* Signal banner skeleton */}
-      <SkeletonCard className="flex items-center gap-3">
-        <div
-          className="w-9 h-9 rounded-xl shrink-0"
-          style={{
-            background:
-              'linear-gradient(135deg, hsl(var(--primary) / 0.22), hsl(var(--primary) / 0.06))',
-            animation: 'shimmer 1.3s ease-in-out infinite',
-            backgroundSize: '200% 100%',
-          }}
-        />
-        <div className="flex-1 space-y-1.5">
-          <ShimmerBar width="42%" height={9} />
-          <ShimmerBar width="68%" height={7} delay={0.1} />
-        </div>
-        <div
-          className="h-5 w-12 rounded-full"
-          style={{
-            background:
-              'linear-gradient(90deg, hsl(var(--foreground) / 0.04), hsl(var(--foreground) / 0.12), hsl(var(--foreground) / 0.04))',
-            backgroundSize: '200% 100%',
-            animation: 'shimmer 1.3s ease-in-out 0.15s infinite',
-          }}
-        />
-      </SkeletonCard>
+interface Props {
+  /**
+   * - "compact" → Explain Chart (paragraph rows only)
+   * - "insight" → AI Insight panel (5 cards mirroring the real result layout)
+   */
+  variant?: 'compact' | 'insight';
+}
 
-      {/* Reasoning paragraph skeleton */}
-      <SkeletonCard className="space-y-2">
-        <ShimmerBar width="100%" height={8} />
-        <ShimmerBar width="94%" height={8} delay={0.08} />
-        <ShimmerBar width="88%" height={8} delay={0.16} />
-        <ShimmerBar width="62%" height={8} delay={0.24} />
-      </SkeletonCard>
+export default function AnalysisSkeleton({ variant = 'compact' }: Props) {
+  return (
+    <div className="space-y-3 animate-in fade-in-0 duration-300 py-2">
+      <AnimatingHeader />
 
-      {/* Two-column key factors skeleton */}
-      <div className="grid grid-cols-2 gap-2">
-        <SkeletonCard className="space-y-1.5">
-          <ShimmerBar width="50%" height={7} />
-          <ShimmerBar width="86%" height={6} delay={0.1} />
-          <ShimmerBar width="72%" height={6} delay={0.2} />
+      {variant === 'insight' ? (
+        <>
+          {/* Card 1 — Signal banner */}
+          <SkeletonCard className="flex items-center gap-3">
+            <div
+              className="w-9 h-9 rounded-xl shrink-0"
+              style={{
+                background:
+                  'linear-gradient(135deg, hsl(var(--primary) / 0.22), hsl(var(--primary) / 0.06))',
+                animation: 'shimmer 1.3s ease-in-out infinite',
+                backgroundSize: '200% 100%',
+              }}
+            />
+            <div className="flex-1 space-y-1.5">
+              <ShimmerBar width="42%" height={9} />
+              <ShimmerBar width="68%" height={7} delay={0.1} />
+            </div>
+            <div
+              className="h-5 w-12 rounded-full"
+              style={{
+                background:
+                  'linear-gradient(90deg, hsl(var(--foreground) / 0.04), hsl(var(--foreground) / 0.12), hsl(var(--foreground) / 0.04))',
+                backgroundSize: '200% 100%',
+                animation: 'shimmer 1.3s ease-in-out 0.15s infinite',
+              }}
+            />
+          </SkeletonCard>
+
+          {/* Card 2 — Reasoning paragraph */}
+          <SkeletonCard className="space-y-2">
+            <ShimmerBar width="100%" height={8} />
+            <ShimmerBar width="94%" height={8} delay={0.08} />
+            <ShimmerBar width="88%" height={8} delay={0.16} />
+            <ShimmerBar width="62%" height={8} delay={0.24} />
+          </SkeletonCard>
+
+          {/* Card 3 — Sentiment row (3 mini-cells) */}
+          <SkeletonCard className="space-y-2">
+            <ShimmerBar width="38%" height={7} />
+            <div className="grid grid-cols-3 gap-2 pt-1">
+              {[0, 0.08, 0.16].map((d, i) => (
+                <div key={i} className="space-y-1.5">
+                  <ShimmerBar width="60%" height={6} delay={d} />
+                  <ShimmerBar width="100%" height={10} delay={d + 0.05} />
+                </div>
+              ))}
+            </div>
+          </SkeletonCard>
+
+          {/* Card 4 — Support / Resistance */}
+          <SkeletonCard className="space-y-2">
+            <ShimmerBar width="44%" height={7} />
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <div className="flex-1 space-y-1">
+                <ShimmerBar width="30%" height={6} />
+                <ShimmerBar width="70%" height={10} delay={0.08} />
+              </div>
+              <div className="flex-1 space-y-1">
+                <ShimmerBar width="30%" height={6} delay={0.05} />
+                <ShimmerBar width="70%" height={10} delay={0.13} />
+              </div>
+            </div>
+          </SkeletonCard>
+
+          {/* Card 5 — Factors (two columns) */}
+          <div className="grid grid-cols-2 gap-2">
+            <SkeletonCard className="space-y-1.5">
+              <ShimmerBar width="50%" height={7} />
+              <ShimmerBar width="86%" height={6} delay={0.1} />
+              <ShimmerBar width="72%" height={6} delay={0.2} />
+              <ShimmerBar width="80%" height={6} delay={0.3} />
+            </SkeletonCard>
+            <SkeletonCard className="space-y-1.5">
+              <ShimmerBar width="50%" height={7} delay={0.05} />
+              <ShimmerBar width="80%" height={6} delay={0.15} />
+              <ShimmerBar width="64%" height={6} delay={0.25} />
+              <ShimmerBar width="78%" height={6} delay={0.35} />
+            </SkeletonCard>
+          </div>
+        </>
+      ) : (
+        // Compact variant: simple paragraph rows (Explain Chart)
+        <SkeletonCard className="space-y-2">
+          <ShimmerBar width="100%" height={8} />
+          <ShimmerBar width="92%" height={8} delay={0.08} />
+          <ShimmerBar width="84%" height={8} delay={0.16} />
+          <ShimmerBar width="68%" height={8} delay={0.24} />
         </SkeletonCard>
-        <SkeletonCard className="space-y-1.5">
-          <ShimmerBar width="50%" height={7} delay={0.05} />
-          <ShimmerBar width="80%" height={6} delay={0.15} />
-          <ShimmerBar width="64%" height={6} delay={0.25} />
-        </SkeletonCard>
-      </div>
+      )}
 
       <style>{`
         @keyframes shimmer {
