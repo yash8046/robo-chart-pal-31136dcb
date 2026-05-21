@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
+import { IS_NATIVE } from "@/lib/isNative";
 
 const Sheet = SheetPrimitive.Root;
 
