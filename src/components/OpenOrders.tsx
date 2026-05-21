@@ -145,9 +145,13 @@ export default function OpenOrders() {
   if (openOrders.length === 0 && bracketGroups.length === 0) return null;
 
   const handleCancel = async (orderId: string) => {
+    const order = openOrders.find((o) => o.id === orderId);
     try {
       await cancelLimitOrder(orderId);
-      toast.success('Limit order cancelled. Locked funds released.');
+      const msg = order?.side === 'sell'
+        ? 'Limit order cancelled. Shares released back to your holdings.'
+        : 'Limit order cancelled. Funds released back to your balance.';
+      toast.success(msg);
     } catch (err: any) {
       toast.error(err?.message || 'Could not cancel order');
     }
@@ -165,7 +169,9 @@ export default function OpenOrders() {
 
       <div className="space-y-2">
         {openOrders.map((order) => {
-          const state = classifyOrder(order, now);
+          const marketOpen = isStockMarketOpen(order.yahooSymbol || order.symbol);
+          const state = classifyOrder(order, now, marketOpen);
+
           const badge = badgeFor(state);
           const BadgeIcon = badge.Icon;
 
