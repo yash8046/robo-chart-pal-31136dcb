@@ -77,13 +77,15 @@ if (Capacitor.isNativePlatform()) {
   }, 0);
 }
 
-// Show interstitial whenever the app returns to foreground.
+// Resume handling: the native AppOpenAd plugin shows the resume ad on its own.
+// We must NOT also fire a JS-side resume interstitial here, or two fullscreen
+// ads play back-to-back (app-open ad immediately followed by an interstitial).
 if (Capacitor.isNativePlatform()) {
   import("@capacitor/app").then(({ App: CapApp }) => {
     CapApp.addListener("appStateChange", ({ isActive }) => {
       if (isActive) {
         recoverPendingPurchases().catch(() => {});
-        showResumeInterstitialAd().catch(() => {});
+        // Intentionally NOT calling showResumeInterstitialAd() — native AppOpenAd owns resume.
       } else {
         recordAppBackgrounded();
       }
