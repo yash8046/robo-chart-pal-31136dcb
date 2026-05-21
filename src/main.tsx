@@ -59,7 +59,14 @@ async function configureStatusBar() {
 
 configureStatusBar();
 
-// Initialize billing FIRST (to detect ad-free status), then AdMob
+// Initialize billing FIRST (to detect ad-free status), then AdMob.
+// COLD-START SAFETY: Both plugins spin up native services (Play Billing
+// connection, Google Mobile Ads SDK init, AppOpenAd preload). On low-RAM
+// Android devices, doing this concurrently with React mount + route-chunk
+// downloads pushed the WebView renderer over the OOM threshold, killing the
+// process right after splash on the first few opens. Delaying until the UI is
+// idle (~3.5s after boot) gives the renderer headroom and eliminates the
+// crash without any user-visible cost (ads/billing aren't needed instantly).
 if (Capacitor.isNativePlatform()) {
   // If app opens on auth page, suppress ads for 60s (covers entire login/signup flow)
   const hash = window.location.hash || '';
@@ -67,15 +74,23 @@ if (Capacitor.isNativePlatform()) {
     suppressAdsFor(60_000);
   }
 
-  setTimeout(async () => {
-    try {
-      await initBilling();
-      await initAdMob();
-    } catch (e) {
-      console.warn('Monetization init error (ignored):', e);
-    }
-  }, 0);
+  const startMonetization = () => {
+    (async () => {
+      try {
+        await initBilling();
+        await initAdMob();
+      } catch (e) {
+        console.warn('Monetization init error (ignored):', e);
+      }
+    })();
+  };
+  const ric: (cb: () => void, opts?: { timeout: number }) => number =
+    (window as any).requestIdleCallback ||
+    ((cb: () => void) => window.setTimeout(cb, 3500));
+  // Hard-floor 3.5s so we never race the cold-start render even if idle fires early.
+  window.setTimeout(() => ric(startMonetization, { timeout: 4000 }), 3500);
 }
+
 
 // Resume handling: the native AppOpenAd plugin shows the resume ad on its own.
 // We must NOT also fire a JS-side resume interstitial here, or two fullscreen

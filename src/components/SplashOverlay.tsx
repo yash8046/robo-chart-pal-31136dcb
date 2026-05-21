@@ -120,54 +120,71 @@ export default function SplashOverlay() {
     const preload = async () => {
       const tasks: Promise<unknown>[] = [];
 
-      // NOTE: We intentionally do NOT eagerly import/decode every brand logo
-      // here. On low-memory Android devices, decoding ~20+ PNGs in parallel
-      // crashes the WebView render process ("App keeps stopping" right after
-      // splash). Logos load lazily when their components render — fast enough.
-
       // Wait for web fonts so wordmarks/numbers don't FOUT after dismiss.
       if (typeof document !== 'undefined' && (document as any).fonts?.ready) {
         tasks.push((document as any).fonts.ready.catch(() => {}));
       }
 
-
-      // 3. Warm every user-facing route chunk so navigation feels instant —
-      //    no Suspense fallback flashes anywhere in the app after dismiss.
+      // COLD-START SAFETY: On low-RAM Android, parallel-importing 20+ route
+      // chunks while AdMob/Billing/StatusBar plugins are still initialising
+      // overwhelms the WebView renderer and the OS kills the process right
+      // after splash ("crashes on first few opens, then stabilises once the
+      // chunks are in the HTTP cache"). Eagerly warm ONLY what the very first
+      // screen the user sees needs — everything else is warmed lazily after
+      // first paint via the idle warmup below.
       tasks.push(
         import('@/components/AppSkeleton').catch(() => {}),
-        // Core dashboards
         import('@/pages/Index').catch(() => {}),
-        import('@/pages/Portfolio').catch(() => {}),
-        import('@/pages/CryptoPage').catch(() => {}),
-        import('@/pages/ChartsPage').catch(() => {}),
-        import('@/pages/BacktestPage').catch(() => {}),
-        import('@/pages/SipPage').catch(() => {}),
-        import('@/pages/ProfilePage').catch(() => {}),
-        import('@/pages/CreditsPage').catch(() => {}),
-        // Detail + list pages (most frequent drill-downs)
-        import('@/pages/StockDetailPage').catch(() => {}),
-        import('@/pages/CryptoDetailPage').catch(() => {}),
-        import('@/pages/StockListPage').catch(() => {}),
-        import('@/pages/CryptoListPage').catch(() => {}),
-        // Performance pages
-        import('@/pages/PortfolioPerformancePage').catch(() => {}),
-        import('@/pages/StockPerformancePage').catch(() => {}),
-        import('@/pages/CryptoPerformancePage').catch(() => {}),
-        // Static / secondary pages
-        import('@/pages/DisclaimerPage').catch(() => {}),
-        import('@/pages/PrivacyPolicy').catch(() => {}),
-        import('@/pages/TermsOfService').catch(() => {}),
-        import('@/pages/NotFound').catch(() => {})
       );
 
       // Cap the preload pipeline so a single hung asset can't pin the splash
       // — the MAX_VISIBLE_MS safety net is still in play below.
-      const timeout = new Promise<void>((r) => setTimeout(r, MAX_VISIBLE_MS - 500));
+      const timeout = new Promise<void>((r) => setTimeout(r, 2500));
       await Promise.race([Promise.allSettled(tasks), timeout]);
       if (!cancelled) setAssetsReady(true);
     };
 
     preload();
+
+    // After-dismiss idle warmup: trickle the remaining route chunks into the
+    // chunk cache one at a time, only when the main thread is idle. This keeps
+    // the cold-start memory peak low (fixes the first-few-opens crash) while
+    // still making subsequent navigation feel instant.
+    const idleWarmup = () => {
+      const chunks: Array<() => Promise<unknown>> = [
+        () => import('@/pages/Portfolio'),
+        () => import('@/pages/CryptoPage'),
+        () => import('@/pages/ChartsPage'),
+        () => import('@/pages/StockDetailPage'),
+        () => import('@/pages/StockListPage'),
+        () => import('@/pages/CryptoDetailPage'),
+        () => import('@/pages/CryptoListPage'),
+        () => import('@/pages/BacktestPage'),
+        () => import('@/pages/SipPage'),
+        () => import('@/pages/ProfilePage'),
+        () => import('@/pages/CreditsPage'),
+        () => import('@/pages/PortfolioPerformancePage'),
+        () => import('@/pages/StockPerformancePage'),
+        () => import('@/pages/CryptoPerformancePage'),
+        () => import('@/pages/DisclaimerPage'),
+        () => import('@/pages/PrivacyPolicy'),
+        () => import('@/pages/TermsOfService'),
+        () => import('@/pages/NotFound'),
+      ];
+      const ric: (cb: () => void, opts?: { timeout: number }) => number =
+        (window as any).requestIdleCallback ||
+        ((cb: () => void) => window.setTimeout(cb, 600));
+      let i = 0;
+      const step = () => {
+        if (cancelled || i >= chunks.length) return;
+        chunks[i++]().catch(() => {}).finally(() => ric(step, { timeout: 1500 }));
+      };
+      // Wait 1.5s after splash dismiss before starting — lets the dashboard
+      // settle and the GC reclaim splash-overlay memory first.
+      window.setTimeout(() => ric(step, { timeout: 2000 }), 1500);
+    };
+    idleWarmup();
+
     return () => {
       cancelled = true;
     };
