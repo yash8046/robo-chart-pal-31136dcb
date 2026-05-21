@@ -95,17 +95,36 @@ if (Capacitor.isNativePlatform()) {
 // Resume handling: the native AppOpenAd plugin shows the resume ad on its own.
 // We must NOT also fire a JS-side resume interstitial here, or two fullscreen
 // ads play back-to-back (app-open ad immediately followed by an interstitial).
+//
+// COLD-START SAFETY: register the appStateChange listener AFTER the first
+// idle window. Registering native plugin listeners synchronously during
+// boot has been observed to deadlock the WebView bridge on low-RAM Android
+// when the app starts on the login page (no warm session, no warm cache).
 if (Capacitor.isNativePlatform()) {
-  import("@capacitor/app").then(({ App: CapApp }) => {
-    CapApp.addListener("appStateChange", ({ isActive }) => {
-      if (isActive) {
-        recoverPendingPurchases().catch(() => {});
-        // Intentionally NOT calling showResumeInterstitialAd() — native AppOpenAd owns resume.
-      } else {
-        recordAppBackgrounded();
+  const registerAppListener = () => {
+    import("@capacitor/app").then(({ App: CapApp }) => {
+      try {
+        CapApp.addListener("appStateChange", ({ isActive }) => {
+          try {
+            if (isActive) {
+              recoverPendingPurchases().catch(() => {});
+              // Intentionally NOT calling showResumeInterstitialAd() — native AppOpenAd owns resume.
+            } else {
+              recordAppBackgrounded();
+            }
+          } catch (e) {
+            console.warn('appStateChange handler error (ignored):', e);
+          }
+        });
+      } catch (e) {
+        console.warn('addListener(appStateChange) failed (ignored):', e);
       }
-    });
-  }).catch(() => {});
+    }).catch(() => {});
+  };
+  const ric: (cb: () => void, opts?: { timeout: number }) => number =
+    (window as any).requestIdleCallback ||
+    ((cb: () => void) => window.setTimeout(cb, 1500));
+  window.setTimeout(() => ric(registerAppListener, { timeout: 3000 }), 1500);
 }
 
 // Auto-reload on stale chunk errors (after Vite rebuilds)
