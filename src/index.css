@@ -662,3 +662,13 @@ html.is-native [contenteditable="true"] {
   transition: none !important;
   animation: none !important;
 }
+
+/* Admin shell: prevent horizontal overflow on mobile across all admin pages.
+   - min-width: 0 on every descendant allows flex items to shrink
+   - overflow-wrap: anywhere breaks long monospace keys/badges/URLs
+   - Tables and pre blocks keep their own scroll containers. */
+.admin-shell { overflow-wrap: anywhere; word-break: break-word; }
+.admin-shell * { min-width: 0; }
+.admin-shell table,
+.admin-shell pre,
+.admin-shell code { overflow-wrap: normal; word-break: normal; }

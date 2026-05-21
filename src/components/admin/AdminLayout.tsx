@@ -197,8 +197,8 @@ export default function AdminLayout() {
           </div>
         </aside>
 
-        <main className="min-h-dvh flex-1 overflow-x-hidden">
-          <div className="mx-auto max-w-7xl px-4 py-4 md:px-6 md:py-6" key={location.pathname}>
+        <main className="min-h-dvh flex-1 min-w-0 overflow-x-hidden">
+          <div className="admin-shell mx-auto w-full max-w-7xl px-4 py-4 md:px-6 md:py-6" key={location.pathname}>
             <Outlet />
           </div>
         </main>
