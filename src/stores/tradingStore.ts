@@ -10,6 +10,83 @@ import { isFeatureEnabled } from '@/lib/featureFlags';
 
 const formatINR = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+async function getFirstName(): Promise<string> {
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    const meta = (user?.user_metadata ?? {}) as { full_name?: string; name?: string };
+    const raw = (meta.full_name || meta.name || user?.email?.split('@')[0] || 'there').toString().trim();
+    return raw.split(/\s+/)[0] || 'there';
+  } catch {
+    return 'there';
+  }
+}
+
+async function sendPush(args: {
+  title: string;
+  body: string;
+  category: string;
+  data: Record<string, string>;
+}) {
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.id) return;
+    await supabase.functions.invoke('send-push', {
+      body: {
+        user_ids: [user.id],
+        title: args.title,
+        body: args.body,
+        category: args.category,
+        ignore_daily_cap: true,
+        data: args.data,
+      },
+    });
+  } catch (e) {
+    console.warn('[push] notify failed', e);
+  }
+}
+
+async function notifyLimitPlaced(args: {
+  symbol: string; stockName?: string; side: 'buy' | 'sell';
+  quantity: number; limitPrice: number; orderId: string;
+}) {
+  const { symbol, stockName, side, quantity, limitPrice, orderId } = args;
+  const name = await getFirstName();
+  const ticker = displayStockSymbol(symbol);
+  const sideLabel = side === 'sell' ? 'SHORT (Sell)' : 'LONG (Buy)';
+  const title = `Hi ${name}, limit ${side === 'sell' ? 'sell' : 'buy'} placed: ${ticker}`;
+  const body = `${quantity} ${stockName ? `${stockName} ` : ''}${sideLabel} @ ${formatINR(limitPrice)} — waiting for trigger`;
+  await sendPush({
+    title, body, category: 'price_alert',
+    data: {
+      type: 'limit_order_placed', symbol, side,
+      quantity: String(quantity), limit_price: String(limitPrice),
+      dedupe_key: `limit_placed:${orderId}`,
+      url: `/#/stocks/${encodeURIComponent(symbol)}`,
+    },
+  });
+}
+
+async function notifyLimitCancelled(args: {
+  symbol: string; side: 'buy' | 'sell'; quantity: number;
+  limitPrice: number; orderId: string; reason: string; toastMsg?: string;
+}) {
+  const { symbol, side, quantity, limitPrice, orderId, reason, toastMsg } = args;
+  const name = await getFirstName();
+  const ticker = displayStockSymbol(symbol);
+  const sideLabel = side === 'sell' ? 'SHORT' : 'LONG';
+  const title = `Hi ${name}, limit order cancelled: ${ticker}`;
+  const body = `${toastMsg || 'Your limit order was cancelled'} · ${quantity} ${sideLabel} @ ${formatINR(limitPrice)}`;
+  await sendPush({
+    title, body, category: 'price_alert',
+    data: {
+      type: 'limit_order_cancelled', symbol, side,
+      quantity: String(quantity), limit_price: String(limitPrice),
+      reason, dedupe_key: `limit_cancel:${orderId}`,
+      url: `/#/stocks/${encodeURIComponent(symbol)}`,
+    },
+  });
+}
+
 async function notifyLimitFill(args: {
   symbol: string;
   stockName?: string;
@@ -20,37 +97,25 @@ async function notifyLimitFill(args: {
   orderId: string;
 }) {
   const { symbol, stockName, side, quantity, limitPrice, fillPrice, orderId } = args;
+  const name = await getFirstName();
   const ticker = displayStockSymbol(symbol);
   const sideLabel = side === 'sell' ? 'SHORT (Sell)' : 'LONG (Buy)';
-  const title = `Limit ${side === 'sell' ? 'Sell' : 'Buy'} Filled: ${ticker}`;
+  const title = `Hi ${name}, limit ${side === 'sell' ? 'sell' : 'buy'} filled: ${ticker}`;
   const body = `${quantity} ${stockName ? `${stockName} ` : ''}${sideLabel} @ ${formatINR(fillPrice)} (target ${formatINR(limitPrice)})`;
   try { toast.success(title, { description: body }); } catch {}
-  try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user?.id) return;
-    await supabase.functions.invoke('send-push', {
-      body: {
-        user_ids: [user.id],
-        title,
-        body,
-        category: 'price_alert',
-        ignore_daily_cap: true,
-        data: {
-          type: 'limit_order_filled',
-          symbol,
-          side,
-          quantity: String(quantity),
-          limit_price: String(limitPrice),
-          fill_price: String(fillPrice),
-          dedupe_key: `limit_fill:${orderId}`,
-          url: `/#/stocks/${encodeURIComponent(symbol)}`,
-        },
-      },
-    });
-  } catch (e) {
-    console.warn('[limit-fill] push notify failed', e);
-  }
+  await sendPush({
+    title, body, category: 'price_alert',
+    data: {
+      type: 'limit_order_filled', symbol, side,
+      quantity: String(quantity),
+      limit_price: String(limitPrice),
+      fill_price: String(fillPrice),
+      dedupe_key: `limit_fill:${orderId}`,
+      url: `/#/stocks/${encodeURIComponent(symbol)}`,
+    },
+  });
 }
+
 
 export interface Position {
   id: string;
@@ -603,9 +668,14 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
     await get().loadFromDB();
     window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
+    notifyLimitPlaced({
+      symbol, stockName, side: 'buy', quantity, limitPrice,
+      orderId: String(data?.order_id || data?.id || `${symbol}-${Date.now()}`),
+    });
     await get().checkLimitOrders();
     return true;
   },
+
 
   placeLimitSellOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity, options) => {
     if (isFeatureEnabled('paper_trading_kill', false)) throw new Error('Paper trading is temporarily disabled');
@@ -639,13 +709,20 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
 
     await get().loadFromDB();
+    notifyLimitPlaced({
+      symbol, stockName, side: 'sell', quantity, limitPrice,
+      orderId: String(data?.order_id || data?.id || `${symbol}-${Date.now()}`),
+    });
     await get().checkLimitOrders();
     return true;
   },
 
+
   cancelLimitOrder: async (orderId) => {
     const userId = await getUserId();
     if (!userId) return false;
+
+    const order = get().limitOrders.find((o) => o.id === orderId);
 
     const { data, error } = await (supabase as any).rpc('cancel_limit_order', {
       _user_id: userId,
@@ -656,8 +733,16 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
     await get().loadFromDB();
     window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
+    if (order && order.orderCategory !== 'stop_loss' && order.orderCategory !== 'target') {
+      notifyLimitCancelled({
+        symbol: order.symbol, side: order.side, quantity: order.quantity,
+        limitPrice: order.limitPrice, orderId: order.id, reason: 'user_cancelled',
+        toastMsg: 'You cancelled this limit order',
+      });
+    }
     return true;
   },
+
 
   checkLimitOrders: async () => {
     const userId = await getUserId();
@@ -674,8 +759,16 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       if (toastMsg) {
         try { toast.info(toastMsg, { description: `${displayStockSymbol(order.symbol)} · ${order.side === 'sell' ? 'SHORT' : 'LONG'} ${order.quantity}` }); } catch {}
       }
+      // Skip notification for bracket legs (parent fill auto-cancels the other leg).
+      if (order.orderCategory !== 'stop_loss' && order.orderCategory !== 'target') {
+        notifyLimitCancelled({
+          symbol: order.symbol, side: order.side, quantity: order.quantity,
+          limitPrice: order.limitPrice, orderId: order.id, reason, toastMsg,
+        });
+      }
       return true;
     };
+
 
     // Real brokerages keep DAY orders alive across non-trading days (holidays
     // and unscheduled closures) by deferring the EOD reaper. We mirror that by
