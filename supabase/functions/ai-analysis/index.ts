@@ -237,6 +237,7 @@ Provide your observational analysis as JSON.`;
     const finalSystemPrompt = systemPrompt + tierCfg.promptAddendum;
     let response: Response;
     try {
+      const isOpenAi = aiModel.startsWith("openai/");
       response = await fetchWithTimeout("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
@@ -246,8 +247,12 @@ Provide your observational analysis as JSON.`;
             { role: "system", content: finalSystemPrompt },
             { role: "user", content: userPrompt },
           ],
+          // Force JSON output → no markdown wrapping, fewer wasted tokens, faster parse
+          response_format: { type: "json_object" },
+          // Minimal reasoning for openai reasoning models — cuts latency dramatically
+          ...(isOpenAi ? { reasoning: { effort: "minimal" } } : {}),
         }),
-        timeoutMs: tierCfg.tier === "advanced" ? 45000 : 30000,
+        timeoutMs: tierCfg.tier === "advanced" ? 30000 : 20000,
       });
     } catch (e) {
       const isTimeout = e instanceof TimeoutError;
