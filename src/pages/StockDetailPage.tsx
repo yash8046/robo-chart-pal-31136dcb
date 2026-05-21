@@ -413,13 +413,30 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart }: 
   );
 }
 
+// Module-scoped SWR cache — survives route changes so reopening a stock
+// instantly paints last-known price + chart, with no skeleton flash on
+// Android WebView. Background revalidation still runs.
+const detailCache = new Map<string, { data: StockFundamentals; candles: YahooCandle[]; ts: number }>();
+const DETAIL_KEY = (symbol: string, tf: string) => `detail:${symbol}:${tf}`;
+const DETAIL_TTL_MAX = 15 * 60_000; // never seed from anything older than 15 min
+
 export default function StockDetailPage() {
   const { symbol } = useParams<{ symbol: string }>();
   const navigate = useNavigate();
   const location = useLocation();
   const isMobile = useIsMobile();
-  const [data, setData] = useState<StockFundamentals | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Seed from cache synchronously so first paint already has the chart + price.
+  const seed = useMemo(() => {
+    if (!symbol) return null;
+    const c = detailCache.get(DETAIL_KEY(symbol, '1D'));
+    if (!c) return null;
+    if (Date.now() - c.ts > DETAIL_TTL_MAX) return null;
+    return c;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [symbol]);
+  const [data, setData] = useState<StockFundamentals | null>(seed?.data ?? null);
+  const [loading, setLoading] = useState(!seed);
+
   const hasLoadedRef = useRef(false);
   const [sipOpen, setSipOpen] = useState(false);
   useEffect(() => {
@@ -431,7 +448,7 @@ export default function StockDetailPage() {
   const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell' }>({ open: false, side: 'buy' });
   const [usdToInr, setUsdToInr] = useState(85.5);
   const [chartTf, setChartTf] = useState('1D');
-  const [chartCandles, setChartCandles] = useState<YahooCandle[]>([]);
+  const [chartCandles, setChartCandles] = useState<YahooCandle[]>(seed?.candles ?? []);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const livePriceRef = useRef<number | null>(null);
   const [niftyConstituents, setNiftyConstituents] = useState<NiftyConstituent[]>([]);
@@ -669,7 +686,10 @@ export default function StockDetailPage() {
       setData(baseData);
       setLoading(false);
       hasLoadedRef.current = true;
+      // Write through to module cache so the next visit paints instantly.
+      detailCache.set(DETAIL_KEY(displaySymbol, tf), { data: baseData, candles, ts: Date.now() });
       addRecentlyViewedStock({ symbol: displaySymbol, name, price, changePercent: changePct, volume: latestVolume });
+
 
       // 3) Enrich with fundamentals in the background (non-blocking).
       if (tf === '1D') supabase.functions

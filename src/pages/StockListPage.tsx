@@ -58,6 +58,26 @@ function StockListRow({ stock, onClick }: { stock: StockGridItem; onClick: () =>
   );
 }
 
+// Module-scoped SWR cache — survives route changes within the session and
+// instantly hydrates the list on revisit (eliminates the Android WebView
+// flicker where skeletons flash before real values arrive).
+const moversCache = new Map<string, { stocks: StockGridItem[]; ts: number }>();
+const SWR_KEY = (market: 'IN' | 'US', type: 'gainers' | 'losers') => `movers:${market}:${type}`;
+const SWR_TTL = 3 * 60_000; // match the edge function's 3m cache
+
+function readSessionCache(key: string): StockGridItem[] | null {
+  try {
+    const raw = sessionStorage.getItem(`__${key}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { stocks: StockGridItem[]; ts: number };
+    if (Date.now() - parsed.ts > SWR_TTL * 4) return null; // hard ceiling
+    return parsed.stocks;
+  } catch { return null; }
+}
+function writeSessionCache(key: string, stocks: StockGridItem[]) {
+  try { sessionStorage.setItem(`__${key}`, JSON.stringify({ stocks, ts: Date.now() })); } catch {}
+}
+
 export default function StockListPage({ mode }: { mode: ListMode }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -66,14 +86,25 @@ export default function StockListPage({ mode }: { mode: ListMode }) {
   const config = pageConfig[mode];
   const params = new URLSearchParams(location.search);
   const requestedType = params.get('type') === 'losers' ? 'losers' : config.type;
-  const [stocks, setStocks] = useState<StockGridItem[]>([]);
-  const [loading, setLoading] = useState(mode !== 'recommendations');
+
+  const recommendationStocks = useMemo(() => recommendations.map((stock) => toGridStock(stock, '₹')), [recommendations]);
+
+  // Synchronously seed state from cache so the very first paint shows real
+  // values — no skeleton flash on revisit.
+  const cacheKey = SWR_KEY(config.market, requestedType);
+  const initial = useMemo<StockGridItem[]>(() => {
+    if (mode === 'recommendations') return recommendationStocks;
+    return moversCache.get(cacheKey)?.stocks ?? readSessionCache(cacheKey) ?? [];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, cacheKey]);
+
+  const [stocks, setStocks] = useState<StockGridItem[]>(initial);
+  // Only show skeletons when we genuinely have nothing to render.
+  const [loading, setLoading] = useState(initial.length === 0 && mode !== 'recommendations');
 
   const title = mode === 'us-market'
     ? `US ${requestedType === 'losers' ? 'Top Losers' : 'Top Gainers'}`
     : config.title;
-
-  const recommendationStocks = useMemo(() => recommendations.map((stock) => toGridStock(stock, '₹')), [recommendations]);
 
   if (mode === 'us-market' && !usMarketEnabled) {
     return (
@@ -93,18 +124,34 @@ export default function StockListPage({ mode }: { mode: ListMode }) {
       return;
     }
 
+    // Hydrate from cache synchronously on mount/key change.
+    const cached = moversCache.get(cacheKey)?.stocks ?? readSessionCache(cacheKey);
+    if (cached && cached.length) {
+      setStocks(cached);
+      setLoading(false);
+    }
+
+    // Skip the network call entirely if our in-memory cache is still fresh.
+    const cachedEntry = moversCache.get(cacheKey);
+    if (cachedEntry && Date.now() - cachedEntry.ts < SWR_TTL) return;
+
     let active = true;
-    setLoading(true);
     supabase.functions.invoke('market-movers', { body: { count: 24, market: config.market } })
       .then(({ data }) => {
         if (!active) return;
         const list = requestedType === 'losers' ? data?.losers : data?.gainers;
-        setStocks((list || []).map((stock: any) => toGridStock(stock, config.market === 'US' ? '$' : '₹')));
+        const next = (list || []).map((stock: any) => toGridStock(stock, config.market === 'US' ? '$' : '₹'));
+        if (next.length === 0 && stocks.length > 0) return; // never wipe stale data with empty
+        setStocks(next);
+        moversCache.set(cacheKey, { stocks: next, ts: Date.now() });
+        writeSessionCache(cacheKey, next);
       })
       .finally(() => active && setLoading(false));
 
     return () => { active = false; };
-  }, [config.market, mode, recommendationStocks, requestedType]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config.market, mode, recommendationStocks, requestedType, cacheKey]);
+
 
   return (
     <main className="min-h-[100dvh] bg-background pb-28">
