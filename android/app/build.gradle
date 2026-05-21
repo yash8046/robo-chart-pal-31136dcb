@@ -95,11 +95,8 @@ dependencies {
     // ProcessLifecycleOwner for App Open Ads
     implementation 'androidx.lifecycle:lifecycle-process:2.8.7'
 
-    // AdMob mediation — AppLovin adapter
-    implementation 'com.google.ads.mediation:applovin:12.6.1.0'
 
-    // AppLovin SDK
-    implementation 'com.applovin:applovin-sdk:12.6.1'
+
 
     // Required by @capacitor-firebase/authentication Facebook provider classes during R8 minification
     implementation 'com.facebook.android:facebook-login:17.0.2'
