@@ -8,7 +8,6 @@ import {
   Container,
   Head,
   Heading,
-  Hr,
   Html,
   Link,
   Preview,
@@ -30,25 +29,27 @@ export const SignupEmail = ({
 }: SignupEmailProps) => (
   <Html lang="en" dir="ltr">
     <Head />
-    <Preview>Confirm your email for Algo Insight</Preview>
+    <Preview>Confirm your email for {siteName}</Preview>
     <Body style={main}>
       <Container style={container}>
-        <Heading style={h1}>Welcome to Algo Insight</Heading>
+        <Heading style={h1}>Confirm your email</Heading>
         <Text style={text}>
-          You're one step away from AI-powered market insights. Please confirm your email address (
-          <Link href={`mailto:${recipient}`} style={link}>{recipient}</Link>
+          Thanks for signing up for{' '}
+          <Link href={siteUrl} style={link}>
+            <strong>{siteName}</strong>
+          </Link>
+          !
+        </Text>
+        <Text style={text}>
+          Please confirm your email address (
+          <Link href={`mailto:${recipient}`} style={link}>
+            {recipient}
+          </Link>
           ) by clicking the button below:
         </Text>
         <Button style={button} href={confirmationUrl}>
-          Get Started
+          Verify Email
         </Button>
-        <Hr style={divider} />
-        <Text style={helpText}>
-          Forgot your password?{' '}
-          <Link href={`${siteUrl}/#/reset-password`} style={link}>
-            Reset it here
-          </Link>
-        </Text>
         <Text style={footer}>
           If you didn't create an account, you can safely ignore this email.
         </Text>
@@ -59,12 +60,27 @@ export const SignupEmail = ({
 
 export default SignupEmail
 
-const main = { backgroundColor: '#ffffff', fontFamily: "'Inter', Arial, sans-serif" }
+const main = { backgroundColor: '#ffffff', fontFamily: 'Arial, sans-serif' }
 const container = { padding: '20px 25px' }
-const h1 = { fontSize: '22px', fontWeight: 'bold' as const, color: '#1a1a2e', margin: '0 0 20px' }
-const text = { fontSize: '14px', color: '#6b7280', lineHeight: '1.5', margin: '0 0 25px' }
-const link = { color: '#2bb5a0', textDecoration: 'underline' }
-const button = { backgroundColor: '#2bb5a0', color: '#0b1120', fontSize: '14px', fontWeight: 'bold' as const, borderRadius: '8px', padding: '12px 24px', textDecoration: 'none' }
-const divider = { borderColor: '#e5e7eb', margin: '24px 0' }
-const helpText = { fontSize: '13px', color: '#6b7280', lineHeight: '1.5', margin: '0 0 12px' }
-const footer = { fontSize: '12px', color: '#999999', margin: '16px 0 0' }
+const h1 = {
+  fontSize: '22px',
+  fontWeight: 'bold' as const,
+  color: '#000000',
+  margin: '0 0 20px',
+}
+const text = {
+  fontSize: '14px',
+  color: '#55575d',
+  lineHeight: '1.5',
+  margin: '0 0 25px',
+}
+const link = { color: 'inherit', textDecoration: 'underline' }
+const button = {
+  backgroundColor: '#000000',
+  color: '#ffffff',
+  fontSize: '14px',
+  borderRadius: '8px',
+  padding: '12px 20px',
+  textDecoration: 'none',
+}
+const footer = { fontSize: '12px', color: '#999999', margin: '30px 0 0' }

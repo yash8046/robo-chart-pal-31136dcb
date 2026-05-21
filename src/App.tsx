@@ -129,6 +129,7 @@ const AdminNotificationsPage = lazyWithRetry(adminImports.notifications);
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
 const NativeAuthRelay = lazyWithRetry(() => import("./pages/NativeAuthRelay.tsx"));
+const UnsubscribePage = lazyWithRetry(() => import("./pages/UnsubscribePage.tsx"));
 const StockListPage = lazyWithRetry(() => import("./pages/StockListPage.tsx"));
 const CryptoListPage = lazyWithRetry(() => import("./pages/CryptoListPage.tsx"));
 const NotFound = lazyWithRetry(() => import("./pages/NotFound.tsx"));
@@ -199,6 +200,7 @@ const queryClient = new QueryClient({
 const standaloneRouteMap = {
   '/auth/callback': <AuthCallbackPage />,
   '/native-auth': <NativeAuthRelay />,
+  '/unsubscribe': <UnsubscribePage />,
 } as const;
 
 /** Re-applies native status bar config on every route change */
