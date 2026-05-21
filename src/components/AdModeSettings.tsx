@@ -1,25 +1,25 @@
 import { useMemo } from 'react';
 import { toast } from 'sonner';
-import { Megaphone, Check, Zap, Gauge, Snail, RotateCcw, Sparkles } from 'lucide-react';
+import {
+  Megaphone, Check, Zap, Gauge, Snail, RotateCcw, Sparkles, Info,
+  Power, PlayCircle, RefreshCw, Navigation, ShoppingCart, MousePointerClick,
+  Brain, Settings2, Shield, Bug, FlaskConical,
+} from 'lucide-react';
 import {
   useAdSystem,
   type PresetMode,
   type FeatureFlags,
+  type AdPlacement,
+  type GlobalSettings,
   estimateMonetizationIntensity,
 } from '@/config/adSystem';
 import { Slider } from '@/components/ui/slider';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useAllFlags } from '@/lib/featureFlags';
 
 /**
- * Simplified Ad Settings — the previous panel exposed every internal knob
- * (per-placement cooldowns, route filters, dev counters, etc.) which felt
- * confusing. This version exposes only the controls an admin actually needs:
- *
- *   1. Master ON/OFF (synced globally via kill switch)
- *   2. Preset: Easy · Normal · Aggressive
- *   3. Startup interstitial toggle
- *   4. "Ad after every N actions" slider (drives the unified action counter)
- *   5. Reset to defaults
+ * Full admin ad settings panel. Every control has an inline (i) button that
+ * explains exactly where in the app the setting takes effect.
  */
 
 const PRESET_OPTIONS: { id: PresetMode; label: string; desc: string; icon: React.ReactNode }[] = [
@@ -27,6 +27,163 @@ const PRESET_OPTIONS: { id: PresetMode; label: string; desc: string; icon: React
   { id: 'normal',     label: 'Normal',     desc: 'Balanced (recommended)',     icon: <Gauge className="w-3.5 h-3.5" /> },
   { id: 'aggressive', label: 'Aggressive', desc: 'More ads · higher revenue',  icon: <Zap className="w-3.5 h-3.5" /> },
 ];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Info content — describes EXACTLY where each control takes effect
+// ─────────────────────────────────────────────────────────────────────────────
+
+const FLAG_INFO: Record<keyof FeatureFlags, { title: string; where: string }> = {
+  adsEnabled: {
+    title: 'Show ads (master switch)',
+    where: 'Globally turns every ad off across the entire app for every user. Pro users never see ads regardless.',
+  },
+  interstitialsEnabled: {
+    title: 'Interstitials',
+    where: 'Fullscreen ads shown between actions: app start, app resume, after a buy/sell order, after a SIP, and after every N actions.',
+  },
+  rewardedAdsEnabled: {
+    title: 'Rewarded ads',
+    where: 'Opt-in fullscreen ads users watch to earn a credit / unlock: AI Insight, Explain Chart, Strategy run, or Free Credits screen.',
+  },
+  startupAdsEnabled: {
+    title: 'Startup ad',
+    where: 'One interstitial shown ~8s after the app first opens (cold start). Skipped during auth screens.',
+  },
+  resumeAdsEnabled: {
+    title: 'Resume ad',
+    where: 'Interstitial shown when the user returns to the app from background (app-open ad on native).',
+  },
+  navigationAdsEnabled: {
+    title: 'Navigation ad',
+    where: 'Legacy: interstitial fired every N route changes. Disabled by default — replaced by the unified "ad after every N actions" counter.',
+  },
+  tradeAdsEnabled: {
+    title: 'Trade ad',
+    where: 'Interstitial after a successful Buy / Sell / SIP order in stocks and crypto trade panels.',
+  },
+  preActionAdsEnabled: {
+    title: 'Pre-action ad',
+    where: 'Interstitial shown BEFORE the user opens a heavy feature (chart explain, AI panel). Off by default.',
+  },
+  aiFeatureRewardAdsEnabled: {
+    title: 'AI feature rewarded ads',
+    where: 'Rewarded ads gating AI Insights and Explain Chart when a user is out of credits.',
+  },
+};
+
+const PLACEMENT_INFO: Partial<Record<AdPlacement, { title: string; where: string; icon: React.ReactNode }>> = {
+  startup: {
+    title: 'Startup',
+    where: 'Interstitial shown shortly after the app first launches.',
+    icon: <PlayCircle className="w-3.5 h-3.5" />,
+  },
+  resume: {
+    title: 'Resume',
+    where: 'Ad shown when the app comes back to the foreground from background.',
+    icon: <RefreshCw className="w-3.5 h-3.5" />,
+  },
+  navigation: {
+    title: 'Navigation / Actions',
+    where: 'Interstitial after every N qualifying actions: AI Insight, Explain Chart, Buy / Sell, SIP creation.',
+    icon: <Navigation className="w-3.5 h-3.5" />,
+  },
+  post_trade: {
+    title: 'Post-trade',
+    where: 'Interstitial right after a successful Buy / Sell / SIP order completes.',
+    icon: <ShoppingCart className="w-3.5 h-3.5" />,
+  },
+  pre_action: {
+    title: 'Pre-action',
+    where: 'Interstitial BEFORE opening heavy features (chart explain, AI). Off by default.',
+    icon: <MousePointerClick className="w-3.5 h-3.5" />,
+  },
+  reward_ai_signal: {
+    title: 'Reward · AI Signal',
+    where: 'Rewarded ad users watch to unlock an AI trading signal when out of credits.',
+    icon: <Brain className="w-3.5 h-3.5" />,
+  },
+  reward_chart_explain: {
+    title: 'Reward · Explain Chart',
+    where: 'Rewarded ad gating the "Explain Chart" AI feature.',
+    icon: <Brain className="w-3.5 h-3.5" />,
+  },
+  reward_strategy: {
+    title: 'Reward · Strategy',
+    where: 'Rewarded ad gating strategy backtests / runs.',
+    icon: <Brain className="w-3.5 h-3.5" />,
+  },
+  reward_credits: {
+    title: 'Reward · Free credits',
+    where: 'Rewarded ad on the Free Credits screen — user opts in to earn credits.',
+    icon: <Brain className="w-3.5 h-3.5" />,
+  },
+};
+
+const GLOBAL_INFO: Record<keyof GlobalSettings, { title: string; where: string }> = {
+  globalCooldownSeconds: {
+    title: 'Global cooldown',
+    where: 'Minimum seconds between ANY two fullscreen ads, across every placement.',
+  },
+  maxAdsPerSession: {
+    title: 'Max ads per session',
+    where: 'Hard ceiling on fullscreen ads shown in a single app session (rewarded ads excluded).',
+  },
+  suppressDuringAuth: {
+    title: 'Suppress during auth',
+    where: 'Blocks ads on login / signup / reset-password screens to avoid breaking the auth flow.',
+  },
+  minGapBetweenAdsSeconds: {
+    title: 'Min gap',
+    where: 'Anti-spam guard: minimum time between two back-to-back ads even if both are otherwise eligible.',
+  },
+  blockDuringCriticalActions: {
+    title: 'Block during critical actions',
+    where: 'Prevents ads while a critical loading state is active (order placement, AI call, etc).',
+  },
+  devLogging: {
+    title: 'Dev logging',
+    where: 'Verbose console logs from the ad decision engine. For debugging only.',
+  },
+  simulationMode: {
+    title: 'Simulation mode',
+    where: 'Skips real AdMob calls and only simulates ad shows. Use for QA without burning impressions.',
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Building blocks
+// ─────────────────────────────────────────────────────────────────────────────
+
+function InfoButton({ title, where }: { title: string; where: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          onClick={(e) => e.stopPropagation()}
+          className="shrink-0 w-5 h-5 rounded-full flex items-center justify-center active:scale-95 transition-transform"
+          style={{ background: 'hsl(var(--muted) / 0.5)', color: 'hsl(var(--muted-foreground))' }}
+          aria-label={`What does "${title}" control?`}
+        >
+          <Info className="w-3 h-3" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="end"
+        sideOffset={6}
+        className="w-[260px] p-3 rounded-xl"
+        style={{
+          background: 'hsl(var(--popover))',
+          border: '1px solid hsl(var(--border))',
+        }}
+      >
+        <p className="text-[11px] font-bold text-foreground mb-1">{title}</p>
+        <p className="text-[11px] text-muted-foreground leading-relaxed">{where}</p>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 function Card({ children, title, icon }: { children: React.ReactNode; title: string; icon?: React.ReactNode }) {
   return (
@@ -43,21 +200,41 @@ function Card({ children, title, icon }: { children: React.ReactNode; title: str
   );
 }
 
-function Toggle({ on, onChange, label, sub }: { on: boolean; onChange: (v: boolean) => void; label: string; sub?: string }) {
+function Toggle({ on, onChange, label, sub, info }: {
+  on: boolean; onChange: (v: boolean) => void; label: string; sub?: string;
+  info?: { title: string; where: string };
+}) {
   return (
-    <button onClick={() => onChange(!on)} className="w-full flex items-center justify-between gap-3 py-2 text-left">
-      <div className="flex-1 min-w-0">
+    <div className="w-full flex items-center justify-between gap-2 py-2">
+      <button onClick={() => onChange(!on)} className="flex-1 min-w-0 text-left">
         <p className="text-[12px] font-semibold text-foreground">{label}</p>
         {sub && <p className="text-[10px] text-muted-foreground/70 mt-0.5">{sub}</p>}
-      </div>
-      <div className="w-10 h-6 rounded-full transition-colors shrink-0 relative" style={{
+      </button>
+      {info && <InfoButton {...info} />}
+      <button onClick={() => onChange(!on)} className="w-10 h-6 rounded-full transition-colors shrink-0 relative" style={{
         background: on ? 'hsl(var(--primary))' : 'hsl(var(--muted))',
       }}>
         <div className="absolute top-0.5 w-5 h-5 rounded-full bg-background transition-all" style={{
           left: on ? '20px' : '2px',
         }} />
+      </button>
+    </div>
+  );
+}
+
+function SliderRow({ label, value, min, max, step = 1, unit, onChange, info }: {
+  label: string; value: number; min: number; max: number; step?: number; unit?: string;
+  onChange: (v: number) => void; info?: { title: string; where: string };
+}) {
+  return (
+    <div className="py-2">
+      <div className="flex items-center justify-between mb-1 gap-2">
+        <p className="text-[12px] font-semibold text-foreground flex-1">{label}</p>
+        {info && <InfoButton {...info} />}
+        <span className="text-[10px] font-mono text-muted-foreground">{value}{unit ?? ''}</span>
       </div>
-    </button>
+      <Slider value={[value]} min={min} max={max} step={step} onValueChange={([v]) => onChange(v)} />
+    </div>
   );
 }
 
@@ -87,10 +264,14 @@ async function syncMasterKillSwitch(adsEnabled: boolean) {
   }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Main component
+// ─────────────────────────────────────────────────────────────────────────────
+
 export default function AdModeSettings() {
   const {
     preset, global, flags, placements,
-    applyPreset, updatePlacement, updateFeatureFlag, resetToDefault,
+    applyPreset, updatePlacement, updateFeatureFlag, updateGlobal, resetToDefault,
   } = useAdSystem();
 
   const allFlags = useAllFlags();
@@ -101,20 +282,12 @@ export default function AdModeSettings() {
     [preset, global, flags, placements],
   );
 
-  // The unified action counter lives in adService — its threshold is fixed in code
-  // but we surface a friendly "Ad after every N actions" knob via navigationThreshold
-  // (which is no longer wired to navigation since we disabled that placement).
-  // For now this slider is informational and feeds back into post_trade cooldown so
-  // power users can space ads further apart.
   const actionsPerAd = placements.navigation?.navigationThreshold ?? 4;
-  const setActionsPerAd = (n: number) => {
-    updatePlacement('navigation', { navigationThreshold: n });
-  };
 
   return (
     <div className="mx-4 mb-4 space-y-3">
       {/* Master switch + live intensity */}
-      <Card title="Ad Settings" icon={<Megaphone className="w-4 h-4 text-primary" />}>
+      <Card title="Master" icon={<Power className="w-4 h-4 text-primary" />}>
         <Toggle
           on={flags.adsEnabled && !masterKilled}
           onChange={(v) => {
@@ -122,7 +295,8 @@ export default function AdModeSettings() {
             syncMasterKillSwitch(v);
           }}
           label="Show ads"
-          sub="Turn off to remove all ads for everyone. Pro users never see ads."
+          sub="Master switch. Pro users never see ads."
+          info={FLAG_INFO.adsEnabled}
         />
 
         <div className="rounded-xl p-3 mt-3" style={{
@@ -172,30 +346,111 @@ export default function AdModeSettings() {
         </div>
       </Card>
 
-      {/* What triggers an ad */}
-      <Card title="When ads appear" icon={<Gauge className="w-4 h-4 text-primary" />}>
-        <Toggle
-          on={flags.startupAdsEnabled}
-          onChange={(v) => updateFeatureFlag('startupAdsEnabled', v)}
-          label="Startup ad"
-          sub="One interstitial when the app opens."
+      {/* Feature flags — high-level on/off per ad family */}
+      <Card title="Ad Types" icon={<Megaphone className="w-4 h-4 text-primary" />}>
+        <Toggle on={flags.interstitialsEnabled}      onChange={(v) => updateFeatureFlag('interstitialsEnabled', v)}      label="Interstitials"        info={FLAG_INFO.interstitialsEnabled} />
+        <Toggle on={flags.rewardedAdsEnabled}        onChange={(v) => updateFeatureFlag('rewardedAdsEnabled', v)}        label="Rewarded ads"         info={FLAG_INFO.rewardedAdsEnabled} />
+        <Toggle on={flags.startupAdsEnabled}         onChange={(v) => updateFeatureFlag('startupAdsEnabled', v)}         label="Startup ad"           info={FLAG_INFO.startupAdsEnabled} />
+        <Toggle on={flags.resumeAdsEnabled}          onChange={(v) => updateFeatureFlag('resumeAdsEnabled', v)}          label="Resume ad"            info={FLAG_INFO.resumeAdsEnabled} />
+        <Toggle on={flags.navigationAdsEnabled}      onChange={(v) => updateFeatureFlag('navigationAdsEnabled', v)}      label="Navigation ad"        info={FLAG_INFO.navigationAdsEnabled} />
+        <Toggle on={flags.tradeAdsEnabled}           onChange={(v) => updateFeatureFlag('tradeAdsEnabled', v)}           label="Trade ad"             info={FLAG_INFO.tradeAdsEnabled} />
+        <Toggle on={flags.preActionAdsEnabled}       onChange={(v) => updateFeatureFlag('preActionAdsEnabled', v)}       label="Pre-action ad"        info={FLAG_INFO.preActionAdsEnabled} />
+        <Toggle on={flags.aiFeatureRewardAdsEnabled} onChange={(v) => updateFeatureFlag('aiFeatureRewardAdsEnabled', v)} label="AI rewarded gates"    info={FLAG_INFO.aiFeatureRewardAdsEnabled} />
+      </Card>
+
+      {/* Action-counter cadence */}
+      <Card title="Action-counter cadence" icon={<Gauge className="w-4 h-4 text-primary" />}>
+        <SliderRow
+          label={`Ad after every ${actionsPerAd} actions`}
+          value={actionsPerAd}
+          min={2} max={10}
+          unit="×"
+          onChange={(v) => updatePlacement('navigation', { navigationThreshold: v })}
+          info={{
+            title: 'Action threshold',
+            where: 'Counts AI Insight, Explain Chart, Buy/Sell, and SIP. After every N of these, an interstitial fires.',
+          }}
         />
+      </Card>
 
-        <div className="h-px bg-border/40 my-2" />
+      {/* Per-placement deep controls */}
+      <Card title="Per-placement controls" icon={<Settings2 className="w-4 h-4 text-primary" />}>
+        <div className="space-y-2">
+          {(Object.keys(PLACEMENT_INFO) as AdPlacement[]).map((key) => {
+            const info = PLACEMENT_INFO[key]!;
+            const p = placements[key];
+            if (!p) return null;
+            return (
+              <div key={key} className="rounded-xl p-2.5" style={{
+                background: 'hsl(var(--card) / 0.5)',
+                border: '1px solid hsl(var(--border) / 0.4)',
+              }}>
+                <div className="flex items-center gap-2 mb-1">
+                  <div className="w-6 h-6 rounded-md flex items-center justify-center shrink-0 text-primary" style={{ background: 'hsl(var(--primary) / 0.12)' }}>
+                    {info.icon}
+                  </div>
+                  <p className="text-[12px] font-bold text-foreground flex-1">{info.title}</p>
+                  <InfoButton title={info.title} where={info.where} />
+                  <button onClick={() => updatePlacement(key, { enabled: !p.enabled })} className="w-9 h-5 rounded-full transition-colors shrink-0 relative" style={{
+                    background: p.enabled ? 'hsl(var(--primary))' : 'hsl(var(--muted))',
+                  }}>
+                    <div className="absolute top-0.5 w-4 h-4 rounded-full bg-background transition-all" style={{ left: p.enabled ? '18px' : '2px' }} />
+                  </button>
+                </div>
+                {p.enabled && (
+                  <div className="mt-1">
+                    <SliderRow
+                      label="Cooldown"
+                      value={p.cooldownSeconds} min={0} max={300} unit="s"
+                      onChange={(v) => updatePlacement(key, { cooldownSeconds: v })}
+                      info={{ title: 'Cooldown', where: `Minimum seconds between two "${info.title}" ads.` }}
+                    />
+                    <SliderRow
+                      label="Probability"
+                      value={Math.round(p.probability * 100)} min={0} max={100} unit="%"
+                      onChange={(v) => updatePlacement(key, { probability: v / 100 })}
+                      info={{ title: 'Probability', where: `Chance the ad actually shows when this placement is eligible. 100% = always.` }}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </Card>
 
-        <div className="py-2">
-          <div className="flex items-baseline justify-between mb-1">
-            <p className="text-[12px] font-semibold text-foreground">Ad after every {actionsPerAd} actions</p>
-            <span className="text-[10px] font-mono text-muted-foreground">{actionsPerAd}×</span>
-          </div>
-          <p className="text-[10px] text-muted-foreground/70 mb-3">
-            Counts AI Insights, Explain Chart, Buy/Sell orders, and SIPs.
-          </p>
-          <Slider
-            value={[actionsPerAd]}
-            min={2} max={10} step={1}
-            onValueChange={([v]) => setActionsPerAd(v)}
-          />
+      {/* Global guards */}
+      <Card title="Global guards" icon={<Shield className="w-4 h-4 text-primary" />}>
+        <SliderRow
+          label="Global cooldown"
+          value={global.globalCooldownSeconds} min={0} max={300} unit="s"
+          onChange={(v) => updateGlobal({ globalCooldownSeconds: v })}
+          info={GLOBAL_INFO.globalCooldownSeconds}
+        />
+        <SliderRow
+          label="Max ads / session"
+          value={global.maxAdsPerSession} min={1} max={100}
+          onChange={(v) => updateGlobal({ maxAdsPerSession: v })}
+          info={GLOBAL_INFO.maxAdsPerSession}
+        />
+        <SliderRow
+          label="Min gap between ads"
+          value={global.minGapBetweenAdsSeconds} min={0} max={120} unit="s"
+          onChange={(v) => updateGlobal({ minGapBetweenAdsSeconds: v })}
+          info={GLOBAL_INFO.minGapBetweenAdsSeconds}
+        />
+        <div className="h-px bg-border/40 my-1" />
+        <Toggle on={global.suppressDuringAuth}         onChange={(v) => updateGlobal({ suppressDuringAuth: v })}         label="Suppress during auth"        info={GLOBAL_INFO.suppressDuringAuth} />
+        <Toggle on={global.blockDuringCriticalActions} onChange={(v) => updateGlobal({ blockDuringCriticalActions: v })} label="Block during critical UI"     info={GLOBAL_INFO.blockDuringCriticalActions} />
+      </Card>
+
+      {/* Dev tools */}
+      <Card title="Developer" icon={<Bug className="w-4 h-4 text-primary" />}>
+        <Toggle on={global.devLogging}     onChange={(v) => updateGlobal({ devLogging: v })}     label="Verbose logging" info={GLOBAL_INFO.devLogging} />
+        <Toggle on={global.simulationMode} onChange={(v) => updateGlobal({ simulationMode: v })} label="Simulation mode" info={GLOBAL_INFO.simulationMode} />
+        <div className="flex items-center gap-2 mt-2 text-[10px] text-muted-foreground/70">
+          <FlaskConical className="w-3 h-3" />
+          <span>Test ad units always used in dev / non-production builds.</span>
         </div>
       </Card>
 
@@ -209,7 +464,7 @@ export default function AdModeSettings() {
       </button>
 
       <p className="text-[10px] text-muted-foreground/60 leading-snug px-1">
-        Ads keep Algo Insight free. Pro users never see ads regardless of these settings. Changes apply instantly.
+        Tap the (i) on any setting to see exactly where in the app it takes effect. Pro users never see ads.
       </p>
     </div>
   );
