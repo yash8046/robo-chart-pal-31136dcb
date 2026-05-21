@@ -35,27 +35,22 @@ serve(async (req) => {
     }
 
     const admin = createClient(supabaseUrl, serviceRoleKey);
-    const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
 
-    let userId: string | undefined;
+    // Validate the caller's JWT using the service-role client. This works
+    // across supabase-js versions (older builds don't expose `getClaims`).
     const token = authHeader.replace("Bearer ", "");
+    let userId: string | undefined;
     try {
-      const { data: claimsData } = await userClient.auth.getClaims(token);
-      userId = claimsData?.claims?.sub;
+      const { data: userData, error: userErr } = await admin.auth.getUser(token);
+      if (userErr) console.error("admin.getUser error:", userErr.message);
+      userId = userData?.user?.id;
     } catch (e) {
-      console.error("getClaims threw:", e);
-    }
-    if (!userId) {
-      try {
-        const { data: userData } = await userClient.auth.getUser(token);
-        userId = userData?.user?.id;
-      } catch (e) {
-        console.error("getUser fallback threw:", e);
-      }
+      console.error("admin.getUser threw:", e);
     }
     if (!userId) {
       return new Response(JSON.stringify({ error: "Invalid token" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
+
 
     const { data: banned } = await admin.rpc("is_user_banned", { _user_id: userId });
     if (banned === true) {
