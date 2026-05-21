@@ -104,8 +104,8 @@ export function useNotifications() {
   const items = useMemo(() => {
     const personalize = <T extends NotificationRow>(n: T): T => ({
       ...n,
-      title: n.title?.includes('{name}') ? n.title.replaceAll('{name}', displayName) : n.title,
-      body: n.body?.includes('{name}') ? n.body.replaceAll('{name}', displayName) : n.body,
+      title: n.title?.includes('{name}') ? n.title.split('{name}').join(displayName) : n.title,
+      body: n.body?.includes('{name}') ? n.body.split('{name}').join(displayName) : n.body,
     });
     const all = [
       ...personalItems.map(n => personalize({ ...n, _broadcast: false as const })),
