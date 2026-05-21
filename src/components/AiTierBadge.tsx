@@ -85,7 +85,7 @@ export default function AiTierBadge({ tier, size = 'sm', showFreeHint = false, c
       title={`${meta.label} tier AI — deeper model, richer analysis`}
     >
       <Icon className={size === 'sm' ? 'w-2.5 h-2.5' : 'w-3 h-3'} fill={tier === 'advanced' ? 'currentColor' : 'none'} />
-      {meta.label} Insight
+      {meta.label}
     </span>
   );
 }
