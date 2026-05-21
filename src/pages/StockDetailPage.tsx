@@ -413,13 +413,30 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart }: 
   );
 }
 
+// Module-scoped SWR cache — survives route changes so reopening a stock
+// instantly paints last-known price + chart, with no skeleton flash on
+// Android WebView. Background revalidation still runs.
+const detailCache = new Map<string, { data: StockFundamentals; candles: YahooCandle[]; ts: number }>();
+const DETAIL_KEY = (symbol: string, tf: string) => `detail:${symbol}:${tf}`;
+const DETAIL_TTL_MAX = 15 * 60_000; // never seed from anything older than 15 min
+
 export default function StockDetailPage() {
   const { symbol } = useParams<{ symbol: string }>();
   const navigate = useNavigate();
   const location = useLocation();
   const isMobile = useIsMobile();
-  const [data, setData] = useState<StockFundamentals | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Seed from cache synchronously so first paint already has the chart + price.
+  const seed = useMemo(() => {
+    if (!symbol) return null;
+    const c = detailCache.get(DETAIL_KEY(symbol, '1D'));
+    if (!c) return null;
+    if (Date.now() - c.ts > DETAIL_TTL_MAX) return null;
+    return c;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [symbol]);
+  const [data, setData] = useState<StockFundamentals | null>(seed?.data ?? null);
+  const [loading, setLoading] = useState(!seed);
+
   const hasLoadedRef = useRef(false);
   const [sipOpen, setSipOpen] = useState(false);
   useEffect(() => {
