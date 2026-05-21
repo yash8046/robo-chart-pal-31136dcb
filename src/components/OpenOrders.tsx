@@ -94,7 +94,8 @@ function badgeFor(state: OrderUiState): BadgeSpec {
     case 'fallback_soon':
       return { label: 'Fallback armed', tone: 'warning', Icon: Zap };
     case 'pending':
-      return { label: 'Working', tone: 'pending', Icon: Hourglass };
+      return { label: 'Waiting to hit target', tone: 'pending', Icon: Hourglass };
+
   }
 }
 
