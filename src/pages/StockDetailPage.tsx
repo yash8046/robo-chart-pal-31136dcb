@@ -686,7 +686,10 @@ export default function StockDetailPage() {
       setData(baseData);
       setLoading(false);
       hasLoadedRef.current = true;
+      // Write through to module cache so the next visit paints instantly.
+      detailCache.set(DETAIL_KEY(displaySymbol, tf), { data: baseData, candles, ts: Date.now() });
       addRecentlyViewedStock({ symbol: displaySymbol, name, price, changePercent: changePct, volume: latestVolume });
+
 
       // 3) Enrich with fundamentals in the background (non-blocking).
       if (tf === '1D') supabase.functions
