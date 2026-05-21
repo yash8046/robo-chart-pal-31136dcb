@@ -128,7 +128,9 @@ Deno.serve(async (req) => {
     }
 
     const replayed = Boolean((grantResult as { replayed?: boolean })?.replayed);
+    const balanceAfter = (grantResult as { balance_after?: number })?.balance_after;
 
+    // Mark claim date synchronously so the next request sees it.
     await supabaseAdmin
       .from("user_subscriptions")
       .upsert(
@@ -136,20 +138,14 @@ Deno.serve(async (req) => {
         { onConflict: "user_id" },
       );
 
-    await supabaseAdmin.rpc("sync_legacy_credit_balance", { _user_id: userId });
-
-    const { data: creditRow } = await supabaseAdmin
-      .from("user_credits")
-      .select("credits")
-      .eq("user_id", userId)
-      .single();
-
-    const newCredits = creditRow?.credits ?? (grantResult as { balance_after?: number })?.balance_after ?? DAILY_REWARD;
+    // Run legacy mirror in the background — client doesn't need to wait.
+    // @ts-ignore EdgeRuntime is available in Supabase Edge Functions.
+    try { EdgeRuntime.waitUntil(supabaseAdmin.rpc("sync_legacy_credit_balance", { _user_id: userId })); } catch {}
 
     return new Response(JSON.stringify({
       success: true,
       replayed,
-      credits: newCredits,
+      credits: balanceAfter ?? DAILY_REWARD,
       added: replayed ? 0 : DAILY_REWARD,
       claimed_date: istDate,
       streak_day: nextStreak,
