@@ -42,9 +42,11 @@ const FREE: TierConfig = {
 const STANDARD: TierConfig = {
   tier: "standard",
   label: "Trader Insight",
-  model: "google/gemini-2.5-pro",
-  chatModel: "google/gemini-2.5-pro",
-  reportModel: "google/gemini-2.5-pro",
+  // gemini-3.5-flash: high-efficiency, much faster than 2.5-pro while still
+  // strong enough for the expanded prompt. Keeps Trader insights snappy.
+  model: "google/gemini-3.5-flash",
+  chatModel: "google/gemini-3.5-flash",
+  reportModel: "google/gemini-3.5-flash",
   promptAddendum: `
 
 TRADER TIER — DEEPER ANALYSIS REQUIRED:
@@ -60,9 +62,11 @@ TRADER TIER — DEEPER ANALYSIS REQUIRED:
 const ADVANCED: TierConfig = {
   tier: "advanced",
   label: "Pro Insight",
-  model: "openai/gpt-5",
+  // gpt-5-mini: strong reasoning + multimodal but ~3-5x faster than gpt-5.
+  // Pro users still get a clearly better model than free/trader, without 30s waits.
+  model: "openai/gpt-5-mini",
   chatModel: "openai/gpt-5-mini",
-  reportModel: "openai/gpt-5",
+  reportModel: "openai/gpt-5-mini",
   promptAddendum: `
 
 PRO TIER — INSTITUTIONAL-GRADE ANALYSIS REQUIRED:
