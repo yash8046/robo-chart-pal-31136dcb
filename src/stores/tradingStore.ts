@@ -10,6 +10,83 @@ import { isFeatureEnabled } from '@/lib/featureFlags';
 
 const formatINR = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+async function getFirstName(): Promise<string> {
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    const meta = (user?.user_metadata ?? {}) as { full_name?: string; name?: string };
+    const raw = (meta.full_name || meta.name || user?.email?.split('@')[0] || 'there').toString().trim();
+    return raw.split(/\s+/)[0] || 'there';
+  } catch {
+    return 'there';
+  }
+}
+
+async function sendPush(args: {
+  title: string;
+  body: string;
+  category: string;
+  data: Record<string, string>;
+}) {
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.id) return;
+    await supabase.functions.invoke('send-push', {
+      body: {
+        user_ids: [user.id],
+        title: args.title,
+        body: args.body,
+        category: args.category,
+        ignore_daily_cap: true,
+        data: args.data,
+      },
+    });
+  } catch (e) {
+    console.warn('[push] notify failed', e);
+  }
+}
+
+async function notifyLimitPlaced(args: {
+  symbol: string; stockName?: string; side: 'buy' | 'sell';
+  quantity: number; limitPrice: number; orderId: string;
+}) {
+  const { symbol, stockName, side, quantity, limitPrice, orderId } = args;
+  const name = await getFirstName();
+  const ticker = displayStockSymbol(symbol);
+  const sideLabel = side === 'sell' ? 'SHORT (Sell)' : 'LONG (Buy)';
+  const title = `Hi ${name}, limit ${side === 'sell' ? 'sell' : 'buy'} placed: ${ticker}`;
+  const body = `${quantity} ${stockName ? `${stockName} ` : ''}${sideLabel} @ ${formatINR(limitPrice)} — waiting for trigger`;
+  await sendPush({
+    title, body, category: 'price_alert',
+    data: {
+      type: 'limit_order_placed', symbol, side,
+      quantity: String(quantity), limit_price: String(limitPrice),
+      dedupe_key: `limit_placed:${orderId}`,
+      url: `/#/stocks/${encodeURIComponent(symbol)}`,
+    },
+  });
+}
+
+async function notifyLimitCancelled(args: {
+  symbol: string; side: 'buy' | 'sell'; quantity: number;
+  limitPrice: number; orderId: string; reason: string; toastMsg?: string;
+}) {
+  const { symbol, side, quantity, limitPrice, orderId, reason, toastMsg } = args;
+  const name = await getFirstName();
+  const ticker = displayStockSymbol(symbol);
+  const sideLabel = side === 'sell' ? 'SHORT' : 'LONG';
+  const title = `Hi ${name}, limit order cancelled: ${ticker}`;
+  const body = `${toastMsg || 'Your limit order was cancelled'} · ${quantity} ${sideLabel} @ ${formatINR(limitPrice)}`;
+  await sendPush({
+    title, body, category: 'price_alert',
+    data: {
+      type: 'limit_order_cancelled', symbol, side,
+      quantity: String(quantity), limit_price: String(limitPrice),
+      reason, dedupe_key: `limit_cancel:${orderId}`,
+      url: `/#/stocks/${encodeURIComponent(symbol)}`,
+    },
+  });
+}
+
 async function notifyLimitFill(args: {
   symbol: string;
   stockName?: string;
@@ -20,37 +97,25 @@ async function notifyLimitFill(args: {
   orderId: string;
 }) {
   const { symbol, stockName, side, quantity, limitPrice, fillPrice, orderId } = args;
+  const name = await getFirstName();
   const ticker = displayStockSymbol(symbol);
   const sideLabel = side === 'sell' ? 'SHORT (Sell)' : 'LONG (Buy)';
-  const title = `Limit ${side === 'sell' ? 'Sell' : 'Buy'} Filled: ${ticker}`;
+  const title = `Hi ${name}, limit ${side === 'sell' ? 'sell' : 'buy'} filled: ${ticker}`;
   const body = `${quantity} ${stockName ? `${stockName} ` : ''}${sideLabel} @ ${formatINR(fillPrice)} (target ${formatINR(limitPrice)})`;
   try { toast.success(title, { description: body }); } catch {}
-  try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user?.id) return;
-    await supabase.functions.invoke('send-push', {
-      body: {
-        user_ids: [user.id],
-        title,
-        body,
-        category: 'price_alert',
-        ignore_daily_cap: true,
-        data: {
-          type: 'limit_order_filled',
-          symbol,
-          side,
-          quantity: String(quantity),
-          limit_price: String(limitPrice),
-          fill_price: String(fillPrice),
-          dedupe_key: `limit_fill:${orderId}`,
-          url: `/#/stocks/${encodeURIComponent(symbol)}`,
-        },
-      },
-    });
-  } catch (e) {
-    console.warn('[limit-fill] push notify failed', e);
-  }
+  await sendPush({
+    title, body, category: 'price_alert',
+    data: {
+      type: 'limit_order_filled', symbol, side,
+      quantity: String(quantity),
+      limit_price: String(limitPrice),
+      fill_price: String(fillPrice),
+      dedupe_key: `limit_fill:${orderId}`,
+      url: `/#/stocks/${encodeURIComponent(symbol)}`,
+    },
+  });
 }
+
 
 export interface Position {
   id: string;
