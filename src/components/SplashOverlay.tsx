@@ -274,7 +274,7 @@ export default function SplashOverlay() {
   // 100% when everything is ready. The bar is a true progress signal, not fake.
   useEffect(() => {
     if (!show) return;
-    const ceiling = assetsReady && !loading ? 99 : 90;
+    const ceiling = assetsReady && !loading && pricesReady ? 99 : 90;
     const id = setInterval(() => {
       setProgress((p) => (p < ceiling ? p + (ceiling - p) * 0.08 : p));
     }, 90);
