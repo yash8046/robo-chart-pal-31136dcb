@@ -99,9 +99,11 @@ serve(async (req) => {
       console.log(`Cache hit for ${cacheKey}`);
       logAiUsage({ user_id: userId, function_name: FN, mode: assetType, status: "success",
         latency_ms: Date.now() - startedAt, request_id: requestId, credits_cost: 0,
-        metadata: { pair, timeframe, cache_hit: true }, ...fpToLog(fp) });
-      return new Response(JSON.stringify(cached.result), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        metadata: { pair, timeframe, cache_hit: true, tier: tierCfg.tier }, ...fpToLog(fp) });
+      // Ensure aiTier is present even when reading a payload written before tiering existed.
+      const payload = { aiTier: tierCfg.tier, aiTierLabel: tierCfg.label, ...(cached.result as Record<string, unknown>) };
+      return new Response(JSON.stringify(payload), {
+        headers: { ...corsHeaders, "Content-Type": "application/json", "X-Ai-Tier": tierCfg.tier },
       });
     }
 
