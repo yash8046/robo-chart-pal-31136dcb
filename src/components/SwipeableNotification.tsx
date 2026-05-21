@@ -36,6 +36,8 @@ export default function SwipeableNotification({ onDelete, children }: Props) {
   const pointerIdRef = useRef<number | null>(null);
 
   const [collapsing, setCollapsing] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+
 
   const applyTransform = (x: number) => {
     if (cardRef.current) {
