@@ -169,7 +169,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
               </div>
               <div className="flex justify-between mt-0.5">
                 <span className="text-[7px] text-muted-foreground/40 font-mono">
-                  {Math.max(0, xpInLevel).toLocaleString()} / {Math.max(0, xpToNext).toLocaleString()} XP
+                  {Math.max(0, xp).toLocaleString()} / {Math.max(0, xp - xpInLevel + xpToNext).toLocaleString()} XP
                 </span>
                 <span className="text-[7px] text-muted-foreground/40 font-mono">{`${Math.max(0, Math.round(progress))}%`}</span>
               </div>
