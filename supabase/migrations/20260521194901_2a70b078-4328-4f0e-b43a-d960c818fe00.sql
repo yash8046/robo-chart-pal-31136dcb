@@ -1,0 +1,3 @@
+INSERT INTO public.feature_flags (key, name, description, category, enabled, rollout_percentage, value, target_roles, is_kill_switch)
+VALUES ('email_verification_enabled', 'Email Verification', 'When ON, new signups see the "check inbox to verify your email" message. When OFF, the verification toast is suppressed.', 'auth', true, 100, 'true'::jsonb, ARRAY[]::text[], false)
+ON CONFLICT (key) DO NOTHING;
