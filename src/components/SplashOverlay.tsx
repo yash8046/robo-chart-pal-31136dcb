@@ -173,16 +173,26 @@ export default function SplashOverlay() {
     };
   }, []);
 
-  // Pre-warm the user's watchlist + live prices BEFORE the home page renders,
-  // so the dashboard appears with fresh prices already populated — no empty
-  // rows, no flash from 0 to value. Runs once auth resolves on both web and
-  // native. Fully best-effort: any failure is silent and the dashboard will
-  // refresh prices itself on mount.
+  // Pre-warm the user's watchlist + live prices BEFORE the home page renders.
+  // Splash dismiss is GATED on this so the dashboard never paints stale cached
+  // values then flicker to fresh ones. If no user is signed in, mark ready
+  // immediately so the auth screen isn't held behind a data preload it
+  // doesn't need.
   const pricesPrefetched = useRef(false);
+  const [pricesReady, setPricesReady] = useState(false);
   useEffect(() => {
-    if (loading || !user || pricesPrefetched.current) return;
+    if (!isNative) { setPricesReady(true); return; }
+    if (loading) return;
+    if (pricesPrefetched.current) return;
     pricesPrefetched.current = true;
+    if (!user) { setPricesReady(true); return; }
     let cancelled = false;
+
+    // Hard ceiling — never hold the splash for prices longer than 3.5s even
+    // on a slow network. The dashboard's own refresh loop will fill the gap.
+    const ceiling = window.setTimeout(() => {
+      if (!cancelled) setPricesReady(true);
+    }, 3500);
 
     (async () => {
       try {
@@ -191,7 +201,7 @@ export default function SplashOverlay() {
           await store.loadUserWatchlist();
         }
         const watchlist = useTradingStore.getState().watchlist;
-        if (!watchlist.length) return;
+        if (!watchlist.length) { if (!cancelled) setPricesReady(true); return; }
 
         // Fetch in parallel batches of 5 — same shape as the live Watchlist
         // refresh loop, so we hit the same Yahoo edge function cache.
@@ -217,11 +227,13 @@ export default function SplashOverlay() {
         }
       } catch (e) {
         console.warn('Watchlist price prefetch failed:', e);
+      } finally {
+        if (!cancelled) setPricesReady(true);
       }
     })();
 
-    return () => { cancelled = true; };
-  }, [loading, user]);
+    return () => { cancelled = true; window.clearTimeout(ceiling); };
+  }, [loading, user, isNative]);
 
   // Drop the native shield as soon as React has committed its first frame.
   // No two-phase handoff — the native splash icon is transparent, so the
@@ -262,7 +274,7 @@ export default function SplashOverlay() {
   // 100% when everything is ready. The bar is a true progress signal, not fake.
   useEffect(() => {
     if (!show) return;
-    const ceiling = assetsReady && !loading ? 99 : 90;
+    const ceiling = assetsReady && !loading && pricesReady ? 99 : 90;
     const id = setInterval(() => {
       setProgress((p) => (p < ceiling ? p + (ceiling - p) * 0.08 : p));
     }, 90);
@@ -275,7 +287,7 @@ export default function SplashOverlay() {
     if (!show) return;
     const elapsed = Date.now() - mountedAt;
     let dismissTimer: number | undefined;
-    if (!loading && assetsReady) {
+    if (!loading && assetsReady && pricesReady) {
       const remaining = Math.max(0, MIN_VISIBLE_MS - elapsed);
       dismissTimer = window.setTimeout(() => {
         setProgress(100);
@@ -291,7 +303,7 @@ export default function SplashOverlay() {
       if (dismissTimer) clearTimeout(dismissTimer);
       clearTimeout(safety);
     };
-  }, [loading, assetsReady, mountedAt, show]);
+  }, [loading, assetsReady, pricesReady, mountedAt, show]);
 
   return (
     <AnimatePresence>
