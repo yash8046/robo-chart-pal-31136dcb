@@ -749,8 +749,16 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       if (toastMsg) {
         try { toast.info(toastMsg, { description: `${displayStockSymbol(order.symbol)} · ${order.side === 'sell' ? 'SHORT' : 'LONG'} ${order.quantity}` }); } catch {}
       }
+      // Skip notification for bracket legs (parent fill auto-cancels the other leg).
+      if (order.orderCategory !== 'stop_loss' && order.orderCategory !== 'target') {
+        notifyLimitCancelled({
+          symbol: order.symbol, side: order.side, quantity: order.quantity,
+          limitPrice: order.limitPrice, orderId: order.id, reason, toastMsg,
+        });
+      }
       return true;
     };
+
 
     // Real brokerages keep DAY orders alive across non-trading days (holidays
     // and unscheduled closures) by deferring the EOD reaper. We mirror that by
