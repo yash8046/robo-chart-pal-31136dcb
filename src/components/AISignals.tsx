@@ -491,7 +491,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
         )}
       </div>
 
-      {loading && !result && <AnalysisSkeleton />}
+      {loading && !result && <AnalysisSkeleton variant="insight" />}
 
       {error && (
         <GlassCard className="p-3 flex items-center gap-2" glow="hsl(38 92% 50%)">
