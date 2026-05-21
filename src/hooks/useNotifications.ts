@@ -93,18 +93,30 @@ export function useNotifications() {
     setLoading(false);
   }, [user]);
 
-  // Merge and sort all items
+  // Derive a friendly first name for {name} interpolation in notifications.
+  const displayName = useMemo(() => {
+    const meta = (user?.user_metadata ?? {}) as { full_name?: string; name?: string };
+    const raw = (meta.full_name || meta.name || user?.email?.split('@')[0] || 'there').trim();
+    return raw.split(/\s+/)[0] || 'there';
+  }, [user]);
+
+  // Merge, personalize ({name} → displayName), and sort all items
   const items = useMemo(() => {
+    const personalize = <T extends NotificationRow>(n: T): T => ({
+      ...n,
+      title: n.title?.includes('{name}') ? n.title.replaceAll('{name}', displayName) : n.title,
+      body: n.body?.includes('{name}') ? n.body.replaceAll('{name}', displayName) : n.body,
+    });
     const all = [
-      ...personalItems.map(n => ({ ...n, _broadcast: false as const })),
-      ...broadcastItems,
+      ...personalItems.map(n => personalize({ ...n, _broadcast: false as const })),
+      ...broadcastItems.map(personalize),
     ];
     return all.sort((a, b) => {
       const important = (b.data?.importance ?? 0) - (a.data?.importance ?? 0);
       if (important !== 0 && !a.read && !b.read) return important;
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
-  }, [personalItems, broadcastItems]);
+  }, [personalItems, broadcastItems, displayName]);
 
   useEffect(() => {
     if (!user) { setLoading(false); return; }
