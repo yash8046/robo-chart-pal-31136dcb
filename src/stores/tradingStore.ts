@@ -668,9 +668,14 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
     await get().loadFromDB();
     window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
+    notifyLimitPlaced({
+      symbol, stockName, side: 'buy', quantity, limitPrice,
+      orderId: String(data?.order_id || data?.id || `${symbol}-${Date.now()}`),
+    });
     await get().checkLimitOrders();
     return true;
   },
+
 
   placeLimitSellOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity, options) => {
     if (isFeatureEnabled('paper_trading_kill', false)) throw new Error('Paper trading is temporarily disabled');
