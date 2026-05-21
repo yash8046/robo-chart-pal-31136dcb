@@ -53,7 +53,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
       setQuantity('');
       haptics.heavy();
       toast.success(`${tradeSide === 'buy' ? 'Buy' : 'Sell'} order executed`);
-      showRewardedInterstitialAfterExecution(2500).catch(() => {});
+      trackActionForAd("order");
     } catch (err: any) {
       toast.error(err?.message || 'Trade failed. Please try again.');
       return;

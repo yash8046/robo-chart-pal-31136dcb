@@ -163,7 +163,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
       if (tradeCount >= 100) unlockAchievement('trades_100');
       unlockAchievement('crypto_trader');
 
-      showRewardedInterstitialAfterExecution(2500).catch(() => {});
+      trackActionForAd("order");
       setTimeout(() => { onClose(); }, 1800);
     } catch (err: any) {
       toast.error(err?.message || 'Order failed. Try again.');

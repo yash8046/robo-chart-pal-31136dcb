@@ -107,7 +107,7 @@ export default function TradePanel() {
         setStopLossPrice('');
         setTargetPrice('');
         toast.success('Bracket order placed — SL & TP active');
-        showRewardedInterstitialAfterExecution(2500).catch(() => {});
+        trackActionForAd("order");
       } catch (err: any) {
         toast.error(err?.message || 'Bracket order failed');
       }
@@ -161,7 +161,7 @@ export default function TradePanel() {
       } else {
         toast.success(`${side === 'buy' ? 'Long' : 'Short'} simulated`);
       }
-      showRewardedInterstitialAfterExecution(2500).catch(() => {});
+      trackActionForAd("order");
     } catch (err: any) {
       toast.error(err?.message || 'Trade failed. Please try again.');
     }
