@@ -24,6 +24,7 @@ interface Props {
 export default function SwipeableNotification({ onDelete, children }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+  const actionRef = useRef<HTMLDivElement>(null);
 
   const startX = useRef(0);
   const startY = useRef(0);
@@ -37,13 +38,23 @@ export default function SwipeableNotification({ onDelete, children }: Props) {
   const [collapsing, setCollapsing] = useState(false);
 
   const applyTransform = (x: number) => {
-    if (!cardRef.current) return;
-    cardRef.current.style.transform = `translate3d(${x}px, 0, 0)`;
+    if (cardRef.current) {
+      cardRef.current.style.transform = `translate3d(${x}px, 0, 0)`;
+    }
+    // Reveal action only as wide as the swipe — Instagram style.
+    if (actionRef.current) {
+      const w = Math.min(Math.max(-x, 0), ACTION_WIDTH);
+      actionRef.current.style.width = w + 'px';
+    }
   };
 
   const setSpring = (on: boolean) => {
-    if (!cardRef.current) return;
-    cardRef.current.style.transition = on ? SPRING : 'none';
+    if (cardRef.current) {
+      cardRef.current.style.transition = on ? SPRING : 'none';
+    }
+    if (actionRef.current) {
+      actionRef.current.style.transition = on ? `width 220ms cubic-bezier(0.16, 1, 0.3, 1)` : 'none';
+    }
   };
 
   const commitDelete = useCallback(() => {
@@ -144,16 +155,22 @@ export default function SwipeableNotification({ onDelete, children }: Props) {
       className="relative rounded-xl"
       style={{ touchAction: 'pan-y' }}
     >
-      {/* Action layer (revealed beneath) */}
-      <button
-        onClick={onActionClick}
-        aria-label="Delete"
-        className="absolute inset-y-0 right-0 flex items-center justify-center gap-1 rounded-xl bg-destructive/90 active:bg-destructive text-destructive-foreground"
-        style={{ width: ACTION_WIDTH }}
+      {/* Action layer — width grows with swipe, content clipped */}
+      <div
+        ref={actionRef}
+        className="absolute inset-y-0 right-0 overflow-hidden rounded-r-xl"
+        style={{ width: 0, willChange: 'width' }}
       >
-        <Trash2 className="w-4 h-4" />
-        <span className="text-[11px] font-bold uppercase tracking-wider">Delete</span>
-      </button>
+        <button
+          onClick={onActionClick}
+          aria-label="Delete"
+          className="absolute inset-y-0 right-0 flex items-center justify-center gap-1 bg-destructive/90 active:bg-destructive text-destructive-foreground"
+          style={{ width: ACTION_WIDTH }}
+        >
+          <Trash2 className="w-4 h-4" />
+          <span className="text-[11px] font-bold uppercase tracking-wider">Delete</span>
+        </button>
+      </div>
 
       {/* Card — gesture target */}
       <div
