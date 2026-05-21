@@ -1117,10 +1117,8 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
     `${sizeMap.box} rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden ` +
     `transition-transform duration-200 ease-out group-hover:scale-[1.04] ${className}`;
 
-  // ---- Built-in SVG logo takes priority ONLY for VISA -----------------
-  // Its storage object is served with content-disposition:attachment which
-  // makes <img> render blank. All other tickers use storage as primary.
-  if (builtInLogo && (sym === 'V' || sym === 'VISA')) {
+  // ---- Built-in SVG logo takes priority for all curated brand marks ----
+  if (builtInLogo) {
     return (
       <div
         className={`${containerBase} bg-background ring-1 ring-white/10 shadow-[0_2px_10px_rgba(0,0,0,0.25)]`}
@@ -1130,6 +1128,7 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
       </div>
     );
   }
+
 
   // ---- Image attempt ---------------------------------------------------
   if (stage < sources.length) {
