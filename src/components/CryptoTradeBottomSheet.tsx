@@ -7,7 +7,7 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { formatINR } from '@/lib/exchangeRate';
-import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
+import { trackActionForAd } from '@/lib/adService';
 
 interface Props {
   open: boolean;

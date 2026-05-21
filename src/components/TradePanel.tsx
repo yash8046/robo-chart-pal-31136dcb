@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { BookmarkPlus, BookmarkCheck, FlaskConical, TrendingUp, TrendingDown, Zap, Shield, Target, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
-import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
+import { trackActionForAd } from '@/lib/adService';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { haptics } from '@/lib/haptics';
 import {

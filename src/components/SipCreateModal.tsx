@@ -94,7 +94,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
 
   const handleSubmit = async () => {
     if (!isValid || sipLimitReached) return;
-    await showAdBeforeAction();
+    
     const rawSymbol = activeSymbol.toUpperCase().trim();
     const symbol = assetType === 'stock'
       ? rawSymbol.replace(/\.(NS|BO)$/i, '')

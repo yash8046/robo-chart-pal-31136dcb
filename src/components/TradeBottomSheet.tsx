@@ -6,7 +6,7 @@ import { useSipTransactions } from '@/hooks/useSipData';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import { showRewardedInterstitialAfterExecution } from '@/lib/adService';
+import { trackActionForAd } from '@/lib/adService';
 import { haptics } from '@/lib/haptics';
 import { supabase } from '@/integrations/supabase/client';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
