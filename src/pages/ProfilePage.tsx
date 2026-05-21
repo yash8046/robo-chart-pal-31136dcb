@@ -190,7 +190,7 @@ export default function ProfilePage() {
             </div>
             <div className="flex items-center justify-between text-[9px]">
               <span className="text-muted-foreground/50 font-mono">
-                {Math.max(0, xpInLevel).toLocaleString()} / {Math.max(0, xpToNext).toLocaleString()} XP
+                {Math.max(0, xp).toLocaleString()} / {Math.max(0, xp - xpInLevel + xpToNext).toLocaleString()} XP
               </span>
               <span className="text-primary/70 font-bold">{Math.round(Math.max(0, progress))}%</span>
             </div>
