@@ -54,6 +54,7 @@ type OrderUiState =
 function classifyOrder(
   order: { timeoutAt?: number | null; expiresAt?: number | null; allowMarketFallback?: boolean },
   now: number,
+  marketOpen: boolean,
 ): OrderUiState {
   const timeoutMs = order.timeoutAt ? order.timeoutAt - now : null;
   const expiryMs = order.expiresAt ? order.expiresAt - now : null;
@@ -62,12 +63,19 @@ function classifyOrder(
   if (timeoutMs !== null && timeoutMs <= 0 && !order.allowMarketFallback) {
     return { kind: 'auto_cancel' };
   }
-  if (order.timeoutAt == null && order.expiresAt == null) return { kind: 'queued' };
+  // No deadlines → queued during a holiday/weekend. If market is open right
+  // now, treat as a normal waiting order so the user sees "waiting to hit target".
+  if (order.timeoutAt == null && order.expiresAt == null) {
+    if (marketOpen) return { kind: 'pending', timeoutMs: null, expiryMs: null };
+    return { kind: 'queued' };
+  }
   if (timeoutMs !== null && timeoutMs > 0 && order.allowMarketFallback) {
     return { kind: 'fallback_soon', msLeft: timeoutMs, expiryMs };
   }
   return { kind: 'pending', timeoutMs, expiryMs };
 }
+
+
 
 interface BadgeSpec {
   label: string;
