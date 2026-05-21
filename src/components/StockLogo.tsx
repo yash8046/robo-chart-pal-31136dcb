@@ -328,7 +328,12 @@ function pickGradient(seed: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
-type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | 'bajajfin' | 'bajajauto' | 'tcs' | 'hdfcbank' | 'kotakbank' | 'tatamotors' | 'ntpc' | 'titan' | 'nvda' | 'amzn' | 'meta' | 'msft' | 'googl' | 'tsla' | 'nflx' | 'wipro' | 'sunpharma' | 'hcltech' | 'maruti' | 'adanient' | 'hindunilvr' | 'itc' | 'powergrid' | 'tatasteel' | 'coalindia' | 'asianpaint' | 'nestleind' | 'jswsteel' | 'cipla' | 'techm' | 'tatacomm' | 'abcapital' | 'visa';
+type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | 'bajajfin' | 'bajajauto' | 'tcs' | 'hdfcbank' | 'kotakbank' | 'tatamotors' | 'ntpc' | 'titan' | 'nvda' | 'amzn' | 'meta' | 'msft' | 'googl' | 'tsla' | 'nflx' | 'wipro' | 'sunpharma' | 'hcltech' | 'maruti' | 'adanient' | 'hindunilvr' | 'itc' | 'powergrid' | 'tatasteel' | 'coalindia' | 'asianpaint' | 'nestleind' | 'jswsteel' | 'cipla' | 'techm' | 'tatacomm' | 'abcapital' | 'visa'
+  | 'aal' | 'dal' | 'ual' | 'luv' | 'ba' | 'jpm' | 'bac' | 'wfc' | 'gs' | 'ms'
+  | 'axp' | 'mastercard' | 'pypl' | 'coin' | 'hood' | 'sofi' | 'pltr' | 'snow' | 'crm' | 'adbe'
+  | 'orcl' | 'csco' | 'ibm' | 'intc' | 'amd' | 'qcom' | 'avgo' | 'ko' | 'pep' | 'wmt'
+  | 'cost' | 'tgt' | 'hd' | 'nke' | 'sbux' | 'mcd' | 'dis' | 'spot' | 'uber' | 'jnj'
+  | 'pfe' | 'lly' | 'unh' | 'cvs' | 'baba' | 'tsm' | 'paytm' | 'irctc' | 'lici' | 'nykaa';
 
 function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
   const sym = cleanSymbol(symbol);
@@ -351,9 +356,53 @@ function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
     JSWSTEEL: 'jswsteel', CIPLA: 'cipla', TECHM: 'techm',
     TATACOMM: 'tatacomm', ABCAPITAL: 'abcapital',
     V: 'visa', VISA: 'visa',
+    // ---- 50 new brand wordmarks ----
+    AAL: 'aal', DAL: 'dal', UAL: 'ual', LUV: 'luv', BA: 'ba',
+    JPM: 'jpm', BAC: 'bac', WFC: 'wfc', GS: 'gs', MS: 'ms',
+    AXP: 'axp', MA: 'mastercard', MASTERCARD: 'mastercard',
+    PYPL: 'pypl', COIN: 'coin', HOOD: 'hood', SOFI: 'sofi', PLTR: 'pltr',
+    SNOW: 'snow', CRM: 'crm', ADBE: 'adbe', ORCL: 'orcl', CSCO: 'csco',
+    IBM: 'ibm', INTC: 'intc', AMD: 'amd', QCOM: 'qcom', AVGO: 'avgo',
+    KO: 'ko', PEP: 'pep', WMT: 'wmt', COST: 'cost', TGT: 'tgt',
+    HD: 'hd', NKE: 'nke', SBUX: 'sbux', MCD: 'mcd', DIS: 'dis',
+    SPOT: 'spot', UBER: 'uber', JNJ: 'jnj', PFE: 'pfe', LLY: 'lly',
+    UNH: 'unh', CVS: 'cvs', BABA: 'baba', TSM: 'tsm',
+    PAYTM: 'paytm', IRCTC: 'irctc', LICI: 'lici', NYKAA: 'nykaa',
   };
   return map[sym] || null;
 }
+
+// Compact reusable wordmark renderer for simple text-on-brand-color logos.
+// Mirrors the look of the existing hand-coded marks (TCS, AMZN, NFLX, etc.).
+function Wordmark({
+  bg, fg = '#FFFFFF', text, size = 14, accent, accentColor,
+  sub, subColor, italic, weight = 900, letterSpacing = -0.3,
+}: {
+  bg: string; fg?: string; text: string; size?: number;
+  accent?: boolean; accentColor?: string;
+  sub?: string; subColor?: string; italic?: boolean;
+  weight?: number; letterSpacing?: number;
+}) {
+  return (
+    <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+      <rect width="64" height="64" rx="14" fill={bg} />
+      <text
+        x="32" y={sub ? 28 : 36} textAnchor="middle" dominantBaseline="middle"
+        fill={fg} fontFamily="Inter, Arial, sans-serif"
+        fontSize={size} fontWeight={weight} fontStyle={italic ? 'italic' : 'normal'}
+        letterSpacing={letterSpacing}
+      >{text}</text>
+      {accent && <rect x="14" y={sub ? 36 : 44} width="36" height="2.5" rx="1.25" fill={accentColor || fg} opacity="0.85" />}
+      {sub && (
+        <text x="32" y={46} textAnchor="middle" dominantBaseline="middle"
+          fill={subColor || fg} fontFamily="Inter, Arial, sans-serif"
+          fontSize="7" fontWeight="700" letterSpacing="0.6" opacity="0.85"
+        >{sub}</text>
+      )}
+    </svg>
+  );
+}
+
 
 function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuiltInLogo>> }) {
   if (kind === 'axis') {
@@ -908,11 +957,91 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
     );
   }
 
-
-
+  // ---- 50 brand wordmarks (stylized text in brand colors) ----
+  if (kind === 'aal') return <Wordmark bg="#0078D2" text="AA" size={22} sub="AMERICAN" />;
+  if (kind === 'dal') return <Wordmark bg="#003366" text="DELTA" size={12} accent accentColor="#E01933" />;
+  if (kind === 'ual') return <Wordmark bg="#002244" text="UNITED" size={11} accent accentColor="#3399CC" />;
+  if (kind === 'luv') return <Wordmark bg="#304CB2" text="SOUTHWEST" size={7.5} accent accentColor="#F9B612" />;
+  if (kind === 'ba') return <Wordmark bg="#0033A0" text="BOEING" size={11} accent accentColor="#FFFFFF" />;
+  if (kind === 'jpm') return <Wordmark bg="#0F4C81" text="JPM" size={18} sub="CHASE" />;
+  if (kind === 'bac') return <Wordmark bg="#012169" text="BofA" size={16} accent accentColor="#E31837" />;
+  if (kind === 'wfc') return <Wordmark bg="#B31B1B" fg="#FFCD41" text="WF" size={22} sub="WELLS FARGO" subColor="#FFFFFF" />;
+  if (kind === 'gs') return <Wordmark bg="#7399C6" text="GS" size={22} sub="GOLDMAN" />;
+  if (kind === 'ms') return <Wordmark bg="#00355E" text="MS" size={22} sub="MORGAN STANLEY" />;
+  if (kind === 'axp') return <Wordmark bg="#006FCF" text="AMEX" size={13} accent accentColor="#FFFFFF" />;
+  if (kind === 'mastercard') return (
+    <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+      <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+      <circle cx="26" cy="32" r="13" fill="#EB001B" />
+      <circle cx="38" cy="32" r="13" fill="#F79E1B" opacity="0.92" />
+      <path d="M32 23a13 13 0 0 1 0 18 13 13 0 0 1 0-18Z" fill="#FF5F00" />
+    </svg>
+  );
+  if (kind === 'pypl') return <Wordmark bg="#003087" fg="#009CDE" text="P" size={28} sub="PayPal" subColor="#FFFFFF" />;
+  if (kind === 'coin') return <Wordmark bg="#0052FF" text="COIN" size={14} accent />;
+  if (kind === 'hood') return <Wordmark bg="#00C805" text="Hood" size={14} accent accentColor="#FFFFFF" />;
+  if (kind === 'sofi') return <Wordmark bg="#00A4E4" text="SoFi" size={16} accent accentColor="#FFFFFF" />;
+  if (kind === 'pltr') return <Wordmark bg="#101113" text="PLTR" size={13} accent accentColor="#26B6E8" />;
+  if (kind === 'snow') return <Wordmark bg="#29B5E8" text="snow" size={14} accent accentColor="#FFFFFF" />;
+  if (kind === 'crm') return <Wordmark bg="#00A1E0" text="CRM" size={15} sub="salesforce" />;
+  if (kind === 'adbe') return <Wordmark bg="#FA0F00" text="A" size={32} sub="Adobe" />;
+  if (kind === 'orcl') return <Wordmark bg="#C74634" text="ORACLE" size={10} accent accentColor="#FFFFFF" />;
+  if (kind === 'csco') return <Wordmark bg="#1BA0D7" text="cisco" size={14} accent accentColor="#FFFFFF" />;
+  if (kind === 'ibm') return <Wordmark bg="#052FAD" text="IBM" size={20} accent accentColor="#FFFFFF" />;
+  if (kind === 'intc') return <Wordmark bg="#0071C5" text="intel" size={16} italic />;
+  if (kind === 'amd') return <Wordmark bg="#000000" fg="#77B900" text="AMD" size={18} />;
+  if (kind === 'qcom') return <Wordmark bg="#3253DC" text="Q" size={30} sub="Qualcomm" />;
+  if (kind === 'avgo') return <Wordmark bg="#CC092F" text="AVGO" size={13} sub="BROADCOM" />;
+  if (kind === 'ko') return <Wordmark bg="#F40009" text="Coca" size={14} sub="COLA" italic />;
+  if (kind === 'pep') return <Wordmark bg="#004B93" fg="#FFFFFF" text="PEPSI" size={11} accent accentColor="#E32934" />;
+  if (kind === 'wmt') return <Wordmark bg="#0071CE" fg="#FFC220" text="Walmart" size={11} accent accentColor="#FFC220" />;
+  if (kind === 'cost') return <Wordmark bg="#E32129" fg="#FFFFFF" text="COSTCO" size={11} accent accentColor="#005DAA" />;
+  if (kind === 'tgt') return (
+    <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+      <rect width="64" height="64" rx="14" fill="#CC0000" />
+      <circle cx="32" cy="32" r="16" fill="#FFFFFF" />
+      <circle cx="32" cy="32" r="10" fill="#CC0000" />
+      <circle cx="32" cy="32" r="4.5" fill="#FFFFFF" />
+    </svg>
+  );
+  if (kind === 'hd') return <Wordmark bg="#F96302" text="HD" size={24} sub="HOME DEPOT" />;
+  if (kind === 'nke') return (
+    <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+      <rect width="64" height="64" rx="14" fill="#111111" />
+      <path d="M14 38c8-9 21-15 32-12-9 1-19 7-26 13-3 2.5-5 2-6-1Z" fill="#FFFFFF" />
+    </svg>
+  );
+  if (kind === 'sbux') return (
+    <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+      <rect width="64" height="64" rx="14" fill="#006241" />
+      <circle cx="32" cy="32" r="16" fill="none" stroke="#FFFFFF" strokeWidth="3" />
+      <text x="32" y="36" textAnchor="middle" fill="#FFFFFF" fontFamily="Inter" fontSize="14" fontWeight="900">★</text>
+    </svg>
+  );
+  if (kind === 'mcd') return (
+    <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+      <rect width="64" height="64" rx="14" fill="#DA291C" />
+      <path d="M14 50V22c0-5 4-8 8-8s7 3 10 10c3-7 6-10 10-10s8 3 8 8v28h-8V28l-6 22h-8L22 28v22h-8Z" fill="#FFC72C" />
+    </svg>
+  );
+  if (kind === 'dis') return <Wordmark bg="#1A237E" text="Disney" size={13} italic letterSpacing={-0.5} />;
+  if (kind === 'spot') return <Wordmark bg="#1DB954" fg="#000000" text="Spotify" size={11} weight={800} />;
+  if (kind === 'uber') return <Wordmark bg="#000000" text="Uber" size={16} weight={800} />;
+  if (kind === 'jnj') return <Wordmark bg="#FFFFFF" fg="#D71921" text="J&amp;J" size={20} italic sub="Johnson" subColor="#D71921" />;
+  if (kind === 'pfe') return <Wordmark bg="#0093D0" text="Pfizer" size={14} italic accent accentColor="#FFFFFF" />;
+  if (kind === 'lly') return <Wordmark bg="#D52B1E" text="Lilly" size={16} italic accent accentColor="#FFFFFF" />;
+  if (kind === 'unh') return <Wordmark bg="#002677" text="UNH" size={18} sub="UnitedHealth" />;
+  if (kind === 'cvs') return <Wordmark bg="#CC0000" text="CVS" size={20} sub="Health" />;
+  if (kind === 'baba') return <Wordmark bg="#FF6A00" text="Alibaba" size={11} accent accentColor="#FFFFFF" />;
+  if (kind === 'tsm') return <Wordmark bg="#C8102E" text="tsmc" size={16} accent accentColor="#FFFFFF" />;
+  if (kind === 'paytm') return <Wordmark bg="#FFFFFF" fg="#002970" text="Paytm" size={14} accent accentColor="#00BAF2" />;
+  if (kind === 'irctc') return <Wordmark bg="#F47216" text="IRCTC" size={13} accent accentColor="#FFFFFF" />;
+  if (kind === 'lici') return <Wordmark bg="#FFFFFF" fg="#002F6C" text="LIC" size={22} sub="of India" subColor="#FBB116" />;
+  if (kind === 'nykaa') return <Wordmark bg="#FFFFFF" fg="#FC2779" text="Nykaa" size={14} accent accentColor="#FC2779" />;
 
   return null;
 }
+
 
 interface Props {
   symbol: string;
