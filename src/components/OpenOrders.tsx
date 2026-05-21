@@ -274,10 +274,11 @@ export default function OpenOrders() {
                   <p className="font-mono text-[11px] font-bold text-foreground/80">{order.quantity}</p>
                 </div>
                 <div>
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{order.side === 'sell' ? 'Reserved' : 'Locked'}</p>
+                  <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{order.side === 'sell' ? 'Shares on Hold' : 'Cash on Hold'}</p>
                   <p className="font-mono text-[11px] font-bold text-warning/80">
-                    {order.side === 'sell' ? `${order.quantity} sh` : formatINR(order.lockedAmount)}
+                    {order.side === 'sell' ? `${order.quantity} shares` : formatINR(order.lockedAmount)}
                   </p>
+
                 </div>
               </div>
 
