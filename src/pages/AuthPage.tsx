@@ -106,7 +106,11 @@ export default function AuthPage() {
           },
         });
         if (error) throw error;
-        toast.success('Check your inbox to verify your email!');
+        if (emailVerificationEnabled) {
+          toast.success('Check your inbox to verify your email!');
+        } else {
+          toast.success('Account created!');
+        }
       }
     } catch (error: any) {
       toast.error(error.message);
