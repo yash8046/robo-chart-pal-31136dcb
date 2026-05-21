@@ -282,12 +282,38 @@ function StatusBarGuard() {
 const App = () => {
   useEffect(() => {
     document.title = "Algo Insight";
-    setupDeepLinkListener();
-    initNativeGoogleAuth();
 
-    // Warm up every user-reachable route chunk during idle time so subsequent
-    // navigations land instantly — no Suspense fallback, no transition flash.
-    preloadAllRouteChunks();
+    // COLD-START SAFETY (Android): the very first app open (or after the user
+    // clears app data / browser cache) is the WebView's worst memory moment —
+    // SDKs are JIT-compiling, fonts/icons/route chunks are streaming in, and
+    // Splash + AdMob + Billing are warming on the native side. Firing more
+    // dynamic imports synchronously from App-mount used to push low-RAM
+    // Android devices over the OOM line and the OS would kill the renderer
+    // right while the user was looking at the login screen ("crashes on first
+    // open, fine after"). Defer every non-critical bootstrap until the main
+    // thread is idle so cold-start has all the headroom it needs.
+    const ric: (cb: () => void, opts?: { timeout: number }) => number =
+      (window as any).requestIdleCallback ||
+      ((cb: () => void) => window.setTimeout(cb, 1500));
+
+    const runBootstrap = () => {
+      try { setupDeepLinkListener(); } catch (e) { console.warn('setupDeepLinkListener failed (ignored):', e); }
+      try { initNativeGoogleAuth(); } catch (e) { console.warn('initNativeGoogleAuth failed (ignored):', e); }
+      // On native, SplashOverlay's own serialized idle warmup handles route
+      // chunks one-at-a-time. Running the App-level batch in parallel on top
+      // of it is what historically OOM'd the cold-start WebView. Web build
+      // has no such constraint — warm aggressively there.
+      if (!Capacitor.isNativePlatform()) {
+        try { preloadAllRouteChunks(); } catch {}
+      }
+    };
+
+    if (Capacitor.isNativePlatform()) {
+      // Hard floor 1500ms so we never race the React first-paint on cold start.
+      window.setTimeout(() => ric(runBootstrap, { timeout: 4000 }), 1500);
+    } else {
+      runBootstrap();
+    }
 
     // Intercept OAuth error fragments that HashRouter would treat as routes
     const hash = window.location.hash;
