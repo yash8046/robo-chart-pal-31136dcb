@@ -326,6 +326,23 @@ Deno.serve(async (req) => {
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
+    // ─── Fetch display names for {name} interpolation (only if needed) ───
+    const needsName = title.includes('{name}') || body.includes('{name}');
+    const nameByUser = new Map<string, string>();
+    if (needsName) {
+      const uids = Array.from(new Set(tokenRows.map((r: any) => r.user_id)));
+      const { data: profileRows } = await admin
+        .from('profiles')
+        .select('user_id, full_name')
+        .in('user_id', uids);
+      for (const p of profileRows || []) {
+        const full = (p as any).full_name?.trim();
+        if (full) nameByUser.set((p as any).user_id, full.split(/\s+/)[0]);
+      }
+    }
+    const personalize = (s: string, uid: string) =>
+      needsName ? s.split('{name}').join(nameByUser.get(uid) || 'there') : s;
+
     const accessToken = await getAccessToken(serviceAccount);
 
     let sent = 0, failed = 0;
@@ -337,7 +354,12 @@ Deno.serve(async (req) => {
     for (let i = 0; i < tokenRows.length; i += 50) {
       const batch = tokenRows.slice(i, i + 50);
       const results = await Promise.all(
-        batch.map((row: any) => sendFcm(projectId, accessToken, row.token, title, body, stringData))
+        batch.map((row: any) => sendFcm(
+          projectId, accessToken, row.token,
+          personalize(title, row.user_id),
+          personalize(body, row.user_id),
+          stringData,
+        ))
       );
       results.forEach((r, idx) => {
         if (r.ok) sent++;
