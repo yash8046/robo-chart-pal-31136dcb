@@ -164,11 +164,11 @@ export default function AdminAIModelsPage() {
                       )}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="w-72">
+                  <div className="flex items-center gap-2 w-full md:w-auto md:shrink-0">
+                    <div className="flex-1 md:w-72 md:flex-none min-w-0">
                       <Label className="sr-only">Model</Label>
                       <Select value={draft} onValueChange={(v) => setDrafts((d) => ({ ...d, [slot.key]: v }))}>
-                        <SelectTrigger><SelectValue placeholder="Choose a model" /></SelectTrigger>
+                        <SelectTrigger className="w-full"><SelectValue placeholder="Choose a model" /></SelectTrigger>
                         <SelectContent>
                           {MODEL_CHOICES.map((c) => (
                             <SelectItem key={c.value} value={c.value}>
@@ -178,18 +178,18 @@ export default function AdminAIModelsPage() {
                               </div>
                             </SelectItem>
                           ))}
-                          {/* Allow keeping a value not in the curated list (e.g. preview models removed later) */}
                           {current && !MODEL_CHOICES.some((c) => c.value === current) && (
                             <SelectItem value={current}>{current} (custom)</SelectItem>
                           )}
                         </SelectContent>
                       </Select>
                     </div>
-                    <Button onClick={() => save(slot.key)} disabled={!dirty || saving === slot.key}>
-                      {saving === slot.key ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-                      Save
+                    <Button onClick={() => save(slot.key)} disabled={!dirty || saving === slot.key} size="icon" className="shrink-0 md:size-auto md:px-4">
+                      {saving === slot.key ? <Loader2 className="h-4 w-4 animate-spin md:mr-2" /> : <Save className="h-4 w-4 md:mr-2" />}
+                      <span className="hidden md:inline">Save</span>
                     </Button>
                   </div>
+
                 </div>
               </Card>
             );
