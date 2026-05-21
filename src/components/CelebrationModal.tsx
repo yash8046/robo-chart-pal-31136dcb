@@ -90,7 +90,7 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
       centered
       maxWidth={320}
       showClose={false}
-      closeOnBackdrop={false}
+      closeOnBackdrop={true}
       swipeToClose={false}
       zIndex={9500}
     >
