@@ -448,7 +448,7 @@ export default function StockDetailPage() {
   const [tradeSheet, setTradeSheet] = useState<{ open: boolean; side: 'buy' | 'sell' }>({ open: false, side: 'buy' });
   const [usdToInr, setUsdToInr] = useState(85.5);
   const [chartTf, setChartTf] = useState('1D');
-  const [chartCandles, setChartCandles] = useState<YahooCandle[]>([]);
+  const [chartCandles, setChartCandles] = useState<YahooCandle[]>(seed?.candles ?? []);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const livePriceRef = useRef<number | null>(null);
   const [niftyConstituents, setNiftyConstituents] = useState<NiftyConstituent[]>([]);
