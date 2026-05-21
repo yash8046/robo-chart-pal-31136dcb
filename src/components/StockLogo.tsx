@@ -374,6 +374,19 @@ function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
     SPOT: 'spot', UBER: 'uber', JNJ: 'jnj', PFE: 'pfe', LLY: 'lly',
     UNH: 'unh', CVS: 'cvs', BABA: 'baba', TSM: 'tsm',
     PAYTM: 'paytm', IRCTC: 'irctc', LICI: 'lici', NYKAA: 'nykaa',
+    // ---- 50 more (batch 2) ----
+    GE: 'ge', F: 'ford', GM: 'gm', T: 'att', VZ: 'vz', TMUS: 'tmus', CMCSA: 'cmcsa',
+    XOM: 'xom', CVX: 'cvx', COP: 'cop', OXY: 'oxy',
+    BLK: 'blk', SCHW: 'schw', C: 'citi', USB: 'usb', PNC: 'pnc', BRKB: 'brkb', 'BRK.B': 'brkb',
+    CAT: 'cat', DE: 'deere', HON: 'hon', RTX: 'rtx', LMT: 'lmt', NOC: 'noc', MMM: 'mmm',
+    DG: 'dg', DLTR: 'dltr', KR: 'kr', MDLZ: 'mdlz', MO: 'mo', PM: 'pm',
+    CL: 'cl', EL: 'el',
+    ABT: 'abt', MRK: 'mrk', BMY: 'bmy', AMGN: 'amgn', GILD: 'gild',
+    DHR: 'dhr', TMO: 'tmo', ABBV: 'abbv', AMT: 'amt', PLD: 'pld',
+    BTC: 'btc', BTCUSDT: 'btc', ETH: 'eth', ETHUSDT: 'eth', BNB: 'bnb', BNBUSDT: 'bnb',
+    SOL: 'sol', SOLUSDT: 'sol', DOGE: 'doge', DOGEUSDT: 'doge',
+    XRP: 'xrp', XRPUSDT: 'xrp', ADA: 'ada', ADAUSDT: 'ada',
+    MATIC: 'matic', MATICUSDT: 'matic',
   };
   return map[sym] || null;
 }
