@@ -1117,8 +1117,18 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
     `${sizeMap.box} rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden ` +
     `transition-transform duration-200 ease-out group-hover:scale-[1.04] ${className}`;
 
-  // ---- Built-in SVG logo takes priority for all curated brand marks ----
-  if (builtInLogo) {
+  // ---- Top-priority built-ins: only V/VISA + the 50 newly-added wordmarks.
+  // Older built-ins (sbi, tsla, apple, nvda, msft, ...) stay in the FALLBACK
+  // slot below so their real fetched image logos win when available.
+  const TOP_PRIORITY_BUILTINS = new Set<BuiltInLogoKind>([
+    'visa',
+    'aal','dal','ual','luv','ba','jpm','bac','wfc','gs','ms','axp','mastercard',
+    'pypl','coin','hood','sofi','pltr','snow','crm','adbe','orcl','csco','ibm',
+    'intc','amd','qcom','avgo','ko','pep','wmt','cost','tgt','hd','nke','sbux',
+    'mcd','dis','spot','uber','jnj','pfe','lly','unh','cvs','baba','tsm',
+    'paytm','irctc','lici','nykaa',
+  ]);
+  if (builtInLogo && TOP_PRIORITY_BUILTINS.has(builtInLogo)) {
     return (
       <div
         className={`${containerBase} bg-background ring-1 ring-white/10 shadow-[0_2px_10px_rgba(0,0,0,0.25)]`}
@@ -1128,6 +1138,7 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
       </div>
     );
   }
+
 
 
   // ---- Image attempt ---------------------------------------------------
