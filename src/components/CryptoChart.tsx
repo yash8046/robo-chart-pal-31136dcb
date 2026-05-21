@@ -228,13 +228,20 @@ export default function CryptoChart({
 
       let disposed = false;
       let resizeRaf: number | null = null;
+      let lastW = 0;
+      let lastH = 0;
       const scheduleResize = () => {
         if (disposed) return;
         if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
         resizeRaf = requestAnimationFrame(() => {
           resizeRaf = null;
           if (disposed || !chartRef.current) return;
-          try { chart.applyOptions({ width: chartRef.current.clientWidth, height: chartRef.current.clientHeight }); } catch {}
+          const w = chartRef.current.clientWidth;
+          const h = chartRef.current.clientHeight;
+          // Skip redundant applyOptions — see TradingChart for rationale.
+          if (w === lastW && h === lastH) return;
+          lastW = w; lastH = h;
+          try { chart.applyOptions({ width: w, height: h }); } catch {}
         });
       };
       const observer = new ResizeObserver(scheduleResize);
@@ -494,7 +501,7 @@ export default function CryptoChart({
           </div>
         </div>
         <div className="chart-container-debug relative flex-1 min-h-0 overflow-hidden">
-          <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
+          <div ref={chartRef} className="chart-gpu absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
           <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
             <ChartOverlay
               chart={chartApi}
@@ -770,7 +777,7 @@ export default function CryptoChart({
         }}
       >
         <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
-          <div ref={chartRef} className="absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
+          <div ref={chartRef} className="chart-gpu absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
           {!minimal && (
             <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
               <ChartOverlay
