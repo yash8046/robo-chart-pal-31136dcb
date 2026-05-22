@@ -472,8 +472,8 @@ const Index = () => {
                     {isActive && (
                       <motion.div
                         layoutId="home-tab-pill"
-                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                        className="absolute inset-0 rounded-full bg-primary/10 -z-10"
+                        transition={{ type: 'spring', stiffness: 320, damping: 34, mass: 0.7 }}
+                        className="absolute inset-0 rounded-full bg-primary/15 shadow-[0_0_18px_hsl(var(--primary)/0.16),inset_0_0_0_1px_hsl(var(--primary)/0.24)] -z-10"
                       />
                     )}
                     <tab.icon className="w-3.5 h-3.5" />
