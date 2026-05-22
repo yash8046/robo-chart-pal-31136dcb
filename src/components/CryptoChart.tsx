@@ -19,6 +19,7 @@ import { useGamificationContext } from '@/contexts/GamificationContext';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
+import { formatIstTick, formatIstFull } from '@/lib/chartTime';
 
 const INTERVALS = [
   { label: '1m', value: '1m' },
@@ -212,25 +213,10 @@ export default function CryptoChart({
           timeVisible: true,
           secondsVisible: false,
           rightOffset: 10,
-          tickMarkFormatter: (time: any) => {
-            const ms = (typeof time === 'number' ? time : new Date(time as string).getTime() / 1000) * 1000;
-            const d = new Date(ms);
-            const parts = new Intl.DateTimeFormat('en-IN', {
-              timeZone: 'Asia/Kolkata', hour12: false,
-              month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit',
-            }).formatToParts(d).reduce((a: any, p) => (a[p.type] = p.value, a), {});
-            return `${parts.day} ${parts.month} ${parts.hour}:${parts.minute}`;
-          },
+          tickMarkFormatter: (time: any) => formatIstTick(time),
         },
         localization: {
-          timeFormatter: (time: any) => {
-            const ms = (typeof time === 'number' ? time : new Date(time as string).getTime() / 1000) * 1000;
-            return new Date(ms).toLocaleString('en-IN', {
-              timeZone: 'Asia/Kolkata', hour12: false,
-              year: 'numeric', month: 'short', day: '2-digit',
-              hour: '2-digit', minute: '2-digit',
-            }) + ' IST';
-          },
+          timeFormatter: (time: any) => formatIstFull(time),
         },
       });
 

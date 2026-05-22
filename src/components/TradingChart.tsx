@@ -22,6 +22,7 @@ import { useNavigate } from 'react-router-dom';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 import SlTpChartLines from '@/components/SlTpChartLines';
+import { formatIstTick, formatIstFull } from '@/lib/chartTime';
 
 const TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W'];
 
@@ -243,26 +244,11 @@ export default function TradingChart({
           borderColor: chartTheme.border,
           timeVisible: true,
           rightOffset: 10,
-          tickMarkFormatter: (time: any) => {
-            const ms = (typeof time === 'number' ? time : new Date(time as string).getTime() / 1000) * 1000;
-            const d = new Date(ms);
-            const parts = new Intl.DateTimeFormat('en-IN', {
-              timeZone: 'Asia/Kolkata', hour12: false,
-              year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit',
-            }).formatToParts(d).reduce((a: any, p) => (a[p.type] = p.value, a), {});
-            return `${parts.day} ${parts.month} ${parts.hour}:${parts.minute}`;
-          },
+          tickMarkFormatter: (time: any) => formatIstTick(time),
         },
         localization: {
           priceFormatter: (p: number) => (marketRegion === 'US' ? '$' : '₹') + p.toFixed(2),
-          timeFormatter: (time: any) => {
-            const ms = (typeof time === 'number' ? time : new Date(time as string).getTime() / 1000) * 1000;
-            return new Date(ms).toLocaleString('en-IN', {
-              timeZone: 'Asia/Kolkata', hour12: false,
-              year: 'numeric', month: 'short', day: '2-digit',
-              hour: '2-digit', minute: '2-digit', second: '2-digit',
-            }) + ' IST';
-          },
+          timeFormatter: (time: any) => formatIstFull(time),
         },
       });
 
