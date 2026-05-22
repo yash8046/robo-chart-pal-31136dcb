@@ -938,6 +938,19 @@ export default function StockDetailPage() {
           <p className="text-[10px] text-muted-foreground/50 font-mono">{displayStockSymbol(data.yahooSymbol, data.symbol)} · {data.exchange}</p>
         </div>
         <button
+          onClick={openFullChart}
+          className="w-10 h-10 rounded-xl flex items-center justify-center active:scale-90 transition-all"
+          style={{
+            background: 'hsl(0 0% 100% / 0.04)',
+            border: '1px solid hsl(0 0% 100% / 0.08)',
+            backdropFilter: 'blur(12px)',
+          }}
+          title="Open in full chart"
+          aria-label="Open in full chart"
+        >
+          <Maximize2 className="w-4 h-4 text-muted-foreground" />
+        </button>
+        <button
           onClick={toggleWatchlist}
           disabled={watchlistBusy}
           className="relative w-10 h-10 rounded-xl flex items-center justify-center active:scale-90 transition-all disabled:opacity-50"
