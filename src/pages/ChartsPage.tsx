@@ -16,10 +16,13 @@ import { useFeatureEnabled } from '@/lib/featureFlags';
 
 interface MasterStock { symbol: string; name: string; yahoo_symbol: string | null; }
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
+const isIndianYahooSymbol = (symbol?: string | null) => {
+  const yahoo = symbol?.toUpperCase() ?? '';
+  return yahoo.endsWith('.NS') || yahoo.endsWith('.BO') || INDIAN_INDICES.includes(yahoo) || yahoo.startsWith('^');
+};
 const isIndianStockItem = (stock: Pick<MasterStock, 'symbol' | 'yahoo_symbol'>) => {
-  const yahoo = stock.yahoo_symbol?.toUpperCase() ?? '';
   const symbol = stock.symbol.toUpperCase();
-  return yahoo.endsWith('.NS') || yahoo.endsWith('.BO') || INDIAN_INDICES.includes(yahoo) || INDIAN_INDICES.includes(symbol);
+  return isIndianYahooSymbol(stock.yahoo_symbol) || INDIAN_INDICES.includes(symbol);
 };
 
 type ChartMode = 'stocks' | 'crypto';
@@ -35,7 +38,7 @@ const CRYPTO_INTERVALS = [
 
 export default function ChartsPage() {
   const location = useLocation();
-  const navState = location.state as { mode?: ChartMode; symbol?: string } | null;
+  const navState = location.state as { mode?: ChartMode; symbol?: string; yahooSymbol?: string; region?: 'IN' | 'US'; fullscreen?: boolean } | null;
   const [mode, setMode] = useState<ChartMode>(navState?.mode || 'stocks');
   const { watchlist, selectedSymbol, setSelectedSymbol, selectedTimeframe, setSelectedTimeframe, marketRegion, setMarketRegion } = useTradingStore();
   const { selectedPair, setSelectedPair, selectedInterval, setSelectedInterval } = useCryptoStore();
@@ -51,7 +54,7 @@ export default function ChartsPage() {
   const [searchTarget, setSearchTarget] = useState<1 | 2>(1);
   const [pane2Symbol, setPane2Symbol] = useState<string>('^BSESN');
   const [pane2Region, setPane2Region] = useState<'IN' | 'US'>('IN');
-  const [pane2Timeframe, setPane2Timeframe] = useState<string>('1D');
+  const [pane2Timeframe, setPane2Timeframe] = useState<string>('5m');
   const [pane2Pair, setPane2Pair] = useState<string>('ETHUSDT');
   const [pane2Interval, setPane2Interval] = useState<string>('1h');
   const [isPhonePortrait, setIsPhonePortrait] = useState(false);
@@ -117,10 +120,20 @@ export default function ChartsPage() {
 
   useEffect(() => {
     if (navState?.symbol) {
-      if (navState.mode === 'stocks') setSelectedSymbol(navState.symbol);
+      if (navState.mode === 'stocks') {
+        setSelectedSymbol(navState.symbol);
+        const nextRegion = navState.region ?? (isIndianYahooSymbol(navState.yahooSymbol || navState.symbol) ? 'IN' : 'US');
+        setMarketRegion(nextRegion);
+        if (navState.fullscreen) {
+          setFullscreen(true);
+          document.body.classList.add('charts-fullscreen');
+          enterFullscreenStatusBar();
+          trackFeatureUse('fullscreen_uses').catch(() => {});
+        }
+      }
       else if (navState.mode === 'crypto') setSelectedPair(navState.symbol);
     }
-  }, [navState]);
+  }, [navState, setMarketRegion, setSelectedPair, setSelectedSymbol, trackFeatureUse]);
 
   useEffect(() => {
     const nav = document.querySelector<HTMLElement>('[data-mobile-bottom-nav]');
