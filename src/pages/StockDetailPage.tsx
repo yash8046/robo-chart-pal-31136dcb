@@ -908,6 +908,8 @@ export default function StockDetailPage() {
           timeframe={chartTf}
           onTimeframeChange={handleTimeframeChange}
           onOpenFullChart={openFullChart}
+          yahooSymbol={data.yahooSymbol}
+          marketRegion={isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US'}
         />
 
         {/* Today's Range Bar */}
