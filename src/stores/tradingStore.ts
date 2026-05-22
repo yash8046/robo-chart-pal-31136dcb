@@ -282,7 +282,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   trades: [],
   limitOrders: [],
   selectedSymbol: 'NIFTY 50',
-  selectedTimeframe: '1D',
+  selectedTimeframe: '5m',
   watchlist: [],
   watchlistLoaded: false,
   currentChartPrice: 0,
