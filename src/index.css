@@ -579,12 +579,11 @@ html.is-native [contenteditable="true"] {
 
 /* Page-level enter used by PageTransition on native. 160ms, single frame budget. */
 @keyframes native-page-enter-kf {
-  from { opacity: 0; transform: translate3d(0, 4px, 0); }
+  from { opacity: 0; transform: translate3d(24px, 0, 0); }
   to   { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 .native-page-enter {
-  animation: native-page-enter-kf 160ms var(--ease-out-soft) both;
-  /* will-change is auto-removed when animation ends (per spec) */
+  animation: native-page-enter-kf 260ms var(--ease-out-soft) both;
   will-change: opacity, transform;
 }
 
