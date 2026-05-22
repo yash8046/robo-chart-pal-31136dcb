@@ -42,7 +42,7 @@ function RichText({ text }: { text: string }) {
   );
 }
 
-export default function ExplainChartButton({ symbol, mode, indicators, isDrawing = false, compact = false }: Props) {
+export default function ExplainChartButton({ symbol, mode, indicators, timeframe, isDrawing = false, compact = false }: Props) {
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [loading, setLoading] = useState(false);
