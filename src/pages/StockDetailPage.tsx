@@ -261,14 +261,12 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
     }
 
     chart.timeScale().fitContent();
-    // 1D timeframe is intraday (5m bars) — zoom into today's IST session so
-    // the chart opens on the current trading day, matching TradingView.
+    // 1D timeframe is intraday (5m bars) — zoom into today's regional market
+    // session (NSE for IN, NYSE/Nasdaq for US) so the chart opens on the
+    // current trading day, matching TradingView.
     if (timeframe === '1D' && candles.length) {
       const nowMs = Date.now();
-      const istNow = new Date(nowMs + 5.5 * 3600 * 1000);
-      const y = istNow.getUTCFullYear(), m = istNow.getUTCMonth(), d = istNow.getUTCDate();
-      const openUtcSec = Math.floor(Date.UTC(y, m, d, 3, 45) / 1000);   // 09:15 IST
-      const closeUtcSec = Math.floor(Date.UTC(y, m, d, 10, 0) / 1000);  // 15:30 IST
+      const { open: openUtcSec, close: closeUtcSec } = todayMarketSessionUtcSec(marketRegion);
       const firstBar = candles[0]?.time as number | undefined;
       const lastBar = candles[candles.length - 1]?.time as number | undefined;
       if (typeof firstBar === 'number' && typeof lastBar === 'number') {
