@@ -73,6 +73,13 @@ const TF_MAP: Record<string, string> = {
   '1Y': 'SD_1Y',
 };
 
+const DETAIL_TO_CHART_TIMEFRAME: Record<string, string> = {
+  '1D': '5m',
+  '1W': '1W',
+  '1M': '1D',
+  '1Y': '1W',
+};
+
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
 const isIndianSymbol = (y?: string) => !!y && (y.endsWith('.NS') || y.endsWith('.BO') || INDIAN_INDICES.includes(y));
 
@@ -371,7 +378,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
     <div className="mx-4 mb-4 rounded-2xl bg-card/40 overflow-hidden">
       {/* Timeframe strip */}
       <div className="flex items-center justify-between px-3 pt-3 pb-2">
-        <div className="flex gap-1">
+        <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto scrollbar-thin pr-2">
           {TIMEFRAMES.map(tf => (
             <button
               key={tf}
@@ -386,7 +393,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-shrink-0 items-center gap-1">
           {/* Chart type toggle */}
           <div className="flex bg-muted/20 rounded-lg p-0.5">
             <button
@@ -415,7 +422,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
             }`}
           >
             <BarChart3 className="w-3 h-3" />
-            Indicators
+            <span className="hidden sm:inline">Indicators</span>
             {activeIndicators.size > 0 && (
               <span className="ml-0.5 text-[9px] bg-primary text-primary-foreground rounded-full w-4 h-4 flex items-center justify-center">
                 {activeIndicators.size}
@@ -425,7 +432,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
           <button
             type="button"
             onClick={onOpenFullChart}
-            className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground/70 hover:bg-muted/20 hover:text-foreground active:scale-95 transition-all"
+            className="h-8 w-8 flex-shrink-0 rounded-lg flex items-center justify-center bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/90 active:scale-95 transition-all"
             title="Fullscreen chart"
             aria-label="Open fullscreen chart"
           >
@@ -598,8 +605,8 @@ export default function StockDetailPage() {
   const openFullChart = useCallback(() => {
     if (!data) return;
     const chartRegion: 'IN' | 'US' = isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US';
-    navigate('/charts', { state: { mode: 'stocks', symbol: data.symbol, yahooSymbol: data.yahooSymbol, region: chartRegion, fullscreen: true } });
-  }, [data, navigate]);
+    navigate('/charts', { state: { mode: 'stocks', symbol: data.symbol, yahooSymbol: data.yahooSymbol, region: chartRegion, timeframe: DETAIL_TO_CHART_TIMEFRAME[chartTf], fullscreen: true } });
+  }, [chartTf, data, navigate]);
 
   // Sync symbol to trading store so AISignals picks it up
   useEffect(() => {
