@@ -5,6 +5,7 @@ import { Star, Briefcase, Compass, Search, Zap, X, Bitcoin, BarChart3, ChevronRi
 import { motion } from 'framer-motion';
 import TopBar from '@/components/TopBar';
 import CryptoPositions from '@/components/CryptoPositions';
+import UpcomingSips from '@/components/UpcomingSips';
 import CryptoTradeHistory from '@/components/CryptoTradeHistory';
 import CryptoTopMovers from '@/components/CryptoTopMovers';
 import CryptoWatchlist from '@/components/CryptoWatchlist';
