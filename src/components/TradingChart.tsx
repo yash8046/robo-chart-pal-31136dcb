@@ -411,7 +411,7 @@ export default function TradingChart({
       cleanupRef.current?.();
       cleanupRef.current = null;
     };
-  }, [selectedSymbol, selectedTimeframe, fullscreen, landscapeFullscreen, marketRegion, chartTheme]);
+  }, [selectedSymbol, selectedTimeframe, marketRegion, chartTheme]);
 
   // Apply candlestick pattern markers
   useEffect(() => {
