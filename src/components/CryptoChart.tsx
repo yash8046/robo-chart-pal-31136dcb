@@ -19,6 +19,7 @@ import { useGamificationContext } from '@/contexts/GamificationContext';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
+import { formatIstTick, formatIstFull } from '@/lib/chartTime';
 
 const INTERVALS = [
   { label: '1m', value: '1m' },
