@@ -15,6 +15,8 @@ interface Props {
   symbol: string;
   mode: 'stocks' | 'crypto';
   indicators?: { rsi?: number; macd?: number };
+  /** Active chart timeframe, e.g. "5m", "1H", "1D" — sent to AI for time-scoped context */
+  timeframe?: string;
   /** When true (drawing tool active), panel auto-minimizes */
   isDrawing?: boolean;
   compact?: boolean;
