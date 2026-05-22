@@ -140,15 +140,33 @@ function computeExecutionKey(planId: string, dueAt: string | null | undefined): 
   return `${planId}:${basis.slice(0, 10)}`;
 }
 
-function computeNextRunAt(from: Date, sipDay: number): string {
+/**
+ * Compute the next monthly SIP run date.
+ *  - Advances exactly ONE month from `from`, keeping the same `sipDay`.
+ *  - Clamps to the last day of the target month if needed (e.g. Feb).
+ *  - For stocks: if the resulting day is a non-trading day or after-hours,
+ *    snap forward to the next market open in `marketRegion`.
+ *  - For crypto: returns the raw monthly target (24x7).
+ */
+function computeNextRunAt(
+  from: Date,
+  sipDay: number,
+  assetType: "stock" | "crypto",
+  marketRegion: "IN" | "US",
+): string {
   const istNow = new Date(from.getTime() + 5.5 * 3600 * 1000);
   const year = istNow.getUTCFullYear();
-  const month = istNow.getUTCMonth() + 1;
+  const month = istNow.getUTCMonth() + 1; // next month (0-indexed +1)
   const lastDayNextMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const day = Math.min(sipDay, lastDayNextMonth);
+  // Target: 09:00 IST on sipDay next month
   const istTarget = new Date(Date.UTC(year, month, day, 9, 0, 0));
-  const utcTarget = new Date(istTarget.getTime() - 5.5 * 3600 * 1000);
-  return utcTarget.toISOString();
+  const utcTarget = istTarget.getTime() - 5.5 * 3600 * 1000;
+
+  if (assetType === "stock" && !isStockMarketOpenAt(utcTarget, marketRegion)) {
+    return new Date(nextMarketOpen(utcTarget - 60_000, marketRegion)).toISOString();
+  }
+  return new Date(utcTarget).toISOString();
 }
 
 async function processSip(
@@ -178,13 +196,16 @@ async function processSip(
     }
     const startDate = new Date(String(plan.start_date));
     const sipDay = startDate.getUTCDate();
-    const nextRunAt = computeNextRunAt(new Date(), sipDay);
+    const sipMarket = getSipMarket(plan);
+    const nextRunAt = computeNextRunAt(new Date(), sipDay, market, sipMarket);
     const dueAt = typeof plan.next_run_at === "string" ? plan.next_run_at : null;
     const executionKey = computeExecutionKey(planId, dueAt);
 
-    const sipMarket = getSipMarket(plan);
-
-    // Market-hours gate (stocks only — crypto is 24x7)
+    // Market-hours gate (stocks only — crypto is 24x7).
+    // When market is closed we DO NOT advance the schedule to the next month;
+    // we only nudge `next_run_at` forward to the next trading-session open so
+    // this same monthly cycle still executes. The monthly advance happens in
+    // the success path via `computeNextRunAt`.
     if (market === "stock") {
       if (!isStockMarketOpenAt(Date.now(), sipMarket)) {
         const reopenMs = nextMarketOpen(Date.now(), sipMarket);
@@ -196,6 +217,7 @@ async function processSip(
         return { result: "failed", reason: `Market closed (${sipMarket}). Will retry at next open: ${reopenIso}` };
       }
     }
+
 
     const priceData = await fetchLivePrice(market === "stock" ? toYahooStockSymbol(symbol, sipMarket) : symbol, assetType, sipMarket);
     const price = priceData.price;
