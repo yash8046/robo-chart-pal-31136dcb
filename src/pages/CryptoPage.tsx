@@ -230,6 +230,7 @@ export default function CryptoPage() {
         <div className="flex-1 flex gap-3 p-3 min-h-0 overflow-y-auto scrollbar-thin">
           <div className="flex-1 flex flex-col gap-4 min-h-0">
             <CryptoSummary />
+            <UpcomingSips market="crypto" />
             <CryptoPositions />
             <CryptoTradeHistory />
           </div>
