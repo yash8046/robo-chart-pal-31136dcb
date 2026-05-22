@@ -23,6 +23,8 @@ import { displayStockSymbol } from '@/lib/displaySymbols';
 import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 import SlTpChartLines from '@/components/SlTpChartLines';
 import { formatIstTick, formatIstFull, todayMarketSessionUtcSec } from '@/lib/chartTime';
+import { useChartInteractionFlag } from '@/hooks/useChartInteractionFlag';
+
 
 const TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W'];
 
