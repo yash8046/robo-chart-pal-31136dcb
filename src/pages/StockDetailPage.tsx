@@ -426,7 +426,8 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
             type="button"
             onClick={onOpenFullChart}
             className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground/70 hover:bg-muted/20 hover:text-foreground active:scale-95 transition-all"
-            aria-label="Open full chart"
+            title="Fullscreen chart"
+            aria-label="Open fullscreen chart"
           >
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
@@ -547,7 +548,7 @@ export default function StockDetailPage() {
   const [fetchError, setFetchError] = useState<string | null>(null);
   const livePriceRef = useRef<number | null>(null);
   const [niftyConstituents, setNiftyConstituents] = useState<NiftyConstituent[]>([]);
-  const { marketRegion, setSelectedSymbol, setSelectedTimeframe, watchlist, loadUserWatchlist, positions } = useTradingStore();
+  const { marketRegion, setSelectedSymbol, setMarketRegion, watchlist, loadUserWatchlist, positions } = useTradingStore();
   const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
   const { user } = useAuth();
@@ -596,7 +597,8 @@ export default function StockDetailPage() {
 
   const openFullChart = useCallback(() => {
     if (!data) return;
-    navigate('/charts', { state: { mode: 'stocks', symbol: data.symbol } });
+    const chartRegion: 'IN' | 'US' = isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US';
+    navigate('/charts', { state: { mode: 'stocks', symbol: data.symbol, yahooSymbol: data.yahooSymbol, region: chartRegion, fullscreen: true } });
   }, [data, navigate]);
 
   // Sync symbol to trading store so AISignals picks it up
@@ -605,10 +607,6 @@ export default function StockDetailPage() {
       setSelectedSymbol(symbol);
     }
   }, [symbol, setSelectedSymbol]);
-
-  useEffect(() => {
-    setSelectedTimeframe(chartTf);
-  }, [chartTf, setSelectedTimeframe]);
 
   const fetchData = useCallback(async (tf: string = '1D') => {
     if (!symbol) return;
