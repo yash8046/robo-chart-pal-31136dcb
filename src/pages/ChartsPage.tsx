@@ -137,6 +137,22 @@ export default function ChartsPage() {
   }, [navState, setMarketRegion, setSelectedPair, setSelectedSymbol, trackFeatureUse]);
 
   useEffect(() => {
+    if (mode !== 'stocks' || !selectedSymbol) return;
+    let cancelled = false;
+    supabase
+      .from('watchlist_stocks')
+      .select('yahoo_symbol')
+      .eq('symbol', selectedSymbol)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (cancelled || !data?.yahoo_symbol) return;
+        const resolvedRegion: 'IN' | 'US' = isIndianYahooSymbol(data.yahoo_symbol) ? 'IN' : 'US';
+        if (resolvedRegion !== marketRegion) setMarketRegion(resolvedRegion);
+      });
+    return () => { cancelled = true; };
+  }, [marketRegion, mode, selectedSymbol, setMarketRegion]);
+
+  useEffect(() => {
     const nav = document.querySelector<HTMLElement>('[data-mobile-bottom-nav]');
     if (!nav) {
       setMobileNavInset(0);
