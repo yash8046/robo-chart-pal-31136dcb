@@ -2823,6 +2823,7 @@ export type Database = {
         Returns: Json
       }
       get_admin_dashboard_stats: { Args: never; Returns: Json }
+      get_cron_secret: { Args: never; Returns: string }
       get_order_system_diagnostics: { Args: never; Returns: Json }
       grant_credits: {
         Args: {
