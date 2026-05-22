@@ -36,10 +36,10 @@ const TABS = [
 
 const DESKTOP_TABS = TABS.filter(tab => tab.key !== 'watchlist');
 
-const getCryptoTabClass = (isActive: boolean, size: 'desktop' | 'mobile') => `relative flex items-center ${size === 'desktop' ? 'gap-2 px-5 py-2 text-[13px]' : 'gap-1.5 px-4 py-1.5 text-[12px]'} rounded-full font-semibold whitespace-nowrap transition-all duration-200 ease-out z-10 active:scale-[0.98] ${
+const getCryptoTabClass = (isActive: boolean, size: 'desktop' | 'mobile') => `relative flex items-center ${size === 'desktop' ? 'gap-2 px-5 py-2 text-[13px]' : 'gap-1.5 px-4 py-1.5 text-[12px]'} rounded-full font-semibold whitespace-nowrap transition-colors duration-200 ease-out z-10 active:scale-[0.98] ${
   isActive
-    ? 'bg-primary/15 text-primary shadow-[0_0_18px_hsl(var(--primary)/0.16),inset_0_0_0_1px_hsl(var(--primary)/0.24)]'
-    : 'text-muted-foreground hover:text-foreground hover:bg-accent/60 active:bg-accent/80'
+    ? 'text-primary'
+    : 'text-muted-foreground hover:text-foreground'
 }`;
 
 type TabKey = typeof TABS[number]['key'];
@@ -355,8 +355,8 @@ export default function CryptoPage() {
                       {isActive && (
                         <motion.div
                           layoutId="crypto-tab-pill"
-                          transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                          className="absolute inset-0 rounded-full bg-primary/10 -z-10"
+                          transition={{ type: 'spring', stiffness: 320, damping: 34, mass: 0.7 }}
+                          className="absolute inset-0 rounded-full bg-primary/15 shadow-[0_0_18px_hsl(var(--primary)/0.16),inset_0_0_0_1px_hsl(var(--primary)/0.24)] -z-10"
                         />
                       )}
                       <tab.icon className="w-3.5 h-3.5" />
@@ -457,12 +457,19 @@ export default function CryptoPage() {
               </div>
             )}
           </div>
-          <div className={`flex items-center gap-1.5 w-fit max-w-full ${isCompactDesktop ? 'order-last' : ''}`}>
+          <div className={`inline-flex items-center gap-1 w-fit max-w-full p-1 rounded-full glass-surface border border-border/40 ${isCompactDesktop ? 'order-last' : ''}`}>
             {(isCompactDesktop ? TABS : DESKTOP_TABS).map(tab => {
               const isActive = activeTab === tab.key;
               return (
                 <button key={tab.key} onClick={() => setActiveTab(tab.key)}
                   className={getCryptoTabClass(isActive, 'desktop')}>
+                  {isActive && (
+                    <motion.div
+                      layoutId="crypto-desktop-tab-pill"
+                      transition={{ type: 'spring', stiffness: 320, damping: 34, mass: 0.7 }}
+                      className="absolute inset-0 rounded-full bg-primary/15 shadow-[0_0_18px_hsl(var(--primary)/0.16),inset_0_0_0_1px_hsl(var(--primary)/0.24)] -z-10"
+                    />
+                  )}
                   <tab.icon className="w-3.5 h-3.5" />
                   {tab.label}
                 </button>

@@ -137,29 +137,25 @@ export function useCreateSip() {
       // Send "SIP created" confirmation email. Only surface email status when
       // it actually succeeded — if email is skipped/disabled, just confirm
       // the SIP is active without mentioning email at all.
+      let emailSent = false;
       try {
-        const { data: emailData } = await supabase.functions.invoke('send-sip-confirmation', {
+        const { data: emailData, error: emailErr } = await supabase.functions.invoke('send-sip-confirmation', {
           body: {
             symbol: plan.symbol,
             amount: plan.monthly_budget,
             startDate: plan.start_date,
           },
         });
-        if (emailData?.skipped) {
-          toast.success('SIP created successfully', {
-            description: 'Your SIP is active and queued for execution.',
-          });
-        } else {
-          toast.success('SIP created successfully', {
-            description: 'Confirmation email sent to your inbox.',
-          });
-        }
+        // Treat as sent only when the function explicitly confirms delivery.
+        emailSent = !emailErr && !!emailData?.sent && !emailData?.skipped;
       } catch (e) {
         console.warn('SIP confirmation email failed:', e);
-        toast.success('SIP created successfully', {
-          description: 'Your SIP is active and queued for execution.',
-        });
       }
+      toast.success('SIP created successfully', {
+        description: emailSent
+          ? 'Confirmation email sent to your inbox.'
+          : 'Your SIP is active and queued for execution.',
+      });
 
       return { plan: data, execution: execData };
     },
