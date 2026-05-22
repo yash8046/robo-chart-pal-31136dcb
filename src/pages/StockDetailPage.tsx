@@ -162,6 +162,10 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
         borderVisible: false,
         timeVisible: true,
         secondsVisible: false,
+        tickMarkFormatter: (time: any, tickMarkType: number) => formatIstTick(time, tickMarkType),
+      },
+      localization: {
+        timeFormatter: (time: any) => formatIstFull(time),
       },
       handleScroll: { vertTouchDrag: false },
     });
