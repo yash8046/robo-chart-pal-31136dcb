@@ -355,8 +355,9 @@ export default function CryptoPage() {
                       {isActive && (
                         <motion.div
                           layoutId="crypto-tab-pill"
-                          transition={{ type: 'spring', stiffness: 320, damping: 34, mass: 0.7 }}
-                          className="absolute inset-0 rounded-full bg-primary/15 shadow-[0_0_18px_hsl(var(--primary)/0.16),inset_0_0_0_1px_hsl(var(--primary)/0.24)] -z-10"
+                          transition={{ type: 'tween', duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
+                          style={{ willChange: 'transform' }}
+                          className="absolute inset-0 rounded-full bg-primary/15 ring-1 ring-primary/25 -z-10"
                         />
                       )}
                       <tab.icon className="w-3.5 h-3.5" />
