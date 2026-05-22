@@ -222,6 +222,25 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   ETR: 'entergy.com', XEL: 'xcelenergy.com', AEP: 'aep.com', D: 'dominionenergy.com',
   PCG: 'pgecorp.com', EXC: 'exeloncorp.com', SRE: 'sempra.com', WEC: 'wecenergygroup.com',
   VLO: 'valero.com', MPC: 'marathonpetroleum.com', DVN: 'devonenergy.com', FANG: 'diamondbackenergy.com',
+  // ----- 50 more originals (India + US) — additive, no overrides -----
+  // India
+  POLYMED: 'polymedicure.com', JWL: 'titagarh.in', TITAGARH: 'titagarh.in',
+  JYOTICNC: 'jyoti.com', AZAD: 'azad.co.in', INOXINDIA: 'inoxindia.com',
+  PREMIERENE: 'premierenergies.com', GOKEX: 'gokaldasexports.com', KPIL: 'kalpatarupowertransmission.com',
+  AFCONS: 'afcons.com', NCC: 'ncclimited.com', KEC: 'kecrpg.com',
+  ENGINERSIN: 'engineersindia.com', RITES: 'rites.com', IRCTC2: 'irctc.co.in',
+  RAILTEL: 'railtelindia.com', TEXRAIL: 'texmacorail.com', JKCEMENT: 'jkcement.com',
+  HEIDELBERG: 'mycemco.com', BIRLACORPN: 'birlacorporation.com', SHREECEM: 'shreecement.com',
+  CENTURYTEX: 'centurytextind.com', GREENPLY: 'greenply.com', CENTURYPLY: 'centuryply.com',
+  KAJARIACER: 'kajariaceramics.com', SOMANYCERA: 'somanyceramics.com', CERA: 'cera-india.com',
+  HINDWAREAP: 'hindwarehomes.com', VGUARD: 'vguard.in', CROMPTON: 'crompton.co.in',
+  WHIRLPOOL: 'whirlpoolindia.com', BLUESTARCO: 'bluestarindia.com', SYMPHONY: 'symphonylimited.com',
+  TTKPRESTIG: 'ttkprestige.com', HAWKINCOOK: 'hawkinscookers.com', BAJAJELEC: 'bajajelectricals.com',
+  // US
+  ACGL: 'archgroup.com', CINF: 'cinfin.com', WRB: 'wrberkley.com', AFL: 'aflac.com',
+  PGR: 'progressive.com', DHR: 'danaher.com', BDX: 'bd.com', BAX: 'baxter.com',
+  EW: 'edwards.com', IDXX: 'idexx.com', ALGN: 'aligntech.com', DXCM: 'dexcom.com',
+  RMD: 'resmed.com', BIIB: 'biogen.com', MRNA: 'modernatx.com',
 };
 
 const STORAGE_KEY = 'stock-logo-resolved-v21';
