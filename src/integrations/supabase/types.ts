@@ -1741,8 +1741,12 @@ export type Database = {
           asset_type: string
           created_at: string
           id: string
+          last_execution_at: string | null
+          last_execution_status: string | null
           monthly_budget: number
           next_run_at: string | null
+          next_target_date: string | null
+          original_sip_day: number | null
           remaining_budget: number
           risk_level: string
           sip_type: string
@@ -1757,8 +1761,12 @@ export type Database = {
           asset_type?: string
           created_at?: string
           id?: string
+          last_execution_at?: string | null
+          last_execution_status?: string | null
           monthly_budget?: number
           next_run_at?: string | null
+          next_target_date?: string | null
+          original_sip_day?: number | null
           remaining_budget?: number
           risk_level?: string
           sip_type?: string
@@ -1773,8 +1781,12 @@ export type Database = {
           asset_type?: string
           created_at?: string
           id?: string
+          last_execution_at?: string | null
+          last_execution_status?: string | null
           monthly_budget?: number
           next_run_at?: string | null
+          next_target_date?: string | null
+          original_sip_day?: number | null
           remaining_budget?: number
           risk_level?: string
           sip_type?: string
@@ -2802,22 +2814,40 @@ export type Database = {
         }
         Returns: Json
       }
-      execute_sip_allocation: {
-        Args: {
-          _amount: number
-          _asset_type: string
-          _execution_key: string
-          _market: string
-          _next_run_at: string
-          _plan_id: string
-          _price: number
-          _quantity: number
-          _reason?: string
-          _symbol: string
-          _user_id: string
-        }
-        Returns: Json
-      }
+      execute_sip_allocation:
+        | {
+            Args: {
+              _amount: number
+              _asset_type: string
+              _execution_key: string
+              _market: string
+              _next_run_at: string
+              _next_target_date?: string
+              _plan_id: string
+              _price: number
+              _quantity: number
+              _reason?: string
+              _symbol: string
+              _user_id: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _amount: number
+              _asset_type: string
+              _execution_key: string
+              _market: string
+              _next_run_at: string
+              _plan_id: string
+              _price: number
+              _quantity: number
+              _reason?: string
+              _symbol: string
+              _user_id: string
+            }
+            Returns: Json
+          }
       expire_limit_order: {
         Args: { _order_id: string; _reason?: string; _user_id: string }
         Returns: Json
