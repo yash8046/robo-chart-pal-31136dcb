@@ -213,7 +213,7 @@ export default function CryptoChart({
           timeVisible: true,
           secondsVisible: false,
           rightOffset: 10,
-          tickMarkFormatter: (time: any) => formatIstTick(time),
+          tickMarkFormatter: (time: any, tickMarkType: number) => formatIstTick(time, tickMarkType),
         },
         localization: {
           timeFormatter: (time: any) => formatIstFull(time),

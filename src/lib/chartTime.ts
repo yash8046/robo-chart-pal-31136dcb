@@ -21,16 +21,36 @@ export function toUtcMs(time: any): number | null {
 
 const IST_PARTS_FMT = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata', hour12: false,
-  year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  weekday: 'short',
 });
 
-/** Compact tick-mark label e.g. "22 May 14:30" (IST). */
-export function formatIstTick(time: any): string {
+function istParts(ms: number) {
+  return IST_PARTS_FMT.formatToParts(new Date(ms))
+    .reduce((a: any, x) => (a[x.type] = x.value, a), {} as Record<string, string>);
+}
+
+/**
+ * TradingView-style tick label.
+ * lightweight-charts passes tickMarkType: 0=Year, 1=Month, 2=DayOfMonth, 3=Time, 4=TimeWithSeconds.
+ * - Year → "2025"
+ * - Month → "May"
+ * - DayOfMonth → "22 May"
+ * - Time → "09:15"
+ * - TimeWithSeconds → "09:15:30"
+ */
+export function formatIstTick(time: any, tickMarkType?: number): string {
   const ms = toUtcMs(time);
   if (ms == null) return '';
-  const p = IST_PARTS_FMT.formatToParts(new Date(ms))
-    .reduce((a: any, x) => (a[x.type] = x.value, a), {});
-  return `${p.day} ${p.month} ${p.hour}:${p.minute}`;
+  const p = istParts(ms);
+  switch (tickMarkType) {
+    case 0: return p.year;
+    case 1: return p.month;
+    case 2: return `${p.day} ${p.month}`;
+    case 4: return `${p.hour}:${p.minute}:${p.second}`;
+    case 3:
+    default: return `${p.hour}:${p.minute}`;
+  }
 }
 
 /** Verbose crosshair label with IST suffix. */

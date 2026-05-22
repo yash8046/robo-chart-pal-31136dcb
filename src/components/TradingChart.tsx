@@ -244,7 +244,7 @@ export default function TradingChart({
           borderColor: chartTheme.border,
           timeVisible: true,
           rightOffset: 10,
-          tickMarkFormatter: (time: any) => formatIstTick(time),
+          tickMarkFormatter: (time: any, tickMarkType: number) => formatIstTick(time, tickMarkType),
         },
         localization: {
           priceFormatter: (p: number) => (marketRegion === 'US' ? '$' : '₹') + p.toFixed(2),
