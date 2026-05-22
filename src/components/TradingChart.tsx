@@ -23,6 +23,8 @@ import { displayStockSymbol } from '@/lib/displaySymbols';
 import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 import SlTpChartLines from '@/components/SlTpChartLines';
 import { formatIstTick, formatIstFull, todayMarketSessionUtcSec } from '@/lib/chartTime';
+import { useChartInteractionFlag } from '@/hooks/useChartInteractionFlag';
+
 
 const TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W'];
 
@@ -78,6 +80,9 @@ export default function TradingChart({
   const candleDataRef = useRef<any[]>([]);
   const rawCandlesRef = useRef<any[]>([]);
   const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
+  // Parent wrapper of the chart canvas — we toggle data-interacting on it
+  // during pan/zoom so floating overlays drop their backdrop-blur/shadows.
+  const chartScopeRef = useRef<HTMLDivElement>(null);
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [magnetMode, setMagnetMode] = useState(false);
   const [isDarkTheme, setIsDarkTheme] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
@@ -491,6 +496,12 @@ export default function TradingChart({
 
   const isDrawingActive = drawingMode !== 'none';
   const hasDrawings = drawings.length > 0;
+
+  // Wire up the interaction flag — toggles data-interacting on the chart
+  // scope during pan/zoom/pinch so overlay blurs/shadows pause for the
+  // duration of the gesture (huge win on Android WebView).
+  useChartInteractionFlag(chartApi, chartScopeRef, chartRef);
+
   const safeTopInset = 'var(--app-safe-area-inset-top, env(safe-area-inset-top, 0px))';
   const safeRightInset = 'var(--app-safe-area-inset-right, env(safe-area-inset-right, 0px))';
   const safeBottomInset = 'var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))';
@@ -613,8 +624,9 @@ export default function TradingChart({
           </div>
         </div>
         {/* Chart fills remaining space */}
-        <div className="chart-container-debug relative flex-1 min-h-0 overflow-hidden">
+        <div ref={chartScopeRef} className="chart-interaction-scope chart-container-debug relative flex-1 min-h-0 overflow-hidden">
           <div ref={chartRef} className="chart-gpu absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
+
           <SlTpChartLines series={seriesApi} symbol={selectedSymbol} />
           <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
             <ChartOverlay
@@ -883,8 +895,9 @@ export default function TradingChart({
           paddingRight: safeRightInset,
         }}
       >
-        <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
+        <div ref={chartScopeRef} className="chart-interaction-scope relative flex-1 min-h-0 min-w-0 overflow-hidden">
           <div ref={chartRef} className="chart-gpu absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
+
           {!minimal && (
             <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
               <ChartOverlay

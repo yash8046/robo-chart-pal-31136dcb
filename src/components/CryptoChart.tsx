@@ -20,6 +20,8 @@ import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone } from 'lucide-r
 import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
 import { formatIstTick, formatIstFull } from '@/lib/chartTime';
+import { useChartInteractionFlag } from '@/hooks/useChartInteractionFlag';
+
 
 const INTERVALS = [
   { label: '1m', value: '1m' },
@@ -79,6 +81,9 @@ export default function CryptoChart({
   const cleanupRef = useRef<(() => void) | null>(null);
   const markersRef = useRef<any>(null);
   const formattedCandlesRef = useRef<any[]>([]);
+  // Parent wrapper of the chart canvas — toggled with data-interacting during
+  // pan/zoom so overlays drop their backdrop-blur/shadows (Android WebView win).
+  const chartScopeRef = useRef<HTMLDivElement>(null);
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [magnetMode, setMagnetMode] = useState(false);
   const [isDarkTheme, setIsDarkTheme] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
@@ -386,6 +391,10 @@ export default function CryptoChart({
   const livePriceINR = livePrice * usdToInr;
   const isDrawingActive = drawingMode !== 'none';
   const hasDrawings = drawings.length > 0;
+
+  // Pause overlay blurs/shadows during pan/zoom — biggest Android WebView win.
+  useChartInteractionFlag(chartApi, chartScopeRef, chartRef);
+
   const safeTopInset = 'var(--app-safe-area-inset-top, env(safe-area-inset-top, 0px))';
   const safeRightInset = 'var(--app-safe-area-inset-right, env(safe-area-inset-right, 0px))';
   const safeBottomInset = 'var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))';
@@ -514,8 +523,9 @@ export default function CryptoChart({
             </button>
           </div>
         </div>
-        <div className="chart-container-debug relative flex-1 min-h-0 overflow-hidden">
+        <div ref={chartScopeRef} className="chart-interaction-scope chart-container-debug relative flex-1 min-h-0 overflow-hidden">
           <div ref={chartRef} className="chart-gpu absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
+
           <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
             <ChartOverlay
               chart={chartApi}
@@ -790,8 +800,9 @@ export default function CryptoChart({
           paddingRight: safeRightInset,
         }}
       >
-        <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
+        <div ref={chartScopeRef} className="chart-interaction-scope relative flex-1 min-h-0 min-w-0 overflow-hidden">
           <div ref={chartRef} className="chart-gpu absolute inset-0 bg-chart" style={{ zIndex: 1 }} />
+
           {!minimal && (
             <div className="absolute inset-0" style={{ zIndex: (isDrawingActive || hasDrawings) ? 100 : 0, pointerEvents: isDrawingActive ? 'auto' : 'none' }}>
               <ChartOverlay
