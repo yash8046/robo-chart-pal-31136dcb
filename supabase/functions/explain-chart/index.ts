@@ -60,10 +60,12 @@ serve(async (req) => {
       recordAbuse({ ...fpToAbuse(fp), userId, eventType: "invalid_payload", functionName: FN });
       return jsonResponse({ error: "Invalid body" }, 400);
     }
-    const { symbol, mode, indicators } = body as any;
+    const { symbol, mode, indicators, timeframe, dateContext } = body as any;
     if (!symbol || typeof symbol !== "string" || symbol.length > 64) {
       return jsonResponse({ error: "Invalid symbol" }, 400);
     }
+    const safeTimeframe = typeof timeframe === "string" && timeframe.length <= 8 ? timeframe : null;
+    const safeDate = typeof dateContext === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateContext) ? dateContext : null;
 
     // 3) Pre-check credits (do NOT deduct yet)
     const pre = await precheckBalance(userId, COST);
