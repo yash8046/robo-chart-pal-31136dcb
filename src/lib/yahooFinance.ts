@@ -30,7 +30,7 @@ const INTERVAL_MAP: Record<string, { interval: string; range: string }> = {
   '1W': { interval: '1wk', range: '2y' },
   // Stock-detail dashboard presets (distinct keys so we don't clash with
   // the chart/backtest meaning of "1D" = "1-day candles").
-  'SD_1D': { interval: '5m', range: '1d' },
+  'SD_1D': { interval: '5m', range: '2d' },
   'SD_1W': { interval: '30m', range: '5d' },
   'SD_1M': { interval: '1d', range: '1mo' },
   'SD_1Y': { interval: '1wk', range: '1y' },

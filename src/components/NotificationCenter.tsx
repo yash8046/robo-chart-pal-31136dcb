@@ -21,6 +21,27 @@ function stripName(text: string | null | undefined, name: string): string {
   return text.replace(/\{\s*name\s*\}/gi, name);
 }
 
+/**
+ * Ensure every notification feels personal: if the title doesn't already
+ * mention the user, prepend "{Name}, ..." (lowercasing the first letter of
+ * the original title for natural flow).
+ */
+function personalizeTitle(title: string | null | undefined, name: string): string {
+  const t = stripName(title, name).trim();
+  if (!t) return `Hi ${name}`;
+  if (!name || name === 'there') return t;
+  // Skip if name already appears anywhere in title (case-insensitive).
+  if (new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(t)) return t;
+  const head = t.charAt(0);
+  const rest = t.slice(1);
+  // Only lowercase the lead char when the word isn't an acronym/proper noun
+  // (e.g. "RSI", "NIFTY", "SIP"). Heuristic: lowercase only if the first
+  // word isn't fully uppercase.
+  const firstWord = t.split(/\s+/)[0] || '';
+  const lead = firstWord === firstWord.toUpperCase() && firstWord.length > 1 ? head : head.toLowerCase();
+  return `${name}, ${lead}${rest}`;
+}
+
 const CATEGORY_META: Record<string, { icon: any; color: string; label: string; glow: string }> = {
   market_insight: { icon: TrendingUp, color: 'text-primary', label: 'Market', glow: 'bg-primary/10 border-primary/20' },
   education: { icon: GraduationCap, color: 'text-info', label: 'Learn', glow: 'bg-info/10 border-info/20' },
@@ -135,11 +156,12 @@ const NotificationItem = memo(function NotificationItem({
               </button>
             </div>
           </div>
-          <p className={`text-[13px] font-black text-foreground leading-snug ${expanded ? '' : 'line-clamp-1'}`}>{stripName(n.title, firstName)}</p>
+          <p className={`text-[13px] font-black text-foreground leading-snug ${expanded ? '' : 'line-clamp-1'}`}>{personalizeTitle(n.title, firstName)}</p>
           <p className={`text-[11px] text-muted-foreground/85 leading-snug mt-0.5 ${expanded ? 'whitespace-pre-wrap' : 'line-clamp-1'}`}>{stripName(n.body, firstName)}</p>
           {isActionableUrl(n.data?.url) && (
             <p className="mt-1.5 text-[10px] font-bold text-primary truncate">{n.data?.cta || 'Tap to view full analysis'}</p>
           )}
+          <p className="mt-1.5 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/50">Sent by Algo Insight</p>
         </div>
 
       </div>
