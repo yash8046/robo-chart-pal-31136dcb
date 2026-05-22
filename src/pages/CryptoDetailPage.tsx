@@ -2,8 +2,8 @@ import { useEffect, useState, useRef, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useIsMobile } from '@/hooks/use-mobile';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, Activity, ArrowUpRight, ArrowDownRight, Repeat, DollarSign, Layers, Maximize2 } from 'lucide-react';
-import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries } from 'lightweight-charts';
+import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, Activity, ArrowUpRight, ArrowDownRight, Repeat, DollarSign, Layers, Maximize2, CandlestickChart } from 'lucide-react';
+import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries, AreaSeries } from 'lightweight-charts';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useCryptoData } from '@/hooks/useCryptoData';
@@ -19,7 +19,7 @@ import { trackCryptoView, updateRecentlyViewedCrypto } from '@/lib/recentlyViewe
 
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
-const INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d'] as const;
+const INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d', '1w', '1M'] as const;
 
 function formatCompactINR(val: number) {
   const abs = Math.abs(val);
@@ -40,6 +40,7 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
   const indicatorRef = useRef<Map<string, any>>(new Map());
   const [activeIndicators, setActiveIndicators] = useState<Set<IndicatorKey>>(new Set());
   const [showMenu, setShowMenu] = useState(false);
+  const [chartMode, setChartMode] = useState<'candle' | 'line'>('candle');
   const { awardXP } = useGamificationContext();
 
   const toggle = (key: IndicatorKey) => {
@@ -70,16 +71,29 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
     });
     chartRef.current = chart;
 
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: 'hsl(142, 71%, 45%)', downColor: 'hsl(0, 84%, 60%)',
-      borderUpColor: 'hsl(142, 71%, 45%)', borderDownColor: 'hsl(0, 84%, 60%)',
-      wickUpColor: 'hsl(142, 71%, 45%)', wickDownColor: 'hsl(0, 84%, 60%)',
-    });
-    candleSeries.setData(candles.map(c => ({
-      time: c.time as any,
-      open: c.open * usdToInr, high: c.high * usdToInr,
-      low: c.low * usdToInr, close: c.close * usdToInr,
-    })));
+    if (chartMode === 'candle') {
+      const candleSeries = chart.addSeries(CandlestickSeries, {
+        upColor: 'hsl(142, 71%, 45%)', downColor: 'hsl(0, 84%, 60%)',
+        borderUpColor: 'hsl(142, 71%, 45%)', borderDownColor: 'hsl(0, 84%, 60%)',
+        wickUpColor: 'hsl(142, 71%, 45%)', wickDownColor: 'hsl(0, 84%, 60%)',
+      });
+      candleSeries.setData(candles.map(c => ({
+        time: c.time as any,
+        open: c.open * usdToInr, high: c.high * usdToInr,
+        low: c.low * usdToInr, close: c.close * usdToInr,
+      })));
+    } else {
+      const areaSeries = chart.addSeries(AreaSeries, {
+        lineColor: 'hsl(217, 91%, 60%)',
+        topColor: 'hsla(217, 91%, 60%, 0.28)',
+        bottomColor: 'hsla(217, 91%, 60%, 0)',
+        lineWidth: 2,
+      });
+      areaSeries.setData(candles.map(c => ({
+        time: c.time as any,
+        value: c.close * usdToInr,
+      })));
+    }
 
     const volSeries = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol' });
     chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
@@ -128,7 +142,7 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
       chartRef.current = null;
       indicatorRef.current.clear();
     };
-  }, [candles, activeIndicators, usdToInr]);
+  }, [candles, activeIndicators, usdToInr, chartMode]);
 
   const closes = candles.map(c => c.close * usdToInr);
   const rsiVals = activeIndicators.has('rsi') ? calcRSI(closes, 14) : [];
@@ -146,20 +160,41 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
   return (
     <div className="mx-4 mb-4 rounded-2xl bg-card/40 overflow-hidden">
       <div className="flex items-center justify-between px-3 pt-3 pb-2">
-        <div className="flex gap-1 overflow-x-auto scrollbar-thin">
+        <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto scrollbar-thin pr-2">
           {INTERVALS.map(tf => (
             <button key={tf} onClick={() => onIntervalChange(tf)}
               className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all ${
                 interval === tf ? 'bg-primary text-primary-foreground' : 'text-muted-foreground/60 hover:bg-muted/20'
-              }`}>{tf}</button>
+              }`}>{tf.toUpperCase()}</button>
           ))}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-shrink-0 items-center gap-1">
+          <div className="flex bg-muted/20 rounded-lg p-0.5">
+            <button
+              onClick={() => setChartMode('line')}
+              className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all ${
+                chartMode === 'line' ? 'bg-primary/15 text-primary' : 'text-muted-foreground/50 hover:text-foreground/70'
+              }`}
+              aria-label="Line chart"
+            >
+              <Activity className="w-3 h-3" />
+            </button>
+            <button
+              onClick={() => setChartMode('candle')}
+              className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all ${
+                chartMode === 'candle' ? 'bg-primary/15 text-primary' : 'text-muted-foreground/50 hover:text-foreground/70'
+              }`}
+              aria-label="Candlestick chart"
+            >
+              <CandlestickChart className="w-3 h-3" />
+            </button>
+          </div>
           <button onClick={() => setShowMenu(!showMenu)}
             className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${
               activeIndicators.size > 0 ? 'bg-primary/10 text-primary' : 'text-muted-foreground/50 hover:bg-muted/20'
             }`}>
-            <BarChart3 className="w-3 h-3" /> Indicators
+            <BarChart3 className="w-3 h-3" />
+            <span className="hidden sm:inline">Indicators</span>
             {activeIndicators.size > 0 && (
               <span className="ml-0.5 text-[9px] bg-primary text-primary-foreground rounded-full w-4 h-4 flex items-center justify-center">{activeIndicators.size}</span>
             )}
