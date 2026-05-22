@@ -181,13 +181,14 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
         wickUpColor: 'hsl(142, 71%, 45%)',
         wickDownColor: 'hsl(0, 84%, 60%)',
       });
-      candleSeries.setData(candles.map(c => ({
+      const bars = candles.map(c => ({
         time: c.time as any,
-        open: c.open,
-        high: c.high,
-        low: c.low,
-        close: c.close,
-      })));
+        open: c.open, high: c.high, low: c.low, close: c.close,
+      }));
+      candleSeries.setData(bars);
+      liveSeriesRef.current = candleSeries;
+      liveBarsRef.current = bars;
+      liveModeRef.current = 'candle';
     } else {
       const areaSeries = chart.addSeries(AreaSeries, {
         lineColor: 'hsl(217, 91%, 60%)',
@@ -195,10 +196,11 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
         bottomColor: 'rgba(59, 130, 246, 0.02)',
         lineWidth: 2,
       });
-      areaSeries.setData(candles.map(c => ({
-        time: c.time as any,
-        value: c.close,
-      })));
+      const bars = candles.map(c => ({ time: c.time as any, value: c.close }));
+      areaSeries.setData(bars);
+      liveSeriesRef.current = areaSeries;
+      liveBarsRef.current = bars;
+      liveModeRef.current = 'line';
     }
 
     // Volume — only show in candle mode
