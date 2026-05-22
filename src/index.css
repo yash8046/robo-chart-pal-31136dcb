@@ -650,11 +650,21 @@ html.is-native [contenteditable="true"] {
   backface-visibility: hidden;
   contain: strict;
   touch-action: none;
+  /* Hint the compositor that this layer's transform/opacity will animate
+     during pan/zoom — keeps it on a dedicated GPU layer in Android WebView. */
+  will-change: transform;
+}
+
+/* Mark the parent that hosts the chart canvas + overlays. The interaction
+   hook (useChartInteractionFlag) toggles data-interacting on this element
+   during pan / pinch / wheel / inertia. */
+.chart-interaction-scope {
+  contain: layout paint;
 }
 
 /* While a chart pan/zoom is in flight, kill expensive effects on overlays
    that sit above the canvas — shadows, blurs, scale transitions. Toggled
-   via `data-interacting="true"` from chart pointer handlers. */
+   via `data-interacting="true"` from chart pointer + range handlers. */
 [data-interacting="true"] .chart-overlay-fx,
 [data-interacting="true"] .chart-overlay-fx * {
   box-shadow: none !important;
@@ -663,6 +673,22 @@ html.is-native [contenteditable="true"] {
   transition: none !important;
   animation: none !important;
 }
+
+/* Belt-and-braces: when the chart scope itself is interacting, strip the
+   same expensive effects from ALL its descendants (legend pills, OHLC
+   readouts, drawing toolbars, indicator labels, etc) regardless of class.
+   This is the single biggest win for Android WebView smoothness. */
+.chart-interaction-scope[data-interacting="true"] *,
+.chart-interaction-scope[data-interacting="true"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: none !important;
+  animation-play-state: paused !important;
+}
+.chart-interaction-scope[data-interacting="true"] *:not(canvas) {
+  box-shadow: none !important;
+}
+
 
 /* Admin shell: prevent horizontal overflow on mobile across all admin pages.
    - min-width: 0 on every descendant allows flex items to shrink
