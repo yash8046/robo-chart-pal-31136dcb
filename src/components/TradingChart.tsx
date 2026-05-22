@@ -256,7 +256,8 @@ export default function TradingChart({
     const raf = requestAnimationFrame(() => {
       if (cancelled || !chartRef.current) return;
 
-      const chart = createChart(chartRef.current, {
+      const container = chartRef.current;
+      const chart = createChart(container, {
         layout: {
           background: { type: ColorType.Solid, color: chartTheme.background },
           textColor: chartTheme.text,
@@ -322,7 +323,7 @@ export default function TradingChart({
             time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
           }));
 
-          chart.timeScale().fitContent();
+          try { chart.timeScale().fitContent(); } catch {}
           // For intraday timeframes, zoom in to today's market session so
           // the user opens on the current day, just like TradingView.
           // Uses NSE hours for IN stocks, NYSE/Nasdaq hours (DST-aware) for US.
@@ -386,13 +387,14 @@ export default function TradingChart({
       };
 
       const observer = new ResizeObserver(scheduleResize);
-      observer.observe(chartRef.current!);
+      observer.observe(container);
 
       const handleOrientationChange = () => window.setTimeout(scheduleResize, 200);
       window.addEventListener('orientationchange', handleOrientationChange);
 
       // Store cleanup refs on the outer scope
       cleanupRef.current = () => {
+        cancelled = true;
         disposed = true;
         if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
         observer.disconnect();
