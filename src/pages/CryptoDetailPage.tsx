@@ -142,7 +142,7 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
       chartRef.current = null;
       indicatorRef.current.clear();
     };
-  }, [candles, activeIndicators, usdToInr]);
+  }, [candles, activeIndicators, usdToInr, chartMode]);
 
   const closes = candles.map(c => c.close * usdToInr);
   const rsiVals = activeIndicators.has('rsi') ? calcRSI(closes, 14) : [];
