@@ -318,30 +318,49 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const authHeader = req.headers.get("Authorization") || req.headers.get("authorization");
-  if (!authHeader?.startsWith("Bearer ")) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+  const cronSecretHeader = req.headers.get("x-cron-secret") || req.headers.get("X-Cron-Secret");
+
+  // Cron path: anon-key bearer + valid x-cron-secret header is treated as service-role.
+  // This avoids embedding the actual SERVICE_ROLE_KEY in pg_cron commands.
+  let isServiceRole = false;
+  let verifiedUserId: string | null = null;
+
+  if (cronSecretHeader) {
+    try {
+      const admin = createClient(supabaseUrl, serviceKey);
+      const { data: secretRow } = await admin
+        .from("api_settings").select("value")
+        .eq("key", "cron_secret").maybeSingle();
+      const expected = secretRow?.value as string | undefined;
+      if (expected && expected === cronSecretHeader) {
+        isServiceRole = true;
+      }
+    } catch (e) {
+      console.error("cron secret lookup failed", e);
+    }
   }
 
-  const token = authHeader.slice(7).trim();
-
-  // Determine if this is the service_role key (for cron jobs)
-  const isServiceRole = token === serviceKey;
-
-  // For non-service-role callers, verify the JWT properly via Supabase auth
-  let verifiedUserId: string | null = null;
   if (!isServiceRole) {
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data, error } = await userClient.auth.getUser();
-    if (error || !data?.user) {
+    if (!authHeader?.startsWith("Bearer ")) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    verifiedUserId = data.user.id;
+    const token = authHeader.slice(7).trim();
+    if (token === serviceKey) {
+      isServiceRole = true;
+    } else {
+      const userClient = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: authHeader } },
+      });
+      const { data, error } = await userClient.auth.getUser();
+      if (error || !data?.user) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), {
+          status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      verifiedUserId = data.user.id;
+    }
   }
 
   try {
