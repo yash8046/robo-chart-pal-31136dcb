@@ -1,0 +1,167 @@
+// Trading-calendar helpers for SIP scheduling.
+// Used by sip-cron to roll target dates forward across weekends + exchange holidays
+// while preserving the user's original monthly anchor (Groww/Zerodha-style SIPs).
+//
+// Sources:
+//  - NSE/BSE 2025–2026 trading holidays (official NSE calendar)
+//  - NYSE 2025–2026 holidays
+// Dates are written in the market's *local* calendar (YYYY-MM-DD).
+
+// ---------- NSE / BSE (Asia/Kolkata) ----------
+const NSE_HOLIDAYS: ReadonlySet<string> = new Set([
+  // 2025
+  "2025-02-26", // Mahashivratri
+  "2025-03-14", // Holi
+  "2025-03-31", // Eid-Ul-Fitr (Ramzan Eid)
+  "2025-04-10", // Mahavir Jayanti
+  "2025-04-14", // Dr. Baba Saheb Ambedkar Jayanti
+  "2025-04-18", // Good Friday
+  "2025-05-01", // Maharashtra Day
+  "2025-08-15", // Independence Day
+  "2025-08-27", // Ganesh Chaturthi
+  "2025-10-02", // Mahatma Gandhi Jayanti / Dussehra
+  "2025-10-21", // Diwali Laxmi Pujan (special muhurat session)
+  "2025-10-22", // Diwali Balipratipada
+  "2025-11-05", // Prakash Gurpurb Sri Guru Nanak Dev
+  "2025-12-25", // Christmas
+  // 2026 (per NSE published calendar — update annually)
+  "2026-01-26", // Republic Day
+  "2026-02-17", // Mahashivratri
+  "2026-03-03", // Holi
+  "2026-03-21", // Eid-Ul-Fitr (Ramzan Eid)
+  "2026-04-01", // Annual bank closing (BSE/NSE typically closed)
+  "2026-04-03", // Good Friday
+  "2026-04-14", // Dr. Baba Saheb Ambedkar Jayanti
+  "2026-05-01", // Maharashtra Day
+  "2026-05-27", // Buddha Pournima (observed)
+  "2026-08-15", // Independence Day (Sat — already non-trading)
+  "2026-09-15", // Ganesh Chaturthi
+  "2026-10-02", // Mahatma Gandhi Jayanti
+  "2026-10-20", // Diwali Laxmi Pujan
+  "2026-11-11", // Prakash Gurpurb
+  "2026-12-25", // Christmas
+]);
+
+// ---------- NYSE (America/New_York) ----------
+const NYSE_HOLIDAYS: ReadonlySet<string> = new Set([
+  // 2025
+  "2025-01-01", "2025-01-20", "2025-02-17", "2025-04-18",
+  "2025-05-26", "2025-06-19", "2025-07-04", "2025-09-01",
+  "2025-11-27", "2025-12-25",
+  // 2026
+  "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03",
+  "2026-05-25", "2026-06-19", "2026-07-03", "2026-09-07",
+  "2026-11-26", "2026-12-25",
+]);
+
+export type MarketRegion = "IN" | "US";
+
+const ZONE: Record<MarketRegion, string> = {
+  IN: "Asia/Kolkata",
+  US: "America/New_York",
+};
+
+/** YYYY-MM-DD of `ts` in the given IANA zone. */
+function ymdInZone(ts: number, zone: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date(ts));
+}
+
+/** Weekday short name ("Mon"…"Sun") of `ts` in the given IANA zone. */
+function weekdayInZone(ts: number, zone: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: zone, weekday: "short",
+  }).format(new Date(ts));
+}
+
+/** True if `ts` falls on a weekday AND not an exchange holiday in the region's local calendar. */
+export function isTradingDay(ts: number, region: MarketRegion): boolean {
+  const zone = ZONE[region];
+  const wd = weekdayInZone(ts, zone);
+  if (wd === "Sat" || wd === "Sun") return false;
+  const ymd = ymdInZone(ts, zone);
+  const holidays = region === "IN" ? NSE_HOLIDAYS : NYSE_HOLIDAYS;
+  return !holidays.has(ymd);
+}
+
+/** Returns `ts` itself if it's a trading day, otherwise the next trading day (advances by 24h). Caps at 30 hops to avoid infinite loops on bad data. */
+export function getNextTradingDay(ts: number, region: MarketRegion): number {
+  let t = ts;
+  for (let i = 0; i < 30; i++) {
+    if (isTradingDay(t, region)) return t;
+    t += 86_400_000;
+  }
+  return ts;
+}
+
+/** UTC ms of 00:00 local-time on (year, month0, day) in the given IANA zone (DST-safe). */
+export function startOfDayUtcInZone(
+  year: number, month0: number, day: number, zone: string,
+): number {
+  // Anchor at 12:00 UTC of that date, read back the local hour:minute,
+  // and subtract that offset to land on local 00:00.
+  const noonUtc = Date.UTC(year, month0, day, 12, 0, 0);
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false,
+  }).formatToParts(new Date(noonUtc));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value || "0");
+  const hour = get("hour") % 24; // 24 → 0 quirk on some runtimes
+  const minute = get("minute");
+  return noonUtc - (hour * 60 + minute) * 60_000;
+}
+
+/** YYYY-MM-DD of `ts` in the region's local calendar. */
+export function ymdLocal(ts: number, region: MarketRegion): string {
+  return ymdInZone(ts, ZONE[region]);
+}
+
+/**
+ * Compute the next monthly target date (unshifted) given the previous cycle's
+ * target date and the user's original day-of-month anchor.
+ *
+ *  - Adds exactly +1 month to the previous target's IN calendar month
+ *  - Clamps to month-end when needed (e.g. anchor 31 → Feb 28/29)
+ *  - Returns YYYY-MM-DD in the region's local calendar
+ */
+export function computeNextMonthlyTarget(
+  prevTargetUtcMs: number,
+  originalDay: number,
+  region: MarketRegion,
+): string {
+  const zone = ZONE[region];
+  const ymd = ymdInZone(prevTargetUtcMs, zone); // "YYYY-MM-DD"
+  const [py, pm] = ymd.split("-").map(Number);
+  const nextMonth0 = pm; // pm is 1-indexed; next month0 = pm (because pm-1+1)
+  const year = py + Math.floor(nextMonth0 / 12);
+  const month0 = nextMonth0 % 12;
+  const lastDay = new Date(Date.UTC(year, month0 + 1, 0)).getUTCDate();
+  const day = Math.min(originalDay, lastDay);
+  return `${year}-${String(month0 + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+/**
+ * Convert a local target date (YYYY-MM-DD) to the actual run timestamp:
+ *  - For stocks: shifts to the next trading day, anchored at 09:30 local.
+ *  - For crypto: returns 09:30 local of the same calendar day (24x7).
+ * Returns an ISO string suitable for `sip_plans.next_run_at`.
+ */
+export function targetDateToRunAt(
+  targetYmd: string,
+  assetType: "stock" | "crypto",
+  region: MarketRegion,
+): string {
+  const zone = ZONE[region];
+  const [y, m, d] = targetYmd.split("-").map(Number);
+  const localMidnight = startOfDayUtcInZone(y, m - 1, d, zone);
+
+  if (assetType !== "stock") {
+    return new Date(localMidnight + 9.5 * 3600 * 1000).toISOString();
+  }
+
+  const tradingMidnight = getNextTradingDay(localMidnight, region);
+  // Re-anchor: the +24h hops may cross DST; recompute the local 00:00 of that day.
+  const tymd = ymdInZone(tradingMidnight, zone).split("-").map(Number);
+  const cleanMidnight = startOfDayUtcInZone(tymd[0], tymd[1] - 1, tymd[2], zone);
+  return new Date(cleanMidnight + 9.5 * 3600 * 1000).toISOString();
+}
