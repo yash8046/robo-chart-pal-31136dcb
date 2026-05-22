@@ -5,7 +5,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import DesktopLayout from '@/components/DesktopLayout';
 import { toast } from 'sonner';
 import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries, AreaSeries, ISeriesApi } from 'lightweight-charts';
-import { formatIstTick, formatIstFull, todayMarketSessionUtcSec } from '@/lib/chartTime';
+import { formatIstTick, formatIstFull } from '@/lib/chartTime';
 import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData, YahooCandle } from '@/lib/yahooFinance';
@@ -261,17 +261,17 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
     }
 
     chart.timeScale().fitContent();
-    // 1D timeframe is intraday (5m bars) — zoom into today's regional market
-    // session (NSE for IN, NYSE/Nasdaq for US) so the chart opens on the
-    // current trading day, matching TradingView.
+    // 1D timeframe is intraday (5m bars) — zoom to the last available trading
+    // session in the data. This works for both IN (NSE) and US (NYSE/Nasdaq),
+    // including when the US market hasn't opened yet in IST: we anchor to the
+    // last bar and look back one session length (6.25h IN / 6.5h US).
     if (timeframe === '1D' && candles.length) {
-      const nowMs = Date.now();
-      const { open: openUtcSec, close: closeUtcSec } = todayMarketSessionUtcSec(marketRegion);
       const firstBar = candles[0]?.time as number | undefined;
       const lastBar = candles[candles.length - 1]?.time as number | undefined;
       if (typeof firstBar === 'number' && typeof lastBar === 'number') {
-        const from = Math.max(openUtcSec, firstBar);
-        const to = Math.min(Math.max(Math.floor(nowMs / 1000), from + 300 * 5), Math.max(closeUtcSec, lastBar));
+        const sessionSec = (marketRegion === 'IN' ? 6.25 : 6.5) * 3600;
+        const from = Math.max(lastBar - sessionSec, firstBar);
+        const to = lastBar + 5 * 60; // small right padding
         if (to > from) {
           try { chart.timeScale().setVisibleRange({ from: from as any, to: to as any }); } catch {}
         }
@@ -937,19 +937,6 @@ export default function StockDetailPage() {
           <h1 className="text-base font-bold text-foreground truncate">{data.name}</h1>
           <p className="text-[10px] text-muted-foreground/50 font-mono">{displayStockSymbol(data.yahooSymbol, data.symbol)} · {data.exchange}</p>
         </div>
-        <button
-          onClick={openFullChart}
-          className="w-10 h-10 rounded-xl flex items-center justify-center active:scale-90 transition-all"
-          style={{
-            background: 'hsl(0 0% 100% / 0.04)',
-            border: '1px solid hsl(0 0% 100% / 0.08)',
-            backdropFilter: 'blur(12px)',
-          }}
-          title="Open in full chart"
-          aria-label="Open in full chart"
-        >
-          <Maximize2 className="w-4 h-4 text-muted-foreground" />
-        </button>
         <button
           onClick={toggleWatchlist}
           disabled={watchlistBusy}
