@@ -323,6 +323,24 @@ export default function TradingChart({
           }));
 
           chart.timeScale().fitContent();
+          // For intraday timeframes, zoom in to today's IST market session so
+          // the user opens on the current day, just like TradingView.
+          if (tfBucketSec && candleData.length) {
+            const nowMs = Date.now();
+            const istNow = new Date(nowMs + 5.5 * 3600 * 1000);
+            const y = istNow.getUTCFullYear(), m = istNow.getUTCMonth(), d = istNow.getUTCDate();
+            const openUtcSec = Math.floor(Date.UTC(y, m, d, 3, 45) / 1000);   // 09:15 IST
+            const closeUtcSec = Math.floor(Date.UTC(y, m, d, 10, 0) / 1000);  // 15:30 IST
+            const firstBar = candleData[0]?.time;
+            const lastBar = candleData[candleData.length - 1]?.time;
+            if (typeof firstBar === 'number' && typeof lastBar === 'number') {
+              const from = Math.max(openUtcSec, firstBar);
+              const to = Math.min(Math.max(Math.floor(nowMs / 1000), from + tfBucketSec * 5), Math.max(closeUtcSec, lastBar));
+              if (to > from) {
+                try { chart.timeScale().setVisibleRange({ from: from as any, to: to as any }); } catch {}
+              }
+            }
+          }
 
           if (resp.regularMarketPrice) {
             updatePrice(selectedSymbol, resp.regularMarketPrice, resp.previousClose || resp.regularMarketPrice);
