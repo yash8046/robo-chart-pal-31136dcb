@@ -40,6 +40,7 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
   const indicatorRef = useRef<Map<string, any>>(new Map());
   const [activeIndicators, setActiveIndicators] = useState<Set<IndicatorKey>>(new Set());
   const [showMenu, setShowMenu] = useState(false);
+  const [chartMode, setChartMode] = useState<'candle' | 'line'>('candle');
   const { awardXP } = useGamificationContext();
 
   const toggle = (key: IndicatorKey) => {
