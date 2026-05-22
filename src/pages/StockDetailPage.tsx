@@ -432,9 +432,9 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
           <button
             type="button"
             onClick={onOpenFullChart}
-            className="h-8 w-8 flex-shrink-0 rounded-lg flex items-center justify-center bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/90 active:scale-95 transition-all"
-            title="Fullscreen chart"
-            aria-label="Open fullscreen chart"
+            className="h-8 w-8 flex-shrink-0 rounded-lg flex items-center justify-center text-muted-foreground/70 hover:bg-muted/20 hover:text-foreground active:scale-95 transition-all"
+            title="Open full chart"
+            aria-label="Open full chart"
           >
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
