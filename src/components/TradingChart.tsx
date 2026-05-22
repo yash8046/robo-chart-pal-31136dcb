@@ -244,27 +244,11 @@ export default function TradingChart({
           borderColor: chartTheme.border,
           timeVisible: true,
           rightOffset: 10,
-          tickMarkFormatter: (time: any) => {
-            const ms = toUtcMs(time);
-            if (ms == null) return '';
-            const p = new Intl.DateTimeFormat('en-IN', {
-              timeZone: 'Asia/Kolkata', hour12: false,
-              year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit',
-            }).formatToParts(new Date(ms)).reduce((a: any, x) => (a[x.type] = x.value, a), {});
-            return `${p.day} ${p.month} ${p.hour}:${p.minute}`;
-          },
+          tickMarkFormatter: (time: any) => formatIstTick(time),
         },
         localization: {
           priceFormatter: (p: number) => (marketRegion === 'US' ? '$' : '₹') + p.toFixed(2),
-          timeFormatter: (time: any) => {
-            const ms = toUtcMs(time);
-            if (ms == null) return '';
-            return new Date(ms).toLocaleString('en-IN', {
-              timeZone: 'Asia/Kolkata', hour12: false,
-              year: 'numeric', month: 'short', day: '2-digit',
-              hour: '2-digit', minute: '2-digit',
-            }) + ' IST';
-          },
+          timeFormatter: (time: any) => formatIstFull(time),
         },
       });
 
