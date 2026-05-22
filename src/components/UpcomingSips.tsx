@@ -33,16 +33,27 @@ export default function UpcomingSips({ market }: { market: 'stock' | 'crypto' })
   const fmtWhen = (iso: string | null) => {
     if (!iso) return 'Soon';
     const d = new Date(iso);
-    const now = Date.now();
-    const diff = d.getTime() - now;
-    if (diff <= 0) return 'Due now — runs at next market open';
-    const days = Math.floor(diff / 86_400_000);
-    if (days === 0) {
-      return `Today, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
+    const now = new Date();
+    const diffMs = d.getTime() - now.getTime();
+    if (diffMs <= 0) return 'Due now — runs at next market open';
+
+    const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+
+    // Compare calendar days in IST to avoid floor() rounding surprises
+    // (e.g. Fri evening → Monday morning landing as "in 2 days").
+    const istDay = (x: Date) => {
+      const ist = new Date(x.getTime() + 5.5 * 3600 * 1000);
+      return Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
+    };
+    const dayDiff = Math.round((istDay(d) - istDay(now)) / 86_400_000);
+
+    if (dayDiff === 0) return `Today, ${time}`;
+    if (dayDiff === 1) return `Tomorrow, ${time}`;
+    if (dayDiff > 1 && dayDiff < 7) {
+      const weekday = d.toLocaleDateString('en-IN', { weekday: 'short' });
+      return `${weekday}, ${time}`;
     }
-    if (days === 1) return 'Tomorrow';
-    if (days < 7) return `In ${days} days`;
-    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${time}`;
   };
 
   return (
