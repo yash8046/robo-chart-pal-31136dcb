@@ -150,48 +150,28 @@ function computeExecutionKey(planId: string, dueAt: string | null | undefined): 
 
 /**
  * UTC ms of 00:00 local-time on (year, month, day) for the given timezone.
- * Handles DST and any IANA zone via Intl.
+ * Handles DST and any IANA zone via Intl. (Kept for local use; new helpers
+ * live in _shared/tradingCalendar.ts.)
  */
 function startOfDayUtcInZone(year: number, month: number, day: number, timeZone: string): number {
-  // Anchor at 12:00 UTC of that calendar date, read back local hour/min,
-  // then subtract that offset to land on the local 00:00 boundary.
   const noonUtc = Date.UTC(year, month, day, 12, 0, 0);
   const p = zonedParts(timeZone, noonUtc);
   return noonUtc - (p.hour * 60 + p.minute) * 60_000;
 }
 
 /**
- * Compute the next monthly SIP run date.
- *  - Advances exactly ONE month from `from`, keeping the same `sipDay`.
- *  - Clamps to the last day of the target month if needed (e.g. Feb 30 -> Feb 28/29).
- *  - For stocks: snaps to the next actual market open in `marketRegion`
- *    (skips weekends and any landing time before/after session hours).
- *  - For crypto: returns 09:30 IST on the target day (markets are 24x7,
- *    so we pick a stable display time).
+ * Decide the next monthly target (unshifted, in market-local calendar) for a
+ * plan based on the cycle currently being executed.
+ *
+ *  - `prevTargetYmd` is the IST calendar date the cycle just executed was due on
+ *    (the unshifted anchor). Cycle N+1 = +1 month from there, clamped to month-end.
+ *  - Always anchored on `originalDay` so weekend/holiday shifts NEVER compound.
  */
-function computeNextRunAt(
-  from: Date,
-  sipDay: number,
-  assetType: "stock" | "crypto",
-  marketRegion: "IN" | "US",
-): string {
-  const istNow = new Date(from.getTime() + 5.5 * 3600 * 1000);
-  const year = istNow.getUTCFullYear();
-  const month = istNow.getUTCMonth() + 1; // next month (0-indexed +1)
-  const lastDayNextMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const day = Math.min(sipDay, lastDayNextMonth);
-
-  if (assetType === "stock") {
-    // Find the actual next market open on/after 00:00 local in the target region.
-    // `nextMarketOpen` adds STEP_MS before its first check, so subtract 1 minute.
-    const zone = marketRegion === "IN" ? "Asia/Kolkata" : "America/New_York";
-    const localMidnight = startOfDayUtcInZone(year, month, day, zone);
-    return new Date(nextMarketOpen(localMidnight - 60_000, marketRegion)).toISOString();
-  }
-
-  // Crypto: 09:30 IST on the target day (24x7 markets, just a display anchor).
-  const utc = Date.UTC(year, month, day, 9, 30, 0) - 5.5 * 3600 * 1000;
-  return new Date(utc).toISOString();
+function nextTargetYmd(prevTargetYmd: string, originalDay: number, region: MarketRegion): string {
+  const [py, pmRaw] = prevTargetYmd.split("-").map(Number);
+  // Build a stable UTC anchor at the prev target's date noon — calendar math only.
+  const anchorMs = Date.UTC(py, pmRaw - 1, 15, 12, 0, 0); // mid-day, mid-month, immune to TZ wobble
+  return computeNextMonthlyTarget(anchorMs, originalDay, region);
 }
 
 async function processSip(
@@ -205,6 +185,7 @@ async function processSip(
     const symbol = String(plan.symbol);
     const assetType = String(plan.asset_type);
     const userId = String(plan.user_id);
+    const sipMarket = getSipMarket(plan) as MarketRegion;
 
     console.log(`[SIP ${planId}] start: user=${userId} ${assetType}/${symbol} ₹${monthlyBudget}`);
 
@@ -219,34 +200,69 @@ async function processSip(
     if (!bal) {
       return { result: "failed", reason: "Portfolio balance not initialized" };
     }
-    const startDate = new Date(String(plan.start_date));
-    const sipDay = startDate.getUTCDate();
-    const sipMarket = getSipMarket(plan);
-    const nextRunAt = computeNextRunAt(new Date(), sipDay, market, sipMarket);
-    const dueAt = typeof plan.next_run_at === "string" ? plan.next_run_at : null;
-    const executionKey = computeExecutionKey(planId, dueAt);
 
-    // Market-hours gate (stocks only — crypto is 24x7).
-    // When market is closed we DO NOT advance the schedule to the next month;
-    // we only nudge `next_run_at` forward to the next trading-session open so
-    // this same monthly cycle still executes. The monthly advance happens in
-    // the success path via `computeNextRunAt`.
+    // ── Schedule anchors ────────────────────────────────────────────────
+    // `original_sip_day` is the user's chosen day-of-month (backfilled from
+    // start_date). All future cycles are anchored to it — weekend/holiday
+    // shifts NEVER compound.
+    const startDate = new Date(String(plan.start_date));
+    const originalDay = Number(plan.original_sip_day)
+      || startDate.getUTCDate()
+      || 1;
+
+    // The unshifted target date for THIS cycle.
+    // Prefer the persisted `next_target_date`; fall back to today's IST date
+    // for first-ever execution.
+    const currentTargetYmd: string = (typeof plan.next_target_date === "string" && plan.next_target_date)
+      ? plan.next_target_date
+      : ymdLocal(Date.now(), sipMarket);
+
+    // Idempotency: keyed on (planId, currentTargetYmd) — one execution per cycle, ever.
+    const executionKey = `${planId}:${currentTargetYmd}`;
+    const dueAt = typeof plan.next_run_at === "string" ? plan.next_run_at : null;
+
+    // ── Market-hours gate (stocks only — crypto is 24x7). ───────────────
+    // When the IN/US exchange isn't open right now we DON'T advance the cycle;
+    // we only push `next_run_at` to the next trading session at 09:30 local.
+    // The unshifted `next_target_date` stays put, so on success the +1-month
+    // calculation still uses the original anchor.
     if (market === "stock") {
-      if (!isStockMarketOpenAt(Date.now(), sipMarket)) {
-        const reopenMs = nextMarketOpen(Date.now(), sipMarket);
-        const reopenIso = new Date(reopenMs).toISOString();
+      const nowMs = Date.now();
+      const marketOpenNow = isStockMarketOpenAt(nowMs, sipMarket);
+      if (!marketOpenNow) {
+        // Roll forward to the next trading day at 09:30 local.
+        const nextTradingMs = getNextTradingDay(nowMs, sipMarket);
+        const ymd = ymdLocal(nextTradingMs, sipMarket);
+        const retryAt = targetDateToRunAt(ymd, "stock", sipMarket);
         await supabase.from("sip_plans")
-          .update({ next_run_at: reopenIso })
+          .update({
+            next_run_at: retryAt,
+            last_execution_status: "market_closed",
+          })
           .eq("id", planId);
-        console.log(`[SIP ${planId}] skipped — ${sipMarket} market closed; rescheduled to ${reopenIso}`);
-        return { result: "failed", reason: `Market closed (${sipMarket}). Will retry at next open: ${reopenIso}` };
+        console.log(`[SIP ${planId}] skipped — ${sipMarket} market closed; retry at ${retryAt}`);
+        return { result: "failed", reason: `Market closed (${sipMarket}). Will retry at next open: ${retryAt}` };
       }
     }
 
-
-    const priceData = await fetchLivePrice(market === "stock" ? toYahooStockSymbol(symbol, sipMarket) : symbol, assetType, sipMarket);
+    // ── Live price ──────────────────────────────────────────────────────
+    const priceData = await fetchLivePrice(
+      market === "stock" ? toYahooStockSymbol(symbol, sipMarket) : symbol,
+      assetType,
+      sipMarket,
+    );
     const price = priceData.price;
     if (!price || price <= 0 || (market === "stock" && !priceData.marketOpen)) {
+      // Bump retry to next trading day so we don't hammer Yahoo on weekends/holidays.
+      const retryMs = market === "stock"
+        ? getNextTradingDay(Date.now() + 60_000, sipMarket)
+        : Date.now() + 60 * 60_000;
+      const retryAt = market === "stock"
+        ? targetDateToRunAt(ymdLocal(retryMs, sipMarket), "stock", sipMarket)
+        : new Date(retryMs).toISOString();
+      await supabase.from("sip_plans")
+        .update({ next_run_at: retryAt, last_execution_status: "market_data_unavailable" })
+        .eq("id", planId);
       try {
         await supabase.functions.invoke("send-sip-failure", {
           body: { userId, symbol, amount: monthlyBudget, reason: "Market data unavailable or market closed" },
@@ -258,12 +274,16 @@ async function processSip(
             body: `Could not execute ₹${monthlyBudget.toLocaleString("en-IN")} SIP — market data unavailable. Will retry.`,
             category: "sip",
             ignore_daily_cap: true,
-            data: { type: "sip_failed", symbol, dedupe_key: `sip_fail:${planId}:${new Date().toISOString().slice(0, 10)}` },
+            data: { type: "sip_failed", symbol, dedupe_key: `sip_fail:${planId}:${currentTargetYmd}` },
           },
         });
       } catch (e) { console.error("failure notification error", e); }
       return { result: "failed", reason: "Market data unavailable or market closed" };
     }
+
+    // ── Compute NEXT cycle (anchored on original day, shifted for trading day) ──
+    const nextTargetDateYmd = nextTargetYmd(currentTargetYmd, originalDay, sipMarket);
+    const nextRunAt = targetDateToRunAt(nextTargetDateYmd, assetType as "stock" | "crypto", sipMarket);
 
     const quantity = monthlyBudget / price;
     const { data: allocation, error: allocationErr } = await supabase.rpc("execute_sip_allocation", {
@@ -277,6 +297,7 @@ async function processSip(
       _quantity: quantity,
       _execution_key: executionKey,
       _next_run_at: nextRunAt,
+      _next_target_date: nextTargetDateYmd,
       _reason: `Monthly ${plan.sip_type ?? "fixed"} SIP execution`,
     });
 
