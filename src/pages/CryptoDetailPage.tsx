@@ -71,16 +71,29 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
     });
     chartRef.current = chart;
 
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: 'hsl(142, 71%, 45%)', downColor: 'hsl(0, 84%, 60%)',
-      borderUpColor: 'hsl(142, 71%, 45%)', borderDownColor: 'hsl(0, 84%, 60%)',
-      wickUpColor: 'hsl(142, 71%, 45%)', wickDownColor: 'hsl(0, 84%, 60%)',
-    });
-    candleSeries.setData(candles.map(c => ({
-      time: c.time as any,
-      open: c.open * usdToInr, high: c.high * usdToInr,
-      low: c.low * usdToInr, close: c.close * usdToInr,
-    })));
+    if (chartMode === 'candle') {
+      const candleSeries = chart.addSeries(CandlestickSeries, {
+        upColor: 'hsl(142, 71%, 45%)', downColor: 'hsl(0, 84%, 60%)',
+        borderUpColor: 'hsl(142, 71%, 45%)', borderDownColor: 'hsl(0, 84%, 60%)',
+        wickUpColor: 'hsl(142, 71%, 45%)', wickDownColor: 'hsl(0, 84%, 60%)',
+      });
+      candleSeries.setData(candles.map(c => ({
+        time: c.time as any,
+        open: c.open * usdToInr, high: c.high * usdToInr,
+        low: c.low * usdToInr, close: c.close * usdToInr,
+      })));
+    } else {
+      const areaSeries = chart.addSeries(AreaSeries, {
+        lineColor: 'hsl(217, 91%, 60%)',
+        topColor: 'hsla(217, 91%, 60%, 0.28)',
+        bottomColor: 'hsla(217, 91%, 60%, 0)',
+        lineWidth: 2,
+      });
+      areaSeries.setData(candles.map(c => ({
+        time: c.time as any,
+        value: c.close * usdToInr,
+      })));
+    }
 
     const volSeries = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol' });
     chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
