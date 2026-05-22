@@ -81,6 +81,9 @@ export default function CryptoChart({
   const cleanupRef = useRef<(() => void) | null>(null);
   const markersRef = useRef<any>(null);
   const formattedCandlesRef = useRef<any[]>([]);
+  // Parent wrapper of the chart canvas — toggled with data-interacting during
+  // pan/zoom so overlays drop their backdrop-blur/shadows (Android WebView win).
+  const chartScopeRef = useRef<HTMLDivElement>(null);
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [magnetMode, setMagnetMode] = useState(false);
   const [isDarkTheme, setIsDarkTheme] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
