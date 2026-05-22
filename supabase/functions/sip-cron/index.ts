@@ -141,12 +141,25 @@ function computeExecutionKey(planId: string, dueAt: string | null | undefined): 
 }
 
 /**
+ * UTC ms of 00:00 local-time on (year, month, day) for the given timezone.
+ * Handles DST and any IANA zone via Intl.
+ */
+function startOfDayUtcInZone(year: number, month: number, day: number, timeZone: string): number {
+  // Anchor at 12:00 UTC of that calendar date, read back local hour/min,
+  // then subtract that offset to land on the local 00:00 boundary.
+  const noonUtc = Date.UTC(year, month, day, 12, 0, 0);
+  const p = zonedParts(timeZone, noonUtc);
+  return noonUtc - (p.hour * 60 + p.minute) * 60_000;
+}
+
+/**
  * Compute the next monthly SIP run date.
  *  - Advances exactly ONE month from `from`, keeping the same `sipDay`.
- *  - Clamps to the last day of the target month if needed (e.g. Feb).
- *  - For stocks: if the resulting day is a non-trading day or after-hours,
- *    snap forward to the next market open in `marketRegion`.
- *  - For crypto: returns the raw monthly target (24x7).
+ *  - Clamps to the last day of the target month if needed (e.g. Feb 30 -> Feb 28/29).
+ *  - For stocks: snaps to the next actual market open in `marketRegion`
+ *    (skips weekends and any landing time before/after session hours).
+ *  - For crypto: returns 09:30 IST on the target day (markets are 24x7,
+ *    so we pick a stable display time).
  */
 function computeNextRunAt(
   from: Date,
@@ -159,14 +172,18 @@ function computeNextRunAt(
   const month = istNow.getUTCMonth() + 1; // next month (0-indexed +1)
   const lastDayNextMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const day = Math.min(sipDay, lastDayNextMonth);
-  // Target: 09:00 IST on sipDay next month
-  const istTarget = new Date(Date.UTC(year, month, day, 9, 0, 0));
-  const utcTarget = istTarget.getTime() - 5.5 * 3600 * 1000;
 
-  if (assetType === "stock" && !isStockMarketOpenAt(utcTarget, marketRegion)) {
-    return new Date(nextMarketOpen(utcTarget - 60_000, marketRegion)).toISOString();
+  if (assetType === "stock") {
+    // Find the actual next market open on/after 00:00 local in the target region.
+    // `nextMarketOpen` adds STEP_MS before its first check, so subtract 1 minute.
+    const zone = marketRegion === "IN" ? "Asia/Kolkata" : "America/New_York";
+    const localMidnight = startOfDayUtcInZone(year, month, day, zone);
+    return new Date(nextMarketOpen(localMidnight - 60_000, marketRegion)).toISOString();
   }
-  return new Date(utcTarget).toISOString();
+
+  // Crypto: 09:30 IST on the target day (24x7 markets, just a display anchor).
+  const utc = Date.UTC(year, month, day, 9, 30, 0) - 5.5 * 3600 * 1000;
+  return new Date(utc).toISOString();
 }
 
 async function processSip(
