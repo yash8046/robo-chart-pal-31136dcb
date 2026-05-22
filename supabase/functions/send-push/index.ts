@@ -375,8 +375,8 @@ Deno.serve(async (req) => {
       const results = await Promise.all(
         batch.map((row: any) => sendFcm(
           projectId, accessToken, row.token,
-          personalize(title, row.user_id),
-          personalize(body, row.user_id),
+          personalizeTitle(title, row.user_id),
+          personalizeBody(body, row.user_id),
           stringData,
         ))
       );
