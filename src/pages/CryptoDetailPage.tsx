@@ -19,7 +19,7 @@ import { trackCryptoView, updateRecentlyViewedCrypto } from '@/lib/recentlyViewe
 
 type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 
-const INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d'] as const;
+const INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d', '1w', '1M'] as const;
 
 function formatCompactINR(val: number) {
   const abs = Math.abs(val);
