@@ -344,6 +344,7 @@ const Index = () => {
           <div className="flex-1 flex flex-col gap-3">
             <PortfolioSummary />
             <TradePanel />
+            <UpcomingSips market="stock" />
             <OpenOrders />
             <Positions />
           </div>
