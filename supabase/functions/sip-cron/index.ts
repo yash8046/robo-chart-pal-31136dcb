@@ -234,13 +234,24 @@ async function processSip(
         const nextTradingMs = getNextTradingDay(nowMs, sipMarket);
         const ymd = ymdLocal(nextTradingMs, sipMarket);
         const retryAt = targetDateToRunAt(ymd, "stock", sipMarket);
-        await supabase.from("sip_plans")
-          .update({
-            next_run_at: retryAt,
-            last_execution_status: "market_closed",
-          })
-          .eq("id", planId);
-        console.log(`[SIP ${planId}] skipped — ${sipMarket} market closed; retry at ${retryAt}`);
+
+        // If this is the very first cycle (never executed, no transactions yet),
+        // re-anchor the SIP to the actual first-deduction day so the user sees
+        // a meaningful "Started on" date and the monthly cycle runs from there.
+        // (Real first-deduction day, not the user's wished-for day that fell on a closed market.)
+        const isFirstCycle = !plan.last_execution_at;
+        const reanchorDay = Number(ymd.slice(8, 10)) || originalDay;
+        const updatePayload: Record<string, unknown> = {
+          next_run_at: retryAt,
+          last_execution_status: "market_closed",
+        };
+        if (isFirstCycle) {
+          updatePayload.start_date = ymd;
+          updatePayload.original_sip_day = reanchorDay;
+          updatePayload.next_target_date = ymd;
+        }
+        await supabase.from("sip_plans").update(updatePayload).eq("id", planId);
+        console.log(`[SIP ${planId}] skipped — ${sipMarket} market closed; retry at ${retryAt}${isFirstCycle ? ` (re-anchored to day ${reanchorDay})` : ""}`);
         return { result: "failed", reason: `Market closed (${sipMarket}). Will retry at next open: ${retryAt}` };
       }
     }
