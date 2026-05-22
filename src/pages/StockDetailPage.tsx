@@ -108,6 +108,10 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
   const [showIndicatorMenu, setShowIndicatorMenu] = useState(false);
   const [chartMode, setChartMode] = useState<'candle' | 'line'>('line');
   const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
+  // Live-update refs — used by the market-hours ticker to mutate the open bar.
+  const liveSeriesRef = useRef<ISeriesApi<any> | null>(null);
+  const liveBarsRef = useRef<any[]>([]);
+  const liveModeRef = useRef<'candle' | 'line'>('line');
   const { awardXP } = useGamificationContext();
 
   const toggleIndicator = (key: IndicatorKey) => {
