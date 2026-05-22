@@ -372,7 +372,14 @@ type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drred
   | 'oxy' | 'blk' | 'schw' | 'citi' | 'usb' | 'pnc' | 'brkb' | 'cat' | 'deere' | 'hon'
   | 'rtx' | 'lmt' | 'noc' | 'mmm' | 'dg' | 'dltr' | 'kr' | 'mdlz' | 'mo' | 'pm'
   | 'cl' | 'el' | 'abt' | 'mrk' | 'bmy' | 'amgn' | 'gild' | 'dhr' | 'tmo' | 'abbv'
-  | 'amt' | 'pld' | 'btc' | 'eth' | 'bnb' | 'sol' | 'doge' | 'xrp' | 'ada' | 'matic';
+  | 'amt' | 'pld' | 'btc' | 'eth' | 'bnb' | 'sol' | 'doge' | 'xrp' | 'ada' | 'matic'
+  // ---- 50 more (batch 3) ----
+  | 'ultracem' | 'britannia' | 'hero' | 'eicher' | 'tvs' | 'motherson' | 'indusind' | 'indigo' | 'irfc' | 'jiofin'
+  | 'suzlon' | 'dixon' | 'adanigreen' | 'adaniports' | 'adanipower' | 'gail' | 'ioc' | 'bpcl' | 'hpcl' | 'dabur'
+  | 'marico' | 'godrejcp' | 'pidilite' | 'havells' | 'siemens' | 'bhel' | 'bel' | 'hal' | 'muthoot' | 'bob'
+  | 'pnb' | 'canbk' | 'yesbank' | 'idfc' | 'hdfclife' | 'sbilife'
+  | 'shop' | 'sq' | 'abnb' | 'dash' | 'rblx' | 'zm' | 'ddog' | 'roku' | 'snap' | 'pins'
+  | 'lyft' | 'net' | 'crwd' | 'mdb';
 
 function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
   const sym = cleanSymbol(symbol);
