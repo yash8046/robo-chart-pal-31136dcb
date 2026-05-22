@@ -259,6 +259,24 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
     }
 
     chart.timeScale().fitContent();
+    // 1D timeframe is intraday (5m bars) — zoom into today's IST session so
+    // the chart opens on the current trading day, matching TradingView.
+    if (timeframe === '1D' && candles.length) {
+      const nowMs = Date.now();
+      const istNow = new Date(nowMs + 5.5 * 3600 * 1000);
+      const y = istNow.getUTCFullYear(), m = istNow.getUTCMonth(), d = istNow.getUTCDate();
+      const openUtcSec = Math.floor(Date.UTC(y, m, d, 3, 45) / 1000);   // 09:15 IST
+      const closeUtcSec = Math.floor(Date.UTC(y, m, d, 10, 0) / 1000);  // 15:30 IST
+      const firstBar = candles[0]?.time as number | undefined;
+      const lastBar = candles[candles.length - 1]?.time as number | undefined;
+      if (typeof firstBar === 'number' && typeof lastBar === 'number') {
+        const from = Math.max(openUtcSec, firstBar);
+        const to = Math.min(Math.max(Math.floor(nowMs / 1000), from + 300 * 5), Math.max(closeUtcSec, lastBar));
+        if (to > from) {
+          try { chart.timeScale().setVisibleRange({ from: from as any, to: to as any }); } catch {}
+        }
+      }
+    }
 
     const handleResize = () => {
       if (chartContainerRef.current) {
@@ -271,9 +289,69 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
       window.removeEventListener('resize', handleResize);
       chart.remove();
       chartApiRef.current = null;
+      liveSeriesRef.current = null;
+      liveBarsRef.current = [];
       indicatorSeriesRef.current.clear();
     };
-  }, [candles, activeIndicators, chartMode]);
+  }, [candles, activeIndicators, chartMode, timeframe]);
+
+  // Live tick during market hours — only meaningful on the intraday 1D view
+  // (which uses 5-minute bars). Mutate the open bar in place; do NOT call
+  // setData so the user's pan/zoom isn't reset.
+  useEffect(() => {
+    if (timeframe !== '1D') return;
+    if (!isStockMarketOpen(undefined, marketRegion)) return;
+    let cancelled = false;
+    const tfSec = 300;
+    const tick = async () => {
+      try {
+        const resp = await fetchYahooFinanceData(yahooSymbol, 'SD_1D', false, marketRegion, true);
+        if (cancelled || !resp.regularMarketPrice) return;
+        const price = resp.regularMarketPrice;
+        const series = liveSeriesRef.current;
+        const bars = liveBarsRef.current;
+        if (!series || !bars.length) return;
+        const nowSec = Math.floor(Date.now() / 1000);
+        const bucketStart = Math.floor(nowSec / tfSec) * tfSec;
+        const last = bars[bars.length - 1];
+        const lastTime = typeof last?.time === 'number' ? last.time : null;
+        if (lastTime == null) return;
+        try {
+          if (liveModeRef.current === 'line') {
+            if (bucketStart > lastTime) {
+              const bar = { time: bucketStart, value: price };
+              series.update(bar);
+              bars.push(bar);
+            } else {
+              const bar = { time: lastTime, value: price };
+              series.update(bar);
+              bars[bars.length - 1] = bar;
+            }
+          } else {
+            if (bucketStart > lastTime) {
+              const bar = { time: bucketStart, open: price, high: price, low: price, close: price };
+              series.update(bar);
+              bars.push(bar);
+            } else {
+              const bar = {
+                ...last,
+                high: Math.max(last.high, price),
+                low: Math.min(last.low, price),
+                close: price,
+              };
+              series.update(bar);
+              bars[bars.length - 1] = bar;
+            }
+          }
+        } catch { /* chart was disposed mid-tick */ }
+      } catch (err) {
+        console.warn('[StockChart] live tick failed', err);
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 15_000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [timeframe, yahooSymbol, marketRegion]);
 
   // RSI + MACD panels
   const closes = candles.map(c => c.close);
