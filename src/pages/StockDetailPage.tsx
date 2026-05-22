@@ -92,11 +92,13 @@ function formatLargeNumber(n: number) {
 }
 
 /* ─── Candlestick Chart Component ─── */
-function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart }: {
+function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, yahooSymbol, marketRegion }: {
   candles: YahooCandle[];
   timeframe: string;
   onTimeframeChange: (tf: string) => void;
   onOpenFullChart: () => void;
+  yahooSymbol: string;
+  marketRegion: 'IN' | 'US';
 }) {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartApiRef = useRef<IChartApi | null>(null);
