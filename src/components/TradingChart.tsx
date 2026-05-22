@@ -78,6 +78,9 @@ export default function TradingChart({
   const candleDataRef = useRef<any[]>([]);
   const rawCandlesRef = useRef<any[]>([]);
   const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
+  // Parent wrapper of the chart canvas — we toggle data-interacting on it
+  // during pan/zoom so floating overlays drop their backdrop-blur/shadows.
+  const chartScopeRef = useRef<HTMLDivElement>(null);
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
   const [magnetMode, setMagnetMode] = useState(false);
   const [isDarkTheme, setIsDarkTheme] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
