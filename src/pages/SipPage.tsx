@@ -45,17 +45,7 @@ function SipCard({ plan, onToggle, onDelete }: { plan: SipPlan; onToggle: () => 
           <div>
             <p className="text-sm font-bold text-foreground">{displayStockSymbol(plan.symbol)}</p>
             <div className="flex items-center gap-1.5 mt-0.5">
-              <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-muted/40 ${meta.color}`}>
-                {meta.label}
-              </span>
               <span className="text-[9px] text-muted-foreground/40 capitalize">{plan.asset_type}</span>
-              <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full ${
-                plan.risk_level === 'low' ? 'bg-gain/10 text-gain' :
-                plan.risk_level === 'high' ? 'bg-loss/10 text-loss' :
-                'bg-warning/10 text-warning'
-              }`}>
-                {plan.risk_level}
-              </span>
             </div>
           </div>
         </div>
