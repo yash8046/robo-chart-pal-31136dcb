@@ -457,12 +457,19 @@ export default function CryptoPage() {
               </div>
             )}
           </div>
-          <div className={`flex items-center gap-1.5 w-fit max-w-full ${isCompactDesktop ? 'order-last' : ''}`}>
+          <div className={`inline-flex items-center gap-1 w-fit max-w-full p-1 rounded-full glass-surface border border-border/40 ${isCompactDesktop ? 'order-last' : ''}`}>
             {(isCompactDesktop ? TABS : DESKTOP_TABS).map(tab => {
               const isActive = activeTab === tab.key;
               return (
                 <button key={tab.key} onClick={() => setActiveTab(tab.key)}
                   className={getCryptoTabClass(isActive, 'desktop')}>
+                  {isActive && (
+                    <motion.div
+                      layoutId="crypto-desktop-tab-pill"
+                      transition={{ type: 'spring', stiffness: 320, damping: 34, mass: 0.7 }}
+                      className="absolute inset-0 rounded-full bg-primary/15 shadow-[0_0_18px_hsl(var(--primary)/0.16),inset_0_0_0_1px_hsl(var(--primary)/0.24)] -z-10"
+                    />
+                  )}
                   <tab.icon className="w-3.5 h-3.5" />
                   {tab.label}
                 </button>
