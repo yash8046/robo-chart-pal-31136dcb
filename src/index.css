@@ -577,14 +577,16 @@ html.is-native [contenteditable="true"] {
   --ease-out-snap: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* Page-level enter used by PageTransition on native. 160ms, single frame budget. */
+/* Page-level enter used by PageTransition. Pure transform slide — no opacity
+   fade, because fading a full-page wrapper exposes the body underneath and
+   causes a visible flicker in light mode. */
 @keyframes native-page-enter-kf {
-  from { opacity: 0; transform: translate3d(24px, 0, 0); }
-  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+  from { transform: translate3d(24px, 0, 0); }
+  to   { transform: translate3d(0, 0, 0); }
 }
 .native-page-enter {
   animation: native-page-enter-kf 260ms var(--ease-out-soft) both;
-  will-change: opacity, transform;
+  will-change: transform;
 }
 
 /* Reusable opt-in utilities for cards, lists, modals, tab content, etc. */
