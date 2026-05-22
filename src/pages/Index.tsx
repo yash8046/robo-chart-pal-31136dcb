@@ -12,6 +12,7 @@ import PullToRefresh from '@/components/PullToRefresh';
 import Watchlist from '@/components/Watchlist';
 import Positions from '@/components/Positions';
 import OpenOrders from '@/components/OpenOrders';
+import UpcomingSips from '@/components/UpcomingSips';
 import TradeHistory from '@/components/TradeHistory';
 import TradePanel from '@/components/TradePanel';
 import PortfolioSummary from '@/components/PortfolioSummary';
@@ -310,6 +311,7 @@ const Index = () => {
                     </span>
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
                   </button>
+                  <UpcomingSips market="stock" />
                   <OpenOrders />
                   <Positions />
                 </div>
@@ -342,6 +344,7 @@ const Index = () => {
           <div className="flex-1 flex flex-col gap-3">
             <PortfolioSummary />
             <TradePanel />
+            <UpcomingSips market="stock" />
             <OpenOrders />
             <Positions />
           </div>
@@ -506,6 +509,7 @@ const Index = () => {
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
               </button>
+              <UpcomingSips market="stock" />
               <OpenOrders />
               <Positions />
               <TradeHistory />

@@ -5,6 +5,7 @@ import { Star, Briefcase, Compass, Search, Zap, X, Bitcoin, BarChart3, ChevronRi
 import { motion } from 'framer-motion';
 import TopBar from '@/components/TopBar';
 import CryptoPositions from '@/components/CryptoPositions';
+import UpcomingSips from '@/components/UpcomingSips';
 import CryptoTradeHistory from '@/components/CryptoTradeHistory';
 import CryptoTopMovers from '@/components/CryptoTopMovers';
 import CryptoWatchlist from '@/components/CryptoWatchlist';
@@ -229,6 +230,7 @@ export default function CryptoPage() {
         <div className="flex-1 flex gap-3 p-3 min-h-0 overflow-y-auto scrollbar-thin">
           <div className="flex-1 flex flex-col gap-4 min-h-0">
             <CryptoSummary />
+            <UpcomingSips market="crypto" />
             <CryptoPositions />
             <CryptoTradeHistory />
           </div>
@@ -399,6 +401,7 @@ export default function CryptoPage() {
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
                 </button>
+                <UpcomingSips market="crypto" />
                 <CryptoPositions />
                 <CryptoTradeHistory />
               </div>
@@ -496,6 +499,7 @@ export default function CryptoPage() {
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
               </button>
+              <UpcomingSips market="crypto" />
               <div className="grid grid-cols-2 gap-4">
                 <CryptoPositions />
                 <CryptoTradeHistory />
