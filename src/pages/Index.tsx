@@ -12,6 +12,7 @@ import PullToRefresh from '@/components/PullToRefresh';
 import Watchlist from '@/components/Watchlist';
 import Positions from '@/components/Positions';
 import OpenOrders from '@/components/OpenOrders';
+import UpcomingSips from '@/components/UpcomingSips';
 import TradeHistory from '@/components/TradeHistory';
 import TradePanel from '@/components/TradePanel';
 import PortfolioSummary from '@/components/PortfolioSummary';
