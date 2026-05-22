@@ -54,6 +54,9 @@ export function todayMarketSessionUtcSec(region: 'IN' | 'US'): { open: number; c
     open: Math.floor(Date.UTC(Y, M - 1, D, 0, openMin) / 1000),
     close: Math.floor(Date.UTC(Y, M - 1, D, 0, closeMin) / 1000),
   };
+}
+
+
 
 const IST_PARTS_FMT = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata', hour12: false,
