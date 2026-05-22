@@ -427,6 +427,19 @@ function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
     SOL: 'sol', SOLUSDT: 'sol', DOGE: 'doge', DOGEUSDT: 'doge',
     XRP: 'xrp', XRPUSDT: 'xrp', ADA: 'ada', ADAUSDT: 'ada',
     MATIC: 'matic', MATICUSDT: 'matic',
+    // ---- 50 more (batch 3) ----
+    ULTRACEMCO: 'ultracem', BRITANNIA: 'britannia', HEROMOTOCO: 'hero', EICHERMOT: 'eicher',
+    TVSMOTOR: 'tvs', MOTHERSON: 'motherson', INDUSINDBK: 'indusind', INDIGO: 'indigo',
+    IRFC: 'irfc', JIOFIN: 'jiofin', SUZLON: 'suzlon', DIXON: 'dixon',
+    ADANIGREEN: 'adanigreen', ADANIPORTS: 'adaniports', ADANIPOWER: 'adanipower',
+    GAIL: 'gail', IOC: 'ioc', BPCL: 'bpcl', HINDPETRO: 'hpcl',
+    DABUR: 'dabur', MARICO: 'marico', GODREJCP: 'godrejcp', PIDILITIND: 'pidilite',
+    HAVELLS: 'havells', SIEMENS: 'siemens', BHEL: 'bhel', BEL: 'bel', HAL: 'hal',
+    MUTHOOTFIN: 'muthoot', BANKBARODA: 'bob', PNB: 'pnb', CANBK: 'canbk',
+    YESBANK: 'yesbank', IDFCFIRSTB: 'idfc', HDFCLIFE: 'hdfclife', SBILIFE: 'sbilife',
+    SHOP: 'shop', SQ: 'sq', ABNB: 'abnb', DASH: 'dash', RBLX: 'rblx',
+    ZM: 'zm', DDOG: 'ddog', ROKU: 'roku', SNAP: 'snap', PINS: 'pins',
+    LYFT: 'lyft', NET: 'net', CRWD: 'crwd', MDB: 'mdb',
   };
   return map[sym] || null;
 }
