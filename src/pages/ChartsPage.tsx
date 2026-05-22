@@ -368,7 +368,12 @@ export default function ChartsPage() {
 
           {/* RIGHT: Explain + Landscape + Fullscreen */}
           <div className="flex items-center gap-1.5">
-            <ExplainChartButton symbol={mode === 'stocks' ? selectedSymbol : selectedPair} mode={mode} compact />
+            <ExplainChartButton
+              symbol={mode === 'stocks' ? selectedSymbol : selectedPair}
+              mode={mode}
+              timeframe={mode === 'stocks' ? selectedTimeframe : selectedInterval}
+              compact
+            />
             <button
               onClick={() => setCompareOn((v) => !v)}
               className="w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-90"
