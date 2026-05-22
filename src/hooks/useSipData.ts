@@ -106,14 +106,22 @@ export function useCreateSip() {
     }) => {
       if (!user) throw new Error('Not authenticated');
 
-      // next_run_at = today at the moment of creation (immediate first execution)
+      // First execution should fire immediately on creation.
+      // The cron's processSip() will compute next_target_date and next_run_at
+      // from `original_sip_day` after the first successful buy, so we just
+      // seed today as the anchor for the very first cycle.
       const nextRunAt = new Date().toISOString();
+      const todayIst = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+      // Derive the original day-of-month from the user's chosen start_date (IST).
+      const sipDay = Number(plan.start_date.slice(8, 10)) || new Date().getDate();
 
       const { data, error } = await supabase.from('sip_plans').insert({
         ...plan,
         user_id: user.id,
         remaining_budget: plan.monthly_budget,
         next_run_at: nextRunAt,
+        next_target_date: todayIst,
+        original_sip_day: sipDay,
       }).select().single();
       if (error) throw error;
 
