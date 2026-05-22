@@ -232,6 +232,8 @@ export default function CryptoChart({
             }) + ' IST';
           },
         },
+      });
+
 
       const candleSeries = chart.addSeries(CandlestickSeries, {
         upColor: '#00E6A8', downColor: '#FF6B7A',
