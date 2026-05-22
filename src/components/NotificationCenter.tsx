@@ -161,7 +161,6 @@ const NotificationItem = memo(function NotificationItem({
           {isActionableUrl(n.data?.url) && (
             <p className="mt-1.5 text-[10px] font-bold text-primary truncate">{n.data?.cta || 'Tap to view full analysis'}</p>
           )}
-          <p className="mt-1.5 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/50">Sent by Algo Insight</p>
         </div>
 
       </div>

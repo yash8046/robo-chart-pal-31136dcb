@@ -326,11 +326,12 @@ Deno.serve(async (req) => {
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
-    // ─── Fetch display names for {name} interpolation (only if needed) ───
-    const needsName = title.includes('{name}') || body.includes('{name}');
+    // ─── Fetch display names so every push feels personal ───
+    // We always look up names (not just when {name} appears) so titles like
+    // "Top Gainers Today" become "Yash, top gainers today" on device.
     const nameByUser = new Map<string, string>();
-    if (needsName) {
-      const uids = Array.from(new Set(tokenRows.map((r: any) => r.user_id)));
+    const uids = Array.from(new Set(tokenRows.map((r: any) => r.user_id)));
+    if (uids.length) {
       const { data: profileRows } = await admin
         .from('profiles')
         .select('user_id, full_name')
@@ -340,8 +341,26 @@ Deno.serve(async (req) => {
         if (full) nameByUser.set((p as any).user_id, full.split(/\s+/)[0]);
       }
     }
-    const personalize = (s: string, uid: string) =>
-      needsName ? s.split('{name}').join(nameByUser.get(uid) || 'there') : s;
+
+    // Replace literal {name} tokens AND, when the user's name isn't already
+    // present in the title, prepend "Name, " so push titles always feel
+    // addressed to the user (e.g. "Yash, Today's Top Losers").
+    const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const personalizeTitle = (raw: string, uid: string) => {
+      const name = nameByUser.get(uid) || '';
+      const t = (raw || '').split('{name}').join(name || 'there').trim();
+      if (!name || !t) return t;
+      if (new RegExp(`\\b${escapeRe(name)}\\b`, 'i').test(t)) return t;
+      const head = t.charAt(0);
+      const firstWord = t.split(/\s+/)[0] || '';
+      const lead = firstWord === firstWord.toUpperCase() && firstWord.length > 1 ? head : head.toLowerCase();
+      return `${name}, ${lead}${t.slice(1)}`;
+    };
+    const personalizeBody = (raw: string, uid: string) => {
+      const name = nameByUser.get(uid) || 'there';
+      return (raw || '').split('{name}').join(name);
+    };
+
 
     const accessToken = await getAccessToken(serviceAccount);
 
@@ -356,8 +375,8 @@ Deno.serve(async (req) => {
       const results = await Promise.all(
         batch.map((row: any) => sendFcm(
           projectId, accessToken, row.token,
-          personalize(title, row.user_id),
-          personalize(body, row.user_id),
+          personalizeTitle(title, row.user_id),
+          personalizeBody(body, row.user_id),
           stringData,
         ))
       );
