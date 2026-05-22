@@ -944,11 +944,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         if (isIOC) {
           return expireOrder(order, 'ioc_not_triggered', 'IOC order cancelled — limit not reached');
         }
-        // DAY past timeout, no fallback → cancel with gap reason.
-        if (timedOut && !order.allowMarketFallback) {
-          const direction = order.side === 'buy' ? 'gap up' : 'gap down';
-          return expireOrder(order, 'timeout_no_fill', `Order cancelled — not executed due to ${direction}`);
-        }
+        // DAY orders without fallback keep waiting until expires_at (market close).
+        // The expiry branch above handles EOD cancellation with the proper reason.
         return false;
       }
 
