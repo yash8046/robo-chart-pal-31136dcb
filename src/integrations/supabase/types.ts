@@ -1502,6 +1502,63 @@ export type Database = {
         }
         Relationships: []
       }
+      promo_popups: {
+        Row: {
+          active: boolean
+          audience: string
+          body: string | null
+          created_at: string
+          created_by: string | null
+          cta_text: string
+          cta_url: string
+          ends_at: string | null
+          frequency: string
+          id: string
+          image_url: string | null
+          n_opens: number
+          priority: number
+          starts_at: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          audience?: string
+          body?: string | null
+          created_at?: string
+          created_by?: string | null
+          cta_text?: string
+          cta_url: string
+          ends_at?: string | null
+          frequency?: string
+          id?: string
+          image_url?: string | null
+          n_opens?: number
+          priority?: number
+          starts_at?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          audience?: string
+          body?: string | null
+          created_at?: string
+          created_by?: string | null
+          cta_text?: string
+          cta_url?: string
+          ends_at?: string | null
+          frequency?: string
+          id?: string
+          image_url?: string | null
+          n_opens?: number
+          priority?: number
+          starts_at?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       purchase_fraud_log: {
         Row: {
           created_at: string
