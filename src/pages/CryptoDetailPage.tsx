@@ -160,20 +160,41 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
   return (
     <div className="mx-4 mb-4 rounded-2xl bg-card/40 overflow-hidden">
       <div className="flex items-center justify-between px-3 pt-3 pb-2">
-        <div className="flex gap-1 overflow-x-auto scrollbar-thin">
+        <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto scrollbar-thin pr-2">
           {INTERVALS.map(tf => (
             <button key={tf} onClick={() => onIntervalChange(tf)}
               className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all ${
                 interval === tf ? 'bg-primary text-primary-foreground' : 'text-muted-foreground/60 hover:bg-muted/20'
-              }`}>{tf}</button>
+              }`}>{tf.toUpperCase()}</button>
           ))}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-shrink-0 items-center gap-1">
+          <div className="flex bg-muted/20 rounded-lg p-0.5">
+            <button
+              onClick={() => setChartMode('line')}
+              className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all ${
+                chartMode === 'line' ? 'bg-primary/15 text-primary' : 'text-muted-foreground/50 hover:text-foreground/70'
+              }`}
+              aria-label="Line chart"
+            >
+              <Activity className="w-3 h-3" />
+            </button>
+            <button
+              onClick={() => setChartMode('candle')}
+              className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all ${
+                chartMode === 'candle' ? 'bg-primary/15 text-primary' : 'text-muted-foreground/50 hover:text-foreground/70'
+              }`}
+              aria-label="Candlestick chart"
+            >
+              <CandlestickChart className="w-3 h-3" />
+            </button>
+          </div>
           <button onClick={() => setShowMenu(!showMenu)}
             className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition-all ${
               activeIndicators.size > 0 ? 'bg-primary/10 text-primary' : 'text-muted-foreground/50 hover:bg-muted/20'
             }`}>
-            <BarChart3 className="w-3 h-3" /> Indicators
+            <BarChart3 className="w-3 h-3" />
+            <span className="hidden sm:inline">Indicators</span>
             {activeIndicators.size > 0 && (
               <span className="ml-0.5 text-[9px] bg-primary text-primary-foreground rounded-full w-4 h-4 flex items-center justify-center">{activeIndicators.size}</span>
             )}
