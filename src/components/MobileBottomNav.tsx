@@ -74,78 +74,90 @@ export default function MobileBottomNav() {
           style={{ background: 'linear-gradient(90deg, transparent, hsl(var(--primary) / 0.28), transparent)' }}
         />
 
-        <div className="flex items-stretch px-1.5 py-1.5 sm:px-2 sm:py-2">
-          {visibleTabs.map((tab) => {
-            const isActive = tab.to === '/'
-              ? location.pathname === '/'
-              : location.pathname.startsWith(tab.to);
-            return (
-              <Link
-                key={tab.to}
-                to={tab.to}
-                className="relative flex-1 flex flex-col items-center justify-center min-h-[52px] sm:min-h-[58px] group anim-press"
-                style={{ WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation' }}
-              >
-                {/* Active pill */}
-                <div
-                  className="absolute inset-x-1 inset-y-0.5 rounded-full"
-                  style={{
-                    background: isActive
-                      ? 'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(var(--accent) / 0.14) 100%)'
-                      : 'transparent',
-                    // Drop multi-layer glow on native — composites every frame on WebView.
-                    boxShadow: isActive && !IS_NATIVE
-                      ? '0 0 24px hsl(var(--primary) / 0.22), inset 0 1px 0 hsl(var(--foreground) / 0.08), inset 0 0 0 1px hsl(var(--primary) / 0.18)'
-                      : isActive
-                        ? 'inset 0 0 0 1px hsl(var(--primary) / 0.28)'
-                        : 'none',
-                    opacity: isActive ? 1 : 0,
-                    transform: isActive ? 'scale(1)' : 'scale(0.85)',
-                    transition: IS_NATIVE
-                      ? 'opacity 180ms var(--ease-out-soft), transform 180ms var(--ease-out-soft)'
-                      : 'all 300ms cubic-bezier(0.4,0,0.2,1)',
-                  }}
-                />
+        {(() => {
+          const activeIndex = Math.max(
+            0,
+            visibleTabs.findIndex((tab) =>
+              tab.to === '/' ? location.pathname === '/' : location.pathname.startsWith(tab.to)
+            )
+          );
+          const n = visibleTabs.length;
+          return (
+            <div className="relative flex items-stretch px-1.5 py-1.5 sm:px-2 sm:py-2">
+              {/* Sliding active pill — single element that translates between tabs */}
+              <div
+                aria-hidden
+                className="absolute top-1.5 bottom-1.5 sm:top-2 sm:bottom-2 rounded-full pointer-events-none"
+                style={{
+                  left: 'calc(0.375rem + 0.25rem)',
+                  width: `calc((100% - 0.75rem) / ${n} - 0.5rem)`,
+                  transform: `translateX(calc((100% + 0.5rem) * ${activeIndex}))`,
+                  background:
+                    'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(var(--accent) / 0.14) 100%)',
+                  boxShadow: IS_NATIVE
+                    ? 'inset 0 0 0 1px hsl(var(--primary) / 0.28)'
+                    : '0 0 24px hsl(var(--primary) / 0.22), inset 0 1px 0 hsl(var(--foreground) / 0.08), inset 0 0 0 1px hsl(var(--primary) / 0.18)',
+                  transition:
+                    'transform 360ms cubic-bezier(0.32, 0.72, 0, 1), width 240ms var(--ease-out-soft)',
+                  willChange: 'transform',
+                }}
+              />
+              {visibleTabs.map((tab) => {
+                const isActive =
+                  tab.to === '/'
+                    ? location.pathname === '/'
+                    : location.pathname.startsWith(tab.to);
+                return (
+                  <Link
+                    key={tab.to}
+                    to={tab.to}
+                    className="relative flex-1 flex flex-col items-center justify-center min-h-[52px] sm:min-h-[58px] group anim-press"
+                    style={{ WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation' }}
+                  >
+                    {/* Icon */}
+                    <tab.icon
+                      className="relative z-10"
+                      style={{
+                        width: isActive ? 22 : 20,
+                        height: isActive ? 22 : 20,
+                        color: isActive ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
+                        filter:
+                          isActive && !IS_NATIVE
+                            ? 'drop-shadow(0 0 8px hsl(var(--primary) / 0.55))'
+                            : 'none',
+                        transform: `translateY(${isActive ? -1 : 0}px)`,
+                        transition: IS_NATIVE
+                          ? 'color 220ms var(--ease-out-soft), transform 220ms var(--ease-out-soft)'
+                          : 'all 300ms cubic-bezier(0.4,0,0.2,1)',
+                      }}
+                      strokeWidth={isActive ? 2.3 : 1.8}
+                    />
 
-                {/* Icon */}
-                <tab.icon
-                  className="relative z-10"
-                  style={{
-                    width: isActive ? 22 : 20,
-                    height: isActive ? 22 : 20,
-                    color: isActive ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
-                    // filter:drop-shadow is a separate raster pass — expensive on Android WebView.
-                    filter: isActive && !IS_NATIVE ? 'drop-shadow(0 0 8px hsl(var(--primary) / 0.55))' : 'none',
-                    transform: `translateY(${isActive ? -1 : 0}px)`,
-                    transition: IS_NATIVE
-                      ? 'color 180ms var(--ease-out-soft), transform 180ms var(--ease-out-soft)'
-                      : 'all 300ms cubic-bezier(0.4,0,0.2,1)',
-                  }}
-                  strokeWidth={isActive ? 2.3 : 1.8}
-                />
+                    {/* Label */}
+                    <span
+                      className="relative z-10 mt-0.5 text-[9.5px] sm:text-[10.5px] font-semibold transition-colors duration-300 ease-out"
+                      style={{
+                        color: isActive ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
+                        opacity: isActive ? 1 : 0.95,
+                        fontFamily:
+                          '"Inter", -apple-system, "SF Pro Display", system-ui, sans-serif',
+                        letterSpacing: 0,
+                      }}
+                    >
+                      {tab.label}
+                    </span>
 
-                {/* Label */}
-                <span
-                  className="relative z-10 mt-0.5 text-[9.5px] sm:text-[10.5px] font-semibold transition-all duration-300 ease-out"
-                  style={{
-                    color: isActive ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
-                    opacity: isActive ? 1 : 0.95,
-                    fontFamily: '"Inter", -apple-system, "SF Pro Display", system-ui, sans-serif',
-                    letterSpacing: 0,
-                  }}
-                >
-                  {tab.label}
-                </span>
-
-                {/* Press feedback */}
-                <div
-                  className="absolute inset-1 rounded-full opacity-0 group-active:opacity-100 transition-opacity duration-150"
-                  style={{ background: 'hsl(var(--primary) / 0.08)' }}
-                />
-              </Link>
-            );
-          })}
-        </div>
+                    {/* Press feedback */}
+                    <div
+                      className="absolute inset-1 rounded-full opacity-0 group-active:opacity-100 transition-opacity duration-150"
+                      style={{ background: 'hsl(var(--primary) / 0.08)' }}
+                    />
+                  </Link>
+                );
+              })}
+            </div>
+          );
+        })()}
       </nav>
     </div>
   );
