@@ -391,6 +391,10 @@ export default function CryptoChart({
   const livePriceINR = livePrice * usdToInr;
   const isDrawingActive = drawingMode !== 'none';
   const hasDrawings = drawings.length > 0;
+
+  // Pause overlay blurs/shadows during pan/zoom — biggest Android WebView win.
+  useChartInteractionFlag(chartApi, chartScopeRef, chartRef);
+
   const safeTopInset = 'var(--app-safe-area-inset-top, env(safe-area-inset-top, 0px))';
   const safeRightInset = 'var(--app-safe-area-inset-right, env(safe-area-inset-right, 0px))';
   const safeBottomInset = 'var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))';
