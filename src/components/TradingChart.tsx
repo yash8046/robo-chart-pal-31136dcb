@@ -192,6 +192,13 @@ export default function TradingChart({
   const [alertsOpen, setAlertsOpen] = useState(false);
   const currentPriceRef = useRef(0);
 
+  // Timeframe → seconds bucket for intraday live-candle updates
+  const tfBucketSec = useMemo<number | null>(() => ({
+    '1m': 60, '5m': 300, '15m': 900, '1H': 3600, '4H': 14400,
+  } as Record<string, number>)[selectedTimeframe] ?? null, [selectedTimeframe]);
+
+  // Live tick → update the open candle in place (or roll a new one) so users
+  // see candles changing in realtime during market hours, like TradingView.
   useEffect(() => {
     if (!isStockMarketOpen(undefined, marketRegion)) return;
     let cancelled = false;
@@ -199,20 +206,46 @@ export default function TradingChart({
       try {
         const resp = await fetchYahooFinanceData(selectedSymbol, 'SD_1D', false, marketRegion, true);
         if (cancelled || !resp.regularMarketPrice) return;
-        updatePrice(selectedSymbol, resp.regularMarketPrice, resp.previousClose || resp.regularMarketPrice);
-        currentPriceRef.current = resp.regularMarketPrice;
-        checkAlerts(selectedSymbol, resp.regularMarketPrice);
+        const price = resp.regularMarketPrice;
+        updatePrice(selectedSymbol, price, resp.previousClose || price);
+        currentPriceRef.current = price;
+        checkAlerts(selectedSymbol, price);
+
+        // Mutate the active candle on the chart for the current timeframe.
+        if (seriesApi && tfBucketSec && candleDataRef.current.length) {
+          const nowSec = Math.floor(Date.now() / 1000);
+          const bucketStart = Math.floor(nowSec / tfBucketSec) * tfBucketSec;
+          const arr = candleDataRef.current;
+          const last = arr[arr.length - 1];
+          const lastTime = typeof last?.time === 'number' ? last.time : null;
+          try {
+            if (lastTime != null && bucketStart > lastTime) {
+              const bar = { time: bucketStart, open: price, high: price, low: price, close: price };
+              seriesApi.update(bar);
+              arr.push(bar);
+            } else if (lastTime != null) {
+              const bar = {
+                ...last,
+                high: Math.max(last.high, price),
+                low: Math.min(last.low, price),
+                close: price,
+              };
+              seriesApi.update(bar);
+              arr[arr.length - 1] = bar;
+            }
+          } catch { /* chart disposed mid-tick */ }
+        }
       } catch (err) {
         console.warn('[MarketData] live refresh failed', err);
       }
     };
     refreshLivePrice();
-    const timer = window.setInterval(refreshLivePrice, 30_000);
+    const timer = window.setInterval(refreshLivePrice, 15_000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [selectedSymbol, marketRegion, updatePrice, checkAlerts]);
+  }, [selectedSymbol, marketRegion, updatePrice, checkAlerts, seriesApi, tfBucketSec]);
 
   useEffect(() => {
     if (!chartRef.current) return;
@@ -290,6 +323,24 @@ export default function TradingChart({
           }));
 
           chart.timeScale().fitContent();
+          // For intraday timeframes, zoom in to today's IST market session so
+          // the user opens on the current day, just like TradingView.
+          if (tfBucketSec && candleData.length) {
+            const nowMs = Date.now();
+            const istNow = new Date(nowMs + 5.5 * 3600 * 1000);
+            const y = istNow.getUTCFullYear(), m = istNow.getUTCMonth(), d = istNow.getUTCDate();
+            const openUtcSec = Math.floor(Date.UTC(y, m, d, 3, 45) / 1000);   // 09:15 IST
+            const closeUtcSec = Math.floor(Date.UTC(y, m, d, 10, 0) / 1000);  // 15:30 IST
+            const firstBar = candleData[0]?.time;
+            const lastBar = candleData[candleData.length - 1]?.time;
+            if (typeof firstBar === 'number' && typeof lastBar === 'number') {
+              const from = Math.max(openUtcSec, firstBar);
+              const to = Math.min(Math.max(Math.floor(nowMs / 1000), from + tfBucketSec * 5), Math.max(closeUtcSec, lastBar));
+              if (to > from) {
+                try { chart.timeScale().setVisibleRange({ from: from as any, to: to as any }); } catch {}
+              }
+            }
+          }
 
           if (resp.regularMarketPrice) {
             updatePrice(selectedSymbol, resp.regularMarketPrice, resp.previousClose || resp.regularMarketPrice);

@@ -170,7 +170,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   balance: SIMULATION_INITIAL_BALANCE,
   initialBalance: SIMULATION_INITIAL_BALANCE,
   selectedPair: 'BTCUSDT',
-  selectedInterval: '1m',
+  selectedInterval: '5m',
   positions: [],
   trades: [],
   usdToInr: 84.5,

@@ -15,6 +15,8 @@ interface Props {
   symbol: string;
   mode: 'stocks' | 'crypto';
   indicators?: { rsi?: number; macd?: number };
+  /** Active chart timeframe, e.g. "5m", "1H", "1D" — sent to AI for time-scoped context */
+  timeframe?: string;
   /** When true (drawing tool active), panel auto-minimizes */
   isDrawing?: boolean;
   compact?: boolean;
@@ -40,7 +42,7 @@ function RichText({ text }: { text: string }) {
   );
 }
 
-export default function ExplainChartButton({ symbol, mode, indicators, isDrawing = false, compact = false }: Props) {
+export default function ExplainChartButton({ symbol, mode, indicators, timeframe, isDrawing = false, compact = false }: Props) {
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -70,8 +72,10 @@ export default function ExplainChartButton({ symbol, mode, indicators, isDrawing
     setMinimized(false);
 
     try {
+      const istDate = new Date(Date.now() + 5.5 * 3600 * 1000)
+        .toISOString().slice(0, 10);
       const { data, error } = await supabase.functions.invoke('explain-chart', {
-        body: { symbol, mode, indicators },
+        body: { symbol, mode, indicators, timeframe, dateContext: istDate },
       });
       if (error) throw error;
       if (data?.error) {
