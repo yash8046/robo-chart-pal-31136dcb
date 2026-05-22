@@ -38,7 +38,7 @@ const CRYPTO_INTERVALS = [
 
 export default function ChartsPage() {
   const location = useLocation();
-  const navState = location.state as { mode?: ChartMode; symbol?: string; yahooSymbol?: string; region?: 'IN' | 'US'; fullscreen?: boolean } | null;
+  const navState = location.state as { mode?: ChartMode; symbol?: string; yahooSymbol?: string; region?: 'IN' | 'US'; timeframe?: string; fullscreen?: boolean } | null;
   const [mode, setMode] = useState<ChartMode>(navState?.mode || 'stocks');
   const { watchlist, selectedSymbol, setSelectedSymbol, selectedTimeframe, setSelectedTimeframe, marketRegion, setMarketRegion } = useTradingStore();
   const { selectedPair, setSelectedPair, selectedInterval, setSelectedInterval } = useCryptoStore();
@@ -125,6 +125,7 @@ export default function ChartsPage() {
         setSelectedSymbol(navState.symbol);
         const nextRegion = navState.region ?? (isIndianYahooSymbol(navState.yahooSymbol || navState.symbol) ? 'IN' : 'US');
         setMarketRegion(nextRegion);
+        if (navState.timeframe && STOCK_TIMEFRAMES.includes(navState.timeframe)) setSelectedTimeframe(navState.timeframe);
         if (navState.fullscreen) {
           setFullscreen(true);
           document.body.classList.add('charts-fullscreen');
@@ -134,7 +135,7 @@ export default function ChartsPage() {
       }
       else if (navState.mode === 'crypto') setSelectedPair(navState.symbol);
     }
-  }, [navState, setMarketRegion, setSelectedPair, setSelectedSymbol, trackFeatureUse]);
+  }, [navState, setMarketRegion, setSelectedPair, setSelectedSymbol, setSelectedTimeframe, trackFeatureUse]);
 
   useEffect(() => {
     if (mode !== 'stocks' || !selectedSymbol) return;
