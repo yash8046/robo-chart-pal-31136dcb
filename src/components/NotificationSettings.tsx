@@ -96,6 +96,37 @@ export default function NotificationSettings() {
         </button>
       )}
 
+      {permission === 'granted' && (
+        <button
+          onClick={async () => {
+            if (!user) return;
+            const t = toast.loading('Sending test notification…');
+            try {
+              const { data, error } = await supabase.functions.invoke('send-push', {
+                body: {
+                  user_ids: [user.id],
+                  category: 'announcement',
+                  title: 'Test notification',
+                  body: 'This is a test push from Algo Insight — your notifications are working.',
+                  ignore_quiet_hours: true,
+                  ignore_daily_cap: true,
+                },
+              });
+              if (error) throw error;
+              const sent = (data as any)?.sent ?? 0;
+              if (sent > 0) toast.success(`Sent! Check your notifications.`, { id: t });
+              else toast.error(`No device registered yet — open the app on your phone first.`, { id: t });
+            } catch (e: any) {
+              toast.error(`Failed: ${e?.message || 'unknown error'}`, { id: t });
+            }
+          }}
+          className="w-full mb-3 py-2 rounded-lg bg-card/40 border border-border/30 text-[11px] font-bold text-foreground active:scale-[0.98] transition-transform"
+        >
+          Send test notification
+        </button>
+      )}
+
+
       <div className="space-y-2.5">
         {ROWS.map(({ key, label, desc }) => (
           <div key={key} className="flex items-center justify-between gap-3">
