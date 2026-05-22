@@ -116,13 +116,17 @@ You must:
 
 Format with ** for headings and clear paragraphs separated by double newlines.${tierCfg.promptAddendum}`;
 
-    const userPrompt = `Explain the current chart for ${symbol} (${mode === "stocks" ? "Indian Stock Market" : "Cryptocurrency"}). ${indicatorContext}
+    const tfLabel = safeTimeframe ?? "current";
+    const dateLabel = safeDate ?? new Date().toISOString().slice(0, 10);
+    const userPrompt = `Explain the current chart for ${symbol} (${mode === "stocks" ? "Indian Stock Market" : "Cryptocurrency"}).
+Timeframe in view: ${tfLabel} candles. Trading day in IST: ${dateLabel}.
+Scope your entire analysis to this specific date and timeframe — do not reference older periods or broader history unless directly relevant to today's ${tfLabel} structure. ${indicatorContext}
 
 Provide a beginner-friendly explanation covering:
-1. Current Trend - What direction is the price moving?
-2. Key Observations - What stands out on this chart?
-3. Indicator Insights - What do the indicators suggest about momentum?
-4. Important Levels - Any notable support/resistance areas?${tierExtraSections}
+1. Current Trend - What direction is the price moving on the ${tfLabel} chart today (${dateLabel})?
+2. Key Observations - What stands out on this ${tfLabel} chart for today?
+3. Indicator Insights - What do the indicators suggest about momentum on this timeframe?
+4. Important Levels - Any notable intraday support/resistance areas for the ${tfLabel} view?${tierExtraSections}
 
 Keep it educational and easy to understand.`;
 
