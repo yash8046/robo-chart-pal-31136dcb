@@ -1163,6 +1163,58 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
   if (kind === 'ada') return <Wordmark bg="#0033AD" text="ADA" size={22} sub="CARDANO" />;
   if (kind === 'matic') return <Wordmark bg="#8247E5" text="POL" size={20} sub="POLYGON" />;
 
+  // ---- 50 more (batch 3) ----
+  if (kind === 'ultracem') return <Wordmark bg="#003366" text="UltraTech" size={9} sub="CEMENT" subColor="#F58025" />;
+  if (kind === 'britannia') return <Wordmark bg="#E2231A" text="Britannia" size={9} accent accentColor="#FFFFFF" />;
+  if (kind === 'hero') return <Wordmark bg="#ED1C24" text="HERO" size={14} sub="MOTOCORP" />;
+  if (kind === 'eicher') return <Wordmark bg="#000000" text="Royal" size={12} sub="ENFIELD" subColor="#C8A415" />;
+  if (kind === 'tvs') return <Wordmark bg="#0033A0" text="TVS" size={22} accent accentColor="#E31937" />;
+  if (kind === 'motherson') return <Wordmark bg="#003B71" text="MSSL" size={16} sub="MOTHERSON" />;
+  if (kind === 'indusind') return <Wordmark bg="#7B1818" text="IndusInd" size={10} sub="BANK" />;
+  if (kind === 'indigo') return <Wordmark bg="#0B2E61" text="IndiGo" size={13} accent accentColor="#0099CC" />;
+  if (kind === 'irfc') return <Wordmark bg="#1B4E9B" text="IRFC" size={16} sub="RAILWAY FIN" />;
+  if (kind === 'jiofin') return <Wordmark bg="#0F3CC9" text="Jio" size={20} sub="FINANCIAL" />;
+  if (kind === 'suzlon') return <Wordmark bg="#E31937" text="Suzlon" size={13} accent accentColor="#FFFFFF" />;
+  if (kind === 'dixon') return <Wordmark bg="#003B71" text="DIXON" size={13} sub="TECH" />;
+  if (kind === 'adanigreen') return <Wordmark bg="#0E8C3A" text="Adani" size={12} sub="GREEN" />;
+  if (kind === 'adaniports') return <Wordmark bg="#003B71" text="Adani" size={12} sub="PORTS" />;
+  if (kind === 'adanipower') return <Wordmark bg="#231F20" text="Adani" size={12} sub="POWER" subColor="#F7941D" />;
+  if (kind === 'gail') return <Wordmark bg="#0066B3" text="GAIL" size={16} sub="INDIA" />;
+  if (kind === 'ioc') return <Wordmark bg="#F58220" text="IOC" size={22} sub="INDIANOIL" />;
+  if (kind === 'bpcl') return <Wordmark bg="#FFD200" fg="#003B71" text="BPCL" size={14} accent accentColor="#003B71" />;
+  if (kind === 'hpcl') return <Wordmark bg="#0072BC" text="HPCL" size={14} accent accentColor="#FFD200" />;
+  if (kind === 'dabur') return <Wordmark bg="#E2231A" text="Dabur" size={13} accent accentColor="#FFFFFF" />;
+  if (kind === 'marico') return <Wordmark bg="#00A651" text="Marico" size={12} accent accentColor="#FFFFFF" />;
+  if (kind === 'godrejcp') return <Wordmark bg="#00B5E2" text="Godrej" size={11} accent accentColor="#FFFFFF" />;
+  if (kind === 'pidilite') return <Wordmark bg="#E2231A" text="Pidilite" size={10} accent accentColor="#FFFFFF" />;
+  if (kind === 'havells') return <Wordmark bg="#E2231A" text="Havells" size={11} accent accentColor="#FFFFFF" />;
+  if (kind === 'siemens') return <Wordmark bg="#009999" text="SIEMENS" size={8} accent accentColor="#FFFFFF" />;
+  if (kind === 'bhel') return <Wordmark bg="#003B71" text="BHEL" size={16} sub="BHARAT HEAVY" />;
+  if (kind === 'bel') return <Wordmark bg="#003B71" text="BEL" size={20} sub="ELECTRONICS" />;
+  if (kind === 'hal') return <Wordmark bg="#003B71" text="HAL" size={20} sub="AERONAUTICS" />;
+  if (kind === 'muthoot') return <Wordmark bg="#E2231A" text="Muthoot" size={10} sub="FINANCE" />;
+  if (kind === 'bob') return <Wordmark bg="#F58025" text="BoB" size={20} sub="BARODA" subColor="#003B71" />;
+  if (kind === 'pnb') return <Wordmark bg="#9F1D3A" text="PNB" size={22} sub="PUNJAB NB" />;
+  if (kind === 'canbk') return <Wordmark bg="#FFD200" fg="#003B71" text="Canara" size={11} accent accentColor="#003B71" />;
+  if (kind === 'yesbank') return <Wordmark bg="#00518B" text="YES" size={20} sub="BANK" />;
+  if (kind === 'idfc') return <Wordmark bg="#7C1D6F" text="IDFC" size={14} sub="FIRST" />;
+  if (kind === 'hdfclife') return <Wordmark bg="#004B8D" text="HDFC" size={12} sub="LIFE" subColor="#ED1C24" />;
+  if (kind === 'sbilife') return <Wordmark bg="#1B75BB" text="SBI" size={20} sub="LIFE" />;
+  if (kind === 'shop') return <Wordmark bg="#96BF48" text="shop" size={15} sub="SHOPIFY" />;
+  if (kind === 'sq') return <Wordmark bg="#000000" text="Block" size={14} accent accentColor="#FFFFFF" />;
+  if (kind === 'abnb') return <Wordmark bg="#FF5A5F" text="airbnb" size={12} accent accentColor="#FFFFFF" />;
+  if (kind === 'dash') return <Wordmark bg="#FF3008" text="DoorDash" size={9} accent accentColor="#FFFFFF" />;
+  if (kind === 'rblx') return <Wordmark bg="#E2231A" text="Roblox" size={12} accent accentColor="#FFFFFF" />;
+  if (kind === 'zm') return <Wordmark bg="#2D8CFF" text="zoom" size={15} accent accentColor="#FFFFFF" />;
+  if (kind === 'ddog') return <Wordmark bg="#632CA6" text="Datadog" size={10} accent accentColor="#FFFFFF" />;
+  if (kind === 'roku') return <Wordmark bg="#662D91" text="Roku" size={15} accent accentColor="#FFFFFF" />;
+  if (kind === 'snap') return <Wordmark bg="#FFFC00" fg="#000000" text="Snap" size={15} />;
+  if (kind === 'pins') return <Wordmark bg="#E60023" text="Pinterest" size={9} accent accentColor="#FFFFFF" />;
+  if (kind === 'lyft') return <Wordmark bg="#FF00BF" text="lyft" size={18} accent accentColor="#FFFFFF" />;
+  if (kind === 'net') return <Wordmark bg="#F38020" text="Cloudflare" size={9} />;
+  if (kind === 'crwd') return <Wordmark bg="#E2231A" text="CrowdStrike" size={8} />;
+  if (kind === 'mdb') return <Wordmark bg="#00684A" text="Mongo" size={12} sub="DB" />;
+
 
   return null;
 }
