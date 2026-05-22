@@ -1310,6 +1310,12 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
     'dg','dltr','kr','mdlz','mo','pm','cl','el',
     'abt','mrk','bmy','amgn','gild','dhr','tmo','abbv','amt','pld',
     'btc','eth','bnb','sol','doge','xrp','ada','matic',
+    // batch 3
+    'ultracem','britannia','hero','eicher','tvs','motherson','indusind','indigo','irfc','jiofin',
+    'suzlon','dixon','adanigreen','adaniports','adanipower','gail','ioc','bpcl','hpcl','dabur',
+    'marico','godrejcp','pidilite','havells','siemens','bhel','bel','hal','muthoot','bob',
+    'pnb','canbk','yesbank','idfc','hdfclife','sbilife',
+    'shop','sq','abnb','dash','rblx','zm','ddog','roku','snap','pins','lyft','net','crwd','mdb',
   ]);
   if (builtInLogo && TOP_PRIORITY_BUILTINS.has(builtInLogo)) {
     return (
