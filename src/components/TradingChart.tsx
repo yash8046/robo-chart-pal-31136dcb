@@ -244,23 +244,24 @@ export default function TradingChart({
           timeVisible: true,
           rightOffset: 10,
           tickMarkFormatter: (time: any) => {
-            const ms = (typeof time === 'number' ? time : new Date(time as string).getTime() / 1000) * 1000;
-            const d = new Date(ms);
-            const parts = new Intl.DateTimeFormat('en-IN', {
+            const ms = toUtcMs(time);
+            if (ms == null) return '';
+            const p = new Intl.DateTimeFormat('en-IN', {
               timeZone: 'Asia/Kolkata', hour12: false,
               year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit',
-            }).formatToParts(d).reduce((a: any, p) => (a[p.type] = p.value, a), {});
-            return `${parts.day} ${parts.month} ${parts.hour}:${parts.minute}`;
+            }).formatToParts(new Date(ms)).reduce((a: any, x) => (a[x.type] = x.value, a), {});
+            return `${p.day} ${p.month} ${p.hour}:${p.minute}`;
           },
         },
         localization: {
           priceFormatter: (p: number) => (marketRegion === 'US' ? '$' : '₹') + p.toFixed(2),
           timeFormatter: (time: any) => {
-            const ms = (typeof time === 'number' ? time : new Date(time as string).getTime() / 1000) * 1000;
+            const ms = toUtcMs(time);
+            if (ms == null) return '';
             return new Date(ms).toLocaleString('en-IN', {
               timeZone: 'Asia/Kolkata', hour12: false,
               year: 'numeric', month: 'short', day: '2-digit',
-              hour: '2-digit', minute: '2-digit', second: '2-digit',
+              hour: '2-digit', minute: '2-digit',
             }) + ' IST';
           },
         },
