@@ -20,6 +20,8 @@ import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone } from 'lucide-r
 import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
 import { formatIstTick, formatIstFull } from '@/lib/chartTime';
+import { useChartInteractionFlag } from '@/hooks/useChartInteractionFlag';
+
 
 const INTERVALS = [
   { label: '1m', value: '1m' },
