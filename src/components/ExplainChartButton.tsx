@@ -72,8 +72,10 @@ export default function ExplainChartButton({ symbol, mode, indicators, timeframe
     setMinimized(false);
 
     try {
+      const istDate = new Date(Date.now() + 5.5 * 3600 * 1000)
+        .toISOString().slice(0, 10);
       const { data, error } = await supabase.functions.invoke('explain-chart', {
-        body: { symbol, mode, indicators },
+        body: { symbol, mode, indicators, timeframe, dateContext: istDate },
       });
       if (error) throw error;
       if (data?.error) {
