@@ -36,10 +36,10 @@ const TABS = [
 
 const DESKTOP_TABS = TABS.filter(tab => tab.key !== 'watchlist');
 
-const getCryptoTabClass = (isActive: boolean, size: 'desktop' | 'mobile') => `relative flex items-center ${size === 'desktop' ? 'gap-2 px-5 py-2 text-[13px]' : 'gap-1.5 px-4 py-1.5 text-[12px]'} rounded-full font-semibold whitespace-nowrap transition-all duration-200 ease-out z-10 active:scale-[0.98] ${
+const getCryptoTabClass = (isActive: boolean, size: 'desktop' | 'mobile') => `relative flex items-center ${size === 'desktop' ? 'gap-2 px-5 py-2 text-[13px]' : 'gap-1.5 px-4 py-1.5 text-[12px]'} rounded-full font-semibold whitespace-nowrap transition-colors duration-200 ease-out z-10 active:scale-[0.98] ${
   isActive
-    ? 'bg-primary/15 text-primary shadow-[0_0_18px_hsl(var(--primary)/0.16),inset_0_0_0_1px_hsl(var(--primary)/0.24)]'
-    : 'text-muted-foreground hover:text-foreground hover:bg-accent/60 active:bg-accent/80'
+    ? 'text-primary'
+    : 'text-muted-foreground hover:text-foreground'
 }`;
 
 type TabKey = typeof TABS[number]['key'];
