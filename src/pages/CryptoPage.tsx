@@ -401,6 +401,7 @@ export default function CryptoPage() {
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
                 </button>
+                <UpcomingSips market="crypto" />
                 <CryptoPositions />
                 <CryptoTradeHistory />
               </div>
