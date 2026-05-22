@@ -261,17 +261,17 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
     }
 
     chart.timeScale().fitContent();
-    // 1D timeframe is intraday (5m bars) — zoom into today's regional market
-    // session (NSE for IN, NYSE/Nasdaq for US) so the chart opens on the
-    // current trading day, matching TradingView.
+    // 1D timeframe is intraday (5m bars) — zoom to the last available trading
+    // session in the data. This works for both IN (NSE) and US (NYSE/Nasdaq),
+    // including when the US market hasn't opened yet in IST: we anchor to the
+    // last bar and look back one session length (6.25h IN / 6.5h US).
     if (timeframe === '1D' && candles.length) {
-      const nowMs = Date.now();
-      const { open: openUtcSec, close: closeUtcSec } = todayMarketSessionUtcSec(marketRegion);
       const firstBar = candles[0]?.time as number | undefined;
       const lastBar = candles[candles.length - 1]?.time as number | undefined;
       if (typeof firstBar === 'number' && typeof lastBar === 'number') {
-        const from = Math.max(openUtcSec, firstBar);
-        const to = Math.min(Math.max(Math.floor(nowMs / 1000), from + 300 * 5), Math.max(closeUtcSec, lastBar));
+        const sessionSec = (marketRegion === 'IN' ? 6.25 : 6.5) * 3600;
+        const from = Math.max(lastBar - sessionSec, firstBar);
+        const to = lastBar + 5 * 60; // small right padding
         if (to > from) {
           try { chart.timeScale().setVisibleRange({ from: from as any, to: to as any }); } catch {}
         }
