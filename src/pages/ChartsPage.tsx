@@ -58,6 +58,7 @@ export default function ChartsPage() {
   const [pane2Pair, setPane2Pair] = useState<string>('ETHUSDT');
   const [pane2Interval, setPane2Interval] = useState<string>('1h');
   const [isPhonePortrait, setIsPhonePortrait] = useState(false);
+  const { trackFeatureUse } = useGamificationContext();
   useEffect(() => {
     const update = () => {
       const w = window.innerWidth;
@@ -203,7 +204,6 @@ export default function ChartsPage() {
   // Active timeframe + setter (depends on mode)
   const timeframes = mode === 'stocks' ? STOCK_TIMEFRAMES : CRYPTO_INTERVALS.map((i) => i.label);
   const activeTf = mode === 'stocks' ? selectedTimeframe : (CRYPTO_INTERVALS.find((i) => i.value === selectedInterval)?.label ?? selectedInterval);
-  const { trackFeatureUse } = useGamificationContext();
   const setTf = (label: string) => {
     if (label !== activeTf) trackFeatureUse('timeframe_changes').catch(() => {});
     if (mode === 'stocks') setSelectedTimeframe(label);
