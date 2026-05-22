@@ -59,11 +59,14 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
       chartRef.current = null;
       indicatorRef.current.clear();
     }
+    const isLight = !document.documentElement.classList.contains('dark');
+    const textColor = isLight ? 'rgba(15,23,42,0.6)' : 'rgba(255,255,255,0.4)';
+    const gridColor = isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.03)';
     const chart = createChart(containerRef.current, {
       width: containerRef.current.clientWidth,
       height: 280,
-      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: 'rgba(255,255,255,0.4)', fontSize: 10 },
-      grid: { vertLines: { color: 'rgba(255,255,255,0.03)' }, horzLines: { color: 'rgba(255,255,255,0.03)' } },
+      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor, fontSize: 10 },
+      grid: { vertLines: { color: gridColor }, horzLines: { color: gridColor } },
       crosshair: { mode: 0 },
       rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.2 } },
       timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
