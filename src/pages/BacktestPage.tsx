@@ -760,16 +760,30 @@ export default function BacktestPage() {
     const csv = exportTradesCSV(customResult.trades);
     const filename = `${strategy.name.replace(/\s+/g, '_')}_trades.csv`;
     try {
-      if (Capacitor.isNativePlatform()) {
-        const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
-        await Filesystem.writeFile({ path: filename, data: '\uFEFF' + csv, directory: Directory.Documents, encoding: Encoding.UTF8 });
-        const { toast } = await import('sonner');
-        toast.success('CSV saved to Documents folder', { description: filename });
-      } else {
-        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
-      }
+      const { saveCSV } = await import('@/lib/csvExport');
+      await saveCSV(csv, filename);
+      const { toast } = await import('sonner');
+      toast.success('CSV ready', { description: filename });
+      unlockAchievement('used_export').catch(() => {});
+    } catch (err: any) {
+      const { toast } = await import('sonner');
+      toast.error('CSV export failed', { description: err?.message || 'Unknown error' });
+    }
+  };
+
+  const downloadPresetCSV = async () => {
+    if (!presetResult) return;
+    const header = 'Entry Time,Exit Time,Side,Entry Price,Exit Price,Quantity,P&L,P&L %,Signal,Confidence\n';
+    const rows = presetResult.trades.map(t =>
+      `${new Date(t.entryTime).toISOString()},${new Date(t.exitTime).toISOString()},${t.side},${t.entryPrice.toFixed(2)},${t.exitPrice.toFixed(2)},${t.quantity},${t.pnl.toFixed(2)},${t.pnlPct.toFixed(2)}%,${t.signal},${(t.confidence * 100).toFixed(1)}%`
+    ).join('\n');
+    const csv = header + rows;
+    const filename = `${presetSymbol.replace(/\s+/g, '_')}_${presetInterval}_backtest.csv`;
+    try {
+      const { saveCSV } = await import('@/lib/csvExport');
+      await saveCSV(csv, filename);
+      const { toast } = await import('sonner');
+      toast.success('CSV ready', { description: filename });
       unlockAchievement('used_export').catch(() => {});
     } catch (err: any) {
       const { toast } = await import('sonner');
