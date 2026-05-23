@@ -599,7 +599,7 @@ export default function Portfolio() {
                         </span>
                       </div>
                       <p className="text-[9px] text-muted-foreground/35 mt-0.5 font-mono">
-                        {new Date(t.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        {new Date(t.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}
                       </p>
                     </div>
                   </div>
