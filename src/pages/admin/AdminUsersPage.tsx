@@ -72,11 +72,30 @@ export default function AdminUsersPage() {
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<UserRow | null>(null);
+  const [planCounts, setPlanCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search), 300);
     return () => clearTimeout(t);
   }, [search]);
+
+  // Authoritative plan counts (independent of pagination). Falls back gracefully
+  // if the user_subscriptions table isn't readable from the client.
+  const loadCounts = useCallback(async () => {
+    const { data, error } = await (supabase as any)
+      .from('user_subscriptions')
+      .select('plan')
+      .limit(10000);
+    if (error || !data) return;
+    const subs: Record<string, number> = {};
+    for (const r of (data as any[])) {
+      const p = (r?.plan as string) || 'starter';
+      subs[p] = (subs[p] || 0) + 1;
+    }
+    setPlanCounts(subs);
+  }, []);
+
+  useEffect(() => { loadCounts(); }, [loadCounts]);
 
   // When filtering by plan we pull a larger batch and filter client-side so counts
   // are accurate without changing the RPC contract.
@@ -85,7 +104,7 @@ export default function AdminUsersPage() {
     const useClientFilter = planFilter !== 'all';
     const { data, error } = await (supabase as any).rpc('admin_list_users', {
       _search: debounced || null,
-      _limit: useClientFilter ? 500 : PAGE_SIZE,
+      _limit: useClientFilter ? 1000 : PAGE_SIZE,
       _offset: useClientFilter ? 0 : page * PAGE_SIZE,
     });
     if (error) toast({ title: 'Failed to load users', description: error.message, variant: 'destructive' });
@@ -107,11 +126,16 @@ export default function AdminUsersPage() {
   const displayTotal = planFilter === 'all' ? total : filteredUsers.length;
   const totalPages = Math.max(1, Math.ceil(displayTotal / PAGE_SIZE));
 
-  const planCounts = users.reduce<Record<string, number>>((acc, u) => {
-    acc[u.plan] = (acc[u.plan] || 0) + 1;
-    return acc;
-  }, {});
-  const paidCount = PAID_PLANS.reduce((s, p) => s + (planCounts[p] || 0), 0);
+  // "starter" (free) bucket = users with explicit starter sub + users with no sub row at all.
+  const subscribedTotal = Object.values(planCounts).reduce((s, n) => s + n, 0);
+  const freeImplicit = Math.max(0, total - subscribedTotal);
+  const effectivePlanCounts: Record<string, number> = {
+    ...planCounts,
+    starter: (planCounts.starter || 0) + freeImplicit,
+  };
+  const paidCount = PAID_PLANS.reduce((s, p) => s + (effectivePlanCounts[p] || 0), 0);
+
+
 
   return (
     <div className="space-y-4">
@@ -137,9 +161,9 @@ export default function AdminUsersPage() {
           {PLAN_FILTERS.map((f) => {
             const active = planFilter === f.key;
             const count =
-              f.key === 'all' ? users.length :
+              f.key === 'all' ? total :
               f.key === 'paid' ? paidCount :
-              (planCounts[f.key] || 0);
+              (effectivePlanCounts[f.key] || 0);
             return (
               <Button
                 key={f.key}
