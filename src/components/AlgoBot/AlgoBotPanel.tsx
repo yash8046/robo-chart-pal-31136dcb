@@ -93,7 +93,10 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   }, [messages, open, streaming]);
 
   const dispatchSend = (text: string, mode: BotMode, cards?: BotCard[]) => {
+    stickToBottom.current = true;
     send(text, mode, cards);
+    scrollToBottom(true);
+  };
   };
 
   const handleSend = () => {
