@@ -171,7 +171,7 @@ export default function Positions() {
                     <div className="min-w-0">
                       <p className="font-mono text-[14px] font-bold text-foreground/90 truncate">{displayStockSymbol(pos.symbol)}</p>
                       <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">
-                        {displayQty} shares{reserved > 0 ? ` · ${reserved} reserved` : ''}
+                        {displayQty} shares
                       </p>
                     </div>
                   </div>

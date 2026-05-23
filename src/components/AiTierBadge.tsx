@@ -64,7 +64,7 @@ export default function AiTierBadge({ tier, size = 'sm', showFreeHint = false, c
         }}
       >
         <Sparkles className={size === 'sm' ? 'w-2.5 h-2.5' : 'w-3 h-3'} />
-        Upgrade for Pro
+        Upgrade
       </Link>
     );
   }

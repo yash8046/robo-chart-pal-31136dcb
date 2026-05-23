@@ -291,11 +291,6 @@ export default function Portfolio() {
                               <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
                                 Qty {displayQty} · Entry {formatINR(pos.entryPrice)} · {pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)} / share
                               </p>
-                              {reserved > 0 && (
-                                <p className="text-[10px] text-warning/80 mt-0.5 font-mono">
-                                  {reserved} reserved in queued sell
-                                </p>
-                              )}
                             </div>
                           </div>
                           <div className="text-right">
