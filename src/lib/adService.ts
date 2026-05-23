@@ -305,7 +305,8 @@ export async function initAdMob(): Promise<void> {
       const flagsChanged = state.flags !== prev.flags;
       const globalChanged = state.global !== prev.global;
       const presetChanged = state.preset !== prev.preset;
-      if (flagsChanged || globalChanged || presetChanged) {
+      const placementsChanged = state.placements !== prev.placements;
+      if (flagsChanged || globalChanged || presetChanged || placementsChanged) {
         engineResetStats();
         sessionAdCount = 0;
         lastAdShownAt = 0;
@@ -314,6 +315,7 @@ export async function initAdMob(): Promise<void> {
       }
     });
   } catch {}
+
 
   try {
     await AdMob.initialize({ initializeForTesting: USE_TEST_ADS });
