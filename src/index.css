@@ -189,7 +189,14 @@
     background-attachment: fixed;
   }
 
-  /* Android WebView repaints fixed backgrounds on every scroll frame — kill it. */
+  /* Android WebView repaints fixed backgrounds on every scroll frame — kill it.
+     Also paint the html element with the brand background colour so the
+     WebView never flashes its default white clear-color during app resume
+     / orientation change / soft-keyboard transitions. */
+  html.is-native,
+  html.is-native body {
+    background-color: hsl(var(--background));
+  }
   html.is-native body {
     background-attachment: scroll;
     background-image: none;
