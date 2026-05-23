@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { Activity, AlertTriangle, PieChart, TrendingDown, Trophy, Brain, Sparkles, BarChart3, FileText } from 'lucide-react';
 import type { BotMode } from '@/hooks/useAlgoBot';
+import { COST_BY_MODE } from '@/lib/algoBotClassifier';
 
 export interface QuickAction {
   id: string;
@@ -36,18 +37,28 @@ export default function QuickActions({ onPick, disabled }: { onPick: (a: QuickAc
       }}
     >
       <div className="flex gap-1.5 w-max">
-        {QUICK_ACTIONS.map((a) => (
-          <motion.button
-            key={a.id}
-            whileTap={{ scale: 0.94 }}
-            disabled={disabled}
-            onClick={() => onPick(a)}
-            className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card/60 backdrop-blur px-2.5 py-1.5 text-[11px] text-foreground hover:bg-primary/10 hover:border-primary/40 transition-colors disabled:opacity-40"
-          >
-            {a.icon}
-            <span>{a.label}</span>
-          </motion.button>
-        ))}
+        {QUICK_ACTIONS.map((a) => {
+          const cost = COST_BY_MODE[a.mode];
+          const costColor =
+            cost >= 3 ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+            : cost === 2 ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+            : 'bg-primary/15 text-primary border-primary/30';
+          return (
+            <motion.button
+              key={a.id}
+              whileTap={{ scale: 0.94 }}
+              disabled={disabled}
+              onClick={() => onPick(a)}
+              className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card/60 backdrop-blur px-2.5 py-1.5 text-[11px] text-foreground hover:bg-primary/10 hover:border-primary/40 transition-colors disabled:opacity-40"
+            >
+              {a.icon}
+              <span>{a.label}</span>
+              <span className={`ml-0.5 px-1.5 py-0 rounded-full border text-[9px] font-mono font-bold ${costColor}`}>
+                {cost}cr
+              </span>
+            </motion.button>
+          );
+        })}
       </div>
     </div>
   );
