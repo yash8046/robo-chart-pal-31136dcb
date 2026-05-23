@@ -586,7 +586,7 @@ export default function BacktestPage() {
   const [customResult, setCustomResult] = useState<StrategyResult | null>(null);
   const [customRunning, setCustomRunning] = useState(false);
   const [customError, setCustomError] = useState<string | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(!isMobile);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [customSymbol, setCustomSymbol] = useState('NIFTY 50');
   const [customInterval, setCustomInterval] = useState('1d');
   
