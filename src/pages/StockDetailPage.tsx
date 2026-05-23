@@ -26,6 +26,8 @@ import { incrementUserCounter } from '@/lib/userLocalStorage';
 import { addRecentlyViewedStock, updateRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { trackStockDetailOpenForAd } from '@/lib/adService';
+
 
 interface StockFundamentals {
   name: string;
