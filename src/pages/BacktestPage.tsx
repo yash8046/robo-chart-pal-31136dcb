@@ -155,6 +155,21 @@ function saveCustomPresets(presets: StrategyPreset[]) {
   localStorage.setItem('custom_backtest_presets', JSON.stringify(presets));
 }
 
+// ============ Last-run settings persistence ============
+const LAST_PRESET_KEY = 'backtest_last_preset_v1';
+const LAST_CUSTOM_KEY = 'backtest_last_custom_v1';
+
+function loadLastSettings<T>(key: string): Partial<T> | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+function saveLastSettings(key: string, data: unknown) {
+  try { localStorage.setItem(key, JSON.stringify(data)); } catch { /* ignore quota */ }
+}
+
+
 // ============ Premium Sub-Components ============
 
 function GlassMetricCard({ label, value, sub, positive, icon }: { label: string; value: string; sub?: string; positive?: boolean; icon?: React.ReactNode }) {
