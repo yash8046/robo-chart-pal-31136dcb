@@ -103,7 +103,7 @@ const DEFAULT_FLAGS: FeatureFlags = {
   rewardedAdsEnabled: true,
   startupAdsEnabled: true,
   resumeAdsEnabled: true,
-  navigationAdsEnabled: false, // disabled — replaced by unified action counter (every 4 actions)
+  navigationAdsEnabled: true, // every Nth route change fires one interstitial
   tradeAdsEnabled: true,
   preActionAdsEnabled: false,
   aiFeatureRewardAdsEnabled: true,
@@ -129,7 +129,7 @@ const BASE_PLACEMENTS: Record<AdPlacement, PlacementConfig> = {
     requirePremiumUserFalse: true,
   },
   navigation: {
-    enabled: false, // unified action counter handles this instead
+    enabled: true,
     adType: 'interstitial',
     cooldownSeconds: 20,
     probability: 1,
@@ -313,7 +313,7 @@ export const useAdSystem = create<AdSystemStore>()(
         })),
     }),
     {
-      name: 'algoinsight_ad_system_v3',
+      name: 'algoinsight_ad_system_v4',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         preset: state.preset,

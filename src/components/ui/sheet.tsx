@@ -21,6 +21,7 @@ const SheetOverlay = React.forwardRef<
   <SheetPrimitive.Overlay
     className={cn(
       "fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      IS_NATIVE && "data-[state=open]:duration-[200ms] data-[state=closed]:duration-[160ms]",
       className,
     )}
     {...props}
@@ -34,7 +35,7 @@ const sheetVariants = cva(
   // Native uses snappier durations — Android WebView re-rasterises long Radix
   // tweens every frame, so we cap them and force a pure transform transition.
   IS_NATIVE
-    ? "fixed z-50 gap-4 bg-background p-6 shadow-lg transition-transform ease-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:duration-300"
+    ? "fixed z-50 gap-4 bg-background p-6 shadow-lg transition-transform ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-[180ms] data-[state=open]:duration-[260ms]"
     : "fixed z-50 gap-4 bg-background p-6 shadow-lg transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:duration-500",
   {
     variants: {

@@ -1,17 +1,50 @@
+import { useEffect, useRef, useState } from 'react';
+
 interface ConfidenceGaugeProps {
   value: number; // 0-1
   label?: string;
   size?: number;
 }
 
+/**
+ * SVG attribute transitions (x2/y2 on <line>, d on <path>) do NOT animate
+ * via CSS `transition-all` in Android WebView — they snap. We interpolate
+ * `pct` ourselves with requestAnimationFrame so the needle sweep is
+ * buttery-smooth on every platform.
+ */
 export default function ConfidenceGauge({ value, label = 'Indicator Agreement', size = 100 }: ConfidenceGaugeProps) {
-  const pct = Math.round(value * 100);
+  const target = Math.round(Math.max(0, Math.min(1, value)) * 100);
+  const [pct, setPct] = useState(target);
+  const fromRef = useRef(target);
+  const rafRef = useRef(0);
+
+  useEffect(() => {
+    const from = fromRef.current;
+    const to = target;
+    if (from === to) return;
+    const start = performance.now();
+    const duration = 700;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3); // cubic ease-out
+      const next = from + (to - from) * eased;
+      setPct(next);
+      if (t < 1) {
+        rafRef.current = requestAnimationFrame(tick);
+      } else {
+        fromRef.current = to;
+      }
+    };
+    cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafRef.current);
+  }, [target]);
 
   // Trend-based color: green=bullish, yellow=neutral, red=bearish
-  const needleColor = pct >= 70 ? '#22c55e' : pct >= 50 ? '#eab308' : '#ef4444';
-  const textColor = pct >= 70 ? 'text-gain' : pct >= 50 ? 'text-warning' : 'text-loss';
-  const bgColor = pct >= 70 ? 'bg-gain/10' : pct >= 50 ? 'bg-warning/10' : 'bg-loss/10';
-  const strengthLabel = pct >= 70 ? 'BULLISH' : pct >= 50 ? 'NEUTRAL' : 'BEARISH';
+  const displayPct = Math.round(pct);
+  const needleColor = displayPct >= 70 ? '#22c55e' : displayPct >= 50 ? '#eab308' : '#ef4444';
+  const bgColor = displayPct >= 70 ? 'bg-gain/10' : displayPct >= 50 ? 'bg-warning/10' : 'bg-loss/10';
+  const strengthLabel = displayPct >= 70 ? 'BULLISH' : displayPct >= 50 ? 'NEUTRAL' : 'BEARISH';
 
   const cx = size / 2;
   const cy = size / 2 + 4;
@@ -34,10 +67,9 @@ export default function ConfidenceGauge({ value, label = 'Indicator Agreement', 
     return `M ${s.x} ${s.y} A ${r} ${r} 0 ${large} 1 ${e.x} ${e.y}`;
   };
 
-  // Three colored segments: Red (0-40%), Yellow (40-65%), Green (65-100%)
-  const seg1End = startDeg + 0.4 * sweepDeg;   // red zone
-  const seg2End = startDeg + 0.65 * sweepDeg;  // yellow zone
-  const seg3End = startDeg + sweepDeg;          // green zone
+  const seg1End = startDeg + 0.4 * sweepDeg;
+  const seg2End = startDeg + 0.65 * sweepDeg;
+  const seg3End = startDeg + sweepDeg;
 
   const needleDeg = startDeg + (pct / 100) * sweepDeg;
   const needleLen = r - 4;
@@ -52,16 +84,12 @@ export default function ConfidenceGauge({ value, label = 'Indicator Agreement', 
     <div className={`flex flex-col items-center rounded-lg p-2 ${bgColor}`}>
       <span className="text-[9px] text-muted-foreground font-mono uppercase tracking-wider mb-0.5">{label}</span>
       <svg width={size} height={size * 0.62} viewBox={`0 0 ${size} ${size * 0.62}`}>
-        {/* Red segment (bearish) */}
         <path d={arcPath(startDeg, seg1End)} fill="none" stroke="#ef4444" strokeWidth={strokeW} strokeLinecap="round" opacity={0.35} />
-        {/* Yellow segment (neutral) */}
         <path d={arcPath(seg1End, seg2End)} fill="none" stroke="#eab308" strokeWidth={strokeW} opacity={0.35} />
-        {/* Green segment (bullish) */}
         <path d={arcPath(seg2End, seg3End)} fill="none" stroke="#22c55e" strokeWidth={strokeW} strokeLinecap="round" opacity={0.35} />
 
-        {/* Filled arc up to current value with trend color */}
         {pct > 0 && (
-          <path d={arcPath(startDeg, needleDeg)} fill="none" stroke={needleColor} strokeWidth={strokeW} strokeLinecap="round" className="transition-all duration-700" />
+          <path d={arcPath(startDeg, needleDeg)} fill="none" stroke={needleColor} strokeWidth={strokeW} strokeLinecap="round" />
         )}
 
         {ticks.map(t => {
@@ -73,12 +101,10 @@ export default function ConfidenceGauge({ value, label = 'Indicator Agreement', 
           );
         })}
 
-        {/* Needle */}
-        <line x1={cx} y1={cy} x2={needleTip.x} y2={needleTip.y} stroke={needleColor} strokeWidth={1.5} strokeLinecap="round" className="transition-all duration-700" />
-        <circle cx={cx} cy={cy} r={2.5} fill={needleColor} className="transition-all duration-700" />
+        <line x1={cx} y1={cy} x2={needleTip.x} y2={needleTip.y} stroke={needleColor} strokeWidth={1.5} strokeLinecap="round" />
+        <circle cx={cx} cy={cy} r={2.5} fill={needleColor} />
 
-        {/* Label */}
-        <text x={cx} y={cy - 2} textAnchor="middle" fill={needleColor} style={{ fontSize: size * 0.13, fontFamily: 'monospace', fontWeight: 700 }} className="transition-all duration-700">
+        <text x={cx} y={cy - 2} textAnchor="middle" fill={needleColor} style={{ fontSize: size * 0.13, fontFamily: 'monospace', fontWeight: 700 }}>
           {strengthLabel}
         </text>
       </svg>
