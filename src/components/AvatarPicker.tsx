@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { PRESET_AVATARS, getAvatarPreset } from '@/lib/gamificationEngine';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import AchievementIcon from '@/components/AchievementIcon';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 
@@ -16,6 +16,11 @@ export default function AvatarPicker({ onClose }: Props) {
   const currentId = user?.user_metadata?.avatar_preset || 'default';
   const [selected, setSelected] = useState(currentId);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    document.body.classList.add('sheet-open');
+    return () => { document.body.classList.remove('sheet-open'); };
+  }, []);
 
   const handleSave = async () => {
     if (!user || selected === currentId) {
@@ -34,20 +39,20 @@ export default function AvatarPicker({ onClose }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-[250] flex items-end justify-center bg-black/60 backdrop-blur-sm animate-fade-in" onClick={onClose}>
-      <div className="w-full max-w-md rounded-t-2xl p-4 pb-[calc(5rem+env(safe-area-inset-bottom,0px))]" onClick={e => e.stopPropagation()} style={{
+    <div className="fixed inset-0 z-[250] flex items-end justify-center bg-background/60 backdrop-blur-sm animate-fade-in overflow-hidden" onClick={onClose}>
+      <div className="flex max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)] w-full max-w-md flex-col overflow-hidden rounded-t-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]" onClick={e => e.stopPropagation()} style={{
         background: 'linear-gradient(180deg, hsl(var(--card)) 0%, hsl(var(--background)) 100%)',
         border: '1px solid hsl(var(--border) / 0.5)',
       }}>
 
-        <div className="flex items-center justify-between mb-4">
+        <div className="mb-4 flex shrink-0 items-center justify-between">
           <p className="text-sm font-bold text-foreground">Choose Avatar</p>
           <button onClick={onClose} className="p-1 text-muted-foreground/40 hover:text-foreground">
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="grid grid-cols-4 gap-3 mb-4">
+        <div className="mb-4 grid min-h-0 grid-cols-4 gap-3 overflow-y-auto pr-1">
           {PRESET_AVATARS.map(avatar => {
             const isActive = selected === avatar.id;
             return (
@@ -74,7 +79,7 @@ export default function AvatarPicker({ onClose }: Props) {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="w-full py-2.5 rounded-xl text-xs font-bold transition-all active:scale-[0.98] disabled:opacity-50"
+          className="w-full shrink-0 rounded-xl py-2.5 text-xs font-bold transition-all active:scale-[0.98] disabled:opacity-50"
           style={{
             background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary) / 0.8))',
             color: 'hsl(var(--primary-foreground))',
