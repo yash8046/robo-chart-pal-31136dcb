@@ -35,10 +35,11 @@ export default function AvatarPicker({ onClose }: Props) {
 
   return (
     <div className="fixed inset-0 z-[250] flex items-end justify-center bg-black/60 backdrop-blur-sm animate-fade-in" onClick={onClose}>
-      <div className="w-full max-w-md rounded-t-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]" onClick={e => e.stopPropagation()} style={{
+      <div className="w-full max-w-md rounded-t-2xl p-4 pb-[calc(5rem+env(safe-area-inset-bottom,0px))]" onClick={e => e.stopPropagation()} style={{
         background: 'linear-gradient(180deg, hsl(var(--card)) 0%, hsl(var(--background)) 100%)',
         border: '1px solid hsl(var(--border) / 0.5)',
       }}>
+
         <div className="flex items-center justify-between mb-4">
           <p className="text-sm font-bold text-foreground">Choose Avatar</p>
           <button onClick={onClose} className="p-1 text-muted-foreground/40 hover:text-foreground">
