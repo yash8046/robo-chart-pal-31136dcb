@@ -58,7 +58,7 @@ const PLAN_FILTERS: { key: 'all' | 'paid' | 'starter' | 'starter_plus' | 'trader
   { key: 'starter_plus', label: 'Starter ₹99' },
   { key: 'trader', label: 'Trader ₹299' },
   { key: 'pro', label: 'Pro ₹499' },
-  { key: 'starter', label: 'Free' },
+  { key: 'starter', label: 'Starter' },
 ];
 
 const PAID_PLANS = ['starter_plus', 'trader', 'pro'];
