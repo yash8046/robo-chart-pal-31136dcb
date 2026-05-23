@@ -41,16 +41,18 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
     try {
       // Callback return-value convention:
       //   false             -> cancelled / failed, do NOT charge
-      //   'server'          -> server already deducted credits (e.g. ai-analysis edge fn)
-      //   true | undefined  -> success, client should deduct credits here
+      //   true              -> success, client should deduct credits here
+      //                        (local-only ops: backtests, cached AI hits)
+      //   'server' | other  -> server already deducted (or nothing to charge);
+      //                        just refresh balance from server
       const result = await Promise.resolve(cb());
       if (result === false) return;
 
-      if (result === 'server') {
-        refreshCredits().catch(() => {});
-      } else {
+      if (result === true) {
         const ok = await deductCredits(creditCost, featureName);
         if (!ok) refreshCredits().catch(() => {});
+      } else {
+        refreshCredits().catch(() => {});
       }
       trackActionForAd(featureName);
     } finally {
