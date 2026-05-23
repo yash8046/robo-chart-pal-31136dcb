@@ -565,17 +565,21 @@ export default function BacktestPage() {
   const { awardXP, unlockAchievement } = useGamificationContext();
   const [mode, setMode] = useState<'preset' | 'custom'>('preset');
 
+  // ---- Hydrate last-run settings (preset + custom) ----
+  const lastPreset = useMemo(() => loadLastSettings<any>(LAST_PRESET_KEY) ?? {}, []);
+  const lastCustom = useMemo(() => loadLastSettings<any>(LAST_CUSTOM_KEY) ?? {}, []);
+
   // ---- Preset mode state ----
-  const [assetType, setAssetType] = useState<'crypto' | 'stock'>('stock');
-  const [presetSymbol, setPresetSymbol] = useState('NIFTY 50');
-  const [presetInterval, setPresetInterval] = useState('1d');
+  const [assetType, setAssetType] = useState<'crypto' | 'stock'>(lastPreset.assetType ?? 'stock');
+  const [presetSymbol, setPresetSymbol] = useState(lastPreset.presetSymbol ?? 'NIFTY 50');
+  const [presetInterval, setPresetInterval] = useState(lastPreset.presetInterval ?? '1d');
   const [presetRunning, setPresetRunning] = useState(false);
   const [presetResult, setPresetResult] = useState<BacktestResult | null>(null);
   const [presetError, setPresetError] = useState<string | null>(null);
   const [showConfig, setShowConfig] = useState(false);
   const [showExplainer, setShowExplainer] = useState(false);
   const [stockOptions, setStockOptions] = useState<StockOption[]>([]);
-  const [selectedPreset, setSelectedPreset] = useState('default');
+  const [selectedPreset, setSelectedPreset] = useState(lastPreset.selectedPreset ?? 'default');
   const [customPresets, setCustomPresets] = useState<StrategyPreset[]>(() => loadCustomPresets());
   const [showCreateStrategy, setShowCreateStrategy] = useState(false);
   const [newStrategyName, setNewStrategyName] = useState('');
@@ -583,9 +587,9 @@ export default function BacktestPage() {
   const [fullscreenChart, setFullscreenChart] = useState(false);
   const [presetDataTimestamp, setPresetDataTimestamp] = useState<number | null>(null);
   const [presetCandleCount, setPresetCandleCount] = useState(0);
-  const [presetDateRange, setPresetDateRange] = useState<DateRangePreset>('3m');
+  const [presetDateRange, setPresetDateRange] = useState<DateRangePreset>(lastPreset.presetDateRange ?? '3m');
   const [presetPeriodLabel, setPresetPeriodLabel] = useState('');
-  const [presetConfig, setPresetConfig] = useState<BacktestConfig>({
+  const [presetConfig, setPresetConfig] = useState<BacktestConfig>(lastPreset.presetConfig ?? {
     initialCapital: 100000,
     maxRiskPerTrade: 0.02,
     minConfidence: 0.45,
@@ -596,13 +600,13 @@ export default function BacktestPage() {
   });
 
   // ---- Custom mode state ----
-  const [strategy, setStrategy] = useState<StrategyDefinition>({ ...STRATEGY_TEMPLATES[0] });
+  const [strategy, setStrategy] = useState<StrategyDefinition>(lastCustom.strategy ?? { ...STRATEGY_TEMPLATES[0] });
   const [customResult, setCustomResult] = useState<StrategyResult | null>(null);
   const [customRunning, setCustomRunning] = useState(false);
   const [customError, setCustomError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [customSymbol, setCustomSymbol] = useState('NIFTY 50');
-  const [customInterval, setCustomInterval] = useState('1d');
+  const [customSymbol, setCustomSymbol] = useState(lastCustom.customSymbol ?? 'NIFTY 50');
+  const [customInterval, setCustomInterval] = useState(lastCustom.customInterval ?? '1d');
   
   const [addIndicatorOpen, setAddIndicatorOpen] = useState(false);
   const [newIndType, setNewIndType] = useState<IndicatorType>('EMA');
