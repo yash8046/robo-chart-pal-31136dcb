@@ -602,6 +602,10 @@ export default function BacktestPage() {
     try { return JSON.parse(localStorage.getItem('saved_strategies') || '[]'); } catch { return []; }
   });
 
+  useEffect(() => {
+    if (mode === 'custom') setSidebarOpen(true);
+  }, [mode]);
+
   const allPresets = [...BUILTIN_PRESETS, ...customPresets];
 
   // Memoized option lists
@@ -723,7 +727,7 @@ export default function BacktestPage() {
   };
 
   const runCustomTest = async (): Promise<boolean> => {
-    if (isMobile) setSidebarOpen(false);
+    setSidebarOpen(true);
     setCustomRunning(true); setCustomError(null); setCustomResult(null);
     try {
       let allCandles: OHLCV[];
