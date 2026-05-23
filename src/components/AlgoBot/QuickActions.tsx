@@ -13,8 +13,8 @@ export interface QuickAction {
 }
 
 export const QUICK_ACTIONS: QuickAction[] = [
-  { id: 'analyze', label: 'Analyze Portfolio', prompt: 'Analyze my current portfolio. Cover health, risk, diversification, and what stands out.', mode: 'analyze', icon: <Activity className="w-3 h-3" />, attachHealth: true },
-  { id: 'redflags', label: 'Detect Red Flags', prompt: 'Review my portfolio for red flags and explain the top concerns clearly.', mode: 'analyze', icon: <AlertTriangle className="w-3 h-3" />, attachRedFlags: true },
+  { id: 'analyze', label: 'Analyze Portfolio', prompt: 'Generate a detailed portfolio analysis covering health, risk, diversification, and what stands out.', mode: 'report', icon: <Activity className="w-3 h-3" />, attachHealth: true },
+  { id: 'redflags', label: 'Detect Red Flags', prompt: 'Generate a detailed red-flag report for my portfolio and explain the top concerns clearly.', mode: 'report', icon: <AlertTriangle className="w-3 h-3" />, attachRedFlags: true },
   { id: 'diversify', label: 'Improve Diversification', prompt: 'Suggest ways to improve diversification in my paper portfolio.', mode: 'analyze', icon: <PieChart className="w-3 h-3" /> },
   { id: 'loss', label: 'Explain Today\u2019s Loss', prompt: 'Explain why my portfolio might be down today based on the holdings I have.', mode: 'chat', icon: <TrendingDown className="w-3 h-3" /> },
   { id: 'best', label: 'Best Performing Trade', prompt: 'Which of my current positions is performing best and why might that be?', mode: 'chat', icon: <Trophy className="w-3 h-3" /> },
