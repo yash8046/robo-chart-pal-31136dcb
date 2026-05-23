@@ -152,4 +152,21 @@ window.addEventListener('unhandledrejection', (e) => {
   reloadOnStaleChunk(msg);
 });
 
-createRoot(document.getElementById("root")!).render(<App />);
+import RootErrorBoundary from "./components/RootErrorBoundary";
+
+// COLD-START SAFETY (Android): swallow unhandled promise rejections so a
+// single rejected native-bridge call (AdMob/Billing/Splash/etc.) during the
+// boot window can't crash the WebView before React even commits. The
+// reload-on-stale-chunk handler above still runs first.
+window.addEventListener('unhandledrejection', (e) => {
+  try { e.preventDefault(); } catch { /* noop */ }
+  // eslint-disable-next-line no-console
+  console.warn('Unhandled rejection (suppressed):', (e as any)?.reason);
+});
+
+createRoot(document.getElementById("root")!).render(
+  <RootErrorBoundary>
+    <App />
+  </RootErrorBoundary>
+);
+
