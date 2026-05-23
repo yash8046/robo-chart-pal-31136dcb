@@ -326,7 +326,7 @@ export const useAdSystem = create<AdSystemStore>()(
         })),
     }),
     {
-      name: 'algoinsight_ad_system_v5',
+      name: 'algoinsight_ad_system_v6',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         preset: state.preset,
