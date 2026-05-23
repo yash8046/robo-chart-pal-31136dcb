@@ -94,6 +94,17 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
     };
   }, [messages, open, streaming]);
 
+  // Always jump to latest chat when panel opens
+  useEffect(() => {
+    if (!open) return;
+    stickToBottom.current = true;
+    forceFollow.current = true;
+    const t1 = window.setTimeout(() => scrollToBottom(true), 0);
+    const t2 = window.setTimeout(() => scrollToBottom(true), 80);
+    const t3 = window.setTimeout(() => scrollToBottom(true), 250);
+    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
+  }, [open]);
+
   useEffect(() => {
     if (!streaming) {
       forceFollow.current = false;
