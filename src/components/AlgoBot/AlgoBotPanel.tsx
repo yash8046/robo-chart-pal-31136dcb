@@ -88,10 +88,6 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
     const cls = classifyRequest(text);
     const mode = reconcileMode(pickedMode, cls.mode);
     setInput('');
-    if (COST_BY_MODE[mode] >= 3) {
-      setPendingConfirm({ text, mode });
-      return;
-    }
     dispatchSend(text, mode);
   };
 
