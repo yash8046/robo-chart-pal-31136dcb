@@ -96,6 +96,7 @@ function flagForPlacement(placement: AdPlacement, flags: FeatureFlags, cfg: Plac
     case 'navigation': return effectiveFlag('navigationAdsEnabled', flags.navigationAdsEnabled);
     case 'post_trade': return effectiveFlag('tradeAdsEnabled', flags.tradeAdsEnabled);
     case 'pre_action': return effectiveFlag('preActionAdsEnabled', flags.preActionAdsEnabled);
+    case 'stock_detail_open': return effectiveFlag('navigationAdsEnabled', flags.navigationAdsEnabled);
     case 'reward_ai_signal':
     case 'reward_chart_explain':
     case 'reward_strategy':
@@ -103,6 +104,7 @@ function flagForPlacement(placement: AdPlacement, flags: FeatureFlags, cfg: Plac
       return effectiveFlag('aiFeatureRewardAdsEnabled', flags.aiFeatureRewardAdsEnabled);
   }
 }
+
 
 function logSkip(placement: AdPlacement, reason: string) {
   const { global } = getAdConfig();
