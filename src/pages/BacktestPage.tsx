@@ -1076,7 +1076,10 @@ export default function BacktestPage() {
       </div>
 
       {/* Sticky bottom action bar */}
-      <div className="flex-shrink-0 flex gap-2 p-3 border-t border-border/30 glass-card-strong">
+      <div
+        className="flex-shrink-0 flex gap-2 px-3 pt-3 border-t border-border/30 glass-card-strong"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 0.75rem)' }}
+      >
         <button onClick={() => gateCustomBacktest(runCustomTest)} disabled={customRunning || strategy.entryConditions.length === 0}
           className="flex-1 flex items-center justify-center gap-2 px-3 py-3 text-xs font-bold rounded-2xl btn-gradient-primary text-primary-foreground min-h-[48px]">
           {customRunning ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
