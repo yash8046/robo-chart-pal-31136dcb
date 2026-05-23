@@ -97,6 +97,12 @@ const PLACEMENT_INFO: Partial<Record<AdPlacement, { title: string; where: string
     where: 'Interstitial BEFORE opening heavy features (chart explain, AI). Off by default.',
     icon: <MousePointerClick className="w-3.5 h-3.5" />,
   },
+  stock_detail_open: {
+    title: 'Stock detail open',
+    where: 'Probability-gated interstitial when a user opens any stock detail page.',
+    icon: <Navigation className="w-3.5 h-3.5" />,
+  },
+
   reward_ai_signal: {
     title: 'Reward · AI Signal',
     where: 'Rewarded ad users watch to unlock an AI trading signal when out of credits.',
