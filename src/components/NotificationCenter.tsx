@@ -123,8 +123,10 @@ const NotificationItem = memo(function NotificationItem({
   const readCardClass = IS_NATIVE
     ? 'bg-card/35 border-border/15'
     : 'bg-card/35 border-border/15 hover:bg-card/55';
+  // No `animate-fade-in` and no scale transitions on native — each row would
+  // re-animate as the list re-renders, costing GPU per-frame raster.
   const interactionClass = IS_NATIVE
-    ? 'transition-colors duration-150'
+    ? ''
     : 'transition-all duration-200 animate-fade-in active:scale-[0.98] hover:scale-[1.01]';
 
   return (
@@ -132,6 +134,7 @@ const NotificationItem = memo(function NotificationItem({
       className={`group relative overflow-hidden rounded-xl border p-3 cursor-pointer ${interactionClass} ${
         n.read ? readCardClass : unreadCardClass
       }`}
+      style={IS_NATIVE ? { contain: 'layout paint', transform: 'translateZ(0)' } : undefined}
       onClick={() => onClick(n)}
     >
       {!n.read && !IS_NATIVE && <div className="absolute inset-y-0 left-0 w-0.5 bg-primary" />}
