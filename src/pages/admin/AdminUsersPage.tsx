@@ -54,7 +54,7 @@ const PAGE_SIZE = 25;
 
 const PLAN_FILTERS: { key: 'all' | 'paid' | 'starter' | 'starter_plus' | 'trader' | 'pro'; label: string }[] = [
   { key: 'all', label: 'All' },
-  { key: 'paid', label: 'All Paid' },
+  { key: 'paid', label: 'All Subscribers' },
   { key: 'starter_plus', label: 'Starter ₹99' },
   { key: 'trader', label: 'Trader ₹299' },
   { key: 'pro', label: 'Pro ₹499' },
@@ -79,16 +79,16 @@ export default function AdminUsersPage() {
     return () => clearTimeout(t);
   }, [search]);
 
-  // Authoritative plan counts (independent of pagination). Falls back gracefully
-  // if the user_subscriptions table isn't readable from the client.
+  // Authoritative plan counts — uses admin RPC which bypasses user_subscriptions
+  // RLS (regular admins can only read their own row directly).
   const loadCounts = useCallback(async () => {
-    const { data, error } = await (supabase as any)
-      .from('user_subscriptions')
-      .select('plan')
-      .limit(10000);
+    const { data, error } = await (supabase as any).rpc('admin_list_users', {
+      _search: null, _limit: 5000, _offset: 0,
+    });
     if (error || !data) return;
+    const rows: any[] = data?.rows ?? data?.users ?? [];
     const subs: Record<string, number> = {};
-    for (const r of (data as any[])) {
+    for (const r of rows) {
       const p = (r?.plan as string) || 'starter';
       subs[p] = (subs[p] || 0) + 1;
     }
@@ -126,14 +126,9 @@ export default function AdminUsersPage() {
   const displayTotal = planFilter === 'all' ? total : filteredUsers.length;
   const totalPages = Math.max(1, Math.ceil(displayTotal / PAGE_SIZE));
 
-  // "starter" (free) bucket = users with explicit starter sub + users with no sub row at all.
-  const subscribedTotal = Object.values(planCounts).reduce((s, n) => s + n, 0);
-  const freeImplicit = Math.max(0, total - subscribedTotal);
-  const effectivePlanCounts: Record<string, number> = {
-    ...planCounts,
-    starter: (planCounts.starter || 0) + freeImplicit,
-  };
+  const effectivePlanCounts: Record<string, number> = planCounts;
   const paidCount = PAID_PLANS.reduce((s, p) => s + (effectivePlanCounts[p] || 0), 0);
+
 
 
 
