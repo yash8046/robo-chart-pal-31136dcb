@@ -70,9 +70,29 @@ public class MainActivity extends BridgeActivity {
         WebView wv = getBridge().getWebView();
         if (wv != null) {
             wv.setBackgroundColor(brandBg);
+            tuneWebViewForLowMemory(wv);
         }
 
         applySafeAreaInsetsToWebView();
+    }
+
+    /**
+     * Smoothness + low-RAM tuning for the WebView. Enables disk caching of
+     * JS/CSS chunks so route navigation feels instant on subsequent visits,
+     * keeps DOM storage on (required by our localStorage hydration), and
+     * disables overscroll glow which causes wasted GPU work on cheap GPUs.
+     */
+    private void tuneWebViewForLowMemory(WebView wv) {
+        try {
+            android.webkit.WebSettings s = wv.getSettings();
+            s.setDomStorageEnabled(true);
+            s.setDatabaseEnabled(true);
+            s.setCacheMode(android.webkit.WebSettings.LOAD_DEFAULT);
+            s.setLoadsImagesAutomatically(true);
+            wv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            // Hardware-accelerated layer: cheaper compositing on Adreno/Mali low-end.
+            wv.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        } catch (Throwable ignored) {}
     }
 
     @Override
@@ -106,6 +126,28 @@ public class MainActivity extends BridgeActivity {
                 wv.setBackgroundColor(brandBg);
             }
         } catch (Exception ignored) {}
+    }
+
+    /**
+     * Forward OS memory-pressure signals to the WebView so it drops cached
+     * image/tile memory without losing DOM state. Combined with the
+     * AppOpenAdManager.releasePreloadedAd() called from the Application's
+     * onTrimMemory, this keeps the renderer alive while backgrounded on
+     * low-RAM devices and prevents the cold-restart flicker.
+     */
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        try {
+            if (level >= TRIM_MEMORY_UI_HIDDEN) {
+                WebView wv = getBridge().getWebView();
+                if (wv != null) {
+                    wv.onPause();
+                    wv.freeMemory();
+                    wv.onResume();
+                }
+            }
+        } catch (Throwable ignored) {}
     }
 
     private void applySafeAreaInsetsToWebView() {

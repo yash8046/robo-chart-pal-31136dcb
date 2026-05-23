@@ -71,6 +71,19 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
         }
     }
 
+    /**
+     * Release any preloaded ad to free native memory. Called by the
+     * Application's onTrimMemory/onLowMemory hooks so the process survives
+     * backgrounding on low-RAM devices. The ad is transparently reloaded
+     * the next time the app comes to the foreground.
+     */
+    public void releasePreloadedAd() {
+        if (!isShowingAd) {
+            appOpenAd = null;
+            loadTime = 0;
+        }
+    }
+
     /** Load an app open ad. Safe to call multiple times — prevents duplicates. */
     public void loadAd() {
         if (adFree) return;
