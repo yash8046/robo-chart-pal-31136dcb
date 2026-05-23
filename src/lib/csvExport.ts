@@ -76,26 +76,15 @@ async function saveNative(csv: string, filename: string): Promise<string> {
     console.warn('[csvExport] ExternalStorage write failed, using Cache+Share:', extErr);
   }
 
-  // 3) Final fallback: write to app Cache and open the Share sheet so the
-  //    user can route the file to Files / Drive / Email themselves.
+  // 3) Final fallback: write into app Data dir. Not visible in Files app
+  //    but guaranteed to succeed — better than opening a Share text sheet.
   const cached = await Filesystem.writeFile({
-    path: safeFilename,
+    path: `exports/${safeFilename}`,
     data: csv,
-    directory: Directory.Cache,
+    directory: Directory.Data,
     encoding: Encoding.UTF8,
     recursive: true,
   });
-  try {
-    const { Share } = await import('@capacitor/share');
-    await Share.share({
-      title: safeFilename,
-      text: 'Trade export',
-      url: cached.uri,
-      dialogTitle: 'Save CSV',
-    });
-  } catch {
-    /* user cancelled share — file is still in cache */
-  }
   return cached.uri;
 }
 
