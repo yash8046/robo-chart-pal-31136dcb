@@ -77,7 +77,7 @@ export function useAIAnalysis() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const analyze = useCallback(async (candles: OHLCV[], pair: string, timeframe: string) => {
+  const analyze = useCallback(async (candles: OHLCV[], pair: string, timeframe: string): Promise<true | void> => {
     if (candles.length < 50) {
       setError('Need at least 50 candles for analysis');
       return;
@@ -88,7 +88,8 @@ export function useAIAnalysis() {
     const cached = cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       setAnalysis(cached.result);
-      return;
+      // Cache hit still consumes a credit — signal caller to client-deduct.
+      return true;
     }
 
     setLoading(true);
