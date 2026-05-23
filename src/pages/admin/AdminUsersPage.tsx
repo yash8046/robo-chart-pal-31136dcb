@@ -79,16 +79,16 @@ export default function AdminUsersPage() {
     return () => clearTimeout(t);
   }, [search]);
 
-  // Authoritative plan counts (independent of pagination). Falls back gracefully
-  // if the user_subscriptions table isn't readable from the client.
+  // Authoritative plan counts — uses admin RPC which bypasses user_subscriptions
+  // RLS (regular admins can only read their own row directly).
   const loadCounts = useCallback(async () => {
-    const { data, error } = await (supabase as any)
-      .from('user_subscriptions')
-      .select('plan')
-      .limit(10000);
+    const { data, error } = await (supabase as any).rpc('admin_list_users', {
+      _search: null, _limit: 5000, _offset: 0,
+    });
     if (error || !data) return;
+    const rows: any[] = data?.rows ?? data?.users ?? [];
     const subs: Record<string, number> = {};
-    for (const r of (data as any[])) {
+    for (const r of rows) {
       const p = (r?.plan as string) || 'starter';
       subs[p] = (subs[p] || 0) + 1;
     }
