@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
   Users, TrendingUp, IndianRupee, Brain, Activity, CreditCard,
-  ArrowUpRight, RefreshCw, Sparkles,
+  ArrowUpRight, RefreshCw, Sparkles, Crown,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -13,13 +13,18 @@ type Stats = any;
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
+  const [plans, setPlans] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true); setErr(null);
-    const { data, error } = await (supabase as any).rpc('get_admin_dashboard_stats');
+    const [{ data, error }, { data: pb }] = await Promise.all([
+      (supabase as any).rpc('get_admin_dashboard_stats'),
+      (supabase as any).rpc('admin_plan_breakdown'),
+    ]);
     if (error) setErr(error.message); else setStats(data);
+    if (pb) setPlans(pb);
     setLoading(false);
   };
   useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t); }, []);
@@ -78,6 +83,16 @@ export default function AdminDashboardPage() {
           <Row label="Active subscriptions" value={r.paid_subscriptions} />
           <Row label="Total purchases" value={r.total_purchases} />
           <Row label="Lifetime revenue" value={`₹${Number(r.revenue_inr_total || 0).toLocaleString('en-IN')}`} />
+        </Section>
+
+        <Section title="Plan Breakdown" icon={Crown}>
+          <Row label="Free (Starter)" value={plans?.free} />
+          <Row label="Starter+ (₹99) active" value={plans?.starter_plus} />
+          <Row label="Trader (₹299) active" value={plans?.trader} />
+          <Row label="Pro (₹499) active" value={plans?.pro} />
+          <Row label="Total paid (active)" value={plans?.paid_total} />
+          <Row label="Expiring in 7d" value={plans?.expiring_7d} danger={!!plans?.expiring_7d} />
+          <Row label="Expired paid" value={plans?.expired_paid} danger={!!plans?.expired_paid} />
         </Section>
 
         <Section title="AI Engine" icon={Brain}>

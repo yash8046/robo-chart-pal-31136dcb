@@ -33,10 +33,21 @@ interface UserRow {
   is_banned: boolean;
   ban_reason: string | null;
   plan: string;
+  plan_expires_at: string | null;
   total_credits: number;
   trade_count: number;
   open_positions: number;
   is_admin_user: boolean;
+}
+
+function formatExpiry(iso: string | null | undefined): { label: string; tone: 'ok' | 'soon' | 'expired' } | null {
+  if (!iso) return null;
+  const ms = new Date(iso).getTime() - Date.now();
+  const days = Math.round(ms / 86400000);
+  if (days < 0) return { label: `Expired ${Math.abs(days)}d ago`, tone: 'expired' };
+  if (days === 0) return { label: 'Expires today', tone: 'soon' };
+  if (days <= 7) return { label: `${days}d left`, tone: 'soon' };
+  return { label: new Date(iso).toLocaleDateString(), tone: 'ok' };
 }
 
 const PAGE_SIZE = 25;
@@ -130,7 +141,25 @@ export default function AdminUsersPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3"><Badge variant="outline" className="capitalize">{u.plan}</Badge></td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-col items-start gap-1">
+                      <Badge variant="outline" className="capitalize">{u.plan}</Badge>
+                      {(() => {
+                        const isPaid = ['starter_plus','trader','pro'].includes(u.plan);
+                        if (!isPaid) return null;
+                        const exp = formatExpiry(u.plan_expires_at);
+                        if (!exp) return null;
+                        return (
+                          <span className={cn(
+                            'text-[10px] tabular-nums',
+                            exp.tone === 'expired' && 'text-destructive',
+                            exp.tone === 'soon' && 'text-amber-400',
+                            exp.tone === 'ok' && 'text-muted-foreground',
+                          )}>{exp.label}</span>
+                        );
+                      })()}
+                    </div>
+                  </td>
                   <td className="px-4 py-3 text-right tabular-nums">{u.total_credits}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{u.trade_count}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{u.open_positions}</td>
@@ -511,6 +540,34 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                 {detail?.subscription?.plan ?? user.plan ?? '—'}
               </Badge>
             </div>
+            {(() => {
+              const plan = detail?.subscription?.plan ?? user.plan;
+              const exp = detail?.subscription?.billing_cycle_end ?? user.plan_expires_at;
+              const start = detail?.subscription?.billing_cycle_start;
+              const isPaid = ['starter_plus','trader','pro'].includes(plan);
+              if (!isPaid) return null;
+              const e = formatExpiry(exp);
+              return (
+                <div className="mb-2 rounded-md border border-white/5 bg-white/[0.02] p-2 text-[11px]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Expires</span>
+                    <span className={cn(
+                      'font-medium tabular-nums',
+                      e?.tone === 'expired' && 'text-destructive',
+                      e?.tone === 'soon' && 'text-amber-400',
+                    )}>
+                      {exp ? `${new Date(exp).toLocaleString()} · ${e?.label ?? ''}` : 'No expiry set'}
+                    </span>
+                  </div>
+                  {start && (
+                    <div className="mt-1 flex items-center justify-between">
+                      <span className="text-muted-foreground">Started</span>
+                      <span className="tabular-nums text-muted-foreground">{new Date(start).toLocaleDateString()}</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
             <p className="mb-2 text-[11px] text-muted-foreground">
               Pick a plan and choose how long to grant it. Resets monthly credits and starts a new billing cycle.
             </p>

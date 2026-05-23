@@ -2648,6 +2648,7 @@ export type Database = {
         Args: { _limit?: number; _offset?: number; _search?: string }
         Returns: Json
       }
+      admin_plan_breakdown: { Args: never; Returns: Json }
       admin_recent_ai_usage: {
         Args: { _function?: string; _limit?: number }
         Returns: {
