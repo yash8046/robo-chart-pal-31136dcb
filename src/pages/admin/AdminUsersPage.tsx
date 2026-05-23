@@ -63,6 +63,9 @@ const PLAN_FILTERS: { key: 'all' | 'paid' | 'starter' | 'starter_plus' | 'trader
 
 const PAID_PLANS = ['starter_plus', 'trader', 'pro'];
 
+const normalizePlan = (plan: string | null | undefined) => (plan === 'free' || !plan ? 'starter' : plan);
+const planLabel = (plan: string | null | undefined) => normalizePlan(plan).replace(/_/g, ' ');
+
 export default function AdminUsersPage() {
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
@@ -89,7 +92,7 @@ export default function AdminUsersPage() {
     const rows: any[] = data?.rows ?? data?.users ?? [];
     const subs: Record<string, number> = {};
     for (const r of rows) {
-      const p = (r?.plan as string) || 'starter';
+      const p = normalizePlan(r?.plan as string | null | undefined);
       subs[p] = (subs[p] || 0) + 1;
     }
     setPlanCounts(subs);
@@ -108,7 +111,11 @@ export default function AdminUsersPage() {
       _offset: useClientFilter ? 0 : page * PAGE_SIZE,
     });
     if (error) toast({ title: 'Failed to load users', description: error.message, variant: 'destructive' });
-    else { setUsers(data?.rows ?? data?.users ?? []); setTotal(data?.total ?? 0); }
+    else {
+      const rows: UserRow[] = data?.rows ?? data?.users ?? [];
+      setUsers(rows.map((u) => ({ ...u, plan: normalizePlan(u.plan) })));
+      setTotal(data?.total ?? 0);
+    }
     setLoading(false);
   }, [debounced, page, planFilter]);
 
@@ -117,7 +124,10 @@ export default function AdminUsersPage() {
 
   const filteredUsers = planFilter === 'all'
     ? users
-    : users.filter((u) => planFilter === 'paid' ? PAID_PLANS.includes(u.plan) : u.plan === planFilter);
+    : users.filter((u) => {
+      const plan = normalizePlan(u.plan);
+      return planFilter === 'paid' ? PAID_PLANS.includes(plan) : plan === planFilter;
+    });
 
   const pagedUsers = planFilter === 'all'
     ? filteredUsers
@@ -221,9 +231,9 @@ export default function AdminUsersPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-col items-start gap-1">
-                      <Badge variant="outline" className="capitalize">{u.plan}</Badge>
+                      <Badge variant="outline" className="capitalize">{planLabel(u.plan)}</Badge>
                       {(() => {
-                        const isPaid = ['starter_plus','trader','pro'].includes(u.plan);
+                        const isPaid = ['starter_plus','trader','pro'].includes(normalizePlan(u.plan));
                         if (!isPaid) return null;
                         const exp = formatExpiry(u.plan_expires_at);
                         if (!exp) return null;
@@ -615,11 +625,11 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
             <div className="mb-2 flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-semibold"><Crown className="h-4 w-4" /> Subscription Plan</div>
               <Badge variant="outline" className="capitalize border-white/10 text-[10px]">
-                {detail?.subscription?.plan ?? user.plan ?? '—'}
+                {planLabel(detail?.subscription?.plan ?? user.plan)}
               </Badge>
             </div>
             {(() => {
-              const plan = detail?.subscription?.plan ?? user.plan;
+              const plan = normalizePlan(detail?.subscription?.plan ?? user.plan);
               const exp = detail?.subscription?.billing_cycle_end ?? user.plan_expires_at;
               const start = detail?.subscription?.billing_cycle_start;
               const isPaid = ['starter_plus','trader','pro'].includes(plan);
@@ -680,7 +690,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                 { key: 'trader', label: 'Trader (₹299)', variant: 'outline' as const },
                 { key: 'pro', label: 'Pro (₹499)', variant: 'default' as const },
               ].map((p) => {
-                const current = (detail?.subscription?.plan ?? user.plan) === p.key;
+                const current = normalizePlan(detail?.subscription?.plan ?? user.plan) === p.key;
                 return (
                   <Button
                     key={p.key}
