@@ -727,7 +727,6 @@ export default function BacktestPage() {
   };
 
   const runCustomTest = async (): Promise<boolean> => {
-    if (isMobile) setSidebarOpen(false);
     setCustomRunning(true); setCustomError(null); setCustomResult(null);
     try {
       let allCandles: OHLCV[];
@@ -753,7 +752,7 @@ export default function BacktestPage() {
       unlockAchievement('used_backtest').catch(() => {});
       return true;
     } catch (e: any) { setCustomError(e.message || 'Backtest failed'); return false; }
-    finally { setCustomRunning(false); }
+    finally { setCustomRunning(false); if (isMobile) setSidebarOpen(false); }
   };
 
   const downloadCSV = async () => {
