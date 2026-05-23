@@ -23,7 +23,7 @@ function formatCompact(val: number) {
 }
 
 export default function Positions() {
-  const { positions } = useTradingStore();
+  const { positions, limitOrders } = useTradingStore();
   const { holdings: sipHoldings = [] } = useSipHoldingsLive();
   usePositionPriceRefresh({ stocks: true, crypto: false });
   const [view, setView] = useState<'simulated' | 'sip'>('simulated');
@@ -31,7 +31,22 @@ export default function Positions() {
   const navigate = useNavigate();
   const stockSipHoldings = sipHoldings.filter((h) => h.asset_type === 'stock');
   const showingSip = view === 'sip';
-  const activeCount = showingSip ? stockSipHoldings.length : positions.length;
+
+  // Subtract shares locked by open SELL limit orders so the same shares never
+  // appear in both Open Orders and active Holdings.
+  const availablePositions = useMemo(() => {
+    const reserved: Record<string, number> = {};
+    for (const o of limitOrders) {
+      if (o.side !== 'sell') continue;
+      if (o.status !== 'pending' && o.status !== 'open') continue;
+      reserved[o.symbol] = (reserved[o.symbol] || 0) + (o.quantity || 0);
+    }
+    return positions
+      .map((p) => ({ ...p, displayQuantity: Math.max(0, p.quantity - (reserved[p.symbol] || 0)), reservedQuantity: reserved[p.symbol] || 0 }))
+      .filter((p) => p.displayQuantity > 0);
+  }, [positions, limitOrders]);
+  const hasOpenOrders = limitOrders.some((o) => o.status === 'pending' || o.status === 'open');
+  const activeCount = showingSip ? stockSipHoldings.length : availablePositions.length;
 
   return (
     <div className="space-y-2">
