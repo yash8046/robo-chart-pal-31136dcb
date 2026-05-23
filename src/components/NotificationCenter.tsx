@@ -3,7 +3,7 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useNotifications, type NotificationRow } from '@/hooks/useNotifications';
 import { useNavigate } from 'react-router-dom';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useAuth } from '@/contexts/AuthContext';
