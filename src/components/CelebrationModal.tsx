@@ -94,7 +94,7 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
       swipeToClose={false}
       zIndex={9500}
     >
-      <div className="text-center py-2">
+      <div className="text-center py-2 cursor-pointer" onClick={handleDismiss}>
         {/* Icon */}
         <div className="mx-auto mb-3 w-14 h-14 rounded-2xl flex items-center justify-center relative"
           style={{
