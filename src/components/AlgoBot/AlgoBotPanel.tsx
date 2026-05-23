@@ -97,7 +97,6 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
     send(text, mode, cards);
     scrollToBottom(true);
   };
-  };
 
   const handleSend = () => {
     if (!input.trim() || streaming) return;
