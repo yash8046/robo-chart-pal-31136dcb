@@ -1078,7 +1078,11 @@ export default function BacktestPage() {
       {/* Sticky bottom action bar */}
       <div
         className="flex-shrink-0 flex gap-2 px-3 pt-3 border-t border-border/30 glass-card-strong"
-        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 0.75rem)' }}
+        style={{
+          paddingBottom: isMobile
+            ? 'calc(env(safe-area-inset-bottom, 0px) + 6rem)'
+            : 'calc(env(safe-area-inset-bottom, 0px) + 0.75rem)',
+        }}
       >
         <button onClick={() => gateCustomBacktest(runCustomTest)} disabled={customRunning || strategy.entryConditions.length === 0}
           className="flex-1 flex items-center justify-center gap-2 px-3 py-3 text-xs font-bold rounded-2xl btn-gradient-primary text-primary-foreground min-h-[48px]">
