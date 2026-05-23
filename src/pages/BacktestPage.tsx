@@ -727,7 +727,7 @@ export default function BacktestPage() {
   };
 
   const runCustomTest = async (): Promise<boolean> => {
-    setSidebarOpen(true);
+    if (isMobile) setSidebarOpen(false);
     setCustomRunning(true); setCustomError(null); setCustomResult(null);
     try {
       let allCandles: OHLCV[];
