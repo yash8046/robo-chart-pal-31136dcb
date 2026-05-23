@@ -3,6 +3,7 @@ import App from "./App.tsx";
 import "./index.css";
 import { initAdMob, showResumeInterstitialAd, suppressAdsFor, recordAppBackgrounded } from "./lib/adService";
 import { initBilling, recoverPendingPurchases } from "./lib/billingService";
+import { initAdConfigRemote } from "./services/adConfigRemote";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 
@@ -79,6 +80,7 @@ if (Capacitor.isNativePlatform()) {
       try {
         await initBilling();
         await initAdMob();
+        await initAdConfigRemote();
       } catch (e) {
         console.warn('Monetization init error (ignored):', e);
       }
@@ -89,7 +91,11 @@ if (Capacitor.isNativePlatform()) {
     ((cb: () => void) => window.setTimeout(cb, 3500));
   // Hard-floor 3.5s so we never race the cold-start render even if idle fires early.
   window.setTimeout(() => ric(startMonetization, { timeout: 4000 }), 3500);
+} else {
+  // Web (admin panel + browser preview): still sync ad config so admin edits push to Supabase.
+  initAdConfigRemote().catch(() => {});
 }
+
 
 
 // Resume handling: the native AppOpenAd plugin shows the resume ad on its own.
