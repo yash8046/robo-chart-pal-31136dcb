@@ -158,6 +158,17 @@ const BASE_PLACEMENTS: Record<AdPlacement, PlacementConfig> = {
     suppressDuringAuth: true,
     requirePremiumUserFalse: true,
   },
+  stock_detail_open: {
+    enabled: true,
+    adType: 'interstitial',
+    cooldownSeconds: 90,
+    probability: 0.5,
+    delayMs: 600,
+    suppressDuringAuth: true,
+    requirePremiumUserFalse: true,
+    routesIncluded: ['/stock/'],
+  },
+
   reward_ai_signal: {
     enabled: true,
     adType: 'rewarded',
