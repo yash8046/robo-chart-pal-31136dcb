@@ -231,7 +231,7 @@ function StatusBarGuard() {
     startupAdScheduledForUserRef.current = user.id;
 
     refreshAdsForCurrentUser()
-      .then(() => showStartupInterstitialAd())
+      .then(() => showStartupInterstitialAd({ ignoreTimedSuppression: true }))
       .catch(() => {});
   }, [loading, location.pathname, user]);
 
