@@ -98,6 +98,30 @@ export type Database = {
         }
         Relationships: []
       }
+      ad_system_config: {
+        Row: {
+          config: Json
+          id: number
+          updated_at: string
+          updated_by: string | null
+          version: number
+        }
+        Insert: {
+          config?: Json
+          id?: number
+          updated_at?: string
+          updated_by?: string | null
+          version?: number
+        }
+        Update: {
+          config?: Json
+          id?: number
+          updated_at?: string
+          updated_by?: string | null
+          version?: number
+        }
+        Relationships: []
+      }
       admin_audit_logs: {
         Row: {
           action: string
