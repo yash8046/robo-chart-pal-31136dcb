@@ -97,10 +97,6 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
     if (a.attachHealth) cards.push({ type: 'health', data: buildPortfolioContext() });
     if (a.attachRedFlags) cards.push({ type: 'redFlags', data: detectRedFlags(buildPortfolioContext()) });
     const finalMode = reconcileMode(a.mode, classifyRequest(a.prompt).mode);
-    if (COST_BY_MODE[finalMode] >= 3) {
-      setPendingConfirm({ text: a.prompt, mode: finalMode, cards: cards.length ? cards : undefined });
-      return;
-    }
     dispatchSend(a.prompt, finalMode, cards.length ? cards : undefined);
   };
 
