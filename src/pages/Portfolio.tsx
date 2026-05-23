@@ -66,7 +66,23 @@ export default function Portfolio() {
     setRefreshing(false);
   };
 
-  // Calculations
+  // Per-symbol reserved quantity from open SELL limit orders (incl. SL/TP legs).
+  // We subtract these from the displayed position so a queued sell doesn't
+  // appear in both "Open Orders" and active "Holdings".
+  const reservedSellBySymbol = limitOrders.reduce<Record<string, number>>((acc, o) => {
+    if (o.side !== 'sell') return acc;
+    if (o.status !== 'pending' && o.status !== 'open') return acc;
+    acc[o.symbol] = (acc[o.symbol] || 0) + (o.quantity || 0);
+    return acc;
+  }, {});
+  const availablePositions = positions
+    .map((p) => {
+      const reserved = reservedSellBySymbol[p.symbol] || 0;
+      return { ...p, displayQuantity: Math.max(0, p.quantity - reserved), reservedQuantity: reserved };
+    })
+    .filter((p) => p.displayQuantity > 0);
+
+  // Calculations (use full quantity for invested/PnL — reserved shares still belong to the user).
   const stockInvested = positions.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
   const stockCurrent = positions.reduce((s, p) => s + p.currentPrice * p.quantity, 0);
   const stockPnl = stockCurrent - stockInvested;
