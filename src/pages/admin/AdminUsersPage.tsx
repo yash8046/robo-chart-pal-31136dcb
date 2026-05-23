@@ -33,10 +33,21 @@ interface UserRow {
   is_banned: boolean;
   ban_reason: string | null;
   plan: string;
+  plan_expires_at: string | null;
   total_credits: number;
   trade_count: number;
   open_positions: number;
   is_admin_user: boolean;
+}
+
+function formatExpiry(iso: string | null | undefined): { label: string; tone: 'ok' | 'soon' | 'expired' } | null {
+  if (!iso) return null;
+  const ms = new Date(iso).getTime() - Date.now();
+  const days = Math.round(ms / 86400000);
+  if (days < 0) return { label: `Expired ${Math.abs(days)}d ago`, tone: 'expired' };
+  if (days === 0) return { label: 'Expires today', tone: 'soon' };
+  if (days <= 7) return { label: `${days}d left`, tone: 'soon' };
+  return { label: new Date(iso).toLocaleDateString(), tone: 'ok' };
 }
 
 const PAGE_SIZE = 25;
