@@ -21,10 +21,12 @@ export type AdPlacement =
   | 'navigation'
   | 'post_trade'
   | 'pre_action'
+  | 'stock_detail_open'
   | 'reward_ai_signal'
   | 'reward_chart_explain'
   | 'reward_strategy'
   | 'reward_credits';
+
 
 export type AdType = 'interstitial' | 'rewarded' | 'rewarded_interstitial';
 
