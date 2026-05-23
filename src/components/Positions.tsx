@@ -2,10 +2,11 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
 import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import StockLogo from '@/components/StockLogo';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
+import OpenOrders from '@/components/OpenOrders';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
 function formatINR(val: number) {
