@@ -27,6 +27,20 @@ interface AppOpenAdPlugin {
 }
 const AppOpenAd = registerPlugin<AppOpenAdPlugin>('AppOpenAd');
 
+function isStockDetailRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  return /#\/stock\//i.test(window.location.hash || '');
+}
+
+function shouldSuppressNativeAppOpenForRoute(): boolean {
+  try {
+    const cfg = getAdConfig().placements.stock_detail_open;
+    return isStockDetailRoute() && (!cfg?.enabled || (cfg.probability ?? 0) <= 0);
+  } catch {
+    return false;
+  }
+}
+
 /** Sync ad-free flag down to the native App Open Ad manager (persists in SharedPreferences). */
 export async function syncAppOpenAdFree(adFree: boolean): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
@@ -43,12 +57,17 @@ function isEffectivelyAdFree(): boolean {
   if (isFeatureEnabled('ads_global_kill', false)) return true;
   try {
     if (getAdConfig().flags.adsEnabled === false) return true;
+    if (shouldSuppressNativeAppOpenForRoute()) return true;
   } catch {}
   return false;
 }
 
 async function syncEffectiveAdFree(): Promise<void> {
   await syncAppOpenAdFree(isEffectivelyAdFree());
+}
+
+export async function syncNativeAppOpenSuppression(): Promise<void> {
+  await syncEffectiveAdFree();
 }
 
 export interface AdResult {
