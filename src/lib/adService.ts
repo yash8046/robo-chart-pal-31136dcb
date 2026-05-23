@@ -625,6 +625,7 @@ let lastNavAdShownAt = 0;
 export async function trackNavigationForAd(): Promise<void> {
   if (!canUseAds()) return;
   if (isAnyAdShowing) return;
+  if (isStockDetailRoute()) return;
 
   const decision = engineShouldShowNavAd({ isAdFree: isAdFreeCached() });
   if (!decision.allow) return;
@@ -668,17 +669,22 @@ let lastStockDetailAdSymbol: string | null = null;
 export async function trackStockDetailOpenForAd(symbol?: string): Promise<void> {
   if (!canUseAds()) return;
   if (isAnyAdShowing) return;
-  // Avoid firing twice for repeated mounts of the same symbol
-  if (symbol && lastStockDetailAdSymbol === symbol) return;
-  lastStockDetailAdSymbol = symbol ?? null;
 
   const decision = engineCanShowAd('stock_detail_open', { isAdFree: isAdFreeCached() });
   if (!decision.allow) return;
+
+  // Avoid firing twice for repeated mounts of the same symbol, but only after
+  // this placement is actually allowed; a probability-0 config must not mark
+  // the symbol as consumed or hide future admin changes.
+  if (symbol && lastStockDetailAdSymbol === symbol) return;
+  lastStockDetailAdSymbol = symbol ?? null;
 
   const cfgP = getAdConfig().placements.stock_detail_open;
   const wait = cfgP?.delayMs ?? 500;
   setTimeout(async () => {
     if (isAnyAdShowing) return;
+    const liveDecision = engineCanShowAd('stock_detail_open', { isAdFree: isAdFreeCached() });
+    if (!liveDecision.allow) return;
     const { global } = getAdConfig();
     if (global.simulationMode) {
       engineRecord('stock_detail_open');
