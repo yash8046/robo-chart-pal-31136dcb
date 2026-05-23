@@ -189,18 +189,24 @@ export function canShowAd(placement: AdPlacement, opts: { isAdFree?: boolean } =
     logSkip(placement, 'placement-hour-cap'); return { allow: false, reason: 'placement-hour-cap' };
   }
 
-  // Global rules — rewarded ads are user-initiated, exempt from session ceiling
+  // Global rules — rewarded ads are user-initiated, exempt from session ceiling.
+  // Also: when admin explicitly sets per-placement cooldown to 0, bypass the
+  // min-gap and global-cooldown gates so the placement fires at its configured
+  // cadence (e.g. nav threshold) without being silently throttled by globals.
   if (!isRewarded) {
-    if (lastAnyAdAt > 0 && Date.now() - lastAnyAdAt < global.minGapBetweenAdsSeconds * 1000) {
-      logSkip(placement, 'min-gap'); return { allow: false, reason: 'min-gap' };
-    }
-    if (lastAnyAdAt > 0 && Date.now() - lastAnyAdAt < global.globalCooldownSeconds * 1000) {
-      logSkip(placement, 'global-cooldown'); return { allow: false, reason: 'global-cooldown' };
+    if (cfg.cooldownSeconds > 0) {
+      if (lastAnyAdAt > 0 && Date.now() - lastAnyAdAt < global.minGapBetweenAdsSeconds * 1000) {
+        logSkip(placement, 'min-gap'); return { allow: false, reason: 'min-gap' };
+      }
+      if (lastAnyAdAt > 0 && Date.now() - lastAnyAdAt < global.globalCooldownSeconds * 1000) {
+        logSkip(placement, 'global-cooldown'); return { allow: false, reason: 'global-cooldown' };
+      }
     }
     if (totalSessionAdCount >= global.maxAdsPerSession) {
       logSkip(placement, 'global-session-cap'); return { allow: false, reason: 'global-session-cap' };
     }
   }
+
 
   return { allow: true, delayMs: cfg.delayMs };
 }
