@@ -21,7 +21,7 @@ import { DailyRewardPopup } from "@/components/DailyRewardSystem";
 
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
 import { setupDeepLinkListener, initNativeGoogleAuth } from "@/lib/capacitorAuth";
-import { refreshAdsForCurrentUser, showStartupInterstitialAd, trackNavigationForAd } from "@/lib/adService";
+import { refreshAdsForCurrentUser, showStartupInterstitialAd, trackNavigationForAd, syncNativeAppOpenSuppression } from "@/lib/adService";
 import { useAnalyticsPageViews } from "@/hooks/useAnalyticsPageViews";
 import { useTradingStore } from "@/stores/tradingStore";
 import { useCryptoStore } from "@/stores/cryptoStore";
@@ -241,6 +241,7 @@ function StatusBarGuard() {
   useEffect(() => {
     if (!loading && user && location.pathname !== prevPathRef.current) {
       prevPathRef.current = location.pathname;
+      syncNativeAppOpenSuppression().catch(() => {});
       const schedule: (cb: () => void) => void =
         (window as any).requestIdleCallback?.bind(window) ??
         ((cb: () => void) => setTimeout(cb, 200));
