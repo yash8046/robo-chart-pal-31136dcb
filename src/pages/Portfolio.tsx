@@ -18,6 +18,7 @@ import StockLogo from '@/components/StockLogo';
 import CryptoLogo from '@/components/CryptoLogo';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
+import OpenOrders from '@/components/OpenOrders';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
 
@@ -37,7 +38,7 @@ function formatCompact(val: number) {
 export default function Portfolio() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { positions, trades, watchlist, loadFromDB: loadStockDB, balance, initialBalance } = useTradingStore();
+  const { positions, trades, watchlist, loadFromDB: loadStockDB, balance, initialBalance, limitOrders } = useTradingStore();
   const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr } = useCryptoStore();
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
@@ -65,7 +66,23 @@ export default function Portfolio() {
     setRefreshing(false);
   };
 
-  // Calculations
+  // Per-symbol reserved quantity from open SELL limit orders (incl. SL/TP legs).
+  // We subtract these from the displayed position so a queued sell doesn't
+  // appear in both "Open Orders" and active "Holdings".
+  const reservedSellBySymbol = limitOrders.reduce<Record<string, number>>((acc, o) => {
+    if (o.side !== 'sell') return acc;
+    if (o.status !== 'pending' && o.status !== 'open') return acc;
+    acc[o.symbol] = (acc[o.symbol] || 0) + (o.quantity || 0);
+    return acc;
+  }, {});
+  const availablePositions = positions
+    .map((p) => {
+      const reserved = reservedSellBySymbol[p.symbol] || 0;
+      return { ...p, displayQuantity: Math.max(0, p.quantity - reserved), reservedQuantity: reserved };
+    })
+    .filter((p) => p.displayQuantity > 0);
+
+  // Calculations (use full quantity for invested/PnL — reserved shares still belong to the user).
   const stockInvested = positions.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
   const stockCurrent = positions.reduce((s, p) => s + p.currentPrice * p.quantity, 0);
   const stockPnl = stockCurrent - stockInvested;
@@ -93,7 +110,8 @@ export default function Portfolio() {
     .sort((a, b) => b.timestamp - a.timestamp);
 
   const visibleTrades = showAllTrades ? recentTrades : recentTrades.slice(0, 5);
-  const hasHoldings = positions.length > 0 || cryptoPositions.length > 0 || sipHoldings.length > 0;
+  const hasOpenOrders = limitOrders.some((o) => o.status === 'pending' || o.status === 'open');
+  const hasHoldings = availablePositions.length > 0 || cryptoPositions.length > 0 || sipHoldings.length > 0 || hasOpenOrders;
 
   return (
     <DesktopLayout>
@@ -224,11 +242,21 @@ export default function Portfolio() {
           </div>
         </div>
 
-        {/* ─── Positions Tab ─── */}
         {activeTab === 'positions' && hasHoldings && (
           <div className="px-4 pb-5 space-y-3">
-            {/* Stock Holdings */}
-            {positions.length > 0 && (
+            {/* Open / Queued Orders — shown before holdings so users always see
+                pending limit + queued (after-hours / weekend / holiday) orders
+                without having to scroll into a stock page. */}
+            {hasOpenOrders && (
+              <div>
+                <OpenOrders />
+              </div>
+            )}
+
+            {/* Stock Holdings — quantities reserved by open SELL limit orders
+                are subtracted; fully-reserved positions are hidden so the same
+                shares never appear in both "Open Orders" and active holdings. */}
+            {availablePositions.length > 0 && (
               <div>
                 <div className="flex items-center justify-between mb-2 px-1">
                   <div className="flex items-center gap-1.5">
@@ -240,8 +268,10 @@ export default function Portfolio() {
                   </span>
                 </div>
                 <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/30">
-                  {positions.map(pos => {
-                    const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
+                  {availablePositions.map(pos => {
+                    const displayQty = pos.displayQuantity;
+                    const reserved = pos.reservedQuantity;
+                    const pnl = (pos.currentPrice - pos.entryPrice) * displayQty;
                     const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
                     const pnlPerUnit = pos.currentPrice - pos.entryPrice;
                     return (
@@ -259,8 +289,13 @@ export default function Portfolio() {
                             <div className="min-w-0">
                               <p className="font-mono text-[13px] font-semibold text-foreground/90">{displayStockSymbol(pos.symbol)}</p>
                               <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
-                                Qty {pos.quantity} · Entry {formatINR(pos.entryPrice)} · {pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)} / share
+                                Qty {displayQty} · Entry {formatINR(pos.entryPrice)} · {pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)} / share
                               </p>
+                              {reserved > 0 && (
+                                <p className="text-[10px] text-warning/80 mt-0.5 font-mono">
+                                  {reserved} reserved in queued sell
+                                </p>
+                              )}
                             </div>
                           </div>
                           <div className="text-right">
@@ -282,6 +317,7 @@ export default function Portfolio() {
                 </div>
               </div>
             )}
+
 
             {/* SIP Stock Holdings */}
             {sipHoldings.length > 0 && (

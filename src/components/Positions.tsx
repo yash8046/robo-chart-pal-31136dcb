@@ -2,10 +2,11 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
 import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import StockLogo from '@/components/StockLogo';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
+import OpenOrders from '@/components/OpenOrders';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
 function formatINR(val: number) {
@@ -22,7 +23,7 @@ function formatCompact(val: number) {
 }
 
 export default function Positions() {
-  const { positions } = useTradingStore();
+  const { positions, limitOrders } = useTradingStore();
   const { holdings: sipHoldings = [] } = useSipHoldingsLive();
   usePositionPriceRefresh({ stocks: true, crypto: false });
   const [view, setView] = useState<'simulated' | 'sip'>('simulated');
@@ -30,7 +31,22 @@ export default function Positions() {
   const navigate = useNavigate();
   const stockSipHoldings = sipHoldings.filter((h) => h.asset_type === 'stock');
   const showingSip = view === 'sip';
-  const activeCount = showingSip ? stockSipHoldings.length : positions.length;
+
+  // Subtract shares locked by open SELL limit orders so the same shares never
+  // appear in both Open Orders and active Holdings.
+  const availablePositions = useMemo(() => {
+    const reserved: Record<string, number> = {};
+    for (const o of limitOrders) {
+      if (o.side !== 'sell') continue;
+      if (o.status !== 'pending' && o.status !== 'open') continue;
+      reserved[o.symbol] = (reserved[o.symbol] || 0) + (o.quantity || 0);
+    }
+    return positions
+      .map((p) => ({ ...p, displayQuantity: Math.max(0, p.quantity - (reserved[p.symbol] || 0)), reservedQuantity: reserved[p.symbol] || 0 }))
+      .filter((p) => p.displayQuantity > 0);
+  }, [positions, limitOrders]);
+  const hasOpenOrders = limitOrders.some((o) => o.status === 'pending' || o.status === 'open');
+  const activeCount = showingSip ? stockSipHoldings.length : availablePositions.length;
 
   return (
     <div className="space-y-2">
@@ -126,14 +142,17 @@ export default function Positions() {
             ))}
           </div>
         )
-      ) : positions.length === 0 ? (
+      ) : availablePositions.length === 0 && !hasOpenOrders ? (
         <div className="glass-surface rounded-2xl p-6 text-center">
           <p className="text-[12px] text-muted-foreground/40">No simulated positions</p>
         </div>
       ) : (
         <div className="space-y-2">
-          {positions.map(pos => {
-            const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
+          {hasOpenOrders && <OpenOrders />}
+          {availablePositions.map(pos => {
+            const displayQty = pos.displayQuantity;
+            const reserved = pos.reservedQuantity;
+            const pnl = (pos.currentPrice - pos.entryPrice) * displayQty;
             const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
               const pnlPerUnit = pos.currentPrice - pos.entryPrice;
             return (
@@ -152,7 +171,7 @@ export default function Positions() {
                     <div className="min-w-0">
                       <p className="font-mono text-[14px] font-bold text-foreground/90 truncate">{displayStockSymbol(pos.symbol)}</p>
                       <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">
-                        {pos.quantity} shares
+                        {displayQty} shares{reserved > 0 ? ` · ${reserved} reserved` : ''}
                       </p>
                     </div>
                   </div>
@@ -172,7 +191,7 @@ export default function Positions() {
                 <div className="grid grid-cols-3 gap-3 mt-2.5 pt-2.5 border-t border-border/15">
                   <div>
                     <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Qty</p>
-                    <p className="font-mono text-[11px] text-foreground/70 font-medium">{pos.quantity}</p>
+                    <p className="font-mono text-[11px] text-foreground/70 font-medium">{displayQty}</p>
                   </div>
                   <div>
                     <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Entry</p>
