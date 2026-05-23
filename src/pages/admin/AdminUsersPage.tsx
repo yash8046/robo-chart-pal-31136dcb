@@ -87,11 +87,11 @@ export default function AdminUsersPage() {
       .select('plan')
       .limit(10000);
     if (error || !data) return;
-    const subs = data.reduce<Record<string, number>>((acc: Record<string, number>, r: any) => {
-      const p = r.plan || 'starter';
-      acc[p] = (acc[p] || 0) + 1;
-      return acc;
-    }, {});
+    const subs: Record<string, number> = {};
+    for (const r of (data as any[])) {
+      const p = (r?.plan as string) || 'starter';
+      subs[p] = (subs[p] || 0) + 1;
+    }
     setPlanCounts(subs);
   }, []);
 
