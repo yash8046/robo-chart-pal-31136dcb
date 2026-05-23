@@ -602,6 +602,10 @@ export default function BacktestPage() {
     try { return JSON.parse(localStorage.getItem('saved_strategies') || '[]'); } catch { return []; }
   });
 
+  useEffect(() => {
+    if (mode === 'custom') setSidebarOpen(true);
+  }, [mode]);
+
   const allPresets = [...BUILTIN_PRESETS, ...customPresets];
 
   // Memoized option lists
@@ -723,7 +727,7 @@ export default function BacktestPage() {
   };
 
   const runCustomTest = async (): Promise<boolean> => {
-    if (isMobile) setSidebarOpen(false);
+    setSidebarOpen(true);
     setCustomRunning(true); setCustomError(null); setCustomResult(null);
     try {
       let allCandles: OHLCV[];
@@ -1405,7 +1409,7 @@ export default function BacktestPage() {
       {mode === 'custom' && (
         <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
           {/* Mobile: Toggle bar */}
-        {isMobile && !customRunning && (
+        {isMobile && (
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
               className="flex items-center gap-2.5 px-4 py-2.5 glass-card-strong border-b border-border/20 active:bg-accent/30 min-h-[48px] transition-colors"
@@ -1420,8 +1424,8 @@ export default function BacktestPage() {
           )}
 
           {/* Sidebar */}
-        {sidebarOpen && !(isMobile && customRunning) && (
-            <div className={`${isMobile ? 'max-h-[60vh] border-b border-border/20' : 'w-72 lg:w-80 border-r border-border/20'} glass-card-strong flex-shrink-0 overflow-hidden`}>
+        {sidebarOpen && (
+            <div className={`${isMobile ? 'h-[calc(100dvh-220px)] min-h-[420px] border-b border-border/20' : 'w-72 lg:w-80 border-r border-border/20'} glass-card-strong flex-shrink-0 overflow-hidden`}>
               {strategyPanel}
             </div>
           )}

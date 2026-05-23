@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X, Send, StopCircle, Sparkles, Trash2, Coins } from 'lucide-react';
 import AlgoBotFace from './AlgoBotFace';
 import { useAlgoBot, COST_BY_MODE, type BotMode, type BotCard } from '@/hooks/useAlgoBot';
@@ -60,7 +60,9 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   // Auto-follow newest messages while streaming, unless the user has scrolled up.
   // Once they scroll back near the bottom, re-engage auto-follow.
   const stickToBottom = useRef(true);
+  const forceFollow = useRef(false);
   const scrollPending = useRef(0);
+  const followTimer = useRef(0);
 
   const onScroll = () => {
     const el = scrollRef.current;
@@ -75,14 +77,14 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
       scrollPending.current = 0;
       const el = scrollRef.current;
       if (!el) return;
-      if (force || stickToBottom.current) {
+      if (force || forceFollow.current || stickToBottom.current) {
         el.scrollTop = el.scrollHeight;
         stickToBottom.current = true;
       }
     });
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     scrollToBottom();
     return () => {
       if (scrollPending.current) {
@@ -92,8 +94,24 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
     };
   }, [messages, open, streaming]);
 
+  useEffect(() => {
+    if (!streaming) {
+      forceFollow.current = false;
+      if (followTimer.current) window.clearInterval(followTimer.current);
+      followTimer.current = 0;
+      return;
+    }
+    if (followTimer.current) window.clearInterval(followTimer.current);
+    followTimer.current = window.setInterval(() => scrollToBottom(true), 80);
+    return () => {
+      if (followTimer.current) window.clearInterval(followTimer.current);
+      followTimer.current = 0;
+    };
+  }, [streaming]);
+
   const dispatchSend = (text: string, mode: BotMode, cards?: BotCard[]) => {
     stickToBottom.current = true;
+    forceFollow.current = true;
     send(text, mode, cards);
     scrollToBottom(true);
   };
