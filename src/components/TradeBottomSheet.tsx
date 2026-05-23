@@ -110,7 +110,7 @@ function ConfettiCanvas({ active }: { active: boolean }) {
 type OrderMode = 'market' | 'limit' | 'bracket';
 
 export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSymbol, price, stockName }: Props) {
-  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, placeBracketOrder, loadFromDB, trades, watchlist, marketRegion } = useTradingStore();
+  const { balance, lockedBalance, positions, executeTrade, placeLimitBuyOrder, placeBracketOrder, loadFromDB, trades, watchlist, marketRegion, limitOrders } = useTradingStore();
   const { trades: cryptoTrades } = useCryptoStore();
   const { awardXP, unlockAchievement } = useGamificationContext();
   const { data: sipTransactions = [] } = useSipTransactions();
@@ -133,7 +133,22 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const tradingEnabled = !tradingKillSwitchOn;
 
   const position = positions.find(p => p.symbol === symbol);
-  const heldQty = position?.quantity || 0;
+  // Subtract shares already reserved by pending/open SELL limit orders (incl. SL/TP legs)
+  // so the user can't queue another sell for shares that are already queued.
+  const reservedSellQty = limitOrders.reduce((acc, o) => {
+    if (o.symbol !== symbol) return acc;
+    if (o.side !== 'sell') return acc;
+    if (o.status !== 'pending' && o.status !== 'open') return acc;
+    return acc + (o.quantity || 0);
+  }, 0);
+  const heldQty = Math.max(0, (position?.quantity || 0) - reservedSellQty);
+
+  // Hide bottom nav while the sheet is open so the Confirm button isn't covered.
+  useEffect(() => {
+    if (!open) return;
+    document.body.classList.add('sheet-open');
+    return () => { document.body.classList.remove('sheet-open'); };
+  }, [open]);
 
   const fetchAiSuggestion = useCallback(async () => {
     if (!aiEnabled) {

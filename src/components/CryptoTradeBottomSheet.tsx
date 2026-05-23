@@ -131,6 +131,13 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
     }
   }, [open, loadFromDB]);
 
+  // Hide bottom nav while the sheet is open so the Confirm button isn't covered.
+  useEffect(() => {
+    if (!open) return;
+    document.body.classList.add('sheet-open');
+    return () => { document.body.classList.remove('sheet-open'); };
+  }, [open]);
+
   if (!open) return null;
 
   const handleConfirm = async () => {

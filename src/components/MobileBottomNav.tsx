@@ -32,17 +32,21 @@ export default function MobileBottomNav() {
     location.pathname.startsWith('/stock/') ||
     /^\/crypto\/[^/]+/.test(location.pathname);
 
-  // Hide when charts page enters fullscreen (body class toggled by ChartsPage)
-  const [chartsFullscreen, setChartsFullscreen] = useState(false);
+  // Hide when charts page enters fullscreen OR a bottom sheet is open
+  // (body classes are toggled by ChartsPage and TradeBottomSheet/CryptoTradeBottomSheet).
+  const [bodyHidden, setBodyHidden] = useState(false);
   useEffect(() => {
-    const check = () => setChartsFullscreen(document.body.classList.contains('charts-fullscreen'));
+    const check = () => {
+      const cls = document.body.classList;
+      setBodyHidden(cls.contains('charts-fullscreen') || cls.contains('sheet-open'));
+    };
     check();
     const observer = new MutationObserver(check);
     observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     return () => observer.disconnect();
   }, []);
 
-  if (!isMobile || isHidden || chartsFullscreen) return null;
+  if (!isMobile || isHidden || bodyHidden) return null;
 
   return (
     <div
