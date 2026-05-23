@@ -154,7 +154,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           import('@/lib/adService').then(m => {
             m.setAuthenticatedForAds(true);
             m.suppressAdsFor(3_000);
-            m.skipStartupAdsFor(45_000);
+            // Short skip so the startup interstitial still gets to fire after
+            // the configured startup delay (default ~8s) on fresh sign-in.
+            m.skipStartupAdsFor(4_000);
           }).catch(() => {});
           import('@/lib/pushNotifications').then(m => m.initPushNotifications(newUserId)).catch(() => {});
           import('@/lib/analytics').then(m => m.setAnalyticsUserId(newUserId)).catch(() => {});
