@@ -518,11 +518,22 @@ export async function showTradeAdBeforeExecution(): Promise<AdResult> {
 
 export async function showStartupInterstitialAd(options: StartupAdOptions = {}): Promise<AdResult> {
   if (!isNative() || !isInitialized) return { granted: true, adShown: false, message: 'disabled' };
-  if (Date.now() < skipStartupAdsUntil) return { granted: true, adShown: false, message: 'fresh-login-skip' };
+  const ignoreTimedSuppression = options.ignoreTimedSuppression === true;
+  if (ignoreTimedSuppression) {
+    // Startup ads are intentionally tied to the first authenticated stock-page paint.
+    // Auth/login suppression is still respected by route + auth checks, but stale
+    // timed suppressions from the login screen must not consume the one startup attempt.
+    adSuppressedUntil = 0;
+    skipStartupAdsUntil = 0;
+  } else if (Date.now() < skipStartupAdsUntil) {
+    return { granted: true, adShown: false, message: 'fresh-login-skip' };
+  }
 
   const startupCfg = getAdConfig().placements.startup;
   await new Promise((resolve) => setTimeout(resolve, startupCfg.delayMs ?? cfg().startupDelayMs));
-  if (Date.now() < skipStartupAdsUntil) return { granted: true, adShown: false, message: 'fresh-login-skip' };
+  if (!ignoreTimedSuppression && Date.now() < skipStartupAdsUntil) {
+    return { granted: true, adShown: false, message: 'fresh-login-skip' };
+  }
 
   try {
     const adFree = await isAdFreeUser();
@@ -530,9 +541,6 @@ export async function showStartupInterstitialAd(options: StartupAdOptions = {}):
   } catch {}
 
   if (isAnyAdShowing) return { granted: true, adShown: false, message: 'already-showing' };
-  if (options.ignoreTimedSuppression && Date.now() >= adSuppressedUntil) {
-    adSuppressedUntil = 0;
-  }
 
   const decision = engineShouldShowStartupAd({ isAdFree: isAdFreeCached() });
   if (!decision.allow) return { granted: true, adShown: false, message: decision.reason };
