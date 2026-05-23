@@ -103,27 +103,40 @@ function saveBrowser(csv: string, filename: string): void {
   }, 100);
 }
 
+/** Append a timestamp before .csv so duplicate exports never silently overwrite. */
+function uniquify(filename: string): string {
+  const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19); // 2026-05-23T10-48-46
+  if (filename.toLowerCase().endsWith('.csv')) {
+    return filename.replace(/\.csv$/i, `_${ts}.csv`);
+  }
+  return `${filename}_${ts}.csv`;
+}
+
 export async function exportTradesToCSV(trades: Trade[], filename = 'trade_history.csv'): Promise<string | void> {
   if (trades.length === 0) return;
 
   const csv = buildCSV(trades);
+  const unique = uniquify(filename);
 
   if (Capacitor.isNativePlatform()) {
-    const uri = await saveNative(csv, filename);
+    const uri = await saveNative(csv, unique);
     return uri;
   } else {
-    saveBrowser(csv, filename);
+    saveBrowser(csv, unique);
   }
 }
 
 /**
  * Generic CSV saver — accepts a pre-built CSV string. Saves directly to
  * Documents on native (with fallbacks) and uses a Blob download on the web.
+ * Filename is auto-suffixed with a timestamp to avoid silent overwrites.
  */
 export async function saveCSV(csv: string, filename: string): Promise<string | void> {
   const withBom = csv.startsWith('\uFEFF') ? csv : '\uFEFF' + csv;
+  const unique = uniquify(filename);
   if (Capacitor.isNativePlatform()) {
-    return await saveNative(withBom, filename);
+    return await saveNative(withBom, unique);
   }
-  saveBrowser(withBom, filename);
+  saveBrowser(withBom, unique);
 }
+
