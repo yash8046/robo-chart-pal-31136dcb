@@ -110,7 +110,8 @@ export default function Portfolio() {
     .sort((a, b) => b.timestamp - a.timestamp);
 
   const visibleTrades = showAllTrades ? recentTrades : recentTrades.slice(0, 5);
-  const hasHoldings = positions.length > 0 || cryptoPositions.length > 0 || sipHoldings.length > 0;
+  const hasOpenOrders = limitOrders.some((o) => o.status === 'pending' || o.status === 'open');
+  const hasHoldings = availablePositions.length > 0 || cryptoPositions.length > 0 || sipHoldings.length > 0 || hasOpenOrders;
 
   return (
     <DesktopLayout>
