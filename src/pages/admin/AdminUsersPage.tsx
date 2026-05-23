@@ -58,7 +58,7 @@ const PLAN_FILTERS: { key: 'all' | 'paid' | 'starter' | 'starter_plus' | 'trader
   { key: 'starter_plus', label: 'Starter ₹99' },
   { key: 'trader', label: 'Trader ₹299' },
   { key: 'pro', label: 'Pro ₹499' },
-  { key: 'starter', label: 'Free' },
+  { key: 'starter', label: 'Starter' },
 ];
 
 const PAID_PLANS = ['starter_plus', 'trader', 'pro'];
@@ -675,7 +675,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
             </p>
             <div className="grid grid-cols-2 gap-2">
               {[
-                { key: 'starter', label: 'Free', variant: 'outline' as const },
+                { key: 'starter', label: 'Starter', variant: 'outline' as const },
                 { key: 'starter_plus', label: 'Starter (₹99)', variant: 'outline' as const },
                 { key: 'trader', label: 'Trader (₹299)', variant: 'outline' as const },
                 { key: 'pro', label: 'Pro (₹499)', variant: 'default' as const },
