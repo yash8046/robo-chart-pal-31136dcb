@@ -142,14 +142,17 @@ export default function Positions() {
             ))}
           </div>
         )
-      ) : positions.length === 0 ? (
+      ) : availablePositions.length === 0 && !hasOpenOrders ? (
         <div className="glass-surface rounded-2xl p-6 text-center">
           <p className="text-[12px] text-muted-foreground/40">No simulated positions</p>
         </div>
       ) : (
         <div className="space-y-2">
-          {positions.map(pos => {
-            const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
+          {hasOpenOrders && <OpenOrders />}
+          {availablePositions.map(pos => {
+            const displayQty = pos.displayQuantity;
+            const reserved = pos.reservedQuantity;
+            const pnl = (pos.currentPrice - pos.entryPrice) * displayQty;
             const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
               const pnlPerUnit = pos.currentPrice - pos.entryPrice;
             return (
@@ -168,7 +171,7 @@ export default function Positions() {
                     <div className="min-w-0">
                       <p className="font-mono text-[14px] font-bold text-foreground/90 truncate">{displayStockSymbol(pos.symbol)}</p>
                       <p className="text-[10px] text-muted-foreground/35 mt-0.5 font-mono">
-                        {pos.quantity} shares
+                        {displayQty} shares{reserved > 0 ? ` · ${reserved} reserved` : ''}
                       </p>
                     </div>
                   </div>
@@ -188,7 +191,7 @@ export default function Positions() {
                 <div className="grid grid-cols-3 gap-3 mt-2.5 pt-2.5 border-t border-border/15">
                   <div>
                     <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Qty</p>
-                    <p className="font-mono text-[11px] text-foreground/70 font-medium">{pos.quantity}</p>
+                    <p className="font-mono text-[11px] text-foreground/70 font-medium">{displayQty}</p>
                   </div>
                   <div>
                     <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Entry</p>
