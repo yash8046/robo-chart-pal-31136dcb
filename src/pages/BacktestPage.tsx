@@ -558,7 +558,7 @@ export default function BacktestPage() {
   const [presetRunning, setPresetRunning] = useState(false);
   const [presetResult, setPresetResult] = useState<BacktestResult | null>(null);
   const [presetError, setPresetError] = useState<string | null>(null);
-  const [showConfig, setShowConfig] = useState(true);
+  const [showConfig, setShowConfig] = useState(false);
   const [showExplainer, setShowExplainer] = useState(false);
   const [stockOptions, setStockOptions] = useState<StockOption[]>([]);
   const [selectedPreset, setSelectedPreset] = useState('default');
