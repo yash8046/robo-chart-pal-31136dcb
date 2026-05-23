@@ -54,7 +54,7 @@ export default function AdminBroadcastsPage() {
           title: title.trim(),
           body: body.trim(),
           category: 'announcement',
-          data: { broadcast_id: data, source: 'admin_broadcast' },
+          data: { broadcast_id: data, source: 'admin_broadcast', dedupe_key: `admin_broadcast_${data}` },
           skip_center: true,
           ignore_daily_cap: true,
           ignore_quiet_hours: false,
