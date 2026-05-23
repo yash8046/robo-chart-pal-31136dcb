@@ -3,6 +3,7 @@ import App from "./App.tsx";
 import "./index.css";
 import { initAdMob, showResumeInterstitialAd, suppressAdsFor, recordAppBackgrounded } from "./lib/adService";
 import { initBilling, recoverPendingPurchases } from "./lib/billingService";
+import { initAdConfigRemote } from "./services/adConfigRemote";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 
