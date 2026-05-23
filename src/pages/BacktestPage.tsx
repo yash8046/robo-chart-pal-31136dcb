@@ -698,6 +698,7 @@ export default function BacktestPage() {
       const backtestResult = runBacktest(candles, presetConfig);
       await showAdBeforeAction();
       setPresetResult(backtestResult);
+      saveLastSettings(LAST_PRESET_KEY, { assetType, presetSymbol, presetInterval, selectedPreset, presetDateRange, presetConfig });
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
       return true;
