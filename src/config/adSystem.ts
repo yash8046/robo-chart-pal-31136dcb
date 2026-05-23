@@ -21,10 +21,12 @@ export type AdPlacement =
   | 'navigation'
   | 'post_trade'
   | 'pre_action'
+  | 'stock_detail_open'
   | 'reward_ai_signal'
   | 'reward_chart_explain'
   | 'reward_strategy'
   | 'reward_credits';
+
 
 export type AdType = 'interstitial' | 'rewarded' | 'rewarded_interstitial';
 
@@ -156,6 +158,17 @@ const BASE_PLACEMENTS: Record<AdPlacement, PlacementConfig> = {
     suppressDuringAuth: true,
     requirePremiumUserFalse: true,
   },
+  stock_detail_open: {
+    enabled: true,
+    adType: 'interstitial',
+    cooldownSeconds: 90,
+    probability: 0.5,
+    delayMs: 600,
+    suppressDuringAuth: true,
+    requirePremiumUserFalse: true,
+    routesIncluded: ['/stock/'],
+  },
+
   reward_ai_signal: {
     enabled: true,
     adType: 'rewarded',
@@ -313,7 +326,7 @@ export const useAdSystem = create<AdSystemStore>()(
         })),
     }),
     {
-      name: 'algoinsight_ad_system_v5',
+      name: 'algoinsight_ad_system_v6',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         preset: state.preset,

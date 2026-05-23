@@ -26,6 +26,8 @@ import { incrementUserCounter } from '@/lib/userLocalStorage';
 import { addRecentlyViewedStock, updateRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { trackStockDetailOpenForAd } from '@/lib/adService';
+
 
 interface StockFundamentals {
   name: string;
@@ -528,6 +530,13 @@ export default function StockDetailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const isMobile = useIsMobile();
+  // Fire a probability-gated interstitial when a stock detail page opens.
+  useEffect(() => {
+    if (!symbol) return;
+    const t = setTimeout(() => { trackStockDetailOpenForAd(symbol); }, 400);
+    return () => clearTimeout(t);
+  }, [symbol]);
+
   // Seed from cache synchronously so first paint already has the chart + price.
   const seed = useMemo(() => {
     if (!symbol) return null;

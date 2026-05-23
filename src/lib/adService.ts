@@ -16,6 +16,7 @@ import {
   shouldShowResumeAd as engineShouldShowResumeAd,
   resetAdEngineStats as engineResetStats,
 } from '@/services/adDecisionEngine';
+
 import { getAdConfig, useAdSystem } from '@/config/adSystem';
 import type { AdPlacement } from '@/config/adSystem';
 
@@ -305,7 +306,8 @@ export async function initAdMob(): Promise<void> {
       const flagsChanged = state.flags !== prev.flags;
       const globalChanged = state.global !== prev.global;
       const presetChanged = state.preset !== prev.preset;
-      if (flagsChanged || globalChanged || presetChanged) {
+      const placementsChanged = state.placements !== prev.placements;
+      if (flagsChanged || globalChanged || presetChanged || placementsChanged) {
         engineResetStats();
         sessionAdCount = 0;
         lastAdShownAt = 0;
@@ -314,6 +316,7 @@ export async function initAdMob(): Promise<void> {
       }
     });
   } catch {}
+
 
   try {
     await AdMob.initialize({ initializeForTesting: USE_TEST_ADS });
@@ -640,3 +643,44 @@ async function showNavigationInterstitialAd(): Promise<AdResult> {
     return { granted: true, adShown: false };
   }
 }
+
+// ─── Stock detail page open interstitial (probability-gated) ───
+let lastStockDetailAdSymbol: string | null = null;
+export async function trackStockDetailOpenForAd(symbol?: string): Promise<void> {
+  if (!canUseAds()) return;
+  if (isAnyAdShowing) return;
+  // Avoid firing twice for repeated mounts of the same symbol
+  if (symbol && lastStockDetailAdSymbol === symbol) return;
+  lastStockDetailAdSymbol = symbol ?? null;
+
+  const decision = engineCanShowAd('stock_detail_open', { isAdFree: isAdFreeCached() });
+  if (!decision.allow) return;
+
+  const cfgP = getAdConfig().placements.stock_detail_open;
+  const wait = cfgP?.delayMs ?? 500;
+  setTimeout(async () => {
+    if (isAnyAdShowing) return;
+    const { global } = getAdConfig();
+    if (global.simulationMode) {
+      engineRecord('stock_detail_open');
+      return;
+    }
+    try {
+      if (!interstitialLoaded) {
+        await loadInterstitialAd().catch(() => {});
+        const ready = await waitFor(() => interstitialLoaded, 5000);
+        if (!ready) return;
+      }
+      isAnyAdShowing = true;
+      await AdMob.showInterstitial();
+      interstitialLoaded = false;
+      engineRecord('stock_detail_open');
+    } catch (err: any) {
+      interstitialLoaded = false;
+      onFullscreenAdClosed();
+      console.warn('Stock detail interstitial failed:', err?.message);
+      loadInterstitialAd().catch(() => {});
+    }
+  }, wait);
+}
+
