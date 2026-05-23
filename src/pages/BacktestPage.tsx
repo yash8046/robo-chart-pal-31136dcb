@@ -1383,12 +1383,23 @@ export default function BacktestPage() {
 
                 <AccordionItem value="trades" className="glass-card rounded-2xl overflow-hidden border-0 mt-2">
                   <AccordionTrigger className="px-4 py-3 hover:no-underline">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2.5 flex-1">
                       <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
                         <BarChart3 className="w-3.5 h-3.5 text-primary" />
                       </div>
                       <span className="text-xs font-bold text-foreground">Trade History</span>
                       <span className="text-[10px] text-muted-foreground/60">{presetResult.trades.length} trades</span>
+                      {presetResult.trades.length > 0 && (
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(e) => { e.stopPropagation(); downloadPresetCSV(); }}
+                          onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); downloadPresetCSV(); } }}
+                          className="ml-auto mr-2 inline-flex items-center gap-1 text-[10px] text-primary hover:text-primary/80 px-2.5 py-1 rounded-lg hover:bg-primary/10 transition-colors font-medium"
+                        >
+                          <Download className="w-3 h-3" /> CSV
+                        </span>
+                      )}
                     </div>
                   </AccordionTrigger>
                   <AccordionContent className="p-0">
