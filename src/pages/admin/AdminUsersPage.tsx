@@ -52,9 +52,21 @@ function formatExpiry(iso: string | null | undefined): { label: string; tone: 'o
 
 const PAGE_SIZE = 25;
 
+const PLAN_FILTERS: { key: 'all' | 'paid' | 'starter' | 'starter_plus' | 'trader' | 'pro'; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'paid', label: 'All Paid' },
+  { key: 'starter_plus', label: 'Starter ₹99' },
+  { key: 'trader', label: 'Trader ₹299' },
+  { key: 'pro', label: 'Pro ₹499' },
+  { key: 'starter', label: 'Free' },
+];
+
+const PAID_PLANS = ['starter_plus', 'trader', 'pro'];
+
 export default function AdminUsersPage() {
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
+  const [planFilter, setPlanFilter] = useState<typeof PLAN_FILTERS[number]['key']>('all');
   const [users, setUsers] = useState<UserRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
@@ -66,29 +78,52 @@ export default function AdminUsersPage() {
     return () => clearTimeout(t);
   }, [search]);
 
+  // When filtering by plan we pull a larger batch and filter client-side so counts
+  // are accurate without changing the RPC contract.
   const load = useCallback(async () => {
     setLoading(true);
+    const useClientFilter = planFilter !== 'all';
     const { data, error } = await (supabase as any).rpc('admin_list_users', {
-      _search: debounced || null, _limit: PAGE_SIZE, _offset: page * PAGE_SIZE,
+      _search: debounced || null,
+      _limit: useClientFilter ? 500 : PAGE_SIZE,
+      _offset: useClientFilter ? 0 : page * PAGE_SIZE,
     });
     if (error) toast({ title: 'Failed to load users', description: error.message, variant: 'destructive' });
     else { setUsers(data?.rows ?? data?.users ?? []); setTotal(data?.total ?? 0); }
     setLoading(false);
-  }, [debounced, page]);
+  }, [debounced, page, planFilter]);
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { setPage(0); }, [debounced]);
+  useEffect(() => { setPage(0); }, [debounced, planFilter]);
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const filteredUsers = planFilter === 'all'
+    ? users
+    : users.filter((u) => planFilter === 'paid' ? PAID_PLANS.includes(u.plan) : u.plan === planFilter);
+
+  const pagedUsers = planFilter === 'all'
+    ? filteredUsers
+    : filteredUsers.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+
+  const displayTotal = planFilter === 'all' ? total : filteredUsers.length;
+  const totalPages = Math.max(1, Math.ceil(displayTotal / PAGE_SIZE));
+
+  const planCounts = users.reduce<Record<string, number>>((acc, u) => {
+    acc[u.plan] = (acc[u.plan] || 0) + 1;
+    return acc;
+  }, {});
+  const paidCount = PAID_PLANS.reduce((s, p) => s + (planCounts[p] || 0), 0);
 
   return (
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">User Management</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{total.toLocaleString()} total users</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {total.toLocaleString()} total
+          {planFilter !== 'all' && ` · showing ${filteredUsers.length.toLocaleString()}`}
+        </p>
       </div>
 
-      <Card className="border-white/5 bg-white/[0.02] p-3">
+      <Card className="border-white/5 bg-white/[0.02] p-3 space-y-3">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -97,6 +132,30 @@ export default function AdminUsersPage() {
             onChange={(e) => setSearch(e.target.value)}
             className="border-white/5 bg-transparent pl-9"
           />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {PLAN_FILTERS.map((f) => {
+            const active = planFilter === f.key;
+            const count =
+              f.key === 'all' ? users.length :
+              f.key === 'paid' ? paidCount :
+              (planCounts[f.key] || 0);
+            return (
+              <Button
+                key={f.key}
+                size="sm"
+                variant={active ? 'secondary' : 'outline'}
+                className="h-7 px-2.5 text-xs"
+                onClick={() => setPlanFilter(f.key)}
+              >
+                {f.label}
+                <span className={cn(
+                  'ml-1.5 rounded-full px-1.5 py-0 text-[10px] tabular-nums',
+                  active ? 'bg-primary/20 text-primary' : 'bg-white/5 text-muted-foreground',
+                )}>{count}</span>
+              </Button>
+            );
+          })}
         </div>
       </Card>
 
