@@ -562,7 +562,7 @@ export default function Portfolio() {
                   onClick={async () => {
                     try {
                       await exportTradesToCSV(recentTrades as any, 'portfolio_trades.csv');
-                      toast.success('CSV ready', { description: 'portfolio_trades.csv' });
+                      toast.success('CSV saved to Documents folder', { description: 'portfolio_trades.csv' });
                     } catch (err: any) {
                       toast.error('CSV export failed', { description: err?.message || 'Unknown error' });
                     }
