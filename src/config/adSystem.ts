@@ -139,7 +139,7 @@ const BASE_PLACEMENTS: Record<AdPlacement, PlacementConfig> = {
     navigationThreshold: 4,
     suppressDuringAuth: true,
     requirePremiumUserFalse: true,
-    routesExcluded: ['/auth', '/login', '/signup', '/reset-password'],
+    routesExcluded: ['/auth', '/login', '/signup', '/reset-password', '/stock/'],
   },
   post_trade: {
     enabled: true,
