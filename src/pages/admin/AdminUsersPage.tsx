@@ -54,7 +54,7 @@ const PAGE_SIZE = 25;
 
 const PLAN_FILTERS: { key: 'all' | 'paid' | 'starter' | 'starter_plus' | 'trader' | 'pro'; label: string }[] = [
   { key: 'all', label: 'All' },
-  { key: 'paid', label: 'All Paid' },
+  { key: 'paid', label: 'All Subscribers' },
   { key: 'starter_plus', label: 'Starter ₹99' },
   { key: 'trader', label: 'Trader ₹299' },
   { key: 'pro', label: 'Pro ₹499' },
