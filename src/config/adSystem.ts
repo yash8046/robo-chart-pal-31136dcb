@@ -139,7 +139,7 @@ const BASE_PLACEMENTS: Record<AdPlacement, PlacementConfig> = {
     navigationThreshold: 4,
     suppressDuringAuth: true,
     requirePremiumUserFalse: true,
-    routesExcluded: ['/auth', '/login', '/signup', '/reset-password'],
+    routesExcluded: ['/auth', '/login', '/signup', '/reset-password', '/stock/'],
   },
   post_trade: {
     enabled: true,
@@ -328,6 +328,7 @@ export const useAdSystem = create<AdSystemStore>()(
     }),
     {
       name: 'algoinsight_ad_system_v7',
+      version: 2,
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         preset: state.preset,
@@ -335,6 +336,25 @@ export const useAdSystem = create<AdSystemStore>()(
         flags: state.flags,
         placements: state.placements,
       }),
+      migrate: (persisted: any, _version) => {
+        // Re-merge default routesIncluded/routesExcluded onto persisted placements
+        // so updates to default route filters (e.g. excluding /stock/ from nav ads)
+        // reach users whose admin config was already cached in localStorage.
+        try {
+          if (persisted?.placements) {
+            for (const k of Object.keys(BASE_PLACEMENTS) as AdPlacement[]) {
+              const base = BASE_PLACEMENTS[k];
+              const cur = persisted.placements[k] || {};
+              persisted.placements[k] = {
+                ...cur,
+                routesIncluded: base.routesIncluded,
+                routesExcluded: base.routesExcluded,
+              };
+            }
+          }
+        } catch {}
+        return persisted;
+      },
     },
   ),
 );
