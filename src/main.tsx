@@ -80,6 +80,7 @@ if (Capacitor.isNativePlatform()) {
       try {
         await initBilling();
         await initAdMob();
+        await initAdConfigRemote();
       } catch (e) {
         console.warn('Monetization init error (ignored):', e);
       }
