@@ -540,6 +540,34 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                 {detail?.subscription?.plan ?? user.plan ?? '—'}
               </Badge>
             </div>
+            {(() => {
+              const plan = detail?.subscription?.plan ?? user.plan;
+              const exp = detail?.subscription?.billing_cycle_end ?? user.plan_expires_at;
+              const start = detail?.subscription?.billing_cycle_start;
+              const isPaid = ['starter_plus','trader','pro'].includes(plan);
+              if (!isPaid) return null;
+              const e = formatExpiry(exp);
+              return (
+                <div className="mb-2 rounded-md border border-white/5 bg-white/[0.02] p-2 text-[11px]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Expires</span>
+                    <span className={cn(
+                      'font-medium tabular-nums',
+                      e?.tone === 'expired' && 'text-destructive',
+                      e?.tone === 'soon' && 'text-amber-400',
+                    )}>
+                      {exp ? `${new Date(exp).toLocaleString()} · ${e?.label ?? ''}` : 'No expiry set'}
+                    </span>
+                  </div>
+                  {start && (
+                    <div className="mt-1 flex items-center justify-between">
+                      <span className="text-muted-foreground">Started</span>
+                      <span className="tabular-nums text-muted-foreground">{new Date(start).toLocaleDateString()}</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
             <p className="mb-2 text-[11px] text-muted-foreground">
               Pick a plan and choose how long to grant it. Resets monthly credits and starts a new billing cycle.
             </p>
