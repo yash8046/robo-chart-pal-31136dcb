@@ -85,6 +85,16 @@ export default function AdminDashboardPage() {
           <Row label="Lifetime revenue" value={`₹${Number(r.revenue_inr_total || 0).toLocaleString('en-IN')}`} />
         </Section>
 
+        <Section title="Plan Breakdown" icon={Crown}>
+          <Row label="Free (Starter)" value={plans?.free} />
+          <Row label="Starter+ (₹99) active" value={plans?.starter_plus} />
+          <Row label="Trader (₹299) active" value={plans?.trader} />
+          <Row label="Pro (₹499) active" value={plans?.pro} />
+          <Row label="Total paid (active)" value={plans?.paid_total} />
+          <Row label="Expiring in 7d" value={plans?.expiring_7d} danger={!!plans?.expiring_7d} />
+          <Row label="Expired paid" value={plans?.expired_paid} danger={!!plans?.expired_paid} />
+        </Section>
+
         <Section title="AI Engine" icon={Brain}>
           <Row label="Requests (24h)" value={a.requests_24h} />
           <Row label="Success (24h)" value={a.success_24h} />
