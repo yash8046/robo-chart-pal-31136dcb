@@ -57,29 +57,45 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   }, [input, pickedMode]);
   const effectiveCost = COST_BY_MODE[effectiveMode];
 
-  // PERF: auto-scroll on every streamed token forces a sync layout/reflow.
-  // Coalesce to one rAF, and skip the scroll if the user has scrolled up
-  // (lets them read previous messages without being yanked back down).
+  // Auto-follow newest messages while streaming, unless the user has scrolled up.
+  // Once they scroll back near the bottom, re-engage auto-follow.
+  const stickToBottom = useRef(true);
   const scrollPending = useRef(0);
-  useEffect(() => {
-    if (scrollPending.current) return;
+
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stickToBottom.current = distanceFromBottom < 80;
+  };
+
+  const scrollToBottom = (force = false) => {
+    if (scrollPending.current) cancelAnimationFrame(scrollPending.current);
     scrollPending.current = requestAnimationFrame(() => {
       scrollPending.current = 0;
       const el = scrollRef.current;
       if (!el) return;
-      const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-      if (distanceFromBottom < 120) el.scrollTop = el.scrollHeight;
+      if (force || stickToBottom.current) {
+        el.scrollTop = el.scrollHeight;
+        stickToBottom.current = true;
+      }
     });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
     return () => {
       if (scrollPending.current) {
         cancelAnimationFrame(scrollPending.current);
         scrollPending.current = 0;
       }
     };
-  }, [messages, open]);
+  }, [messages, open, streaming]);
 
   const dispatchSend = (text: string, mode: BotMode, cards?: BotCard[]) => {
+    stickToBottom.current = true;
     send(text, mode, cards);
+    scrollToBottom(true);
   };
 
   const handleSend = () => {
@@ -171,6 +187,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
         {/* Messages — defer heavy paint until shell finishes sliding in */}
         <div
           ref={scrollRef}
+          onScroll={onScroll}
           className="flex-1 overflow-y-auto px-3 py-3 space-y-3 overscroll-contain"
           style={{ WebkitOverflowScrolling: 'touch', contain: 'layout paint' as any }}
         >
