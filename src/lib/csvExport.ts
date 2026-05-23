@@ -27,43 +27,26 @@ function buildCSV(trades: Trade[]): string {
   return '\uFEFF' + [headers.join(','), ...rows].join('\n');
 }
 
-/**
- * Save on native Android/iOS using Cache directory (no permissions needed)
- * then share via the system share sheet so the user can save/send anywhere.
- */
+/** Save on native Android/iOS directly into the public Documents folder. */
 async function saveNative(csv: string, filename: string): Promise<string> {
-  // Write to Cache directory first (always writable, no permissions)
-  const result = await Filesystem.writeFile({
-    path: filename,
-    data: csv,
-    directory: Directory.Cache,
-    encoding: Encoding.UTF8,
-  });
+  const safeFilename = filename.endsWith('.csv') ? filename : `${filename}.csv`;
 
-  // Try to share the file so user can save to Downloads/Drive/etc.
   try {
-    const { Share } = await import('@capacitor/share');
-    await Share.share({
-      title: filename,
-      text: 'Trade history export',
-      url: result.uri,
-      dialogTitle: 'Save trade history',
-    });
-  } catch {
-    // Share not available or dismissed — try ExternalStorage as fallback
-    try {
-      const extResult = await Filesystem.writeFile({
-        path: `Download/${filename}`,
-        data: csv,
-        directory: Directory.ExternalStorage,
-        encoding: Encoding.UTF8,
-        recursive: true,
-      });
-      return extResult.uri;
-    } catch {
-      // If ExternalStorage also fails, the Cache write already succeeded
+    const permissions = await Filesystem.checkPermissions();
+    if (permissions.publicStorage !== 'granted') {
+      await Filesystem.requestPermissions();
     }
+  } catch {
+    // Android 11+ often doesn't require a prompt for app-created Documents files.
   }
+
+  const result = await Filesystem.writeFile({
+    path: safeFilename,
+    data: csv,
+    directory: Directory.Documents,
+    encoding: Encoding.UTF8,
+    recursive: true,
+  });
 
   return result.uri;
 }
@@ -97,9 +80,8 @@ export async function exportTradesToCSV(trades: Trade[], filename = 'trade_histo
 }
 
 /**
- * Generic CSV saver — accepts a pre-built CSV string. Uses the same
- * Cache + Share path on native (reliable on Android 11+ scoped storage)
- * and a Blob download on the web.
+ * Generic CSV saver — accepts a pre-built CSV string. Saves directly to
+ * Documents on native and uses a Blob download on the web.
  */
 export async function saveCSV(csv: string, filename: string): Promise<string | void> {
   const withBom = csv.startsWith('\uFEFF') ? csv : '\uFEFF' + csv;
