@@ -128,6 +128,28 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception ignored) {}
     }
 
+    /**
+     * Forward OS memory-pressure signals to the WebView so it drops cached
+     * image/tile memory without losing DOM state. Combined with the
+     * AppOpenAdManager.releasePreloadedAd() called from the Application's
+     * onTrimMemory, this keeps the renderer alive while backgrounded on
+     * low-RAM devices and prevents the cold-restart flicker.
+     */
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        try {
+            if (level >= TRIM_MEMORY_UI_HIDDEN) {
+                WebView wv = getBridge().getWebView();
+                if (wv != null) {
+                    wv.onPause();
+                    wv.freeMemory();
+                    wv.onResume();
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private void applySafeAreaInsetsToWebView() {
         WebView webView = getBridge().getWebView();
         View insetTarget = (View) webView.getParent();
