@@ -75,6 +75,39 @@ public class MainActivity extends BridgeActivity {
         applySafeAreaInsetsToWebView();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Re-paint window + WebView surface with the current theme's brand color
+        // on every resume. Prevents the Android WebView from briefly flashing
+        // its default white clear-color when the app returns from background,
+        // and also corrects stale colors if the user changed theme in-app
+        // before backgrounding.
+        final boolean useDarkTheme = shouldUseDarkTheme();
+        final int brandBg = useDarkTheme ? BRAND_BG_DARK : BRAND_BG_LIGHT;
+        getWindow().setBackgroundDrawable(new ColorDrawable(brandBg));
+        try {
+            WebView wv = getBridge().getWebView();
+            if (wv != null) {
+                wv.setBackgroundColor(brandBg);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        final boolean useDarkTheme = shouldUseDarkTheme();
+        final int brandBg = useDarkTheme ? BRAND_BG_DARK : BRAND_BG_LIGHT;
+        getWindow().setBackgroundDrawable(new ColorDrawable(brandBg));
+        try {
+            WebView wv = getBridge().getWebView();
+            if (wv != null) {
+                wv.setBackgroundColor(brandBg);
+            }
+        } catch (Exception ignored) {}
+    }
+
     private void applySafeAreaInsetsToWebView() {
         WebView webView = getBridge().getWebView();
         View insetTarget = (View) webView.getParent();
