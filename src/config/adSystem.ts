@@ -115,7 +115,7 @@ const BASE_PLACEMENTS: Record<AdPlacement, PlacementConfig> = {
     adType: 'interstitial',
     cooldownSeconds: 0,
     probability: 1,
-    delayMs: 8000,
+    delayMs: 0,
     suppressDuringAuth: true,
     requirePremiumUserFalse: true,
     maxPerSession: 1,
@@ -206,7 +206,7 @@ export const PRESETS: Record<PresetMode, { global: GlobalSettings; placementOver
       post_trade: { cooldownSeconds: 60, probability: 0.6 },
       pre_action: { cooldownSeconds: 90, probability: 0.3 },
       resume: { cooldownSeconds: 120 },
-      startup: { delayMs: 12000 },
+      startup: { delayMs: 0 },
     },
   },
   normal: {
@@ -224,7 +224,7 @@ export const PRESETS: Record<PresetMode, { global: GlobalSettings; placementOver
       post_trade: { cooldownSeconds: 0, probability: 1, enabled: true },
       pre_action: { enabled: false, probability: 0 },
       resume: { cooldownSeconds: 60, enabled: true },
-      startup: { delayMs: 8000, enabled: true, maxPerSession: 1 },
+      startup: { delayMs: 0, enabled: true, maxPerSession: 1 },
     },
   },
   aggressive: {
@@ -242,7 +242,7 @@ export const PRESETS: Record<PresetMode, { global: GlobalSettings; placementOver
       post_trade: { cooldownSeconds: 10, probability: 1 },
       pre_action: { cooldownSeconds: 15, probability: 1 },
       resume: { cooldownSeconds: 15 },
-      startup: { delayMs: 3000 },
+      startup: { delayMs: 0 },
     },
   },
 };
@@ -313,7 +313,7 @@ export const useAdSystem = create<AdSystemStore>()(
         })),
     }),
     {
-      name: 'algoinsight_ad_system_v4',
+      name: 'algoinsight_ad_system_v5',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         preset: state.preset,

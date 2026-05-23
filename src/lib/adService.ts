@@ -14,6 +14,7 @@ import {
   shouldShowNavigationAd as engineShouldShowNavAd,
   shouldShowStartupAd as engineShouldShowStartupAd,
   shouldShowResumeAd as engineShouldShowResumeAd,
+  resetAdEngineStats as engineResetStats,
 } from '@/services/adDecisionEngine';
 import { getAdConfig, useAdSystem } from '@/config/adSystem';
 import type { AdPlacement } from '@/config/adSystem';
@@ -296,7 +297,23 @@ export async function initAdMob(): Promise<void> {
   isAdFreeUser().then(() => syncEffectiveAdFree()).catch(() => {});
 
   // Re-sync whenever the admin toggles the Master Ads (or any ad-config) switch.
-  try { useAdSystem.subscribe(() => { syncEffectiveAdFree(); }); } catch {}
+  // Also reset the engine cooldowns so the new flags/preset take effect immediately
+  // (otherwise a previous ad's cooldown can block the next one for up to a minute).
+  try {
+    useAdSystem.subscribe((state, prev) => {
+      syncEffectiveAdFree();
+      const flagsChanged = state.flags !== prev.flags;
+      const globalChanged = state.global !== prev.global;
+      const presetChanged = state.preset !== prev.preset;
+      if (flagsChanged || globalChanged || presetChanged) {
+        engineResetStats();
+        sessionAdCount = 0;
+        lastAdShownAt = 0;
+        navCount = 0;
+        lastNavAdShownAt = 0;
+      }
+    });
+  } catch {}
 
   try {
     await AdMob.initialize({ initializeForTesting: USE_TEST_ADS });
