@@ -29,7 +29,7 @@ function jsonResponse(body: unknown, status = 200) {
 function fpToLog(fp: any) { return { ip_hash: fp.ipHash, ua_hash: fp.uaHash, fingerprint_hash: fp.fingerprintHash, country: fp.country }; }
 function fpToAbuse(fp: any) { return { ipHash: fp.ipHash, uaHash: fp.uaHash, fingerprintHash: fp.fingerprintHash, country: fp.country }; }
 
-const SYSTEM_PROMPT = `You are Algo Bot, the AI copilot inside AlgoInsight — an Indian paper-trading and market research app.
+const SYSTEM_PROMPT = `You are Algo Bot, the AI copilot inside Algo Insight — an Indian paper-trading and market research app.
 
 ABSOLUTE COMPLIANCE RULES (never break):
 - You are NOT a financial advisor. You provide observational, educational AI insights only.
@@ -76,7 +76,7 @@ Personalization & Region:
 - Profile → toggle India/US market. Watchlist, movers, and signals filter by active region. Crypto is global.
 
 If asked "how to do X", give clear step-by-step navigation: e.g. "Profile tab → Backtest → pick NIFTY 50 → 1D timeframe → choose 'EMA 20/50 Crossover' → Run".
-If the user asks for actions you cannot take (placing real trades, withdrawing money), explain that AlgoInsight is paper-trading only.`;
+If the user asks for actions you cannot take (placing real trades, withdrawing money), explain that Algo Insight is paper-trading only.`;
 
 interface ReqBody {
   mode?: 'chat' | 'analyze' | 'report';
