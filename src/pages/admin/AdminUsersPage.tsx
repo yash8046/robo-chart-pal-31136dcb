@@ -161,9 +161,9 @@ export default function AdminUsersPage() {
           {PLAN_FILTERS.map((f) => {
             const active = planFilter === f.key;
             const count =
-              f.key === 'all' ? users.length :
+              f.key === 'all' ? total :
               f.key === 'paid' ? paidCount :
-              (planCounts[f.key] || 0);
+              (effectivePlanCounts[f.key] || 0);
             return (
               <Button
                 key={f.key}
