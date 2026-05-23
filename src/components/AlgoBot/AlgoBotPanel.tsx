@@ -187,6 +187,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
         {/* Messages — defer heavy paint until shell finishes sliding in */}
         <div
           ref={scrollRef}
+          onScroll={onScroll}
           className="flex-1 overflow-y-auto px-3 py-3 space-y-3 overscroll-contain"
           style={{ WebkitOverflowScrolling: 'touch', contain: 'layout paint' as any }}
         >
