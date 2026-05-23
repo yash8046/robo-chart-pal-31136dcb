@@ -10,8 +10,10 @@ import { usePositionPriceRefresh, invalidatePositionPriceCache } from '@/hooks/u
 import {
   TrendingUp, TrendingDown, DollarSign, BarChart3, Bitcoin,
   FlaskConical, RefreshCw, ArrowUpRight, ArrowDownRight, ChevronRight,
-  Wallet, Target, Trophy, Activity, Calendar,
+  Wallet, Target, Trophy, Activity, Calendar, Download,
 } from 'lucide-react';
+import { exportTradesToCSV } from '@/lib/csvExport';
+import { toast } from 'sonner';
 import { Link, useNavigate } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import StockLogo from '@/components/StockLogo';
