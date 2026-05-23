@@ -174,13 +174,13 @@ export default function AdminUsersPage() {
               </tr>
             </thead>
             <tbody>
-              {loading && users.length === 0 ? (
+              {loading && pagedUsers.length === 0 ? (
                 <tr><td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
                   <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                 </td></tr>
-              ) : users.length === 0 ? (
+              ) : pagedUsers.length === 0 ? (
                 <tr><td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">No users found.</td></tr>
-              ) : users.map((u) => (
+              ) : pagedUsers.map((u) => (
                 <tr
                   key={u.id}
                   onClick={() => setSelected(u)}
