@@ -313,8 +313,8 @@ const Index = () => {
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
                   </button>
                   <UpcomingSips market="stock" />
-                  <OpenOrders />
                   <Positions />
+
                 </div>
               )}
               {isCompactDesktop && activeTab === 'watchlist' && <Watchlist />}
@@ -346,8 +346,8 @@ const Index = () => {
             <PortfolioSummary />
             <TradePanel />
             <UpcomingSips market="stock" />
-            <OpenOrders />
             <Positions />
+
           </div>
         </div>
         <GuidedTour />
@@ -512,8 +512,8 @@ const Index = () => {
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
               </button>
               <UpcomingSips market="stock" />
-              <OpenOrders />
               <Positions />
+
               <TradeHistory />
             </div>
           )}

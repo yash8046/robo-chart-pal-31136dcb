@@ -115,7 +115,7 @@ const BASE_PLACEMENTS: Record<AdPlacement, PlacementConfig> = {
     adType: 'interstitial',
     cooldownSeconds: 0,
     probability: 1,
-    delayMs: 8000,
+    delayMs: 0,
     suppressDuringAuth: true,
     requirePremiumUserFalse: true,
     maxPerSession: 1,
@@ -224,7 +224,7 @@ export const PRESETS: Record<PresetMode, { global: GlobalSettings; placementOver
       post_trade: { cooldownSeconds: 0, probability: 1, enabled: true },
       pre_action: { enabled: false, probability: 0 },
       resume: { cooldownSeconds: 60, enabled: true },
-      startup: { delayMs: 8000, enabled: true, maxPerSession: 1 },
+      startup: { delayMs: 0, enabled: true, maxPerSession: 1 },
     },
   },
   aggressive: {
