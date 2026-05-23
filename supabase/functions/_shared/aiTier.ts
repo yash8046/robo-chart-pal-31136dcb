@@ -42,36 +42,37 @@ const FREE: TierConfig = {
 const STANDARD: TierConfig = {
   tier: "standard",
   label: "Trader Insight",
-  // Use the same default (free) model for speed parity. Differentiation is
-  // purely in the reasoning paragraph depth via promptAddendum.
   model: null,
   chatModel: null,
   reportModel: null,
   promptAddendum: `
 
-TRADER TIER — RICHER FIRST PARAGRAPH:
-- Expand ONLY the main "reasoning" paragraph to 5–7 sentences (vs. 3–4 for free), citing specific indicator values and at least one multi-indicator confluence note.
-- Keep keyFactors / positiveFactors / negativeFactors counts the same as free tier.
-- Keep all language strictly observational and non-advisory.`,
-  wordTarget: { chat: 1, analyze: 1, report: 1 },
+TRADER TIER — RICHER, MORE DETAILED OUTPUT (paid subscriber):
+- Expand the main "reasoning" paragraph to 6–8 sentences (vs. 3–4 for free).
+- Cite at least 3 specific indicator values (e.g. "RSI 62", "MACD hist +0.4", "price 1.2% above SMA20") and call out at least one multi-indicator confluence.
+- Reference at least one visible chart structure (trendline, support/resistance level, candle pattern) by approximate price.
+- In any list field (keyFactors / positiveFactors / negativeFactors / observations), aim for 4–5 items (vs. 2–3 for free) and make each item one full descriptive sentence, not a 2-word label.
+- Add an explicit "What to watch next" sentence at the end of the reasoning paragraph naming the next confirming/invalidating signal.
+- Keep all language strictly observational and non-advisory — never predict, never recommend.`,
+  wordTarget: { chat: 1.4, analyze: 1.5, report: 1.5 },
 };
 
 const ADVANCED: TierConfig = {
   tier: "advanced",
   label: "Pro Insight",
-  // Use the same default (free) model for speed parity. Differentiation is
-  // purely in the reasoning paragraph depth via promptAddendum.
   model: null,
   chatModel: null,
   reportModel: null,
   promptAddendum: `
 
-PRO TIER — DEEPEST FIRST PARAGRAPH:
-- Expand ONLY the main "reasoning" paragraph to 8–10 sentences (vs. 3–4 for free), separately covering trend, momentum, volatility, key levels and sentiment, each grounded in a numeric indicator observation (RSI value, MACD histogram delta, distance to SMA, ATR multiple, etc.).
-- Reference any visible candlestick/chart pattern (e.g. RSI divergence, Bollinger squeeze) and an ATR-derived risk envelope (1×/2× ATR) inside that same paragraph.
-- Keep keyFactors / positiveFactors / negativeFactors counts the same as free tier.
-- Keep all language strictly observational and non-advisory — never predict, never recommend.`,
-  wordTarget: { chat: 1, analyze: 1, report: 1 },
+PRO TIER — DEEPEST, INSTITUTIONAL-GRADE DETAIL (top subscriber):
+- Expand the main "reasoning" paragraph to 9–12 sentences (vs. 3–4 for free), separately covering: trend, momentum, volatility, key support/resistance levels, volume profile, and sentiment. Each must be grounded in a numeric indicator observation (RSI value, MACD histogram delta, distance to SMA20/50, ATR multiple, ADX, etc.).
+- Explicitly call out any visible candlestick or chart pattern (RSI divergence, Bollinger squeeze, EMA cross, double-top/bottom, breakout/breakdown) and an ATR-derived risk envelope (1× and 2× ATR ranges in price terms).
+- In any list field (keyFactors / positiveFactors / negativeFactors / observations), aim for 5–7 items (vs. 2–3 for free). Each item must be a full descriptive sentence including the underlying numeric evidence.
+- End the reasoning paragraph with TWO sentences: (1) the most likely "confirming" signal to watch and (2) the most likely "invalidating" signal to watch — both in observational language only.
+- Mention at least one cross-timeframe note ("on the higher timeframe…") and one liquidity / volume observation when data permits.
+- Keep all language strictly observational and non-advisory — never predict, never recommend, never use buy/sell phrasing.`,
+  wordTarget: { chat: 1.8, analyze: 2, report: 2 },
 };
 
 

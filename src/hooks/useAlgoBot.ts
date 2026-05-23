@@ -174,15 +174,24 @@ export function useAlgoBot() {
         if (!resp.body) throw new Error('No response body');
 
         // Server confirmed deduction — instantly sync local credits from response headers.
+        // Guard: only trust `X-Credits-Remaining` if it's a finite non-negative integer
+        // AND not 0 unless that's plausible (i.e. user actually had `cost` credits).
+        // Otherwise the rare "0" header from edge-fn fallbacks would flash credits → 0
+        // for the entire stream duration until the finally-block refresh restores it.
         const remainingHeader = resp.headers.get('X-Credits-Remaining');
         const costHeader = resp.headers.get('X-Credits-Cost');
         const tierHeader = resp.headers.get('X-Ai-Tier') as BotMessage['aiTier'] | null;
         const remaining = remainingHeader ? parseInt(remainingHeader, 10) : NaN;
-        if (!Number.isNaN(remaining)) {
+        const c = costHeader ? parseInt(costHeader, 10) : cost;
+        const charge = Number.isNaN(c) ? cost : c;
+        const prevCredits = credits ?? 0;
+        const plausible = !Number.isNaN(remaining) && remaining >= 0 &&
+          // Only trust 0 if the user actually had exactly `charge` credits going in.
+          (remaining > 0 || prevCredits <= charge);
+        if (plausible) {
           setCreditsLocal(remaining);
         } else {
-          const c = costHeader ? parseInt(costHeader, 10) : cost;
-          adjustCreditsLocal(-(Number.isNaN(c) ? cost : c));
+          adjustCreditsLocal(-charge);
         }
         if (tierHeader) {
           setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, aiTier: tierHeader } : m)));
