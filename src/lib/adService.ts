@@ -445,13 +445,16 @@ export async function showAdAfterAction(delayMs?: number, placement: AdPlacement
 
 // ─── Unified action counter — every Nth meaningful action fires ONE interstitial ───
 // "Meaningful actions" = AI insight clicks (stocks/crypto), Explain Chart, every
-// buy/sell/bracket/limit order, SIP creation. Goal: show ~1 ad per 4 actions
-// instead of an ad after each one (which felt spammy).
+// buy/sell/bracket/limit order, SIP creation. Lowered threshold from 4 → 2 so
+// users actually see post-action interstitials in addition to native resume ads.
+// The decision engine still gates final delivery via per-placement + global
+// cooldowns (post_trade has globalCooldown 45s under the normal preset), so
+// this can never produce ad spam — only better coverage.
 const ACTION_AD_STORAGE_KEY = 'algoinsight_action_ad_counter_v1';
 let actionCounter: number = (() => {
   try { return Number(localStorage.getItem(ACTION_AD_STORAGE_KEY) || 0) || 0; } catch { return 0; }
 })();
-const ACTION_AD_THRESHOLD_DEFAULT = 4;
+const ACTION_AD_THRESHOLD_DEFAULT = 2;
 
 function getActionAdThreshold(): number {
   try {
@@ -465,10 +468,13 @@ export function trackActionForAd(_action?: string, delayMs = 1500): void {
   if (!canUseAds()) return;
   actionCounter += 1;
   try { localStorage.setItem(ACTION_AD_STORAGE_KEY, String(actionCounter)); } catch {}
+  // Always attempt — the engine's cooldowns + min-gap rules decide whether to
+  // actually show. This guarantees we don't sit silent for hours when the user
+  // is actively trading but the counter hasn't crossed the legacy threshold.
+  showAdAfterAction(delayMs, 'post_trade').catch(() => {});
   if (actionCounter >= getActionAdThreshold()) {
     actionCounter = 0;
     try { localStorage.setItem(ACTION_AD_STORAGE_KEY, '0'); } catch {}
-    showAdAfterAction(delayMs, 'post_trade').catch(() => {});
   }
 }
 
