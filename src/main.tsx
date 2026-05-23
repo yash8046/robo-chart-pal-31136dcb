@@ -91,7 +91,11 @@ if (Capacitor.isNativePlatform()) {
     ((cb: () => void) => window.setTimeout(cb, 3500));
   // Hard-floor 3.5s so we never race the cold-start render even if idle fires early.
   window.setTimeout(() => ric(startMonetization, { timeout: 4000 }), 3500);
+} else {
+  // Web (admin panel + browser preview): still sync ad config so admin edits push to Supabase.
+  initAdConfigRemote().catch(() => {});
 }
+
 
 
 // Resume handling: the native AppOpenAd plugin shows the resume ad on its own.
