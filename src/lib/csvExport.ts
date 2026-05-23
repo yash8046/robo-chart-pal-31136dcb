@@ -10,45 +10,93 @@ function escapeCSV(val: string): string {
 }
 
 function buildCSV(trades: Trade[]): string {
-  const headers = ['Date', 'Time', 'Symbol', 'Side', 'Price (₹)', 'Quantity', 'Total (₹)', 'P&L (₹)'];
+  const headers = ['Date', 'Time', 'Symbol', 'Side', 'Price', 'Quantity', 'Total', 'P&L'];
   const rows = trades.map(t => {
     const d = new Date(t.timestamp);
+    // Use en-GB to force Latin numerals and ISO-ish date (avoids Android locale chars / commas in CSV)
+    const date = d.toLocaleDateString('en-GB');
+    const time = d.toLocaleTimeString('en-GB', { hour12: false });
     return [
-      d.toLocaleDateString('en-IN'),
-      d.toLocaleTimeString('en-IN'),
+      date,
+      time,
       escapeCSV(t.symbol),
       t.side.toUpperCase(),
       t.price.toFixed(2),
       t.quantity.toString(),
       t.total.toFixed(2),
-      t.pnl !== undefined ? t.pnl.toFixed(2) : '',
+      t.pnl !== undefined && t.pnl !== null ? t.pnl.toFixed(2) : '',
     ].join(',');
   });
   return '\uFEFF' + [headers.join(','), ...rows].join('\n');
 }
 
-/** Save on native Android/iOS directly into the public Documents folder. */
+/**
+ * Save on native Android/iOS. Tries the public Documents folder first, then
+ * falls back to the app cache + Share sheet if scoped-storage write fails
+ * (common on some Android 11+ OEM ROMs).
+ */
 async function saveNative(csv: string, filename: string): Promise<string> {
   const safeFilename = filename.endsWith('.csv') ? filename : `${filename}.csv`;
 
+  // Best-effort permission ask (Android <=9). Harmless elsewhere.
   try {
     const permissions = await Filesystem.checkPermissions();
     if (permissions.publicStorage !== 'granted') {
       await Filesystem.requestPermissions();
     }
   } catch {
-    // Android 11+ often doesn't require a prompt for app-created Documents files.
+    /* no-op */
   }
 
-  const result = await Filesystem.writeFile({
+  // 1) Try public Documents directory.
+  try {
+    const result = await Filesystem.writeFile({
+      path: safeFilename,
+      data: csv,
+      directory: Directory.Documents,
+      encoding: Encoding.UTF8,
+      recursive: true,
+    });
+    return result.uri;
+  } catch (docsErr) {
+    console.warn('[csvExport] Documents write failed, falling back:', docsErr);
+  }
+
+  // 2) Fallback: write to ExternalStorage/Download (some OEMs only allow this).
+  try {
+    const result = await Filesystem.writeFile({
+      path: `Download/${safeFilename}`,
+      data: csv,
+      directory: Directory.ExternalStorage,
+      encoding: Encoding.UTF8,
+      recursive: true,
+    });
+    return result.uri;
+  } catch (extErr) {
+    console.warn('[csvExport] ExternalStorage write failed, using Cache+Share:', extErr);
+  }
+
+  // 3) Final fallback: write to app Cache and open the Share sheet so the
+  //    user can route the file to Files / Drive / Email themselves.
+  const cached = await Filesystem.writeFile({
     path: safeFilename,
     data: csv,
-    directory: Directory.Documents,
+    directory: Directory.Cache,
     encoding: Encoding.UTF8,
     recursive: true,
   });
-
-  return result.uri;
+  try {
+    const { Share } = await import('@capacitor/share');
+    await Share.share({
+      title: safeFilename,
+      text: 'Trade export',
+      url: cached.uri,
+      dialogTitle: 'Save CSV',
+    });
+  } catch {
+    /* user cancelled share — file is still in cache */
+  }
+  return cached.uri;
 }
 
 function saveBrowser(csv: string, filename: string): void {
@@ -81,7 +129,7 @@ export async function exportTradesToCSV(trades: Trade[], filename = 'trade_histo
 
 /**
  * Generic CSV saver — accepts a pre-built CSV string. Saves directly to
- * Documents on native and uses a Blob download on the web.
+ * Documents on native (with fallbacks) and uses a Blob download on the web.
  */
 export async function saveCSV(csv: string, filename: string): Promise<string | void> {
   const withBom = csv.startsWith('\uFEFF') ? csv : '\uFEFF' + csv;
