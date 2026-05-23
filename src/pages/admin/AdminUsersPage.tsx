@@ -126,14 +126,9 @@ export default function AdminUsersPage() {
   const displayTotal = planFilter === 'all' ? total : filteredUsers.length;
   const totalPages = Math.max(1, Math.ceil(displayTotal / PAGE_SIZE));
 
-  // "starter" (free) bucket = users with explicit starter sub + users with no sub row at all.
-  const subscribedTotal = Object.values(planCounts).reduce((s, n) => s + n, 0);
-  const freeImplicit = Math.max(0, total - subscribedTotal);
-  const effectivePlanCounts: Record<string, number> = {
-    ...planCounts,
-    starter: (planCounts.starter || 0) + freeImplicit,
-  };
+  const effectivePlanCounts: Record<string, number> = planCounts;
   const paidCount = PAID_PLANS.reduce((s, p) => s + (effectivePlanCounts[p] || 0), 0);
+
 
 
 
