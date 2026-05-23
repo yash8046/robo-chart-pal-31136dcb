@@ -249,7 +249,7 @@ export default function StrategyBuilderPage() {
     setSavedStrategies(updated); localStorage.setItem('saved_strategies', JSON.stringify(updated));
   };
 
-  const runTest = async () => {
+  const runTest = async (): Promise<boolean> => {
     if (isMobile) setSidebarOpen(false);
     setRunning(true); setError(null); setResult(null);
     try {
@@ -267,12 +267,13 @@ export default function StrategyBuilderPage() {
       }
       const candles = filterCandlesByRange(allCandles, dateRange);
       setPeriodLabel(formatBacktestPeriod(candles));
-      if (candles.length < 80) { setError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); setRunning(false); return; }
+      if (candles.length < 80) { setError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); setRunning(false); return false; }
       const stratResult = runCustomStrategy(candles, strategy);
       setResult(stratResult);
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
-    } catch (e: any) { setError(e.message || 'Backtest failed'); }
+      return true;
+    } catch (e: any) { setError(e.message || 'Backtest failed'); return false; }
     finally { setRunning(false); }
   };
 
