@@ -7,6 +7,8 @@
     <application
         android:name=".AlgoInsightApp"
         android:allowBackup="true"
+        android:hardwareAccelerated="true"
+        android:largeHeap="true"
         android:icon="@mipmap/ic_launcher"
         android:label="Algo Insight"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -19,7 +21,8 @@
 
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density|fontScale"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
