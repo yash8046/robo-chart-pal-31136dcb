@@ -27,7 +27,6 @@ import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/
 import { AppSelect, type AppSelectOption } from '@/components/ui/app-select';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Capacitor } from '@capacitor/core';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { showAdBeforeAction } from '@/lib/adService';
@@ -763,7 +762,7 @@ export default function BacktestPage() {
       const { saveCSV } = await import('@/lib/csvExport');
       await saveCSV(csv, filename);
       const { toast } = await import('sonner');
-      toast.success('CSV ready', { description: filename });
+      toast.success('CSV saved to Documents folder', { description: filename });
       unlockAchievement('used_export').catch(() => {});
     } catch (err: any) {
       const { toast } = await import('sonner');
@@ -783,7 +782,7 @@ export default function BacktestPage() {
       const { saveCSV } = await import('@/lib/csvExport');
       await saveCSV(csv, filename);
       const { toast } = await import('sonner');
-      toast.success('CSV ready', { description: filename });
+      toast.success('CSV saved to Documents folder', { description: filename });
       unlockAchievement('used_export').catch(() => {});
     } catch (err: any) {
       const { toast } = await import('sonner');

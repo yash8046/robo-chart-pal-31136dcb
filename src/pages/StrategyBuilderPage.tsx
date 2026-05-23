@@ -23,11 +23,11 @@ import {
   TrendingUp, TrendingDown, BarChart3, AlertTriangle, Film, Shield,
   RefreshCw, Calendar, HelpCircle,
 } from 'lucide-react';
-import { Capacitor } from '@capacitor/core';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { AppSelect, type AppSelectOption } from '@/components/ui/app-select';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { saveCSV } from '@/lib/csvExport';
 
 // ============ Sub-Components ============
 
@@ -282,16 +282,9 @@ export default function StrategyBuilderPage() {
     const csv = exportTradesCSV(result.trades);
     const filename = `${strategy.name.replace(/\s+/g, '_')}_trades.csv`;
     try {
-      if (Capacitor.isNativePlatform()) {
-        const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
-        await Filesystem.writeFile({ path: filename, data: '\uFEFF' + csv, directory: Directory.Documents, encoding: Encoding.UTF8 });
-        const { toast } = await import('sonner');
-        toast.success('CSV saved to Documents folder', { description: filename });
-      } else {
-        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
-      }
+      await saveCSV(csv, filename);
+      const { toast } = await import('sonner');
+      toast.success('CSV saved to Documents folder', { description: filename });
       unlockAchievement('used_export').catch(() => {});
     } catch (err: any) {
       const { toast } = await import('sonner');
