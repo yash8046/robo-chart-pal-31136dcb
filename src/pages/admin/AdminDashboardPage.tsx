@@ -13,13 +13,18 @@ type Stats = any;
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
+  const [plans, setPlans] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true); setErr(null);
-    const { data, error } = await (supabase as any).rpc('get_admin_dashboard_stats');
+    const [{ data, error }, { data: pb }] = await Promise.all([
+      (supabase as any).rpc('get_admin_dashboard_stats'),
+      (supabase as any).rpc('admin_plan_breakdown'),
+    ]);
     if (error) setErr(error.message); else setStats(data);
+    if (pb) setPlans(pb);
     setLoading(false);
   };
   useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t); }, []);
