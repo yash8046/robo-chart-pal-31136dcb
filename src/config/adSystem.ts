@@ -220,7 +220,7 @@ export const PRESETS: Record<PresetMode, { global: GlobalSettings; placementOver
       post_trade: { cooldownSeconds: 60, probability: 0.6 },
       pre_action: { cooldownSeconds: 90, probability: 0.3 },
       resume: { cooldownSeconds: 120 },
-      startup: { delayMs: 0 },
+      startup: { delayMs: 1500 },
     },
   },
   normal: {
@@ -238,7 +238,7 @@ export const PRESETS: Record<PresetMode, { global: GlobalSettings; placementOver
       post_trade: { cooldownSeconds: 0, probability: 1, enabled: true },
       pre_action: { enabled: false, probability: 0 },
       resume: { cooldownSeconds: 60, enabled: true },
-      startup: { delayMs: 0, enabled: true, maxPerSession: 1 },
+      startup: { delayMs: 1500, enabled: true, maxPerSession: 1 },
     },
   },
   aggressive: {
@@ -256,7 +256,7 @@ export const PRESETS: Record<PresetMode, { global: GlobalSettings; placementOver
       post_trade: { cooldownSeconds: 10, probability: 1 },
       pre_action: { cooldownSeconds: 15, probability: 1 },
       resume: { cooldownSeconds: 15 },
-      startup: { delayMs: 0 },
+      startup: { delayMs: 1500 },
     },
   },
 };
@@ -327,7 +327,7 @@ export const useAdSystem = create<AdSystemStore>()(
         })),
     }),
     {
-      name: 'algoinsight_ad_system_v6',
+      name: 'algoinsight_ad_system_v7',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         preset: state.preset,
