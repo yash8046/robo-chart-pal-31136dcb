@@ -10,8 +10,10 @@ import { usePositionPriceRefresh, invalidatePositionPriceCache } from '@/hooks/u
 import {
   TrendingUp, TrendingDown, DollarSign, BarChart3, Bitcoin,
   FlaskConical, RefreshCw, ArrowUpRight, ArrowDownRight, ChevronRight,
-  Wallet, Target, Trophy, Activity, Calendar,
+  Wallet, Target, Trophy, Activity, Calendar, Download,
 } from 'lucide-react';
+import { exportTradesToCSV } from '@/lib/csvExport';
+import { toast } from 'sonner';
 import { Link, useNavigate } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import StockLogo from '@/components/StockLogo';
@@ -555,7 +557,22 @@ export default function Portfolio() {
                 <Activity className="w-3.5 h-3.5 text-muted-foreground/40" />
                 <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Recent Trades</span>
               </div>
-              <span className="text-[10px] text-muted-foreground/40 font-mono">{totalTrades} total</span>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={async () => {
+                    try {
+                      await exportTradesToCSV(recentTrades as any, 'portfolio_trades.csv');
+                      toast.success('CSV ready', { description: 'portfolio_trades.csv' });
+                    } catch (err: any) {
+                      toast.error('CSV export failed', { description: err?.message || 'Unknown error' });
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 text-[10px] text-primary hover:text-primary/80 px-2.5 py-1 rounded-lg hover:bg-primary/10 transition-colors font-medium"
+                >
+                  <Download className="w-3 h-3" /> CSV
+                </button>
+                <span className="text-[10px] text-muted-foreground/40 font-mono">{totalTrades} total</span>
+              </div>
             </div>
             <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/20">
               {visibleTrades.map(t => {

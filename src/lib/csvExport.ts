@@ -95,3 +95,16 @@ export async function exportTradesToCSV(trades: Trade[], filename = 'trade_histo
     saveBrowser(csv, filename);
   }
 }
+
+/**
+ * Generic CSV saver — accepts a pre-built CSV string. Uses the same
+ * Cache + Share path on native (reliable on Android 11+ scoped storage)
+ * and a Blob download on the web.
+ */
+export async function saveCSV(csv: string, filename: string): Promise<string | void> {
+  const withBom = csv.startsWith('\uFEFF') ? csv : '\uFEFF' + csv;
+  if (Capacitor.isNativePlatform()) {
+    return await saveNative(withBom, filename);
+  }
+  saveBrowser(withBom, filename);
+}
