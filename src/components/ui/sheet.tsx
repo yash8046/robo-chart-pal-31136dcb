@@ -34,7 +34,7 @@ const sheetVariants = cva(
   // Native uses snappier durations — Android WebView re-rasterises long Radix
   // tweens every frame, so we cap them and force a pure transform transition.
   IS_NATIVE
-    ? "fixed z-50 gap-4 bg-background p-6 shadow-lg transition-transform ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-180 data-[state=open]:duration-260"
+    ? "fixed z-50 gap-4 bg-background p-6 shadow-lg transition-transform ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-[180ms] data-[state=open]:duration-[260ms]"
     : "fixed z-50 gap-4 bg-background p-6 shadow-lg transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:duration-500",
   {
     variants: {
