@@ -141,7 +141,25 @@ export default function AdminUsersPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3"><Badge variant="outline" className="capitalize">{u.plan}</Badge></td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-col items-start gap-1">
+                      <Badge variant="outline" className="capitalize">{u.plan}</Badge>
+                      {(() => {
+                        const isPaid = ['starter_plus','trader','pro'].includes(u.plan);
+                        if (!isPaid) return null;
+                        const exp = formatExpiry(u.plan_expires_at);
+                        if (!exp) return null;
+                        return (
+                          <span className={cn(
+                            'text-[10px] tabular-nums',
+                            exp.tone === 'expired' && 'text-destructive',
+                            exp.tone === 'soon' && 'text-amber-400',
+                            exp.tone === 'ok' && 'text-muted-foreground',
+                          )}>{exp.label}</span>
+                        );
+                      })()}
+                    </div>
+                  </td>
                   <td className="px-4 py-3 text-right tabular-nums">{u.total_credits}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{u.trade_count}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{u.open_positions}</td>
