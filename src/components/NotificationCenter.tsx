@@ -3,7 +3,7 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useNotifications, type NotificationRow } from '@/hooks/useNotifications';
 import { useNavigate } from 'react-router-dom';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -123,8 +123,10 @@ const NotificationItem = memo(function NotificationItem({
   const readCardClass = IS_NATIVE
     ? 'bg-card/35 border-border/15'
     : 'bg-card/35 border-border/15 hover:bg-card/55';
+  // No `animate-fade-in` and no scale transitions on native — each row would
+  // re-animate as the list re-renders, costing GPU per-frame raster.
   const interactionClass = IS_NATIVE
-    ? 'transition-colors duration-150'
+    ? ''
     : 'transition-all duration-200 animate-fade-in active:scale-[0.98] hover:scale-[1.01]';
 
   return (
@@ -132,6 +134,7 @@ const NotificationItem = memo(function NotificationItem({
       className={`group relative overflow-hidden rounded-xl border p-3 cursor-pointer ${interactionClass} ${
         n.read ? readCardClass : unreadCardClass
       }`}
+      style={IS_NATIVE ? { contain: 'layout paint', transform: 'translateZ(0)' } : undefined}
       onClick={() => onClick(n)}
     >
       {!n.read && !IS_NATIVE && <div className="absolute inset-y-0 left-0 w-0.5 bg-primary" />}
@@ -185,19 +188,32 @@ export default function NotificationCenter() {
     }
   }, [open, trackFeatureUse]);
 
+  // Stable-reference handlers via refs so memoised NotificationItem rows do
+  // NOT re-render every time `items` reidentifies (which it does on every
+  // realtime tick + every read-mark). This is THE single biggest perf win
+  // for long notification lists on Android WebView.
+  const handlersRef = useRef({ markRead, remove, navigate });
+  useEffect(() => {
+    handlersRef.current = { markRead, remove, navigate };
+  }, [markRead, remove, navigate]);
+
   const visibleItems = expanded ? items : items.slice(0, 8);
-  const grouped = useMemo(() => visibleItems.reduce<Record<string, NotificationRow[]>>((acc, item) => {
-    const label = groupLabel(item.created_at);
-    acc[label] = [...(acc[label] || []), item];
+  const grouped = useMemo(() => {
+    const acc: Record<string, NotificationRow[]> = { Today: [], Yesterday: [], Earlier: [] };
+    for (const item of visibleItems) {
+      const label = groupLabel(item.created_at);
+      (acc[label] ||= []).push(item);
+    }
     return acc;
-  }, {}), [visibleItems]);
+  }, [visibleItems]);
 
   const onClick = useCallback((n: NotificationRow) => {
-    if (!n.read) markRead(n.id);
+    const { markRead: mr, navigate: nav } = handlersRef.current;
+    if (!n.read) mr(n.id);
     const url = n.data?.url;
     if (isActionableUrl(url)) {
       setOpen(false);
-      navigate(url);
+      nav(url);
       return;
     }
     setExpandedIds((prev) => {
@@ -205,7 +221,7 @@ export default function NotificationCenter() {
       if (next.has(n.id)) next.delete(n.id); else next.add(n.id);
       return next;
     });
-  }, [markRead, navigate]);
+  }, []);
 
   const onToggleExpand = useCallback((id: string) => {
     setExpandedIds((s) => {
@@ -214,6 +230,62 @@ export default function NotificationCenter() {
       return n2;
     });
   }, []);
+
+  const onRemove = useCallback((id: string) => {
+    handlersRef.current.remove(id);
+  }, []);
+
+  // Per-row stable delete callback factory — keeps SwipeableNotification props
+  // referentially stable across parent re-renders.
+  const deleteCallbacks = useRef<Map<string, () => void>>(new Map());
+  const getDeleteCallback = useCallback((id: string) => {
+    let cb = deleteCallbacks.current.get(id);
+    if (!cb) {
+      cb = () => handlersRef.current.remove(id);
+      deleteCallbacks.current.set(id, cb);
+    }
+    return cb;
+  }, []);
+
+  const listBody = items.length === 0 ? (
+    <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
+      <div className="w-14 h-14 rounded-full bg-muted/30 flex items-center justify-center mb-3">
+        <Bell className="w-6 h-6 text-muted-foreground/60" />
+      </div>
+      <p className="text-xs font-semibold text-foreground/80">No notifications yet</p>
+      <p className="text-[10px] text-muted-foreground/70 mt-1 leading-relaxed">
+        Daily market insights and learning tips will show up here.
+      </p>
+    </div>
+  ) : (
+    <div className="px-3 py-3 space-y-4 pb-[max(2rem,calc(env(safe-area-inset-bottom)+5.5rem))]">
+      {(['Today', 'Yesterday', 'Earlier'] as const).map((section) => grouped[section]?.length ? (
+        <div key={section} className="space-y-2">
+          <div className="flex items-center justify-between px-1">
+            <p className="text-[10px] font-black uppercase tracking-wide text-muted-foreground">{section}</p>
+            <span className="text-[9px] text-muted-foreground/60">{grouped[section].length}</span>
+          </div>
+          {grouped[section].map((n) => (
+            <SwipeableNotification key={n.id} onDelete={getDeleteCallback(n.id)}>
+              <NotificationItem
+                n={n}
+                firstName={firstName}
+                expanded={expandedIds.has(n.id)}
+                onClick={onClick}
+                onToggleExpand={onToggleExpand}
+                onRemove={onRemove}
+              />
+            </SwipeableNotification>
+          ))}
+        </div>
+      ) : null)}
+      {items.length > 8 && (
+        <button onClick={() => setExpanded((v) => !v)} className="w-full rounded-xl border border-border/15 bg-card/40 py-3 text-[11px] font-bold text-primary hover:bg-card/60 transition-colors">
+          {expanded ? 'Show Less' : `View More (${items.length - 8})`}
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -254,47 +326,25 @@ export default function NotificationCenter() {
           )}
         </div>
 
-        <ScrollArea className={`flex-1 ${IS_NATIVE ? 'notif-scroll-gpu' : ''}`}>
-          {items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
-              <div className="w-14 h-14 rounded-full bg-muted/30 flex items-center justify-center mb-3">
-                <Bell className="w-6 h-6 text-muted-foreground/60" />
-              </div>
-              <p className="text-xs font-semibold text-foreground/80">No notifications yet</p>
-              <p className="text-[10px] text-muted-foreground/70 mt-1 leading-relaxed">
-                Daily market insights and learning tips will show up here.
-              </p>
-            </div>
-          ) : (
-            <div className="px-3 py-3 space-y-4 pb-[max(2rem,calc(env(safe-area-inset-bottom)+5.5rem))]">
-              {(['Today', 'Yesterday', 'Earlier'] as const).map((section) => grouped[section]?.length ? (
-                <div key={section} className="space-y-2">
-                  <div className="flex items-center justify-between px-1">
-                    <p className="text-[10px] font-black uppercase tracking-wide text-muted-foreground">{section}</p>
-                    <span className="text-[9px] text-muted-foreground/60">{grouped[section].length}</span>
-                  </div>
-                  {grouped[section].map((n) => (
-                    <SwipeableNotification key={n.id} onDelete={() => remove(n.id)}>
-                      <NotificationItem
-                        n={n}
-                        firstName={firstName}
-                        expanded={expandedIds.has(n.id)}
-                        onClick={onClick}
-                        onToggleExpand={onToggleExpand}
-                        onRemove={remove}
-                      />
-                    </SwipeableNotification>
-                  ))}
-                </div>
-              ) : null)}
-              {items.length > 8 && (
-                <button onClick={() => setExpanded((v) => !v)} className="w-full rounded-xl border border-border/15 bg-card/40 py-3 text-[11px] font-bold text-primary hover:bg-card/60 transition-colors">
-                  {expanded ? 'Show Less' : `View More (${items.length - 8})`}
-                </button>
-              )}
-            </div>
-          )}
-        </ScrollArea>
+        {/* On native, Radix ScrollArea wraps the viewport in extra nodes and
+            intercepts wheel events that the Android WebView already handles
+            natively — bypassing it gives true 60fps momentum scrolling.
+            On web we keep ScrollArea for the custom scrollbar styling. */}
+        {IS_NATIVE ? (
+          <div
+            className="flex-1 overflow-y-auto notif-scroll-gpu"
+            style={{
+              WebkitOverflowScrolling: 'touch',
+              overscrollBehavior: 'contain',
+              transform: 'translateZ(0)',
+              contain: 'layout paint',
+            }}
+          >
+            {listBody}
+          </div>
+        ) : (
+          <ScrollArea className="flex-1">{listBody}</ScrollArea>
+        )}
       </SheetContent>
     </Sheet>
   );
