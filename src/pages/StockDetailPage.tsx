@@ -26,7 +26,7 @@ import { incrementUserCounter } from '@/lib/userLocalStorage';
 import { addRecentlyViewedStock, updateRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useFeatureEnabled } from '@/lib/featureFlags';
-import { trackStockDetailOpenForAd } from '@/lib/adService';
+import { syncNativeAppOpenSuppression, trackStockDetailOpenForAd } from '@/lib/adService';
 
 
 interface StockFundamentals {
@@ -533,8 +533,12 @@ export default function StockDetailPage() {
   // Fire a probability-gated interstitial when a stock detail page opens.
   useEffect(() => {
     if (!symbol) return;
+    syncNativeAppOpenSuppression().catch(() => {});
     const t = setTimeout(() => { trackStockDetailOpenForAd(symbol); }, 400);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      syncNativeAppOpenSuppression().catch(() => {});
+    };
   }, [symbol]);
 
   // Seed from cache synchronously so first paint already has the chart + price.

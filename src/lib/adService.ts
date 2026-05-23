@@ -27,6 +27,20 @@ interface AppOpenAdPlugin {
 }
 const AppOpenAd = registerPlugin<AppOpenAdPlugin>('AppOpenAd');
 
+function isStockDetailRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  return /#\/stock\//i.test(window.location.hash || '');
+}
+
+function shouldSuppressNativeAppOpenForRoute(): boolean {
+  try {
+    const cfg = getAdConfig().placements.stock_detail_open;
+    return isStockDetailRoute() && (!cfg?.enabled || (cfg.probability ?? 0) <= 0);
+  } catch {
+    return false;
+  }
+}
+
 /** Sync ad-free flag down to the native App Open Ad manager (persists in SharedPreferences). */
 export async function syncAppOpenAdFree(adFree: boolean): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
@@ -43,12 +57,17 @@ function isEffectivelyAdFree(): boolean {
   if (isFeatureEnabled('ads_global_kill', false)) return true;
   try {
     if (getAdConfig().flags.adsEnabled === false) return true;
+    if (shouldSuppressNativeAppOpenForRoute()) return true;
   } catch {}
   return false;
 }
 
 async function syncEffectiveAdFree(): Promise<void> {
   await syncAppOpenAdFree(isEffectivelyAdFree());
+}
+
+export async function syncNativeAppOpenSuppression(): Promise<void> {
+  await syncEffectiveAdFree();
 }
 
 export interface AdResult {
@@ -606,6 +625,7 @@ let lastNavAdShownAt = 0;
 export async function trackNavigationForAd(): Promise<void> {
   if (!canUseAds()) return;
   if (isAnyAdShowing) return;
+  if (isStockDetailRoute()) return;
 
   const decision = engineShouldShowNavAd({ isAdFree: isAdFreeCached() });
   if (!decision.allow) return;
@@ -649,17 +669,22 @@ let lastStockDetailAdSymbol: string | null = null;
 export async function trackStockDetailOpenForAd(symbol?: string): Promise<void> {
   if (!canUseAds()) return;
   if (isAnyAdShowing) return;
-  // Avoid firing twice for repeated mounts of the same symbol
-  if (symbol && lastStockDetailAdSymbol === symbol) return;
-  lastStockDetailAdSymbol = symbol ?? null;
 
   const decision = engineCanShowAd('stock_detail_open', { isAdFree: isAdFreeCached() });
   if (!decision.allow) return;
+
+  // Avoid firing twice for repeated mounts of the same symbol, but only after
+  // this placement is actually allowed; a probability-0 config must not mark
+  // the symbol as consumed or hide future admin changes.
+  if (symbol && lastStockDetailAdSymbol === symbol) return;
+  lastStockDetailAdSymbol = symbol ?? null;
 
   const cfgP = getAdConfig().placements.stock_detail_open;
   const wait = cfgP?.delayMs ?? 500;
   setTimeout(async () => {
     if (isAnyAdShowing) return;
+    const liveDecision = engineCanShowAd('stock_detail_open', { isAdFree: isAdFreeCached() });
+    if (!liveDecision.allow) return;
     const { global } = getAdConfig();
     if (global.simulationMode) {
       engineRecord('stock_detail_open');
