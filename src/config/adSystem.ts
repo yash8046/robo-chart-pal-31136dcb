@@ -117,11 +117,12 @@ const BASE_PLACEMENTS: Record<AdPlacement, PlacementConfig> = {
     adType: 'interstitial',
     cooldownSeconds: 0,
     probability: 1,
-    delayMs: 0,
+    delayMs: 1500,
     suppressDuringAuth: true,
     requirePremiumUserFalse: true,
     maxPerSession: 1,
   },
+
   resume: {
     enabled: true,
     adType: 'interstitial',
