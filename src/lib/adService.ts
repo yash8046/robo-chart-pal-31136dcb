@@ -196,7 +196,11 @@ function canUseAds(): boolean {
   if (isFeatureEnabled('ads_global_kill', false)) return false;
   // Admin "Master Ads" toggle (local persisted config) — hard off when disabled
   try { if (getAdConfig().flags.adsEnabled === false) return false; } catch {}
-  return isNative() && isInitialized && isFeatureEnabled('ad_mode', true) && !shouldSuppressAds();
+  // NOTE: `ad_mode` is a STRING flag (normal/medium/aggressive), not a boolean
+  // enable. Don't gate on `isFeatureEnabled('ad_mode', true)` here — it caused
+  // JS-side interstitials to be silently blocked whenever an admin disabled
+  // the flag, while native resume ads (which bypass JS) kept playing.
+  return isNative() && isInitialized && !shouldSuppressAds();
 }
 
 /** Check session-level frequency cap + global cooldown. */
