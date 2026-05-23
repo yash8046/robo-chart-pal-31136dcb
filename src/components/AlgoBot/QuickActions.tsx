@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { Activity, AlertTriangle, PieChart, TrendingDown, Trophy, Brain, Sparkles, BarChart3, FileText } from 'lucide-react';
 import type { BotMode } from '@/hooks/useAlgoBot';
+import { COST_BY_MODE } from '@/lib/algoBotClassifier';
 
 export interface QuickAction {
   id: string;
