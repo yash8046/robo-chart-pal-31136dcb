@@ -264,10 +264,12 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
           </div>
           <div className="flex items-center justify-between text-[9px] text-muted-foreground">
             <span className={autoUpgraded ? 'text-amber-400' : ''}>
-              {autoUpgraded ? `Auto-upgraded → ${effectiveMode}` : 'Cost is auto-detected from your prompt'}
+              {autoUpgraded ? `Auto-upgraded → ${effectiveMode}` : input.trim() ? 'Cost is auto-detected from your prompt' : 'Quick actions show their own cost'}
             </span>
             <span>
-              Est. {effectiveCost} credit{effectiveCost > 1 ? 's' : ''} · {credits ?? 0} available
+              {input.trim()
+                ? `Est. ${effectiveCost} credit${effectiveCost > 1 ? 's' : ''} · ${credits ?? 0} available`
+                : `${credits ?? 0} credits available`}
             </span>
           </div>
         </div>
