@@ -165,8 +165,12 @@ export function canShowAd(placement: AdPlacement, opts: { isAdFree?: boolean } =
 
   const isRewarded = cfg.adType === 'rewarded';
 
-  // Probability — rewarded ads are user-initiated and bypass probability
-  if (!isRewarded && cfg.probability < 1 && Math.random() > cfg.probability) {
+  // Probability — rewarded ads are user-initiated and bypass probability.
+  // Strict zero → never show. Otherwise sample.
+  if (!isRewarded && (cfg.probability ?? 0) <= 0) {
+    logSkip(placement, 'probability-zero'); return { allow: false, reason: 'probability-zero' };
+  }
+  if (!isRewarded && cfg.probability < 1 && Math.random() >= cfg.probability) {
     logSkip(placement, 'probability'); return { allow: false, reason: 'probability' };
   }
 
