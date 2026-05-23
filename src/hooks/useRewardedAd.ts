@@ -13,12 +13,12 @@ import { toast } from 'sonner';
  */
 export function useRewardedAd(featureName: string = 'AI Insight', creditCost: number = 2) {
   const pendingRef = useRef(false);
-  const { credits, hasEnoughCredits, addCredits } = useCredits();
+  const { credits, hasEnoughCredits, addCredits, deductCredits } = useCredits();
   const [showLowCreditsPopup, setShowLowCreditsPopup] = useState(false);
   const [showConfirmPopup, setShowConfirmPopup] = useState(false);
-  const pendingCallbackRef = useRef<(() => void | boolean | Promise<void | boolean>) | null>(null);
+  const pendingCallbackRef = useRef<(() => void | boolean | string | Promise<void | boolean | string>) | null>(null);
 
-  const gateWithAd = useCallback(async (callback: () => void | boolean | Promise<void | boolean>) => {
+  const gateWithAd = useCallback(async (callback: () => void | boolean | string | Promise<void | boolean | string>) => {
     if (pendingRef.current) return;
 
     if (!hasEnoughCredits(creditCost)) {
@@ -39,19 +39,26 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
 
     pendingRef.current = true;
     try {
-      // Server is now the source of truth for AI credit consumption (Migration 3).
-      // We only run the callback (which invokes the AI edge function) and then
-      // refresh credits from server. Do NOT pre-deduct here — that would double-charge.
-      const completed = await Promise.resolve(cb());
-      if (completed !== false) {
-        // Best-effort sync with server-side balance
+      // Callback return-value convention:
+      //   false             -> cancelled / failed, do NOT charge
+      //   true              -> success, client should deduct credits here
+      //                        (local-only ops: backtests, cached AI hits)
+      //   'server' | other  -> server already deducted (or nothing to charge);
+      //                        just refresh balance from server
+      const result = await Promise.resolve(cb());
+      if (result === false) return;
+
+      if (result === true) {
+        const ok = await deductCredits(creditCost, featureName);
+        if (!ok) refreshCredits().catch(() => {});
+      } else {
         refreshCredits().catch(() => {});
       }
       trackActionForAd(featureName);
     } finally {
       pendingRef.current = false;
     }
-  }, [featureName, creditCost]);
+  }, [featureName, creditCost, deductCredits]);
 
   const dismissConfirm = useCallback(() => {
     setShowConfirmPopup(false);
