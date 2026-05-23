@@ -39,9 +39,9 @@ export default function QuickActions({ onPick, disabled }: { onPick: (a: QuickAc
       <div className="flex gap-1.5 w-max">
         {QUICK_ACTIONS.map((a) => {
           const cost = COST_BY_MODE[a.mode];
+          const showCost = cost < 3;
           const costColor =
-            cost >= 3 ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-            : cost === 2 ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+            cost === 2 ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
             : 'bg-primary/15 text-primary border-primary/30';
           return (
             <motion.button
@@ -53,9 +53,11 @@ export default function QuickActions({ onPick, disabled }: { onPick: (a: QuickAc
             >
               {a.icon}
               <span>{a.label}</span>
-              <span className={`ml-0.5 px-1.5 py-0 rounded-full border text-[9px] font-mono font-bold ${costColor}`}>
-                {cost}cr
-              </span>
+              {showCost && (
+                <span className={`ml-0.5 px-1.5 py-0 rounded-full border text-[9px] font-mono font-bold ${costColor}`}>
+                  {cost}cr
+                </span>
+              )}
             </motion.button>
           );
         })}
