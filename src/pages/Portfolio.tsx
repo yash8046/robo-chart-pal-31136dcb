@@ -242,11 +242,21 @@ export default function Portfolio() {
           </div>
         </div>
 
-        {/* ─── Positions Tab ─── */}
         {activeTab === 'positions' && hasHoldings && (
           <div className="px-4 pb-5 space-y-3">
-            {/* Stock Holdings */}
-            {positions.length > 0 && (
+            {/* Open / Queued Orders — shown before holdings so users always see
+                pending limit + queued (after-hours / weekend / holiday) orders
+                without having to scroll into a stock page. */}
+            {hasOpenOrders && (
+              <div>
+                <OpenOrders />
+              </div>
+            )}
+
+            {/* Stock Holdings — quantities reserved by open SELL limit orders
+                are subtracted; fully-reserved positions are hidden so the same
+                shares never appear in both "Open Orders" and active holdings. */}
+            {availablePositions.length > 0 && (
               <div>
                 <div className="flex items-center justify-between mb-2 px-1">
                   <div className="flex items-center gap-1.5">
@@ -258,8 +268,10 @@ export default function Portfolio() {
                   </span>
                 </div>
                 <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/30">
-                  {positions.map(pos => {
-                    const pnl = (pos.currentPrice - pos.entryPrice) * pos.quantity;
+                  {availablePositions.map(pos => {
+                    const displayQty = pos.displayQuantity;
+                    const reserved = pos.reservedQuantity;
+                    const pnl = (pos.currentPrice - pos.entryPrice) * displayQty;
                     const pnlPct = ((pos.currentPrice - pos.entryPrice) / pos.entryPrice) * 100;
                     const pnlPerUnit = pos.currentPrice - pos.entryPrice;
                     return (
@@ -277,8 +289,13 @@ export default function Portfolio() {
                             <div className="min-w-0">
                               <p className="font-mono text-[13px] font-semibold text-foreground/90">{displayStockSymbol(pos.symbol)}</p>
                               <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
-                                Qty {pos.quantity} · Entry {formatINR(pos.entryPrice)} · {pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)} / share
+                                Qty {displayQty} · Entry {formatINR(pos.entryPrice)} · {pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)} / share
                               </p>
+                              {reserved > 0 && (
+                                <p className="text-[10px] text-warning/80 mt-0.5 font-mono">
+                                  {reserved} reserved in queued sell
+                                </p>
+                              )}
                             </div>
                           </div>
                           <div className="text-right">
@@ -300,6 +317,7 @@ export default function Portfolio() {
                 </div>
               </div>
             )}
+
 
             {/* SIP Stock Holdings */}
             {sipHoldings.length > 0 && (
