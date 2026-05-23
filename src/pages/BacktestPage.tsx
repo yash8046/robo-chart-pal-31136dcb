@@ -767,6 +767,7 @@ export default function BacktestPage() {
       const stratResult = runCustomStrategy(candles, strategy);
       await showAdBeforeAction();
       setCustomResult(stratResult);
+      saveLastSettings(LAST_CUSTOM_KEY, { customSymbol, customInterval, customDateRange, strategy });
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
       return true;
