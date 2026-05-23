@@ -1,0 +1,138 @@
+import React from 'react';
+
+interface State {
+  hasError: boolean;
+  message?: string;
+}
+
+/**
+ * Top-level safety net for the Android Capacitor WebView.
+ *
+ * On the very first cold-start install, the WebView is JIT-compiling, fonts
+ * and route chunks are streaming, and native plugins (AdMob/Billing/Splash)
+ * are warming on the bridge. If ANY render throws in that window the user
+ * has historically seen a hard process kill ("crashes on first install,
+ * fine on second open"). This boundary catches those errors so the app can
+ * recover with a single tap instead of force-closing.
+ */
+export default class RootErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  State
+> {
+  state: State = { hasError: false };
+
+  static getDerivedStateFromError(err: Error): State {
+    return { hasError: true, message: err?.message || 'Unknown error' };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    try {
+      // eslint-disable-next-line no-console
+      console.error('RootErrorBoundary caught:', error, info?.componentStack);
+    } catch {
+      /* noop */
+    }
+  }
+
+  private handleRetry = () => {
+    try {
+      // Clear the splash session marker so the user gets a fresh boot.
+      sessionStorage.removeItem('algoinsight_splash_shown_v3');
+    } catch {
+      /* noop */
+    }
+    try {
+      window.location.hash = '/';
+    } catch {
+      /* noop */
+    }
+    window.location.reload();
+  };
+
+  render() {
+    if (!this.state.hasError) return this.props.children;
+
+    return (
+      <div
+        style={{
+          minHeight: '100dvh',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '24px',
+          paddingTop: 'max(24px, env(safe-area-inset-top))',
+          paddingBottom: 'max(24px, env(safe-area-inset-bottom))',
+          background: '#0B0F1A',
+          color: '#E5E7EB',
+          fontFamily:
+            '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          textAlign: 'center',
+        }}
+      >
+        <div
+          style={{
+            width: 64,
+            height: 64,
+            borderRadius: 16,
+            background:
+              'linear-gradient(135deg, rgba(45,212,191,0.22), rgba(20,184,166,0.10))',
+            border: '1px solid rgba(45,212,191,0.30)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: 20,
+            fontSize: 28,
+          }}
+        >
+          ⚡
+        </div>
+        <h1 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 8px' }}>
+          Something went wrong
+        </h1>
+        <p
+          style={{
+            fontSize: 14,
+            color: 'rgba(229,231,235,0.65)',
+            maxWidth: 320,
+            lineHeight: 1.5,
+            margin: '0 0 24px',
+          }}
+        >
+          Algo Insight hit an unexpected issue while loading. Tap below to
+          restart — this almost always resolves it.
+        </p>
+        <button
+          onClick={this.handleRetry}
+          style={{
+            minHeight: 48,
+            padding: '0 28px',
+            borderRadius: 14,
+            border: 'none',
+            background: 'linear-gradient(135deg, #2DD4BF, #14B8A6)',
+            color: '#06241F',
+            fontSize: 15,
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          Restart App
+        </button>
+        {this.state.message && (
+          <p
+            style={{
+              marginTop: 24,
+              fontSize: 11,
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+              color: 'rgba(229,231,235,0.35)',
+              maxWidth: 340,
+              wordBreak: 'break-word',
+            }}
+          >
+            {this.state.message}
+          </p>
+        )}
+      </div>
+    );
+  }
+}
