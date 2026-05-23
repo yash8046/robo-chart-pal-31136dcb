@@ -99,7 +99,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
     }
   }, [symbol, timeframe, marketRegion, yahooSymbol]);
 
-  const analyze = useCallback(async () => {
+  const analyze = useCallback(async (): Promise<true | void> => {
     const cacheKey = `${symbol}-${yahooSymbol || ''}-${timeframe}-${marketRegion}`;
 
     // Check cooldown to prevent spam
@@ -112,7 +112,8 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
     const cached = cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       setResult(cached.result);
-      return;
+      // Cache hit still consumes a credit — signal caller to client-deduct.
+      return true;
     }
 
     setCooldown(cacheKey);
