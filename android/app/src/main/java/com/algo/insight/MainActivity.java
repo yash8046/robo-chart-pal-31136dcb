@@ -76,7 +76,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    protected void onResume() {
+    public void onResume() {
         super.onResume();
         // Re-paint window + WebView surface with the current theme's brand color
         // on every resume. Prevents the Android WebView from briefly flashing
