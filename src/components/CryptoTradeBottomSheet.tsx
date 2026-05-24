@@ -171,6 +171,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
       unlockAchievement('crypto_trader');
 
       trackActionForAd("order");
+      try { (await import('@/lib/rateUsPrompt')).maybePromptRateUs(); } catch {}
       setTimeout(() => { onClose(); }, 1800);
     } catch (err: any) {
       toast.error(err?.message || 'Order failed. Try again.');
