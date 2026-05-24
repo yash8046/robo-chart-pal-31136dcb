@@ -158,9 +158,17 @@
     transition: background-color 0.25s var(--ease-material), color 0.25s var(--ease-material);
   }
 
+  html.ptr-active,
+  html.ptr-active body,
+  html.ptr-active [data-scroll-container] {
+    overscroll-behavior-y: contain;
+    touch-action: pan-x;
+  }
+
   .scroll-container,
   [data-scroll-container] {
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
   }
 
   /* Scoped theme transitions — applied only to surfaces, not every node.

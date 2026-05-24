@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { Search, Zap, Star, Briefcase, Compass, ChevronRight, ArrowUpRight, ArrowDownRight, X, BarChart3 } from 'lucide-react';
@@ -8,7 +8,6 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import ExploreStocks from '@/components/ExploreStocks';
-import PullToRefresh from '@/components/PullToRefresh';
 import Watchlist from '@/components/Watchlist';
 import Positions from '@/components/Positions';
 import OpenOrders from '@/components/OpenOrders';
@@ -94,7 +93,7 @@ function useIsCompactDesktop() {
 const Index = () => {
   useAndroidStatusBar();
   const navigate = useNavigate();
-  const { loadFromDB, checkLimitOrders, positions, trades, loadUserWatchlist, watchlist, marketRegion } = useTradingStore();
+  const { loadFromDB, checkLimitOrders, positions, trades, watchlist, marketRegion } = useTradingStore();
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
   const isCompactDesktop = useIsCompactDesktop();
@@ -150,11 +149,6 @@ const Index = () => {
       }
     })();
   }, [searchFocused]);
-
-  const handleRefresh = useCallback(async () => {
-    const refreshExplore = (ExploreStocks as any).__refresh;
-    await Promise.all([refreshExplore?.(), loadUserWatchlist()]);
-  }, [loadUserWatchlist]);
 
   const searchResults = searchQuery
     ? masterStocks
@@ -488,7 +482,7 @@ const Index = () => {
         </div>
       </div>
 
-      <PullToRefresh onRefresh={handleRefresh} className="flex-1">
+      <div data-scroll-container className="flex-1 min-h-0 overflow-y-auto">
         <div className="px-4 pt-4 pb-36 space-y-5">
           {activeTab === 'explore' && <ExploreTab />}
           {activeTab === 'watchlist' && <div data-tour="watchlist"><Watchlist /></div>}
@@ -518,7 +512,7 @@ const Index = () => {
             </div>
           )}
         </div>
-      </PullToRefresh>
+      </div>
 
       <GuidedTour />
       <MarketClosedBanner />

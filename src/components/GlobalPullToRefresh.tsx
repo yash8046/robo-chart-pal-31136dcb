@@ -1,130 +1,154 @@
-import { useEffect, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, RefreshCw, Sparkles } from 'lucide-react';
+import { IS_NATIVE } from '@/lib/isNative';
+import { haptics } from '@/lib/haptics';
 
-/**
- * App-wide pull-to-refresh.
- * - Triggers a full page reload on release past threshold.
- * - Activates only when the nearest scrollable ancestor of the touch target
- *   is at scrollTop === 0, so internal scroll containers behave normally.
- * - Works on touch (Android / mobile web) and pointer/mouse (desktop web,
- *   when the user starts a drag within the top 80px of the viewport).
- */
-const THRESHOLD = 72;
-const MAX_PULL = 140;
-const DAMP = 0.5;
+const THRESHOLD = 78;
+const MAX_PULL = 154;
+const DAMPING = 0.48;
 
-function findScrollableAncestor(el: Element | null): Element {
+function findScrollableAncestor(el: Element | null): HTMLElement {
   let node: Element | null = el;
   while (node && node !== document.body && node !== document.documentElement) {
-    const s = getComputedStyle(node);
-    if ((/auto|scroll/.test(s.overflowY)) && (node as HTMLElement).scrollHeight > (node as HTMLElement).clientHeight) {
-      return node;
-    }
+    const style = window.getComputedStyle(node);
+    const canScroll = /(auto|scroll)/.test(style.overflowY) && (node as HTMLElement).scrollHeight > (node as HTMLElement).clientHeight + 1;
+    if (canScroll) return node as HTMLElement;
     node = node.parentElement;
   }
-  return document.scrollingElement || document.documentElement;
+  return (document.scrollingElement || document.documentElement) as HTMLElement;
+}
+
+function canStartFrom(target: EventTarget | null) {
+  const el = target instanceof Element ? target : null;
+  if (!el) return false;
+  if (el.closest('input, textarea, select, [contenteditable="true"], [role="slider"], [data-no-pull-refresh]')) return false;
+  const scroller = findScrollableAncestor(el);
+  return scroller.scrollTop <= 1;
 }
 
 export default function GlobalPullToRefresh() {
-  const [dist, setDist] = useState(0);
+  const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
-  const activeRef = useRef(false);
+  const pullRef = useRef(0);
   const startYRef = useRef(0);
-  const pointerIdRef = useRef<number | null>(null);
-  const usingMouseRef = useRef(false);
+  const activeRef = useRef(false);
+  const armedRef = useRef(false);
+  const rafRef = useRef<number | null>(null);
+
+  const commitPull = useCallback((next: number) => {
+    pullRef.current = next;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => setPull(next));
+  }, []);
+
+  const finish = useCallback(() => {
+    if (!activeRef.current) return;
+    activeRef.current = false;
+    document.documentElement.classList.remove('ptr-active');
+
+    if (pullRef.current >= THRESHOLD) {
+      haptics.success();
+      setRefreshing(true);
+      commitPull(THRESHOLD);
+      window.dispatchEvent(new CustomEvent('algo:pull-refresh'));
+      window.setTimeout(() => window.location.reload(), 420);
+    } else {
+      commitPull(0);
+    }
+  }, [commitPull]);
 
   useEffect(() => {
-    const onPointerDown = (e: PointerEvent) => {
-      if (refreshing) return;
-      // Ignore inputs/buttons/scroll-snap interactions
-      const target = e.target as Element | null;
-      if (!target) return;
-      // Skip pull when interacting with a horizontally-scrolling carousel or form input
-      if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
-
-      // Mouse: only allow if pointer starts very near the top
-      if (e.pointerType === 'mouse') {
-        if (e.clientY > 80) return;
-        usingMouseRef.current = true;
-      } else {
-        usingMouseRef.current = false;
-      }
-
-      const scroller = findScrollableAncestor(target);
-      if ((scroller as HTMLElement).scrollTop > 0) return;
-
+    const start = (clientY: number, target: EventTarget | null, allowAnyY = false) => {
+      if (refreshing || !canStartFrom(target)) return;
+      if (!allowAnyY && clientY > 96) return;
       activeRef.current = true;
-      startYRef.current = e.clientY;
-      pointerIdRef.current = e.pointerId;
+      armedRef.current = false;
+      startYRef.current = clientY;
     };
 
-    const onPointerMove = (e: PointerEvent) => {
+    const move = (clientY: number, event: Event) => {
       if (!activeRef.current || refreshing) return;
-      if (pointerIdRef.current != null && e.pointerId !== pointerIdRef.current) return;
-      const delta = e.clientY - startYRef.current;
+      const delta = clientY - startYRef.current;
       if (delta <= 0) {
-        if (dist !== 0) setDist(0);
+        commitPull(0);
         return;
       }
-      const d = Math.min(delta * DAMP, MAX_PULL);
-      setDist(d);
-      // Prevent native overscroll bounce while we're driving the gesture
-      if (e.cancelable) e.preventDefault();
-    };
-
-    const finish = async () => {
-      if (!activeRef.current) return;
-      activeRef.current = false;
-      pointerIdRef.current = null;
-      const shouldRefresh = dist >= THRESHOLD;
-      if (shouldRefresh) {
-        setRefreshing(true);
-        setDist(THRESHOLD);
-        // Let the spinner paint, then reload.
-        setTimeout(() => {
-          window.location.reload();
-        }, 150);
-        return;
+      document.documentElement.classList.add('ptr-active');
+      const eased = Math.min(MAX_PULL, Math.pow(delta, 0.88) * DAMPING + delta * 0.18);
+      commitPull(eased);
+      if (!armedRef.current && eased >= THRESHOLD) {
+        armedRef.current = true;
+        haptics.selection();
+      } else if (armedRef.current && eased < THRESHOLD * 0.86) {
+        armedRef.current = false;
       }
-      setDist(0);
+      if (event.cancelable) event.preventDefault();
     };
 
-    document.addEventListener('pointerdown', onPointerDown, { passive: true });
-    document.addEventListener('pointermove', onPointerMove, { passive: false });
-    document.addEventListener('pointerup', finish, { passive: true });
-    document.addEventListener('pointercancel', finish, { passive: true });
+    const onTouchStart = (e: TouchEvent) => start(e.touches[0]?.clientY ?? 0, e.target, true);
+    const onTouchMove = (e: TouchEvent) => move(e.touches[0]?.clientY ?? 0, e);
+    const onMouseDown = (e: MouseEvent) => start(e.clientY, e.target, false);
+    const onMouseMove = (e: MouseEvent) => move(e.clientY, e);
+    const onMouseUp = () => finish();
+
+    document.addEventListener('touchstart', onTouchStart, { passive: true });
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    document.addEventListener('touchend', finish, { passive: true });
+    document.addEventListener('touchcancel', finish, { passive: true });
+    document.addEventListener('mousedown', onMouseDown, { passive: true });
+    document.addEventListener('mousemove', onMouseMove, { passive: false });
+    document.addEventListener('mouseup', onMouseUp, { passive: true });
 
     return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('pointermove', onPointerMove as any);
-      document.removeEventListener('pointerup', finish);
-      document.removeEventListener('pointercancel', finish);
+      document.documentElement.classList.remove('ptr-active');
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      document.removeEventListener('touchstart', onTouchStart);
+      document.removeEventListener('touchmove', onTouchMove);
+      document.removeEventListener('touchend', finish);
+      document.removeEventListener('touchcancel', finish);
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
     };
-  }, [dist, refreshing]);
+  }, [commitPull, finish, refreshing]);
 
-  const progress = Math.min(dist / THRESHOLD, 1);
-  if (dist === 0 && !refreshing) return null;
+  const progress = Math.min(pull / THRESHOLD, 1);
+  const visible = pull > 1 || refreshing;
+  const ready = progress >= 1;
+
+  if (!visible) return null;
 
   return (
     <div
-      className="pointer-events-none fixed left-0 right-0 z-[300] flex items-center justify-center"
+      className="pointer-events-none fixed inset-x-0 z-[320] flex justify-center px-4"
       style={{
-        top: `calc(env(safe-area-inset-top, 0px) + 8px)`,
-        opacity: progress,
-        transform: `translateY(${Math.min(dist * 0.4, 40)}px)`,
-        transition: refreshing ? 'transform 0.2s ease, opacity 0.2s ease' : 'none',
+        top: `calc(env(safe-area-inset-top, 0px) + ${Math.min(52, 8 + pull * 0.36)}px)`,
+        opacity: Math.min(1, progress + 0.12),
+        transform: `scale(${0.86 + progress * 0.14})`,
+        transition: refreshing || pull === 0 ? 'top 260ms var(--ease-material-decel), opacity 180ms ease, transform 260ms var(--ease-material-decel)' : 'none',
       }}
     >
-      <div
-        className="rounded-full bg-card/90 backdrop-blur-md shadow-lg border border-border/40 p-2"
-        style={{ boxShadow: '0 4px 16px hsl(var(--primary) / 0.25)' }}
-      >
-        <RefreshCw
-          className={`w-4 h-4 text-primary ${refreshing ? 'animate-spin' : ''}`}
-          style={{ transform: refreshing ? undefined : `rotate(${progress * 360}deg)` }}
+      <div className={`relative grid h-14 min-w-14 place-items-center rounded-full border border-primary/35 bg-card/90 shadow-[0_14px_42px_hsl(var(--primary)/0.28)] ${IS_NATIVE ? '' : 'backdrop-blur-xl'}`}>
+        <div
+          className="absolute inset-[-7px] rounded-full border border-primary/20"
+          style={{ transform: `scale(${0.72 + progress * 0.34})`, opacity: 0.2 + progress * 0.55 }}
         />
+        <div
+          className="absolute inset-[-2px] rounded-full"
+          style={{
+            background: `conic-gradient(hsl(var(--primary)) ${progress * 360}deg, hsl(var(--border) / 0.35) 0deg)`,
+            mask: 'radial-gradient(farthest-side, transparent calc(100% - 3px), black calc(100% - 2px))',
+            WebkitMask: 'radial-gradient(farthest-side, transparent calc(100% - 3px), black calc(100% - 2px))',
+          }}
+        />
+        {refreshing ? (
+          <RefreshCw className="h-5 w-5 animate-spin text-primary" />
+        ) : ready ? (
+          <Check className="h-5 w-5 text-primary" />
+        ) : (
+          <Sparkles className="h-5 w-5 text-primary" style={{ transform: `rotate(${progress * 180}deg)` }} />
+        )}
       </div>
     </div>
   );
 }
-
