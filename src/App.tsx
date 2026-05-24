@@ -348,6 +348,8 @@ const App = () => {
         
         <LimitOrderWatcher />
         {!standaloneRoute && <DailyRewardPopup />}
+        {!standaloneRoute && <GlobalPullToRefresh />}
+        
         
         {standaloneRoute ? (
           <Suspense fallback={<AppSkeleton />}>{standaloneRoute}</Suspense>
