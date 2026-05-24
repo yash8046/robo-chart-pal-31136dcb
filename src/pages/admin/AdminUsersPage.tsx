@@ -76,6 +76,8 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<UserRow | null>(null);
   const [planCounts, setPlanCounts] = useState<Record<string, number>>({});
+  const [showRoles, setShowRoles] = useState(false);
+
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search), 300);
