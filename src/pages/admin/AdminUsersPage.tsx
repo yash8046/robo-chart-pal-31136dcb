@@ -1055,3 +1055,167 @@ function Stat({ label, value, hint, icon, tone }: { label: string; value: any; h
     </div>
   );
 }
+
+interface RoleMember {
+  user_id: string;
+  email: string | null;
+  full_name: string | null;
+}
+
+function RoleMembersPanel({ onOpenUser, refreshKey }: { onOpenUser: (u: UserRow) => void; refreshKey: number }) {
+  const { isSuperAdmin } = useAdminRole();
+  const [loading, setLoading] = useState(true);
+  const [byRole, setByRole] = useState<Record<AppRole, RoleMember[]>>({
+    super_admin: [], admin: [], moderator: [], support: [], analyst: [],
+  });
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    // Read role assignments directly (RLS allows admins to SELECT user_roles).
+    const { data: roleRows, error: rolesErr } = await (supabase as any)
+      .from('user_roles')
+      .select('user_id, role');
+    if (rolesErr) {
+      toast({ title: 'Failed to load roles', description: rolesErr.message, variant: 'destructive' });
+      setLoading(false);
+      return;
+    }
+    const userIds = Array.from(new Set((roleRows ?? []).map((r: any) => r.user_id)));
+    let profilesById: Record<string, { email: string | null; full_name: string | null }> = {};
+    if (userIds.length > 0) {
+      const { data: profs } = await (supabase as any)
+        .from('profiles')
+        .select('id, email, full_name')
+        .in('id', userIds);
+      for (const p of (profs ?? []) as any[]) {
+        profilesById[p.id] = { email: p.email ?? null, full_name: p.full_name ?? null };
+      }
+    }
+    const grouped: Record<AppRole, RoleMember[]> = {
+      super_admin: [], admin: [], moderator: [], support: [], analyst: [],
+    };
+    for (const r of (roleRows ?? []) as any[]) {
+      const role = r.role as AppRole;
+      if (!grouped[role]) continue;
+      const prof = profilesById[r.user_id] ?? { email: null, full_name: null };
+      grouped[role].push({ user_id: r.user_id, email: prof.email, full_name: prof.full_name });
+    }
+    setByRole(grouped);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { load(); }, [load, refreshKey]);
+
+  const handleRevoke = async (userId: string, role: AppRole) => {
+    if (!confirm(`Revoke ${role.replace('_', ' ')} from this user?`)) return;
+    setBusy(`${userId}:${role}`);
+    const { error } = await (supabase as any).rpc('admin_revoke_role', {
+      _user_id: userId, _role: role,
+    });
+    setBusy(null);
+    if (error) {
+      toast({ title: 'Revoke failed', description: error.message, variant: 'destructive' });
+      return;
+    }
+    toast({ title: `Revoked ${role}` });
+    load();
+  };
+
+  const openAsUser = async (m: RoleMember) => {
+    // Best-effort hydrate full user row via admin_list_users search; fall back
+    // to a minimal stub so the drawer still opens.
+    const { data } = await (supabase as any).rpc('admin_list_users', {
+      _search: m.email || m.user_id, _limit: 5, _offset: 0,
+    });
+    const rows: UserRow[] = (data?.rows ?? data?.users ?? []) as UserRow[];
+    const match = rows.find((r) => r.id === m.user_id) ?? rows[0];
+    if (match) {
+      onOpenUser({ ...match, plan: normalizePlan(match.plan) });
+    } else {
+      onOpenUser({
+        id: m.user_id, email: m.email ?? '', created_at: '', last_sign_in_at: null,
+        full_name: m.full_name, is_banned: false, ban_reason: null,
+        plan: 'starter', plan_expires_at: null, total_credits: 0,
+        trade_count: 0, open_positions: 0, is_admin_user: true,
+      });
+    }
+  };
+
+  return (
+    <Card className="border-white/5 bg-white/[0.02] p-4">
+      <div className="mb-3 flex items-center gap-2">
+        <ShieldCheck className="h-4 w-4 text-primary" />
+        <h2 className="text-sm font-semibold">Admin Roles & Members</h2>
+        {loading && <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin text-muted-foreground" />}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {ASSIGNABLE_ROLES.map((roleDef) => {
+          const members = byRole[roleDef.key] ?? [];
+          return (
+            <div
+              key={roleDef.key}
+              className="rounded-lg border border-white/5 bg-white/[0.02] p-3"
+            >
+              <div className="mb-2 flex items-center justify-between">
+                <div>
+                  <div className="text-sm font-semibold capitalize">{roleDef.label}</div>
+                  <div className="text-[10px] text-muted-foreground">{roleDef.description}</div>
+                </div>
+                <Badge variant="outline" className="h-5 px-1.5 text-[10px] tabular-nums">
+                  {members.length}
+                </Badge>
+              </div>
+              {members.length === 0 ? (
+                <div className="text-xs text-muted-foreground italic">No members</div>
+              ) : (
+                <ul className="space-y-1.5">
+                  {members.map((m) => {
+                    const key = `${m.user_id}:${roleDef.key}`;
+                    return (
+                      <li
+                        key={key}
+                        className="flex items-center justify-between gap-2 rounded-md bg-white/[0.02] px-2 py-1.5 text-xs"
+                      >
+                        <button
+                          onClick={() => openAsUser(m)}
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left hover:text-primary"
+                        >
+                          <div className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary">
+                            {(m.full_name || m.email || '?').charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="truncate font-medium">{m.full_name || m.email || m.user_id.slice(0, 8)}</div>
+                            {m.full_name && m.email && (
+                              <div className="truncate text-[10px] text-muted-foreground">{m.email}</div>
+                            )}
+                          </div>
+                        </button>
+                        {isSuperAdmin && (
+                          <button
+                            onClick={() => handleRevoke(m.user_id, roleDef.key)}
+                            disabled={busy === key}
+                            className="shrink-0 rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                            title="Revoke role"
+                          >
+                            {busy === key ? <Loader2 className="h-3 w-3 animate-spin" /> : <XIcon className="h-3 w-3" />}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {!isSuperAdmin && (
+        <p className="mt-3 text-[10px] text-muted-foreground">
+          Only Super Admins can assign or revoke roles. Open a user from the table below to manage their roles.
+        </p>
+      )}
+    </Card>
+  );
+}
+
