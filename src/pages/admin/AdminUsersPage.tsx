@@ -146,13 +146,33 @@ export default function AdminUsersPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">User Management</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {total.toLocaleString()} total
-          {planFilter !== 'all' && ` · showing ${filteredUsers.length.toLocaleString()}`}
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">User Management</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {total.toLocaleString()} total
+            {planFilter !== 'all' && ` · showing ${filteredUsers.length.toLocaleString()}`}
+          </p>
+        </div>
+        <Button
+          size="sm"
+          variant={showRoles ? 'secondary' : 'outline'}
+          onClick={() => setShowRoles((v) => !v)}
+          className="shrink-0"
+        >
+          <ShieldCheck className="h-3.5 w-3.5 mr-1.5" />
+          {showRoles ? 'Hide Roles' : 'View Roles'}
+        </Button>
       </div>
+
+      {showRoles && (
+        <RoleMembersPanel
+          onOpenUser={(u) => setSelected(u)}
+          refreshKey={users.length}
+        />
+      )}
+
+
 
       <Card className="border-white/5 bg-white/[0.02] p-3 space-y-3">
         <div className="relative">
