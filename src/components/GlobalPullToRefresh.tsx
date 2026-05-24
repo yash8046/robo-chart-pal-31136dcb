@@ -1,0 +1,146 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, RefreshCw, Sparkles } from 'lucide-react';
+
+const THRESHOLD = 78;
+const MAX_PULL = 154;
+const DAMPING = 0.48;
+
+function findScrollableAncestor(el: Element | null): HTMLElement {
+  let node: Element | null = el;
+  while (node && node !== document.body && node !== document.documentElement) {
+    const style = window.getComputedStyle(node);
+    const canScroll = /(auto|scroll)/.test(style.overflowY) && (node as HTMLElement).scrollHeight > (node as HTMLElement).clientHeight + 1;
+    if (canScroll) return node as HTMLElement;
+    node = node.parentElement;
+  }
+  return (document.scrollingElement || document.documentElement) as HTMLElement;
+}
+
+function canStartFrom(target: EventTarget | null) {
+  const el = target instanceof Element ? target : null;
+  if (!el) return false;
+  if (el.closest('input, textarea, select, [contenteditable="true"], [role="slider"], [data-no-pull-refresh]')) return false;
+  const scroller = findScrollableAncestor(el);
+  return scroller.scrollTop <= 1;
+}
+
+export default function GlobalPullToRefresh() {
+  const [pull, setPull] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const pullRef = useRef(0);
+  const startYRef = useRef(0);
+  const activeRef = useRef(false);
+  const movedRef = useRef(false);
+  const rafRef = useRef<number | null>(null);
+
+  const commitPull = useCallback((next: number) => {
+    pullRef.current = next;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => setPull(next));
+  }, []);
+
+  const finish = useCallback(() => {
+    if (!activeRef.current) return;
+    activeRef.current = false;
+    document.documentElement.classList.remove('ptr-active');
+
+    if (pullRef.current >= THRESHOLD) {
+      setRefreshing(true);
+      commitPull(THRESHOLD);
+      window.dispatchEvent(new CustomEvent('algo:pull-refresh'));
+      window.setTimeout(() => window.location.reload(), 420);
+    } else {
+      commitPull(0);
+    }
+  }, [commitPull]);
+
+  useEffect(() => {
+    const start = (clientY: number, target: EventTarget | null, allowAnyY = false) => {
+      if (refreshing || !canStartFrom(target)) return;
+      if (!allowAnyY && clientY > 96) return;
+      activeRef.current = true;
+      movedRef.current = false;
+      startYRef.current = clientY;
+    };
+
+    const move = (clientY: number, event: Event) => {
+      if (!activeRef.current || refreshing) return;
+      const delta = clientY - startYRef.current;
+      if (delta <= 0) {
+        commitPull(0);
+        return;
+      }
+      movedRef.current = true;
+      document.documentElement.classList.add('ptr-active');
+      const eased = Math.min(MAX_PULL, Math.pow(delta, 0.88) * DAMPING + delta * 0.18);
+      commitPull(eased);
+      if (event.cancelable) event.preventDefault();
+    };
+
+    const onTouchStart = (e: TouchEvent) => start(e.touches[0]?.clientY ?? 0, e.target, true);
+    const onTouchMove = (e: TouchEvent) => move(e.touches[0]?.clientY ?? 0, e);
+    const onMouseDown = (e: MouseEvent) => start(e.clientY, e.target, false);
+    const onMouseMove = (e: MouseEvent) => move(e.clientY, e);
+    const onMouseUp = () => finish();
+
+    document.addEventListener('touchstart', onTouchStart, { passive: true });
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    document.addEventListener('touchend', finish, { passive: true });
+    document.addEventListener('touchcancel', finish, { passive: true });
+    document.addEventListener('mousedown', onMouseDown, { passive: true });
+    document.addEventListener('mousemove', onMouseMove, { passive: false });
+    document.addEventListener('mouseup', onMouseUp, { passive: true });
+
+    return () => {
+      document.documentElement.classList.remove('ptr-active');
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      document.removeEventListener('touchstart', onTouchStart);
+      document.removeEventListener('touchmove', onTouchMove);
+      document.removeEventListener('touchend', finish);
+      document.removeEventListener('touchcancel', finish);
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [commitPull, finish, refreshing]);
+
+  const progress = Math.min(pull / THRESHOLD, 1);
+  const visible = pull > 1 || refreshing;
+  const ready = progress >= 1;
+
+  if (!visible) return null;
+
+  return (
+    <div
+      className="pointer-events-none fixed inset-x-0 z-[320] flex justify-center px-4"
+      style={{
+        top: `calc(env(safe-area-inset-top, 0px) + ${Math.min(52, 8 + pull * 0.36)}px)`,
+        opacity: Math.min(1, progress + 0.12),
+        transform: `scale(${0.86 + progress * 0.14})`,
+        transition: refreshing || pull === 0 ? 'top 260ms var(--ease-material-decel), opacity 180ms ease, transform 260ms var(--ease-material-decel)' : 'none',
+      }}
+    >
+      <div className="relative grid h-14 min-w-14 place-items-center rounded-full border border-primary/35 bg-card/90 shadow-[0_14px_42px_hsl(var(--primary)/0.28)] backdrop-blur-xl">
+        <div
+          className="absolute inset-[-7px] rounded-full border border-primary/20"
+          style={{ transform: `scale(${0.72 + progress * 0.34})`, opacity: 0.2 + progress * 0.55 }}
+        />
+        <div
+          className="absolute inset-[-2px] rounded-full"
+          style={{
+            background: `conic-gradient(hsl(var(--primary)) ${progress * 360}deg, hsl(var(--border) / 0.35) 0deg)`,
+            mask: 'radial-gradient(farthest-side, transparent calc(100% - 3px), black calc(100% - 2px))',
+            WebkitMask: 'radial-gradient(farthest-side, transparent calc(100% - 3px), black calc(100% - 2px))',
+          }}
+        />
+        {refreshing ? (
+          <RefreshCw className="h-5 w-5 animate-spin text-primary" />
+        ) : ready ? (
+          <Check className="h-5 w-5 text-primary" />
+        ) : (
+          <Sparkles className="h-5 w-5 text-primary" style={{ transform: `rotate(${progress * 180}deg)` }} />
+        )}
+      </div>
+    </div>
+  );
+}
