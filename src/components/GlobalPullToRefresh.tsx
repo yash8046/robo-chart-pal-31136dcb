@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, RefreshCw, Sparkles } from 'lucide-react';
 import { IS_NATIVE } from '@/lib/isNative';
+import { haptics } from '@/lib/haptics';
 
 const THRESHOLD = 78;
 const MAX_PULL = 154;
@@ -31,6 +32,7 @@ export default function GlobalPullToRefresh() {
   const pullRef = useRef(0);
   const startYRef = useRef(0);
   const activeRef = useRef(false);
+  const armedRef = useRef(false);
   const rafRef = useRef<number | null>(null);
 
   const commitPull = useCallback((next: number) => {
@@ -45,6 +47,7 @@ export default function GlobalPullToRefresh() {
     document.documentElement.classList.remove('ptr-active');
 
     if (pullRef.current >= THRESHOLD) {
+      haptics.success();
       setRefreshing(true);
       commitPull(THRESHOLD);
       window.dispatchEvent(new CustomEvent('algo:pull-refresh'));
@@ -59,6 +62,7 @@ export default function GlobalPullToRefresh() {
       if (refreshing || !canStartFrom(target)) return;
       if (!allowAnyY && clientY > 96) return;
       activeRef.current = true;
+      armedRef.current = false;
       startYRef.current = clientY;
     };
 
@@ -72,6 +76,12 @@ export default function GlobalPullToRefresh() {
       document.documentElement.classList.add('ptr-active');
       const eased = Math.min(MAX_PULL, Math.pow(delta, 0.88) * DAMPING + delta * 0.18);
       commitPull(eased);
+      if (!armedRef.current && eased >= THRESHOLD) {
+        armedRef.current = true;
+        haptics.selection();
+      } else if (armedRef.current && eased < THRESHOLD * 0.86) {
+        armedRef.current = false;
+      }
       if (event.cancelable) event.preventDefault();
     };
 
