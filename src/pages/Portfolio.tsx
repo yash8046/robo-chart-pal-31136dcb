@@ -9,7 +9,7 @@ import { calculateAvailableCash } from '@/lib/portfolioMath';
 import { usePositionPriceRefresh, invalidatePositionPriceCache } from '@/hooks/usePositionPriceRefresh';
 import {
   TrendingUp, TrendingDown, DollarSign, BarChart3, Bitcoin,
-  FlaskConical, RefreshCw, ArrowUpRight, ArrowDownRight, ChevronRight,
+  FlaskConical, ArrowUpRight, ArrowDownRight, ChevronRight,
   Wallet, Target, Trophy, Activity, Calendar, Download,
 } from 'lucide-react';
 import { exportTradesToCSV } from '@/lib/csvExport';
@@ -42,7 +42,6 @@ export default function Portfolio() {
   const navigate = useNavigate();
   const { positions, trades, watchlist, loadFromDB: loadStockDB, balance, initialBalance, limitOrders } = useTradingStore();
   const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr } = useCryptoStore();
-  const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [showAllTrades, setShowAllTrades] = useState(false);
   const [activeTab, setActiveTab] = useState<'positions' | 'sips'>('positions');
@@ -59,14 +58,6 @@ export default function Portfolio() {
   }, [user]);
 
   // Crypto prices now handled by usePositionPriceRefresh hook
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    invalidatePositionPriceCache();
-    await Promise.all([loadStockDB(), loadCryptoDB()]);
-    setLastUpdated(new Date());
-    setRefreshing(false);
-  };
 
   // Per-symbol reserved quantity from open SELL limit orders (incl. SL/TP legs).
   // We subtract these from the displayed position so a queued sell doesn't
@@ -126,10 +117,6 @@ export default function Portfolio() {
           <FlaskConical className="w-3 h-3 text-warning" />
           <span className="text-[10px] text-warning/80 font-medium tracking-wide uppercase">Simulation · Virtual Money</span>
         </div>
-        <button onClick={handleRefresh} disabled={refreshing}
-          className="flex items-center gap-1 text-[10px] text-muted-foreground/60 hover:text-foreground active:scale-95 min-h-[32px] px-1">
-          <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin' : ''}`} />
-        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto pb-36">
