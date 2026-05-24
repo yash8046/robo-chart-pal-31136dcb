@@ -93,7 +93,7 @@ function useIsCompactDesktop() {
 const Index = () => {
   useAndroidStatusBar();
   const navigate = useNavigate();
-  const { loadFromDB, checkLimitOrders, positions, trades, loadUserWatchlist, watchlist, marketRegion } = useTradingStore();
+  const { loadFromDB, checkLimitOrders, positions, trades, watchlist, marketRegion } = useTradingStore();
   const isMobile = useIsMobile();
   const isLandscape = useIsLandscape();
   const isCompactDesktop = useIsCompactDesktop();
