@@ -17,6 +17,7 @@ import { Capacitor } from "@capacitor/core";
 import LimitOrderWatcher from "@/components/LimitOrderWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
 import AlgoBotBubble from "./components/AlgoBot/AlgoBotBubble";
+import GlobalPullToRefresh from "./components/GlobalPullToRefresh";
 import { DailyRewardPopup } from "@/components/DailyRewardSystem";
 
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
@@ -347,6 +348,8 @@ const App = () => {
         
         <LimitOrderWatcher />
         {!standaloneRoute && <DailyRewardPopup />}
+        {!standaloneRoute && <GlobalPullToRefresh />}
+        
         
         {standaloneRoute ? (
           <Suspense fallback={<AppSkeleton />}>{standaloneRoute}</Suspense>
