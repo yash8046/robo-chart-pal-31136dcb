@@ -26,11 +26,21 @@ export default function AlgoBotBubble() {
   const [open, setOpen] = useState(false);
   const [hasUnread, setHasUnread] = useState(false);
   const [showGreeting, setShowGreeting] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const location = useLocation();
   const { user } = useAuth();
   const botFlagEnabled = useFeatureEnabled('algo_bot_enabled');
   const aiKillSwitchOn = useFeatureEnabled('ai_global_kill');
   const botEnabled = botFlagEnabled && !aiKillSwitchOn;
+
+  // Hide bubble whenever a bottom sheet/modal is open so it doesn't overlap UI.
+  useEffect(() => {
+    const sync = () => setSheetOpen(document.body.classList.contains('sheet-open'));
+    sync();
+    const mo = new MutationObserver(sync);
+    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    return () => mo.disconnect();
+  }, []);
 
   useEffect(() => {
     if (open) {
@@ -60,7 +70,7 @@ export default function AlgoBotBubble() {
     }
   }, [user]);
 
-  const hidden = !user || !botEnabled || HIDDEN_ROUTES.some((r) => location.pathname.startsWith(r));
+  const hidden = !user || !botEnabled || sheetOpen || HIDDEN_ROUTES.some((r) => location.pathname.startsWith(r));
   if (hidden) return null;
 
   const onChartsPage = CHARTS_ROUTES.some((r) => location.pathname.startsWith(r));
