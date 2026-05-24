@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useSipPlans, useSellSipUnits } from '@/hooks/useSipData';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { calculateAvailableCash } from '@/lib/portfolioMath';
-import { usePositionPriceRefresh, invalidatePositionPriceCache } from '@/hooks/usePositionPriceRefresh';
+import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
 import {
   TrendingUp, TrendingDown, DollarSign, BarChart3, Bitcoin,
   FlaskConical, ArrowUpRight, ArrowDownRight, ChevronRight,
