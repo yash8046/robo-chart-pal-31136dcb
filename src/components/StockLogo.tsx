@@ -83,7 +83,7 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   'YESBANK': 'yesbank.in', 'ZEEL': 'zee.com', 'ZYDUSLIFE': 'zyduslife.com',
   'PAYTM': 'paytm.com', 'ZOMATO': 'zomato.com', 'JIOFIN': 'jfs.in', 'IRFC': 'irfc.co.in', 'NHPC': 'nhpcindia.com',
   'SUZLON': 'suzlon.com', 'DIXON': 'dixoninfo.com', 'ADANIGREEN': 'adanigreenenergy.com',
-  'NYKAA': 'nykaa.com', 'POLICYBZR': 'pbfintech.in',
+  'NYKAA': 'nykaa.com', 'POLICYBZR': 'pbfintech.in', 'MEESHO': 'meesho.com',
   'SONACOMS': 'sonacomstar.com', 'SUPREMEIND': 'supreme.co.in', 'ESCORTS': 'escortskubota.com',
   'EXIDEIND': 'exideindustries.com', 'IDEA': 'myvi.in', 'JSWENERGY': 'jsw.in',
   'LAURUSLABS': 'lauruslabs.com', 'MAXHEALTH': 'maxhealthcare.in', 'PATANJALI': 'patanjalifoods.com',
