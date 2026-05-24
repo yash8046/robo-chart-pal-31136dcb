@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, RefreshCw, Sparkles } from 'lucide-react';
+import { IS_NATIVE } from '@/lib/isNative';
 
 const THRESHOLD = 78;
 const MAX_PULL = 154;
@@ -30,7 +31,6 @@ export default function GlobalPullToRefresh() {
   const pullRef = useRef(0);
   const startYRef = useRef(0);
   const activeRef = useRef(false);
-  const movedRef = useRef(false);
   const rafRef = useRef<number | null>(null);
 
   const commitPull = useCallback((next: number) => {
@@ -59,7 +59,6 @@ export default function GlobalPullToRefresh() {
       if (refreshing || !canStartFrom(target)) return;
       if (!allowAnyY && clientY > 96) return;
       activeRef.current = true;
-      movedRef.current = false;
       startYRef.current = clientY;
     };
 
@@ -70,7 +69,6 @@ export default function GlobalPullToRefresh() {
         commitPull(0);
         return;
       }
-      movedRef.current = true;
       document.documentElement.classList.add('ptr-active');
       const eased = Math.min(MAX_PULL, Math.pow(delta, 0.88) * DAMPING + delta * 0.18);
       commitPull(eased);
@@ -120,7 +118,7 @@ export default function GlobalPullToRefresh() {
         transition: refreshing || pull === 0 ? 'top 260ms var(--ease-material-decel), opacity 180ms ease, transform 260ms var(--ease-material-decel)' : 'none',
       }}
     >
-      <div className="relative grid h-14 min-w-14 place-items-center rounded-full border border-primary/35 bg-card/90 shadow-[0_14px_42px_hsl(var(--primary)/0.28)] backdrop-blur-xl">
+      <div className={`relative grid h-14 min-w-14 place-items-center rounded-full border border-primary/35 bg-card/90 shadow-[0_14px_42px_hsl(var(--primary)/0.28)] ${IS_NATIVE ? '' : 'backdrop-blur-xl'}`}>
         <div
           className="absolute inset-[-7px] rounded-full border border-primary/20"
           style={{ transform: `scale(${0.72 + progress * 0.34})`, opacity: 0.2 + progress * 0.55 }}
