@@ -238,6 +238,7 @@ Provide your observational analysis as JSON.`;
     let response: Response;
     try {
       const isOpenAi = aiModel.startsWith("openai/");
+      const isGemini3 = aiModel.startsWith("google/gemini-3");
       response = await fetchWithTimeout("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
@@ -249,8 +250,8 @@ Provide your observational analysis as JSON.`;
           ],
           // Force JSON output → no markdown wrapping, fewer wasted tokens, faster parse
           response_format: { type: "json_object" },
-          // Minimal reasoning for openai reasoning models — cuts latency dramatically
-          ...(isOpenAi ? { reasoning: { effort: "minimal" } } : {}),
+          // Minimal reasoning for reasoning-capable models — cuts latency dramatically
+          ...((isOpenAi || isGemini3) ? { reasoning: { effort: "minimal" } } : {}),
         }),
         timeoutMs: tierCfg.tier === "advanced" ? 30000 : 20000,
       });

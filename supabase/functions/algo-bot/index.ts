@@ -188,18 +188,28 @@ serve(async (req) => {
     ];
 
     const baseChatModel = (await getApiSetting('MODEL_ALGO_BOT_CHAT')) || 'google/gemini-3-flash-preview';
-    const baseReportModel = (await getApiSetting('MODEL_ALGO_BOT_REPORT')) || 'google/gemini-2.5-pro';
+    // Switched from gemini-2.5-pro → gemini-3.5-flash for ~3x faster reports
+    // without a meaningful quality drop on our prompt shape.
+    const baseReportModel = (await getApiSetting('MODEL_ALGO_BOT_REPORT')) || 'google/gemini-3.5-flash';
     const model = mode === 'report'
       ? (tierCfg.reportModel || baseReportModel)
       : (tierCfg.chatModel || baseChatModel);
+
+    const isOpenAi = model.startsWith('openai/');
+    const isGemini3 = model.startsWith('google/gemini-3');
+    const payload: Record<string, unknown> = { model, messages, stream: true };
+    // Minimal reasoning for reasoning-capable models — cuts latency dramatically.
+    if (isOpenAi || isGemini3) {
+      payload.reasoning = { effort: 'minimal' };
+    }
 
     let aiRes: Response;
     try {
       aiRes = await fetchWithTimeout('https://ai.gateway.lovable.dev/v1/chat/completions', {
         method: 'POST',
         headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, messages, stream: true }),
-        timeoutMs: mode === 'report' ? 60000 : 30000,
+        body: JSON.stringify(payload),
+        timeoutMs: mode === 'report' ? 45000 : 25000,
       });
     } catch (e) {
       const isTimeout = e instanceof TimeoutError;

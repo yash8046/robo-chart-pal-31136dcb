@@ -203,22 +203,9 @@ export function useAlgoBot() {
         let acc = '';
         let done = false;
 
-        // PERF: coalesce token updates to one render per animation frame.
-        // Without this, a fast SSE stream fires 60-200 setMessages/sec, each
-        // re-running ReactMarkdown over the entire growing string.
-        let pendingFlush = 0;
-        const flush = () => {
-          pendingFlush = 0;
-          const snapshot = acc;
-          setMessages((prev) =>
-            prev.map((m) => (m.id === assistantId ? { ...m, content: snapshot } : m)),
-          );
-        };
-        const scheduleFlush = () => {
-          if (pendingFlush) return;
-          pendingFlush = requestAnimationFrame(flush);
-        };
-
+        // No typing effect: silently accumulate the full response and reveal
+        // it in one shot when streaming completes. The bubble shows the
+        // animated "thinking" indicator while we wait.
         while (!done) {
           const { value, done: rDone } = await reader.read();
           if (rDone) break;
@@ -234,10 +221,7 @@ export function useAlgoBot() {
             try {
               const parsed = JSON.parse(json);
               const delta = parsed.choices?.[0]?.delta?.content;
-              if (delta) {
-                acc += delta;
-                scheduleFlush();
-              }
+              if (delta) acc += delta;
             } catch {
               buffer = line + '\n' + buffer;
               break;
@@ -245,7 +229,6 @@ export function useAlgoBot() {
           }
         }
 
-        if (pendingFlush) cancelAnimationFrame(pendingFlush);
         setMessages((prev) =>
           prev.map((m) => (m.id === assistantId ? { ...m, content: acc, streaming: false } : m)),
         );
