@@ -367,6 +367,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
       if (tradeCount >= 100) unlockAchievement('trades_100');
 
       trackActionForAd("order");
+      try { (await import('@/lib/rateUsPrompt')).maybePromptRateUs(); } catch {}
       setTimeout(() => { onClose(); }, 1800);
     } catch (err: any) {
       toast.error(err?.message || 'Order failed. Try again.');
