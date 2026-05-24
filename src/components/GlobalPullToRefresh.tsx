@@ -112,7 +112,7 @@ export default function GlobalPullToRefresh() {
         top: `calc(env(safe-area-inset-top, 0px) + 8px)`,
         opacity: progress,
         transform: `translateY(${Math.min(dist * 0.4, 40)}px)`,
-        transition: activeRefSafe() ? 'none' : 'transform 0.2s ease, opacity 0.2s ease',
+        transition: refreshing ? 'transform 0.2s ease, opacity 0.2s ease' : 'none',
       }}
     >
       <div
@@ -128,7 +128,3 @@ export default function GlobalPullToRefresh() {
   );
 }
 
-// Tiny helper to avoid stale-closure transition flicker
-function activeRefSafe() {
-  return false;
-}
