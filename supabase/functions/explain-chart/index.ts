@@ -134,6 +134,7 @@ Keep it educational and easy to understand.`;
     let response: Response;
     try {
       const isOpenAi = effectiveModel.startsWith("openai/");
+      const isGemini3 = effectiveModel.startsWith("google/gemini-3");
       response = await fetchWithTimeout("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
@@ -143,8 +144,8 @@ Keep it educational and easy to understand.`;
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt },
           ],
-          // Minimal reasoning for openai reasoning models — cuts latency dramatically
-          ...(isOpenAi ? { reasoning: { effort: "minimal" } } : {}),
+          // Minimal reasoning for reasoning-capable models — cuts latency dramatically
+          ...((isOpenAi || isGemini3) ? { reasoning: { effort: "minimal" } } : {}),
         }),
         timeoutMs: tierCfg.tier === 'advanced' ? 25000 : 18000,
       });
