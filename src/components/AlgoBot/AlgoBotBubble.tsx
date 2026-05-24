@@ -70,7 +70,7 @@ export default function AlgoBotBubble() {
     }
   }, [user]);
 
-  const hidden = !user || !botEnabled || HIDDEN_ROUTES.some((r) => location.pathname.startsWith(r));
+  const hidden = !user || !botEnabled || sheetOpen || HIDDEN_ROUTES.some((r) => location.pathname.startsWith(r));
   if (hidden) return null;
 
   const onChartsPage = CHARTS_ROUTES.some((r) => location.pathname.startsWith(r));
