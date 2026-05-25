@@ -341,14 +341,8 @@ const App = () => {
     // Intercept OAuth response fragments that HashRouter would treat as routes.
     // Preview can return to /index.html#access_token=..., so complete the
     // session ourselves, then normalize back to the real HashRouter home route.
-    const hash = window.location.hash;
-    const isOAuthHash =
-      hash &&
-      (hash.includes('error=') ||
-        hash.includes('access_token=') ||
-        hash.includes('provider_token=') ||
-        hash.includes('refresh_token='));
-    if (isOAuthHash) {
+    const hash = initialHash || window.location.hash;
+    if (isOAuthHash(hash)) {
       const finishOAuthRedirect = async () => {
         const params = new URLSearchParams(hash.replace(/^#\/?/, '').replace(/^#/, ''));
         const errorDesc = params.get('error_description');
@@ -361,8 +355,7 @@ const App = () => {
           });
         }
 
-        try { window.history.replaceState(null, '', '/'); } catch {}
-        window.location.hash = '/';
+        cleanOAuthUrl();
 
         if (accessToken && refreshToken) {
           try {
