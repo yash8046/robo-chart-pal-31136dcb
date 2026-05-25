@@ -78,8 +78,6 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     setBudget(String(next));
   };
 
-  if (!open) return null;
-
   const numericAmount = Number(budget) || 0;
   const activeSymbol = allowSymbolInput ? symbolInput : defaultSymbol;
   const isValid = activeSymbol.trim().length > 0 && numericAmount > 0;
@@ -90,7 +88,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     let cancelled = false;
     setLivePriceInr(null);
     const sym = activeSymbol.trim().toUpperCase();
-    if (!sym) return;
+    if (!sym || !open) return;
     (async () => {
       try {
         if (assetType === 'crypto') {
