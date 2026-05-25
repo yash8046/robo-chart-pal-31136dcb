@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type WheelEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 
 export interface MarketTickerItem {
   name: string;
@@ -12,12 +13,21 @@ export interface MarketTickerItem {
   low?: number;
   previousClose?: number;
   volume?: number;
+  /** When 'USD', price is converted to INR using the live mid-market rate before display. */
+  quoteCurrency?: 'INR' | 'USD';
+  /** Per-troy-ounce → per-gram conversion (gold/silver/palladium futures quote per oz). */
+  perGram?: boolean;
 }
+
+const OUNCE_TO_GRAM = 31.1034768;
 
 const INDEX_PLACEHOLDERS: MarketTickerItem[] = [
   { name: 'NIFTY 50', symbol: '^NSEI', price: 23897.95, changePercent: -1.14, open: 24120.4, high: 24210.65, low: 23870.2, previousClose: 24172.55 },
   { name: 'SENSEX', symbol: '^BSESN', price: 76664.21, changePercent: -1.29, open: 77580.6, high: 77802.14, low: 76581.3, previousClose: 77664.38 },
   { name: 'BANK NIFTY', symbol: '^NSEBANK', price: 51200.45, changePercent: 0.45, open: 50982.1, high: 51360.75, low: 50844.25, previousClose: 50971.05 },
+  { name: 'GOLD /g', symbol: 'GC=F', price: 0, changePercent: 0, quoteCurrency: 'USD', perGram: true },
+  { name: 'SILVER /g', symbol: 'SI=F', price: 0, changePercent: 0, quoteCurrency: 'USD', perGram: true },
+  { name: 'PALLADIUM /g', symbol: 'PA=F', price: 0, changePercent: 0, quoteCurrency: 'USD', perGram: true },
 ];
 
 const INDEX_CACHE_TTL_MS = 60_000;
