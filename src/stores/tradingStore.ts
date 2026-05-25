@@ -464,19 +464,24 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
           const m = (s.metadata?.market || s.metadata?.asset_type || 'stock').toString();
           return m === 'stock';
         })
-        .map((s: any) => ({
-          id: `sip-${s.id}`,
-          symbol: s.symbol,
-          side: s.action as 'buy' | 'sell',
-          price: Number(s.price),
-          quantity: Number(s.quantity),
-          total: Number(s.total),
-          timestamp: new Date(s.executed_at).getTime(),
-          pnl: undefined,
-          charges: 0,
-          netAmount: undefined,
-          mode: 'sip' as const,
-        }));
+        .map((s: any) => {
+          const m = (s.metadata && typeof s.metadata === 'object') ? s.metadata : {};
+          const charges = Number(m.charges ?? 0);
+          const netAmount = m.net_amount != null ? Number(m.net_amount) : undefined;
+          return {
+            id: `sip-${s.id}`,
+            symbol: s.symbol,
+            side: s.action as 'buy' | 'sell',
+            price: Number(s.price),
+            quantity: Number(s.quantity),
+            total: Number(s.total),
+            timestamp: new Date(s.executed_at).getTime(),
+            pnl: undefined,
+            charges,
+            netAmount,
+            mode: 'sip' as const,
+          };
+        });
 
       // De-duplicate: a paper_trade row with mode='sip' for the same symbol within ±5s of a sip_transaction is the same event.
       const merged = [...baseTrades];
