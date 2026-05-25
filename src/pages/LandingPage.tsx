@@ -310,7 +310,7 @@ export default function LandingPage() {
         <GallerySection />
 
         {/* Features */}
-        <section className="max-w-4xl mx-auto px-5 py-10">
+        <section id="features" className="max-w-4xl mx-auto px-5 py-10 scroll-mt-20">
           <div className="text-center mb-8">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Everything you need to learn the market</h2>
             <p className="mt-2 text-sm text-muted-foreground">Built for curious traders, students and analysts.</p>
