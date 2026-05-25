@@ -7,6 +7,7 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { formatINR } from '@/lib/exchangeRate';
+import { calculateCharges } from '@/lib/tradingCharges';
 import { trackActionForAd } from '@/lib/adService';
 
 interface Props {
@@ -291,22 +292,40 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
             )}
           </div>
 
-          <div className="space-y-2 rounded-xl bg-muted/10 p-4">
-            <div className="flex justify-between text-xs">
-              <span className="text-muted-foreground/50">{isBuy && orderType === 'limit' ? 'Locked Amount' : 'Order Value'}</span>
-              <span className="font-mono font-bold text-foreground">{formatINR(total)}</span>
-            </div>
-            <div className="flex justify-between text-xs">
-              <span className="text-muted-foreground/50">Available Balance</span>
-              <span className="font-mono text-muted-foreground/70">{formatINR(balance)}</span>
-            </div>
-            {isBuy && qty > 0 && (
-              <div className="flex justify-between text-xs">
-                <span className="text-muted-foreground/50">Balance After</span>
-                <span className={`font-mono font-semibold ${total > balance ? 'text-loss' : 'text-foreground/70'}`}>{formatINR(balance - total)}</span>
+          {(() => {
+            const charges = calculateCharges({ market: 'crypto', notional: total, mode: 'regular' });
+            const totalDebit = isBuy ? total + charges.total : total - charges.total;
+            return (
+              <div className="space-y-2 rounded-xl bg-muted/10 p-4">
+                <div className="flex justify-between text-xs">
+                  <span className="text-muted-foreground/50">{isBuy && orderType === 'limit' ? 'Locked Amount' : 'Order Value'}</span>
+                  <span className="font-mono font-bold text-foreground">{formatINR(total)}</span>
+                </div>
+                {qty > 0 && (
+                  <div className="flex justify-between text-[11px]">
+                    <span className="text-muted-foreground/50">Est. Charges (fee + slippage)</span>
+                    <span className="font-mono text-muted-foreground/70">{formatINR(charges.total)}</span>
+                  </div>
+                )}
+                {qty > 0 && (
+                  <div className="flex justify-between text-xs pt-1 border-t border-border/10">
+                    <span className="text-muted-foreground/60 font-semibold">{isBuy ? 'Total Debit' : 'Net Credit'}</span>
+                    <span className={`font-mono font-bold ${isBuy ? 'text-loss/80' : 'text-gain'}`}>{formatINR(totalDebit)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-xs">
+                  <span className="text-muted-foreground/50">Available Balance</span>
+                  <span className="font-mono text-muted-foreground/70">{formatINR(balance)}</span>
+                </div>
+                {isBuy && qty > 0 && (
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground/50">Balance After</span>
+                    <span className={`font-mono font-semibold ${totalDebit > balance ? 'text-loss' : 'text-foreground/70'}`}>{formatINR(balance - totalDebit)}</span>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            );
+          })()}
 
           {errorMsg && (
             <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-loss/5 border border-loss/10">

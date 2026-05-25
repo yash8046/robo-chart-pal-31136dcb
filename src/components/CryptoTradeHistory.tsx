@@ -113,6 +113,9 @@ export default function CryptoTradeHistory() {
                 </div>
                 <div className="text-right ml-3">
                   <p className="text-[11px] font-mono text-foreground/60">{formatINR(trade.price)}</p>
+                  {(trade as any).charges !== undefined && (trade as any).charges > 0 && (
+                    <p className="text-[9px] font-mono text-muted-foreground/50">Fee {formatINR((trade as any).charges)}</p>
+                  )}
                   {trade.pnl !== undefined && (
                     <p className={`text-[11px] font-mono font-semibold ${trade.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
                       {trade.pnl >= 0 ? '+' : ''}{formatINR(Math.abs(trade.pnl))}
