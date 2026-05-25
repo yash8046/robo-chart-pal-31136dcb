@@ -2897,6 +2897,7 @@ export type Database = {
         Args: { _order_id: string; _reason?: string; _user_id: string }
         Returns: Json
       }
+      expire_overdue_subscriptions: { Args: never; Returns: number }
       get_admin_dashboard_stats: { Args: never; Returns: Json }
       get_cron_secret: { Args: never; Returns: string }
       get_order_system_diagnostics: { Args: never; Returns: Json }
