@@ -197,6 +197,32 @@ export default function TradePanel() {
     ? (orderType === 'bracket' ? 'PLACE BRACKET' : orderType === 'limit' ? 'LIMIT BUY' : 'LONG')
     : 'EXIT';
 
+  const indexBlocked = isUntradeableIndex(selectedSymbol, resolvedYahooSymbol);
+
+  if (indexBlocked) {
+    return (
+      <div className="flex flex-col rounded-2xl bg-card/40 overflow-hidden">
+        <div className="px-4 py-2.5 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Zap className="w-3.5 h-3.5 text-warning/70" />
+            <span className="text-[12px] font-semibold text-foreground/80">Simulate</span>
+          </div>
+        </div>
+        <div className="px-4 pb-4 pt-1 space-y-2">
+          <div className="rounded-xl border border-border/40 bg-card/30 p-3 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-warning/80 shrink-0 mt-0.5" />
+            <div className="text-[11px] leading-snug text-muted-foreground">
+              <span className="block text-foreground/90 font-semibold text-[12px] mb-0.5">
+                {displayStockSymbol(selectedSymbol)} is an index
+              </span>
+              Indices like NIFTY 50, SENSEX and BANK NIFTY are tracked for chart analysis only — they can&apos;t be bought or sold. Pick a stock from your watchlist to simulate a trade.
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col rounded-2xl bg-card/40 overflow-hidden">
       {/* Header */}
