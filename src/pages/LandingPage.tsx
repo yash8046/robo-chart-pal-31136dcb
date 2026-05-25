@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import { Helmet } from 'react-helmet-async';
@@ -6,19 +6,10 @@ import {
   Zap, Activity, Bitcoin, BarChart3, FlaskConical, ShieldCheck, ArrowRight,
   Sun, Moon, Monitor, Sparkles, TrendingUp, Brain, LineChart, Target,
   Wallet, Bell, BookOpen, Trophy, Check, Star,
-  X,
 } from 'lucide-react';
-import screenChart from '@/assets/landing-screen-chart.png';
-import screenAi from '@/assets/landing-screen-ai.png';
-import screenPortfolio from '@/assets/landing-screen-portfolio.png';
 
 const SITE_URL = 'https://algoinsight.in';
 
-const GALLERY = [
-  { src: screenChart, title: 'Pro charts on mobile', caption: '60+ drawing tools and indicators on real‑time NSE & US data.' },
-  { src: screenAi, title: 'AI Insight engine', caption: 'Observational, non‑advisory AI commentary with a confidence gauge.' },
-  { src: screenPortfolio, title: 'Virtual portfolio', caption: 'Track P&L, win rate and holdings — entirely with paper money.' },
-];
 
 const FAQS = [
   { q: 'Is AlgoInsight free?', a: 'Yes — core features are free. Optional credits unlock advanced AI insights and higher usage limits.' },
@@ -31,114 +22,66 @@ const FAQS = [
 function ThemeSwitcher() {
   const { theme, setTheme } = useTheme();
   const current = theme ?? 'system';
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [open]);
+
   const opts = [
     { key: 'light', Icon: Sun, label: 'Light' },
     { key: 'dark', Icon: Moon, label: 'Dark' },
     { key: 'system', Icon: Monitor, label: 'Auto' },
   ] as const;
+
+  const CurrentIcon = (opts.find((o) => o.key === current) ?? opts[2]).Icon;
+
   return (
-    <div className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-muted/60 border border-border/50 backdrop-blur">
-      {opts.map(({ key, Icon, label }) => {
-        const active = current === key;
-        return (
-          <button
-            key={key}
-            onClick={() => setTheme(key)}
-            aria-label={`${label} theme`}
-            title={label}
-            className={`p-1.5 rounded-full transition-all ${
-              active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Icon className="w-3.5 h-3.5" />
-          </button>
-        );
-      })}
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Theme"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="p-2 rounded-full bg-muted/60 border border-border/50 backdrop-blur text-muted-foreground hover:text-foreground transition"
+      >
+        <CurrentIcon className="w-4 h-4" />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 mt-2 p-1 rounded-xl border border-border bg-popover/95 backdrop-blur-xl shadow-xl z-40 min-w-[140px] animate-in fade-in zoom-in-95"
+        >
+          {opts.map(({ key, Icon, label }) => {
+            const active = current === key;
+            return (
+              <button
+                key={key}
+                role="menuitemradio"
+                aria-checked={active}
+                onClick={() => { setTheme(key); setOpen(false); }}
+                className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
+                  active ? 'bg-primary/15 text-primary' : 'text-foreground hover:bg-muted'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
 
 
-
-// -------- Gallery with lightbox --------
-function GallerySection() {
-  const [open, setOpen] = useState<number | null>(null);
-  return (
-    <section id="gallery" className="max-w-5xl mx-auto px-5 py-12 scroll-mt-20">
-      <div className="text-center mb-8">
-        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">See it in action</h2>
-        <p className="mt-2 text-sm text-muted-foreground">A few screens from the mobile app — tap to expand.</p>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {GALLERY.map((g, i) => (
-          <button
-            key={g.title}
-            onClick={() => setOpen(i)}
-            className="group relative rounded-2xl border border-border bg-card/70 backdrop-blur overflow-hidden text-left hover:border-primary/40 hover:-translate-y-0.5 transition-all hover:shadow-[0_12px_32px_-12px_hsl(var(--primary)/0.35)]"
-          >
-            <div className="aspect-[9/16] overflow-hidden bg-muted/30">
-              <img
-                src={g.src}
-                alt={g.title}
-                loading="lazy"
-                width={1024}
-                height={1024}
-                className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
-              />
-            </div>
-            <div className="p-3">
-              <h3 className="font-semibold text-sm">{g.title}</h3>
-              <p className="mt-0.5 text-[11px] text-muted-foreground leading-relaxed">{g.caption}</p>
-            </div>
-          </button>
-        ))}
-      </div>
-
-      {/* Lightbox */}
-      {open !== null && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={GALLERY[open].title}
-          onClick={() => setOpen(null)}
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in"
-        >
-          <button
-            onClick={() => setOpen(null)}
-            aria-label="Close"
-            className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-md w-full"
-          >
-            <img
-              src={GALLERY[open].src}
-              alt={GALLERY[open].title}
-              className="w-full rounded-2xl shadow-2xl"
-            />
-            <div className="mt-3 text-center text-white">
-              <p className="font-semibold">{GALLERY[open].title}</p>
-              <p className="mt-1 text-xs text-white/70">{GALLERY[open].caption}</p>
-            </div>
-            <div className="mt-4 flex items-center justify-center gap-2">
-              {GALLERY.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => setOpen(i)}
-                  className={`w-2 h-2 rounded-full transition ${i === open ? 'bg-primary w-6' : 'bg-white/40'}`}
-                  aria-label={`Go to image ${i + 1}`}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
 
 
 // -------- Page --------
@@ -216,7 +159,7 @@ export default function LandingPage() {
         </div>
         <div className="flex items-center gap-2">
           <nav className="hidden md:flex items-center gap-1 text-xs font-medium text-muted-foreground mr-2">
-            <a href="#gallery" className="px-2.5 py-1.5 rounded hover:text-foreground">Gallery</a>
+            
             <a href="#features" className="px-2.5 py-1.5 rounded hover:text-foreground">Features</a>
             <a href="#faq" className="px-2.5 py-1.5 rounded hover:text-foreground">FAQ</a>
           </nav>
@@ -306,8 +249,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Gallery */}
-        <GallerySection />
 
         {/* Features */}
         <section id="features" className="max-w-4xl mx-auto px-5 py-10 scroll-mt-20">
@@ -500,7 +441,7 @@ export default function LandingPage() {
             <div>
               <h4 className="text-[11px] font-bold tracking-wider text-foreground uppercase">Product</h4>
               <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
-                <li><a href="#gallery" className="hover:text-primary">Gallery</a></li>
+                
                 <li><a href="#features" className="hover:text-primary">Features</a></li>
                 <li><a href="#faq" className="hover:text-primary">FAQ</a></li>
                 <li><a href="https://play.google.com/store/apps/details?id=com.algo.insight" target="_blank" rel="noopener noreferrer" className="hover:text-primary">Android app</a></li>
