@@ -202,6 +202,9 @@ const standaloneRouteMap = {
   '/auth/callback': <AuthCallbackPage />,
   '/native-auth': <NativeAuthRelay />,
   '/unsubscribe': <UnsubscribePage />,
+  '/privacy': <PrivacyPolicy />,
+  '/terms': <TermsOfService />,
+  '/disclaimer': <DisclaimerPage />,
 } as const;
 
 /** Re-applies native status bar config on every route change */
