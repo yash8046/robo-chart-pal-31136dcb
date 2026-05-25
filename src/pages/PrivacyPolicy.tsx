@@ -84,8 +84,9 @@ export default function PrivacyPolicy() {
             </Section>
           </div>
         </div>
+        </div>
       </div>
-    </div>
+    </DesktopLayout>
   );
 }
 
