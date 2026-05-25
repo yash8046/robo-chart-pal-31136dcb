@@ -738,12 +738,12 @@ export default function StockDetailPage() {
 
       const rawCandles = chartData.candles || [];
       // Convert candles to INR for US stocks so chart values match header price
-      const candles = isIndian ? rawCandles : rawCandles.map(c => ({
+      const candles = isIndian && !isMetal ? rawCandles : rawCandles.map(c => ({
         ...c,
-        open: c.open * rate,
-        high: c.high * rate,
-        low: c.low * rate,
-        close: c.close * rate,
+        open: c.open * convRate,
+        high: c.high * convRate,
+        low: c.low * convRate,
+        close: c.close * convRate,
       }));
       setChartCandles(candles);
 
