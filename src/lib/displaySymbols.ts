@@ -13,6 +13,7 @@ const INDEX_DISPLAY_NAMES: Record<string, string> = {
   'GC=F': 'GOLD /g',
   'SI=F': 'SILVER /g',
   'PA=F': 'PALLADIUM /g',
+  'PL=F': 'PLATINUM /g',
 };
 
 export function displayStockSymbol(symbol?: string, fallback?: string) {
