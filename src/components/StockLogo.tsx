@@ -321,6 +321,7 @@ const MANUAL_LOGO_SYMBOLS = new Set([
   'TATACOMM', 'ABCAPITAL',
   'WAAREEENER', 'TVSELECT', 'OLAELEC', 'IRMENERGY', 'SYLPH',
   'V', 'VISA',
+  'GC_F', 'SI_F', 'PA_F', 'GOLD', 'SILVER', 'PALLADIUM',
 ]);
 
 async function requestServerSeed(sym: string, domain: string | null, name?: string) {
@@ -379,7 +380,9 @@ type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drred
   | 'marico' | 'godrejcp' | 'pidilite' | 'havells' | 'siemens' | 'bhel' | 'bel' | 'hal' | 'muthoot' | 'bob'
   | 'pnb' | 'canbk' | 'yesbank' | 'idfc' | 'hdfclife' | 'sbilife'
   | 'shop' | 'sq' | 'abnb' | 'dash' | 'rblx' | 'zm' | 'ddog' | 'roku' | 'snap' | 'pins'
-  | 'lyft' | 'net' | 'crwd' | 'mdb';
+  | 'lyft' | 'net' | 'crwd' | 'mdb'
+  // ---- Precious metals (Yahoo futures) ----
+  | 'gold' | 'silver' | 'palladium';
 
 function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
   const sym = cleanSymbol(symbol);
@@ -440,6 +443,10 @@ function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
     SHOP: 'shop', SQ: 'sq', ABNB: 'abnb', DASH: 'dash', RBLX: 'rblx',
     ZM: 'zm', DDOG: 'ddog', ROKU: 'roku', SNAP: 'snap', PINS: 'pins',
     LYFT: 'lyft', NET: 'net', CRWD: 'crwd', MDB: 'mdb',
+    // ---- Precious metals (Yahoo futures symbols become GC_F / SI_F / PA_F after cleanSymbol) ----
+    GC_F: 'gold', GOLD: 'gold',
+    SI_F: 'silver', SILVER: 'silver',
+    PA_F: 'palladium', PALLADIUM: 'palladium',
   };
   return map[sym] || null;
 }
@@ -1215,6 +1222,55 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
   if (kind === 'crwd') return <Wordmark bg="#E2231A" text="CrowdStrike" size={8} />;
   if (kind === 'mdb') return <Wordmark bg="#00684A" text="Mongo" size={12} sub="DB" />;
 
+
+  if (kind === 'gold') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <defs>
+          <radialGradient id="goldG" cx="35%" cy="30%" r="75%">
+            <stop offset="0%" stopColor="#FFF4C2" />
+            <stop offset="45%" stopColor="#F2C84B" />
+            <stop offset="100%" stopColor="#A8761A" />
+          </radialGradient>
+        </defs>
+        <rect width="64" height="64" rx="14" fill="#1A1408" />
+        <circle cx="32" cy="32" r="22" fill="url(#goldG)" stroke="#7A540F" strokeWidth="1.2" />
+        <text x="32" y="38" textAnchor="middle" fill="#5C3A05" fontFamily="Inter, Arial, sans-serif" fontSize="16" fontWeight="900" letterSpacing="-0.5">Au</text>
+      </svg>
+    );
+  }
+  if (kind === 'silver') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <defs>
+          <radialGradient id="silverG" cx="35%" cy="30%" r="75%">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="50%" stopColor="#D8DDE3" />
+            <stop offset="100%" stopColor="#7E8893" />
+          </radialGradient>
+        </defs>
+        <rect width="64" height="64" rx="14" fill="#0F1318" />
+        <circle cx="32" cy="32" r="22" fill="url(#silverG)" stroke="#5A6470" strokeWidth="1.2" />
+        <text x="32" y="38" textAnchor="middle" fill="#37404A" fontFamily="Inter, Arial, sans-serif" fontSize="16" fontWeight="900" letterSpacing="-0.5">Ag</text>
+      </svg>
+    );
+  }
+  if (kind === 'palladium') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <defs>
+          <radialGradient id="pallG" cx="35%" cy="30%" r="75%">
+            <stop offset="0%" stopColor="#F4F6F9" />
+            <stop offset="50%" stopColor="#B8C2CE" />
+            <stop offset="100%" stopColor="#5E6B7A" />
+          </radialGradient>
+        </defs>
+        <rect width="64" height="64" rx="14" fill="#0B1018" />
+        <circle cx="32" cy="32" r="22" fill="url(#pallG)" stroke="#3E4A58" strokeWidth="1.2" />
+        <text x="32" y="38" textAnchor="middle" fill="#252E3A" fontFamily="Inter, Arial, sans-serif" fontSize="16" fontWeight="900" letterSpacing="-0.5">Pd</text>
+      </svg>
+    );
+  }
 
   return null;
 }
