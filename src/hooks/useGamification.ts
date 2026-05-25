@@ -230,6 +230,15 @@ export function useGamification() {
       return;
     }
 
+    // Any other error (e.g. offline / network failure) — abort silently.
+    // Do NOT celebrate, do NOT award XP, do NOT mark as unlocked locally.
+    // The migration hook will retry the unlock on the next session when online,
+    // and that retry will be the single source of truth for the celebration.
+    if (insertErr) {
+      inFlightUnlocksRef.current.delete(achievementId);
+      return;
+    }
+
     setState(prev => ({
       ...prev,
       unlockedAchievements: prev.unlockedAchievements.includes(achievementId)
