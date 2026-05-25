@@ -365,6 +365,29 @@ async function processSip(
     });
     if (tradeErr) console.error(`[SIP ${planId}] paper_trades insert error`, tradeErr);
 
+    // Mirror charges + breakdown onto the sip_transactions row so the SIP-only
+    // history (and per-holding aggregates) can show fees without joining tables.
+    try {
+      const { data: stxRow } = await supabase
+        .from("sip_transactions")
+        .select("id, metadata")
+        .eq("execution_key", executionKey)
+        .maybeSingle();
+      if (stxRow?.id) {
+        const baseMeta = (stxRow.metadata && typeof stxRow.metadata === "object") ? stxRow.metadata : {};
+        await supabase.from("sip_transactions").update({
+          metadata: {
+            ...baseMeta,
+            charges: charges.total,
+            charges_breakdown: charges,
+            net_amount: netAmount,
+            gross_amount: monthlyBudget,
+            mode: "sip",
+          },
+        }).eq("id", stxRow.id);
+      }
+    } catch (e) { console.error(`[SIP ${planId}] sip_transactions metadata update error`, e); }
+
     // Track buy-side charges on the position for accurate realized P&L on partial sells.
     try {
       const { data: pos } = await supabase
