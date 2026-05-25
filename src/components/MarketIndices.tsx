@@ -137,7 +137,7 @@ export function MarketTicker({
                   className="flex shrink-0 items-center gap-x-2 whitespace-nowrap text-left transition-transform duration-100 active:scale-95"
                 >
                   <span className="text-[12px] font-medium text-muted-foreground">{item.name}</span>
-                  <span className="font-mono text-[12px] font-medium text-foreground">{formatIndexPrice(item.price)}</span>
+                  <span className="font-mono text-[12px] font-medium text-foreground">{formatIndexPrice(item)}</span>
                   <span className={`rounded-md px-1.5 py-[2px] font-mono text-[12px] font-medium ${isPositive ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
                     {formatChangePercent(item.changePercent)}
                   </span>
@@ -155,6 +155,13 @@ export default function MarketIndices() {
   const navigate = useNavigate();
   const [indices, setIndices] = useState<MarketTickerItem[]>(cachedIndices?.items || INDEX_PLACEHOLDERS);
   const [loading, setLoading] = useState(!cachedIndices);
+  const [usdToInr, setUsdToInr] = useState(85.5);
+
+  useEffect(() => {
+    getUsdToInrRate().then(setUsdToInr).catch(() => {});
+    const unsub = subscribeToRate(setUsdToInr);
+    return unsub;
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -168,14 +175,22 @@ export default function MarketIndices() {
 
       indicesRequest ||= Promise.allSettled(
         INDEX_PLACEHOLDERS.map(async (item) => {
-          const snapshot = await fetchYahooFinanceData(item.symbol, 'SD_1D', false, 'IN', false, true);
+          const region = item.quoteCurrency === 'USD' ? 'US' : 'IN';
+          const snapshot = await fetchYahooFinanceData(item.symbol, 'SD_1D', false, region, false, true);
           const candles = snapshot.candles || [];
           const latest = candles[candles.length - 1];
           const highs = candles.map((c) => c.high);
           const lows = candles.map((c) => c.low);
           const volumes = candles.map((c) => c.volume);
-          const price = parseMarketNumber(snapshot.regularMarketPrice || latest?.close || item.price);
-          const previousClose = parseMarketNumber(snapshot.previousClose || item.previousClose || item.price);
+          let price = parseMarketNumber(snapshot.regularMarketPrice || latest?.close || item.price);
+          let previousClose = parseMarketNumber(snapshot.previousClose || item.previousClose || item.price);
+
+          // Metals quoted in USD per troy ounce → convert to INR per gram for ₹ display
+          if (item.quoteCurrency === 'USD') {
+            const factor = item.perGram ? usdToInr / OUNCE_TO_GRAM : usdToInr;
+            price = price * factor;
+            previousClose = previousClose * factor;
+          }
 
           return {
             ...item,
@@ -209,13 +224,16 @@ export default function MarketIndices() {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, []);
+  }, [usdToInr]);
 
   return (
     <MarketTicker
       items={indices}
       loading={loading}
-      onSelect={(item) => navigate(`/stock/${encodeURIComponent(item.symbol)}`)}
+      onSelect={(item) => {
+        // Metals: open the underlying futures symbol in the stock detail view
+        navigate(`/stock/${encodeURIComponent(item.symbol)}`);
+      }}
     />
   );
 }
