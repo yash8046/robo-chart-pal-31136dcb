@@ -287,7 +287,7 @@ export default function ProfilePage() {
         {/* ─── App Version ─── */}
         <div className="px-4 pb-6 pt-2">
           <p className="text-center text-[10px] text-muted-foreground/40 font-mono">
-            Algo Insight v4.4 • Build 44
+            Algo Insight v4.9 • Build 49
           </p>
         </div>
       </div>

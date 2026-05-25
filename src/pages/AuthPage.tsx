@@ -242,7 +242,7 @@ export default function AuthPage() {
         </div>
 
 
-        <p className="text-[11px] text-muted-foreground text-center mt-4">Paper trading platform · No real money involved · v4.4</p>
+        <p className="text-[11px] text-muted-foreground text-center mt-4">Paper trading platform · No real money involved · v4.9</p>
         <p className="text-[11px] text-muted-foreground text-center mt-2">
           <a href="/privacy" className="hover:text-primary underline-offset-2 hover:underline">Privacy Policy</a>
           <span className="mx-2">·</span>
