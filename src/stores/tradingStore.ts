@@ -1056,15 +1056,23 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const fresh = assertFreshStockQuote(data, pos.yahooSymbol || data.symbol);
     const exitPrice = pos.yahooSymbol && !isIndianYahooSymbol(pos.yahooSymbol) ? fresh.price * latestUsdToInr : fresh.price;
     logTradePrice({ market: 'stock', symbol: pos.symbol, side: 'sell', price: exitPrice, timestamp: fresh.timestamp, source: fresh.source });
-    const pnl = (exitPrice - pos.entryPrice) * pos.quantity;
+    const sellTotal = exitPrice * pos.quantity;
+    const isUS = pos.yahooSymbol ? !isIndianYahooSymbol(pos.yahooSymbol) : false;
+    const charges = calculateCharges({ market: isUS ? 'us_stock' : 'in_stock', notional: sellTotal, mode: 'regular' });
+    const pnl = calculateRealizedPnL({
+      quantity: pos.quantity, avgBuyPrice: pos.entryPrice, sellPrice: exitPrice,
+      proRataBuyCharges: pos.totalBuyCharges || 0, sellCharges: charges.total,
+    });
+    const netCredit = sellTotal - charges.total;
     const trade: Trade = {
       id: crypto.randomUUID(),
       symbol: pos.symbol, side: 'sell',
       price: exitPrice, quantity: pos.quantity,
-      total: exitPrice * pos.quantity,
+      total: sellTotal,
       timestamp: Date.now(), pnl,
+      charges: charges.total, netAmount: netCredit, mode: 'regular',
     };
-    const newBalance = state.balance + trade.total;
+    const newBalance = state.balance + netCredit;
     set({
       balance: newBalance,
       positions: state.positions.filter(p => p.id !== positionId),
@@ -1072,7 +1080,14 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     });
 
     const results = await Promise.all([
-      supabase.from('paper_trades').insert({ id: trade.id, symbol: pos.symbol, side: 'sell', price: exitPrice, quantity: pos.quantity, total: trade.total, pnl, market: 'stock', currency: 'INR', user_id: userId }),
+      supabase.from('paper_trades').insert({
+        id: trade.id, symbol: pos.symbol, side: 'sell', price: exitPrice, quantity: pos.quantity,
+        total: sellTotal, pnl,
+        charges: charges.total,
+        charges_breakdown: { brokerage: charges.brokerage, exchange: charges.exchange, gst: charges.gst, slippage: charges.slippage },
+        net_amount: netCredit, mode: 'regular',
+        market: 'stock', currency: 'INR', user_id: userId,
+      } as any),
       supabase.from('paper_positions').delete().eq('id', positionId),
       supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
     ]);
