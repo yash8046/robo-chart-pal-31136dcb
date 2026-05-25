@@ -7,6 +7,7 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { assertFreshStockQuote, isStockMarketOpen, isLikelyMarketHoliday, lastKnownStockPrice, logTradePrice, getMarketSession } from '@/lib/tradePriceSafety';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import { calculateCharges, calculateRealizedPnL, setExitChargeUsdInr, type ChargeMarket } from '@/lib/tradingCharges';
 
 const formatINR = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -150,6 +151,8 @@ export interface Position {
   quantity: number;
   currentPrice: number;
   timestamp: number;
+  /** Buy-side charges still allocated to the held quantity. */
+  totalBuyCharges?: number;
 }
 
 export interface Trade {
@@ -161,6 +164,12 @@ export interface Trade {
   total: number;
   timestamp: number;
   pnl?: number;
+  /** Total fees charged on this fill (₹). */
+  charges?: number;
+  /** Net debit (buy) or credit (sell) after charges. */
+  netAmount?: number;
+  /** `'regular'` for normal orders, `'sip'` for scheduled SIP executions. */
+  mode?: 'regular' | 'sip';
 }
 
 export interface WatchlistItem {
@@ -224,8 +233,8 @@ const normalizeStoredStockPrice = (value: number, yahooSymbol?: string, referenc
 };
 
 let latestUsdToInr = 85.5;
-getUsdToInrRate().then((rate) => { latestUsdToInr = rate; }).catch(() => {});
-subscribeToRate((rate) => { latestUsdToInr = rate; });
+getUsdToInrRate().then((rate) => { latestUsdToInr = rate; setExitChargeUsdInr(rate); }).catch(() => {});
+subscribeToRate((rate) => { latestUsdToInr = rate; setExitChargeUsdInr(rate); });
 
 const SIMULATION_INITIAL_BALANCE = 1000000;
 
