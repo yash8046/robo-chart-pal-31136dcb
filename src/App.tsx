@@ -321,20 +321,32 @@ const App = () => {
       runBootstrap();
     }
 
-    // Intercept OAuth error fragments that HashRouter would treat as routes
+    // Intercept OAuth response fragments that HashRouter would treat as routes.
+    // Covers BOTH errors and successful token redirects (#access_token=...).
     const hash = window.location.hash;
-    if (hash && hash.includes('error=')) {
-      const params = new URLSearchParams(hash.replace(/^#/, ''));
+    const isOAuthHash =
+      hash &&
+      (hash.includes('error=') ||
+        hash.includes('access_token=') ||
+        hash.includes('provider_token=') ||
+        hash.includes('refresh_token='));
+    if (isOAuthHash) {
+      const params = new URLSearchParams(hash.replace(/^#\/?/, '').replace(/^#/, ''));
       const errorDesc = params.get('error_description');
       if (errorDesc) {
-        // Dynamically import to avoid circular deps
         import('sonner').then(({ toast }) => {
           toast.error(errorDesc.replace(/\+/g, ' '));
         });
       }
-      // Clear the error hash and go to root
-      window.location.hash = '/';
+      // Let the supabase client consume the tokens from the URL first,
+      // then clear the hash and send the user to the home route so
+      // ProtectedRoute can render the authed app.
+      setTimeout(() => {
+        try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
+        window.location.hash = '/';
+      }, 0);
     }
+
   }, []);
 
   const standaloneRoute = standaloneRouteMap[window.location.pathname as keyof typeof standaloneRouteMap];
