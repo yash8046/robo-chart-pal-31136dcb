@@ -30,6 +30,20 @@ function getOrdinal(n: number): string {
   return s[(v - 20) % 10] || s[v] || s[0];
 }
 
+function Row({ label, value, tone = 'default' }: { label: string; value: string; tone?: 'default' | 'muted' | 'strong' }) {
+  const valClass =
+    tone === 'strong' ? 'text-foreground font-bold' :
+    tone === 'muted'  ? 'text-muted-foreground' :
+                        'text-foreground/85';
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-muted-foreground/80">{label}</span>
+      <span className={`font-mono tabular-nums ${valClass}`}>{value}</span>
+    </div>
+  );
+}
+
+
 export default function SipCreateModal({ open, onClose, defaultAssetType = 'stock', defaultSymbol = '', allowSymbolInput = false }: Props) {
   const createSip = useCreateSip();
   const { data: sipPlans } = useSipPlans();
@@ -473,19 +487,6 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-function Row({ label, value, tone = 'default' }: { label: string; value: string; tone?: 'default' | 'muted' | 'strong' }) {
-  const valClass =
-    tone === 'strong' ? 'text-foreground font-bold' :
-    tone === 'muted'  ? 'text-muted-foreground' :
-                        'text-foreground/85';
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-muted-foreground/80">{label}</span>
-      <span className={`font-mono tabular-nums ${valClass}`}>{value}</span>
     </div>
   );
 }
