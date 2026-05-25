@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import { Helmet } from 'react-helmet-async';
@@ -6,19 +6,10 @@ import {
   Zap, Activity, Bitcoin, BarChart3, FlaskConical, ShieldCheck, ArrowRight,
   Sun, Moon, Monitor, Sparkles, TrendingUp, Brain, LineChart, Target,
   Wallet, Bell, BookOpen, Trophy, Check, Star,
-  X,
 } from 'lucide-react';
-import screenChart from '@/assets/landing-screen-chart.png';
-import screenAi from '@/assets/landing-screen-ai.png';
-import screenPortfolio from '@/assets/landing-screen-portfolio.png';
 
 const SITE_URL = 'https://algoinsight.in';
 
-const GALLERY = [
-  { src: screenChart, title: 'Pro charts on mobile', caption: '60+ drawing tools and indicators on real‑time NSE & US data.' },
-  { src: screenAi, title: 'AI Insight engine', caption: 'Observational, non‑advisory AI commentary with a confidence gauge.' },
-  { src: screenPortfolio, title: 'Virtual portfolio', caption: 'Track P&L, win rate and holdings — entirely with paper money.' },
-];
 
 const FAQS = [
   { q: 'Is AlgoInsight free?', a: 'Yes — core features are free. Optional credits unlock advanced AI insights and higher usage limits.' },
