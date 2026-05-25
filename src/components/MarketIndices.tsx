@@ -45,10 +45,15 @@ const parseMarketNumber = (value: number | string | undefined) => {
   return 0;
 };
 
-const formatIndexPrice = (value: number | string) => {
+const formatIndexPrice = (item: MarketTickerItem) => {
+  const isUSD = item.quoteCurrency === 'USD';
+  const value = item.price;
   if (typeof value === 'string' && value.trim()) return value.replace(/^₹/, '');
   const parsed = parseMarketNumber(value);
-  return parsed > 0 ? parsed.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—';
+  if (parsed <= 0) return '—';
+  const prefix = isUSD ? '' : '';
+  const formatted = parsed.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return isUSD ? `₹${formatted}` : `${prefix}${formatted}`;
 };
 
 const formatChangePercent = (value: number | string) => {
