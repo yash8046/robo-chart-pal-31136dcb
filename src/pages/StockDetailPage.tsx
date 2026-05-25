@@ -94,6 +94,18 @@ const NIFTY_50_SYMBOLS = [
 ] as const;
 
 const NIFTY_50_INDEX_SYMBOLS = new Set(['^NSEI', 'NSEI', 'NIFTY 50', 'NIFTY_50']);
+const METAL_SYMBOLS = new Set(['GC=F', 'SI=F', 'PA=F']);
+const UNTRADEABLE_SYMBOLS = new Set([
+  '^NSEI', 'NSEI', 'NIFTY 50', 'NIFTY_50', 'NIFTY50',
+  '^BSESN', 'BSESN', 'SENSEX',
+  '^NSEBANK', 'NSEBANK', 'BANK NIFTY', 'BANKNIFTY',
+  'GC=F', 'SI=F', 'PA=F',
+]);
+const OUNCE_TO_GRAM = 31.1034768;
+const isUntradeable = (sym?: string, yahooSym?: string) => {
+  const norm = (s?: string) => (s || '').toUpperCase().trim();
+  return UNTRADEABLE_SYMBOLS.has(norm(sym)) || UNTRADEABLE_SYMBOLS.has(norm(yahooSym)) || norm(sym).startsWith('^') || norm(yahooSym).startsWith('^');
+};
 
 function formatLargeNumber(n: number) {
   if (n >= 1e12) return `₹${(n / 1e12).toFixed(2)}T`;
