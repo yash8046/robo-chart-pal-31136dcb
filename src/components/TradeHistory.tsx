@@ -100,7 +100,7 @@ export default function TradeHistory() {
               <StockLogo symbol={trade.symbol} size="sm" className="rounded-lg" />
               {/* Left: Symbol + Time */}
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-mono text-[12px] font-semibold text-foreground/85">{trade.symbol}</span>
                   <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
                     trade.side === 'buy'
@@ -109,6 +109,11 @@ export default function TradeHistory() {
                   }`}>
                     {trade.side === 'buy' ? 'Buy' : 'Sell'}
                   </span>
+                  {trade.mode === 'sip' && (
+                    <span className="text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider bg-primary/10 text-primary/80">
+                      SIP
+                    </span>
+                  )}
                 </div>
                 <p className="text-[9px] text-muted-foreground/30 mt-0.5 font-mono">
                   {new Date(trade.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}

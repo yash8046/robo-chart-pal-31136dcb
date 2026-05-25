@@ -429,29 +429,70 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         });
       }
 
-      const { data: tradeData } = await supabase
-        .from('paper_trades')
-        .select('*')
-        .eq('market', 'stock')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false });
-      if (tradeData) {
-        set({
-          trades: tradeData.map((t: any) => ({
-            id: t.id,
-            symbol: t.symbol,
-            side: t.side as 'buy' | 'sell',
-            price: Number(t.price),
-            quantity: Number(t.quantity),
-            total: Number(t.total),
-            timestamp: new Date(t.created_at).getTime(),
-            pnl: t.pnl === null ? undefined : Number(t.pnl),
-            charges: t.charges === null ? 0 : Number(t.charges ?? 0),
-            netAmount: t.net_amount === null ? undefined : Number(t.net_amount),
-            mode: (t.mode as 'regular' | 'sip') ?? 'regular',
-          })),
-        });
+      const [{ data: tradeData }, { data: sipTxData }] = await Promise.all([
+        supabase
+          .from('paper_trades')
+          .select('*')
+          .eq('market', 'stock')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('sip_transactions')
+          .select('*')
+          .eq('user_id', userId)
+          .eq('status', 'success')
+          .order('executed_at', { ascending: false }),
+      ]);
+
+      const baseTrades = (tradeData ?? []).map((t: any) => ({
+        id: t.id,
+        symbol: t.symbol,
+        side: t.side as 'buy' | 'sell',
+        price: Number(t.price),
+        quantity: Number(t.quantity),
+        total: Number(t.total),
+        timestamp: new Date(t.created_at).getTime(),
+        pnl: t.pnl === null ? undefined : Number(t.pnl),
+        charges: t.charges === null ? 0 : Number(t.charges ?? 0),
+        netAmount: t.net_amount === null ? undefined : Number(t.net_amount),
+        mode: (t.mode as 'regular' | 'sip') ?? 'regular',
+      }));
+
+      // Merge SIP transactions (stock-side) — historical SIPs that aren't mirrored in paper_trades.
+      const sipTrades = (sipTxData ?? [])
+        .filter((s: any) => {
+          const m = (s.metadata?.market || s.metadata?.asset_type || 'stock').toString();
+          return m === 'stock';
+        })
+        .map((s: any) => ({
+          id: `sip-${s.id}`,
+          symbol: s.symbol,
+          side: s.action as 'buy' | 'sell',
+          price: Number(s.price),
+          quantity: Number(s.quantity),
+          total: Number(s.total),
+          timestamp: new Date(s.executed_at).getTime(),
+          pnl: undefined,
+          charges: 0,
+          netAmount: undefined,
+          mode: 'sip' as const,
+        }));
+
+      // De-duplicate: a paper_trade row with mode='sip' for the same symbol within ±5s of a sip_transaction is the same event.
+      const merged = [...baseTrades];
+      for (const st of sipTrades) {
+        const dup = merged.find(
+          (t) =>
+            t.mode === 'sip' &&
+            t.symbol === st.symbol &&
+            t.side === st.side &&
+            Math.abs(t.timestamp - st.timestamp) < 5000,
+        );
+        if (!dup) merged.push(st);
       }
+      merged.sort((a, b) => b.timestamp - a.timestamp);
+      set({ trades: merged });
+
 
       const { data: orderData } = await supabase
         .from('limit_orders' as any)
