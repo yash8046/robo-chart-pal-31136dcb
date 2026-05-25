@@ -5,7 +5,7 @@ import { Helmet } from 'react-helmet-async';
 import {
   Zap, Activity, Bitcoin, BarChart3, FlaskConical, ShieldCheck, ArrowRight,
   Sun, Moon, Monitor, Sparkles, TrendingUp, Brain, LineChart, Target,
-  Wallet, Bell, BookOpen, Trophy, Check, Star, Github, Twitter, Mail,
+  Wallet, Bell, BookOpen, Trophy, Check, Star,
   X,
 } from 'lucide-react';
 import screenChart from '@/assets/landing-screen-chart.png';
