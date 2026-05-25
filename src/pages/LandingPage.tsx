@@ -2,17 +2,15 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import { Helmet } from 'react-helmet-async';
-import { z } from 'zod';
-import { supabase } from '@/integrations/supabase/client';
 import {
   Zap, Activity, Bitcoin, BarChart3, FlaskConical, ShieldCheck, ArrowRight,
   Sun, Moon, Monitor, Sparkles, TrendingUp, Brain, LineChart, Target,
   Wallet, Bell, BookOpen, Trophy, Check, Star, Github, Twitter, Mail,
-  X, Loader2,
+  X,
 } from 'lucide-react';
-import screenChart from '@/assets/landing-screen-chart.jpg';
-import screenAi from '@/assets/landing-screen-ai.jpg';
-import screenPortfolio from '@/assets/landing-screen-portfolio.jpg';
+import screenChart from '@/assets/landing-screen-chart.png';
+import screenAi from '@/assets/landing-screen-ai.png';
+import screenPortfolio from '@/assets/landing-screen-portfolio.png';
 
 const SITE_URL = 'https://algoinsight.in';
 
