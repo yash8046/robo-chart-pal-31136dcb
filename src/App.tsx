@@ -71,9 +71,12 @@ const CryptoPerformancePage = lazyWithRetry(() => import("./pages/CryptoPerforma
 const CryptoPage = lazyWithRetry(() => import("./pages/CryptoPage.tsx"));
 const ChartsPage = lazyWithRetry(() => import("./pages/ChartsPage.tsx"));
 const BacktestPage = lazyWithRetry(() => import("./pages/BacktestPage.tsx"));
-const DisclaimerPage = lazyWithRetry(() => import("./pages/DisclaimerPage.tsx"));
-const PrivacyPolicy = lazyWithRetry(() => import("./pages/PrivacyPolicy.tsx"));
-const TermsOfService = lazyWithRetry(() => import("./pages/TermsOfService.tsx"));
+// Legal pages are tiny + critical (linked from app stores, auth flows, deep links).
+// Eager-import them so they ship in the main bundle and can never fail with a
+// stale "Failed to fetch dynamically imported module" error after redeploy.
+import DisclaimerPage from "./pages/DisclaimerPage.tsx";
+import PrivacyPolicy from "./pages/PrivacyPolicy.tsx";
+import TermsOfService from "./pages/TermsOfService.tsx";
 
 const SipPage = lazyWithRetry(() => import("./pages/SipPage.tsx"));
 const StockDetailPage = lazyWithRetry(() => import("./pages/StockDetailPage.tsx"));
