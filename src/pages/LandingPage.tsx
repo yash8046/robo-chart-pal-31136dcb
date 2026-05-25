@@ -400,8 +400,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Pricing */}
-        <PricingSection />
 
         {/* Testimonials */}
         <section className="max-w-4xl mx-auto px-5 py-10">
