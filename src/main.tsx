@@ -174,6 +174,7 @@ window.addEventListener('unhandledrejection', (e) => {
 });
 
 document.body.classList.add('react-mounted');
+document.getElementById('crawler-home')?.remove();
 
 createRoot(document.getElementById("root")!).render(
   <RootErrorBoundary>
