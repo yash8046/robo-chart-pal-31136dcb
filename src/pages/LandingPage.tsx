@@ -88,9 +88,9 @@ export default function LandingPage() {
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
           <p>© {new Date().getFullYear()} AlgoInsight. Paper trading platform.</p>
           <nav className="flex items-center gap-4">
-            <Link to="/privacy" className="hover:text-primary underline-offset-2 hover:underline">Privacy Policy</Link>
-            <Link to="/terms" className="hover:text-primary underline-offset-2 hover:underline">Terms of Service</Link>
-            <Link to="/disclaimer" className="hover:text-primary underline-offset-2 hover:underline">Disclaimer</Link>
+            <a href="/privacy" className="hover:text-primary underline-offset-2 hover:underline">Privacy Policy</a>
+            <a href="/terms" className="hover:text-primary underline-offset-2 hover:underline">Terms of Service</a>
+            <a href="/disclaimer" className="hover:text-primary underline-offset-2 hover:underline">Disclaimer</a>
           </nav>
         </div>
       </footer>

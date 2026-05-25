@@ -164,6 +164,8 @@ window.addEventListener('unhandledrejection', (e) => {
   console.warn('Unhandled rejection (suppressed):', (e as any)?.reason);
 });
 
+document.body.classList.add('react-mounted');
+
 createRoot(document.getElementById("root")!).render(
   <RootErrorBoundary>
     <App />
