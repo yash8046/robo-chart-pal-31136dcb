@@ -1,6 +1,6 @@
 import { useEffect, useRef, lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { HashRouter, Route, Routes, useLocation } from "react-router-dom";
+import { HashRouter, BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -202,6 +202,9 @@ const standaloneRouteMap = {
   '/auth/callback': <AuthCallbackPage />,
   '/native-auth': <NativeAuthRelay />,
   '/unsubscribe': <UnsubscribePage />,
+  '/privacy': <PrivacyPolicy />,
+  '/terms': <TermsOfService />,
+  '/disclaimer': <DisclaimerPage />,
 } as const;
 
 /** Re-applies native status bar config on every route change */
@@ -352,7 +355,9 @@ const App = () => {
         
         
         {standaloneRoute ? (
-          <Suspense fallback={<AppSkeleton />}>{standaloneRoute}</Suspense>
+          <BrowserRouter>
+            <Suspense fallback={<AppSkeleton />}>{standaloneRoute}</Suspense>
+          </BrowserRouter>
         ) : (
         <HashRouter>
           <StatusBarGuard />
@@ -397,9 +402,9 @@ const App = () => {
                 <Route path="ai-models" element={<AdminGuard require="super_admin"><AdminAIModelsPage /></AdminGuard>} />
                 <Route path="diagnostics" element={<AdminGuard require={["admin", "support"]}><AdminDiagnosticsPage /></AdminGuard>} />
               </Route>
-              <Route path="/disclaimer" element={<ProtectedRoute><DisclaimerPage /></ProtectedRoute>} />
-              <Route path="/privacy" element={<ProtectedRoute><PrivacyPolicy /></ProtectedRoute>} />
-              <Route path="/terms" element={<ProtectedRoute><TermsOfService /></ProtectedRoute>} />
+              <Route path="/disclaimer" element={<DisclaimerPage />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
+              <Route path="/terms" element={<TermsOfService />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/auth/callback" element={<AuthCallbackPage />} />
               <Route path="/banned" element={<BannedPage />} />
