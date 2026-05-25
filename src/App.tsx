@@ -300,7 +300,7 @@ function StatusBarGuard() {
 // Page transitions are handled by <PageTransition /> from PageTransition.tsx.
 
 const App = () => {
-  const initialHash = typeof window !== 'undefined' ? window.location.hash : '';
+  const initialHash = typeof window !== 'undefined' ? ((window as any).__algoOAuthHash || window.location.hash) : '';
   if (isOAuthHash(initialHash)) cleanOAuthUrl();
 
   useEffect(() => {
