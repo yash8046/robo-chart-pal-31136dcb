@@ -114,6 +114,9 @@ export default function AdminHealthPage() {
 
       setBroadcastCount(bcRes.count || 0);
       setTokenCount(tokRes.count || 0);
+      if (!activeRes?.error && activeRes?.data) {
+        setActiveUsers(activeRes.data as any);
+      }
       setUpdatedAt(new Date());
 
     } catch (e: any) {
