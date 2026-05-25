@@ -691,12 +691,15 @@ export default function StockDetailPage() {
       }
 
       const stockRow = stockRowRes.data as any;
-      const rawYahooSym = stockRow?.yahoo_symbol || (normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' ? normalizedSymbol : `${normalizedSymbol}.NS`));
+      const isMetal = METAL_SYMBOLS.has(normalizedSymbol.toUpperCase());
+      const rawYahooSym = isMetal
+        ? normalizedSymbol.toUpperCase()
+        : stockRow?.yahoo_symbol || (normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' ? normalizedSymbol : `${normalizedSymbol}.NS`));
       const yahooSym = legacyYahooAliases[rawYahooSym.toUpperCase()] || rawYahooSym;
       const displaySymbol = stockRow?.symbol || normalizedSymbol;
       const name = displayStockSymbol(yahooSym, stockRow?.name || displaySymbol);
-      const resolvedRegion: 'IN' | 'US' = isIndianSymbol(yahooSym) ? 'IN' : 'US';
-      if (resolvedRegion === 'US' && !usMarketEnabled) {
+      const resolvedRegion: 'IN' | 'US' = isMetal ? 'US' : (isIndianSymbol(yahooSym) ? 'IN' : 'US');
+      if (resolvedRegion === 'US' && !isMetal && !usMarketEnabled) {
         setFetchError('US Market Access is currently disabled.');
         setData(null);
         setLoading(false);
