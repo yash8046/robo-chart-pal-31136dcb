@@ -94,6 +94,18 @@ const NIFTY_50_SYMBOLS = [
 ] as const;
 
 const NIFTY_50_INDEX_SYMBOLS = new Set(['^NSEI', 'NSEI', 'NIFTY 50', 'NIFTY_50']);
+const METAL_SYMBOLS = new Set(['GC=F', 'SI=F', 'PA=F']);
+const UNTRADEABLE_SYMBOLS = new Set([
+  '^NSEI', 'NSEI', 'NIFTY 50', 'NIFTY_50', 'NIFTY50',
+  '^BSESN', 'BSESN', 'SENSEX',
+  '^NSEBANK', 'NSEBANK', 'BANK NIFTY', 'BANKNIFTY',
+  'GC=F', 'SI=F', 'PA=F',
+]);
+const OUNCE_TO_GRAM = 31.1034768;
+const isUntradeable = (sym?: string, yahooSym?: string) => {
+  const norm = (s?: string) => (s || '').toUpperCase().trim();
+  return UNTRADEABLE_SYMBOLS.has(norm(sym)) || UNTRADEABLE_SYMBOLS.has(norm(yahooSym)) || norm(sym).startsWith('^') || norm(yahooSym).startsWith('^');
+};
 
 function formatLargeNumber(n: number) {
   if (n >= 1e12) return `₹${(n / 1e12).toFixed(2)}T`;
@@ -679,12 +691,15 @@ export default function StockDetailPage() {
       }
 
       const stockRow = stockRowRes.data as any;
-      const rawYahooSym = stockRow?.yahoo_symbol || (normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' ? normalizedSymbol : `${normalizedSymbol}.NS`));
+      const isMetal = METAL_SYMBOLS.has(normalizedSymbol.toUpperCase());
+      const rawYahooSym = isMetal
+        ? normalizedSymbol.toUpperCase()
+        : stockRow?.yahoo_symbol || (normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' ? normalizedSymbol : `${normalizedSymbol}.NS`));
       const yahooSym = legacyYahooAliases[rawYahooSym.toUpperCase()] || rawYahooSym;
       const displaySymbol = stockRow?.symbol || normalizedSymbol;
       const name = displayStockSymbol(yahooSym, stockRow?.name || displaySymbol);
-      const resolvedRegion: 'IN' | 'US' = isIndianSymbol(yahooSym) ? 'IN' : 'US';
-      if (resolvedRegion === 'US' && !usMarketEnabled) {
+      const resolvedRegion: 'IN' | 'US' = isMetal ? 'US' : (isIndianSymbol(yahooSym) ? 'IN' : 'US');
+      if (resolvedRegion === 'US' && !isMetal && !usMarketEnabled) {
         setFetchError('US Market Access is currently disabled.');
         setData(null);
         setLoading(false);
@@ -711,7 +726,7 @@ export default function StockDetailPage() {
       setUsdToInr(rate);
 
       const isIndian = isIndianSymbol(yahooSym);
-      const convRate = isIndian ? 1 : rate;
+      const convRate = isMetal ? rate / OUNCE_TO_GRAM : (isIndian ? 1 : rate);
       const rawPrice = chartData.regularMarketPrice || 0;
       // On timeframe changes, keep the existing live price to avoid flickering
       // due to slight differences in Yahoo's regularMarketPrice across queries
@@ -723,12 +738,12 @@ export default function StockDetailPage() {
 
       const rawCandles = chartData.candles || [];
       // Convert candles to INR for US stocks so chart values match header price
-      const candles = isIndian ? rawCandles : rawCandles.map(c => ({
+      const candles = isIndian && !isMetal ? rawCandles : rawCandles.map(c => ({
         ...c,
-        open: c.open * rate,
-        high: c.high * rate,
-        low: c.low * rate,
-        close: c.close * rate,
+        open: c.open * convRate,
+        high: c.high * convRate,
+        low: c.low * convRate,
+        close: c.close * convRate,
       }));
       setChartCandles(candles);
 
@@ -1187,32 +1202,34 @@ export default function StockDetailPage() {
         </div>
       </div>
 
-      {/* Sticky Bottom Actions — z-30 so Drawer popups (z-50) overlay this */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
-        <div className="grid grid-cols-[0.72fr_1fr_1fr] gap-2.5 p-3.5 max-w-md lg:max-w-2xl xl:max-w-3xl mx-auto">
-          <button
-            onClick={() => setSipOpen(true)}
-            className="h-[52px] lg:h-14 px-4 rounded-2xl text-sm lg:text-base font-bold flex items-center justify-center gap-1.5 bg-gradient-to-r from-primary to-blue-500 text-white shadow-lg shadow-primary/20 active:scale-[0.97] transition-transform"
-          >
-            <Repeat className="w-4 h-4" />
-            SIP
-          </button>
-          <button
-            onClick={() => setTradeSheet({ open: true, side: 'sell' })}
-            className="h-[52px] lg:h-14 rounded-2xl text-sm lg:text-base font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-loss to-rose-500 text-white shadow-lg shadow-loss/20 active:scale-[0.97] transition-transform"
-          >
-            <TrendingDown className="w-4 h-4" />
-            Sell
-          </button>
-          <button
-            onClick={() => setTradeSheet({ open: true, side: 'buy' })}
-            className="h-[52px] lg:h-14 rounded-2xl text-sm lg:text-base font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-gain to-emerald-500 text-white shadow-lg shadow-gain/20 active:scale-[0.97] transition-transform"
-          >
-            <TrendingUp className="w-4 h-4" />
-            Buy
-          </button>
+      {/* Sticky Bottom Actions — hidden for untradeable assets (indices, metals) */}
+      {!isUntradeable(data.symbol, data.yahooSymbol) && (
+        <div className="fixed bottom-0 left-0 right-0 z-30 bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
+          <div className="grid grid-cols-[0.72fr_1fr_1fr] gap-2.5 p-3.5 max-w-md lg:max-w-2xl xl:max-w-3xl mx-auto">
+            <button
+              onClick={() => setSipOpen(true)}
+              className="h-[52px] lg:h-14 px-4 rounded-2xl text-sm lg:text-base font-bold flex items-center justify-center gap-1.5 bg-gradient-to-r from-primary to-blue-500 text-white shadow-lg shadow-primary/20 active:scale-[0.97] transition-transform"
+            >
+              <Repeat className="w-4 h-4" />
+              SIP
+            </button>
+            <button
+              onClick={() => setTradeSheet({ open: true, side: 'sell' })}
+              className="h-[52px] lg:h-14 rounded-2xl text-sm lg:text-base font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-loss to-rose-500 text-white shadow-lg shadow-loss/20 active:scale-[0.97] transition-transform"
+            >
+              <TrendingDown className="w-4 h-4" />
+              Sell
+            </button>
+            <button
+              onClick={() => setTradeSheet({ open: true, side: 'buy' })}
+              className="h-[52px] lg:h-14 rounded-2xl text-sm lg:text-base font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-gain to-emerald-500 text-white shadow-lg shadow-gain/20 active:scale-[0.97] transition-transform"
+            >
+              <TrendingUp className="w-4 h-4" />
+              Buy
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       <TradeBottomSheet
         open={tradeSheet.open}

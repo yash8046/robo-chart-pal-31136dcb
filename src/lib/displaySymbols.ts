@@ -10,6 +10,9 @@ const INDEX_DISPLAY_NAMES: Record<string, string> = {
   NSEBANK: 'BANK NIFTY',
   BANKNIFTY: 'BANK NIFTY',
   'BANK NIFTY': 'BANK NIFTY',
+  'GC=F': 'GOLD /g',
+  'SI=F': 'SILVER /g',
+  'PA=F': 'PALLADIUM /g',
 };
 
 export function displayStockSymbol(symbol?: string, fallback?: string) {
