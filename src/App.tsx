@@ -181,6 +181,20 @@ function preloadAllRouteChunks() {
   step();
 }
 
+function isOAuthHash(hash: string) {
+  return Boolean(
+    hash &&
+      (hash.includes('error=') ||
+        hash.includes('access_token=') ||
+        hash.includes('provider_token=') ||
+        hash.includes('refresh_token='))
+  );
+}
+
+function cleanOAuthUrl() {
+  try { window.history.replaceState(null, '', '/#/'); } catch {}
+}
+
 
 function FeatureGate({ flag, children }: { flag: string; children: React.ReactNode }) {
   const enabled = useFeatureEnabled(flag);
@@ -286,6 +300,9 @@ function StatusBarGuard() {
 // Page transitions are handled by <PageTransition /> from PageTransition.tsx.
 
 const App = () => {
+  const initialHash = typeof window !== 'undefined' ? window.location.hash : '';
+  if (isOAuthHash(initialHash)) cleanOAuthUrl();
+
   useEffect(() => {
     document.title = "Algo Insight";
 
