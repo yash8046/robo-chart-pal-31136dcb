@@ -55,3 +55,5 @@ project_id = "wfqgedgfwyfnqporblww"
     verify_jwt = false
   [functions.handle-email-suppression]
     verify_jwt = false
+  [functions.landing-contact]
+    verify_jwt = false

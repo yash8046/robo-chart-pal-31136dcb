@@ -162,6 +162,7 @@ window.addEventListener('unhandledrejection', (e) => {
 });
 
 import RootErrorBoundary from "./components/RootErrorBoundary";
+import { HelmetProvider } from "react-helmet-async";
 
 // COLD-START SAFETY (Android): swallow unhandled promise rejections so a
 // single rejected native-bridge call (AdMob/Billing/Splash/etc.) during the
@@ -178,7 +179,9 @@ document.getElementById('crawler-home')?.remove();
 
 createRoot(document.getElementById("root")!).render(
   <RootErrorBoundary>
-    <App />
+    <HelmetProvider>
+      <App />
+    </HelmetProvider>
   </RootErrorBoundary>
 );
 
