@@ -400,9 +400,9 @@ const App = () => {
                 <Route path="ai-models" element={<AdminGuard require="super_admin"><AdminAIModelsPage /></AdminGuard>} />
                 <Route path="diagnostics" element={<AdminGuard require={["admin", "support"]}><AdminDiagnosticsPage /></AdminGuard>} />
               </Route>
-              <Route path="/disclaimer" element={<ProtectedRoute><DisclaimerPage /></ProtectedRoute>} />
-              <Route path="/privacy" element={<ProtectedRoute><PrivacyPolicy /></ProtectedRoute>} />
-              <Route path="/terms" element={<ProtectedRoute><TermsOfService /></ProtectedRoute>} />
+              <Route path="/disclaimer" element={<DisclaimerPage />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
+              <Route path="/terms" element={<TermsOfService />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/auth/callback" element={<AuthCallbackPage />} />
               <Route path="/banned" element={<BannedPage />} />
