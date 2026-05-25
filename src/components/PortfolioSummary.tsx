@@ -41,6 +41,7 @@ export default function PortfolioSummary() {
   const totalInvestedAll = investedAmount + cryptoInvested;
   const allTrades = [...trades, ...cryptoTrades];
   const availableCash = calculateAvailableCash(initialBalance, balance, allTrades, totalInvestedAll);
+  const totalChargesPaid = allTrades.reduce((s, t: any) => s + (Number(t.charges) || 0), 0);
 
   return (
     <div className="space-y-2">
@@ -65,8 +66,8 @@ export default function PortfolioSummary() {
         </div>
       </div>
 
-      {/* Metrics */}
-      <div className="grid grid-cols-3 gap-2">
+      {/* Metrics — 2x2 grid */}
+      <div className="grid grid-cols-2 gap-2">
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
           <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">P&L</p>
           <AnimatedNumber
@@ -89,6 +90,14 @@ export default function PortfolioSummary() {
             value={lockedBalance}
             format={formatCompact}
             className="font-mono text-sm font-bold text-warning/80"
+          />
+        </div>
+        <div className="glass-surface rounded-2xl p-3 space-y-0.5">
+          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold leading-tight">Charges paid</p>
+          <AnimatedNumber
+            value={totalChargesPaid}
+            format={formatCompact}
+            className="font-mono text-sm font-bold text-muted-foreground"
           />
         </div>
       </div>
