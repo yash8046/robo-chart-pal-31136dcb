@@ -391,6 +391,7 @@ const App = () => {
         <Toaster />
         <Sonner />
         <AuthProvider>
+          <ConnectivityProvider>
           {Capacitor.isNativePlatform() && <SplashOverlay />}
           <NativeThemeSync />
           <GamificationProvider>
