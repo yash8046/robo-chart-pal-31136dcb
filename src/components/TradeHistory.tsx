@@ -114,9 +114,12 @@ export default function TradeHistory() {
                   {new Date(trade.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                 </p>
               </div>
-              {/* Right: Price + P&L */}
+              {/* Right: Price + Charges + P&L */}
               <div className="text-right ml-3">
                 <p className="text-[11px] font-mono text-foreground/60">{formatINR(trade.price)}</p>
+                {trade.charges !== undefined && trade.charges > 0 && (
+                  <p className="text-[9px] font-mono text-muted-foreground/50">Fee {formatINR(trade.charges)}</p>
+                )}
                 {trade.pnl !== undefined && (
                   <p className={`text-[11px] font-mono font-semibold ${trade.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
                     {trade.pnl >= 0 ? '+' : ''}{formatINR(Math.abs(trade.pnl))}
