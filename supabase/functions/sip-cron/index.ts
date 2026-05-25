@@ -297,7 +297,23 @@ async function processSip(
     const nextTargetDateYmd = nextTargetYmd(currentTargetYmd, originalDay, sipMarket);
     const nextRunAt = targetDateToRunAt(nextTargetDateYmd, assetType as "stock" | "crypto", sipMarket);
 
-    const quantity = monthlyBudget / price;
+    // ── Charges: SIP discounted rates (0.01% stocks / 0.03% crypto) ──
+    const chargeMarket: ChargeMarket = assetType === "crypto"
+      ? "crypto"
+      : sipMarket === "US" ? "us_stock" : "in_stock";
+    const usdInr = priceData.source?.startsWith("binance@")
+      ? Number(priceData.source.split("@")[1]) || 85.5
+      : 85.5;
+    const charges = calculateCharges({
+      market: chargeMarket,
+      mode: "sip",
+      notional: monthlyBudget,
+      usdInr,
+    });
+    // Net invested = budget - charges. Quantity reflects what reached the market.
+    const netAmount = Math.max(0, monthlyBudget - charges.total);
+    const quantity = netAmount / price;
+
     const { data: allocation, error: allocationErr } = await supabase.rpc("execute_sip_allocation", {
       _plan_id: planId,
       _user_id: userId,
@@ -342,8 +358,25 @@ async function processSip(
     const { error: tradeErr } = await supabase.from("paper_trades").insert({
       user_id: userId, symbol, market, side: "buy",
       price, quantity, total: monthlyBudget, currency: "INR",
+      charges: charges.total,
+      charges_breakdown: charges,
+      net_amount: netAmount,
+      mode: "sip",
     });
     if (tradeErr) console.error(`[SIP ${planId}] paper_trades insert error`, tradeErr);
+
+    // Track buy-side charges on the position for accurate realized P&L on partial sells.
+    try {
+      const { data: pos } = await supabase
+        .from("paper_positions")
+        .select("id,total_buy_charges")
+        .eq("user_id", userId).eq("market", market).eq("symbol", symbol).maybeSingle();
+      if (pos?.id) {
+        await supabase.from("paper_positions")
+          .update({ total_buy_charges: Number(pos.total_buy_charges || 0) + charges.total })
+          .eq("id", pos.id);
+      }
+    } catch (e) { console.error(`[SIP ${planId}] position charges update error`, e); }
 
     try {
       const emailResp = await fetch(`${supabaseUrl}/functions/v1/send-sip-execution`, {
