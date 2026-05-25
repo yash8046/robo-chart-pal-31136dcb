@@ -628,28 +628,54 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
           </div>
 
           {/* Summary */}
-          <div className="space-y-2 rounded-xl bg-muted/10 p-4">
-            <div className="flex justify-between text-xs">
-              <span className="text-muted-foreground/50">
-                {orderType === 'bracket' ? 'Entry Value' : 'Order Value'}
-              </span>
-              <span className="font-mono font-bold text-foreground">
-                {formatINR(orderType === 'bracket' ? bracketTotal : total)}
-              </span>
-            </div>
-            <div className="flex justify-between text-xs">
-              <span className="text-muted-foreground/50">Available Balance</span>
-              <span className="font-mono text-muted-foreground/70">{formatINR(balance)}</span>
-            </div>
-            {(isBuy || orderType === 'bracket') && qty > 0 && (
-              <div className="flex justify-between text-xs">
-                <span className="text-muted-foreground/50">Balance After</span>
-                <span className={`font-mono font-semibold ${(orderType === 'bracket' ? bracketTotal : total) > balance ? 'text-loss' : 'text-foreground/70'}`}>
-                  {formatINR(balance - (orderType === 'bracket' ? bracketTotal : total))}
-                </span>
+          {(() => {
+            const isUS = !isIndianYahooSymbol(yahooSymbol || `${symbol}.NS`);
+            const notional = orderType === 'bracket' ? bracketTotal : total;
+            const charges = calculateCharges({
+              market: isUS ? 'us_stock' : 'in_stock',
+              notional,
+              mode: 'regular',
+            });
+            const totalDebit = isBuy || orderType === 'bracket' ? notional + charges.total : notional - charges.total;
+            return (
+              <div className="space-y-2 rounded-xl bg-muted/10 p-4">
+                <div className="flex justify-between text-xs">
+                  <span className="text-muted-foreground/50">
+                    {orderType === 'bracket' ? 'Entry Value' : 'Order Value'}
+                  </span>
+                  <span className="font-mono font-bold text-foreground">{formatINR(notional)}</span>
+                </div>
+                {qty > 0 && (
+                  <div className="flex justify-between text-[11px]">
+                    <span className="text-muted-foreground/50">Est. Charges</span>
+                    <span className="font-mono text-muted-foreground/70">{formatINR(charges.total)}</span>
+                  </div>
+                )}
+                {qty > 0 && (
+                  <div className="flex justify-between text-xs pt-1 border-t border-border/10">
+                    <span className="text-muted-foreground/60 font-semibold">
+                      {isBuy || orderType === 'bracket' ? 'Total Debit' : 'Net Credit'}
+                    </span>
+                    <span className={`font-mono font-bold ${isBuy || orderType === 'bracket' ? 'text-loss/80' : 'text-gain'}`}>
+                      {formatINR(totalDebit)}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between text-xs">
+                  <span className="text-muted-foreground/50">Available Balance</span>
+                  <span className="font-mono text-muted-foreground/70">{formatINR(balance)}</span>
+                </div>
+                {(isBuy || orderType === 'bracket') && qty > 0 && (
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground/50">Balance After</span>
+                    <span className={`font-mono font-semibold ${totalDebit > balance ? 'text-loss' : 'text-foreground/70'}`}>
+                      {formatINR(balance - totalDebit)}
+                    </span>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            );
+          })()}
 
           {/* Error */}
           {errorMsg && (
