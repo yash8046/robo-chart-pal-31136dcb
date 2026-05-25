@@ -41,7 +41,7 @@ export default function PortfolioSummary() {
   const totalInvestedAll = investedAmount + cryptoInvested;
   const allTrades = [...trades, ...cryptoTrades];
   const availableCash = calculateAvailableCash(initialBalance, balance, allTrades, totalInvestedAll);
-  const sipCurrentValue = sipTotals.currentValue;
+  
 
 
   return (
