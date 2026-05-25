@@ -423,6 +423,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
               quantity: Number(p.quantity),
               currentPrice: normalizeStoredStockPrice(rawCurrentPrice, yahooSymbol, entryPrice),
               timestamp: new Date(p.created_at).getTime(),
+              totalBuyCharges: Number(p.total_buy_charges ?? 0),
             };
           }),
         });
@@ -445,6 +446,9 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             total: Number(t.total),
             timestamp: new Date(t.created_at).getTime(),
             pnl: t.pnl === null ? undefined : Number(t.pnl),
+            charges: t.charges === null ? 0 : Number(t.charges ?? 0),
+            netAmount: t.net_amount === null ? undefined : Number(t.net_amount),
+            mode: (t.mode as 'regular' | 'sip') ?? 'regular',
           })),
         });
       }
