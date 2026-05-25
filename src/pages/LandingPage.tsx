@@ -515,8 +515,8 @@ export default function LandingPage() {
               <h4 className="text-[11px] font-bold tracking-wider text-foreground uppercase">Product</h4>
               <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
                 <li><a href="#gallery" className="hover:text-primary">Gallery</a></li>
-                <li><a href="#pricing" className="hover:text-primary">Pricing</a></li>
-                <li><a href="#contact" className="hover:text-primary">Contact</a></li>
+                <li><a href="#features" className="hover:text-primary">Features</a></li>
+                <li><a href="#faq" className="hover:text-primary">FAQ</a></li>
                 <li><a href="https://play.google.com/store/apps/details?id=com.algo.insight" target="_blank" rel="noopener noreferrer" className="hover:text-primary">Android app</a></li>
               </ul>
             </div>
