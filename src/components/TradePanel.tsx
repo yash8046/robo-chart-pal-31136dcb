@@ -14,6 +14,13 @@ import {
 } from '@/lib/bracketOrder';
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
+const UNTRADEABLE_INDEX_NAMES = new Set(['NIFTY 50', 'SENSEX', 'BANK NIFTY', 'BANKNIFTY', 'NIFTY50']);
+const isUntradeableIndex = (symbol?: string, yahooSymbol?: string) => {
+  if (yahooSymbol && INDIAN_INDICES.includes(yahooSymbol)) return true;
+  if (!symbol) return false;
+  const norm = symbol.toUpperCase().trim();
+  return UNTRADEABLE_INDEX_NAMES.has(norm) || norm.startsWith('^');
+};
 const isIndianSymbol = (yahooSymbol?: string) => {
   if (!yahooSymbol) return true;
   return yahooSymbol.endsWith('.NS') || yahooSymbol.endsWith('.BO') || INDIAN_INDICES.includes(yahooSymbol);
