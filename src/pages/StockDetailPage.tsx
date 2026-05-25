@@ -726,7 +726,7 @@ export default function StockDetailPage() {
       setUsdToInr(rate);
 
       const isIndian = isIndianSymbol(yahooSym);
-      const convRate = isIndian ? 1 : rate;
+      const convRate = isMetal ? rate / OUNCE_TO_GRAM : (isIndian ? 1 : rate);
       const rawPrice = chartData.regularMarketPrice || 0;
       // On timeframe changes, keep the existing live price to avoid flickering
       // due to slight differences in Yahoo's regularMarketPrice across queries
