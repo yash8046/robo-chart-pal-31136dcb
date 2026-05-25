@@ -355,7 +355,9 @@ const App = () => {
         
         
         {standaloneRoute ? (
-          <Suspense fallback={<AppSkeleton />}>{standaloneRoute}</Suspense>
+          <BrowserRouter>
+            <Suspense fallback={<AppSkeleton />}>{standaloneRoute}</Suspense>
+          </BrowserRouter>
         ) : (
         <HashRouter>
           <StatusBarGuard />
