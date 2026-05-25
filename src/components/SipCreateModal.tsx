@@ -476,3 +476,16 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     </div>
   );
 }
+
+function Row({ label, value, tone = 'default' }: { label: string; value: string; tone?: 'default' | 'muted' | 'strong' }) {
+  const valClass =
+    tone === 'strong' ? 'text-foreground font-bold' :
+    tone === 'muted'  ? 'text-muted-foreground' :
+                        'text-foreground/85';
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-muted-foreground/80">{label}</span>
+      <span className={`font-mono tabular-nums ${valClass}`}>{value}</span>
+    </div>
+  );
+}
