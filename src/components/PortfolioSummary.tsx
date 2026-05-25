@@ -41,7 +41,8 @@ export default function PortfolioSummary() {
   const totalInvestedAll = investedAmount + cryptoInvested;
   const allTrades = [...trades, ...cryptoTrades];
   const availableCash = calculateAvailableCash(initialBalance, balance, allTrades, totalInvestedAll);
-  const totalChargesPaid = allTrades.reduce((s, t: any) => s + (Number(t.charges) || 0), 0);
+  const totalChargesPaid = allTrades.reduce((s, t: any) => s + (Number(t.charges) || 0), 0)
+    + (sipTotals.charges || 0);
 
   return (
     <div className="space-y-2">
