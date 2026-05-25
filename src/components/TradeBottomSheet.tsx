@@ -17,6 +17,7 @@ import { useRewardedAd } from '@/hooks/useRewardedAd';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import LowCreditsPopup from '@/components/LowCreditsPopup';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { calculateCharges } from '@/lib/tradingCharges';
 import {
   calculateBracketOrder,
   getBracketErrorMessage,
