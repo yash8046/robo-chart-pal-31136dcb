@@ -49,7 +49,7 @@ export default function AdminHealthPage() {
     try {
       const cutoff = since24h();
 
-      const [aiRes, runRes, runs24hRes, bcRes, tokRes] = await Promise.all([
+      const [aiRes, runRes, runs24hRes, bcRes, tokRes, activeRes] = await Promise.all([
         supabase
           .from('ai_usage')
           .select('function_name,status,latency_ms,total_tokens')
@@ -72,6 +72,7 @@ export default function AdminHealthPage() {
         supabase
           .from('device_tokens')
           .select('id', { count: 'exact', head: true }),
+        (supabase as any).rpc('admin_active_users_stats'),
       ]);
 
 
