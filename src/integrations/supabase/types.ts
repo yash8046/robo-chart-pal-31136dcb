@@ -2547,6 +2547,7 @@ export type Database = {
     }
     Functions: {
       _uuid_advisory_key: { Args: { _id: string }; Returns: number }
+      admin_active_users_stats: { Args: never; Returns: Json }
       admin_add_bonus_cash: {
         Args: {
           _amount: number

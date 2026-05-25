@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { RefreshCw, Activity, Database, Zap, Bell, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { RefreshCw, Activity, Database, Zap, Bell, AlertCircle, CheckCircle2, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface FnUsage {
@@ -38,6 +38,7 @@ export default function AdminHealthPage() {
   const [tokenCount, setTokenCount] = useState(0);
   const [aiTotals, setAiTotals] = useState({ total: 0, errors: 0, tokens: 0 });
   const [cronTotals, setCronTotals] = useState({ total: 0, filled: 0, errors: 0 });
+  const [activeUsers, setActiveUsers] = useState<{ active_5m: number; active_1h: number; active_24h: number; total: number } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
@@ -48,7 +49,7 @@ export default function AdminHealthPage() {
     try {
       const cutoff = since24h();
 
-      const [aiRes, runRes, runs24hRes, bcRes, tokRes] = await Promise.all([
+      const [aiRes, runRes, runs24hRes, bcRes, tokRes, activeRes] = await Promise.all([
         supabase
           .from('ai_usage')
           .select('function_name,status,latency_ms,total_tokens')
@@ -71,6 +72,7 @@ export default function AdminHealthPage() {
         supabase
           .from('device_tokens')
           .select('id', { count: 'exact', head: true }),
+        (supabase as any).rpc('admin_active_users_stats'),
       ]);
 
 
@@ -112,6 +114,9 @@ export default function AdminHealthPage() {
 
       setBroadcastCount(bcRes.count || 0);
       setTokenCount(tokRes.count || 0);
+      if (!activeRes?.error && activeRes?.data) {
+        setActiveUsers(activeRes.data as any);
+      }
       setUpdatedAt(new Date());
 
     } catch (e: any) {
@@ -123,7 +128,7 @@ export default function AdminHealthPage() {
 
   useEffect(() => {
     load();
-    const t = setInterval(load, 60_000);
+    const t = setInterval(load, 30_000);
     return () => clearInterval(t);
   }, [load]);
 
@@ -152,6 +157,34 @@ export default function AdminHealthPage() {
           <div className="flex items-center gap-2"><AlertCircle className="h-4 w-4" />{errorMsg}</div>
         </Card>
       )}
+
+      {/* Active users (realtime) */}
+      <Card className="p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-primary" />
+            <h2 className="text-sm font-semibold">Active Users</h2>
+            <span className="inline-flex items-center gap-1 text-[10px] text-emerald-500">
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              </span>
+              live · 30s
+            </span>
+          </div>
+          <Badge variant="outline" className="text-xs">
+            {(activeUsers?.total ?? 0).toLocaleString()} total
+          </Badge>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <ActiveStat label="Right now (5m)" value={activeUsers?.active_5m ?? 0} tone="green" />
+          <ActiveStat label="Last hour" value={activeUsers?.active_1h ?? 0} tone="blue" />
+          <ActiveStat label="Last 24 hours" value={activeUsers?.active_24h ?? 0} tone="violet" />
+        </div>
+        <p className="mt-3 text-[11px] text-muted-foreground">
+          Counts unique accounts whose last sign-in falls within each window.
+        </p>
+      </Card>
 
       {/* Top status grid */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -282,5 +315,18 @@ function StatusCard({ icon: Icon, title, value, healthy, sub }: {
       <div className={cn('mt-2 text-lg font-semibold capitalize', healthy ? 'text-foreground' : 'text-amber-500')}>{value}</div>
       <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
     </Card>
+  );
+}
+
+function ActiveStat({ label, value, tone }: { label: string; value: number; tone: 'green' | 'blue' | 'violet' }) {
+  const toneClass =
+    tone === 'green' ? 'text-emerald-500' : tone === 'blue' ? 'text-sky-500' : 'text-violet-500';
+  return (
+    <div className="rounded-md border border-border bg-muted/20 p-3">
+      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className={cn('mt-1 text-2xl font-semibold tabular-nums', toneClass)}>
+        {value.toLocaleString()}
+      </div>
+    </div>
   );
 }
