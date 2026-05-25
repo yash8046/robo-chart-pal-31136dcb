@@ -698,7 +698,47 @@ function SipSellButton({ holdingId, quantity, price, hasUnits }: { holdingId: st
         </button>
       </div>
     );
+}
+
+function SipSellInlineButton({ holdingId, quantity, price, hasUnits }: { holdingId: string; quantity: number; price: number; hasUnits: boolean }) {
+  const sellSipUnits = useSellSipUnits();
+  const [confirming, setConfirming] = useState(false);
+
+  if (!hasUnits) {
+    return (
+      <button
+        type="button"
+        disabled
+        className="min-h-11 rounded-xl bg-muted/20 py-2 text-[11px] font-bold text-muted-foreground/50"
+      >
+        No units
+      </button>
+    );
   }
+
+  if (confirming) {
+    return (
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); sellSipUnits.mutate({ holdingId, quantity, price }); setConfirming(false); }}
+        disabled={sellSipUnits.isPending}
+        className="min-h-11 rounded-xl bg-loss/20 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform"
+      >
+        {sellSipUnits.isPending ? 'Selling…' : 'Tap to confirm'}
+      </button>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); setConfirming(true); setTimeout(() => setConfirming(false), 3000); }}
+      className="min-h-11 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform"
+    >
+      Sell
+    </button>
+  );
+}
 
   return (
     <button
