@@ -249,8 +249,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Gallery */}
-        <GallerySection />
 
         {/* Features */}
         <section id="features" className="max-w-4xl mx-auto px-5 py-10 scroll-mt-20">
