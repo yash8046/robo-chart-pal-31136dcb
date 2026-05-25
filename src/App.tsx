@@ -344,6 +344,9 @@ const App = () => {
           });
         }
 
+        try { window.history.replaceState(null, '', '/'); } catch {}
+        window.location.hash = '/';
+
         if (accessToken && refreshToken) {
           try {
             await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
@@ -351,9 +354,6 @@ const App = () => {
             console.warn('OAuth session handoff failed:', error);
           }
         }
-
-        try { window.history.replaceState(null, '', '/'); } catch {}
-        window.location.hash = '/';
       };
 
       finishOAuthRedirect();
