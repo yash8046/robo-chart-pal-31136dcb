@@ -248,6 +248,7 @@
     html.no-splash #boot-splash { display: none !important; }
 
     #crawler-home {
+      display: none;
       min-height: 100vh;
       padding: 32px 20px;
       box-sizing: border-box;
@@ -262,6 +263,8 @@
       background: #111827;
       color: #FFFFFF;
     }
+
+    html.no-js #crawler-home { display: block; }
 
     body.react-mounted #crawler-home,
     #root:not(:empty) + #boot-splash + #crawler-home { display: none !important; }
