@@ -2873,6 +2873,7 @@ export type Database = {
             }
             Returns: Json
           }
+      expire_lapsed_plans: { Args: never; Returns: Json }
       expire_limit_order: {
         Args: { _order_id: string; _reason?: string; _user_id: string }
         Returns: Json
