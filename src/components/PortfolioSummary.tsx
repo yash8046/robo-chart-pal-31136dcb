@@ -41,7 +41,7 @@ export default function PortfolioSummary() {
   const totalInvestedAll = investedAmount + cryptoInvested;
   const allTrades = [...trades, ...cryptoTrades];
   const availableCash = calculateAvailableCash(initialBalance, balance, allTrades, totalInvestedAll);
-  const sipCurrentValue = sipTotals.currentValue;
+  
 
 
   return (
@@ -91,15 +91,6 @@ export default function PortfolioSummary() {
             value={lockedBalance}
             format={formatCompact}
             className="font-mono text-sm font-bold text-warning/80"
-          />
-        </div>
-        <div className="glass-surface rounded-2xl p-3 space-y-0.5">
-
-          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold leading-tight">SIP value</p>
-          <AnimatedNumber
-            value={sipCurrentValue}
-            format={formatCompact}
-            className="font-mono text-sm font-bold text-primary/80"
           />
         </div>
 
