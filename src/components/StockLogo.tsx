@@ -379,7 +379,9 @@ type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drred
   | 'marico' | 'godrejcp' | 'pidilite' | 'havells' | 'siemens' | 'bhel' | 'bel' | 'hal' | 'muthoot' | 'bob'
   | 'pnb' | 'canbk' | 'yesbank' | 'idfc' | 'hdfclife' | 'sbilife'
   | 'shop' | 'sq' | 'abnb' | 'dash' | 'rblx' | 'zm' | 'ddog' | 'roku' | 'snap' | 'pins'
-  | 'lyft' | 'net' | 'crwd' | 'mdb';
+  | 'lyft' | 'net' | 'crwd' | 'mdb'
+  // ---- Precious metals (Yahoo futures) ----
+  | 'gold' | 'silver' | 'palladium';
 
 function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
   const sym = cleanSymbol(symbol);
