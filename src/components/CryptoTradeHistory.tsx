@@ -99,13 +99,18 @@ export default function CryptoTradeHistory() {
               >
                 <CryptoLogo baseAsset={trade.pair.replace(/USDT$/i, '')} size={32} className="rounded-lg" neutralBackground />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono text-[12px] font-semibold text-foreground/85">{pair?.label || trade.pair}</span>
                     <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
                       trade.side === 'buy' ? 'bg-gain/10 text-gain/80' : 'bg-loss/10 text-loss/80'
                     }`}>
                       {trade.side === 'buy' ? 'Buy' : 'Sell'}
                     </span>
+                    {trade.mode === 'sip' && (
+                      <span className="text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wider bg-primary/10 text-primary/80">
+                        SIP
+                      </span>
+                    )}
                   </div>
                   <p className="text-[9px] text-muted-foreground/30 mt-0.5 font-mono">
                     {new Date(trade.timestamp).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
