@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type WheelEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 
 export interface MarketTickerItem {
   name: string;
@@ -12,12 +13,21 @@ export interface MarketTickerItem {
   low?: number;
   previousClose?: number;
   volume?: number;
+  /** When 'USD', price is converted to INR using the live mid-market rate before display. */
+  quoteCurrency?: 'INR' | 'USD';
+  /** Per-troy-ounce → per-gram conversion (gold/silver/palladium futures quote per oz). */
+  perGram?: boolean;
 }
+
+const OUNCE_TO_GRAM = 31.1034768;
 
 const INDEX_PLACEHOLDERS: MarketTickerItem[] = [
   { name: 'NIFTY 50', symbol: '^NSEI', price: 23897.95, changePercent: -1.14, open: 24120.4, high: 24210.65, low: 23870.2, previousClose: 24172.55 },
   { name: 'SENSEX', symbol: '^BSESN', price: 76664.21, changePercent: -1.29, open: 77580.6, high: 77802.14, low: 76581.3, previousClose: 77664.38 },
   { name: 'BANK NIFTY', symbol: '^NSEBANK', price: 51200.45, changePercent: 0.45, open: 50982.1, high: 51360.75, low: 50844.25, previousClose: 50971.05 },
+  { name: 'GOLD /g', symbol: 'GC=F', price: 0, changePercent: 0, quoteCurrency: 'USD', perGram: true },
+  { name: 'SILVER /g', symbol: 'SI=F', price: 0, changePercent: 0, quoteCurrency: 'USD', perGram: true },
+  { name: 'PALLADIUM /g', symbol: 'PA=F', price: 0, changePercent: 0, quoteCurrency: 'USD', perGram: true },
 ];
 
 const INDEX_CACHE_TTL_MS = 60_000;
@@ -35,10 +45,15 @@ const parseMarketNumber = (value: number | string | undefined) => {
   return 0;
 };
 
-const formatIndexPrice = (value: number | string) => {
+const formatIndexPrice = (item: MarketTickerItem) => {
+  const isUSD = item.quoteCurrency === 'USD';
+  const value = item.price;
   if (typeof value === 'string' && value.trim()) return value.replace(/^₹/, '');
   const parsed = parseMarketNumber(value);
-  return parsed > 0 ? parsed.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—';
+  if (parsed <= 0) return '—';
+  const prefix = isUSD ? '' : '';
+  const formatted = parsed.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return isUSD ? `₹${formatted}` : `${prefix}${formatted}`;
 };
 
 const formatChangePercent = (value: number | string) => {
@@ -122,7 +137,7 @@ export function MarketTicker({
                   className="flex shrink-0 items-center gap-x-2 whitespace-nowrap text-left transition-transform duration-100 active:scale-95"
                 >
                   <span className="text-[12px] font-medium text-muted-foreground">{item.name}</span>
-                  <span className="font-mono text-[12px] font-medium text-foreground">{formatIndexPrice(item.price)}</span>
+                  <span className="font-mono text-[12px] font-medium text-foreground">{formatIndexPrice(item)}</span>
                   <span className={`rounded-md px-1.5 py-[2px] font-mono text-[12px] font-medium ${isPositive ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
                     {formatChangePercent(item.changePercent)}
                   </span>
@@ -140,6 +155,13 @@ export default function MarketIndices() {
   const navigate = useNavigate();
   const [indices, setIndices] = useState<MarketTickerItem[]>(cachedIndices?.items || INDEX_PLACEHOLDERS);
   const [loading, setLoading] = useState(!cachedIndices);
+  const [usdToInr, setUsdToInr] = useState(85.5);
+
+  useEffect(() => {
+    getUsdToInrRate().then(setUsdToInr).catch(() => {});
+    const unsub = subscribeToRate(setUsdToInr);
+    return unsub;
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -153,14 +175,22 @@ export default function MarketIndices() {
 
       indicesRequest ||= Promise.allSettled(
         INDEX_PLACEHOLDERS.map(async (item) => {
-          const snapshot = await fetchYahooFinanceData(item.symbol, 'SD_1D', false, 'IN', false, true);
+          const region = item.quoteCurrency === 'USD' ? 'US' : 'IN';
+          const snapshot = await fetchYahooFinanceData(item.symbol, 'SD_1D', false, region, false, true);
           const candles = snapshot.candles || [];
           const latest = candles[candles.length - 1];
           const highs = candles.map((c) => c.high);
           const lows = candles.map((c) => c.low);
           const volumes = candles.map((c) => c.volume);
-          const price = parseMarketNumber(snapshot.regularMarketPrice || latest?.close || item.price);
-          const previousClose = parseMarketNumber(snapshot.previousClose || item.previousClose || item.price);
+          let price = parseMarketNumber(snapshot.regularMarketPrice || latest?.close || item.price);
+          let previousClose = parseMarketNumber(snapshot.previousClose || item.previousClose || item.price);
+
+          // Metals quoted in USD per troy ounce → convert to INR per gram for ₹ display
+          if (item.quoteCurrency === 'USD') {
+            const factor = item.perGram ? usdToInr / OUNCE_TO_GRAM : usdToInr;
+            price = price * factor;
+            previousClose = previousClose * factor;
+          }
 
           return {
             ...item,
@@ -194,13 +224,16 @@ export default function MarketIndices() {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, []);
+  }, [usdToInr]);
 
   return (
     <MarketTicker
       items={indices}
       loading={loading}
-      onSelect={(item) => navigate(`/stock/${encodeURIComponent(item.symbol)}`)}
+      onSelect={(item) => {
+        // Metals: open the underlying futures symbol in the stock detail view
+        navigate(`/stock/${encodeURIComponent(item.symbol)}`);
+      }}
     />
   );
 }

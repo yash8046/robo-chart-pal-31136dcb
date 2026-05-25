@@ -21,7 +21,7 @@ function findScrollableAncestor(el: Element | null): HTMLElement {
 function canStartFrom(target: EventTarget | null) {
   const el = target instanceof Element ? target : null;
   if (!el) return false;
-  if (el.closest('input, textarea, select, [contenteditable="true"], [role="slider"], [data-no-pull-refresh]')) return false;
+  if (el.closest('input, textarea, select, [contenteditable="true"], [role="slider"], [data-no-pull-refresh], .chart-gpu, canvas')) return false;
   const scroller = findScrollableAncestor(el);
   return scroller.scrollTop <= 1;
 }
@@ -85,8 +85,15 @@ export default function GlobalPullToRefresh() {
       if (event.cancelable) event.preventDefault();
     };
 
-    const onTouchStart = (e: TouchEvent) => start(e.touches[0]?.clientY ?? 0, e.target, true);
-    const onTouchMove = (e: TouchEvent) => move(e.touches[0]?.clientY ?? 0, e);
+    const onTouchStart = (e: TouchEvent) => {
+      // Pinch / multi-touch (chart zoom) must never trigger pull-to-refresh
+      if (e.touches.length > 1) { activeRef.current = false; commitPull(0); return; }
+      start(e.touches[0]?.clientY ?? 0, e.target, true);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length > 1) { activeRef.current = false; commitPull(0); return; }
+      move(e.touches[0]?.clientY ?? 0, e);
+    };
     const onMouseDown = (e: MouseEvent) => start(e.clientY, e.target, false);
     const onMouseMove = (e: MouseEvent) => move(e.clientY, e);
     const onMouseUp = () => finish();
