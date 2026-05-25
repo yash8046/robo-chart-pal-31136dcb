@@ -245,6 +245,24 @@
   <style>
     /* Hide boot splash instantly on web — before DOMContentLoaded fires. */
     html.no-splash #boot-splash { display: none !important; }
+
+    #crawler-home {
+      min-height: 100vh;
+      padding: 32px 20px;
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #F4F7FB;
+      color: #0F172A;
+    }
+
+    #crawler-home a { color: #0D9488; }
+
+    html.bs-dark #crawler-home {
+      background: #111827;
+      color: #FFFFFF;
+    }
+
+    body.react-mounted #crawler-home { display: none; }
   </style>
 </head>
 
@@ -272,11 +290,16 @@
       <div class="bs-track"><div class="bs-fill"></div></div>
       <span class="bs-caption">Loading market intelligence</span>
     </div>
-    <!-- Crawler-visible legal links (always present in initial HTML for Google site verification) -->
-    <div aria-hidden="false" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;">
-      <a href="/privacy">Privacy Policy</a>
-      <a href="/terms">Terms of Service</a>
-    </div>
+    <main id="crawler-home">
+      <h1>AlgoInsight</h1>
+      <p>AI-powered market research, chart analysis, paper trading, and educational insights for stocks and crypto.</p>
+      <p>Paper trading only. Not financial advice. No real money involved.</p>
+      <nav aria-label="Legal links">
+        <a href="/privacy">Privacy Policy</a> ·
+        <a href="/terms">Terms of Service</a> ·
+        <a href="/disclaimer">Disclaimer</a>
+      </nav>
+    </main>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
