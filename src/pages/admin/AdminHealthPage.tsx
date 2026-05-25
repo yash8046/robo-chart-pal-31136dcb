@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { RefreshCw, Activity, Database, Zap, Bell, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { RefreshCw, Activity, Database, Zap, Bell, AlertCircle, CheckCircle2, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface FnUsage {
