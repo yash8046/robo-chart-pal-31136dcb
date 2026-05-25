@@ -19,6 +19,14 @@ if (window.location.pathname.startsWith('/admin') && !window.location.hash) {
   window.history.replaceState(null, '', `/#${window.location.pathname}${window.location.search}`);
 }
 
+// OAuth can return to /index.html#access_token=... in preview/custom-domain flows.
+// Normalize before React Router mounts so HashRouter never treats the token hash
+// as a route and leaves the user stuck on the static crawler fallback.
+const bootHash = window.location.hash || '';
+if (/error=|access_token=|provider_token=|refresh_token=/.test(bootHash)) {
+  try { window.history.replaceState(null, '', '/#/'); } catch {}
+}
+
 // Disable console in production on native platforms
 if (import.meta.env.PROD && Capacitor.isNativePlatform()) {
   const noop = () => {};
