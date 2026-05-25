@@ -316,40 +316,57 @@ export default function Portfolio() {
                   </span>
                 </div>
                 <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/30">
-                  {sipHoldings.map(holding => (
-                    <div
-                      key={holding.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => navigate(`/stock/${encodeURIComponent(holding.symbol)}`, { state: { focus: 'fundamentals' } })}
-                      onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(holding.symbol)}`, { state: { focus: 'fundamentals' } })}
-                      className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/60"
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                          <StockLogo symbol={holding.symbol} name={holding.symbol} size="sm" />
-                          <div className="min-w-0">
-                            <p className="font-mono text-[13px] font-semibold text-foreground/90">{displayStockSymbol(holding.symbol)}</p>
-                            <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
-                              {holding.total_qty.toFixed(4)} units · Avg {formatINR(holding.avg_price)}
-                            </p>
+                  {sipHoldings.map(holding => {
+                    const hasUnits = holding.total_qty > 0;
+                    return (
+                      <div
+                        key={holding.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => navigate(`/stock/${encodeURIComponent(holding.symbol)}`, { state: { focus: 'fundamentals' } })}
+                        onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(holding.symbol)}`, { state: { focus: 'fundamentals' } })}
+                        className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/60"
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                            <StockLogo symbol={holding.symbol} name={holding.symbol} size="sm" />
+                            <div className="min-w-0">
+                              <p className="font-mono text-[13px] font-semibold text-foreground/90">{displayStockSymbol(holding.symbol)}</p>
+                              <p className="text-[10px] text-muted-foreground/40 mt-0.5 font-mono">
+                                {holding.total_qty.toFixed(4)} units · Avg {formatINR(holding.avg_price)}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className="text-right">
+                              <p className={`font-mono text-[13px] font-bold ${holding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                                {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)}
+                              </p>
+                              <p className={`text-[10px] font-mono ${holding.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
+                                {holding.pnlPct >= 0 ? '+' : ''}{holding.pnlPct.toFixed(2)}%
+                              </p>
+                            </div>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <div className="text-right">
-                            <p className={`font-mono text-[13px] font-bold ${holding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                              {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)}
-                            </p>
-                            <p className={`text-[10px] font-mono ${holding.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
-                              {holding.pnlPct >= 0 ? '+' : ''}{holding.pnlPct.toFixed(2)}%
-                            </p>
-                          </div>
+                        <div className="mt-3 grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={(e) => { e.preventDefault(); e.stopPropagation(); navigate('/sip'); }}
+                            className="min-h-11 rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform"
+                          >
+                            Buy more
+                          </button>
+                          <SipSellInlineButton
+                            holdingId={holding.id}
+                            quantity={holding.total_qty}
+                            price={holding.currentPrice}
+                            hasUnits={hasUnits}
+                          />
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
-                <p className="text-[9px] text-muted-foreground/40 mt-1.5 px-1 italic">SIP units can only be sold from the SIP page</p>
               </div>
             )}
 
@@ -687,6 +704,46 @@ function SipSellButton({ holdingId, quantity, price, hasUnits }: { holdingId: st
     <button
       onClick={() => setConfirming(true)}
       className="px-2.5 py-1.5 rounded-lg bg-loss/10 hover:bg-loss/20 active:scale-90 transition-all duration-150 text-[10px] font-bold text-loss/80"
+    >
+      Sell
+    </button>
+  );
+}
+
+function SipSellInlineButton({ holdingId, quantity, price, hasUnits }: { holdingId: string; quantity: number; price: number; hasUnits: boolean }) {
+  const sellSipUnits = useSellSipUnits();
+  const [confirming, setConfirming] = useState(false);
+
+  if (!hasUnits) {
+    return (
+      <button
+        type="button"
+        disabled
+        className="min-h-11 rounded-xl bg-muted/20 py-2 text-[11px] font-bold text-muted-foreground/50"
+      >
+        No units
+      </button>
+    );
+  }
+
+  if (confirming) {
+    return (
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); sellSipUnits.mutate({ holdingId, quantity, price }); setConfirming(false); }}
+        disabled={sellSipUnits.isPending}
+        className="min-h-11 rounded-xl bg-loss/20 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform"
+      >
+        {sellSipUnits.isPending ? 'Selling…' : 'Tap to confirm'}
+      </button>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); setConfirming(true); setTimeout(() => setConfirming(false), 3000); }}
+      className="min-h-11 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform"
     >
       Sell
     </button>
