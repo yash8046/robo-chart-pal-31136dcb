@@ -26,6 +26,7 @@ interface ProfileSidebarProps {
 export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { user, signOut } = useAuth();
   const { theme, resolvedTheme, setTheme } = useTheme();
+  const [themeOpen, setThemeOpen] = useState(false);
   const { xp, level, tag, progress, xpInLevel, xpToNext, streak } = useGamificationContext();
   const { trades, positions } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
