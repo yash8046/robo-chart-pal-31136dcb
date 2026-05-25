@@ -3,12 +3,22 @@ import { useSipHoldings, type SipHolding } from '@/hooks/useSipData';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { useQuery } from '@tanstack/react-query';
+import { estimateExitCharges, type ChargeMarket } from '@/lib/tradingCharges';
 
 export interface SipHoldingEnriched extends SipHolding {
   currentPrice: number;
   currentValue: number;
+  /** Total charges paid for this holding (sum of SIP execution fees). */
+  totalCharges: number;
+  /** Net invested = gross invested − fees paid. */
+  netInvested: number;
+  /** Unrealized P&L after fees + estimated exit charge. */
   pnl: number;
   pnlPct: number;
+  /** Raw (pre-fee) P&L for reference. */
+  grossPnl: number;
 }
 
 async function resolveYahooSymbol(symbol: string): Promise<string> {
@@ -45,12 +55,46 @@ async function fetchPrice(symbol: string, assetType: string): Promise<number> {
   return 0;
 }
 
+/** Aggregate SIP fees per (asset_type, symbol) from sip_transactions metadata. */
+function useSipChargesByHolding() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['sip-charges-by-holding', user?.id],
+    enabled: !!user,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('sip_transactions')
+        .select('symbol, metadata, status')
+        .eq('status', 'success');
+      if (error) throw error;
+      const agg: Record<string, number> = {};
+      for (const row of (data || []) as any[]) {
+        const m = (row.metadata && typeof row.metadata === 'object') ? row.metadata : {};
+        const at = (m.asset_type === 'crypto' ? 'crypto' : 'stock');
+        const key = `${at}:${row.symbol}`;
+        agg[key] = (agg[key] || 0) + (Number(m.charges) || 0);
+      }
+      return agg;
+    },
+  });
+}
+
+function chargeMarketFor(h: SipHolding): ChargeMarket {
+  if (h.asset_type === 'crypto') return 'crypto';
+  // SIP infra currently runs Indian stocks; US SIPs would be tagged via strategy
+  // upstream. Default to in_stock for exit-fee estimation.
+  return 'in_stock';
+}
+
 /**
- * Returns SIP holdings enriched with live current price, value and P&L.
- * Refreshes every 60s. Falls back to avg_price (zero P&L) until live price loads.
+ * Returns SIP holdings enriched with live current price, value and a
+ * fee-aware unrealized P&L. Refreshes every 60s. Falls back to avg_price
+ * (zero P&L) until live price loads.
  */
 export function useSipHoldingsLive() {
   const { data: holdings, isLoading } = useSipHoldings();
+  const { data: chargesMap } = useSipChargesByHolding();
   const [prices, setPrices] = useState<Record<string, number>>({});
 
   useEffect(() => {
@@ -81,21 +125,30 @@ export function useSipHoldingsLive() {
   }, [holdings?.map((h) => h.symbol).join(',')]);
 
   const enriched: SipHoldingEnriched[] = (holdings || []).map((h) => {
-    const currentPrice = prices[`${h.asset_type}:${h.symbol}`] || h.avg_price;
+    const key = `${h.asset_type}:${h.symbol}`;
+    const currentPrice = prices[key] || h.avg_price;
     const currentValue = currentPrice * h.total_qty;
-    const pnl = currentValue - h.total_invested;
+    const totalCharges = (chargesMap?.[key]) || 0;
+    const netInvested = Math.max(0, h.total_invested - totalCharges);
+    const exitFee = estimateExitCharges(chargeMarketFor(h), currentValue);
+    const grossPnl = currentValue - h.total_invested;
+    const pnl = currentValue - netInvested - exitFee - totalCharges;
+    // pnl above = currentValue - (netInvested + totalCharges) - exitFee
+    //          = currentValue - gross_invested - exitFee  ← realistic post-fee number
     const pnlPct = h.total_invested > 0 ? (pnl / h.total_invested) * 100 : 0;
-    return { ...h, currentPrice, currentValue, pnl, pnlPct };
+    return { ...h, currentPrice, currentValue, totalCharges, netInvested, pnl, pnlPct, grossPnl };
   });
 
   const totals = enriched.reduce(
     (acc, h) => {
       acc.invested += h.total_invested;
+      acc.netInvested += h.netInvested;
       acc.currentValue += h.currentValue;
       acc.pnl += h.pnl;
+      acc.charges += h.totalCharges;
       return acc;
     },
-    { invested: 0, currentValue: 0, pnl: 0 }
+    { invested: 0, netInvested: 0, currentValue: 0, pnl: 0, charges: 0 }
   );
 
   return { holdings: enriched, totals, isLoading };

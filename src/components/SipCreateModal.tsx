@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Minus, Plus, Calendar, Lock, Search, ArrowUpRight } from 'lucide-react';
+import { X, Minus, Plus, Calendar, Lock, Search, ArrowUpRight, Info } from 'lucide-react';
 import { useCreateSip, useSipPlans } from '@/hooks/useSipData';
 import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
 import { Link } from 'react-router-dom';
@@ -8,6 +8,10 @@ import { toast } from 'sonner';
 import { trackActionForAd } from '@/lib/adService';
 import { STOCK_CANDIDATES } from '@/lib/recentlyViewedStocks';
 import StockLogo from '@/components/StockLogo';
+import { calculateCharges } from '@/lib/tradingCharges';
+import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { getUsdToInrRate } from '@/lib/exchangeRate';
+import { supabase } from '@/integrations/supabase/client';
 
 interface Props {
   open: boolean;
@@ -74,11 +78,64 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     setBudget(String(next));
   };
 
-  if (!open) return null;
-
   const numericAmount = Number(budget) || 0;
   const activeSymbol = allowSymbolInput ? symbolInput : defaultSymbol;
   const isValid = activeSymbol.trim().length > 0 && numericAmount > 0;
+
+  // ── Live price for the units estimate (refreshes when symbol/asset changes) ──
+  const [livePriceInr, setLivePriceInr] = useState<number | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setLivePriceInr(null);
+    const sym = activeSymbol.trim().toUpperCase();
+    if (!sym || !open) return;
+    (async () => {
+      try {
+        if (assetType === 'crypto') {
+          const pair = sym.endsWith('USDT') ? sym : `${sym}USDT`;
+          const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${pair}`);
+          if (!r.ok) return;
+          const d = await r.json();
+          const usd = Number(d.price) || 0;
+          const fx = await getUsdToInrRate();
+          if (!cancelled && usd > 0) setLivePriceInr(usd * fx);
+        } else {
+          const cleaned = sym.replace(/\.(NS|BO)$/i, '');
+          const ySym = cleaned.includes('.') || cleaned.startsWith('^') ? cleaned : `${cleaned}.NS`;
+          const data = await fetchYahooFinanceData(ySym, '1D', false, undefined, true, true);
+          const p = data.regularMarketPrice
+            || (data.candles?.length ? data.candles[data.candles.length - 1].close : 0);
+          if (!cancelled && Number(p) > 0) setLivePriceInr(Number(p));
+        }
+      } catch {/* silent — breakdown still shows charges without units */}
+    })();
+    return () => { cancelled = true; };
+  }, [activeSymbol, assetType, open]);
+
+  // ── Cost breakdown (SIP-discounted rates) ──
+  const chargeMarket = assetType === 'crypto' ? 'crypto' as const : 'in_stock' as const;
+  const charges = useMemo(
+    () => calculateCharges({ market: chargeMarket, mode: 'sip', notional: numericAmount }),
+    [chargeMarket, numericAmount],
+  );
+  const netAmount = Math.max(0, numericAmount - charges.total);
+  const estimatedUnits = livePriceInr && livePriceInr > 0 ? netAmount / livePriceInr : null;
+
+  // Next execution date (today if first cycle, otherwise the chosen day next month).
+  const nextExecLabel = useMemo(() => {
+    const today = new Date();
+    const target = new Date(today.getFullYear(), today.getMonth(), sipDay);
+    if (target.getTime() < today.setHours(0, 0, 0, 0)) {
+      target.setMonth(target.getMonth() + 1);
+    }
+    // If user picks today's day → first SIP runs immediately on create.
+    if (target.toDateString() === new Date().toDateString()) return 'Today (on confirm)';
+    return target.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }, [sipDay]);
+
+  if (!open) return null;
+
+
 
   // start_date stored as today (so first execution = now); sipDay drives next month.
   // Build YYYY-MM-DD directly in LOCAL time to avoid UTC shifting (IST → previous day).
@@ -328,6 +385,50 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
             )}
           </div>
 
+          {/* Cost breakdown — what the SIP actually buys after fees */}
+          {numericAmount > 0 && (
+            <div className="space-y-2 rounded-2xl border border-primary/20 bg-primary/[0.04] p-3">
+              <div className="flex items-center gap-1.5">
+                <Info className="w-3 h-3 text-primary/70" />
+                <span className="text-[10px] uppercase tracking-[0.18em] text-primary/80 font-bold">
+                  Cost breakdown
+                </span>
+              </div>
+              <div className="space-y-1.5 text-[12px] font-medium">
+                <Row label="Monthly SIP amount" value={`₹${numericAmount.toLocaleString('en-IN')}`} />
+                <Row
+                  label="Estimated charges"
+                  value={`− ₹${charges.total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                  tone="muted"
+                />
+                <div className="border-t border-border/40 my-1" />
+                <Row
+                  label="Net invested"
+                  value={`₹${netAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                  tone="strong"
+                />
+                <Row
+                  label="Estimated units"
+                  value={
+                    estimatedUnits != null
+                      ? `${estimatedUnits.toLocaleString('en-IN', {
+                          minimumFractionDigits: assetType === 'crypto' ? 6 : 4,
+                          maximumFractionDigits: assetType === 'crypto' ? 6 : 4,
+                        })} ${assetType === 'crypto' ? activeSymbol.replace(/USDT$/i, '') || 'units' : 'shares'}`
+                      : 'Calculating…'
+                  }
+                  tone="muted"
+                />
+                <Row label="Frequency" value="Monthly" tone="muted" />
+                <Row label="Next execution" value={nextExecLabel} tone="muted" />
+              </div>
+              <p className="text-[10px] text-muted-foreground/70 leading-snug pt-0.5">
+                Charges include simulated brokerage, exchange &amp; GST (SIP discounted rate).
+                Units are calculated from <span className="font-semibold text-foreground/80">net invested</span>, not the full SIP amount.
+              </p>
+            </div>
+          )}
+
           {/* CTA */}
           {sipLimitReached ? (
             <div className="space-y-2 mt-1">
@@ -372,6 +473,19 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function Row({ label, value, tone = 'default' }: { label: string; value: string; tone?: 'default' | 'muted' | 'strong' }) {
+  const valClass =
+    tone === 'strong' ? 'text-foreground font-bold' :
+    tone === 'muted'  ? 'text-muted-foreground' :
+                        'text-foreground/85';
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-muted-foreground/80">{label}</span>
+      <span className={`font-mono tabular-nums ${valClass}`}>{value}</span>
     </div>
   );
 }

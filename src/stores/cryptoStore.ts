@@ -262,19 +262,24 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
           const m = (s.metadata?.market || s.metadata?.asset_type || '').toString();
           return m === 'crypto';
         })
-        .map((s: any) => ({
-          id: `sip-${s.id}`,
-          pair: s.symbol,
-          side: s.action as 'buy' | 'sell',
-          price: Number(s.price),
-          quantity: Number(s.quantity),
-          total: Number(s.total),
-          timestamp: new Date(s.executed_at).getTime(),
-          pnl: undefined,
-          charges: 0,
-          netAmount: undefined,
-          mode: 'sip' as const,
-        }));
+        .map((s: any) => {
+          const m = (s.metadata && typeof s.metadata === 'object') ? s.metadata : {};
+          const charges = Number(m.charges ?? 0);
+          const netAmount = m.net_amount != null ? Number(m.net_amount) : undefined;
+          return {
+            id: `sip-${s.id}`,
+            pair: s.symbol,
+            side: s.action as 'buy' | 'sell',
+            price: Number(s.price),
+            quantity: Number(s.quantity),
+            total: Number(s.total),
+            timestamp: new Date(s.executed_at).getTime(),
+            pnl: undefined,
+            charges,
+            netAmount,
+            mode: 'sip' as const,
+          };
+        });
 
       const merged = [...baseTrades];
       for (const st of sipTrades) {
