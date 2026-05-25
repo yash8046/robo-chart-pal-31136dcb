@@ -317,3 +317,16 @@ function StatusCard({ icon: Icon, title, value, healthy, sub }: {
     </Card>
   );
 }
+
+function ActiveStat({ label, value, tone }: { label: string; value: number; tone: 'green' | 'blue' | 'violet' }) {
+  const toneClass =
+    tone === 'green' ? 'text-emerald-500' : tone === 'blue' ? 'text-sky-500' : 'text-violet-500';
+  return (
+    <div className="rounded-md border border-border bg-muted/20 p-3">
+      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className={cn('mt-1 text-2xl font-semibold tabular-nums', toneClass)}>
+        {value.toLocaleString()}
+      </div>
+    </div>
+  );
+}
