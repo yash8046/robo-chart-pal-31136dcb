@@ -181,6 +181,20 @@ function preloadAllRouteChunks() {
   step();
 }
 
+function isOAuthHash(hash: string) {
+  return Boolean(
+    hash &&
+      (hash.includes('error=') ||
+        hash.includes('access_token=') ||
+        hash.includes('provider_token=') ||
+        hash.includes('refresh_token='))
+  );
+}
+
+function cleanOAuthUrl() {
+  try { window.history.replaceState(null, '', '/#/'); } catch {}
+}
+
 
 function FeatureGate({ flag, children }: { flag: string; children: React.ReactNode }) {
   const enabled = useFeatureEnabled(flag);
@@ -286,6 +300,9 @@ function StatusBarGuard() {
 // Page transitions are handled by <PageTransition /> from PageTransition.tsx.
 
 const App = () => {
+  const initialHash = typeof window !== 'undefined' ? ((window as any).__algoOAuthHash || window.location.hash) : '';
+  if (isOAuthHash(initialHash)) cleanOAuthUrl();
+
   useEffect(() => {
     document.title = "Algo Insight";
 
@@ -322,29 +339,34 @@ const App = () => {
     }
 
     // Intercept OAuth response fragments that HashRouter would treat as routes.
-    // Covers BOTH errors and successful token redirects (#access_token=...).
-    const hash = window.location.hash;
-    const isOAuthHash =
-      hash &&
-      (hash.includes('error=') ||
-        hash.includes('access_token=') ||
-        hash.includes('provider_token=') ||
-        hash.includes('refresh_token='));
-    if (isOAuthHash) {
-      const params = new URLSearchParams(hash.replace(/^#\/?/, '').replace(/^#/, ''));
-      const errorDesc = params.get('error_description');
-      if (errorDesc) {
-        import('sonner').then(({ toast }) => {
-          toast.error(errorDesc.replace(/\+/g, ' '));
-        });
-      }
-      // Let the supabase client consume the tokens from the URL first,
-      // then clear the hash and send the user to the home route so
-      // ProtectedRoute can render the authed app.
-      setTimeout(() => {
-        try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
-        window.location.hash = '/';
-      }, 0);
+    // Preview can return to /index.html#access_token=..., so complete the
+    // session ourselves, then normalize back to the real HashRouter home route.
+    const hash = initialHash || window.location.hash;
+    if (isOAuthHash(hash)) {
+      const finishOAuthRedirect = async () => {
+        const params = new URLSearchParams(hash.replace(/^#\/?/, '').replace(/^#/, ''));
+        const errorDesc = params.get('error_description');
+        const accessToken = params.get('access_token');
+        const refreshToken = params.get('refresh_token');
+
+        if (errorDesc) {
+          import('sonner').then(({ toast }) => {
+            toast.error(errorDesc.replace(/\+/g, ' '));
+          });
+        }
+
+        cleanOAuthUrl();
+
+        if (accessToken && refreshToken) {
+          try {
+            await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+          } catch (error) {
+            console.warn('OAuth session handoff failed:', error);
+          }
+        }
+      };
+
+      finishOAuthRedirect();
     }
 
   }, []);
