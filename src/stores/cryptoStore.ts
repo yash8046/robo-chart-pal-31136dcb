@@ -6,6 +6,7 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { fetchLiveTicker } from '@/lib/binanceApi';
 import { assertFreshCryptoTicker, logTradePrice } from '@/lib/tradePriceSafety';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import { calculateCharges, calculateRealizedPnL } from '@/lib/tradingCharges';
 
 export interface CryptoPosition {
   id: string;
@@ -15,6 +16,7 @@ export interface CryptoPosition {
   quantity: number;
   currentPrice: number;
   timestamp: number;
+  totalBuyCharges?: number;
 }
 
 export interface CryptoTrade {
@@ -26,6 +28,9 @@ export interface CryptoTrade {
   total: number;
   timestamp: number;
   pnl?: number;
+  charges?: number;
+  netAmount?: number;
+  mode?: 'regular' | 'sip';
 }
 
 export interface CryptoPair {
