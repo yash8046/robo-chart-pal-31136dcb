@@ -698,6 +698,16 @@ function SipSellButton({ holdingId, quantity, price, hasUnits }: { holdingId: st
         </button>
       </div>
     );
+  }
+
+  return (
+    <button
+      onClick={() => setConfirming(true)}
+      className="px-2.5 py-1.5 rounded-lg bg-loss/10 hover:bg-loss/20 active:scale-90 transition-all duration-150 text-[10px] font-bold text-loss/80"
+    >
+      Sell
+    </button>
+  );
 }
 
 function SipSellInlineButton({ holdingId, quantity, price, hasUnits }: { holdingId: string; quantity: number; price: number; hasUnits: boolean }) {
@@ -734,16 +744,6 @@ function SipSellInlineButton({ holdingId, quantity, price, hasUnits }: { holding
       type="button"
       onClick={(e) => { e.stopPropagation(); setConfirming(true); setTimeout(() => setConfirming(false), 3000); }}
       className="min-h-11 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform"
-    >
-      Sell
-    </button>
-  );
-}
-
-  return (
-    <button
-      onClick={() => setConfirming(true)}
-      className="px-2.5 py-1.5 rounded-lg bg-loss/10 hover:bg-loss/20 active:scale-90 transition-all duration-150 text-[10px] font-bold text-loss/80"
     >
       Sell
     </button>
