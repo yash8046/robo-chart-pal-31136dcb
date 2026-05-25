@@ -41,21 +41,29 @@ const OFFLINE_DEBOUNCE_MS = 700;
 const ONLINE_DEBOUNCE_MS = 250;
 const PROBE_TIMEOUT_MS = 4000;
 
-/** Lightweight reachability probe — cache-busted HEAD to our own origin. */
+/**
+ * Optional reachability probe — used ONLY to confirm offline after the OS
+ * already reports offline, or as a "captive portal" sanity check on demand.
+ *
+ * We deliberately do NOT gate the "online" status on this probe succeeding,
+ * because in WebView / preview iframes a HEAD to /favicon.ico can be blocked
+ * by SW caching, CORS quirks, ad blockers, or short-lived 4xx responses —
+ * any of which would produce false "no internet" screens even when the
+ * network is perfectly healthy.
+ *
+ * Returns:
+ *   true  → we got *any* response from the server (network is alive).
+ *   false → fetch threw (DNS failure / abort / true network error).
+ */
 async function probeInternet(): Promise<boolean> {
-  // Native trusts the Capacitor Network plugin; only probe to detect captive portals.
-  // Web simply trusts navigator.onLine + the probe.
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), PROBE_TIMEOUT_MS);
     const url = `${window.location.origin}/favicon.ico?_cb=${Date.now()}`;
-    const res = await fetch(url, {
-      method: 'HEAD',
-      cache: 'no-store',
-      signal: ctrl.signal,
-    });
+    await fetch(url, { method: 'HEAD', cache: 'no-store', signal: ctrl.signal });
     clearTimeout(t);
-    return res.ok || res.status === 0; // 0 = opaque (still reachable on native)
+    // Any HTTP response (even 404/5xx) means the network reached the server.
+    return true;
   } catch {
     return false;
   }
@@ -92,6 +100,13 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
     }, delay);
   }, [commitStatus]);
 
+  /**
+   * Trust the OS connectivity signal as the single source of truth.
+   *  - Native: Capacitor Network plugin (`connected` flag).
+   *  - Web:    navigator.onLine + browser online/offline events.
+   * The reachability probe is only consulted to *confirm* offline when the
+   * OS says we're disconnected — never to demote a healthy "online" signal.
+   */
   const evaluate = useCallback(async (hint?: ConnectionStatus | null) => {
     if (probingRef.current) return statusRef.current === 'online';
     probingRef.current = true;
@@ -103,23 +118,14 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
       } else {
         rawOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
       }
-
-      if (!rawOnline) {
-        scheduleStatus('offline');
-        return false;
-      }
-      // Connected — confirm we can actually reach the network.
-      const reachable = await probeInternet();
-      scheduleStatus(reachable ? 'online' : 'offline');
-      return reachable;
+      scheduleStatus(rawOnline ? 'online' : 'offline');
+      return rawOnline;
     } finally {
       probingRef.current = false;
     }
   }, [scheduleStatus]);
 
   const recheck = useCallback(async () => {
-    // Manual retry: bypass debounce for the *online* case so the user
-    // sees instant feedback after tapping Retry.
     if (probingRef.current) return statusRef.current === 'online';
     probingRef.current = true;
     try {
@@ -130,13 +136,14 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
       } else {
         rawOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
       }
+      // Manual retry: also try the probe — if OS says offline but the probe
+      // reaches the server, the user really is online (covers stale OS state).
       if (!rawOnline) {
-        commitStatus('offline');
-        return false;
+        const reachable = await probeInternet();
+        if (reachable) rawOnline = true;
       }
-      const reachable = await probeInternet();
-      commitStatus(reachable ? 'online' : 'offline');
-      return reachable;
+      commitStatus(rawOnline ? 'online' : 'offline');
+      return rawOnline;
     } finally {
       probingRef.current = false;
     }
