@@ -110,7 +110,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       } catch {/* silent — breakdown still shows charges without units */}
     })();
     return () => { cancelled = true; };
-  }, [activeSymbol, assetType]);
+  }, [activeSymbol, assetType, open]);
 
   // ── Cost breakdown (SIP-discounted rates) ──
   const chargeMarket = assetType === 'crypto' ? 'crypto' as const : 'in_stock' as const;
