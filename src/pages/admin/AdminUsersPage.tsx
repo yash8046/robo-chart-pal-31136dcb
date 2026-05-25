@@ -1016,11 +1016,17 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
       <AlertDialog open={!!pendingPlan} onOpenChange={(o) => !o && setPendingPlan(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Grant {pendingPlan?.label} for {planDuration.amount} {planDuration.unit}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {pendingPlan?.key === 'starter'
+                ? `Downgrade to ${pendingPlan?.label} (Free)?`
+                : `Grant ${pendingPlan?.label} for ${planDuration.amount} ${planDuration.unit}?`}
+            </AlertDialogTitle>
             <AlertDialogDescription>
               This will immediately switch <span className="font-medium text-foreground">{user.email}</span> to{' '}
-              <span className="font-medium text-foreground">{pendingPlan?.label}</span>, reset their monthly credits,
-              and start a fresh billing cycle ending in ~{planDuration.unit === 'months' ? planDuration.amount * 30 : planDuration.amount} day(s).
+              <span className="font-medium text-foreground">{pendingPlan?.label}</span>
+              {pendingPlan?.key === 'starter'
+                ? `. Daily and monthly credits will reset to 0 and no billing cycle will be set.`
+                : `, reset their monthly credits, and start a fresh billing cycle ending in ~${planDuration.unit === 'months' ? planDuration.amount * 30 : planDuration.amount} day(s).`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
