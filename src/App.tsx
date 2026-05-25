@@ -468,6 +468,8 @@ const App = () => {
         </HashRouter>
         )}
           </GamificationProvider>
+          <NoInternetOverlay />
+          </ConnectivityProvider>
         </AuthProvider>
       </TooltipProvider>
     </ThemeProvider>
