@@ -679,7 +679,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               );
             })()}
             <p className="mb-2 text-[11px] text-muted-foreground">
-              Pick a plan and choose how long to grant it. Resets monthly credits and starts a new billing cycle.
+              Pick a plan. Paid plans need a duration; Starter (Free) has no billing cycle.
             </p>
             <div className="mb-3 grid grid-cols-[1fr_auto] gap-2">
               <Input
@@ -689,6 +689,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                 value={planDuration.amount}
                 onChange={(e) => setPlanDuration((d) => ({ ...d, amount: Math.max(1, parseInt(e.target.value, 10) || 1) }))}
                 className="h-9 border-white/5 bg-transparent"
+                aria-label="Duration (ignored for Starter)"
               />
               <div className="flex gap-1">
                 {(['days', 'months'] as const).map((u) => (
@@ -703,7 +704,7 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               </div>
             </div>
             <p className="mb-2 text-[10px] text-muted-foreground">
-              Cycle ends in ~{planDuration.unit === 'months' ? planDuration.amount * 30 : planDuration.amount} day(s).
+              Paid plans: cycle ends in ~{planDuration.unit === 'months' ? planDuration.amount * 30 : planDuration.amount} day(s). Starter ignores this.
             </p>
             <div className="grid grid-cols-2 gap-2">
               {[
@@ -1015,11 +1016,17 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
       <AlertDialog open={!!pendingPlan} onOpenChange={(o) => !o && setPendingPlan(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Grant {pendingPlan?.label} for {planDuration.amount} {planDuration.unit}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {pendingPlan?.key === 'starter'
+                ? `Downgrade to ${pendingPlan?.label} (Free)?`
+                : `Grant ${pendingPlan?.label} for ${planDuration.amount} ${planDuration.unit}?`}
+            </AlertDialogTitle>
             <AlertDialogDescription>
               This will immediately switch <span className="font-medium text-foreground">{user.email}</span> to{' '}
-              <span className="font-medium text-foreground">{pendingPlan?.label}</span>, reset their monthly credits,
-              and start a fresh billing cycle ending in ~{planDuration.unit === 'months' ? planDuration.amount * 30 : planDuration.amount} day(s).
+              <span className="font-medium text-foreground">{pendingPlan?.label}</span>
+              {pendingPlan?.key === 'starter'
+                ? `. Daily and monthly credits will reset to 0 and no billing cycle will be set.`
+                : `, reset their monthly credits, and start a fresh billing cycle ending in ~${planDuration.unit === 'months' ? planDuration.amount * 30 : planDuration.amount} day(s).`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
