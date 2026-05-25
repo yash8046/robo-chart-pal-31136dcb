@@ -158,6 +158,34 @@ export default function AdminHealthPage() {
         </Card>
       )}
 
+      {/* Active users (realtime) */}
+      <Card className="p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-primary" />
+            <h2 className="text-sm font-semibold">Active Users</h2>
+            <span className="inline-flex items-center gap-1 text-[10px] text-emerald-500">
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              </span>
+              live · 30s
+            </span>
+          </div>
+          <Badge variant="outline" className="text-xs">
+            {(activeUsers?.total ?? 0).toLocaleString()} total
+          </Badge>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <ActiveStat label="Right now (5m)" value={activeUsers?.active_5m ?? 0} tone="green" />
+          <ActiveStat label="Last hour" value={activeUsers?.active_1h ?? 0} tone="blue" />
+          <ActiveStat label="Last 24 hours" value={activeUsers?.active_24h ?? 0} tone="violet" />
+        </div>
+        <p className="mt-3 text-[11px] text-muted-foreground">
+          Counts unique accounts whose last sign-in falls within each window.
+        </p>
+      </Card>
+
       {/* Top status grid */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatusCard
