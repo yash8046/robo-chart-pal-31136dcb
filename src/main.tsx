@@ -24,6 +24,7 @@ if (window.location.pathname.startsWith('/admin') && !window.location.hash) {
 // as a route and leaves the user stuck on the static crawler fallback.
 const bootHash = window.location.hash || '';
 if (/error=|access_token=|provider_token=|refresh_token=/.test(bootHash)) {
+  (window as any).__algoOAuthHash = bootHash;
   try { window.history.replaceState(null, '', '/#/'); } catch {}
 }
 
