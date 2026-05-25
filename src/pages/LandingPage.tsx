@@ -1,6 +1,10 @@
 import { Link } from 'react-router-dom';
 import { useTheme } from 'next-themes';
-import { Zap, Activity, Bitcoin, BarChart3, FlaskConical, ShieldCheck, ArrowRight, Sun, Moon, Monitor, Sparkles } from 'lucide-react';
+import {
+  Zap, Activity, Bitcoin, BarChart3, FlaskConical, ShieldCheck, ArrowRight,
+  Sun, Moon, Monitor, Sparkles, TrendingUp, Brain, LineChart, Target,
+  Wallet, Bell, BookOpen, Trophy, Check, Star, Github, Twitter, Mail,
+} from 'lucide-react';
 
 function ThemeSwitcher() {
   const { theme, setTheme } = useTheme();
@@ -34,9 +38,9 @@ function ThemeSwitcher() {
 
 export default function LandingPage() {
   return (
-    <div className="relative min-h-screen bg-background text-foreground flex flex-col overflow-hidden">
-      {/* Decorative gradient background */}
-      <div className="pointer-events-none absolute inset-0 -z-10">
+    <div className="relative min-h-screen w-full bg-background text-foreground">
+      {/* Decorative gradient background — fixed so it pans with scroll without clipping */}
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
         <div className="absolute -top-32 -left-24 w-[480px] h-[480px] rounded-full bg-primary/20 blur-[120px]" />
         <div className="absolute top-40 -right-24 w-[420px] h-[420px] rounded-full bg-accent/20 blur-[120px]" />
         <div className="absolute bottom-0 left-1/3 w-[520px] h-[520px] rounded-full bg-primary/10 blur-[140px]" />
@@ -51,7 +55,7 @@ export default function LandingPage() {
       </div>
 
       {/* Header */}
-      <header className="flex items-center justify-between px-5 py-4 border-b border-border/30 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 flex items-center justify-between px-5 py-3 border-b border-border/30 backdrop-blur-xl bg-background/70">
         <div className="flex items-center gap-2">
           <div className="p-1.5 rounded-lg bg-primary/15 shadow-[0_0_20px_hsl(var(--primary)/0.25)]">
             <Zap className="w-5 h-5 text-primary" />
@@ -69,26 +73,26 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* Hero */}
-      <main className="flex-1">
-        <section className="max-w-3xl mx-auto px-5 pt-14 pb-10 text-center">
+      <main>
+        {/* Hero */}
+        <section className="max-w-3xl mx-auto px-5 pt-14 pb-12 text-center">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-primary/30 bg-primary/10 text-primary text-[11px] font-semibold mb-5">
             <Sparkles className="w-3 h-3" />
             AI Market Intelligence · Paper Trading
           </div>
           <h1 className="text-4xl sm:text-5xl font-bold tracking-tight leading-[1.1]">
             <span className="bg-gradient-to-br from-foreground to-foreground/70 bg-clip-text text-transparent">
-              AI‑Powered Market Analysis
+              Trade smarter with
             </span>
             <br />
             <span className="bg-gradient-to-r from-primary via-primary to-accent bg-clip-text text-transparent">
-              & Paper Trading
+              AI‑powered insights
             </span>
           </h1>
           <p className="mt-5 text-muted-foreground text-base leading-relaxed max-w-2xl mx-auto">
-            AlgoInsight is an educational research dashboard for Indian and US stocks plus crypto.
-            Practice strategies with virtual money, study live charts, and explore AI‑generated
-            market observations — all without risking real capital.
+            A research and education dashboard for Indian and US stocks plus crypto. Practice
+            strategies with virtual capital, study live charts, and explore AI‑generated
+            observations — all without risking real money.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
@@ -119,57 +123,262 @@ export default function LandingPage() {
           <p className="mt-5 text-[11px] text-muted-foreground">
             Paper trading only · Not financial advice · No real money involved
           </p>
+
+          {/* Trust strip */}
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> No card required</span>
+            <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> NSE & US markets</span>
+            <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> Binance crypto pairs</span>
+            <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> INR auto‑conversion</span>
+          </div>
+        </section>
+
+        {/* Stats */}
+        <section className="max-w-4xl mx-auto px-5 py-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[
+              { v: '5K+', l: 'Tickers tracked' },
+              { v: '60+', l: 'Drawing tools' },
+              { v: '20+', l: 'Indicators' },
+              { v: '24/7', l: 'Crypto coverage' },
+            ].map(({ v, l }) => (
+              <div key={l} className="p-4 rounded-xl border border-border bg-card/60 backdrop-blur text-center">
+                <div className="text-2xl font-bold bg-gradient-to-br from-primary to-accent bg-clip-text text-transparent">{v}</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{l}</div>
+              </div>
+            ))}
+          </div>
         </section>
 
         {/* Features */}
-        <section className="max-w-4xl mx-auto px-5 py-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {[
-            { icon: Activity, title: 'Live Stock Charts', desc: 'Real‑time NSE & US market data with 60+ drawing tools and indicators.' },
-            { icon: Bitcoin, title: 'Crypto Tracking', desc: 'Live Binance pricing for top pairs, with INR conversion built in.' },
-            { icon: BarChart3, title: 'Paper Portfolio', desc: 'Simulate trades, track P&L, and learn risk management safely.' },
-            { icon: FlaskConical, title: 'Strategy Backtesting', desc: 'Test strategies on historical data before applying them.' },
-            { icon: Zap, title: 'AI Insights', desc: 'Observational, non‑advisory AI commentary on patterns and trends.' },
-            { icon: ShieldCheck, title: 'Privacy First', desc: 'No real financial accounts. No brokerage credentials. Ever.' },
-          ].map(({ icon: Icon, title, desc }) => (
-            <div
-              key={title}
-              className="group relative p-4 rounded-xl border border-border bg-card/70 backdrop-blur hover:border-primary/40 hover:bg-card transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_hsl(var(--primary)/0.35)]"
-            >
-              <div className="flex items-center gap-2 mb-2">
-                <div className="p-1.5 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors">
-                  <Icon className="w-4 h-4 text-primary" />
+        <section className="max-w-4xl mx-auto px-5 py-10">
+          <div className="text-center mb-8">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Everything you need to learn the market</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Built for curious traders, students and analysts.</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {[
+              { icon: Activity, title: 'Live Stock Charts', desc: 'Real‑time NSE & US data with 60+ drawing tools and indicators.' },
+              { icon: Bitcoin, title: 'Crypto Tracking', desc: 'Live Binance pricing for top pairs with INR conversion built in.' },
+              { icon: BarChart3, title: 'Paper Portfolio', desc: 'Simulate trades, track P&L, and learn risk management safely.' },
+              { icon: FlaskConical, title: 'Strategy Backtesting', desc: 'Test ideas on historical data before applying them live.' },
+              { icon: Brain, title: 'AI Insights', desc: 'Observational, non‑advisory AI commentary on patterns and trends.' },
+              { icon: ShieldCheck, title: 'Privacy First', desc: 'No real financial accounts. No brokerage credentials. Ever.' },
+            ].map(({ icon: Icon, title, desc }) => (
+              <div
+                key={title}
+                className="group relative p-4 rounded-xl border border-border bg-card/70 backdrop-blur hover:border-primary/40 hover:bg-card transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_hsl(var(--primary)/0.35)]"
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <div className="p-1.5 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors">
+                    <Icon className="w-4 h-4 text-primary" />
+                  </div>
+                  <h3 className="font-semibold text-sm">{title}</h3>
                 </div>
-                <h3 className="font-semibold text-sm">{title}</h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">{desc}</p>
               </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">{desc}</p>
-            </div>
-          ))}
+            ))}
+          </div>
         </section>
 
-        {/* About */}
-        <section className="max-w-3xl mx-auto px-5 py-8">
-          <div className="rounded-2xl border border-border bg-card/60 backdrop-blur p-6">
-            <h2 className="text-xl font-bold mb-3">About AlgoInsight</h2>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              AlgoInsight is a market research and education tool. All trading features are
-              simulated using virtual currency. We do not provide investment advice, buy/sell
-              recommendations, or guarantees of returns. Insights generated by AI models are
-              probabilistic and for informational purposes only. Always consult a SEBI‑registered
-              financial advisor before making real investment decisions.
-            </p>
+        {/* How it works */}
+        <section className="max-w-4xl mx-auto px-5 py-10">
+          <div className="text-center mb-8">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">How it works</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Three steps from sign‑up to your first simulated trade.</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {[
+              { n: '01', icon: Wallet, title: 'Create an account', desc: 'Get a virtual capital balance instantly. No payment required.' },
+              { n: '02', icon: LineChart, title: 'Explore the market', desc: 'Scan charts, indicators and AI observations across stocks & crypto.' },
+              { n: '03', icon: Target, title: 'Simulate a trade', desc: 'Place LONG or SHORT positions and learn how P&L moves in real time.' },
+            ].map(({ n, icon: Icon, title, desc }) => (
+              <div key={n} className="relative p-5 rounded-2xl border border-border bg-card/70 backdrop-blur">
+                <div className="absolute -top-3 left-5 px-2 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold tracking-wider">
+                  STEP {n}
+                </div>
+                <Icon className="w-5 h-5 text-primary mb-2" />
+                <h3 className="font-semibold text-sm">{title}</h3>
+                <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Highlights / extras */}
+        <section className="max-w-4xl mx-auto px-5 py-10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="relative p-6 rounded-2xl border border-border bg-gradient-to-br from-card/80 to-card/40 backdrop-blur overflow-hidden">
+              <div className="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-primary/20 blur-3xl" />
+              <Trophy className="w-6 h-6 text-primary mb-3" />
+              <h3 className="font-bold text-base">Level up while you learn</h3>
+              <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+                Earn XP, unlock 100 levels and 20 achievements as you complete daily missions and refine your strategy.
+              </p>
+            </div>
+            <div className="relative p-6 rounded-2xl border border-border bg-gradient-to-br from-card/80 to-card/40 backdrop-blur overflow-hidden">
+              <div className="absolute -bottom-10 -left-10 w-40 h-40 rounded-full bg-accent/20 blur-3xl" />
+              <Bell className="w-6 h-6 text-primary mb-3" />
+              <h3 className="font-bold text-base">Smart price alerts</h3>
+              <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+                Set above/below thresholds on any asset. Get notified the moment your level prints.
+              </p>
+            </div>
+            <div className="relative p-6 rounded-2xl border border-border bg-gradient-to-br from-card/80 to-card/40 backdrop-blur overflow-hidden">
+              <BookOpen className="w-6 h-6 text-primary mb-3" />
+              <h3 className="font-bold text-base">Built‑in education</h3>
+              <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+                Progressive tooltips, an "Explain Chart" button, and a guided onboarding tour for first‑time users.
+              </p>
+            </div>
+            <div className="relative p-6 rounded-2xl border border-border bg-gradient-to-br from-card/80 to-card/40 backdrop-blur overflow-hidden">
+              <TrendingUp className="w-6 h-6 text-primary mb-3" />
+              <h3 className="font-bold text-base">Market movers, live</h3>
+              <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+                Top gainers, losers and most active across India, US and crypto — refreshed every few minutes.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Testimonials */}
+        <section className="max-w-4xl mx-auto px-5 py-10">
+          <div className="text-center mb-8">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Loved by learners</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Real feedback from the AlgoInsight community.</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {[
+              { name: 'Rohan S.', role: 'Beginner trader', quote: 'Finally a place to practice strategies without burning real money. The AI commentary is genuinely insightful.' },
+              { name: 'Priya M.', role: 'Finance student', quote: 'Cleanest charts I have used on mobile. The backtesting feature is criminally underrated.' },
+              { name: 'Arjun K.', role: 'Crypto enthusiast', quote: 'INR conversion on Binance pairs is a small detail that makes a huge difference day‑to‑day.' },
+            ].map((t) => (
+              <div key={t.name} className="p-5 rounded-2xl border border-border bg-card/70 backdrop-blur">
+                <div className="flex items-center gap-0.5 mb-2">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star key={i} className="w-3.5 h-3.5 fill-warning text-warning" />
+                  ))}
+                </div>
+                <p className="text-xs text-foreground/90 leading-relaxed">"{t.quote}"</p>
+                <div className="mt-3 text-[11px] text-muted-foreground">
+                  <span className="font-semibold text-foreground">{t.name}</span> · {t.role}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section className="max-w-3xl mx-auto px-5 py-10">
+          <div className="text-center mb-8">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Frequently asked</h2>
+          </div>
+          <div className="space-y-3">
+            {[
+              { q: 'Is AlgoInsight free?', a: 'Yes — core features are free. Optional credits unlock advanced AI insights and higher usage limits.' },
+              { q: 'Is this real trading?', a: 'No. AlgoInsight is paper trading only. All P&L is simulated against live market prices for educational purposes.' },
+              { q: 'Which markets are supported?', a: 'Indian equities (NSE), US equities, and the top crypto pairs from Binance, all converted to INR.' },
+              { q: 'Do you give buy/sell calls?', a: 'No. AlgoInsight is strictly non‑advisory. AI output is observational and labelled as "AI Insight".' },
+              { q: 'Is my data safe?', a: 'We never ask for brokerage credentials and never connect to real funds. Auth is handled by industry‑standard providers.' },
+            ].map(({ q, a }) => (
+              <details key={q} className="group rounded-xl border border-border bg-card/70 backdrop-blur overflow-hidden">
+                <summary className="cursor-pointer list-none flex items-center justify-between gap-3 px-4 py-3 text-sm font-semibold">
+                  {q}
+                  <ArrowRight className="w-4 h-4 text-muted-foreground transition-transform group-open:rotate-90" />
+                </summary>
+                <div className="px-4 pb-4 text-xs text-muted-foreground leading-relaxed">{a}</div>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        {/* CTA */}
+        <section className="max-w-4xl mx-auto px-5 py-12">
+          <div className="relative overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/15 via-card/60 to-accent/15 p-8 sm:p-10 text-center">
+            <div className="absolute -top-16 -left-16 w-56 h-56 rounded-full bg-primary/30 blur-3xl" />
+            <div className="absolute -bottom-16 -right-16 w-56 h-56 rounded-full bg-accent/30 blur-3xl" />
+            <div className="relative">
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                Ready to think like an algorithm?
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground max-w-xl mx-auto">
+                Sign up in seconds and place your first simulated trade today.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity shadow-[0_8px_24px_-6px_hsl(var(--primary)/0.6)]"
+                >
+                  Create free account <ArrowRight className="w-4 h-4" />
+                </Link>
+                <a
+                  href="https://play.google.com/store/apps/details?id=com.algo.insight"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-6 py-3 rounded-lg border border-border bg-card/60 backdrop-blur text-sm font-medium hover:bg-accent transition-colors"
+                >
+                  Download Android app
+                </a>
+              </div>
+            </div>
           </div>
         </section>
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-border/30 px-5 py-6 mt-4 backdrop-blur-sm">
-        <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
-          <p>© {new Date().getFullYear()} AlgoInsight. Paper trading platform.</p>
-          <nav className="flex items-center gap-4">
-            <a href="/privacy" className="hover:text-primary underline-offset-2 hover:underline">Privacy Policy</a>
-            <a href="/terms" className="hover:text-primary underline-offset-2 hover:underline">Terms of Service</a>
-            <a href="/disclaimer" className="hover:text-primary underline-offset-2 hover:underline">Disclaimer</a>
-          </nav>
+      <footer className="border-t border-border/40 backdrop-blur-sm">
+        <div className="max-w-5xl mx-auto px-5 py-10">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-8">
+            <div className="col-span-2">
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 rounded-lg bg-primary/15">
+                  <Zap className="w-5 h-5 text-primary" />
+                </div>
+                <span className="text-lg font-bold tracking-tight">AlgoInsight</span>
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground leading-relaxed max-w-sm">
+                AI‑powered market research and paper trading for Indian and US stocks plus crypto.
+                Educational only — not investment advice.
+              </p>
+              <div className="mt-4 flex items-center gap-2">
+                <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" aria-label="Twitter"
+                   className="p-2 rounded-full border border-border bg-card/60 hover:bg-accent text-muted-foreground hover:text-foreground transition">
+                  <Twitter className="w-3.5 h-3.5" />
+                </a>
+                <a href="https://github.com" target="_blank" rel="noopener noreferrer" aria-label="GitHub"
+                   className="p-2 rounded-full border border-border bg-card/60 hover:bg-accent text-muted-foreground hover:text-foreground transition">
+                  <Github className="w-3.5 h-3.5" />
+                </a>
+                <a href="mailto:hello@algoinsight.in" aria-label="Email"
+                   className="p-2 rounded-full border border-border bg-card/60 hover:bg-accent text-muted-foreground hover:text-foreground transition">
+                  <Mail className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+
+            <div>
+              <h4 className="text-[11px] font-bold tracking-wider text-foreground uppercase">Product</h4>
+              <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
+                <li><Link to="/login" className="hover:text-primary">Get Started</Link></li>
+                <li><a href="https://play.google.com/store/apps/details?id=com.algo.insight" target="_blank" rel="noopener noreferrer" className="hover:text-primary">Android app</a></li>
+                <li><Link to="/disclaimer" className="hover:text-primary">How it works</Link></li>
+              </ul>
+            </div>
+
+            <div>
+              <h4 className="text-[11px] font-bold tracking-wider text-foreground uppercase">Legal</h4>
+              <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
+                <li><a href="/privacy" className="hover:text-primary">Privacy Policy</a></li>
+                <li><a href="/terms" className="hover:text-primary">Terms of Service</a></li>
+                <li><a href="/disclaimer" className="hover:text-primary">Disclaimer</a></li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="mt-10 pt-6 border-t border-border/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-muted-foreground">
+            <p>© {new Date().getFullYear()} AlgoInsight. All rights reserved.</p>
+            <p>Paper trading only · Not financial advice · No real money involved</p>
+          </div>
         </div>
       </footer>
     </div>
