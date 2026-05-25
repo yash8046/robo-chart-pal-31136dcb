@@ -9,6 +9,7 @@ import {
   ymdLocal,
   type MarketRegion,
 } from "../_shared/tradingCalendar.ts";
+import { calculateCharges, type ChargeMarket } from "../_shared/tradingCharges.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
