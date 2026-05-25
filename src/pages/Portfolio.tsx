@@ -507,12 +507,16 @@ export default function Portfolio() {
                               <>
                                 <p className={`font-mono text-[13px] font-bold ${holding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
                                   {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)}
+                                  <span className={`ml-1 text-[10px] font-mono ${holding.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
+                                    ({holding.pnlPct >= 0 ? '+' : ''}{holding.pnlPct.toFixed(2)}%)
+                                  </span>
                                 </p>
-                                <p className={`text-[10px] font-mono ${holding.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
-                                  {holding.pnlPct >= 0 ? '+' : ''}{holding.pnlPct.toFixed(2)}%
+                                <p className="text-[10px] text-muted-foreground/40 font-mono">
+                                  Value {formatCompact(holding.currentValue)}
                                 </p>
                               </>
                             )}
+
                           </div>
                         </div>
                         <div className="mt-3 grid grid-cols-2 gap-2">
