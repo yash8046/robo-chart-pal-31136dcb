@@ -135,6 +135,7 @@ const StockListPage = lazyWithRetry(() => import("./pages/StockListPage.tsx"));
 const CryptoListPage = lazyWithRetry(() => import("./pages/CryptoListPage.tsx"));
 const NotFound = lazyWithRetry(() => import("./pages/NotFound.tsx"));
 const BannedPage = lazyWithRetry(() => import("./pages/BannedPage.tsx"));
+const AuthPageRoute = lazyWithRetry(() => import("./pages/AuthPage.tsx"));
 
 /**
  * Map of every user-facing route → its dynamic import factory.
