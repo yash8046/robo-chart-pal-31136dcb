@@ -116,9 +116,11 @@ export default function Positions() {
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="font-mono text-[16px] font-bold text-primary">{formatCompact(holding.total_invested)}</p>
-                    <p className="text-[10px] font-mono text-muted-foreground/55">invested</p>
+                    <p className="font-mono text-[16px] font-bold text-foreground">{formatCompact(holding.currentValue)}</p>
+                    <p className="text-[10px] font-mono text-muted-foreground/55">current value</p>
+                    <p className="text-[10px] font-mono text-muted-foreground/40 mt-0.5">Invested {formatCompact(holding.total_invested)}</p>
                   </div>
+
                 </div>
                 <div className="grid grid-cols-2 gap-3 mt-2.5 pt-2.5 border-t border-border/15">
                   <div>
