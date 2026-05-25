@@ -52,7 +52,7 @@ export default function AvatarPicker({ onClose }: Props) {
           </button>
         </div>
 
-        <div className="mb-4 grid min-h-0 grid-cols-4 gap-3 overflow-y-auto pr-1">
+        <div className="mb-4 grid min-h-0 grid-cols-4 gap-3 overflow-y-auto p-1">
           {PRESET_AVATARS.map(avatar => {
             const isActive = selected === avatar.id;
             return (
