@@ -385,6 +385,50 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
             )}
           </div>
 
+          {/* Cost breakdown — what the SIP actually buys after fees */}
+          {numericAmount > 0 && (
+            <div className="space-y-2 rounded-2xl border border-primary/20 bg-primary/[0.04] p-3">
+              <div className="flex items-center gap-1.5">
+                <Info className="w-3 h-3 text-primary/70" />
+                <span className="text-[10px] uppercase tracking-[0.18em] text-primary/80 font-bold">
+                  Cost breakdown
+                </span>
+              </div>
+              <div className="space-y-1.5 text-[12px] font-medium">
+                <Row label="Monthly SIP amount" value={`₹${numericAmount.toLocaleString('en-IN')}`} />
+                <Row
+                  label="Estimated charges"
+                  value={`− ₹${charges.total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                  tone="muted"
+                />
+                <div className="border-t border-border/40 my-1" />
+                <Row
+                  label="Net invested"
+                  value={`₹${netAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                  tone="strong"
+                />
+                <Row
+                  label="Estimated units"
+                  value={
+                    estimatedUnits != null
+                      ? `${estimatedUnits.toLocaleString('en-IN', {
+                          minimumFractionDigits: assetType === 'crypto' ? 6 : 4,
+                          maximumFractionDigits: assetType === 'crypto' ? 6 : 4,
+                        })} ${assetType === 'crypto' ? activeSymbol.replace(/USDT$/i, '') || 'units' : 'shares'}`
+                      : 'Calculating…'
+                  }
+                  tone="muted"
+                />
+                <Row label="Frequency" value="Monthly" tone="muted" />
+                <Row label="Next execution" value={nextExecLabel} tone="muted" />
+              </div>
+              <p className="text-[10px] text-muted-foreground/70 leading-snug pt-0.5">
+                Charges include simulated brokerage, exchange &amp; GST (SIP discounted rate).
+                Units are calculated from <span className="font-semibold text-foreground/80">net invested</span>, not the full SIP amount.
+              </p>
+            </div>
+          )}
+
           {/* CTA */}
           {sipLimitReached ? (
             <div className="space-y-2 mt-1">
