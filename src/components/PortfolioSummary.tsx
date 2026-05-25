@@ -41,8 +41,9 @@ export default function PortfolioSummary() {
   const totalInvestedAll = investedAmount + cryptoInvested;
   const allTrades = [...trades, ...cryptoTrades];
   const availableCash = calculateAvailableCash(initialBalance, balance, allTrades, totalInvestedAll);
-  const totalChargesPaid = allTrades.reduce((s, t: any) => s + (Number(t.charges) || 0), 0)
-    + (sipTotals.charges || 0);
+  // SIP charges are already included in allTrades (mode='sip' rows include charges
+  // from paper_trades or sip_transactions.metadata), so no extra sipTotals.charges add.
+  const totalChargesPaid = allTrades.reduce((s, t: any) => s + (Number(t.charges) || 0), 0);
 
   return (
     <div className="space-y-2">
