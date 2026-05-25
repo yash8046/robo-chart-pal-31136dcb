@@ -7,6 +7,7 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { assertFreshStockQuote, isStockMarketOpen, isLikelyMarketHoliday, lastKnownStockPrice, logTradePrice, getMarketSession } from '@/lib/tradePriceSafety';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import { calculateCharges, calculateRealizedPnL, setExitChargeUsdInr, type ChargeMarket } from '@/lib/tradingCharges';
 
 const formatINR = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -150,6 +151,8 @@ export interface Position {
   quantity: number;
   currentPrice: number;
   timestamp: number;
+  /** Buy-side charges still allocated to the held quantity. */
+  totalBuyCharges?: number;
 }
 
 export interface Trade {
@@ -161,6 +164,12 @@ export interface Trade {
   total: number;
   timestamp: number;
   pnl?: number;
+  /** Total fees charged on this fill (₹). */
+  charges?: number;
+  /** Net debit (buy) or credit (sell) after charges. */
+  netAmount?: number;
+  /** `'regular'` for normal orders, `'sip'` for scheduled SIP executions. */
+  mode?: 'regular' | 'sip';
 }
 
 export interface WatchlistItem {
@@ -224,8 +233,8 @@ const normalizeStoredStockPrice = (value: number, yahooSymbol?: string, referenc
 };
 
 let latestUsdToInr = 85.5;
-getUsdToInrRate().then((rate) => { latestUsdToInr = rate; }).catch(() => {});
-subscribeToRate((rate) => { latestUsdToInr = rate; });
+getUsdToInrRate().then((rate) => { latestUsdToInr = rate; setExitChargeUsdInr(rate); }).catch(() => {});
+subscribeToRate((rate) => { latestUsdToInr = rate; setExitChargeUsdInr(rate); });
 
 const SIMULATION_INITIAL_BALANCE = 1000000;
 
@@ -414,6 +423,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
               quantity: Number(p.quantity),
               currentPrice: normalizeStoredStockPrice(rawCurrentPrice, yahooSymbol, entryPrice),
               timestamp: new Date(p.created_at).getTime(),
+              totalBuyCharges: Number(p.total_buy_charges ?? 0),
             };
           }),
         });
@@ -436,6 +446,9 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             total: Number(t.total),
             timestamp: new Date(t.created_at).getTime(),
             pnl: t.pnl === null ? undefined : Number(t.pnl),
+            charges: t.charges === null ? 0 : Number(t.charges ?? 0),
+            netAmount: t.net_amount === null ? undefined : Number(t.net_amount),
+            mode: (t.mode as 'regular' | 'sip') ?? 'regular',
           })),
         });
       }
@@ -579,13 +592,18 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     price = isUS ? fresh.price * latestUsdToInr : fresh.price;
     logTradePrice({ market: 'stock', symbol, side, price, timestamp: fresh.timestamp, source: fresh.source });
     const total = price * quantity;
+    const market: ChargeMarket = isUS ? 'us_stock' : 'in_stock';
+    const charges = calculateCharges({ market, notional: total, mode: 'regular' });
 
-    if (side === 'buy' && total > state.balance) return false;
+    if (side === 'buy' && total + charges.total > state.balance) return false;
 
     const trade: Trade = {
       id: crypto.randomUUID(),
       symbol, side, price, quantity, total,
       timestamp: Date.now(),
+      charges: charges.total,
+      netAmount: side === 'buy' ? total + charges.total : total - charges.total,
+      mode: 'regular',
     };
 
     if (side === 'buy') {
@@ -593,8 +611,9 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         id: crypto.randomUUID(),
         symbol, side: 'long', entryPrice: price, quantity, currentPrice: price,
         timestamp: Date.now(),
+        totalBuyCharges: charges.total,
       };
-      const newBalance = state.balance - total;
+      const newBalance = state.balance - (total + charges.total);
       set({
         balance: newBalance,
         positions: [...state.positions, position],
@@ -602,8 +621,19 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       });
 
       const results = await Promise.all([
-        supabase.from('paper_trades').insert({ id: trade.id, symbol, side, price, quantity, total, market: 'stock', currency: 'INR', user_id: userId }),
-        supabase.from('paper_positions').insert({ id: position.id, symbol, side: 'long', entry_price: price, quantity, current_price: price, market: 'stock', currency: 'INR', user_id: userId }),
+        supabase.from('paper_trades').insert({
+          id: trade.id, symbol, side, price, quantity, total,
+          charges: charges.total,
+          charges_breakdown: { brokerage: charges.brokerage, exchange: charges.exchange, gst: charges.gst, slippage: charges.slippage },
+          net_amount: trade.netAmount,
+          mode: 'regular',
+          market: 'stock', currency: 'INR', user_id: userId,
+        } as any),
+        supabase.from('paper_positions').insert({
+          id: position.id, symbol, side: 'long', entry_price: price, quantity, current_price: price,
+          total_buy_charges: charges.total,
+          market: 'stock', currency: 'INR', user_id: userId,
+        } as any),
         supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
       ]);
       const failed = results.find(r => r.error);
@@ -618,11 +648,28 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       if (quantity > pos.quantity) return false;
 
       const sellTotal = price * quantity;
-      const pnl = (price - pos.entryPrice) * quantity;
+      const proRataBuyCharges = pos.totalBuyCharges
+        ? pos.totalBuyCharges * (quantity / pos.quantity)
+        : 0;
+      const pnl = calculateRealizedPnL({
+        quantity, avgBuyPrice: pos.entryPrice, sellPrice: price,
+        proRataBuyCharges, sellCharges: charges.total,
+      });
+      const netCredit = sellTotal - charges.total;
       trade.pnl = pnl;
       trade.total = sellTotal;
+      trade.netAmount = netCredit;
       const remainingQty = pos.quantity - quantity;
-      const newBalance = state.balance + sellTotal;
+      const remainingBuyCharges = pos.totalBuyCharges ? pos.totalBuyCharges - proRataBuyCharges : 0;
+      const newBalance = state.balance + netCredit;
+      const tradeRowBase = {
+        id: trade.id, symbol, side, price, quantity, total: sellTotal, pnl,
+        charges: charges.total,
+        charges_breakdown: { brokerage: charges.brokerage, exchange: charges.exchange, gst: charges.gst, slippage: charges.slippage },
+        net_amount: netCredit,
+        mode: 'regular',
+        market: 'stock', currency: 'INR', user_id: userId,
+      } as any;
 
       if (remainingQty <= 0) {
         set({
@@ -631,7 +678,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
           trades: [trade, ...state.trades],
         });
         const results = await Promise.all([
-          supabase.from('paper_trades').insert({ id: trade.id, symbol, side, price, quantity, total: sellTotal, pnl, market: 'stock', currency: 'INR', user_id: userId }),
+          supabase.from('paper_trades').insert(tradeRowBase),
           supabase.from('paper_positions').delete().eq('id', pos.id),
           supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
         ]);
@@ -641,12 +688,12 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       } else {
         set({
           balance: newBalance,
-          positions: state.positions.map(p => p.id === pos.id ? { ...p, quantity: remainingQty } : p),
+          positions: state.positions.map(p => p.id === pos.id ? { ...p, quantity: remainingQty, totalBuyCharges: remainingBuyCharges } : p),
           trades: [trade, ...state.trades],
         });
         const results = await Promise.all([
-          supabase.from('paper_trades').insert({ id: trade.id, symbol, side, price, quantity, total: sellTotal, pnl, market: 'stock', currency: 'INR', user_id: userId }),
-          supabase.from('paper_positions').update({ quantity: remainingQty }).eq('id', pos.id),
+          supabase.from('paper_trades').insert(tradeRowBase),
+          supabase.from('paper_positions').update({ quantity: remainingQty, total_buy_charges: remainingBuyCharges } as any).eq('id', pos.id),
           supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
         ]);
         const failed = results.find(r => r.error);
@@ -1009,15 +1056,23 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const fresh = assertFreshStockQuote(data, pos.yahooSymbol || data.symbol);
     const exitPrice = pos.yahooSymbol && !isIndianYahooSymbol(pos.yahooSymbol) ? fresh.price * latestUsdToInr : fresh.price;
     logTradePrice({ market: 'stock', symbol: pos.symbol, side: 'sell', price: exitPrice, timestamp: fresh.timestamp, source: fresh.source });
-    const pnl = (exitPrice - pos.entryPrice) * pos.quantity;
+    const sellTotal = exitPrice * pos.quantity;
+    const isUS = pos.yahooSymbol ? !isIndianYahooSymbol(pos.yahooSymbol) : false;
+    const charges = calculateCharges({ market: isUS ? 'us_stock' : 'in_stock', notional: sellTotal, mode: 'regular' });
+    const pnl = calculateRealizedPnL({
+      quantity: pos.quantity, avgBuyPrice: pos.entryPrice, sellPrice: exitPrice,
+      proRataBuyCharges: pos.totalBuyCharges || 0, sellCharges: charges.total,
+    });
+    const netCredit = sellTotal - charges.total;
     const trade: Trade = {
       id: crypto.randomUUID(),
       symbol: pos.symbol, side: 'sell',
       price: exitPrice, quantity: pos.quantity,
-      total: exitPrice * pos.quantity,
+      total: sellTotal,
       timestamp: Date.now(), pnl,
+      charges: charges.total, netAmount: netCredit, mode: 'regular',
     };
-    const newBalance = state.balance + trade.total;
+    const newBalance = state.balance + netCredit;
     set({
       balance: newBalance,
       positions: state.positions.filter(p => p.id !== positionId),
@@ -1025,7 +1080,14 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     });
 
     const results = await Promise.all([
-      supabase.from('paper_trades').insert({ id: trade.id, symbol: pos.symbol, side: 'sell', price: exitPrice, quantity: pos.quantity, total: trade.total, pnl, market: 'stock', currency: 'INR', user_id: userId }),
+      supabase.from('paper_trades').insert({
+        id: trade.id, symbol: pos.symbol, side: 'sell', price: exitPrice, quantity: pos.quantity,
+        total: sellTotal, pnl,
+        charges: charges.total,
+        charges_breakdown: { brokerage: charges.brokerage, exchange: charges.exchange, gst: charges.gst, slippage: charges.slippage },
+        net_amount: netCredit, mode: 'regular',
+        market: 'stock', currency: 'INR', user_id: userId,
+      } as any),
       supabase.from('paper_positions').delete().eq('id', positionId),
       supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
     ]);

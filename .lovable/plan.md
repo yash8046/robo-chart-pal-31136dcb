@@ -1,94 +1,96 @@
-# Android WebView Performance Pass — Notifications + Charts
+## Goal
 
-Two surgical optimization passes. Web stays identical; Android-only conditionals where the cost is worth it.
+Add a lightweight, broker-style charges layer to paper trading (Indian stocks, US stocks, crypto, SIP) and rebuild Unrealized / Realized / Net P&L so they include fees end-to-end. All numbers stay in INR (existing rule).
 
-## Scope (what changes)
+## 1. Central fee service — `src/lib/tradingCharges.ts` (new)
 
-1. **Notification panel** (`NotificationCenter.tsx`, `ui/sheet.tsx`, `useNotifications.ts`, `index.css`)
-2. **Chart interactions** (`TradingChart.tsx`, `CryptoChart.tsx`, `ChartDrawingTools.tsx`, `ChartOverlay.tsx`, `index.css`)
-3. **One shared helper** (`src/lib/isNative.ts`) — single source of truth for `Capacitor.isNativePlatform()` so we don't re-import everywhere.
+Single source of truth. Pure functions, no state, fully tested:
 
-Nothing outside these files is touched. No design/feature regressions; no quality loss.
+- `calculateCharges({ market, mode, side, notional })` → `{ brokerage, exchange, gst, slippage, total, breakdown[] }`
+  - `market`: `'in_stock' | 'us_stock' | 'crypto'`
+  - `mode`: `'regular' | 'sip'`
+- `calculateRealizedPnL({ qty, avgBuy, sellPrice, buyCharges, sellCharges })`
+- `calculateUnrealizedPnL({ qty, avgBuy, currentPrice, market, side })` — subtracts an *estimated exit charge* at current price.
+- `estimateExitCharges(market, notional)` — convenience for unrealized math and confirmation screens.
 
----
-
-## Issue 1 — Notification panel/history jank on Android
-
-### Root causes identified
-- **Backdrop-blur on the Sheet overlay + close button** (`backdrop-blur` on `ui/sheet.tsx`) — Android WebView re-rasterizes blur every frame during the slide-in. This alone causes the choppy open.
-- **Animated soft glow shadows** (`shadow-[0_10px_30px_-18px_hsl(var(--primary)/0.65)]` on every unread row) — large blur-radius shadows + scale hover transitions are recomposited each frame.
-- **`hover:scale-[1.01]` + `active:scale-[0.98]`** transitions on every notification card — on touch, the `:hover` state stays sticky on Android and re-runs transitions on scroll.
-- **Sheet unmounts on close** — every re-open re-creates the whole list, fires `useNotifications` re-derive, and re-runs `personalize` over all items.
-- **`animate-fade-in` on every row** — runs even when re-mounting after a re-open, costing the first frame after the panel opens.
-
-### Fixes
-1. **Strip blur during native motion**: replace `backdrop-blur` on `SheetOverlay` and the close button with a plain `bg-black/60` on native; keep blur on web. Wrap in a class toggled by `IS_NATIVE`.
-2. **Drop animated shadows + scale on cards on native**: shadows become a static `border-primary/30` ring; remove `hover:scale-*` and `active:scale-*` on touch devices (we already have `TapScale` elsewhere if we want feedback).
-3. **GPU-promote the sheet content**: add `transform: translateZ(0); will-change: transform` to the Sheet's `SheetContent` root only while opening (CSS class), then remove `will-change` after animation ends to avoid permanent layer cost.
-4. **Keep notification rows lightweight**:
-   - Memoize each row into a `NotificationRow` component with `React.memo` so list re-renders (e.g. unread count change) don't re-render every row.
-   - Stable keys (already in place — verify).
-   - Remove `animate-fade-in` on rows after first paint (only animate the first 8 visible, skip on re-open).
-5. **Smooth scroll container**: add `-webkit-overflow-scrolling: touch; overscroll-behavior: contain; transform: translateZ(0)` to the ScrollArea viewport inside the sheet (CSS only).
-6. **Touch responsiveness**: add `touch-action: pan-y` to the panel body so Android skips the 300ms gesture-resolution wait.
-
-Expected: panel opens in one frame, list scrolls at 60fps, no shadow flicker.
-
----
-
-## Issue 2 — Chart zoom/pan/draw lag on Android
-
-### Root causes identified
-- Charts use **lightweight-charts** (canvas). Library itself is fast; the lag is from **React re-renders during gestures** and **competing touch handlers** above the canvas.
-- `ChartOverlay.tsx` (1950 lines) wraps the canvas with absolutely-positioned overlays (crosshair labels, indicator legend, drawing tools). Many overlays use `useState` updated on every pointer move → re-render storms.
-- `ChartDrawingTools.tsx` uses `onTouchMove={(e) => e.stopPropagation()}` on a top-level element, which **swallows the native passive-scroll fast-path** and forces every touch through the JS thread.
-- Window `resize` + `visualViewport.resize` listeners are not debounced → keyboard show/hide on Android triggers full chart `applyOptions({width, height})` on each pixel.
-- Missing `touch-action: none` on the chart canvas wrapper → Android WebView still attempts native scroll arbitration on each touch.
-
-### Fixes
-1. **Isolate chart from React re-renders during interaction**:
-   - Replace `useState` for live crosshair/price values inside `ChartOverlay` with `useRef` + direct DOM writes (`el.textContent = ...`). Eliminates ~60 re-renders/sec while panning.
-   - Wrap chart container in `React.memo` with a custom equality check ignoring transient props.
-2. **Fix touch-action / passive listeners**:
-   - Add `style={{ touchAction: 'none' }}` on the chart canvas wrapper in `TradingChart.tsx` + `CryptoChart.tsx`.
-   - Remove `onTouchMove stopPropagation` in `ChartDrawingTools.tsx`; instead use a sibling overlay with `pointer-events-none` and only enable pointer events on the active tool.
-   - For drawing-tool listeners, attach with `{ passive: true }` where we don't call `preventDefault`.
-3. **Debounce resize**:
-   - rAF-throttle the resize handler in both chart files (one applyOptions per frame max).
-   - Skip resize calls when width/height didn't change (cheap diff before `applyOptions`).
-4. **GPU-promote chart wrappers**: `transform: translateZ(0); contain: strict;` on the chart container so overlays repaint independently of the canvas layer.
-5. **Reduce overlay paint cost during gesture**:
-   - Add a `data-interacting` attribute on the chart wrapper, set during pan/zoom, that disables shadows/blur on overlay chips via CSS.
-6. **Drawing tools panel** stays mounted (already is); just ensure it doesn't re-render on chart redraws by memoizing.
-
-Expected: pinch/pan at native 60fps, no React work during gesture, draw tools respond instantly.
-
----
-
-## Implementation order
+Rate table (kept tiny and editable in one place):
 
 ```text
-1. src/lib/isNative.ts                       (new, 5 lines)
-2. src/components/ui/sheet.tsx               (overlay blur conditional)
-3. src/components/NotificationCenter.tsx     (memo rows, drop shadows on native, touch-action)
-4. src/index.css                             (.chart-gpu, .sheet-gpu, [data-interacting] rules)
-5. src/components/TradingChart.tsx           (touch-action, rAF resize, contain)
-6. src/components/CryptoChart.tsx            (touch-action, rAF resize, contain)
-7. src/components/ChartDrawingTools.tsx      (remove stopPropagation, passive listeners)
-8. src/components/ChartOverlay.tsx           (ref-based crosshair updates, data-interacting toggle)
+IN stock regular : brokerage 0.03% + exchange 0.02% + GST 18% on brokerage,  min ₹1
+US stock regular : platform   0.05% + SEC          0.01%,                     min $0.10 (→ INR via existing rate)
+Crypto regular   : trading    0.10% + spread       0.05%
+IN stock SIP     : flat       0.01%, min ₹1
+Crypto SIP       : flat       0.03%
 ```
 
-## Verification
+All percentages applied to order notional; rounded to 2 dp INR.
 
-- Build succeeds (auto-checked by harness).
-- Web preview: open notification panel → unchanged visually; scroll list → unchanged.
-- Web preview: chart zoom/pan/draw → unchanged.
-- Android (user verifies after `npx cap sync`): panel opens in one frame, no blur flicker, chart pinch at 60fps.
+## 2. Schema additions
 
-## Out of scope (explicitly NOT touching)
+Migration on `paper_trades` and `paper_positions` so calculations survive across sessions/devices.
 
-- No chart-library swap, no virtualization library, no Motion/Framer changes elsewhere, no design-system colors/spacing, no business logic, no edge functions.
+`paper_trades` (add nullable, default 0):
+- `charges numeric`               — total fees on this fill
+- `charges_breakdown jsonb`       — `{brokerage, exchange, gst, slippage}`
+- `net_amount numeric`            — debit (buy) or credit (sell) after charges
+- `realized_pnl numeric`          — for sells: net of buy+sell charges
+- `mode text default 'regular'`   — `'regular' | 'sip'`
 
-## Risk
+`paper_positions` (add):
+- `total_buy_charges numeric default 0` — accumulates buy-side charges paid on remaining qty (weighted with partial sells)
 
-Low. Every native-only change is gated on `isNative()`; web behavior is byte-identical. Worst case rollback = revert two small CSS additions and one helper.
+No RLS changes — existing user-scoped policies cover both.
+
+## 3. Trade execution updates
+
+`src/stores/tradingStore.ts` and `src/stores/cryptoStore.ts`:
+- On **buy**: compute charges via `calculateCharges`, debit `notional + charges` from balance, store on trade, add `charges` to the position's `total_buy_charges`, keep weighted-average entry price logic (already present; just verify partial-sell preserves average).
+- On **sell**: compute sell charges, credit `notional − charges`, compute realized P&L = `(sell − avgBuy) * qty − proRataBuyCharges − sellCharges`, persist on trade row, subtract pro-rata buy charges from the position on partial sells, fully clear on full sells.
+- All charge math goes through the central helper — no inline percentages in stores.
+
+SIP execution (`supabase/functions/sip-cron` + `src/lib/sipEngine.ts`):
+- Pass `mode: 'sip'` when calling shared charge logic (mirror the helper on the edge function or read the same constants).
+- Persist `mode='sip'` and `charges` on the resulting `paper_trades` row.
+
+## 4. UI
+
+Order confirmation sheets (`TradeBottomSheet`, `CryptoTradeBottomSheet`, `TradePanel`, `CryptoTradePanel`):
+- New rows: **Order Value**, **Estimated Charges** (tap to expand breakdown), **Total Debit / Credit**, **Est. P&L impact** (sells only).
+
+Portfolio surfaces (`PortfolioSummary`, `Positions`, `CryptoPositions`, `PortfolioPerformanceSection`, `Portfolio.tsx`):
+- 2x2 grid extended to show **Total Charges Paid** alongside Invested / Current / Unrealized / Realized.
+- Green/red coloring already exists — reuse tokens.
+
+Transaction history (`TradeHistory`, `CryptoTradeHistory`):
+- Add columns/rows for Charges, Net Amount, Realized P&L (sells).
+
+## 5. Edge cases
+
+- Partial sell: pro-rata buy charges = `total_buy_charges * (soldQty / positionQty)`; remainder stays on the position.
+- Fractional crypto: all math in `number` already; ensure rounding only happens on display, not on persisted values.
+- Zero qty / very small trades: enforce minimum fee per the rate table.
+- Negative P&L after fees: allowed and shown in red — no clamping.
+- Rapid SIP / offline retry: charge calc is deterministic from `(notional, market, mode)`, so retried executions produce identical rows; idempotency already enforced by SIP cron.
+
+## 6. Performance
+
+- Charge helper is pure + memoizable; called per render only on confirmation screens.
+- Aggregates (total charges paid, realized P&L) computed once in selectors over the trades array, memoized in the existing zustand stores.
+- No new network calls — all data already loaded with positions/trades.
+
+## 7. Test coverage
+
+Add `src/test/tradingCharges.test.ts` covering: IN stock min-fee, US stock USD→INR, crypto spread, SIP discounts, partial-sell pro-rata, realized vs unrealized parity.
+
+## Out of scope
+
+- Real tax compliance (STT/STCG/LTCG, TDS, stamp duty) — explicitly avoided per the prompt.
+- Changing the credit/subscription system.
+- Migrating historical trades (old rows keep `charges = 0`; portfolio totals just start accumulating from rollout).
+
+## Technical notes
+
+- New file: `src/lib/tradingCharges.ts`
+- Migration: `paper_trades` + `paper_positions` columns above
+- Modified: `src/stores/tradingStore.ts`, `src/stores/cryptoStore.ts`, `src/lib/sipEngine.ts`, `supabase/functions/sip-cron/index.ts`, `src/components/TradeBottomSheet.tsx`, `src/components/CryptoTradeBottomSheet.tsx`, `src/components/TradePanel.tsx`, `src/components/CryptoTradePanel.tsx`, `src/components/Positions.tsx`, `src/components/CryptoPositions.tsx`, `src/components/PortfolioSummary.tsx`, `src/components/TradeHistory.tsx`, `src/components/CryptoTradeHistory.tsx`, `src/pages/Portfolio.tsx`
+- New test: `src/test/tradingCharges.test.ts`
