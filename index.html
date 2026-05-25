@@ -262,7 +262,8 @@
       color: #FFFFFF;
     }
 
-    body.react-mounted #crawler-home { display: none; }
+    body.react-mounted #crawler-home,
+    #root:not(:empty) + #boot-splash + #crawler-home { display: none !important; }
   </style>
 </head>
 
