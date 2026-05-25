@@ -495,20 +495,6 @@ export default function LandingPage() {
                 AI‑powered market research and paper trading for Indian and US stocks plus crypto.
                 Educational only — not investment advice.
               </p>
-              <div className="mt-4 flex items-center gap-2">
-                <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" aria-label="Twitter"
-                   className="p-2 rounded-full border border-border bg-card/60 hover:bg-accent text-muted-foreground hover:text-foreground transition">
-                  <Twitter className="w-3.5 h-3.5" />
-                </a>
-                <a href="https://github.com" target="_blank" rel="noopener noreferrer" aria-label="GitHub"
-                   className="p-2 rounded-full border border-border bg-card/60 hover:bg-accent text-muted-foreground hover:text-foreground transition">
-                  <Github className="w-3.5 h-3.5" />
-                </a>
-                <a href="mailto:hello@algoinsight.in" aria-label="Email"
-                   className="p-2 rounded-full border border-border bg-card/60 hover:bg-accent text-muted-foreground hover:text-foreground transition">
-                  <Mail className="w-3.5 h-3.5" />
-                </a>
-              </div>
             </div>
 
             <div>
