@@ -322,7 +322,8 @@ const App = () => {
     }
 
     // Intercept OAuth response fragments that HashRouter would treat as routes.
-    // Covers BOTH errors and successful token redirects (#access_token=...).
+    // Preview can return to /index.html#access_token=..., so complete the
+    // session ourselves, then normalize back to the real HashRouter home route.
     const hash = window.location.hash;
     const isOAuthHash =
       hash &&
@@ -331,20 +332,31 @@ const App = () => {
         hash.includes('provider_token=') ||
         hash.includes('refresh_token='));
     if (isOAuthHash) {
-      const params = new URLSearchParams(hash.replace(/^#\/?/, '').replace(/^#/, ''));
-      const errorDesc = params.get('error_description');
-      if (errorDesc) {
-        import('sonner').then(({ toast }) => {
-          toast.error(errorDesc.replace(/\+/g, ' '));
-        });
-      }
-      // Let the supabase client consume the tokens from the URL first,
-      // then clear the hash and send the user to the home route so
-      // ProtectedRoute can render the authed app.
-      setTimeout(() => {
-        try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
+      const finishOAuthRedirect = async () => {
+        const params = new URLSearchParams(hash.replace(/^#\/?/, '').replace(/^#/, ''));
+        const errorDesc = params.get('error_description');
+        const accessToken = params.get('access_token');
+        const refreshToken = params.get('refresh_token');
+
+        if (errorDesc) {
+          import('sonner').then(({ toast }) => {
+            toast.error(errorDesc.replace(/\+/g, ' '));
+          });
+        }
+
+        if (accessToken && refreshToken) {
+          try {
+            await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+          } catch (error) {
+            console.warn('OAuth session handoff failed:', error);
+          }
+        }
+
+        try { window.history.replaceState(null, '', '/'); } catch {}
         window.location.hash = '/';
-      }, 0);
+      };
+
+      finishOAuthRedirect();
     }
 
   }, []);
