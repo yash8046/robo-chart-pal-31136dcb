@@ -84,6 +84,57 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   const activeSymbol = allowSymbolInput ? symbolInput : defaultSymbol;
   const isValid = activeSymbol.trim().length > 0 && numericAmount > 0;
 
+  // ── Live price for the units estimate (refreshes when symbol/asset changes) ──
+  const [livePriceInr, setLivePriceInr] = useState<number | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setLivePriceInr(null);
+    const sym = activeSymbol.trim().toUpperCase();
+    if (!sym) return;
+    (async () => {
+      try {
+        if (assetType === 'crypto') {
+          const pair = sym.endsWith('USDT') ? sym : `${sym}USDT`;
+          const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${pair}`);
+          if (!r.ok) return;
+          const d = await r.json();
+          const usd = Number(d.price) || 0;
+          const fx = await getUsdToInrRate();
+          if (!cancelled && usd > 0) setLivePriceInr(usd * fx);
+        } else {
+          const cleaned = sym.replace(/\.(NS|BO)$/i, '');
+          const ySym = cleaned.includes('.') || cleaned.startsWith('^') ? cleaned : `${cleaned}.NS`;
+          const data = await fetchYahooFinanceData(ySym, '1D', false, undefined, true, true);
+          const p = data.regularMarketPrice
+            || (data.candles?.length ? data.candles[data.candles.length - 1].close : 0);
+          if (!cancelled && Number(p) > 0) setLivePriceInr(Number(p));
+        }
+      } catch {/* silent — breakdown still shows charges without units */}
+    })();
+    return () => { cancelled = true; };
+  }, [activeSymbol, assetType]);
+
+  // ── Cost breakdown (SIP-discounted rates) ──
+  const chargeMarket = assetType === 'crypto' ? 'crypto' as const : 'in_stock' as const;
+  const charges = useMemo(
+    () => calculateCharges({ market: chargeMarket, mode: 'sip', notional: numericAmount }),
+    [chargeMarket, numericAmount],
+  );
+  const netAmount = Math.max(0, numericAmount - charges.total);
+  const estimatedUnits = livePriceInr && livePriceInr > 0 ? netAmount / livePriceInr : null;
+
+  // Next execution date (today if first cycle, otherwise the chosen day next month).
+  const nextExecLabel = useMemo(() => {
+    const today = new Date();
+    const target = new Date(today.getFullYear(), today.getMonth(), sipDay);
+    if (target.getTime() < today.setHours(0, 0, 0, 0)) {
+      target.setMonth(target.getMonth() + 1);
+    }
+    // If user picks today's day → first SIP runs immediately on create.
+    if (target.toDateString() === new Date().toDateString()) return 'Today (on confirm)';
+    return target.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }, [sipDay]);
+
   // start_date stored as today (so first execution = now); sipDay drives next month.
   // Build YYYY-MM-DD directly in LOCAL time to avoid UTC shifting (IST → previous day).
   const buildStartDate = (): string => {
