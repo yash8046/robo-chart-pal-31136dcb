@@ -2,17 +2,15 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import { Helmet } from 'react-helmet-async';
-import { z } from 'zod';
-import { supabase } from '@/integrations/supabase/client';
 import {
   Zap, Activity, Bitcoin, BarChart3, FlaskConical, ShieldCheck, ArrowRight,
   Sun, Moon, Monitor, Sparkles, TrendingUp, Brain, LineChart, Target,
   Wallet, Bell, BookOpen, Trophy, Check, Star, Github, Twitter, Mail,
-  X, Loader2,
+  X,
 } from 'lucide-react';
-import screenChart from '@/assets/landing-screen-chart.jpg';
-import screenAi from '@/assets/landing-screen-ai.jpg';
-import screenPortfolio from '@/assets/landing-screen-portfolio.jpg';
+import screenChart from '@/assets/landing-screen-chart.png';
+import screenAi from '@/assets/landing-screen-ai.png';
+import screenPortfolio from '@/assets/landing-screen-portfolio.png';
 
 const SITE_URL = 'https://algoinsight.in';
 
@@ -60,183 +58,7 @@ function ThemeSwitcher() {
   );
 }
 
-// -------- Contact form --------
-const ContactSchema = z.object({
-  name: z.string().trim().min(1, 'Name is required').max(100),
-  email: z.string().trim().email('Enter a valid email').max(255),
-  company: z.string().trim().max(120).optional(),
-  message: z.string().trim().min(5, 'Tell us a bit more (5+ chars)').max(2000),
-  request_type: z.enum(['contact', 'demo']),
-});
 
-function ContactSection() {
-  const [type, setType] = useState<'contact' | 'demo'>('demo');
-  const [form, setForm] = useState({ name: '', email: '', company: '', message: '' });
-  const [website, setWebsite] = useState(''); // honeypot
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
-  const [serverError, setServerError] = useState('');
-
-  const update = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setForm({ ...form, [k]: e.target.value });
-    setErrors((p) => ({ ...p, [k]: '' }));
-  };
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setServerError('');
-    const parsed = ContactSchema.safeParse({ ...form, request_type: type });
-    if (!parsed.success) {
-      const fieldErrors = parsed.error.flatten().fieldErrors;
-      const next: Record<string, string> = {};
-      Object.entries(fieldErrors).forEach(([k, v]) => { if (v && v[0]) next[k] = v[0]; });
-      setErrors(next);
-      return;
-    }
-    setStatus('sending');
-    try {
-      const { error } = await supabase.functions.invoke('landing-contact', {
-        body: { ...parsed.data, source: 'landing', website },
-      });
-      if (error) throw error;
-      setStatus('success');
-      setForm({ name: '', email: '', company: '', message: '' });
-    } catch (err: any) {
-      setStatus('error');
-      setServerError(err?.message || 'Something went wrong. Please try again.');
-    }
-  };
-
-  return (
-    <section id="contact" className="max-w-3xl mx-auto px-5 py-12 scroll-mt-20">
-      <div className="text-center mb-8">
-        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Talk to us</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Request a personalised walkthrough or just say hi — we read every message.
-        </p>
-      </div>
-
-      <div className="rounded-2xl border border-border bg-card/70 backdrop-blur p-5 sm:p-7">
-        {/* Tabs */}
-        <div className="inline-flex p-0.5 rounded-lg bg-muted/40 border border-border/40 mb-5">
-          {(['demo', 'contact'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setType(t)}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
-                type === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {t === 'demo' ? 'Request demo' : 'Contact us'}
-            </button>
-          ))}
-        </div>
-
-        {status === 'success' ? (
-          <div className="text-center py-8">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary/15 mb-3">
-              <Check className="w-6 h-6 text-primary" />
-            </div>
-            <h3 className="font-semibold">Thanks — we got it.</h3>
-            <p className="mt-1 text-xs text-muted-foreground">We'll reply within 1 business day.</p>
-            <button
-              onClick={() => setStatus('idle')}
-              className="mt-4 text-xs text-primary underline-offset-4 hover:underline"
-            >
-              Send another
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={submit} className="space-y-3" noValidate>
-            {/* Honeypot — hidden from users, bots fill it */}
-            <input
-              type="text"
-              tabIndex={-1}
-              autoComplete="off"
-              value={website}
-              onChange={(e) => setWebsite(e.target.value)}
-              name="website"
-              className="hidden"
-              aria-hidden="true"
-            />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field label="Name" error={errors.name}>
-                <input
-                  type="text"
-                  value={form.name}
-                  onChange={update('name')}
-                  maxLength={100}
-                  placeholder="Your name"
-                  className="w-full px-3 py-2.5 rounded-lg bg-background border border-border focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 text-sm"
-                />
-              </Field>
-              <Field label="Email" error={errors.email}>
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={update('email')}
-                  maxLength={255}
-                  placeholder="you@example.com"
-                  className="w-full px-3 py-2.5 rounded-lg bg-background border border-border focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 text-sm"
-                />
-              </Field>
-            </div>
-            <Field label="Company (optional)" error={errors.company}>
-              <input
-                type="text"
-                value={form.company}
-                onChange={update('company')}
-                maxLength={120}
-                placeholder="Acme Capital"
-                className="w-full px-3 py-2.5 rounded-lg bg-background border border-border focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 text-sm"
-              />
-            </Field>
-            <Field label={type === 'demo' ? 'What would you like to see?' : 'Message'} error={errors.message}>
-              <textarea
-                value={form.message}
-                onChange={update('message')}
-                maxLength={2000}
-                rows={4}
-                placeholder={type === 'demo' ? 'Tell us about your use case…' : 'How can we help?'}
-                className="w-full px-3 py-2.5 rounded-lg bg-background border border-border focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 text-sm resize-none"
-              />
-            </Field>
-
-            {serverError && (
-              <p className="text-xs text-loss" role="alert">{serverError}</p>
-            )}
-
-            <div className="flex items-center justify-between gap-3 pt-1">
-              <p className="text-[10px] text-muted-foreground">
-                By submitting you agree to our <a href="/privacy" className="underline">privacy policy</a>.
-              </p>
-              <button
-                type="submit"
-                disabled={status === 'sending'}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-60 shadow-[0_8px_24px_-6px_hsl(var(--primary)/0.6)]"
-              >
-                {status === 'sending' ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
-                {status === 'sending' ? 'Sending…' : type === 'demo' ? 'Request demo' : 'Send message'}
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
-  return (
-    <label className="block">
-      <span className="block text-[11px] font-semibold text-foreground mb-1">{label}</span>
-      {children}
-      {error && <span className="block mt-1 text-[11px] text-loss">{error}</span>}
-    </label>
-  );
-}
 
 // -------- Gallery with lightbox --------
 function GallerySection() {
@@ -318,132 +140,6 @@ function GallerySection() {
   );
 }
 
-// -------- Pricing --------
-const PLANS = [
-  {
-    name: 'Free',
-    price: '₹0',
-    period: 'forever',
-    desc: 'Everything you need to learn and practice.',
-    features: [
-      'Live NSE, US & crypto charts',
-      'Paper trading with virtual capital',
-      '60+ drawing tools, 20+ indicators',
-      'Daily AI Insight credits',
-      'Watchlists & price alerts',
-    ],
-    cta: 'Start free',
-    href: '/login',
-    highlighted: false,
-  },
-  {
-    name: 'Pro',
-    price: '₹299',
-    period: '/ month',
-    desc: 'More AI, more depth, no ads.',
-    features: [
-      'Everything in Free',
-      'Unlimited AI Insight analyses',
-      'Advanced strategy backtesting',
-      'Multi‑timeframe technical summaries',
-      'Priority support · Ad‑free experience',
-    ],
-    cta: 'Go Pro',
-    href: '/login?plan=pro',
-    highlighted: true,
-  },
-];
-
-const COMPARE = [
-  { label: 'Live charts (NSE, US, crypto)', free: true, pro: true },
-  { label: 'Paper trading', free: true, pro: true },
-  { label: 'Drawing tools & indicators', free: true, pro: true },
-  { label: 'AI Insight analyses', free: '5 / day', pro: 'Unlimited' },
-  { label: 'Backtesting', free: 'Basic', pro: 'Advanced' },
-  { label: 'Ad‑free experience', free: false, pro: true },
-  { label: 'Priority support', free: false, pro: true },
-];
-
-function PricingSection() {
-  return (
-    <section id="pricing" className="max-w-4xl mx-auto px-5 py-12 scroll-mt-20">
-      <div className="text-center mb-8">
-        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Simple, honest pricing</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Start free. Upgrade when you want more.</p>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {PLANS.map((p) => (
-          <div
-            key={p.name}
-            className={`relative rounded-2xl p-6 backdrop-blur transition-all hover:-translate-y-0.5 ${
-              p.highlighted
-                ? 'border-2 border-primary bg-gradient-to-br from-primary/10 via-card/70 to-accent/10 shadow-[0_16px_48px_-16px_hsl(var(--primary)/0.5)]'
-                : 'border border-border bg-card/70'
-            }`}
-          >
-            {p.highlighted && (
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold tracking-wider">
-                MOST POPULAR
-              </div>
-            )}
-            <h3 className="text-lg font-bold">{p.name}</h3>
-            <p className="text-xs text-muted-foreground">{p.desc}</p>
-            <div className="mt-4 flex items-baseline gap-1">
-              <span className="text-3xl font-bold tracking-tight">{p.price}</span>
-              <span className="text-xs text-muted-foreground">{p.period}</span>
-            </div>
-            <ul className="mt-5 space-y-2">
-              {p.features.map((f) => (
-                <li key={f} className="flex items-start gap-2 text-xs">
-                  <Check className="w-3.5 h-3.5 text-primary flex-shrink-0 mt-0.5" />
-                  <span>{f}</span>
-                </li>
-              ))}
-            </ul>
-            <Link
-              to={p.href}
-              className={`mt-6 inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-lg text-sm font-semibold transition ${
-                p.highlighted
-                  ? 'bg-primary text-primary-foreground hover:opacity-90 shadow-[0_8px_24px_-6px_hsl(var(--primary)/0.6)]'
-                  : 'border border-border bg-card hover:bg-accent'
-              }`}
-            >
-              {p.cta} <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        ))}
-      </div>
-
-      {/* Comparison */}
-      <div className="mt-8 rounded-2xl border border-border bg-card/60 backdrop-blur overflow-hidden">
-        <div className="grid grid-cols-3 px-4 py-3 text-[11px] font-bold tracking-wider text-muted-foreground uppercase border-b border-border/60">
-          <div>Feature</div>
-          <div className="text-center">Free</div>
-          <div className="text-center">Pro</div>
-        </div>
-        {COMPARE.map((row, idx) => (
-          <div
-            key={row.label}
-            className={`grid grid-cols-3 px-4 py-3 text-xs items-center ${
-              idx % 2 === 0 ? 'bg-transparent' : 'bg-muted/20'
-            }`}
-          >
-            <div className="text-foreground">{row.label}</div>
-            <div className="text-center">{renderCell(row.free)}</div>
-            <div className="text-center">{renderCell(row.pro)}</div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function renderCell(v: boolean | string) {
-  if (v === true) return <Check className="w-4 h-4 text-primary inline" />;
-  if (v === false) return <X className="w-4 h-4 text-muted-foreground/50 inline" />;
-  return <span className="text-foreground font-medium">{v}</span>;
-}
 
 // -------- Page --------
 export default function LandingPage() {
@@ -521,9 +217,8 @@ export default function LandingPage() {
         <div className="flex items-center gap-2">
           <nav className="hidden md:flex items-center gap-1 text-xs font-medium text-muted-foreground mr-2">
             <a href="#gallery" className="px-2.5 py-1.5 rounded hover:text-foreground">Gallery</a>
-            <a href="#pricing" className="px-2.5 py-1.5 rounded hover:text-foreground">Pricing</a>
+            <a href="#features" className="px-2.5 py-1.5 rounded hover:text-foreground">Features</a>
             <a href="#faq" className="px-2.5 py-1.5 rounded hover:text-foreground">FAQ</a>
-            <a href="#contact" className="px-2.5 py-1.5 rounded hover:text-foreground">Contact</a>
           </nav>
           <ThemeSwitcher />
           <Link
@@ -576,10 +271,10 @@ export default function LandingPage() {
               Get it on Play Store
             </a>
             <a
-              href="#contact"
+              href="#features"
               className="px-5 py-2.5 rounded-lg border border-border bg-card/50 backdrop-blur text-sm font-medium hover:bg-accent transition-colors"
             >
-              Request demo
+              Learn more
             </a>
           </div>
           <p className="mt-5 text-[11px] text-muted-foreground">
@@ -615,7 +310,7 @@ export default function LandingPage() {
         <GallerySection />
 
         {/* Features */}
-        <section className="max-w-4xl mx-auto px-5 py-10">
+        <section id="features" className="max-w-4xl mx-auto px-5 py-10 scroll-mt-20">
           <div className="text-center mb-8">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Everything you need to learn the market</h2>
             <p className="mt-2 text-sm text-muted-foreground">Built for curious traders, students and analysts.</p>
@@ -705,8 +400,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Pricing */}
-        <PricingSection />
 
         {/* Testimonials */}
         <section className="max-w-4xl mx-auto px-5 py-10">
@@ -753,8 +446,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Contact */}
-        <ContactSection />
 
         {/* CTA */}
         <section className="max-w-4xl mx-auto px-5 py-12">
@@ -824,8 +515,8 @@ export default function LandingPage() {
               <h4 className="text-[11px] font-bold tracking-wider text-foreground uppercase">Product</h4>
               <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
                 <li><a href="#gallery" className="hover:text-primary">Gallery</a></li>
-                <li><a href="#pricing" className="hover:text-primary">Pricing</a></li>
-                <li><a href="#contact" className="hover:text-primary">Contact</a></li>
+                <li><a href="#features" className="hover:text-primary">Features</a></li>
+                <li><a href="#faq" className="hover:text-primary">FAQ</a></li>
                 <li><a href="https://play.google.com/store/apps/details?id=com.algo.insight" target="_blank" rel="noopener noreferrer" className="hover:text-primary">Android app</a></li>
               </ul>
             </div>
