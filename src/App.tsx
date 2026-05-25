@@ -1,6 +1,6 @@
 import { useEffect, useRef, lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { HashRouter, BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { HashRouter, BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -299,6 +299,15 @@ function StatusBarGuard() {
 
 // Page transitions are handled by <PageTransition /> from PageTransition.tsx.
 
+function AuthRoute() {
+  const { user, loading } = useAuth();
+
+  if (loading) return <AppSkeleton />;
+  if (user) return <Navigate to="/" replace />;
+
+  return <AuthPageRoute />;
+}
+
 const App = () => {
   const initialHash = typeof window !== 'undefined' ? ((window as any).__algoOAuthHash || window.location.hash) : '';
   if (isOAuthHash(initialHash)) cleanOAuthUrl();
@@ -440,7 +449,7 @@ const App = () => {
               <Route path="/disclaimer" element={<DisclaimerPage />} />
               <Route path="/privacy" element={<PrivacyPolicy />} />
               <Route path="/terms" element={<TermsOfService />} />
-              <Route path="/login" element={<AuthPageRoute />} />
+              <Route path="/login" element={<AuthRoute />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/auth/callback" element={<AuthCallbackPage />} />
               <Route path="/banned" element={<BannedPage />} />
