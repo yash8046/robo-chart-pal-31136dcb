@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Minus, Plus, Calendar, Lock, Search, ArrowUpRight } from 'lucide-react';
+import { X, Minus, Plus, Calendar, Lock, Search, ArrowUpRight, Info } from 'lucide-react';
 import { useCreateSip, useSipPlans } from '@/hooks/useSipData';
 import { useSubscription, PLAN_LIMITS } from '@/hooks/useSubscription';
 import { Link } from 'react-router-dom';
@@ -8,6 +8,10 @@ import { toast } from 'sonner';
 import { trackActionForAd } from '@/lib/adService';
 import { STOCK_CANDIDATES } from '@/lib/recentlyViewedStocks';
 import StockLogo from '@/components/StockLogo';
+import { calculateCharges } from '@/lib/tradingCharges';
+import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { getUsdToInrRate } from '@/lib/exchangeRate';
+import { supabase } from '@/integrations/supabase/client';
 
 interface Props {
   open: boolean;
