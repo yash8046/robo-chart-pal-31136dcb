@@ -159,7 +159,7 @@ export default function LandingPage() {
         </div>
         <div className="flex items-center gap-2">
           <nav className="hidden md:flex items-center gap-1 text-xs font-medium text-muted-foreground mr-2">
-            <a href="#gallery" className="px-2.5 py-1.5 rounded hover:text-foreground">Gallery</a>
+            
             <a href="#features" className="px-2.5 py-1.5 rounded hover:text-foreground">Features</a>
             <a href="#faq" className="px-2.5 py-1.5 rounded hover:text-foreground">FAQ</a>
           </nav>
