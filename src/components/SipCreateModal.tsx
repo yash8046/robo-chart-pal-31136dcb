@@ -133,6 +133,10 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     return target.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   }, [sipDay]);
 
+  if (!open) return null;
+
+
+
   // start_date stored as today (so first execution = now); sipDay drives next month.
   // Build YYYY-MM-DD directly in LOCAL time to avoid UTC shifting (IST → previous day).
   const buildStartDate = (): string => {
