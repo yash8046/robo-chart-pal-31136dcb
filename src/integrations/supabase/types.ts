@@ -1399,6 +1399,7 @@ export type Database = {
           quantity: number
           side: string
           symbol: string
+          total_buy_charges: number
           user_id: string
         }
         Insert: {
@@ -1411,6 +1412,7 @@ export type Database = {
           quantity: number
           side?: string
           symbol: string
+          total_buy_charges?: number
           user_id: string
         }
         Update: {
@@ -1423,45 +1425,61 @@ export type Database = {
           quantity?: number
           side?: string
           symbol?: string
+          total_buy_charges?: number
           user_id?: string
         }
         Relationships: []
       }
       paper_trades: {
         Row: {
+          charges: number
+          charges_breakdown: Json
           created_at: string
           currency: string
           id: string
           market: string
+          mode: string
+          net_amount: number | null
           pnl: number | null
           price: number
           quantity: number
+          realized_pnl: number | null
           side: string
           symbol: string
           total: number
           user_id: string
         }
         Insert: {
+          charges?: number
+          charges_breakdown?: Json
           created_at?: string
           currency?: string
           id?: string
           market?: string
+          mode?: string
+          net_amount?: number | null
           pnl?: number | null
           price: number
           quantity: number
+          realized_pnl?: number | null
           side: string
           symbol: string
           total: number
           user_id: string
         }
         Update: {
+          charges?: number
+          charges_breakdown?: Json
           created_at?: string
           currency?: string
           id?: string
           market?: string
+          mode?: string
+          net_amount?: number | null
           pnl?: number | null
           price?: number
           quantity?: number
+          realized_pnl?: number | null
           side?: string
           symbol?: string
           total?: number
