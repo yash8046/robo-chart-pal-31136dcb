@@ -271,10 +271,10 @@ export default function LandingPage() {
               Get it on Play Store
             </a>
             <a
-              href="#contact"
+              href="#features"
               className="px-5 py-2.5 rounded-lg border border-border bg-card/50 backdrop-blur text-sm font-medium hover:bg-accent transition-colors"
             >
-              Request demo
+              Learn more
             </a>
           </div>
           <p className="mt-5 text-[11px] text-muted-foreground">
