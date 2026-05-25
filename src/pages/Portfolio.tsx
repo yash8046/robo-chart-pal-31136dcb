@@ -482,7 +482,7 @@ export default function Portfolio() {
                     const hasUnits = holding.total_qty > 0;
                     return (
                       <div key={holding.id} className="px-4 py-3.5">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <p className="font-mono text-[13px] font-semibold text-foreground/90">{displayStockSymbol(holding.symbol)}</p>
                             <p className="text-[10px] text-muted-foreground/40 mt-0.5">
@@ -490,33 +490,54 @@ export default function Portfolio() {
                               {hasUnits && ` · ${holding.total_qty.toFixed(4)} units`}
                             </p>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <div className="text-right">
-                              {!hasUnits ? (
-                                <>
-                                  <p className="font-mono text-[13px] font-bold text-muted-foreground/60">₹0</p>
-                                  <p className="text-[10px] text-muted-foreground/40 font-mono">No buys yet</p>
-                                </>
-                              ) : sipView === 'value' ? (
-                                <>
-                                  <p className="font-mono text-[13px] font-bold text-foreground">{formatCompact(holding.currentValue)}</p>
-                                  <p className="text-[10px] text-muted-foreground/40 font-mono">
-                                    Invested {formatCompact(holding.total_invested)}
-                                  </p>
-                                </>
-                              ) : (
-                                <>
-                                  <p className={`font-mono text-[13px] font-bold ${holding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                                    {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)}
-                                  </p>
-                                  <p className={`text-[10px] font-mono ${holding.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
-                                    {holding.pnlPct >= 0 ? '+' : ''}{holding.pnlPct.toFixed(2)}%
-                                  </p>
-                                </>
-                              )}
-                            </div>
-                            <SipSellButton holdingId={holding.id} quantity={holding.total_qty} price={holding.currentPrice} hasUnits={hasUnits} />
+                          <div className="text-right shrink-0">
+                            {!hasUnits ? (
+                              <>
+                                <p className="font-mono text-[13px] font-bold text-muted-foreground/60">₹0</p>
+                                <p className="text-[10px] text-muted-foreground/40 font-mono">No buys yet</p>
+                              </>
+                            ) : sipView === 'value' ? (
+                              <>
+                                <p className="font-mono text-[13px] font-bold text-foreground">{formatCompact(holding.currentValue)}</p>
+                                <p className="text-[10px] text-muted-foreground/40 font-mono">
+                                  Invested {formatCompact(holding.total_invested)}
+                                </p>
+                              </>
+                            ) : (
+                              <>
+                                <p className={`font-mono text-[13px] font-bold ${holding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                                  {holding.pnl >= 0 ? '+' : ''}{formatCompact(holding.pnl)}
+                                </p>
+                                <p className={`text-[10px] font-mono ${holding.pnlPct >= 0 ? 'text-gain/60' : 'text-loss/60'}`}>
+                                  {holding.pnlPct >= 0 ? '+' : ''}{holding.pnlPct.toFixed(2)}%
+                                </p>
+                              </>
+                            )}
                           </div>
+                        </div>
+                        <div className="mt-3 grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (holding.asset_type === 'crypto') {
+                                const pair = holding.symbol.endsWith('USDT') ? holding.symbol : holding.symbol + 'USDT';
+                                const baseAsset = pair.replace('USDT', '');
+                                setCryptoTrade({ side: 'buy', pair, priceUsd: usdToInr > 0 ? holding.currentPrice / usdToInr : 0, baseAsset });
+                              } else {
+                                setStockTrade({ side: 'buy', symbol: holding.symbol, price: holding.currentPrice });
+                              }
+                            }}
+                            className="min-h-10 rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform"
+                          >
+                            Buy more
+                          </button>
+                          <SipSellInlineButton
+                            holdingId={holding.id}
+                            quantity={holding.total_qty}
+                            price={holding.currentPrice}
+                            hasUnits={hasUnits}
+                          />
                         </div>
                       </div>
                     );
