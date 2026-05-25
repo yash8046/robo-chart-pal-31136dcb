@@ -99,7 +99,7 @@ const UNTRADEABLE_SYMBOLS = new Set([
   '^NSEI', 'NSEI', 'NIFTY 50', 'NIFTY_50', 'NIFTY50',
   '^BSESN', 'BSESN', 'SENSEX',
   '^NSEBANK', 'NSEBANK', 'BANK NIFTY', 'BANKNIFTY',
-  'GC=F', 'SI=F', 'PA=F',
+  'GC=F', 'SI=F', 'PA=F', 'PL=F',
 ]);
 const OUNCE_TO_GRAM = 31.1034768;
 const isUntradeable = (sym?: string, yahooSym?: string) => {
