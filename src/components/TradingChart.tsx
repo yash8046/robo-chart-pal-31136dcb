@@ -197,14 +197,24 @@ export default function TradingChart({
   const [alertsOpen, setAlertsOpen] = useState(false);
   const currentPriceRef = useRef(0);
 
-  // Timeframe → seconds bucket for intraday live-candle updates
+  // Timeframe → seconds bucket for intraday live-candle updates.
+  // For daily/weekly we mutate the last candle in place instead of rolling a
+  // new bucket (Yahoo already returns today's session bar).
   const tfBucketSec = useMemo<number | null>(() => ({
     '1m': 60, '5m': 300, '15m': 900, '1H': 3600, '4H': 14400,
   } as Record<string, number>)[selectedTimeframe] ?? null, [selectedTimeframe]);
 
+  // Keep latest callbacks in refs so the live-tick effect doesn't tear down
+  // every render (usePriceAlerts.checkAlerts isn't memoized).
+  const updatePriceRef = useRef(updatePrice);
+  const checkAlertsRef = useRef(checkAlerts);
+  useEffect(() => { updatePriceRef.current = updatePrice; }, [updatePrice]);
+  useEffect(() => { checkAlertsRef.current = checkAlerts; }, [checkAlerts]);
+
   // Live tick → update the open candle in place (or roll a new one) so users
   // see candles changing in realtime during market hours, like TradingView.
   useEffect(() => {
+    if (!seriesApi) return;
     if (!isStockMarketOpen(undefined, marketRegion)) return;
     let cancelled = false;
     const refreshLivePrice = async () => {
@@ -212,34 +222,37 @@ export default function TradingChart({
         const resp = await fetchYahooFinanceData(selectedSymbol, 'SD_1D', false, marketRegion, true);
         if (cancelled || !resp.regularMarketPrice) return;
         const price = resp.regularMarketPrice;
-        updatePrice(selectedSymbol, price, resp.previousClose || price);
+        updatePriceRef.current(selectedSymbol, price, resp.previousClose || price);
         currentPriceRef.current = price;
-        checkAlerts(selectedSymbol, price);
+        checkAlertsRef.current(selectedSymbol, price);
 
-        // Mutate the active candle on the chart for the current timeframe.
-        if (seriesApi && tfBucketSec && candleDataRef.current.length) {
-          const nowSec = Math.floor(Date.now() / 1000);
-          const bucketStart = Math.floor(nowSec / tfBucketSec) * tfBucketSec;
-          const arr = candleDataRef.current;
-          const last = arr[arr.length - 1];
-          const lastTime = typeof last?.time === 'number' ? last.time : null;
-          try {
-            if (lastTime != null && bucketStart > lastTime) {
+        if (!candleDataRef.current.length) return;
+        const arr = candleDataRef.current;
+        const last = arr[arr.length - 1];
+        const lastTime = typeof last?.time === 'number' ? last.time : null;
+        if (lastTime == null) return;
+
+        try {
+          if (tfBucketSec) {
+            const nowSec = Math.floor(Date.now() / 1000);
+            const bucketStart = Math.floor(nowSec / tfBucketSec) * tfBucketSec;
+            if (bucketStart > lastTime) {
               const bar = { time: bucketStart, open: price, high: price, low: price, close: price };
               seriesApi.update(bar);
               arr.push(bar);
-            } else if (lastTime != null) {
-              const bar = {
-                ...last,
-                high: Math.max(last.high, price),
-                low: Math.min(last.low, price),
-                close: price,
-              };
-              seriesApi.update(bar);
-              arr[arr.length - 1] = bar;
+              return;
             }
-          } catch { /* chart disposed mid-tick */ }
-        }
+          }
+          // Intraday-in-bucket OR daily/weekly: mutate the last candle in place.
+          const bar = {
+            ...last,
+            high: Math.max(last.high, price),
+            low: Math.min(last.low, price),
+            close: price,
+          };
+          seriesApi.update(bar);
+          arr[arr.length - 1] = bar;
+        } catch { /* chart disposed mid-tick */ }
       } catch (err) {
         console.warn('[MarketData] live refresh failed', err);
       }
@@ -250,7 +263,7 @@ export default function TradingChart({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [selectedSymbol, marketRegion, updatePrice, checkAlerts, seriesApi, tfBucketSec]);
+  }, [selectedSymbol, marketRegion, seriesApi, tfBucketSec]);
 
   useEffect(() => {
     if (!chartRef.current) return;
