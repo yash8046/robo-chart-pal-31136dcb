@@ -258,7 +258,7 @@ export default function TradingChart({
       }
     };
     refreshLivePrice();
-    const timer = window.setInterval(refreshLivePrice, 2_000);
+    const timer = window.setInterval(refreshLivePrice, 5 * 60_000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
