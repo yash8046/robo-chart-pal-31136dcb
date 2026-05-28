@@ -200,6 +200,14 @@ Deno.serve(async (req) => {
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
   const indianOpen = isIndianMarketOpen();
   const usOpen = isUSMarketOpen();
+
+  // COST OPTIMIZATION: when both exchanges are closed (nights, weekends, holidays)
+  // skip the entire run — no DB reads, no Yahoo calls, no FX fetches.
+  if (!force && !indianOpen && !usOpen) {
+    logTrace({ stage: "run_skipped_markets_closed" });
+    return jsonResponse({ skipped: true, reason: "all_markets_closed" });
+  }
+
   const counters: RunCounters = { triggered: 0, filled: 0, failed: 0, skipped: 0, errors: 0 };
   const results: string[] = [];
   let runId: string | null = null;
