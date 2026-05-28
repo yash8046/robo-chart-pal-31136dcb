@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { getYahooBase } from "../_shared/apiSettings.ts";
+import { isTradingDay } from "../_shared/tradingCalendar.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -26,8 +27,9 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
 }
 
 function isIndianMarketOpen(): boolean {
-  const now = new Date();
-  const ist = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  const now = Date.now();
+  if (!isTradingDay(now, "IN")) return false;
+  const ist = new Date(new Date(now).toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
   const day = ist.getDay();
   if (day === 0 || day === 6) return false;
   const mins = ist.getHours() * 60 + ist.getMinutes();
@@ -35,8 +37,9 @@ function isIndianMarketOpen(): boolean {
 }
 
 function isUSMarketOpen(): boolean {
-  const now = new Date();
-  const et = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
+  const now = Date.now();
+  if (!isTradingDay(now, "US")) return false;
+  const et = new Date(new Date(now).toLocaleString("en-US", { timeZone: "America/New_York" }));
   const day = et.getDay();
   if (day === 0 || day === 6) return false;
   const mins = et.getHours() * 60 + et.getMinutes();
@@ -197,6 +200,14 @@ Deno.serve(async (req) => {
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
   const indianOpen = isIndianMarketOpen();
   const usOpen = isUSMarketOpen();
+
+  // COST OPTIMIZATION: when both exchanges are closed (nights, weekends, holidays)
+  // skip the entire run — no DB reads, no Yahoo calls, no FX fetches.
+  if (!force && !indianOpen && !usOpen) {
+    logTrace({ stage: "run_skipped_markets_closed" });
+    return jsonResponse({ skipped: true, reason: "all_markets_closed" });
+  }
+
   const counters: RunCounters = { triggered: 0, filled: 0, failed: 0, skipped: 0, errors: 0 };
   const results: string[] = [];
   let runId: string | null = null;
