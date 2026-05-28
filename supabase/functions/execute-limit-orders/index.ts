@@ -27,8 +27,9 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
 }
 
 function isIndianMarketOpen(): boolean {
-  const now = new Date();
-  const ist = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  const now = Date.now();
+  if (!isTradingDay(now, "IN")) return false;
+  const ist = new Date(new Date(now).toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
   const day = ist.getDay();
   if (day === 0 || day === 6) return false;
   const mins = ist.getHours() * 60 + ist.getMinutes();
@@ -36,8 +37,9 @@ function isIndianMarketOpen(): boolean {
 }
 
 function isUSMarketOpen(): boolean {
-  const now = new Date();
-  const et = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
+  const now = Date.now();
+  if (!isTradingDay(now, "US")) return false;
+  const et = new Date(new Date(now).toLocaleString("en-US", { timeZone: "America/New_York" }));
   const day = et.getDay();
   if (day === 0 || day === 6) return false;
   const mins = et.getHours() * 60 + et.getMinutes();
