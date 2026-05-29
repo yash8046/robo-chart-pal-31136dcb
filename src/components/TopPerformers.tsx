@@ -1,6 +1,8 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { formatMoneyINR } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 export default function TopPerformers() {
   const { watchlist, setSelectedSymbol } = useTradingStore();
