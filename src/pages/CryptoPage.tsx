@@ -103,11 +103,6 @@ function CryptoSummary() {
     return () => { active = false; window.clearInterval(interval); };
   }, [positions.map((position) => position.pair).join(','), updatePositionPrice]);
 
-  ₹${(abs / 10000000).toFixed(2)}Cr`;
-    if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(2)}L`;
-    if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(1)}K`;
-    return formatINR(val);
-  }
 
   return (
     <div className="space-y-2">
