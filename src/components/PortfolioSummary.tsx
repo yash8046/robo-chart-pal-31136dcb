@@ -15,6 +15,8 @@ export default function PortfolioSummary() {
   const isMobile = useIsMobile();
   const { totals: sipTotals } = useSipHoldingsLive();
   usePositionPriceRefresh();
+  useActiveCurrency();
+
 
   // Stock holdings page shows only stock values (combined values are on Portfolio page)
   const stockInvested = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0);
