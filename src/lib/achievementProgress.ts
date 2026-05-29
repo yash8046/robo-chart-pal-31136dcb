@@ -3,6 +3,7 @@
  * Returns { current, target, percent } for a given achievement based on user stats.
  */
 import type { Achievement } from './gamificationEngine';
+import { getActiveCurrency } from './exchangeRate';
 
 export interface AchievementStats {
   totalTrades: number;
