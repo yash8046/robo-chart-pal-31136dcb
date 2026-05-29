@@ -7,6 +7,8 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { ACHIEVEMENTS, type AchievementCategory, getAvatarPreset } from '@/lib/gamificationEngine';
 import { getAchievementProgress, formatProgressLabel, type AchievementStats } from '@/lib/achievementProgress';
+import { localizeMoneyText } from '@/lib/localizeMoneyText';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
 import { getUserCounter } from '@/lib/userLocalStorage';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
