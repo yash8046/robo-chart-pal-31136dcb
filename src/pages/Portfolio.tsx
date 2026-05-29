@@ -29,6 +29,7 @@ import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 export default function Portfolio() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  useActiveCurrency();
   const { positions, trades, watchlist, loadFromDB: loadStockDB, balance, initialBalance, limitOrders } = useTradingStore();
   const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr } = useCryptoStore();
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
