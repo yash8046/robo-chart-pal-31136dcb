@@ -21,6 +21,7 @@ export default function CryptoFundamentals() {
   const { selectedPair, usdToInr } = useCryptoStore();
   const [stats, setStats] = useState<Stats | null>(null);
   const pair = CRYPTO_PAIRS.find(p => p.symbol === selectedPair);
+  useActiveCurrency();
 
   useEffect(() => {
     let mounted = true;
