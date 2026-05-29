@@ -1,3 +1,5 @@
+import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useState, useRef } from 'react';
 import { Sparkles } from 'lucide-react';
 import { fetchAllTickers } from '@/lib/binanceApi';
@@ -99,13 +101,13 @@ export default function CryptoFavoritesStrip({ onSelect }: { onSelect: (symbol: 
               {t ? (
                 <>
                   <div className="font-mono text-[16px] font-bold text-foreground mt-2">
-                    ₹{t.price.toLocaleString('en-IN', { maximumFractionDigits: 1 })}
+                    {formatMoneyINR(t.price, { decimals: 1 })}
                   </div>
                   <div className={`font-mono text-[12px] font-semibold mt-1 ${positive ? 'text-gain' : 'text-loss'}`}>
                     {positive ? '+' : ''}{t.changePercent.toFixed(2)}%
                     {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
                       <span className="ml-1 text-[10px] font-bold opacity-80">
-                        ({changeAmount >= 0 ? '+' : ''}₹{Math.abs(changeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })})
+                        ({changeAmount >= 0 ? '+' : ''}{formatMoneyINR(Math.abs(changeAmount), { decimals: 2 })})
                       </span>
                     )}
                   </div>

@@ -1,3 +1,4 @@
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useState } from 'react'; // rebuild
 import { Capacitor } from '@capacitor/core';
 import { Link, useNavigate } from 'react-router-dom';
@@ -13,7 +14,7 @@ import CryptoFavoritesStrip from '@/components/CryptoFavoritesStrip';
 import DesktopLayout from '@/components/DesktopLayout';
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { useTradingStore } from '@/stores/tradingStore';
-import { formatINR } from '@/lib/exchangeRate';
+import { formatCompactINR as formatCompact, formatINR, formatMoneyINR } from '@/lib/exchangeRate';
 import { fetchAllTickers } from '@/lib/binanceApi';
 import { FlaskConical, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -102,14 +103,6 @@ function CryptoSummary() {
     return () => { active = false; window.clearInterval(interval); };
   }, [positions.map((position) => position.pair).join(','), updatePositionPrice]);
 
-  function formatCompact(val: number) {
-    const abs = Math.abs(val);
-    const sign = val < 0 ? '-' : '';
-    if (abs >= 10000000) return `${sign}₹${(abs / 10000000).toFixed(2)}Cr`;
-    if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(2)}L`;
-    if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(1)}K`;
-    return formatINR(val);
-  }
 
   return (
     <div className="space-y-2">

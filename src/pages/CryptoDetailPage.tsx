@@ -8,7 +8,8 @@ import CryptoLogo from '@/components/CryptoLogo';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useCryptoData } from '@/hooks/useCryptoData';
 import { fetchAllTickers, fetchKlines } from '@/lib/binanceApi';
-import { formatINR } from '@/lib/exchangeRate';
+import { formatINR, formatCompactINR as formatCompactINR_central } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import CryptoAISignals from '@/components/CryptoAISignals';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
@@ -22,12 +23,7 @@ type IndicatorKey = 'sma20' | 'ema12' | 'rsi' | 'macd' | 'bollinger';
 const INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d', '1w', '1M'] as const;
 
 function formatCompactINR(val: number) {
-  const abs = Math.abs(val);
-  const sign = val < 0 ? '-' : '';
-  if (abs >= 10000000) return `${sign}₹${(abs / 10000000).toFixed(2)}Cr`;
-  if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(2)}L`;
-  if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(1)}K`;
-  return formatINR(val);
+  return formatCompactINR_central(val);
 }
 
 function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }: {

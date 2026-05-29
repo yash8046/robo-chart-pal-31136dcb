@@ -2,6 +2,8 @@ import { ArrowRight } from 'lucide-react';
 import StockLogo from '@/components/StockLogo';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import Sparkline from '@/components/Sparkline';
+import { formatPrice as formatPriceCentral } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 export interface StockGridItem {
   symbol: string;
@@ -22,8 +24,8 @@ interface StockGridSectionProps {
 }
 
 const formatPrice = (stock: StockGridItem) => {
-  const locale = stock.currency === '$' ? 'en-US' : 'en-IN';
-  return `${stock.currency || '₹'}${stock.price.toLocaleString(locale, { maximumFractionDigits: stock.currency === '$' ? 1 : 2 })}`;
+  const source: 'INR' | 'USD' = stock.currency === '$' ? 'USD' : 'INR';
+  return formatPriceCentral(stock.price, source, { decimals: source === 'USD' ? 1 : 2 });
 };
 
 const getChangeAmount = (stock: StockGridItem) => {
@@ -33,6 +35,7 @@ const getChangeAmount = (stock: StockGridItem) => {
 };
 
 export function StockCard({ stock, onClick }: { stock: StockGridItem; onClick: () => void }) {
+  useActiveCurrency();
   const changeAmount = getChangeAmount(stock);
 
   return (
@@ -55,7 +58,7 @@ export function StockCard({ stock, onClick }: { stock: StockGridItem; onClick: (
             {stock.change >= 0 ? '+' : ''}{stock.change.toFixed(2)}%
             {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
               <span className="ml-1 text-[10px] font-bold opacity-80">
-                ({changeAmount >= 0 ? '+' : ''}{stock.currency || '₹'}{Math.abs(changeAmount).toLocaleString(stock.currency === '$' ? 'en-US' : 'en-IN', { maximumFractionDigits: 2 })})
+                ({changeAmount >= 0 ? '+' : ''}{formatPriceCentral(Math.abs(changeAmount), stock.currency === '$' ? 'USD' : 'INR', { decimals: 2 })})
               </span>
             )}
           </p>

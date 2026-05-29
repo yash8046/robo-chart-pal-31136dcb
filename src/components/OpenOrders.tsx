@@ -1,3 +1,5 @@
+import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Clock3, XCircle, Zap, Shield, Hourglass, AlertTriangle, CalendarClock, Target, Pencil, Check, X } from 'lucide-react';
@@ -8,8 +10,6 @@ import { displayStockSymbol } from '@/lib/displaySymbols';
 import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 
 
-
-const formatINR = (value: number) => `₹${value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 // Reasons surfaced AFTER the order leaves the open queue (rendered as a small
 // note under the row before it disappears on the next loadFromDB tick).

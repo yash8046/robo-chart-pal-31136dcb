@@ -1,14 +1,11 @@
+import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useState, useMemo } from 'react';
 import { Calculator, TrendingUp } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { simulateSipReturns, type SipType, type RiskLevel } from '@/lib/sipEngine';
 
-function formatCompact(n: number) {
-  if (Math.abs(n) >= 1e7) return `₹${(n / 1e7).toFixed(2)}Cr`;
-  if (Math.abs(n) >= 1e5) return `₹${(n / 1e5).toFixed(2)}L`;
-  return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
-}
 
 export default function SipReturnCalculator() {
   const [monthly, setMonthly] = useState('5000');
@@ -58,7 +55,7 @@ export default function SipReturnCalculator() {
 
       <div className="grid grid-cols-3 gap-2">
         <div className="space-y-1">
-          <label className="text-[9px] uppercase tracking-wider text-muted-foreground/50 font-semibold">Monthly ₹</label>
+          <label className="text-[9px] uppercase tracking-wider text-muted-foreground/50 font-semibold">Monthly</label>
           <Input
             type="number"
             value={monthly}

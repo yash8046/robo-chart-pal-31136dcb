@@ -1,8 +1,10 @@
+import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useCryptoPersonalization } from '@/hooks/useCryptoPersonalization';
 import { type RecentlyViewedCrypto } from '@/lib/recentlyViewedCrypto';
 
-const formatPrice = (price: number) => price > 0 ? `₹${price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—';
+const formatPrice = (price: number) => price > 0 ? formatMoneyINR(price, { decimals: 2 }) : '—';
 
 function RecentlyViewedCryptoItem({ crypto, onClick }: { crypto: RecentlyViewedCrypto; onClick: () => void }) {
   return (

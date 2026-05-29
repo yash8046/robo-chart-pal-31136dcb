@@ -1,3 +1,4 @@
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useState, useEffect, useRef, useMemo } from 'react';
 
 import { Brain, TrendingUp, TrendingDown, Minus, RefreshCw, Target, AlertTriangle, Sparkles, Shield, Newspaper, Users, BarChart3, AlertOctagon, Clock, Activity, Info, ChevronDown, ChevronUp, Zap } from 'lucide-react';
@@ -16,7 +17,7 @@ import ConfidenceGauge from '@/components/ConfidenceGauge';
 import { type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import { useTechnicalSummary } from '@/hooks/useTechnicalSummary';
 import { displayStockSymbol } from '@/lib/displaySymbols';
-import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
+import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 
 const COMPLIANCE_DISCLAIMER = "This analysis is generated for informational and educational purposes only. It does not constitute financial, investment, or trading advice. No price predictions or recommendations are being made. Users should conduct their own research or consult a registered financial advisor.";
@@ -80,7 +81,7 @@ function convertDollarTextToInr(text: string, rate: number) {
   return text.replace(/\$(\d[\d,]*(?:\.\d+)?)/g, (_, rawAmount: string) => {
     const amount = Number(rawAmount.replace(/,/g, ''));
     if (!Number.isFinite(amount)) return `$${rawAmount}`;
-    return `₹${(amount * rate).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+    return formatMoneyINR((amount * rate), { decimals: 2 });
   });
 }
 

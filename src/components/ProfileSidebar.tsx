@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { formatMoneyINR } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import {
@@ -24,6 +26,7 @@ interface ProfileSidebarProps {
 }
 
 export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
+  useActiveCurrency();
   const { user, signOut } = useAuth();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [themeOpen, setThemeOpen] = useState(false);
@@ -188,7 +191,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
             <QuickStat
               icon={<TrendingUp className={`w-3 h-3 ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`} />}
               label="P&L"
-              value={`${totalPnl >= 0 ? '+' : ''}₹${Math.abs(totalPnl).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
+              value={`${totalPnl >= 0 ? '+' : ''}${formatMoneyINR(Math.abs(totalPnl), { decimals: 0 })}`}
               valueColor={totalPnl >= 0 ? 'text-gain' : 'text-loss'}
             />
             <QuickStat

@@ -1,3 +1,4 @@
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles, Info, Shield, Target, AlertTriangle, Brain } from 'lucide-react';
 import { useTradingStore } from '@/stores/tradingStore';
@@ -11,7 +12,7 @@ import { haptics } from '@/lib/haptics';
 import { supabase } from '@/integrations/supabase/client';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateRuleBasedSignal, type OHLCV } from '@/lib/technicalIndicators';
-import { getUsdToInrRate } from '@/lib/exchangeRate';
+import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, getUsdToInrRate } from '@/lib/exchangeRate';
 import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
@@ -379,8 +380,6 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const quickQty = isBuy
     ? [1, 5, 10, 25]
     : [Math.floor(heldQty * 0.25), Math.floor(heldQty * 0.5), Math.floor(heldQty * 0.75), heldQty].filter(v => v > 0);
-
-  const formatINR = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   return (
     <div className="fixed inset-0 z-[200] flex items-end justify-center">
@@ -822,7 +821,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                   <span className="text-[9px] text-loss/70 font-semibold uppercase">Stop Loss</span>
                 </div>
                 <div className="font-mono text-[15px] font-bold text-loss">
-                  ₹{aiSuggestion.sl.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {formatMoneyINR(aiSuggestion.sl, { decimals: 2 })}
                 </div>
                 <span className="text-[9px] text-muted-foreground/50">
                   {Math.abs((1 - aiSuggestion.sl / price) * 100).toFixed(1)}% from entry
@@ -834,7 +833,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                   <span className="text-[9px] text-gain/70 font-semibold uppercase">Target Profit</span>
                 </div>
                 <div className="font-mono text-[15px] font-bold text-gain">
-                  ₹{aiSuggestion.tp.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {formatMoneyINR(aiSuggestion.tp, { decimals: 2 })}
                 </div>
                 <span className="text-[9px] text-muted-foreground/50">
                   {Math.abs((aiSuggestion.tp / price - 1) * 100).toFixed(1)}% from entry

@@ -1,3 +1,5 @@
+import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -15,7 +17,7 @@ type CryptoListItem = {
 };
 
 const formatPrice = (price: number) =>
-  price > 0 ? `₹${price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—';
+  price > 0 ? formatMoneyINR(price, { decimals: 2 }) : '—';
 
 function CryptoListRow({ crypto, onClick }: { crypto: CryptoListItem; onClick: () => void }) {
   const isGain = crypto.changePercent >= 0;
