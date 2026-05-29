@@ -6,10 +6,6 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { simulateSipReturns, type SipType, type RiskLevel } from '@/lib/sipEngine';
 
-Cr`;
-  if (Math.abs(n) >= 1e5) return `₹${(n / 1e5).toFixed(2)}L`;
-  return formatMoneyINR(n, { decimals: 0 });
-}
 
 export default function SipReturnCalculator() {
   const [monthly, setMonthly] = useState('5000');
