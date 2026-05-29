@@ -58,7 +58,7 @@ export function StockCard({ stock, onClick }: { stock: StockGridItem; onClick: (
             {stock.change >= 0 ? '+' : ''}{stock.change.toFixed(2)}%
             {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
               <span className="ml-1 text-[10px] font-bold opacity-80">
-                ({changeAmount >= 0 ? '+' : ''}{stock.currency || '₹'}{Math.abs(changeAmount).toLocaleString(stock.currency === '$' ? 'en-US' : 'en-IN', { maximumFractionDigits: 2 })})
+                ({changeAmount >= 0 ? '+' : ''}{formatPriceCentral(Math.abs(changeAmount), stock.currency === '$' ? 'USD' : 'INR', { decimals: 2 })})
               </span>
             )}
           </p>
