@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import {
-  Trophy, Wallet, AlertTriangle, Shield, FileText, LogOut,
+  Trophy, Wallet, AlertTriangle, Shield, FileText, LogOut, Settings,
   ChevronRight, TrendingUp, BarChart3, Flame, Moon, Sun, Crown, Monitor
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -241,6 +241,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
               <MenuItem icon={Shield} label="Admin Panel" color="text-primary" onClick={() => go('/admin')} badge="⚡" />
             )}
             <MenuItem icon={Trophy} label="Achievements" color="text-warning" onClick={() => go('/profile')} badge={totalTrades > 0 ? '🔥' : ''} />
+            <MenuItem icon={Settings} label="Settings" color="text-primary" onClick={() => go('/settings')} />
             <MenuItem icon={Wallet} label="Credits" color={isLowCredits ? 'text-warning' : 'text-primary'} onClick={() => go('/credits')} />
             <MenuItem icon={AlertTriangle} label="Disclaimer" color="text-warning" onClick={() => go('/disclaimer')} />
             <MenuItem icon={Shield} label="Privacy Policy" color="text-primary" onClick={() => go('/privacy')} />
