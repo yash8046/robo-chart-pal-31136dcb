@@ -188,7 +188,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
             <QuickStat
               icon={<TrendingUp className={`w-3 h-3 ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`} />}
               label="P&L"
-              value={`${totalPnl >= 0 ? '+' : ''}₹${Math.abs(totalPnl).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
+              value={`${totalPnl >= 0 ? '+' : ''}${formatMoneyINR(Math.abs(totalPnl), { decimals: 0 })}`}
               valueColor={totalPnl >= 0 ? 'text-gain' : 'text-loss'}
             />
             <QuickStat
