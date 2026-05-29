@@ -20,10 +20,7 @@ import SipReturnCalculator from '@/components/SipReturnCalculator';
 import { useSipPlans, useSipTransactions, useToggleSipStatus, useDeleteSip, type SipPlan } from '@/hooks/useSipData';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
-Cr`;
-  if (Math.abs(n) >= 1e5) return `₹${(n / 1e5).toFixed(2)}L`;
-  return formatMoneyINR(n, { decimals: 0 });
-}
+const fmtCompact = (n: number) => formatCompact(n);
 
 const SIP_TYPE_META: Record<string, { icon: any; color: string; label: string }> = {
   fixed: { icon: TrendingUp, color: 'text-primary', label: 'Fixed' },
