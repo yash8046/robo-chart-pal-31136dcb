@@ -1,3 +1,5 @@
+import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import StockLogo from '@/components/StockLogo';
@@ -20,7 +22,7 @@ async function loadSymbolRegions(): Promise<Record<string, 'IN' | 'US'>> {
   return map;
 }
 
-const formatPrice = (price: number) => price > 0 ? `₹${price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—';
+const formatPrice = (price: number) => price > 0 ? formatMoneyINR(price, { decimals: 2 }) : '—';
 
 export function RecentlyViewedItem({ stock, onClick }: { stock: RecentlyViewedStock; onClick: () => void }) {
   return (

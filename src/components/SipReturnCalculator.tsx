@@ -1,13 +1,14 @@
+import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useState, useMemo } from 'react';
 import { Calculator, TrendingUp } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { simulateSipReturns, type SipType, type RiskLevel } from '@/lib/sipEngine';
 
-function formatCompact(n: number) {
-  if (Math.abs(n) >= 1e7) return `₹${(n / 1e7).toFixed(2)}Cr`;
+Cr`;
   if (Math.abs(n) >= 1e5) return `₹${(n / 1e5).toFixed(2)}L`;
-  return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+  return formatMoneyINR(n, { decimals: 0 });
 }
 
 export default function SipReturnCalculator() {

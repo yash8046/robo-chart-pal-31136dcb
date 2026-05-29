@@ -1,3 +1,5 @@
+import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useState } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
 import {
@@ -18,10 +20,9 @@ import SipReturnCalculator from '@/components/SipReturnCalculator';
 import { useSipPlans, useSipTransactions, useToggleSipStatus, useDeleteSip, type SipPlan } from '@/hooks/useSipData';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
-function formatCompact(n: number) {
-  if (Math.abs(n) >= 1e7) return `₹${(n / 1e7).toFixed(2)}Cr`;
+Cr`;
   if (Math.abs(n) >= 1e5) return `₹${(n / 1e5).toFixed(2)}L`;
-  return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+  return formatMoneyINR(n, { decimals: 0 });
 }
 
 const SIP_TYPE_META: Record<string, { icon: any; color: string; label: string }> = {

@@ -1,3 +1,5 @@
+import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -15,7 +17,7 @@ type CryptoCardItem = {
   changePercent: number;
 };
 
-const formatPrice = (price: number) => price > 0 ? `₹${price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—';
+const formatPrice = (price: number) => price > 0 ? formatMoneyINR(price, { decimals: 2 }) : '—';
 
 const getChangeAmount = (price: number, changePercent: number) => {
   const previousPrice = changePercent <= -100 ? 0 : price / (1 + changePercent / 100);
@@ -55,7 +57,7 @@ function CryptoCard({ crypto, spark, onClick }: { crypto: CryptoCardItem; spark?
             {crypto.changePercent >= 0 ? '+' : ''}{crypto.changePercent.toFixed(2)}%
             {Number.isFinite(changeAmount) && Math.abs(changeAmount) > 0 && (
               <span className="ml-1 text-[10px] font-bold opacity-80">
-                ({changeAmount >= 0 ? '+' : ''}₹{Math.abs(changeAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })})
+                ({changeAmount >= 0 ? '+' : ''}{formatMoneyINR(Math.abs(changeAmount), { decimals: 2 })})
               </span>
             )}
           </p>

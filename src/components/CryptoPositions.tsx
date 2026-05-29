@@ -1,6 +1,7 @@
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2 } from 'lucide-react';
-import { formatINR } from '@/lib/exchangeRate';
+import { formatCompactINR as formatCompact, formatINR, formatMoneyINR } from '@/lib/exchangeRate';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
@@ -8,10 +9,7 @@ import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
 
-function formatCompact(val: number) {
-  const abs = Math.abs(val);
-  const sign = val < 0 ? '-' : '';
-  if (abs >= 10000000) return `${sign}₹${(abs / 10000000).toFixed(2)}Cr`;
+₹${(abs / 10000000).toFixed(2)}Cr`;
   if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(2)}L`;
   if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(1)}K`;
   return formatINR(val);
