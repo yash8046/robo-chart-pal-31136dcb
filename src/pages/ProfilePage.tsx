@@ -7,6 +7,8 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { ACHIEVEMENTS, type AchievementCategory, getAvatarPreset } from '@/lib/gamificationEngine';
 import { getAchievementProgress, formatProgressLabel, type AchievementStats } from '@/lib/achievementProgress';
+import { localizeMoneyText } from '@/lib/localizeMoneyText';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { getOverallMastery, getLearningProgress } from '@/lib/tradingEducation';
 import { getUserCounter } from '@/lib/userLocalStorage';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
@@ -26,6 +28,7 @@ const CATEGORY_META: Record<AchievementCategory, { label: string; iconName: stri
 };
 
 export default function ProfilePage() {
+  useActiveCurrency();
   const { user } = useAuth();
   const {
     xp, level, tag, progress, xpToNext, xpInLevel,
@@ -360,9 +363,9 @@ function AchievementCard({ achievement, unlocked, progress }: {
 
       <div className="flex-1 min-w-0">
         <p className={`text-[11px] font-bold leading-tight ${unlocked ? 'text-foreground' : 'text-foreground/80'}`}>
-          {achievement.title}
+          {localizeMoneyText(achievement.title)}
         </p>
-        <p className="text-[9px] text-muted-foreground/60 leading-snug mt-0.5">{achievement.description}</p>
+        <p className="text-[9px] text-muted-foreground/60 leading-snug mt-0.5">{localizeMoneyText(achievement.description)}</p>
 
         {showBar && (
           <div className="mt-1.5">

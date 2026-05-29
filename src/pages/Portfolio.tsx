@@ -22,24 +22,14 @@ import TradeBottomSheet from '@/components/TradeBottomSheet';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 import OpenOrders from '@/components/OpenOrders';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { formatINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
-
-function formatINR(val: number) {
-  return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function formatCompact(val: number) {
-  const abs = Math.abs(val);
-  const sign = val < 0 ? '-' : '';
-  if (abs >= 10000000) return `${sign}₹${(abs / 10000000).toFixed(2)}Cr`;
-  if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(2)}L`;
-  if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(1)}K`;
-  return formatINR(val);
-}
 
 export default function Portfolio() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  useActiveCurrency();
   const { positions, trades, watchlist, loadFromDB: loadStockDB, balance, initialBalance, limitOrders } = useTradingStore();
   const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr } = useCryptoStore();
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());

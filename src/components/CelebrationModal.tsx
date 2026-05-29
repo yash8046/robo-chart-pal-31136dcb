@@ -3,6 +3,7 @@ import { X, Trophy, Star, Sparkles, Target } from 'lucide-react';
 import type { CelebrationEvent } from '@/hooks/useGamification';
 import { Capacitor } from '@capacitor/core';
 import GlassPopup from '@/components/ui/glass-popup';
+import { localizeMoneyText } from '@/lib/localizeMoneyText';
 
 async function triggerHaptic(intensity: 'light' | 'medium' | 'heavy' = 'medium') {
   if (!Capacitor.isNativePlatform()) return;
@@ -126,8 +127,8 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
           </>
         ) : (
           <>
-            <p className="text-base font-bold text-foreground">{ev.achievement?.title}</p>
-            <p className="text-[11px] text-foreground/50 mt-0.5">{ev.achievement?.description}</p>
+            <p className="text-base font-bold text-foreground">{localizeMoneyText(ev.achievement?.title || '')}</p>
+            <p className="text-[11px] text-foreground/50 mt-0.5">{localizeMoneyText(ev.achievement?.description || '')}</p>
             <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-bold"
               style={{ background: 'hsl(var(--primary) / 0.12)', color: 'hsl(var(--primary))' }}
             >

@@ -1,10 +1,13 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { formatMoneyINR } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 export default function TopPerformers() {
   const { watchlist, setSelectedSymbol } = useTradingStore();
   const navigate = useNavigate();
+  useActiveCurrency();
 
   const withPrices = watchlist.filter(w => w.price > 0);
   if (withPrices.length === 0) return null;
@@ -34,7 +37,7 @@ export default function TopPerformers() {
                 className="flex-shrink-0 bg-gain/5 hover:bg-gain/8 rounded-2xl px-3.5 py-2.5 min-w-[105px] text-left active:scale-95 transition-all duration-150"
               >
                 <div className="font-mono text-[11px] font-bold text-foreground/90 truncate">{s.symbol}</div>
-                <div className="font-mono text-[13px] font-bold text-foreground mt-0.5">₹{s.price.toLocaleString('en-IN', { maximumFractionDigits: 1 })}</div>
+                <div className="font-mono text-[13px] font-bold text-foreground mt-0.5">{formatMoneyINR(s.price, { decimals: 1 })}</div>
                 <div className="font-mono text-[11px] font-semibold text-gain mt-0.5">+{s.changePercent.toFixed(2)}%</div>
               </button>
             ))}
@@ -58,7 +61,7 @@ export default function TopPerformers() {
                 className="flex-shrink-0 bg-loss/5 hover:bg-loss/8 rounded-2xl px-3.5 py-2.5 min-w-[105px] text-left active:scale-95 transition-all duration-150"
               >
                 <div className="font-mono text-[11px] font-bold text-foreground/90 truncate">{s.symbol}</div>
-                <div className="font-mono text-[13px] font-bold text-foreground mt-0.5">₹{s.price.toLocaleString('en-IN', { maximumFractionDigits: 1 })}</div>
+                <div className="font-mono text-[13px] font-bold text-foreground mt-0.5">{formatMoneyINR(s.price, { decimals: 1 })}</div>
                 <div className="font-mono text-[11px] font-semibold text-loss mt-0.5">{s.changePercent.toFixed(2)}%</div>
               </button>
             ))}

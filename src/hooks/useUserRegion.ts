@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { setActiveCurrency } from '@/lib/exchangeRate';
 
 export type UserRegion = 'INDIA' | 'GLOBAL';
 export type DisplayCurrency = 'INR' | 'USD';
@@ -35,13 +36,15 @@ export function useUserRegion() {
       .eq('id', user.id)
       .maybeSingle();
     if (data) {
-      setState({
+      const next: UserRegionState = {
         user_region: (data.user_region as UserRegion) || 'INDIA',
         display_currency: (data.display_currency as DisplayCurrency) || 'INR',
         region_chosen_at: data.region_chosen_at ?? null,
         notification_markets: (data.notification_markets as NotificationMarket[]) || [],
         notification_timezone: data.notification_timezone || 'Asia/Kolkata',
-      });
+      };
+      setState(next);
+      setActiveCurrency(next.display_currency);
     }
     setLoading(false);
   }, [user]);
@@ -52,6 +55,7 @@ export function useUserRegion() {
     if (!user) return;
     const next = { ...state, ...patch };
     setState(next);
+    if (patch.display_currency) setActiveCurrency(patch.display_currency);
     await (supabase as any).from('profiles').update(patch).eq('id', user.id);
   }, [user, state]);
 
@@ -70,6 +74,8 @@ export function useUserRegion() {
       notification_timezone: tz,
     };
     await (supabase as any).from('profiles').update(patch).eq('id', user.id);
+    setActiveCurrency(display_currency);
+
 
     // Seed virtual balances based on region. Only seed if there are no trades yet
     // (handle_new_user already created stock INR row; we overwrite for fresh accounts).
