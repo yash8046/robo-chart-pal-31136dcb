@@ -1,5 +1,3 @@
-import { formatMoneyINR as __fmtMoney } from '@/lib/exchangeRate';
-import { useActiveCurrency as __useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useState, useRef } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { fetchAllTickers, fetchKlines } from '@/lib/binanceApi';

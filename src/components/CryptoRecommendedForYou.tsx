@@ -1,5 +1,3 @@
-import { formatMoneyINR as __fmtMoney } from '@/lib/exchangeRate';
-import { useActiveCurrency as __useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';

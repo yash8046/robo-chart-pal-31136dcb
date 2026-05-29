@@ -1,5 +1,3 @@
-import { formatMoneyINR as __fmtMoney } from '@/lib/exchangeRate';
-import { useActiveCurrency as __useActiveCurrency } from '@/hooks/useActiveCurrency';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useCryptoPersonalization } from '@/hooks/useCryptoPersonalization';
 import { type RecentlyViewedCrypto } from '@/lib/recentlyViewedCrypto';
