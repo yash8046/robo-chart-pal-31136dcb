@@ -173,6 +173,10 @@ const Index = () => {
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
   const avatarPreset = getAvatarPreset(avatarPresetId);
 
+  if (needsOnboarding) {
+    return <RegionOnboarding onDone={() => userRegion.refresh()} />;
+  }
+
   if (!isMobile) {
     return (
       <DesktopLayout>
