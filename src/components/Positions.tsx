@@ -11,14 +11,6 @@ import TradeBottomSheet from '@/components/TradeBottomSheet';
 import OpenOrders from '@/components/OpenOrders';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 
-);
-}
-
-₹${(abs / 10000000).toFixed(2)}Cr`;
-  if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(2)}L`;
-  if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(1)}K`;
-  return formatINR(val);
-}
 
 export default function Positions() {
   const { positions, limitOrders } = useTradingStore();
