@@ -24,8 +24,8 @@ interface StockGridSectionProps {
 }
 
 const formatPrice = (stock: StockGridItem) => {
-  const locale = stock.currency === '$' ? 'en-US' : 'en-IN';
-  return `${stock.currency || '₹'}${stock.price.toLocaleString(locale, { maximumFractionDigits: stock.currency === '$' ? 1 : 2 })}`;
+  const source: 'INR' | 'USD' = stock.currency === '$' ? 'USD' : 'INR';
+  return formatPriceCentral(stock.price, source, { decimals: source === 'USD' ? 1 : 2 });
 };
 
 const getChangeAmount = (stock: StockGridItem) => {
