@@ -1,3 +1,5 @@
+import { formatMoneyINR as __fmtMoney } from '@/lib/exchangeRate';
+import { useActiveCurrency as __useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useState, useRef } from 'react';
 import { Sparkles } from 'lucide-react';
 import { fetchAllTickers } from '@/lib/binanceApi';
