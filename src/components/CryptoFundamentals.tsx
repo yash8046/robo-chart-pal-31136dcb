@@ -1,24 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { fetchAllTickers } from '@/lib/binanceApi';
-import { formatINR } from '@/lib/exchangeRate';
-
-interface Stats {
-  lastPrice: number;
-  changePct: number;
-  high: number;
-  low: number;
-  volume: number;
-  quoteVolume: number;
-}
+import { formatINR, formatCompactINR as formatCompactINRBase, getActiveCurrency } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 function formatCompactINR(val: number) {
-  const abs = Math.abs(val);
-  const sign = val < 0 ? '-' : '';
-  if (abs >= 10000000) return `${sign}₹${(abs / 10000000).toFixed(2)}Cr`;
-  if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(2)}L`;
-  if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(1)}K`;
-  return formatINR(val);
+  return formatCompactINRBase(val);
 }
 
 export default function CryptoFundamentals() {
