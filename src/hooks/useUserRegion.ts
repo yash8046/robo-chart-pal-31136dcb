@@ -73,6 +73,8 @@ export function useUserRegion() {
       notification_timezone: tz,
     };
     await (supabase as any).from('profiles').update(patch).eq('id', user.id);
+    setActiveCurrency(display_currency);
+
 
     // Seed virtual balances based on region. Only seed if there are no trades yet
     // (handle_new_user already created stock INR row; we overwrite for fresh accounts).
