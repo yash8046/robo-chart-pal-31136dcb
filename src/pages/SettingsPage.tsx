@@ -1,0 +1,271 @@
+import { useState, useEffect } from 'react';
+import { ArrowLeft, Globe, Bell, Check, AlertTriangle, Clock } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
+import { useUserRegion, type NotificationMarket, type UserRegion } from '@/hooks/useUserRegion';
+import { supabase } from '@/integrations/supabase/client';
+import DesktopLayout from '@/components/DesktopLayout';
+import TopBar from '@/components/TopBar';
+import NotificationSettings from '@/components/NotificationSettings';
+import { toast } from 'sonner';
+
+const MARKETS: { value: NotificationMarket; label: string; emoji: string }[] = [
+  { value: 'IN_STOCKS', label: 'Indian Stocks', emoji: '🇮🇳' },
+  { value: 'US_STOCKS', label: 'US Stocks',     emoji: '🇺🇸' },
+  { value: 'CRYPTO',    label: 'Crypto',        emoji: '₿' },
+];
+
+const TIMEZONES = [
+  'Asia/Kolkata', 'America/New_York', 'America/Los_Angeles',
+  'Europe/London', 'Asia/Singapore', 'Asia/Dubai', 'Australia/Sydney',
+];
+
+export default function SettingsPage() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const region = useUserRegion();
+  const [confirmSwitch, setConfirmSwitch] = useState<UserRegion | null>(null);
+  const [prefs, setPrefs] = useState<Record<string, boolean>>({});
+  const [schedules, setSchedules] = useState<Record<string, any>>({});
+
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      const { data } = await (supabase as any)
+        .from('notification_preferences')
+        .select('*')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (data) {
+        setPrefs(data);
+        setSchedules(data.notification_schedules || {});
+      }
+    })();
+  }, [user]);
+
+  const updatePref = async (key: string, value: any) => {
+    if (!user) return;
+    setPrefs((p) => ({ ...p, [key]: value }));
+    await (supabase as any)
+      .from('notification_preferences')
+      .upsert({ user_id: user.id, [key]: value }, { onConflict: 'user_id' });
+  };
+
+  const updateSchedule = async (market: NotificationMarket, patch: any) => {
+    if (!user) return;
+    const next = { ...schedules, [market]: { ...(schedules[market] || {}), ...patch } };
+    setSchedules(next);
+    await (supabase as any)
+      .from('notification_preferences')
+      .upsert({ user_id: user.id, notification_schedules: next }, { onConflict: 'user_id' });
+  };
+
+  const toggleMarket = async (m: NotificationMarket) => {
+    const next = region.notification_markets.includes(m)
+      ? region.notification_markets.filter(x => x !== m)
+      : [...region.notification_markets, m];
+    await region.update({ notification_markets: next });
+  };
+
+  const switchRegion = async (next: UserRegion) => {
+    await region.update({
+      user_region: next,
+      display_currency: next === 'GLOBAL' ? 'USD' : 'INR',
+    });
+    toast.success(`Switched to ${next === 'GLOBAL' ? 'Global ($)' : 'Indian (₹)'} mode. Restart trading for full currency conversion.`);
+    setConfirmSwitch(null);
+  };
+
+  const CATEGORIES: { key: string; label: string; desc: string }[] = [
+    { key: 'market_open',       label: 'Market open reminder',     desc: 'Heads-up at session start' },
+    { key: 'market_close',      label: 'Market close reminder',    desc: 'Heads-up before session ends' },
+    { key: 'daily_summary',     label: 'Daily market summary',     desc: 'End-of-day recap' },
+    { key: 'watchlist_alerts',  label: 'Watchlist alerts',         desc: 'Big moves in your watchlist' },
+    { key: 'limit_filled',      label: 'Limit order filled',       desc: 'When your limit order executes' },
+    { key: 'stop_loss_hit',     label: 'Stop loss triggered',      desc: 'When SL is hit' },
+    { key: 'take_profit_hit',   label: 'Take profit triggered',    desc: 'When TP is hit' },
+    { key: 'ai_insights',       label: 'AI Insights',              desc: 'New AI insights for your watchlist' },
+    { key: 'breaking_news',     label: 'Breaking news',            desc: 'Major market-moving headlines' },
+    { key: 'major_price_moves', label: 'Major price movement',     desc: 'Anything moving >5% in your markets' },
+  ];
+
+  return (
+    <DesktopLayout>
+      <div className="flex h-[100dvh] flex-col overflow-hidden bg-background">
+        <div className="md:hidden"><TopBar /></div>
+        <div className="flex items-center gap-3 border-b border-border/30 px-4 py-3">
+          <button onClick={() => navigate(-1)} className="grid h-10 w-10 place-items-center rounded-2xl bg-card/60 active:scale-95">
+            <ArrowLeft className="h-5 w-5 text-muted-foreground" />
+          </button>
+          <h1 className="text-lg font-black text-foreground">Settings</h1>
+        </div>
+
+        <main className="flex-1 overflow-y-auto pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]">
+
+          {/* ─── Account Region ─── */}
+          <section className="px-4 pt-5">
+            <div className="flex items-center gap-2 mb-3">
+              <Globe className="w-4 h-4 text-primary" />
+              <h2 className="text-[11px] font-black uppercase tracking-wider text-foreground">Account Region</h2>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {([
+                { v: 'INDIA',  emoji: '🇮🇳', title: 'Indian',  bal: '₹10,00,000', curr: '₹ INR' },
+                { v: 'GLOBAL', emoji: '🌍', title: 'Global',  bal: '$100,000',  curr: '$ USD' },
+              ] as const).map(opt => {
+                const active = region.user_region === opt.v;
+                return (
+                  <button
+                    key={opt.v}
+                    onClick={() => !active && setConfirmSwitch(opt.v)}
+                    className={`p-3.5 rounded-2xl border-2 text-left transition-all active:scale-[0.98] ${
+                      active ? 'border-primary bg-primary/10' : 'border-border/30 bg-card/40'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xl">{opt.emoji}</span>
+                      {active && <span className="px-1.5 py-0.5 rounded-md bg-primary/20 text-primary text-[8px] font-extrabold">CURRENT</span>}
+                    </div>
+                    <p className="text-sm font-bold text-foreground mt-2">{opt.title}</p>
+                    <p className="text-[10px] text-muted-foreground/70 font-mono mt-0.5">{opt.bal}</p>
+                    <p className="text-[9px] text-muted-foreground/50 mt-0.5">{opt.curr}</p>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[10px] text-muted-foreground/60 mt-2 px-1">
+              Switching regions changes display currency only. Existing balances and trade history are preserved.
+            </p>
+          </section>
+
+          {/* ─── Notification Markets ─── */}
+          <section className="px-4 pt-6">
+            <div className="flex items-center gap-2 mb-3">
+              <Bell className="w-4 h-4 text-primary" />
+              <h2 className="text-[11px] font-black uppercase tracking-wider text-foreground">Markets & Notifications</h2>
+            </div>
+
+            <div className="rounded-2xl p-4 space-y-3" style={{
+              background: 'linear-gradient(135deg, rgba(20,30,48,0.9) 0%, rgba(10,15,25,0.95) 100%)',
+              border: '1px solid rgba(255,255,255,0.06)',
+            }}>
+              <p className="text-[11px] font-bold text-foreground">Notify me about</p>
+              <div className="space-y-2">
+                {MARKETS.map(m => {
+                  const active = region.notification_markets.includes(m.value);
+                  return (
+                    <button
+                      key={m.value}
+                      onClick={() => toggleMarket(m.value)}
+                      className={`w-full p-3 rounded-xl border flex items-center gap-3 active:scale-[0.98] transition-all ${
+                        active ? 'border-primary/50 bg-primary/10' : 'border-border/30 bg-card/30'
+                      }`}
+                    >
+                      <span className="text-lg">{m.emoji}</span>
+                      <span className="flex-1 text-left text-xs font-bold text-foreground">{m.label}</span>
+                      <div className={`w-5 h-5 rounded-md border-2 grid place-items-center ${
+                        active ? 'bg-primary border-primary' : 'border-border/50'
+                      }`}>
+                        {active && <Check className="w-3.5 h-3.5 text-primary-foreground" />}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Per-market schedule */}
+              {region.notification_markets.length > 0 && (
+                <div className="pt-2 mt-2 border-t border-border/15 space-y-2.5">
+                  <p className="text-[11px] font-bold text-foreground flex items-center gap-1.5">
+                    <Clock className="w-3 h-3" /> Daily summary times
+                  </p>
+                  {region.notification_markets.map(m => {
+                    const cfg = schedules[m] || { summary_time: m === 'CRYPTO' ? '21:00' : m === 'IN_STOCKS' ? '18:00' : '17:00', enabled: true };
+                    return (
+                      <div key={m} className="flex items-center justify-between gap-3 px-1">
+                        <span className="text-[11px] font-semibold text-foreground">
+                          {MARKETS.find(x => x.value === m)?.emoji} {MARKETS.find(x => x.value === m)?.label}
+                        </span>
+                        <input
+                          type="time"
+                          value={cfg.summary_time || '18:00'}
+                          onChange={(e) => updateSchedule(m, { summary_time: e.target.value })}
+                          className="text-[11px] bg-background/60 border border-border/30 rounded-md px-2 py-1 text-foreground"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Timezone */}
+              <div className="pt-2 mt-2 border-t border-border/15 flex items-center justify-between">
+                <span className="text-[11px] font-bold text-foreground">Timezone</span>
+                <select
+                  value={region.notification_timezone}
+                  onChange={(e) => region.update({ notification_timezone: e.target.value })}
+                  className="text-[11px] bg-background/60 border border-border/30 rounded-md px-2 py-1 text-foreground"
+                >
+                  {TIMEZONES.map(tz => <option key={tz} value={tz}>{tz}</option>)}
+                </select>
+              </div>
+            </div>
+          </section>
+
+          {/* ─── Notification Categories ─── */}
+          <section className="px-4 pt-6">
+            <div className="rounded-2xl p-4 space-y-2.5" style={{
+              background: 'linear-gradient(135deg, rgba(20,30,48,0.9) 0%, rgba(10,15,25,0.95) 100%)',
+              border: '1px solid rgba(255,255,255,0.06)',
+            }}>
+              <p className="text-[11px] font-bold text-foreground mb-1">Notification types</p>
+              {CATEGORIES.map(c => (
+                <div key={c.key} className="flex items-center justify-between gap-3 py-1">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-foreground">{c.label}</p>
+                    <p className="text-[9px] text-muted-foreground/60 leading-snug">{c.desc}</p>
+                  </div>
+                  <button
+                    onClick={() => updatePref(c.key, !prefs[c.key])}
+                    className={`relative w-9 h-5 rounded-full transition-colors ${prefs[c.key] ? 'bg-primary' : 'bg-muted/40'}`}
+                  >
+                    <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${prefs[c.key] ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Push & quiet hours (existing component) */}
+          <section className="pt-6">
+            <NotificationSettings />
+          </section>
+        </main>
+
+        {/* Confirm switch modal */}
+        {confirmSwitch && (
+          <div className="fixed inset-0 z-[400] grid place-items-center p-4 bg-black/60" onClick={() => setConfirmSwitch(null)}>
+            <div className="w-full max-w-sm glass-card-strong rounded-3xl p-5 border border-border/40" onClick={e => e.stopPropagation()}>
+              <div className="flex items-start gap-3">
+                <div className="shrink-0 w-10 h-10 rounded-xl bg-warning/15 grid place-items-center">
+                  <AlertTriangle className="w-5 h-5 text-warning" />
+                </div>
+                <div>
+                  <p className="text-sm font-extrabold text-foreground">Switch to {confirmSwitch === 'GLOBAL' ? 'Global ($)' : 'Indian (₹)'} mode?</p>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Your balances and trade history are kept as-is. Display currency will change everywhere in the app.
+                  </p>
+                </div>
+              </div>
+              <div className="flex gap-2 mt-4">
+                <button onClick={() => setConfirmSwitch(null)} className="flex-1 py-2.5 rounded-xl bg-card/40 border border-border/30 text-xs font-bold text-foreground active:scale-[0.98]">Cancel</button>
+                <button onClick={() => switchRegion(confirmSwitch)} className="flex-[2] py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold active:scale-[0.98]">Switch</button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </DesktopLayout>
+  );
+}
