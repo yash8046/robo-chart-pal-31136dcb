@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { setActiveCurrency } from '@/lib/exchangeRate';
 
 export type UserRegion = 'INDIA' | 'GLOBAL';
 export type DisplayCurrency = 'INR' | 'USD';
