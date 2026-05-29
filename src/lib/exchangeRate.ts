@@ -135,3 +135,24 @@ export function formatMoneyINR(val: number, opts: { decimals?: number } = {}): s
 export function currentCurrencySymbol(): string {
   return _activeCurrency === 'USD' ? '$' : '₹';
 }
+
+/**
+ * Format a price whose source currency may differ (e.g. US stock price is USD,
+ * Indian stock price is INR). Converts to the user's active display currency.
+ */
+export function formatPrice(
+  val: number,
+  sourceCurrency: 'INR' | 'USD',
+  opts: { decimals?: number } = {},
+): string {
+  const rate = cachedRate ?? 85.5;
+  let v = val;
+  if (sourceCurrency !== _activeCurrency) {
+    if (sourceCurrency === 'USD' && _activeCurrency === 'INR') v = val * rate;
+    else if (sourceCurrency === 'INR' && _activeCurrency === 'USD') v = val / rate;
+  }
+  const sym = _activeCurrency === 'USD' ? '$' : '₹';
+  const locale = _activeCurrency === 'USD' ? 'en-US' : 'en-IN';
+  const d = opts.decimals ?? 2;
+  return sym + v.toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: d });
+}
