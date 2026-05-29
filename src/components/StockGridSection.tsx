@@ -35,6 +35,7 @@ const getChangeAmount = (stock: StockGridItem) => {
 };
 
 export function StockCard({ stock, onClick }: { stock: StockGridItem; onClick: () => void }) {
+  useActiveCurrency();
   const changeAmount = getChangeAmount(stock);
 
   return (
