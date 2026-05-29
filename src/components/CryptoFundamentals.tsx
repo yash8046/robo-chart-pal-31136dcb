@@ -8,6 +8,15 @@ function formatCompactINR(val: number) {
   return formatCompactINRBase(val);
 }
 
+interface Stats {
+  lastPrice: number;
+  changePct: number;
+  high: number;
+  low: number;
+  volume: number;
+  quoteVolume: number;
+}
+
 export default function CryptoFundamentals() {
   const { selectedPair, usdToInr } = useCryptoStore();
   const [stats, setStats] = useState<Stats | null>(null);
