@@ -36,13 +36,15 @@ export function useUserRegion() {
       .eq('id', user.id)
       .maybeSingle();
     if (data) {
-      setState({
+      const next: UserRegionState = {
         user_region: (data.user_region as UserRegion) || 'INDIA',
         display_currency: (data.display_currency as DisplayCurrency) || 'INR',
         region_chosen_at: data.region_chosen_at ?? null,
         notification_markets: (data.notification_markets as NotificationMarket[]) || [],
         notification_timezone: data.notification_timezone || 'Asia/Kolkata',
-      });
+      };
+      setState(next);
+      setActiveCurrency(next.display_currency);
     }
     setLoading(false);
   }, [user]);
