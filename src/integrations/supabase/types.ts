@@ -1222,47 +1222,77 @@ export type Database = {
         Row: {
           ai_insights: boolean
           announcements: boolean
+          breaking_news: boolean
           created_at: string
           daily_cap: number
+          daily_summary: boolean
           education: boolean
           id: string
+          limit_filled: boolean
+          major_price_moves: boolean
+          market_close: boolean
           market_insights: boolean
+          market_open: boolean
+          notification_schedules: Json
           price_alerts: boolean
           quiet_hours_end: number
           quiet_hours_start: number
           sip_updates: boolean
+          stop_loss_hit: boolean
+          take_profit_hit: boolean
           updated_at: string
           user_id: string
+          watchlist_alerts: boolean
         }
         Insert: {
           ai_insights?: boolean
           announcements?: boolean
+          breaking_news?: boolean
           created_at?: string
           daily_cap?: number
+          daily_summary?: boolean
           education?: boolean
           id?: string
+          limit_filled?: boolean
+          major_price_moves?: boolean
+          market_close?: boolean
           market_insights?: boolean
+          market_open?: boolean
+          notification_schedules?: Json
           price_alerts?: boolean
           quiet_hours_end?: number
           quiet_hours_start?: number
           sip_updates?: boolean
+          stop_loss_hit?: boolean
+          take_profit_hit?: boolean
           updated_at?: string
           user_id: string
+          watchlist_alerts?: boolean
         }
         Update: {
           ai_insights?: boolean
           announcements?: boolean
+          breaking_news?: boolean
           created_at?: string
           daily_cap?: number
+          daily_summary?: boolean
           education?: boolean
           id?: string
+          limit_filled?: boolean
+          major_price_moves?: boolean
+          market_close?: boolean
           market_insights?: boolean
+          market_open?: boolean
+          notification_schedules?: Json
           price_alerts?: boolean
           quiet_hours_end?: number
           quiet_hours_start?: number
           sip_updates?: boolean
+          stop_loss_hit?: boolean
+          take_profit_hit?: boolean
           updated_at?: string
           user_id?: string
+          watchlist_alerts?: boolean
         }
         Relationships: []
       }
@@ -1563,23 +1593,38 @@ export type Database = {
         Row: {
           avatar_preset: string | null
           created_at: string
+          display_currency: string
           email: string | null
           full_name: string | null
           id: string
+          notification_markets: string[]
+          notification_timezone: string
+          region_chosen_at: string | null
+          user_region: string
         }
         Insert: {
           avatar_preset?: string | null
           created_at?: string
+          display_currency?: string
           email?: string | null
           full_name?: string | null
           id: string
+          notification_markets?: string[]
+          notification_timezone?: string
+          region_chosen_at?: string | null
+          user_region?: string
         }
         Update: {
           avatar_preset?: string | null
           created_at?: string
+          display_currency?: string
           email?: string | null
           full_name?: string | null
           id?: string
+          notification_markets?: string[]
+          notification_timezone?: string
+          region_chosen_at?: string | null
+          user_region?: string
         }
         Relationships: []
       }
