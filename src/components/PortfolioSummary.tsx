@@ -6,19 +6,8 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
-
-function formatINR(val: number) {
-  return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function formatCompact(val: number) {
-  const abs = Math.abs(val);
-  const sign = val < 0 ? '-' : '';
-  if (abs >= 10000000) return `${sign}₹${(abs / 10000000).toFixed(2)}Cr`;
-  if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(2)}L`;
-  if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(1)}K`;
-  return formatINR(val);
-}
+import { formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 export default function PortfolioSummary() {
   const { positions, balance, lockedBalance, initialBalance, trades } = useTradingStore();
