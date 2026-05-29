@@ -7,6 +7,7 @@ import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 export default function TopPerformers() {
   const { watchlist, setSelectedSymbol } = useTradingStore();
   const navigate = useNavigate();
+  useActiveCurrency();
 
   const withPrices = watchlist.filter(w => w.price > 0);
   if (withPrices.length === 0) return null;
