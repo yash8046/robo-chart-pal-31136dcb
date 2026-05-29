@@ -25,6 +25,9 @@ import MarketIndices from '@/components/MarketIndices';
 import RecentlyViewedStocks from '@/components/RecentlyViewedStocks';
 import RecommendedForYou from '@/components/RecommendedForYou';
 import ProfileSidebar from '@/components/ProfileSidebar';
+import RegionOnboarding from '@/components/onboarding/RegionOnboarding';
+import RegionInfoCard from '@/components/onboarding/RegionInfoCard';
+import { useUserRegion } from '@/hooks/useUserRegion';
 import NotificationCenter from '@/components/NotificationCenter';
 import AchievementIcon from '@/components/AchievementIcon';
 import DesktopLayout from '@/components/DesktopLayout';
@@ -107,6 +110,10 @@ const Index = () => {
   const [masterStocks, setMasterStocks] = useState<MasterStock[]>(masterStocksCache || []);
   const usMarketEnabled = useFeatureEnabled('us_market_enabled');
   const isLowCredits = credits !== null && credits <= 4;
+  const userRegion = useUserRegion();
+  const [legacyCardDismissed, setLegacyCardDismissed] = useState(false);
+  const needsOnboarding = !userRegion.loading && !userRegion.region_chosen_at && trades.length === 0 && positions.length === 0;
+  const showLegacyCard = !userRegion.loading && !userRegion.region_chosen_at && (trades.length > 0 || positions.length > 0) && !legacyCardDismissed;
 
   useEffect(() => {
     loadFromDB();
