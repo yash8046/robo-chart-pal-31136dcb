@@ -55,6 +55,7 @@ export function useUserRegion() {
     if (!user) return;
     const next = { ...state, ...patch };
     setState(next);
+    if (patch.display_currency) setActiveCurrency(patch.display_currency);
     await (supabase as any).from('profiles').update(patch).eq('id', user.id);
   }, [user, state]);
 
