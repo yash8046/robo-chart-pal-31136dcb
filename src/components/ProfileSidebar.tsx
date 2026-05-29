@@ -26,6 +26,7 @@ interface ProfileSidebarProps {
 }
 
 export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
+  useActiveCurrency();
   const { user, signOut } = useAuth();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [themeOpen, setThemeOpen] = useState(false);
