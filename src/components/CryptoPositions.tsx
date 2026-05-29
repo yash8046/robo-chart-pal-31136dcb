@@ -9,11 +9,6 @@ import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
 
-₹${(abs / 10000000).toFixed(2)}Cr`;
-  if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(2)}L`;
-  if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(1)}K`;
-  return formatINR(val);
-}
 
 export default function CryptoPositions() {
   const { positions, usdToInr } = useCryptoStore();
