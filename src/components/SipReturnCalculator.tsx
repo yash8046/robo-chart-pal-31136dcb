@@ -55,7 +55,7 @@ export default function SipReturnCalculator() {
 
       <div className="grid grid-cols-3 gap-2">
         <div className="space-y-1">
-          <label className="text-[9px] uppercase tracking-wider text-muted-foreground/50 font-semibold">Monthly ₹</label>
+          <label className="text-[9px] uppercase tracking-wider text-muted-foreground/50 font-semibold">Monthly</label>
           <Input
             type="number"
             value={monthly}
