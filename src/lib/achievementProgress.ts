@@ -206,8 +206,6 @@ export function getAchievementProgress(
 }
 
 export function formatProgressLabel(p: ProgressInfo): string {
-  // Lazy import to avoid circular deps in some bundles
-  const { getActiveCurrency } = require('./exchangeRate') as typeof import('./exchangeRate');
   const isUSD = p.unit === '₹' && getActiveCurrency() === 'USD';
   const fmt = (n: number) => {
     if (p.unit === '₹') {
