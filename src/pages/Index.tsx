@@ -96,6 +96,7 @@ function useIsCompactDesktop() {
 }
 
 const Index = () => {
+  useActiveCurrency();
   useAndroidStatusBar();
   const navigate = useNavigate();
   const { loadFromDB, checkLimitOrders, positions, trades, watchlist, marketRegion } = useTradingStore();
