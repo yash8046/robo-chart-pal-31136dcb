@@ -3,6 +3,7 @@ import { X, Trophy, Star, Sparkles, Target } from 'lucide-react';
 import type { CelebrationEvent } from '@/hooks/useGamification';
 import { Capacitor } from '@capacitor/core';
 import GlassPopup from '@/components/ui/glass-popup';
+import { localizeMoneyText } from '@/lib/localizeMoneyText';
 
 async function triggerHaptic(intensity: 'light' | 'medium' | 'heavy' = 'medium') {
   if (!Capacitor.isNativePlatform()) return;
