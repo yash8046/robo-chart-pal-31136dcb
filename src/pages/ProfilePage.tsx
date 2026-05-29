@@ -28,6 +28,7 @@ const CATEGORY_META: Record<AchievementCategory, { label: string; iconName: stri
 };
 
 export default function ProfilePage() {
+  useActiveCurrency();
   const { user } = useAuth();
   const {
     xp, level, tag, progress, xpToNext, xpInLevel,
