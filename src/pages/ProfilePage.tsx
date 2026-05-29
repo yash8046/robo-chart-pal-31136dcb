@@ -362,9 +362,9 @@ function AchievementCard({ achievement, unlocked, progress }: {
 
       <div className="flex-1 min-w-0">
         <p className={`text-[11px] font-bold leading-tight ${unlocked ? 'text-foreground' : 'text-foreground/80'}`}>
-          {achievement.title}
+          {localizeMoneyText(achievement.title)}
         </p>
-        <p className="text-[9px] text-muted-foreground/60 leading-snug mt-0.5">{achievement.description}</p>
+        <p className="text-[9px] text-muted-foreground/60 leading-snug mt-0.5">{localizeMoneyText(achievement.description)}</p>
 
         {showBar && (
           <div className="mt-1.5">
