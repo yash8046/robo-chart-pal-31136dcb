@@ -59,7 +59,6 @@ export default function SettingsPage() {
   const region = useUserRegion();
   const [confirmSwitch, setConfirmSwitch] = useState<UserRegion | null>(null);
   const [prefs, setPrefs] = useState<Record<string, boolean>>({});
-  const [schedules, setSchedules] = useState<Record<string, any>>({});
 
   useEffect(() => {
     if (!user) return;
@@ -69,10 +68,7 @@ export default function SettingsPage() {
         .select('*')
         .eq('user_id', user.id)
         .maybeSingle();
-      if (data) {
-        setPrefs(data);
-        setSchedules(data.notification_schedules || {});
-      }
+      if (data) setPrefs(data);
     })();
   }, [user]);
 
@@ -84,14 +80,6 @@ export default function SettingsPage() {
       .upsert({ user_id: user.id, [key]: value }, { onConflict: 'user_id' });
   };
 
-  const updateSchedule = async (market: NotificationMarket, patch: any) => {
-    if (!user) return;
-    const next = { ...schedules, [market]: { ...(schedules[market] || {}), ...patch } };
-    setSchedules(next);
-    await (supabase as any)
-      .from('notification_preferences')
-      .upsert({ user_id: user.id, notification_schedules: next }, { onConflict: 'user_id' });
-  };
 
   const toggleMarket = async (m: NotificationMarket) => {
     const next = region.notification_markets.includes(m)
