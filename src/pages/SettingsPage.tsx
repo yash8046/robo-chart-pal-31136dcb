@@ -7,7 +7,40 @@ import { supabase } from '@/integrations/supabase/client';
 import DesktopLayout from '@/components/DesktopLayout';
 import TopBar from '@/components/TopBar';
 import NotificationSettings from '@/components/NotificationSettings';
+import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
+
+// Fixed cron-driven schedules (UTC hours/minutes). Mirrors supabase cron jobs.
+// Display only — these are not user-configurable.
+const MARKET_SCHEDULES: Record<NotificationMarket, { label: string; utc: [number, number] }[]> = {
+  IN_STOCKS: [
+    { label: 'Opening bell',   utc: [4, 0] },   // 09:30 IST
+    { label: 'Closing bell',   utc: [10, 0] },  // 15:30 IST
+    { label: 'Top movers',     utc: [6, 30] },  // 12:00 IST
+    { label: 'Evening recap',  utc: [15, 30] }, // 21:00 IST
+  ],
+  US_STOCKS: [
+    { label: 'Opening bell',   utc: [13, 30] }, // 09:30 ET
+    { label: 'Closing bell',   utc: [17, 30] }, // 13:30 ET (pre-close)
+  ],
+  CRYPTO: [
+    { label: 'Movers (AM)',    utc: [5, 30] },
+    { label: 'Movers (Mid)',   utc: [11, 30] },
+    { label: 'Movers (PM)',    utc: [13, 30] },
+  ],
+};
+
+function formatUtcInTz(h: number, m: number, tz: string): string {
+  try {
+    const d = new Date(Date.UTC(2025, 0, 6, h, m)); // a Monday
+    return new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric', minute: '2-digit', hour12: true, timeZone: tz,
+    }).format(d);
+  } catch {
+    return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')} UTC`;
+  }
+}
+
 
 const MARKETS: { value: NotificationMarket; label: string; emoji: string }[] = [
   { value: 'IN_STOCKS', label: 'Indian Stocks', emoji: '🇮🇳' },
@@ -26,7 +59,6 @@ export default function SettingsPage() {
   const region = useUserRegion();
   const [confirmSwitch, setConfirmSwitch] = useState<UserRegion | null>(null);
   const [prefs, setPrefs] = useState<Record<string, boolean>>({});
-  const [schedules, setSchedules] = useState<Record<string, any>>({});
 
   useEffect(() => {
     if (!user) return;
@@ -36,10 +68,7 @@ export default function SettingsPage() {
         .select('*')
         .eq('user_id', user.id)
         .maybeSingle();
-      if (data) {
-        setPrefs(data);
-        setSchedules(data.notification_schedules || {});
-      }
+      if (data) setPrefs(data);
     })();
   }, [user]);
 
@@ -51,14 +80,6 @@ export default function SettingsPage() {
       .upsert({ user_id: user.id, [key]: value }, { onConflict: 'user_id' });
   };
 
-  const updateSchedule = async (market: NotificationMarket, patch: any) => {
-    if (!user) return;
-    const next = { ...schedules, [market]: { ...(schedules[market] || {}), ...patch } };
-    setSchedules(next);
-    await (supabase as any)
-      .from('notification_preferences')
-      .upsert({ user_id: user.id, notification_schedules: next }, { onConflict: 'user_id' });
-  };
 
   const toggleMarket = async (m: NotificationMarket) => {
     const next = region.notification_markets.includes(m)
@@ -174,30 +195,39 @@ export default function SettingsPage() {
                 })}
               </div>
 
-              {/* Per-market schedule */}
+              {/* Per-market schedule — read-only, driven by server cron */}
               {region.notification_markets.length > 0 && (
-                <div className="pt-2 mt-2 border-t border-border/15 space-y-2.5">
+                <div className="pt-3 mt-1 border-t border-border/15 space-y-3">
                   <p className="text-[11px] font-bold text-foreground flex items-center gap-1.5">
-                    <Clock className="w-3 h-3" /> Daily summary times
+                    <Clock className="w-3 h-3" /> Notification schedule
+                  </p>
+                  <p className="text-[9px] text-muted-foreground/60 -mt-1.5">
+                    Sent automatically at these times in your timezone.
                   </p>
                   {region.notification_markets.map(m => {
-                    const cfg = schedules[m] || { summary_time: m === 'CRYPTO' ? '21:00' : m === 'IN_STOCKS' ? '18:00' : '17:00', enabled: true };
+                    const meta = MARKETS.find(x => x.value === m)!;
+                    const slots = MARKET_SCHEDULES[m] || [];
                     return (
-                      <div key={m} className="flex items-center justify-between gap-3 px-1">
-                        <span className="text-[11px] font-semibold text-foreground">
-                          {MARKETS.find(x => x.value === m)?.emoji} {MARKETS.find(x => x.value === m)?.label}
-                        </span>
-                        <input
-                          type="time"
-                          value={cfg.summary_time || '18:00'}
-                          onChange={(e) => updateSchedule(m, { summary_time: e.target.value })}
-                          className="text-[11px] bg-background/60 border border-border/30 rounded-md px-2 py-1 text-foreground"
-                        />
+                      <div key={m} className="rounded-xl bg-background/40 border border-border/20 p-2.5">
+                        <p className="text-[11px] font-bold text-foreground mb-1.5">
+                          {meta.emoji} {meta.label}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {slots.map((s, i) => (
+                            <div key={i} className="flex items-center gap-1 px-2 py-1 rounded-md bg-primary/10 border border-primary/20">
+                              <span className="text-[9px] font-semibold text-primary">{s.label}</span>
+                              <span className="text-[9px] font-mono text-foreground/80">
+                                {formatUtcInTz(s.utc[0], s.utc[1], region.notification_timezone || 'Asia/Kolkata')}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     );
                   })}
                 </div>
               )}
+
 
               {/* Timezone */}
               <div className="pt-2 mt-2 border-t border-border/15 flex items-center justify-between">
@@ -226,12 +256,11 @@ export default function SettingsPage() {
                     <p className="text-[11px] font-semibold text-foreground">{c.label}</p>
                     <p className="text-[9px] text-muted-foreground/60 leading-snug">{c.desc}</p>
                   </div>
-                  <button
-                    onClick={() => updatePref(c.key, !prefs[c.key])}
-                    className={`relative w-9 h-5 rounded-full transition-colors ${prefs[c.key] ? 'bg-primary' : 'bg-muted/40'}`}
-                  >
-                    <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${prefs[c.key] ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
-                  </button>
+                  <Switch
+                    checked={!!prefs[c.key]}
+                    onCheckedChange={(v) => updatePref(c.key, v)}
+                  />
+
                 </div>
               ))}
             </div>
