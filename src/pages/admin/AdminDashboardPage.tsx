@@ -68,8 +68,9 @@ export default function AdminDashboardPage() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Section title="Users & Growth" icon={Users}>
           <Row label="New (7d)" value={u.new_7d} />
-          <Row label="Active (7d)" value={u.active_7d} />
-          <Row label="Active (24h)" value={u.active_24h} />
+          <Row label="Signed in (7d)" value={u.active_7d} />
+          <Row label="Signed in (24h)" value={u.active_24h} />
+          <Row label="Traded (24h)" value={u.traded_24h} />
         </Section>
 
         <Section title="Trading" icon={TrendingUp}>
