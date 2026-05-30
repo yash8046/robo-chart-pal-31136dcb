@@ -60,7 +60,7 @@ export default function AdminDashboardPage() {
       {/* Hero KPIs */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi icon={Users} label="Total Users" value={u.total} delta={`+${u.new_24h ?? 0} today`} accent="from-blue-500/20 to-blue-500/0" />
-        <Kpi icon={Activity} label="Active 24h" value={u.active_24h} delta={`${u.active_7d ?? 0} weekly`} accent="from-emerald-500/20 to-emerald-500/0" />
+        <Kpi icon={Activity} label="Active 24h (sessions)" value={u.active_24h} delta={`${u.active_7d ?? 0} weekly · ${u.traded_24h ?? 0} traded`} accent="from-emerald-500/20 to-emerald-500/0" />
         <Kpi icon={TrendingUp} label="Trades 24h" value={t.trades_24h} delta={`${t.total_trades ?? 0} all-time`} accent="from-violet-500/20 to-violet-500/0" />
         <Kpi icon={IndianRupee} label="Revenue 30d" value={`₹${Number(r.revenue_inr_30d || 0).toLocaleString('en-IN')}`} delta={`₹${Number(r.revenue_inr_total || 0).toLocaleString('en-IN')} total`} accent="from-amber-500/20 to-amber-500/0" />
       </div>
