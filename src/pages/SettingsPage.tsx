@@ -195,30 +195,39 @@ export default function SettingsPage() {
                 })}
               </div>
 
-              {/* Per-market schedule */}
+              {/* Per-market schedule — read-only, driven by server cron */}
               {region.notification_markets.length > 0 && (
-                <div className="pt-2 mt-2 border-t border-border/15 space-y-2.5">
+                <div className="pt-3 mt-1 border-t border-border/15 space-y-3">
                   <p className="text-[11px] font-bold text-foreground flex items-center gap-1.5">
-                    <Clock className="w-3 h-3" /> Daily summary times
+                    <Clock className="w-3 h-3" /> Notification schedule
+                  </p>
+                  <p className="text-[9px] text-muted-foreground/60 -mt-1.5">
+                    Sent automatically at these times in your timezone.
                   </p>
                   {region.notification_markets.map(m => {
-                    const cfg = schedules[m] || { summary_time: m === 'CRYPTO' ? '21:00' : m === 'IN_STOCKS' ? '18:00' : '17:00', enabled: true };
+                    const meta = MARKETS.find(x => x.value === m)!;
+                    const slots = MARKET_SCHEDULES[m] || [];
                     return (
-                      <div key={m} className="flex items-center justify-between gap-3 px-1">
-                        <span className="text-[11px] font-semibold text-foreground">
-                          {MARKETS.find(x => x.value === m)?.emoji} {MARKETS.find(x => x.value === m)?.label}
-                        </span>
-                        <input
-                          type="time"
-                          value={cfg.summary_time || '18:00'}
-                          onChange={(e) => updateSchedule(m, { summary_time: e.target.value })}
-                          className="text-[11px] bg-background/60 border border-border/30 rounded-md px-2 py-1 text-foreground"
-                        />
+                      <div key={m} className="rounded-xl bg-background/40 border border-border/20 p-2.5">
+                        <p className="text-[11px] font-bold text-foreground mb-1.5">
+                          {meta.emoji} {meta.label}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {slots.map((s, i) => (
+                            <div key={i} className="flex items-center gap-1 px-2 py-1 rounded-md bg-primary/10 border border-primary/20">
+                              <span className="text-[9px] font-semibold text-primary">{s.label}</span>
+                              <span className="text-[9px] font-mono text-foreground/80">
+                                {formatUtcInTz(s.utc[0], s.utc[1], region.notification_timezone || 'Asia/Kolkata')}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     );
                   })}
                 </div>
               )}
+
 
               {/* Timezone */}
               <div className="pt-2 mt-2 border-t border-border/15 flex items-center justify-between">
