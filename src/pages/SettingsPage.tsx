@@ -256,12 +256,11 @@ export default function SettingsPage() {
                     <p className="text-[11px] font-semibold text-foreground">{c.label}</p>
                     <p className="text-[9px] text-muted-foreground/60 leading-snug">{c.desc}</p>
                   </div>
-                  <button
-                    onClick={() => updatePref(c.key, !prefs[c.key])}
-                    className={`relative w-9 h-5 rounded-full transition-colors ${prefs[c.key] ? 'bg-primary' : 'bg-muted/40'}`}
-                  >
-                    <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${prefs[c.key] ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
-                  </button>
+                  <Switch
+                    checked={!!prefs[c.key]}
+                    onCheckedChange={(v) => updatePref(c.key, v)}
+                  />
+
                 </div>
               ))}
             </div>
