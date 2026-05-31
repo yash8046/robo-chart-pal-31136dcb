@@ -2,12 +2,16 @@ import { useState } from 'react';
 import { BarChart3, ChevronDown, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 
+// Legacy type — kept for backward compat. Source of truth is now
+// `src/hooks/useChartIndicators.ts` which uses `type: string` so the
+// renderer can resolve any indicator from `indicatorLibrary.ts`.
 export interface IndicatorConfig {
   id: string;
-  type: 'sma' | 'ema' | 'rsi' | 'macd' | 'bollinger' | 'vwap';
+  type: string;
   period?: number;
   color: string;
-  enabled: boolean;
+  enabled?: boolean;
+  params?: Record<string, number>;
 }
 
 const INDICATOR_PRESETS: { type: IndicatorConfig['type']; label: string; defaultPeriod?: number; color: string }[] = [
