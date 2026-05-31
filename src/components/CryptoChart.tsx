@@ -639,8 +639,19 @@ export default function CryptoChart({
         onTogglePatterns={togglePatterns}
         chartType={chartType}
         onChartTypeChange={onChartTypeChange}
+        onOpenSmart={() => setSmartPanelOpen(true)}
+        smartActive={smartActive}
         bottomOffset={0}
         railInline
+      />
+
+      <ChartSmartPanel
+        open={smartPanelOpen}
+        onClose={() => setSmartPanelOpen(false)}
+        toggles={smartToggles}
+        onToggle={(key) => setSmartToggles(t => ({ ...t, [key]: !t[key] }))}
+        replay={replay}
+        onReplayChange={(patch) => setReplay(r => ({ ...r, ...patch }))}
       />
 
       <IndicatorManagerModal
@@ -649,6 +660,15 @@ export default function CryptoChart({
         indicators={overlayIndicators}
         onToggle={toggleIndicator}
         onRemove={removeIndicator}
+        favorites={favorites}
+        recent={recent}
+        onAdd={addIndicator}
+        onUpdateParams={updateIndicatorParams}
+        onToggleFavorite={toggleFavorite}
+        templates={templates}
+        onSaveTemplate={(name) => saveTemplate(name, overlayIndicators)}
+        onApplyTemplate={applyTemplate}
+        onDeleteTemplate={removeTemplate}
       />
       <PriceAlertPanel
         alerts={alerts}
