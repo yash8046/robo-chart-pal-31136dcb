@@ -332,6 +332,10 @@ export const INDICATOR_LIBRARY: IndicatorDef[] = [
     params: [] },
 ];
 
+// Append the v4 pack of 100 additional indicators (registry-driven).
+import { PACK_100_DEFS } from './indicatorPack100';
+INDICATOR_LIBRARY.push(...PACK_100_DEFS);
+
 export const INDICATOR_INDEX: Record<string, IndicatorDef> = Object.fromEntries(
   INDICATOR_LIBRARY.map(i => [i.type, i])
 );
