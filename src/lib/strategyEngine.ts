@@ -183,9 +183,11 @@ function evaluateCondition(cond: RuleCondition, index: number, indicators: Recor
   return false;
 }
 
-function evaluateAllConditions(conditions: RuleCondition[], index: number, indicators: Record<string, number[]>): boolean {
+function evaluateAllConditions(conditions: RuleCondition[], index: number, indicators: Record<string, number[]>, op: LogicOp = 'AND'): boolean {
   if (conditions.length === 0) return false;
-  return conditions.every(c => evaluateCondition(c, index, indicators));
+  return op === 'OR'
+    ? conditions.some(c => evaluateCondition(c, index, indicators))
+    : conditions.every(c => evaluateCondition(c, index, indicators));
 }
 
 function getStrategyWarmup(strategy: StrategyDefinition): number {
