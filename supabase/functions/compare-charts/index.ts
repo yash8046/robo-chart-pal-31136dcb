@@ -80,12 +80,19 @@ serve(async (req) => {
     const wordCap = tierCfg.tier === 'advanced' ? 550 : tierCfg.tier === 'standard' ? 380 : 220;
 
     const systemPrompt = `You are a financial educator comparing two charts side-by-side for beginners.
-Rules:
-- Plain English, no jargon walls. Use clear section headings with ** **.
-- Compare the two instruments on the SAME timeframe and SAME trading day in IST.
+
+FORMAT RULES — strict:
+- SCANNABLE bullet points only, NOT paragraphs.
+- Each section starts with a bold heading wrapped in ** **.
+- Under each heading, 2-4 short bullets prefixed with "- ".
+- Each bullet starts with a SHORT key phrase in **bold** (3-6 words), a dash, then a one-line explanation. Example: "- **A is stronger** — A is making higher highs while B drifts sideways."
+- One line per bullet. No prose blocks.
+- Total under ${wordCap} words.
+
+CONTENT RULES:
+- Compare both on the SAME timeframe & SAME IST trading day.
 - Use LONG / SHORT bias language (never "buy/sell").
-- Never give price predictions or guarantees. Label any view as observational, not advice.
-- Keep total under ${wordCap} words.${tierCfg.promptAddendum}`;
+- No predictions, no guarantees. Observational, educational only.${tierCfg.promptAddendum}`;
 
     const aLabel = `${a.symbol} (${a.mode === "stocks" ? "Stock" : "Crypto"})`;
     const bLabel = `${b.symbol} (${b.mode === "stocks" ? "Stock" : "Crypto"})`;
@@ -93,15 +100,30 @@ Rules:
 A: ${aLabel}
 B: ${bLabel}
 
-Structure the comparison as:
-**Trend Comparison** — direction and strength of each on ${safeTimeframe}
-**Momentum & Volatility** — which is moving harder, which is calmer
-**Relative Strength** — which is currently the stronger structure, and why
-**Correlation Read** — do they appear to move together, inversely, or independently right now?
-**Key Levels to Watch** — one or two intraday support/resistance ideas per side
-**Educational Takeaway** — what a beginner can learn by watching both side-by-side
+Use these sections in order, each as bullet points (key phrase — short explanation):
 
-Frame any directional language as observational LONG/SHORT bias only — this is education, not advice.`;
+**TL;DR**
+- 3 bullets: which side is stronger, who has better momentum, the one watch-out.
+
+**Trend Comparison**
+- 1 bullet for A, 1 bullet for B on ${safeTimeframe} direction & strength.
+
+**Momentum & Volatility**
+- 2-3 bullets on which is moving harder vs calmer.
+
+**Relative Strength**
+- 2-3 bullets on which structure is currently stronger and why.
+
+**Correlation Read**
+- 1-2 bullets on whether they move together, inverse, or independently right now.
+
+**Key Levels to Watch**
+- 1 bullet for A, 1 bullet for B with intraday S/R.
+
+**Educational Takeaway**
+- 1-2 bullets on what a beginner can learn from watching both side-by-side.
+
+Frame any directional language as observational LONG/SHORT bias — education, not advice.`;
 
     let response: Response;
     try {
