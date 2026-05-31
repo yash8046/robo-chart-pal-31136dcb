@@ -29,16 +29,23 @@ const isIndianStockItem = (stock: Pick<MasterStock, 'symbol' | 'yahoo_symbol'>) 
 
 type ChartMode = 'stocks' | 'crypto';
 
-const STOCK_TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W'];
+const STOCK_TIMEFRAMES = ['1m','3m','5m','15m','30m','45m','1H','2H','3H','4H','8H','12H','1D','1W'];
 const CRYPTO_INTERVALS = [
-  { label: '1m', value: '1m' },
-  { label: '5m', value: '5m' },
+  { label: '1m',  value: '1m'  },
+  { label: '3m',  value: '3m'  },
+  { label: '5m',  value: '5m'  },
   { label: '15m', value: '15m' },
-  { label: '1H', value: '1h' },
-  { label: '4H', value: '4h' },
-  { label: '1D', value: '1d' },
-  { label: '1W', value: '1w' },
-  { label: '1M', value: '1M' },
+  { label: '30m', value: '30m' },
+  { label: '1H',  value: '1h'  },
+  { label: '2H',  value: '2h'  },
+  { label: '4H',  value: '4h'  },
+  { label: '6H',  value: '6h'  },
+  { label: '8H',  value: '8h'  },
+  { label: '12H', value: '12h' },
+  { label: '1D',  value: '1d'  },
+  { label: '3D',  value: '3d'  },
+  { label: '1W',  value: '1w'  },
+  { label: '1M',  value: '1M'  },
 ];
 
 export default function ChartsPage() {
@@ -491,9 +498,8 @@ export default function ChartsPage() {
               </button>
             );
           })}
-          {/* Chart-type + Fullscreen — pinned to the right of the timeframe bar. */}
+          {/* Fullscreen — pinned right. Chart-type lives in the bottom toolbar. */}
           <div className="ml-auto pl-2 flex-shrink-0 sticky right-0 flex items-center gap-1" style={{ background: 'hsl(var(--background))' }}>
-            <ChartTypeMenu chartType={chartType} onChange={handleChartTypeChange} variant="pill" />
             <button
               onClick={toggleFullscreen}
               className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground transition-colors active:scale-90"

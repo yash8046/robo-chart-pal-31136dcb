@@ -20,30 +20,47 @@ export interface YahooResponse {
   candles: YahooCandle[];
 }
 
+// Yahoo natively supports: 1m,2m,5m,15m,30m,60m(=1h),90m,1d,5d,1wk,1mo,3mo.
+// Non-native labels (3m,45m,2H,3H,8H,12H) map to the nearest fetchable
+// resolution; tfBucketSec in TradingChart handles live-tick bucket rolling.
 const INTERVAL_MAP: Record<string, { interval: string; range: string }> = {
-  '1m': { interval: '1m', range: '1d' },
-  '5m': { interval: '5m', range: '5d' },
+  '1m':  { interval: '1m',  range: '1d' },
+  '3m':  { interval: '5m',  range: '5d' },
+  '5m':  { interval: '5m',  range: '5d' },
   '15m': { interval: '15m', range: '5d' },
-  '1H': { interval: '1h', range: '1mo' },
-  '4H': { interval: '1h', range: '3mo' },
-  '1D': { interval: '1d', range: '6mo' },
-  '1W': { interval: '1wk', range: '2y' },
+  '30m': { interval: '30m', range: '1mo' },
+  '45m': { interval: '15m', range: '1mo' },
+  '1H':  { interval: '1h',  range: '1mo' },
+  '2H':  { interval: '1h',  range: '2mo' },
+  '3H':  { interval: '1h',  range: '3mo' },
+  '4H':  { interval: '1h',  range: '3mo' },
+  '8H':  { interval: '1h',  range: '6mo' },
+  '12H': { interval: '1h',  range: '6mo' },
+  '1D':  { interval: '1d',  range: '6mo' },
+  '1W':  { interval: '1wk', range: '2y' },
   // Stock-detail dashboard presets (distinct keys so we don't clash with
   // the chart/backtest meaning of "1D" = "1-day candles").
-  'SD_1D': { interval: '5m', range: '2d' },
+  'SD_1D': { interval: '5m',  range: '2d' },
   'SD_1W': { interval: '30m', range: '5d' },
-  'SD_1M': { interval: '1d', range: '1mo' },
+  'SD_1M': { interval: '1d',  range: '1mo' },
   'SD_1Y': { interval: '1wk', range: '1y' },
 };
 
 const BACKTEST_INTERVAL_MAP: Record<string, { interval: string; range: string }> = {
-  '1m': { interval: '1m', range: '7d' },
-  '5m': { interval: '5m', range: '30d' },
+  '1m':  { interval: '1m',  range: '7d' },
+  '3m':  { interval: '5m',  range: '30d' },
+  '5m':  { interval: '5m',  range: '30d' },
   '15m': { interval: '15m', range: '60d' },
-  '1H': { interval: '1h', range: '1y' },
-  '4H': { interval: '1h', range: '2y' },
-  '1D': { interval: '1d', range: '2y' },
-  '1W': { interval: '1wk', range: '5y' },
+  '30m': { interval: '30m', range: '60d' },
+  '45m': { interval: '15m', range: '60d' },
+  '1H':  { interval: '1h',  range: '1y' },
+  '2H':  { interval: '1h',  range: '2y' },
+  '3H':  { interval: '1h',  range: '2y' },
+  '4H':  { interval: '1h',  range: '2y' },
+  '8H':  { interval: '1h',  range: '2y' },
+  '12H': { interval: '1h',  range: '2y' },
+  '1D':  { interval: '1d',  range: '2y' },
+  '1W':  { interval: '1wk', range: '5y' },
 };
 
 // In-memory cache for fast reloads
