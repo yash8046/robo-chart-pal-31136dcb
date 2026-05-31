@@ -75,6 +75,8 @@ export interface StrategyTrade {
   pnlPct: number;
   exitReason: 'signal' | 'stop_loss' | 'take_profit' | 'time_exit' | 'end';
   duration: number; // in candles
+  /** Total monetary risk taken at entry = |entry − stop| × qty. Used for R-multiples. */
+  initialRisk?: number;
 }
 
 export interface StrategyResult {
@@ -93,6 +95,7 @@ export interface StrategyResult {
   equityCurve: { time: number; equity: number }[];
   drawdownCurve: { time: number; drawdown: number }[];
   trades: StrategyTrade[];
+  tearSheet: TearSheetMetrics;
 }
 
 // Compute all indicator values for the strategy
