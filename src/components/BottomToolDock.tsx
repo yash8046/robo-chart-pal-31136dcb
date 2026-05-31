@@ -38,6 +38,10 @@ interface BottomToolDockProps {
   showPatterns?: boolean;
   onTogglePatterns?: () => void;
 
+  /** Chart type picker (rendered as a trailing pill in the dock). */
+  chartType?: ChartType;
+  onChartTypeChange?: (t: ChartType) => void;
+
   /** Position relative to viewport bottom (px). Default 0 — sits flush on bottom of chart container. */
   bottomOffset?: number;
   /** Render pinned/recents rail in normal layout flow so it reserves chart space. */
