@@ -171,6 +171,25 @@ function SectionHeader({ icon, title, color, action }: { icon: React.ReactNode; 
   );
 }
 
+function LogicToggle({ value, onChange, disabled, accent }: { value: 'AND' | 'OR'; onChange: (op: 'AND' | 'OR') => void; disabled?: boolean; accent: 'gain' | 'loss' }) {
+  const activeCls = accent === 'gain' ? 'bg-gain/20 text-gain' : 'bg-loss/20 text-loss';
+  return (
+    <div className={`inline-flex rounded-lg border border-border/40 overflow-hidden ${disabled ? 'opacity-40 pointer-events-none' : ''}`}>
+      {(['AND', 'OR'] as const).map(op => (
+        <button
+          key={op}
+          type="button"
+          onClick={() => onChange(op)}
+          className={`px-2 py-0.5 text-[9px] font-bold tracking-wide transition-colors ${value === op ? activeCls : 'text-muted-foreground/60 hover:text-foreground'}`}
+        >
+          {op}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+
 // ============ Main Page ============
 
 export default function StrategyBuilderPage() {
