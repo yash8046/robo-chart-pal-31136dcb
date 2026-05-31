@@ -241,8 +241,17 @@ export default function TradingChart({
             const bucketStart = Math.floor(nowSec / tfBucketSec) * tfBucketSec;
             if (bucketStart > lastTime) {
               const bar = { time: bucketStart, open: price, high: price, low: price, close: price };
-              seriesApi.update(bar);
               arr.push(bar);
+              // Update the visible series — transform if non-trivial chart type.
+              if (chartType === 'candles' || chartType === 'hollow' || chartType === 'bars') {
+                seriesApi.update(bar);
+              } else if (isScalarChartType(chartType)) {
+                seriesApi.update({ time: bucketStart as any, value: price } as any);
+              } else {
+                // heikin / renko — recompute tail transform from raw arr
+                const transformed = transformCandles(arr as any, chartType);
+                seriesApi.setData(transformed as any);
+              }
               return;
             }
           }
@@ -253,8 +262,15 @@ export default function TradingChart({
             low: Math.min(last.low, price),
             close: price,
           };
-          seriesApi.update(bar);
           arr[arr.length - 1] = bar;
+          if (chartType === 'candles' || chartType === 'hollow' || chartType === 'bars') {
+            seriesApi.update(bar);
+          } else if (isScalarChartType(chartType)) {
+            seriesApi.update({ time: bar.time as any, value: price } as any);
+          } else {
+            const transformed = transformCandles(arr as any, chartType);
+            seriesApi.setData(transformed as any);
+          }
         } catch { /* chart disposed mid-tick */ }
       } catch (err) {
         console.warn('[MarketData] live refresh failed', err);
