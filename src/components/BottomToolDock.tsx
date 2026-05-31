@@ -623,28 +623,7 @@ export default function BottomToolDock({
           })}
           </div>
           {bottomPinnedLayout && !editMode && renderBottomPinnedTools()}
-          {/* Smart tools — trailing pill, opens auto-drawings + bar-replay panel. */}
-          {onOpenSmart && !editMode && (
-            <div className="ml-1 pl-1.5 flex-shrink-0 flex items-center border-l" style={{ borderColor: 'hsl(var(--border-color) / 0.5)' }}>
-              <button
-                onClick={onOpenSmart}
-                className="h-9 px-2.5 rounded-xl flex items-center gap-1.5 active:scale-95 transition-transform"
-                style={{
-                  background: smartActive
-                    ? 'linear-gradient(135deg, hsl(var(--primary) / 0.22), hsl(280 70% 60% / 0.18))'
-                    : 'hsl(var(--foreground) / 0.04)',
-                  border: `1px solid ${smartActive ? 'hsl(var(--primary) / 0.45)' : 'hsl(var(--border) / 0.22)'}`,
-                  color: smartActive ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.82)',
-                  boxShadow: smartActive ? '0 4px 14px -6px hsl(var(--primary) / 0.45)' : 'none',
-                }}
-                aria-label="Smart tools"
-                title="Smart tools"
-              >
-                <Sparkles className="w-3.5 h-3.5" strokeWidth={smartActive ? 2.4 : 2} />
-                <span className="text-[10px] font-semibold tracking-tight">Smart</span>
-              </button>
-            </div>
-          )}
+          {/* Smart tools moved to header. */}
           {/* Chart type — trailing pill, always visible (not draggable). */}
           {chartType && onChartTypeChange && !editMode && (
             <div className="ml-1 pl-1.5 flex-shrink-0 flex items-center border-l" style={{ borderColor: 'hsl(var(--border-color) / 0.5)' }}>
