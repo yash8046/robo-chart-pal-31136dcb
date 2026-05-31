@@ -32,6 +32,10 @@ interface Props {
   onToggle: (key: keyof SmartToggles) => void;
   replay: BarReplayState;
   onReplayChange: (patch: Partial<Omit<BarReplayState, 'total'>>) => void;
+  /** Symbol of the chart this panel will mutate (e.g. "RELIANCE" or "BTCUSDT"). */
+  targetSymbol?: string;
+  /** Which pane this targets when split-screen is active. Omit/undefined for single-pane. */
+  paneLabel?: 'Main chart' | 'Compare pane' | string;
 }
 
 const ROWS: { key: keyof SmartToggles; label: string; desc: string; icon: any; tint: string }[] = [
@@ -42,7 +46,7 @@ const ROWS: { key: keyof SmartToggles; label: string; desc: string; icon: any; t
 ];
 
 export default function ChartSmartPanel({
-  open, onClose, toggles, onToggle, replay, onReplayChange,
+  open, onClose, toggles, onToggle, replay, onReplayChange, targetSymbol, paneLabel,
 }: Props) {
   // Auto-play tick — advance one bar at `speed` Hz.
   const rafRef = useRef<number | null>(null);
@@ -90,20 +94,49 @@ export default function ChartSmartPanel({
       >
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-border/30 flex-shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center"
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
               style={{ background: 'linear-gradient(135deg, hsl(var(--primary) / 0.25), hsl(280 70% 60% / 0.2))' }}>
               <Sparkles className="w-4 h-4 text-primary" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="text-sm font-semibold text-foreground">Smart Tools</h2>
               <p className="text-[10px] text-muted-foreground">Auto drawings · Bar replay</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-accent/50 text-muted-foreground hover:text-foreground">
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-accent/50 text-muted-foreground hover:text-foreground flex-shrink-0">
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {/* Target chip — shows which chart this panel will mutate when split-screen is active */}
+        {paneLabel && (
+          <div className="px-4 pt-3 pb-1 flex-shrink-0">
+            <div
+              className="flex items-center gap-2 rounded-xl px-3 py-2"
+              style={{
+                background: 'linear-gradient(135deg, hsl(280 85% 60% / 0.14) 0%, hsl(var(--primary) / 0.10) 100%)',
+                border: '1px solid hsl(280 85% 60% / 0.32)',
+                boxShadow: 'inset 0 1px 0 hsl(0 0% 100% / 0.04)',
+              }}
+            >
+              <span
+                className="w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0"
+                style={{ background: 'hsl(280 85% 60% / 0.22)', color: 'hsl(280 90% 80%)' }}
+              >
+                <Sparkles className="w-3 h-3" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground/80">
+                  Applying to
+                </div>
+                <div className="text-[12px] font-semibold text-foreground truncate">
+                  {paneLabel}{targetSymbol ? <span className="text-foreground/60"> · {targetSymbol}</span> : null}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="overflow-y-auto flex-1">
           {/* Auto-drawing toggles */}

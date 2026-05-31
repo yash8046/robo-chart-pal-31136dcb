@@ -567,8 +567,8 @@ export default function ChartsPage() {
           {/* Pane 1 (controlled by global header + timeframe bar) */}
           <div className={`relative min-w-0 min-h-0 ${compareOn ? 'flex-1 basis-0 overflow-hidden' : 'flex-1'}`}>
             {mode === 'stocks'
-              ? <TradingChart toolbarLeft chartType={chartType} onChartTypeChange={handleChartTypeChange} />
-              : <CryptoChart toolbarLeft chartType={chartType} onChartTypeChange={handleChartTypeChange} />}
+              ? <TradingChart toolbarLeft chartType={chartType} onChartTypeChange={handleChartTypeChange} smartPaneLabel={compareOn ? 'Main chart' : undefined} />
+              : <CryptoChart toolbarLeft chartType={chartType} onChartTypeChange={handleChartTypeChange} smartPaneLabel={compareOn ? 'Main chart' : undefined} />}
           </div>
 
           {/* Pane 2 — only when compare on */}
@@ -661,6 +661,7 @@ export default function ChartsPage() {
                     onTimeframeChange={setPane2Timeframe}
                     chartType={chartType}
                     smartTarget="pane2"
+                    smartPaneLabel="Compare pane"
                   />
                 ) : (
                   <CryptoChart
@@ -670,6 +671,7 @@ export default function ChartsPage() {
                     onIntervalChange={setPane2Interval}
                     chartType={chartType}
                     smartTarget="pane2"
+                    smartPaneLabel="Compare pane"
                   />
                 )}
               </div>

@@ -46,6 +46,7 @@ export default function TradingChart({
   chartType = 'candles',
   onChartTypeChange,
   smartTarget = 'main',
+  smartPaneLabel,
 }: {
   minimal?: boolean;
   toolbarBottom?: boolean;
@@ -58,6 +59,8 @@ export default function TradingChart({
   onChartTypeChange?: (t: ChartType) => void;
   /** Scope for the global "open smart panel" event. Use 'pane2' for compare pane. */
   smartTarget?: 'main' | 'pane2';
+  /** Optional label shown in Smart panel header — set only when split-screen is active. */
+  smartPaneLabel?: string;
 }) {
   const navigate = useNavigate();
   const chartRef = useRef<HTMLDivElement>(null);
@@ -735,6 +738,8 @@ export default function TradingChart({
         onToggle={(key) => setSmartToggles(t => ({ ...t, [key]: !t[key] }))}
         replay={replay}
         onReplayChange={(patch) => setReplay(r => ({ ...r, ...patch }))}
+        targetSymbol={selectedSymbol}
+        paneLabel={smartPaneLabel}
       />
 
       {/* Controlled modals/panels (no visible trigger — opened by dock) */}
