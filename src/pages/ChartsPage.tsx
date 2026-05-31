@@ -661,6 +661,7 @@ export default function ChartsPage() {
                     onTimeframeChange={setPane2Timeframe}
                     chartType={chartType}
                     smartTarget="pane2"
+                    smartPaneLabel="Compare pane"
                   />
                 ) : (
                   <CryptoChart
@@ -670,6 +671,7 @@ export default function ChartsPage() {
                     onIntervalChange={setPane2Interval}
                     chartType={chartType}
                     smartTarget="pane2"
+                    smartPaneLabel="Compare pane"
                   />
                 )}
               </div>
