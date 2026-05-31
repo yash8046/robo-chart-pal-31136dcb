@@ -15,6 +15,9 @@ import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { usePriceAlerts } from '@/hooks/usePriceAlerts';
 import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
 import BottomToolDock from '@/components/BottomToolDock';
+import ChartSmartPanel, { type SmartToggles, type BarReplayState } from '@/components/ChartSmartPanel';
+import { syncSmartDrawings, clearSmartDrawings } from '@/lib/smartDrawingsRenderer';
+import { useIndicatorTemplates } from '@/hooks/useIndicatorTemplates';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone } from 'lucide-react';
@@ -151,11 +154,23 @@ export default function CryptoChart({
         labelBg: 'hsl(210 28% 92%)',
       }, [isDarkTheme]);
 
-  const { indicators: overlayIndicators, toggleIndicator, removeIndicator } = useChartIndicators();
+  const { indicators: overlayIndicators, toggleIndicator, removeIndicator, addIndicator, updateIndicatorParams, favorites, recent, toggleFavorite, replaceAll } = useChartIndicators();
   const { alerts, activeAlerts, triggeredAlerts, addAlert, removeAlert, clearTriggered, checkAlerts, requestNotificationPermission } = usePriceAlerts();
   const [indicatorModalOpen, setIndicatorModalOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const { togglePin, isPinned } = usePinnedTools();
+
+  // Smart tools (auto drawings + bar replay).
+  const [smartPanelOpen, setSmartPanelOpen] = useState(false);
+  const [smartToggles, setSmartToggles] = useState<SmartToggles>({ vwap: false, sr: false, trendlines: false, fib: false });
+  const [replay, setReplay] = useState<BarReplayState>({ enabled: false, index: 0, total: 0, playing: false, speed: 2 });
+  const smartSeriesRef = useRef<Map<string, any>>(new Map());
+  const smartActive = smartToggles.vwap || smartToggles.sr || smartToggles.trendlines || smartToggles.fib || replay.enabled;
+  const { templates, save: saveTemplate, remove: removeTemplate } = useIndicatorTemplates();
+  const applyTemplate = useCallback((id: string) => {
+    const tpl = templates.find(t => t.id === id);
+    if (tpl) replaceAll(tpl.items);
+  }, [templates, replaceAll]);
 
   const exitLandscape = async () => {
     try {
