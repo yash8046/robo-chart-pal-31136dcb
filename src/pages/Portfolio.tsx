@@ -84,7 +84,12 @@ export default function Portfolio() {
   const totalReturn = totalInvested > 0 ? (totalPnl / totalInvested) * 100 : 0;
   const availableCash = calculateAvailableCash(initialBalance, balance, [...trades, ...cryptoTrades], totalInvested);
 
-  const totalTrades = trades.length + cryptoTrades.length;
+  const executedTrades = trades.length + cryptoTrades.length;
+  const openPositionsCount = positions.length + cryptoPositions.length;
+  const pendingOrdersCount =
+    limitOrders.filter((o) => o.status === 'pending' || o.status === 'open').length +
+    cryptoLimitOrders.filter((o) => o.status === 'pending').length;
+  const totalTrades = executedTrades + openPositionsCount + pendingOrdersCount;
   const winTrades = [...trades, ...cryptoTrades].filter(t => (t.pnl ?? 0) > 0).length;
   const loseTrades = [...trades, ...cryptoTrades].filter(t => (t.pnl ?? 0) < 0).length;
   const winRate = totalTrades > 0 ? ((winTrades / (winTrades + loseTrades || 1)) * 100) : 0;
