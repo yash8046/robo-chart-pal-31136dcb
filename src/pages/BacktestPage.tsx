@@ -765,7 +765,7 @@ export default function BacktestPage() {
       setCustomCandleCount(candles.length); setCustomDataTimestamp(Date.now());
       setCustomPeriodLabel(formatBacktestPeriod(candles));
       if (candles.length < 80) { setCustomError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); return false; }
-      const stratResult = runCustomStrategy(candles, strategy);
+      const stratResult = await runCustomStrategyAsync(candles, strategy);
       await showAdBeforeAction();
       setCustomResult(stratResult);
       saveLastSettings(LAST_CUSTOM_KEY, { customSymbol, customInterval, customDateRange, strategy });
