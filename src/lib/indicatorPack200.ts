@@ -4,7 +4,7 @@
 
 import type { IndicatorDef } from './indicatorLibrary';
 import type { OHLCV } from './technicalIndicators';
-import { calcSMA, calcEMA, calcRSI, calcATR } from './technicalIndicators';
+import { calcSMA, calcEMA, calcRSI, calcATR, calcBollingerBands } from './technicalIndicators';
 import {
   calcWMA, calcHMA, calcVWMA, calcCCI, calcMomentum, calcROC, calcWilliamsR,
   calcMFI, calcKeltner, calcDonchian, calcStdDev, calcAroon, calcDMI, calcOBV,
