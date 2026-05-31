@@ -29,8 +29,6 @@ export default function IndicatorManagerModal({
   const [tab, setTab] = useState<Tab>(favorites.length > 0 ? 'Favorites' : 'All');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  if (!open) return null;
-
   const tabs: Tab[] = ['Favorites', 'Recent', 'All', ...CATEGORIES];
 
   const filtered = useMemo(() => {
@@ -44,6 +42,9 @@ export default function IndicatorManagerModal({
     if (q) list = list.filter(d => d.label.toLowerCase().includes(q) || d.short.toLowerCase().includes(q) || d.type.includes(q));
     return list;
   }, [tab, search, favorites, recent]);
+
+  if (!open) return null;
+
 
   const handleAdd = (type: string) => {
     if (onAdd) onAdd(type, defaultParamsFor(type));
