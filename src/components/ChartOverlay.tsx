@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import type { IChartApi, Time } from 'lightweight-charts';
 import type { DrawingMode, DrawingLine } from './ChartDrawingTools';
+import { BASE_MODE, PATTERN_LABEL, PATTERN_COLOR } from './ChartDrawingTools';
 import DrawingToolbar from './DrawingToolbar';
 
 
