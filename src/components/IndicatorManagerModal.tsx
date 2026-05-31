@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Search, Trash2, BarChart3, Star, Settings2, Plus } from 'lucide-react';
+import { X, Search, Trash2, BarChart3, Star, Settings2, Plus, Bookmark, Save } from 'lucide-react';
 import { INDICATOR_LIBRARY, CATEGORIES, INDICATOR_INDEX, defaultParamsFor, type IndicatorCategory } from '@/lib/indicatorLibrary';
 import type { IndicatorConfig } from '@/hooks/useChartIndicators';
+import type { IndicatorTemplate } from '@/hooks/useIndicatorTemplates';
 
-type Tab = 'Favorites' | 'Recent' | 'All' | IndicatorCategory;
+type Tab = 'Favorites' | 'Recent' | 'Templates' | 'All' | IndicatorCategory;
 
 interface Props {
   open: boolean;
@@ -19,6 +20,11 @@ interface Props {
   // Legacy API (still supported by older toolbars)
   onToggle: (type: string, period?: number) => void;
   onRemove: (id: string) => void;
+  // Templates
+  templates?: IndicatorTemplate[];
+  onSaveTemplate?: (name: string) => void;
+  onApplyTemplate?: (id: string) => void;
+  onDeleteTemplate?: (id: string) => void;
 }
 
 export default function IndicatorManagerModal({
