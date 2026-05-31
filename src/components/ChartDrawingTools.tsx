@@ -169,6 +169,52 @@ export const categories: ToolCategory[] = [
       { mode: 'risk_reward', icon: Shield, label: 'Risk/Reward' },
       { mode: 'long_position', icon: ArrowUp, label: 'Long Position' },
       { mode: 'short_position', icon: ArrowDown, label: 'Short Position' },
+      { mode: 'info_line', icon: Ruler, label: 'Ruler' },
+      { mode: 'price_range', icon: Target, label: 'Forecast Range' },
+    ],
+  },
+  {
+    name: 'Harmonic',
+    icon: Activity,
+    tools: [
+      { mode: 'polyline', icon: Activity, label: 'Gartley (XABCD)' },
+      { mode: 'polyline', icon: Activity, label: 'Bat Pattern' },
+      { mode: 'polyline', icon: Activity, label: 'Butterfly' },
+      { mode: 'polyline', icon: Activity, label: 'Crab Pattern' },
+      { mode: 'polyline', icon: Activity, label: 'Deep Crab' },
+      { mode: 'polyline', icon: Activity, label: 'Shark Pattern' },
+      { mode: 'polyline', icon: Activity, label: 'Cypher Pattern' },
+      { mode: 'polyline', icon: Activity, label: 'ABCD Pattern' },
+      { mode: 'polyline', icon: Activity, label: '3-Drives Pattern' },
+      { mode: 'polyline', icon: Activity, label: 'Anti-Bat' },
+      { mode: 'polyline', icon: Activity, label: 'Alternate Bat' },
+    ],
+  },
+  {
+    name: 'Elliott',
+    icon: Waves,
+    tools: [
+      { mode: 'polyline', icon: Waves, label: 'Elliott Impulse (1-5)' },
+      { mode: 'polyline', icon: Waves, label: 'Elliott Corrective (A-B-C)' },
+      { mode: 'polyline', icon: Waves, label: 'Elliott Triangle' },
+      { mode: 'polyline', icon: Waves, label: 'Elliott Double Combo' },
+      { mode: 'polyline', icon: Waves, label: 'Elliott Triple Combo' },
+      { mode: 'polyline', icon: Waves, label: 'Elliott Diagonal' },
+    ],
+  },
+  {
+    name: 'Structure',
+    icon: BarChart3,
+    tools: [
+      { mode: 'rectangle', icon: Square, label: 'Order Block (Bull)' },
+      { mode: 'rectangle', icon: Square, label: 'Order Block (Bear)' },
+      { mode: 'rectangle', icon: Square, label: 'Fair Value Gap' },
+      { mode: 'rectangle', icon: Square, label: 'Liquidity Zone' },
+      { mode: 'rectangle', icon: Square, label: 'Breaker Block' },
+      { mode: 'rectangle', icon: Square, label: 'Mitigation Block' },
+      { mode: 'trendline', icon: TrendingUp, label: 'BOS (Break of Structure)' },
+      { mode: 'trendline', icon: TrendingUp, label: 'CHoCH (Change of Character)' },
+      { mode: 'hline', icon: Minus, label: 'Equal Highs / Lows' },
     ],
   },
 ];
@@ -199,6 +245,9 @@ export function getDrawingToolEducation(mode: DrawingMode, label: string) {
     Draw: { what: `${label} is a freehand marking tool for quick visual notes.`, how: 'Drag on the chart to sketch, highlight, erase, or point out the area you are studying.' },
     Annotate: { what: `${label} adds context to a candle, level, or trading idea.`, how: 'Tap the chart where the note or marker should appear, then use it to label your observation.' },
     Measure: { what: `${label} measures price, time, bars, or trade planning zones.`, how: 'Drag between the two points you want to compare and review the displayed values.' },
+    Harmonic: { what: `${label} maps a harmonic XABCD price structure for potential reversal zones.`, how: 'Tap the X, A, B, C, then D pivots in order; the connected legs project the pattern shape.' },
+    Elliott: { what: `${label} sketches an Elliott Wave count from your chosen pivots.`, how: 'Tap each wave pivot in order (e.g. 1-2-3-4-5 or A-B-C); the polyline shows the wave structure.' },
+    Structure: { what: `${label} marks an SMC/ICT zone or structural break for context.`, how: 'Drag a rectangle around the order block / FVG / liquidity zone, or anchor a structural break line between two pivots.' },
   };
   return defaults[category || ''] || { what: `${label} helps mark chart observations.`, how: 'Select the tool, place it on the chart, then adjust anchors around the area you want to study.' };
 }
