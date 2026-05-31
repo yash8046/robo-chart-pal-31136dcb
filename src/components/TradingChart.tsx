@@ -216,10 +216,11 @@ export default function TradingChart({
   const smartSeriesRef = useRef<Map<string, any>>(new Map());
   const smartActive = smartToggles.vwap || smartToggles.sr || smartToggles.trendlines || smartToggles.fib || replay.enabled;
   useEffect(() => {
+    const evt = `chart:open-smart:${smartTarget}`;
     const open = () => setSmartPanelOpen(true);
-    window.addEventListener('chart:open-smart', open);
-    return () => window.removeEventListener('chart:open-smart', open);
-  }, []);
+    window.addEventListener(evt, open);
+    return () => window.removeEventListener(evt, open);
+  }, [smartTarget]);
   const { templates, save: saveTemplate, remove: removeTemplate } = useIndicatorTemplates();
   const applyTemplate = useCallback((id: string) => {
     const tpl = templates.find(t => t.id === id);
