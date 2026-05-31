@@ -4,6 +4,8 @@ import { useDockOrder, type DockItemId } from '@/hooks/useDockOrder';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
 import ToolBottomSheet from '@/components/ToolBottomSheet';
 import DrawingToolsSheet from '@/components/DrawingToolsSheet';
+import ChartTypeMenu from '@/components/ChartTypeMenu';
+import type { ChartType } from '@/lib/chartTypes';
 import { categories, type DrawingMode, type DrawingLine } from '@/components/ChartDrawingTools';
 
 const RECENTS_KEY = 'algoinsight_recent_tools';
@@ -36,6 +38,10 @@ interface BottomToolDockProps {
   showPatterns?: boolean;
   onTogglePatterns?: () => void;
 
+  /** Chart type picker (rendered as a trailing pill in the dock). */
+  chartType?: ChartType;
+  onChartTypeChange?: (t: ChartType) => void;
+
   /** Position relative to viewport bottom (px). Default 0 — sits flush on bottom of chart container. */
   bottomOffset?: number;
   /** Render pinned/recents rail in normal layout flow so it reserves chart space. */
@@ -59,6 +65,7 @@ export default function BottomToolDock({
   alertsCount, onOpenAlerts,
   magnetMode, onToggleMagnet,
   showPatterns, onTogglePatterns,
+  chartType, onChartTypeChange,
   bottomOffset = 0,
   railInline = false,
 }: BottomToolDockProps) {
@@ -611,6 +618,12 @@ export default function BottomToolDock({
           })}
           </div>
           {bottomPinnedLayout && !editMode && renderBottomPinnedTools()}
+          {/* Chart type — trailing pill, always visible (not draggable). */}
+          {chartType && onChartTypeChange && !editMode && (
+            <div className="ml-1 pl-1.5 flex-shrink-0 flex items-center border-l" style={{ borderColor: 'hsl(var(--border-color) / 0.5)' }}>
+              <ChartTypeMenu chartType={chartType} onChange={onChartTypeChange} variant="dock" />
+            </div>
+          )}
         </div>
       </div>
       </>

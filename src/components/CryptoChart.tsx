@@ -43,6 +43,7 @@ export default function CryptoChart({
   intervalOverride,
   onIntervalChange,
   chartType = 'candles',
+  onChartTypeChange,
 }: {
   minimal?: boolean;
   toolbarBottom?: boolean;
@@ -51,6 +52,7 @@ export default function CryptoChart({
   intervalOverride?: string;
   onIntervalChange?: (interval: string) => void;
   chartType?: ChartType;
+  onChartTypeChange?: (t: ChartType) => void;
 }) {
   const navigate = useNavigate();
   const store = useCryptoStore();
@@ -583,6 +585,8 @@ export default function CryptoChart({
         onToggleMagnet={toggleMagnet}
         showPatterns={showPatterns}
         onTogglePatterns={togglePatterns}
+        chartType={chartType}
+        onChartTypeChange={onChartTypeChange}
         bottomOffset={0}
         railInline
       />

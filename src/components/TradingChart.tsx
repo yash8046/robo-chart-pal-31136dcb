@@ -41,6 +41,7 @@ export default function TradingChart({
   marketRegionOverride,
   onTimeframeChange,
   chartType = 'candles',
+  onChartTypeChange,
 }: {
   minimal?: boolean;
   toolbarBottom?: boolean;
@@ -50,6 +51,7 @@ export default function TradingChart({
   marketRegionOverride?: 'IN' | 'US';
   onTimeframeChange?: (tf: string) => void;
   chartType?: ChartType;
+  onChartTypeChange?: (t: ChartType) => void;
 }) {
   const navigate = useNavigate();
   const chartRef = useRef<HTMLDivElement>(null);
@@ -666,6 +668,8 @@ export default function TradingChart({
         onToggleMagnet={toggleMagnet}
         showPatterns={showPatterns}
         onTogglePatterns={togglePatterns}
+        chartType={chartType}
+        onChartTypeChange={onChartTypeChange}
         bottomOffset={0}
         railInline
       />

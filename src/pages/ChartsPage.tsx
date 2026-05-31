@@ -5,8 +5,9 @@ import TradingChart from '@/components/TradingChart';
 import CryptoChart from '@/components/CryptoChart';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { ChevronDown, Search, Maximize2, Minimize2, RotateCw, Columns2, X, CandlestickChart } from 'lucide-react';
-import { CHART_TYPES, loadChartType, saveChartType, type ChartType } from '@/lib/chartTypes';
+import { ChevronDown, Search, Maximize2, Minimize2, RotateCw, Columns2, X } from 'lucide-react';
+import { loadChartType, saveChartType, type ChartType } from '@/lib/chartTypes';
+import ChartTypeMenu from '@/components/ChartTypeMenu';
 import ExplainChartButton from '@/components/ExplainChartButton';
 import { Capacitor } from '@capacitor/core';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
@@ -63,11 +64,9 @@ export default function ChartsPage() {
   const [pane2Interval, setPane2Interval] = useState<string>('1h');
   const [isPhonePortrait, setIsPhonePortrait] = useState(false);
   const [chartType, setChartType] = useState<ChartType>(() => loadChartType());
-  const [chartTypeOpen, setChartTypeOpen] = useState(false);
   const handleChartTypeChange = (t: ChartType) => {
     setChartType(t);
     saveChartType(t);
-    setChartTypeOpen(false);
   };
   const { trackFeatureUse } = useGamificationContext();
   useEffect(() => {
@@ -494,48 +493,7 @@ export default function ChartsPage() {
           })}
           {/* Chart-type + Fullscreen — pinned to the right of the timeframe bar. */}
           <div className="ml-auto pl-2 flex-shrink-0 sticky right-0 flex items-center gap-1" style={{ background: 'hsl(var(--background))' }}>
-            <div className="relative">
-              <button
-                onClick={() => setChartTypeOpen((v) => !v)}
-                className="h-7 px-2 rounded-md flex items-center gap-1 text-[10px] font-semibold text-muted-foreground/80 hover:text-foreground transition-colors active:scale-90"
-                style={{
-                  background: 'hsl(var(--card-bg))',
-                  border: '1px solid hsl(var(--border-color))',
-                }}
-                title="Chart type"
-                aria-label="Chart type"
-              >
-                <CandlestickChart className="w-3.5 h-3.5" />
-                <span className="uppercase tracking-wide">{CHART_TYPES.find((t) => t.value === chartType)?.short ?? 'Candle'}</span>
-                <ChevronDown className="w-3 h-3 opacity-70" />
-              </button>
-              {chartTypeOpen && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setChartTypeOpen(false)} />
-                  <div
-                    className="absolute right-0 top-full mt-1 z-50 min-w-[160px] rounded-lg overflow-hidden shadow-2xl"
-                    style={{
-                      background: 'hsl(var(--card-bg))',
-                      border: '1px solid hsl(var(--border-color))',
-                      backdropFilter: 'blur(12px)',
-                    }}
-                  >
-                    {CHART_TYPES.map((t) => (
-                      <button
-                        key={t.value}
-                        onClick={() => handleChartTypeChange(t.value)}
-                        className={`w-full text-left px-3 py-2 text-[11px] font-medium transition-colors flex items-center gap-2 ${
-                          chartType === t.value ? 'text-primary bg-primary/10' : 'text-foreground hover:bg-white/5'
-                        }`}
-                      >
-                        <span className="w-4 text-center text-[10px] opacity-70">{t.icon}</span>
-                        <span className="flex-1">{t.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
+            <ChartTypeMenu chartType={chartType} onChange={handleChartTypeChange} variant="pill" />
             <button
               onClick={toggleFullscreen}
               className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground transition-colors active:scale-90"
@@ -568,7 +526,9 @@ export default function ChartsPage() {
         >
           {/* Pane 1 (controlled by global header + timeframe bar) */}
           <div className={`relative min-w-0 min-h-0 ${compareOn ? 'flex-1 basis-0 overflow-hidden' : 'flex-1'}`}>
-            {mode === 'stocks' ? <TradingChart toolbarLeft chartType={chartType} /> : <CryptoChart toolbarLeft chartType={chartType} />}
+            {mode === 'stocks'
+              ? <TradingChart toolbarLeft chartType={chartType} onChartTypeChange={handleChartTypeChange} />
+              : <CryptoChart toolbarLeft chartType={chartType} onChartTypeChange={handleChartTypeChange} />}
           </div>
 
           {/* Pane 2 — only when compare on */}
