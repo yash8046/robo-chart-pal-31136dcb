@@ -17,6 +17,9 @@ import { usePinnedTools } from '@/hooks/usePinnedTools';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
 import BottomToolDock from '@/components/BottomToolDock';
+import ChartSmartPanel, { type SmartToggles, type BarReplayState } from '@/components/ChartSmartPanel';
+import { syncSmartDrawings, clearSmartDrawings } from '@/lib/smartDrawingsRenderer';
+import { useIndicatorTemplates } from '@/hooks/useIndicatorTemplates';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone, Pin } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
@@ -196,11 +199,24 @@ export default function TradingChart({
     rawSetDrawingMode(mode);
   }, [rawSetDrawingMode, trackFeatureUse]);
 
-  const { indicators, favorites, recent, addIndicator, toggleIndicator, removeIndicator, updateIndicatorParams, toggleFavorite } = useChartIndicators();
+  const { indicators, favorites, recent, addIndicator, toggleIndicator, removeIndicator, updateIndicatorParams, toggleFavorite, replaceAll } = useChartIndicators();
   const { alerts, activeAlerts, triggeredAlerts, addAlert, removeAlert, clearTriggered, checkAlerts, requestNotificationPermission } = usePriceAlerts();
   const [indicatorModalOpen, setIndicatorModalOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const currentPriceRef = useRef(0);
+
+  // Smart tools (auto drawings + bar replay) state.
+  const [smartPanelOpen, setSmartPanelOpen] = useState(false);
+  const [smartToggles, setSmartToggles] = useState<SmartToggles>({ vwap: false, sr: false, trendlines: false, fib: false });
+  const [totalBars, setTotalBars] = useState(0);
+  const [replay, setReplay] = useState<BarReplayState>({ enabled: false, index: 0, total: 0, playing: false, speed: 2 });
+  const smartSeriesRef = useRef<Map<string, any>>(new Map());
+  const smartActive = smartToggles.vwap || smartToggles.sr || smartToggles.trendlines || smartToggles.fib || replay.enabled;
+  const { templates, save: saveTemplate, remove: removeTemplate } = useIndicatorTemplates();
+  const applyTemplate = useCallback((id: string) => {
+    const tpl = templates.find(t => t.id === id);
+    if (tpl) replaceAll(tpl.items);
+  }, [templates, replaceAll]);
 
   // Timeframe → seconds bucket for intraday live-candle updates.
   // For daily/weekly we mutate the last candle in place instead of rolling a
