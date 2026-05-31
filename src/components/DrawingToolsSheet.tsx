@@ -221,7 +221,7 @@ export default function DrawingToolsSheet({
                 const Icon = tool.icon;
                 const active = drawingMode === tool.mode;
                 return (
-                  <button key={tool.mode} onClick={() => selectTool(tool.mode)}
+                  <button key={`${tool.mode}-${tool.label}`} onClick={() => selectTool(tool.mode)}
                     className="flex flex-col items-center gap-1 px-3 py-2 rounded-xl text-[9px] font-medium flex-shrink-0 min-w-[60px] transition-all duration-150 active:scale-95"
                     style={{
                       background: active
@@ -247,7 +247,7 @@ export default function DrawingToolsSheet({
             const pinned = isPinned(tool.mode);
             return (
               <div
-                key={tool.mode}
+                key={`${tool.mode}-${tool.label}`}
                 className="relative flex flex-col items-center justify-center gap-2 py-4 px-1 rounded-[18px] transition-all duration-150 active:scale-[0.96] group"
                 style={{
                   background: active
