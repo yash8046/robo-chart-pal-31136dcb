@@ -418,6 +418,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
       pnlPct: (netPnl / (entryPrice * positionQty)) * 100,
       exitReason: 'end',
       duration: candles.length - 1 - entryIndex,
+      initialRisk: entryRisk,
     });
   }
 
