@@ -17,6 +17,7 @@ import {
   exportTradesCSV,
 } from '@/lib/strategyEngine';
 import { runCustomStrategyAsync } from '@/lib/backtestWorkerClient';
+import ExplainTradeButton from '@/components/ExplainTradeButton';
 import { type DateRangePreset, DATE_RANGE_OPTIONS, filterCandlesByRange, formatBacktestPeriod } from '@/lib/backtestDateRange';
 import {
   BarChart3, TrendingUp, TrendingDown, AlertTriangle, Play, Settings,
@@ -1632,6 +1633,15 @@ export default function BacktestPage() {
                               }`}>
                                 {t.exitReason.replace('_', ' ')}
                               </span>
+                            </td>
+                            <td className="py-2 px-3 text-right">
+                              <ExplainTradeButton
+                                symbol={customSymbol}
+                                mode={strategy.market === 'crypto' ? 'crypto' : 'stocks'}
+                                timeframe={customInterval}
+                                strategy={strategy}
+                                trade={t}
+                              />
                             </td>
                           </tr>
                         ))}
