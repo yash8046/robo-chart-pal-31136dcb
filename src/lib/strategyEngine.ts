@@ -52,7 +52,14 @@ export interface StrategyDefinition {
   /** Per-side slippage as a fraction (e.g. 0.0005 = 0.05%). Applied to every fill
    *  on the worst side: longs pay more on entry and receive less on exit. */
   slippagePct?: number;
-}
+  /** When set, realistic broker fees (brokerage + exchange + GST + min ₹) from
+   *  tradingCharges.ts are used instead of the flat commissionPct. */
+  chargeMarket?: ChargeMarket;
+  /** USD→INR rate. Required when chargeMarket is 'us_stock' or 'crypto' and
+   *  candle prices are in USD — used to express notional in INR for the fee
+   *  table, then converted back to candle currency. Defaults to 1 (candles
+   *  already in INR, e.g. Indian stocks). */
+  usdInrRate?: number;
 
 export interface StrategyTrade {
   entryTime: number;
