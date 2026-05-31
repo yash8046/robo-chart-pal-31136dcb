@@ -3,6 +3,6 @@
     <!-- Explicit splash surfaces. Do not override these in values-night; MainActivity
          selects light/dark at runtime from the persisted in-app theme. -->
     <color name="algo_splash_light">#F4F7FB</color>
-    <color name="algo_splash_dark">#050816</color>
+    <color name="algo_splash_dark">#111827</color>
     <color name="splash_background">#F4F7FB</color>
 </resources>
