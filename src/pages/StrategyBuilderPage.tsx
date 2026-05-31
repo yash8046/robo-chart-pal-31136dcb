@@ -707,6 +707,15 @@ export default function StrategyBuilderPage() {
                               {t.exitReason.replace('_', ' ')}
                             </span>
                           </td>
+                          <td className="py-2 px-3 text-right">
+                            <ExplainTradeButton
+                              symbol={symbol}
+                              mode={strategy.market === 'crypto' ? 'crypto' : 'stocks'}
+                              timeframe={interval}
+                              strategy={strategy}
+                              trade={t}
+                            />
+                          </td>
                         </tr>
                       ))}
                     </tbody>
