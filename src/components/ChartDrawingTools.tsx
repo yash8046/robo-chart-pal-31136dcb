@@ -34,7 +34,62 @@ export type DrawingMode =
   | 'bars_pattern' | 'risk_reward'
   // Gann
   | 'gann_fan' | 'gann_box' | 'gann_square'
+  // Harmonic (XABCD polylines with pattern label)
+  | 'harm_gartley' | 'harm_bat' | 'harm_alt_bat' | 'harm_butterfly' | 'harm_crab' | 'harm_deep_crab'
+  | 'harm_shark' | 'harm_cypher' | 'harm_abcd' | 'harm_3drives' | 'harm_anti_bat'
+  // Elliott Wave (multi-point polylines with wave labels)
+  | 'ell_impulse' | 'ell_corrective' | 'ell_triangle' | 'ell_double' | 'ell_triple' | 'ell_diagonal'
+  // SMC / Market Structure
+  | 'smc_ob_bull' | 'smc_ob_bear' | 'smc_fvg' | 'smc_liquidity' | 'smc_breaker' | 'smc_mitigation'
+  | 'smc_bos' | 'smc_choch' | 'smc_eqh_eql'
+  // Forecast
+  | 'forecast_range'
   ;
+
+// Each new tool delegates to a base interaction mode.
+// Drawings store .type as the SPECIFIC mode (e.g. 'harm_bat'); the renderer
+// reads BASE_MODE[type] to pick which geometry primitive to draw.
+export const BASE_MODE: Partial<Record<DrawingMode, DrawingMode>> = {
+  harm_gartley: 'polyline', harm_bat: 'polyline', harm_alt_bat: 'polyline',
+  harm_butterfly: 'polyline', harm_crab: 'polyline', harm_deep_crab: 'polyline',
+  harm_shark: 'polyline', harm_cypher: 'polyline', harm_abcd: 'polyline',
+  harm_3drives: 'polyline', harm_anti_bat: 'polyline',
+  ell_impulse: 'polyline', ell_corrective: 'polyline', ell_triangle: 'polyline',
+  ell_double: 'polyline', ell_triple: 'polyline', ell_diagonal: 'polyline',
+  smc_ob_bull: 'rectangle', smc_ob_bear: 'rectangle', smc_fvg: 'rectangle',
+  smc_liquidity: 'rectangle', smc_breaker: 'rectangle', smc_mitigation: 'rectangle',
+  smc_bos: 'trendline', smc_choch: 'trendline', smc_eqh_eql: 'hline',
+  forecast_range: 'price_range',
+};
+
+// Short label drawn ON the shape so the user sees which pattern they placed.
+export const PATTERN_LABEL: Partial<Record<DrawingMode, string>> = {
+  harm_gartley: 'Gartley', harm_bat: 'Bat', harm_alt_bat: 'Alt Bat',
+  harm_butterfly: 'Butterfly', harm_crab: 'Crab', harm_deep_crab: 'Deep Crab',
+  harm_shark: 'Shark', harm_cypher: 'Cypher', harm_abcd: 'ABCD',
+  harm_3drives: '3 Drives', harm_anti_bat: 'Anti-Bat',
+  ell_impulse: 'Elliott 1-2-3-4-5', ell_corrective: 'Elliott A-B-C',
+  ell_triangle: 'Elliott Triangle', ell_double: 'Double Combo',
+  ell_triple: 'Triple Combo', ell_diagonal: 'Diagonal',
+  smc_ob_bull: 'Bull OB', smc_ob_bear: 'Bear OB', smc_fvg: 'FVG',
+  smc_liquidity: 'Liquidity', smc_breaker: 'Breaker', smc_mitigation: 'Mitigation',
+  smc_bos: 'BOS', smc_choch: 'CHoCH', smc_eqh_eql: 'EQH/EQL',
+  forecast_range: 'Forecast',
+};
+
+// Each pattern carries a tint so they're visually distinct.
+export const PATTERN_COLOR: Partial<Record<DrawingMode, string>> = {
+  harm_gartley: '#22d3ee', harm_bat: '#a78bfa', harm_alt_bat: '#c084fc',
+  harm_butterfly: '#f472b6', harm_crab: '#fb7185', harm_deep_crab: '#ef4444',
+  harm_shark: '#fb923c', harm_cypher: '#facc15', harm_abcd: '#84cc16',
+  harm_3drives: '#34d399', harm_anti_bat: '#60a5fa',
+  ell_impulse: '#22c55e', ell_corrective: '#ef4444', ell_triangle: '#eab308',
+  ell_double: '#a855f7', ell_triple: '#ec4899', ell_diagonal: '#06b6d4',
+  smc_ob_bull: '#22c55e', smc_ob_bear: '#ef4444', smc_fvg: '#a855f7',
+  smc_liquidity: '#facc15', smc_breaker: '#fb923c', smc_mitigation: '#60a5fa',
+  smc_bos: '#22c55e', smc_choch: '#ef4444', smc_eqh_eql: '#94a3b8',
+  forecast_range: '#fb7185',
+};
 
 export interface DrawingLine {
   id: string;
@@ -170,51 +225,51 @@ export const categories: ToolCategory[] = [
       { mode: 'long_position', icon: ArrowUp, label: 'Long Position' },
       { mode: 'short_position', icon: ArrowDown, label: 'Short Position' },
       { mode: 'info_line', icon: Ruler, label: 'Ruler' },
-      { mode: 'price_range', icon: Target, label: 'Forecast Range' },
+      { mode: 'forecast_range', icon: Target, label: 'Forecast Range' },
     ],
   },
   {
     name: 'Harmonic',
     icon: Activity,
     tools: [
-      { mode: 'polyline', icon: Activity, label: 'Gartley (XABCD)' },
-      { mode: 'polyline', icon: Activity, label: 'Bat Pattern' },
-      { mode: 'polyline', icon: Activity, label: 'Butterfly' },
-      { mode: 'polyline', icon: Activity, label: 'Crab Pattern' },
-      { mode: 'polyline', icon: Activity, label: 'Deep Crab' },
-      { mode: 'polyline', icon: Activity, label: 'Shark Pattern' },
-      { mode: 'polyline', icon: Activity, label: 'Cypher Pattern' },
-      { mode: 'polyline', icon: Activity, label: 'ABCD Pattern' },
-      { mode: 'polyline', icon: Activity, label: '3-Drives Pattern' },
-      { mode: 'polyline', icon: Activity, label: 'Anti-Bat' },
-      { mode: 'polyline', icon: Activity, label: 'Alternate Bat' },
+      { mode: 'harm_gartley', icon: Activity, label: 'Gartley (XABCD)' },
+      { mode: 'harm_bat', icon: Activity, label: 'Bat Pattern' },
+      { mode: 'harm_alt_bat', icon: Activity, label: 'Alternate Bat' },
+      { mode: 'harm_butterfly', icon: Activity, label: 'Butterfly' },
+      { mode: 'harm_crab', icon: Activity, label: 'Crab Pattern' },
+      { mode: 'harm_deep_crab', icon: Activity, label: 'Deep Crab' },
+      { mode: 'harm_shark', icon: Activity, label: 'Shark Pattern' },
+      { mode: 'harm_cypher', icon: Activity, label: 'Cypher Pattern' },
+      { mode: 'harm_abcd', icon: Activity, label: 'ABCD Pattern' },
+      { mode: 'harm_3drives', icon: Activity, label: '3-Drives Pattern' },
+      { mode: 'harm_anti_bat', icon: Activity, label: 'Anti-Bat' },
     ],
   },
   {
     name: 'Elliott',
     icon: Waves,
     tools: [
-      { mode: 'polyline', icon: Waves, label: 'Elliott Impulse (1-5)' },
-      { mode: 'polyline', icon: Waves, label: 'Elliott Corrective (A-B-C)' },
-      { mode: 'polyline', icon: Waves, label: 'Elliott Triangle' },
-      { mode: 'polyline', icon: Waves, label: 'Elliott Double Combo' },
-      { mode: 'polyline', icon: Waves, label: 'Elliott Triple Combo' },
-      { mode: 'polyline', icon: Waves, label: 'Elliott Diagonal' },
+      { mode: 'ell_impulse', icon: Waves, label: 'Elliott Impulse (1-5)' },
+      { mode: 'ell_corrective', icon: Waves, label: 'Elliott Corrective (A-B-C)' },
+      { mode: 'ell_triangle', icon: Waves, label: 'Elliott Triangle' },
+      { mode: 'ell_double', icon: Waves, label: 'Elliott Double Combo' },
+      { mode: 'ell_triple', icon: Waves, label: 'Elliott Triple Combo' },
+      { mode: 'ell_diagonal', icon: Waves, label: 'Elliott Diagonal' },
     ],
   },
   {
     name: 'Structure',
     icon: BarChart3,
     tools: [
-      { mode: 'rectangle', icon: Square, label: 'Order Block (Bull)' },
-      { mode: 'rectangle', icon: Square, label: 'Order Block (Bear)' },
-      { mode: 'rectangle', icon: Square, label: 'Fair Value Gap' },
-      { mode: 'rectangle', icon: Square, label: 'Liquidity Zone' },
-      { mode: 'rectangle', icon: Square, label: 'Breaker Block' },
-      { mode: 'rectangle', icon: Square, label: 'Mitigation Block' },
-      { mode: 'trendline', icon: TrendingUp, label: 'BOS (Break of Structure)' },
-      { mode: 'trendline', icon: TrendingUp, label: 'CHoCH (Change of Character)' },
-      { mode: 'hline', icon: Minus, label: 'Equal Highs / Lows' },
+      { mode: 'smc_ob_bull', icon: Square, label: 'Order Block (Bull)' },
+      { mode: 'smc_ob_bear', icon: Square, label: 'Order Block (Bear)' },
+      { mode: 'smc_fvg', icon: Square, label: 'Fair Value Gap' },
+      { mode: 'smc_liquidity', icon: Square, label: 'Liquidity Zone' },
+      { mode: 'smc_breaker', icon: Square, label: 'Breaker Block' },
+      { mode: 'smc_mitigation', icon: Square, label: 'Mitigation Block' },
+      { mode: 'smc_bos', icon: TrendingUp, label: 'BOS (Break of Structure)' },
+      { mode: 'smc_choch', icon: TrendingUp, label: 'CHoCH (Change of Character)' },
+      { mode: 'smc_eqh_eql', icon: Minus, label: 'Equal Highs / Lows' },
     ],
   },
 ];

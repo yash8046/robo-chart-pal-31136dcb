@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import type { IChartApi, Time } from 'lightweight-charts';
 import type { DrawingMode, DrawingLine } from './ChartDrawingTools';
+import { BASE_MODE, PATTERN_LABEL, PATTERN_COLOR } from './ChartDrawingTools';
 import DrawingToolbar from './DrawingToolbar';
 
 
@@ -1121,58 +1122,122 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       // override globalAlpha for translucent fills; strokes inherit this value.
       if (typeof d.opacity === 'number') ctx.globalAlpha = Math.max(0, Math.min(1, d.opacity));
       try {
-        switch (d.type) {
-          case 'hline': renderHLine(ctx, d, rect.width); break;
-          case 'vline': renderVLine(ctx, d, rect.height); break;
-          case 'trendline': renderTrendline(ctx, d, isSel); break;
-          case 'ray': renderRay(ctx, d, rect.width, rect.height); break;
-          case 'extended_line': renderExtendedLine(ctx, d, rect.width, rect.height); break;
-          case 'arrow_line': renderArrowLine(ctx, d); break;
-          case 'cross_line': renderCrossLine(ctx, d, rect.width, rect.height); break;
-          case 'h_ray': renderHRay(ctx, d, rect.width); break;
-          case 'v_ray': renderVRay(ctx, d, rect.height); break;
-          case 'h_segment': renderHSegment(ctx, d); break;
-          case 'info_line': renderInfoLine(ctx, d); break;
-          case 'trend_angle': renderTrendAngle(ctx, d); break;
-          case 'arrow_marker_standalone': renderArrowMarkerStandalone(ctx, d); break;
-          case 'fib_retracement': case 'fib_extension': case 'fib_trend_based': renderFib(ctx, d); break;
-          case 'fib_fan': renderFibFan(ctx, d, rect.width); break;
-          case 'fib_arc': renderFibArc(ctx, d); break;
-          case 'fib_speed_resistance': renderFibSpeedResistance(ctx, d); break;
-          case 'fib_spiral': renderFibSpiral(ctx, d); break;
-          case 'fib_time_zones': renderFibTimeZones(ctx, d, rect.height); break;
-          case 'fib_channel': renderFibChannel(ctx, d); break;
-          case 'fib_wedge': renderFibWedge(ctx, d); break;
-          case 'rectangle': renderRectangle(ctx, d); break;
-          case 'rotated_rectangle': renderRotatedRectangle(ctx, d); break;
-          case 'circle': renderCircle(ctx, d); break;
-          case 'ellipse': renderEllipse(ctx, d); break;
-          case 'triangle': renderTriangle(ctx, d); break;
-          case 'bezier_curve': renderBezierCurve(ctx, d); break;
-          case 'parallel_channel': renderParallelChannel(ctx, d); break;
-          case 'disjoint_channel': case 'inside_pitchfork': renderParallelChannel(ctx, d); break;
-          case 'regression_channel': renderRegressionChannel(ctx, d); break;
-          case 'flat_channel': renderFlatChannel(ctx, d); break;
-          case 'pitchfork': renderPitchfork(ctx, d, rect.width); break;
-          case 'schiff_pitchfork': renderSchiffPitchfork(ctx, d, rect.width); break;
-          case 'pen': case 'polyline': case 'path_tool': renderPen(ctx, d); break;
-          case 'brush': renderBrush(ctx, d); break;
-          case 'highlighter': renderHighlighter(ctx, d); break;
-          case 'text': renderText(ctx, d); break;
-          case 'anchored_text': renderAnchoredText(ctx, d); break;
-          case 'note_box': renderNoteBox(ctx, d); break;
-          case 'callout': renderCallout(ctx, d); break;
-          case 'arrow_marker_up': case 'arrow_marker_down': renderArrowMarker(ctx, d); break;
-          case 'flag': renderFlag(ctx, d); break;
-          case 'price_label': renderPriceLabel(ctx, d, rect.width); break;
-          case 'price_range': renderPriceRange(ctx, d); break;
-          case 'date_range': renderDateRange(ctx, d); break;
-          case 'bars_pattern': renderBarsPattern(ctx, d); break;
-          case 'risk_reward': renderRiskReward(ctx, d); break;
-          case 'long_position': case 'short_position': renderLongShort(ctx, d); break;
-          case 'gann_fan': renderGannFan(ctx, d, rect.width, rect.height); break;
-          case 'gann_box': renderGannBox(ctx, d); break;
-          case 'gann_square': renderGannSquare(ctx, d); break;
+        // For new pattern modes (harm_*, ell_*, smc_*, forecast_range) delegate
+        // to the base geometry renderer by passing a cloned drawing whose type
+        // matches the base primitive.
+        const baseType = (BASE_MODE[d.type as DrawingMode] || d.type) as DrawingMode;
+        const dForRender = baseType === d.type ? d : { ...d, type: baseType };
+        switch (baseType) {
+          case 'hline': renderHLine(ctx, dForRender, rect.width); break;
+          case 'vline': renderVLine(ctx, dForRender, rect.height); break;
+          case 'trendline': renderTrendline(ctx, dForRender, isSel); break;
+          case 'ray': renderRay(ctx, dForRender, rect.width, rect.height); break;
+          case 'extended_line': renderExtendedLine(ctx, dForRender, rect.width, rect.height); break;
+          case 'arrow_line': renderArrowLine(ctx, dForRender); break;
+          case 'cross_line': renderCrossLine(ctx, dForRender, rect.width, rect.height); break;
+          case 'h_ray': renderHRay(ctx, dForRender, rect.width); break;
+          case 'v_ray': renderVRay(ctx, dForRender, rect.height); break;
+          case 'h_segment': renderHSegment(ctx, dForRender); break;
+          case 'info_line': renderInfoLine(ctx, dForRender); break;
+          case 'trend_angle': renderTrendAngle(ctx, dForRender); break;
+          case 'arrow_marker_standalone': renderArrowMarkerStandalone(ctx, dForRender); break;
+          case 'fib_retracement': case 'fib_extension': case 'fib_trend_based': renderFib(ctx, dForRender); break;
+          case 'fib_fan': renderFibFan(ctx, dForRender, rect.width); break;
+          case 'fib_arc': renderFibArc(ctx, dForRender); break;
+          case 'fib_speed_resistance': renderFibSpeedResistance(ctx, dForRender); break;
+          case 'fib_spiral': renderFibSpiral(ctx, dForRender); break;
+          case 'fib_time_zones': renderFibTimeZones(ctx, dForRender, rect.height); break;
+          case 'fib_channel': renderFibChannel(ctx, dForRender); break;
+          case 'fib_wedge': renderFibWedge(ctx, dForRender); break;
+          case 'rectangle': renderRectangle(ctx, dForRender); break;
+          case 'rotated_rectangle': renderRotatedRectangle(ctx, dForRender); break;
+          case 'circle': renderCircle(ctx, dForRender); break;
+          case 'ellipse': renderEllipse(ctx, dForRender); break;
+          case 'triangle': renderTriangle(ctx, dForRender); break;
+          case 'bezier_curve': renderBezierCurve(ctx, dForRender); break;
+          case 'parallel_channel': renderParallelChannel(ctx, dForRender); break;
+          case 'disjoint_channel': case 'inside_pitchfork': renderParallelChannel(ctx, dForRender); break;
+          case 'regression_channel': renderRegressionChannel(ctx, dForRender); break;
+          case 'flat_channel': renderFlatChannel(ctx, dForRender); break;
+          case 'pitchfork': renderPitchfork(ctx, dForRender, rect.width); break;
+          case 'schiff_pitchfork': renderSchiffPitchfork(ctx, dForRender, rect.width); break;
+          case 'pen': case 'polyline': case 'path_tool': renderPen(ctx, dForRender); break;
+          case 'brush': renderBrush(ctx, dForRender); break;
+          case 'highlighter': renderHighlighter(ctx, dForRender); break;
+          case 'text': renderText(ctx, dForRender); break;
+          case 'anchored_text': renderAnchoredText(ctx, dForRender); break;
+          case 'note_box': renderNoteBox(ctx, dForRender); break;
+          case 'callout': renderCallout(ctx, dForRender); break;
+          case 'arrow_marker_up': case 'arrow_marker_down': renderArrowMarker(ctx, dForRender); break;
+          case 'flag': renderFlag(ctx, dForRender); break;
+          case 'price_label': renderPriceLabel(ctx, dForRender, rect.width); break;
+          case 'price_range': renderPriceRange(ctx, dForRender); break;
+          case 'date_range': renderDateRange(ctx, dForRender); break;
+          case 'bars_pattern': renderBarsPattern(ctx, dForRender); break;
+          case 'risk_reward': renderRiskReward(ctx, dForRender); break;
+          case 'long_position': case 'short_position': renderLongShort(ctx, dForRender); break;
+          case 'gann_fan': renderGannFan(ctx, dForRender, rect.width, rect.height); break;
+          case 'gann_box': renderGannBox(ctx, dForRender); break;
+          case 'gann_square': renderGannSquare(ctx, dForRender); break;
+        }
+        // Pattern label overlay (Harmonic / Elliott / SMC / Forecast)
+        const label = PATTERN_LABEL[d.type as DrawingMode];
+        if (label && d.points && d.points.length && series && chart) {
+          const ts = chart.timeScale();
+          const pts = d.points
+            .map(p => ({ x: ts.timeToCoordinate(p.time as any), y: series.priceToCoordinate(p.price) }))
+            .filter(p => p.x != null && p.y != null) as { x: number; y: number }[];
+          if (pts.length) {
+            // For polyline patterns, mark each pivot with its index (X-A-B-C-D or 1-2-3...)
+            const baseTypeStr = String(baseType);
+            const isPolyline = baseTypeStr === 'polyline';
+            const isElliott = String(d.type).startsWith('ell_');
+            const isHarmonic = String(d.type).startsWith('harm_');
+            if (isPolyline && (isHarmonic || isElliott)) {
+              const harmonicLabels = ['X', 'A', 'B', 'C', 'D', 'E'];
+              const elliottLabels = String(d.type) === 'ell_corrective' ? ['A', 'B', 'C', 'D', 'E']
+                : String(d.type) === 'ell_triangle' ? ['A', 'B', 'C', 'D', 'E']
+                : ['1', '2', '3', '4', '5', '6'];
+              const tags = isHarmonic ? harmonicLabels : elliottLabels;
+              ctx.save();
+              ctx.font = 'bold 11px system-ui';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              pts.forEach((pt, i) => {
+                const tag = tags[i] || String(i + 1);
+                ctx.fillStyle = 'rgba(11, 15, 26, 0.85)';
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = d.color;
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                ctx.fillStyle = '#fff';
+                ctx.fillText(tag, pt.x, pt.y);
+              });
+              ctx.restore();
+            }
+            // Banner label at top-right of bounding box
+            const xs = pts.map(p => p.x); const ys = pts.map(p => p.y);
+            const minX = Math.min(...xs); const maxX = Math.max(...xs);
+            const minY = Math.min(...ys);
+            const lx = (minX + maxX) / 2;
+            const ly = minY - 14;
+            ctx.save();
+            ctx.font = '600 11px system-ui';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const w = ctx.measureText(label).width + 12;
+            ctx.fillStyle = 'rgba(11, 15, 26, 0.88)';
+            ctx.strokeStyle = d.color;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            (ctx as any).roundRect ? (ctx as any).roundRect(lx - w / 2, ly - 9, w, 18, 4) : ctx.rect(lx - w / 2, ly - 9, w, 18);
+            ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#fff';
+            ctx.fillText(label, lx, ly);
+            ctx.restore();
+          }
         }
       } catch {}
       ctx.restore();
@@ -1375,6 +1440,13 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     'long_position', 'short_position', 'arc',
     'gann_fan', 'gann_box', 'gann_square',
   ];
+
+  // Resolve the underlying interaction primitive for any mode (incl. harm_/ell_/smc_).
+  const baseModeOf = (m: DrawingMode): DrawingMode => (BASE_MODE[m] || m) as DrawingMode;
+  const isSingleClickMode = (m: DrawingMode) => singleClickModes.includes(baseModeOf(m));
+  const isFreeDrawMode = (m: DrawingMode) => freeDrawModesInput.includes(baseModeOf(m));
+  const isTwoPointMode = (m: DrawingMode) => twoPointModes.includes(baseModeOf(m));
+  const colorFor = (m: DrawingMode) => PATTERN_COLOR[m] || defaultColors[m] || defaultColors[baseModeOf(m)] || '#22c55e';
 
   const defaultColors: Record<string, string> = {
     trendline: '#22c55e', ray: '#22c55e', extended_line: '#22c55e', arrow_line: '#22c55e',
@@ -1699,18 +1771,18 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       return;
     }
 
-    if (freeDrawModesInput.includes(mode)) {
+    if (isFreeDrawMode(mode)) {
       isDrawing.current = true;
       setIsDrawingState(true);
       penCoords.current = [{ time: coord.time, price: coord.price }];
       return;
     }
 
-    if (singleClickModes.includes(mode)) {
-      const color = defaultColors[mode] || '#ffffff';
+    if (isSingleClickMode(mode)) {
+      const color = colorFor(mode);
       const snapped = snapToOHLC(coord.time, coord.price);
       const newId = `${mode}_${Date.now()}`;
-      if (mode === 'hline') {
+      if (baseModeOf(mode) === 'hline') {
         onAddDrawing({ id: newId, type: mode, price: snapped.price, color });
       } else {
         const textModes: DrawingMode[] = ['text', 'anchored_text', 'note_box', 'callout'];
@@ -1729,7 +1801,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       return;
     }
 
-    if (twoPointModes.includes(mode)) {
+    if (isTwoPointMode(mode)) {
       isDrawing.current = true;
       setIsDrawingState(true);
       const snapped = snapToOHLC(coord.time, coord.price);
@@ -1771,7 +1843,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       laserPixels.current.push({ x, y, t: Date.now() });
       scheduleRender(); return;
     }
-    if (freeDrawModesInput.includes(mode)) {
+    if (isFreeDrawMode(mode)) {
       const coord = fromPixelUnclamped(e.clientX, e.clientY);
       if (coord) {
         const snapped = snapToOHLC(coord.time, coord.price);
@@ -1779,7 +1851,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       }
       scheduleRender(); return;
     }
-    if (magnetMode && twoPointModes.includes(mode)) {
+    if (magnetMode && isTwoPointMode(mode)) {
       const coord = fromPixelUnclamped(e.clientX, e.clientY);
       if (coord) {
         const snapped = snapToOHLC(coord.time, coord.price);
@@ -1811,10 +1883,10 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       return;
     }
 
-    if (freeDrawModesInput.includes(mode) && isDrawing.current) {
+    if (isFreeDrawMode(mode) && isDrawing.current) {
       isDrawing.current = false;
       if (penCoords.current.length > 1) {
-        const color = defaultColors[mode] || '#22c55e';
+        const color = colorFor(mode);
         const newId = `${mode}_${Date.now()}`;
         onAddDrawing({
           id: newId, type: mode,
@@ -1841,7 +1913,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     }
 
     const snapped = snapToOHLC(coord.time, coord.price);
-    const color = defaultColors[mode] || '#ffffff';
+    const color = colorFor(mode);
     const newId = `${mode}_${Date.now()}`;
     onAddDrawing({
       id: newId, type: mode as any,
