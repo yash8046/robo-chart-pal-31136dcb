@@ -14,7 +14,7 @@ import {
   type StrategyDefinition, type StrategyResult, type RuleCondition,
   type IndicatorConfig, type IndicatorType, type ConditionSource, type ConditionOperator,
   DEFAULT_INDICATOR_PARAMS, STRATEGY_TEMPLATES,
-  runCustomStrategy, exportTradesCSV,
+  exportTradesCSV,
 } from '@/lib/strategyEngine';
 import { runCustomStrategyAsync } from '@/lib/backtestWorkerClient';
 import { type DateRangePreset, DATE_RANGE_OPTIONS, filterCandlesByRange, formatBacktestPeriod } from '@/lib/backtestDateRange';
