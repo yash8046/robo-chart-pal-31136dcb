@@ -218,8 +218,8 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
     background-image:
-      radial-gradient(ellipse 80% 50% at 50% -10%, hsl(172 66% 50% / 0.04), transparent),
-      radial-gradient(ellipse 60% 40% at 80% 100%, hsl(222 70% 30% / 0.06), transparent);
+      radial-gradient(ellipse 80% 50% at 50% -10%, hsl(169 88% 56% / 0.05), transparent),
+      radial-gradient(ellipse 60% 40% at 80% 100%, hsl(251 100% 68% / 0.05), transparent);
     background-attachment: fixed;
   }
 
@@ -241,7 +241,7 @@
   html.is-native.dark,
   html.is-native.dark body,
   html.is-native.dark #root {
-    background-color: #111827 !important;
+    background-color: #050816 !important;
   }
   html.is-native:not(.dark),
   html.is-native:not(.dark) body,
@@ -431,9 +431,24 @@
   }
 
   .btn-gradient-primary {
-    background: linear-gradient(135deg, hsl(172 66% 45%), hsl(190 70% 50%));
-    box-shadow: 0 4px 16px hsl(172 66% 50% / 0.3), 0 1px 3px hsl(0 0% 0% / 0.2);
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    background: linear-gradient(135deg, hsl(169 88% 56%) 0%, hsl(191 100% 50%) 100%);
+    color: hsl(232 67% 5%);
+    box-shadow:
+      0 6px 20px hsl(169 88% 56% / 0.35),
+      0 2px 4px hsl(0 0% 0% / 0.25),
+      inset 0 1px 0 hsl(0 0% 100% / 0.22);
+    transition: transform 0.18s var(--ease-material), box-shadow 0.18s var(--ease-material);
+  }
+  .btn-gradient-primary:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      0 10px 28px hsl(169 88% 56% / 0.45),
+      0 3px 8px hsl(0 0% 0% / 0.3),
+      inset 0 1px 0 hsl(0 0% 100% / 0.28);
+  }
+  .btn-gradient-primary:active {
+    transform: translateY(0);
+    box-shadow: 0 3px 10px hsl(169 88% 56% / 0.28);
   }
   .btn-gradient-primary:hover {
     box-shadow: 0 6px 24px hsl(172 66% 50% / 0.4), 0 2px 6px hsl(0 0% 0% / 0.25);
