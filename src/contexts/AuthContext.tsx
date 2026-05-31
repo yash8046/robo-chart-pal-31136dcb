@@ -56,8 +56,8 @@ function resetUserScopedState() {
 
   // Reset in-memory zustand state to defaults
   useTradingStore.setState({
-    balance: 1000000,
-    initialBalance: 1000000,
+    balance: 10000000,
+    initialBalance: 10000000,
     positions: [],
     trades: [],
     watchlist: [],
@@ -66,8 +66,8 @@ function resetUserScopedState() {
     selectedSymbol: 'NIFTY 50',
   });
   useCryptoStore.setState({
-    balance: 1000000,
-    initialBalance: 1000000,
+    balance: 10000000,
+    initialBalance: 10000000,
     positions: [],
     trades: [],
   } as any);

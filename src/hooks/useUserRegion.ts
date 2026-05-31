@@ -93,7 +93,7 @@ export function useUserRegion() {
       await (supabase as any)
         .from('portfolio_balance')
         .upsert(
-          [{ user_id: user.id, market: 'crypto', balance: 1000000, initial_balance: 1000000, currency: 'INR' }],
+          [{ user_id: user.id, market: 'crypto', balance: 10000000, initial_balance: 10000000, currency: 'INR' }],
           { onConflict: 'user_id,market', ignoreDuplicates: true },
         );
     }
