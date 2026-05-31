@@ -28,6 +28,7 @@ import {
 import type { IndicatorConfig } from '@/hooks/useChartIndicators';
 import { INDICATOR_INDEX } from './indicatorLibrary';
 import { PACK_100 } from './indicatorPack100';
+import { PACK_200 } from './indicatorPack200';
 
 // Per-pane scaleMargins. We stack oscillators in their own bottom pane.
 const OSC_MARGINS = { top: 0.72, bottom: 0.02 };
@@ -423,8 +424,8 @@ export function renderOneIndicator(
 
 
       default: {
-        // Generic registry: v4 pack of 100 additional indicators.
-        const packEntry = PACK_100[ind.type];
+        // Generic registries: expansion packs of additional indicators.
+        const packEntry = PACK_100[ind.type] || PACK_200[ind.type];
         if (packEntry) {
           const lines = packEntry.render(candles, p, ind.color);
           for (const ln of lines) {
