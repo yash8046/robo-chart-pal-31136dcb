@@ -38,6 +38,8 @@ export interface RuleCondition {
 export type StopLossType = 'percentage' | 'atr';
 export type TakeProfitType = 'percentage' | 'rr_ratio';
 
+export type LogicOp = 'AND' | 'OR';
+
 export interface StrategyDefinition {
   name: string;
   description: string;
@@ -45,6 +47,10 @@ export interface StrategyDefinition {
   indicators: IndicatorConfig[];
   entryConditions: RuleCondition[];
   exitConditions: RuleCondition[];
+  /** How to combine entryConditions. Defaults to 'AND' for backward compat. */
+  entryLogic?: LogicOp;
+  /** How to combine exitConditions. Defaults to 'AND' for backward compat. */
+  exitLogic?: LogicOp;
   stopLoss: { type: StopLossType; value: number };
   takeProfit: { type: TakeProfitType; value: number };
   initialCapital: number;
@@ -177,9 +183,11 @@ function evaluateCondition(cond: RuleCondition, index: number, indicators: Recor
   return false;
 }
 
-function evaluateAllConditions(conditions: RuleCondition[], index: number, indicators: Record<string, number[]>): boolean {
+function evaluateAllConditions(conditions: RuleCondition[], index: number, indicators: Record<string, number[]>, op: LogicOp = 'AND'): boolean {
   if (conditions.length === 0) return false;
-  return conditions.every(c => evaluateCondition(c, index, indicators));
+  return op === 'OR'
+    ? conditions.some(c => evaluateCondition(c, index, indicators))
+    : conditions.every(c => evaluateCondition(c, index, indicators));
 }
 
 function getStrategyWarmup(strategy: StrategyDefinition): number {
@@ -388,12 +396,12 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
     // --- 5. Evaluate signals on CLOSED bar — schedule for next bar's open ---
     if (i < candles.length - 1) {
       if (inPosition && !pendingExit) {
-        if (evaluateAllConditions(strategy.exitConditions, i, indicators)) {
+        if (evaluateAllConditions(strategy.exitConditions, i, indicators, strategy.exitLogic ?? 'AND')) {
           pendingExit = true;
           exitSignals++;
         }
       } else if (!inPosition && !pendingEntry) {
-        if (evaluateAllConditions(strategy.entryConditions, i, indicators)) {
+        if (evaluateAllConditions(strategy.entryConditions, i, indicators, strategy.entryLogic ?? 'AND')) {
           pendingEntry = true;
           entrySignals++;
         }
