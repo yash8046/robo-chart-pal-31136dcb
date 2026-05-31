@@ -70,49 +70,75 @@
 
   .dark {
     color-scheme: dark;
-    --background: 222 47% 6%;
-    --foreground: 210 20% 90%;
+    /* ─── Algo Insight v2 Premium Dark Palette ─────────────────────────
+       Refs: TradingView Premium, Linear, Raycast, Arc, Coinbase, visionOS.
+       Hard rule: 4 distinct depth layers so the eye instantly reads
+       "which surface is on top" without thinking. */
 
-    --bg-primary: 222 47% 6%;
-    --bg-secondary: 222 30% 14%;
-    --text-primary: 210 20% 90%;
-    --text-secondary: 215 15% 62%;
-    --card-bg: 222 41% 9%;
+    /* Layer 0 — page background (#050816) */
+    --background: 232 67% 5%;
+    --foreground: 0 0% 100%;
+
+    /* Layer 1 — secondary surface (#0A1022) */
+    --bg-primary: 232 67% 5%;
+    --bg-secondary: 226 55% 9%;
+
+    /* Layer 2 — card (#111827) */
+    --card-bg: 220 39% 11%;
+
+    /* Layer 3 — elevated/interactive surface (#172033) */
+    --elevated: 222 38% 14%;
+
+    /* Text */
+    --text-primary: 0 0% 100%;            /* #FFFFFF */
+    --text-secondary: 218 18% 77%;        /* #B8C1D1 */
     --border-color: 222 30% 18%;
 
     --card: var(--card-bg);
     --card-foreground: var(--text-primary);
 
-    --popover: var(--card-bg);
+    --popover: var(--elevated);
     --popover-foreground: var(--text-primary);
 
-    --primary: 172 66% 50%;
-    --primary-foreground: 222 47% 6%;
+    /* Primary accent — teal #2EF2D0 */
+    --primary: 169 88% 56%;
+    --primary-foreground: 232 67% 5%;
+    --primary-glow: 169 88% 65%;
 
-    --secondary: 222 30% 16%;
-    --secondary-foreground: 210 20% 80%;
+    /* Secondary accent — cyan #00C8FF */
+    --accent-cyan: 191 100% 50%;
+    /* Highlight accent — purple #7C5CFF */
+    --accent-violet: 251 100% 68%;
+
+    --secondary: 222 38% 14%;
+    --secondary-foreground: 0 0% 100%;
 
     --muted: var(--bg-secondary);
-    --muted-foreground: var(--text-secondary);
+    --muted-foreground: 217 12% 54%;      /* #7C8798 */
 
-    --accent: 222 30% 18%;
+    --accent: var(--elevated);
     --accent-foreground: var(--text-primary);
 
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 73% 60%;             /* softer #EF4444 */
+    --destructive-foreground: 0 0% 100%;
 
     --border: var(--border-color);
     --input: var(--border-color);
     --ring: var(--primary);
 
-    --gain: 142 71% 45%;
-    --gain-foreground: 142 71% 85%;
-    --loss: 0 72% 51%;
-    --loss-foreground: 0 72% 80%;
-    --warning: 38 92% 50%;
-    --chart-bg: 222 47% 5%;
-    --panel-header: 222 35% 12%;
+    /* Softer market tones — eye-friendly during long sessions */
+    --gain: 142 64% 52%;                  /* lifted #22C55E */
+    --gain-foreground: 142 60% 88%;
+    --loss: 0 73% 65%;                    /* softened #EF4444 */
+    --loss-foreground: 0 70% 88%;
+    --warning: 38 92% 55%;
+    --chart-bg: 232 67% 5%;
+    --panel-header: 220 39% 11%;
+
+    /* Premium glow tokens — used sparingly per design spec */
     --glow-primary: var(--primary);
+    --glow-cyan: var(--accent-cyan);
+    --glow-violet: var(--accent-violet);
     --glow-gain: var(--gain);
     --glow-loss: var(--loss);
 
