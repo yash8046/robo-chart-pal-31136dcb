@@ -788,10 +788,14 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
 
   const calmarRatio = maxDrawdownPct > 0 ? totalReturnPct / maxDrawdownPct : 0;
 
+  const exposurePct = equityCurve.length > 0 ? (barsInPosition / equityCurve.length) * 100 : 0;
+  const tearSheet = computeTearSheet(equityCurve, trades, cfg.initialCapital, exposurePct);
+
   return {
     totalReturn, totalReturnPct, sharpeRatio, maxDrawdown, maxDrawdownPct,
     winRate, profitFactor, totalTrades: trades.length,
     winningTrades: wins.length, losingTrades: losses.length,
     avgWin, avgLoss, calmarRatio, equityCurve, trades,
+    tearSheet,
   };
 }
