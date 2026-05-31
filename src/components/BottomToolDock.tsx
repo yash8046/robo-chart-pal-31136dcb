@@ -65,6 +65,7 @@ export default function BottomToolDock({
   alertsCount, onOpenAlerts,
   magnetMode, onToggleMagnet,
   showPatterns, onTogglePatterns,
+  chartType, onChartTypeChange,
   bottomOffset = 0,
   railInline = false,
 }: BottomToolDockProps) {
