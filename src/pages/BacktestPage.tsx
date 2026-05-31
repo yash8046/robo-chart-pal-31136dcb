@@ -355,7 +355,29 @@ function LWChart({ data, color, label, height }: { data: { time: number; value: 
   );
 }
 
-function TradesTable({ trades }: { trades: BacktestResult['trades'] }) {
+function TradesTable({ trades, symbol, mode, timeframe, presetName, presetDescription, config }: {
+  trades: BacktestResult['trades'];
+  symbol?: string;
+  mode?: 'stocks' | 'crypto';
+  timeframe?: string;
+  presetName?: string;
+  presetDescription?: string;
+  config?: BacktestConfig;
+}) {
+  const presetStrategy: StrategyDefinition | null = (symbol && presetName) ? {
+    name: presetName,
+    description: presetDescription || '',
+    market: mode === 'crypto' ? 'crypto' : 'stocks',
+    indicators: [],
+    entryConditions: [],
+    exitConditions: [],
+    stopLoss: { type: 'atr', value: config?.stopLossATRMultiplier ?? 2 },
+    takeProfit: { type: 'rr_ratio', value: ((config?.takeProfitATRMultiplier ?? 4) / (config?.stopLossATRMultiplier ?? 2)) },
+    initialCapital: config?.initialCapital ?? 100000,
+    positionSizePct: (config?.maxRiskPerTrade ?? 0.02) * 100,
+    commissionPct: config?.commissionPct ?? 0.001,
+  } : null;
+
   return (
     <div className="overflow-auto max-h-64 scrollbar-thin">
       <table className="w-full text-[10px]">
@@ -368,6 +390,7 @@ function TradesTable({ trades }: { trades: BacktestResult['trades'] }) {
             <th className="text-right py-2 px-3 font-medium">P&L</th>
             <th className="text-right py-2 px-3 hidden sm:table-cell font-medium">P&L %</th>
             <th className="text-right py-2 px-3 hidden md:table-cell font-medium">Conf</th>
+            {presetStrategy && <th className="text-right py-2 px-3 font-medium">AI</th>}
           </tr>
         </thead>
         <tbody>
@@ -395,6 +418,28 @@ function TradesTable({ trades }: { trades: BacktestResult['trades'] }) {
                 {t.pnlPct >= 0 ? '+' : ''}{t.pnlPct.toFixed(2)}%
               </td>
               <td className="py-2 px-3 text-right font-mono hidden md:table-cell">{(t.confidence * 100).toFixed(0)}%</td>
+              {presetStrategy && (
+                <td className="py-2 px-3 text-right">
+                  <ExplainTradeButton
+                    symbol={symbol!}
+                    mode={mode === 'crypto' ? 'crypto' : 'stocks'}
+                    timeframe={timeframe}
+                    strategy={presetStrategy}
+                    trade={{
+                      entryTime: t.entryTime,
+                      exitTime: t.exitTime,
+                      entryPrice: t.entryPrice,
+                      exitPrice: t.exitPrice,
+                      side: t.side,
+                      quantity: t.quantity,
+                      pnl: t.pnl,
+                      pnlPct: t.pnlPct,
+                      exitReason: 'signal',
+                      duration: 0,
+                    }}
+                  />
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
