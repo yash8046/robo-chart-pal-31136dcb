@@ -34,7 +34,62 @@ export type DrawingMode =
   | 'bars_pattern' | 'risk_reward'
   // Gann
   | 'gann_fan' | 'gann_box' | 'gann_square'
+  // Harmonic (XABCD polylines with pattern label)
+  | 'harm_gartley' | 'harm_bat' | 'harm_alt_bat' | 'harm_butterfly' | 'harm_crab' | 'harm_deep_crab'
+  | 'harm_shark' | 'harm_cypher' | 'harm_abcd' | 'harm_3drives' | 'harm_anti_bat'
+  // Elliott Wave (multi-point polylines with wave labels)
+  | 'ell_impulse' | 'ell_corrective' | 'ell_triangle' | 'ell_double' | 'ell_triple' | 'ell_diagonal'
+  // SMC / Market Structure
+  | 'smc_ob_bull' | 'smc_ob_bear' | 'smc_fvg' | 'smc_liquidity' | 'smc_breaker' | 'smc_mitigation'
+  | 'smc_bos' | 'smc_choch' | 'smc_eqh_eql'
+  // Forecast
+  | 'forecast_range'
   ;
+
+// Each new tool delegates to a base interaction mode.
+// Drawings store .type as the SPECIFIC mode (e.g. 'harm_bat'); the renderer
+// reads BASE_MODE[type] to pick which geometry primitive to draw.
+export const BASE_MODE: Partial<Record<DrawingMode, DrawingMode>> = {
+  harm_gartley: 'polyline', harm_bat: 'polyline', harm_alt_bat: 'polyline',
+  harm_butterfly: 'polyline', harm_crab: 'polyline', harm_deep_crab: 'polyline',
+  harm_shark: 'polyline', harm_cypher: 'polyline', harm_abcd: 'polyline',
+  harm_3drives: 'polyline', harm_anti_bat: 'polyline',
+  ell_impulse: 'polyline', ell_corrective: 'polyline', ell_triangle: 'polyline',
+  ell_double: 'polyline', ell_triple: 'polyline', ell_diagonal: 'polyline',
+  smc_ob_bull: 'rectangle', smc_ob_bear: 'rectangle', smc_fvg: 'rectangle',
+  smc_liquidity: 'rectangle', smc_breaker: 'rectangle', smc_mitigation: 'rectangle',
+  smc_bos: 'trendline', smc_choch: 'trendline', smc_eqh_eql: 'hline',
+  forecast_range: 'price_range',
+};
+
+// Short label drawn ON the shape so the user sees which pattern they placed.
+export const PATTERN_LABEL: Partial<Record<DrawingMode, string>> = {
+  harm_gartley: 'Gartley', harm_bat: 'Bat', harm_alt_bat: 'Alt Bat',
+  harm_butterfly: 'Butterfly', harm_crab: 'Crab', harm_deep_crab: 'Deep Crab',
+  harm_shark: 'Shark', harm_cypher: 'Cypher', harm_abcd: 'ABCD',
+  harm_3drives: '3 Drives', harm_anti_bat: 'Anti-Bat',
+  ell_impulse: 'Elliott 1-2-3-4-5', ell_corrective: 'Elliott A-B-C',
+  ell_triangle: 'Elliott Triangle', ell_double: 'Double Combo',
+  ell_triple: 'Triple Combo', ell_diagonal: 'Diagonal',
+  smc_ob_bull: 'Bull OB', smc_ob_bear: 'Bear OB', smc_fvg: 'FVG',
+  smc_liquidity: 'Liquidity', smc_breaker: 'Breaker', smc_mitigation: 'Mitigation',
+  smc_bos: 'BOS', smc_choch: 'CHoCH', smc_eqh_eql: 'EQH/EQL',
+  forecast_range: 'Forecast',
+};
+
+// Each pattern carries a tint so they're visually distinct.
+export const PATTERN_COLOR: Partial<Record<DrawingMode, string>> = {
+  harm_gartley: '#22d3ee', harm_bat: '#a78bfa', harm_alt_bat: '#c084fc',
+  harm_butterfly: '#f472b6', harm_crab: '#fb7185', harm_deep_crab: '#ef4444',
+  harm_shark: '#fb923c', harm_cypher: '#facc15', harm_abcd: '#84cc16',
+  harm_3drives: '#34d399', harm_anti_bat: '#60a5fa',
+  ell_impulse: '#22c55e', ell_corrective: '#ef4444', ell_triangle: '#eab308',
+  ell_double: '#a855f7', ell_triple: '#ec4899', ell_diagonal: '#06b6d4',
+  smc_ob_bull: '#22c55e', smc_ob_bear: '#ef4444', smc_fvg: '#a855f7',
+  smc_liquidity: '#facc15', smc_breaker: '#fb923c', smc_mitigation: '#60a5fa',
+  smc_bos: '#22c55e', smc_choch: '#ef4444', smc_eqh_eql: '#94a3b8',
+  forecast_range: '#fb7185',
+};
 
 export interface DrawingLine {
   id: string;
