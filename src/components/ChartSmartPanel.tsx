@@ -46,7 +46,7 @@ const ROWS: { key: keyof SmartToggles; label: string; desc: string; icon: any; t
 ];
 
 export default function ChartSmartPanel({
-  open, onClose, toggles, onToggle, replay, onReplayChange,
+  open, onClose, toggles, onToggle, replay, onReplayChange, targetSymbol, paneLabel,
 }: Props) {
   // Auto-play tick — advance one bar at `speed` Hz.
   const rafRef = useRef<number | null>(null);
