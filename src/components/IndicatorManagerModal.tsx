@@ -30,14 +30,17 @@ interface Props {
 export default function IndicatorManagerModal({
   open, onClose, indicators, favorites = [], recent = [],
   onAdd, onUpdateParams, onToggleFavorite, onToggle, onRemove,
+  templates = [], onSaveTemplate, onApplyTemplate, onDeleteTemplate,
 }: Props) {
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<Tab>(favorites.length > 0 ? 'Favorites' : 'All');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [tplName, setTplName] = useState('');
 
-  const tabs: Tab[] = ['Favorites', 'Recent', 'All', ...CATEGORIES];
+  const tabs: Tab[] = ['Favorites', 'Recent', 'Templates', 'All', ...CATEGORIES];
 
   const filtered = useMemo(() => {
+    if (tab === 'Templates') return [];
     const q = search.trim().toLowerCase();
     let list = INDICATOR_LIBRARY;
     if (tab === 'Favorites') list = list.filter(d => favorites.includes(d.type));
