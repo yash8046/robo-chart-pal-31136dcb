@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries, createSeriesMarkers } from 'lightweight-charts';
+import { addPriceSeries, applyPriceData, isScalarChartType, transformCandles, type ChartType } from '@/lib/chartTypes';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { calculateSMA } from '@/lib/mockData';
@@ -39,6 +40,7 @@ export default function TradingChart({
   timeframeOverride,
   marketRegionOverride,
   onTimeframeChange,
+  chartType = 'candles',
 }: {
   minimal?: boolean;
   toolbarBottom?: boolean;
@@ -47,6 +49,7 @@ export default function TradingChart({
   timeframeOverride?: string;
   marketRegionOverride?: 'IN' | 'US';
   onTimeframeChange?: (tf: string) => void;
+  chartType?: ChartType;
 }) {
   const navigate = useNavigate();
   const chartRef = useRef<HTMLDivElement>(null);
@@ -238,8 +241,17 @@ export default function TradingChart({
             const bucketStart = Math.floor(nowSec / tfBucketSec) * tfBucketSec;
             if (bucketStart > lastTime) {
               const bar = { time: bucketStart, open: price, high: price, low: price, close: price };
-              seriesApi.update(bar);
               arr.push(bar);
+              // Update the visible series — transform if non-trivial chart type.
+              if (chartType === 'candles' || chartType === 'hollow' || chartType === 'bars') {
+                seriesApi.update(bar);
+              } else if (isScalarChartType(chartType)) {
+                seriesApi.update({ time: bucketStart as any, value: price } as any);
+              } else {
+                // heikin / renko — recompute tail transform from raw arr
+                const transformed = transformCandles(arr as any, chartType);
+                seriesApi.setData(transformed as any);
+              }
               return;
             }
           }
@@ -250,8 +262,15 @@ export default function TradingChart({
             low: Math.min(last.low, price),
             close: price,
           };
-          seriesApi.update(bar);
           arr[arr.length - 1] = bar;
+          if (chartType === 'candles' || chartType === 'hollow' || chartType === 'bars') {
+            seriesApi.update(bar);
+          } else if (isScalarChartType(chartType)) {
+            seriesApi.update({ time: bar.time as any, value: price } as any);
+          } else {
+            const transformed = transformCandles(arr as any, chartType);
+            seriesApi.setData(transformed as any);
+          }
         } catch { /* chart disposed mid-tick */ }
       } catch (err) {
         console.warn('[MarketData] live refresh failed', err);
@@ -263,7 +282,7 @@ export default function TradingChart({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [selectedSymbol, marketRegion, seriesApi, tfBucketSec]);
+  }, [selectedSymbol, marketRegion, seriesApi, tfBucketSec, chartType]);
 
   useEffect(() => {
     if (!chartRef.current) return;
@@ -304,11 +323,7 @@ export default function TradingChart({
         },
       });
 
-      const candleSeries = chart.addSeries(CandlestickSeries, {
-        upColor: '#00E6A8', downColor: '#FF6B7A',
-        borderDownColor: '#FF6B7A', borderUpColor: '#00E6A8',
-        wickDownColor: 'rgba(255, 107, 122, 0.85)', wickUpColor: 'rgba(0, 230, 168, 0.85)',
-      });
+      const candleSeries = addPriceSeries(chart, chartType);
 
       const volumeSeries = chart.addSeries(HistogramSeries, {
         priceFormat: { type: 'volume' }, priceScaleId: '',
@@ -334,7 +349,7 @@ export default function TradingChart({
             color: c.close >= c.open ? 'rgba(0, 230, 168, 0.22)' : 'rgba(255, 107, 122, 0.22)',
           }));
 
-          candleSeries.setData(candleData);
+          applyPriceData(candleSeries, candleData, chartType);
           volumeSeries.setData(volData);
           candleDataRef.current = candleData;
           rawCandlesRef.current = resp.candles.map(c => ({
@@ -429,22 +444,22 @@ export default function TradingChart({
       cleanupRef.current?.();
       cleanupRef.current = null;
     };
-  }, [selectedSymbol, selectedTimeframe, marketRegion, chartTheme]);
+  }, [selectedSymbol, selectedTimeframe, marketRegion, chartTheme, chartType]);
 
   // Apply candlestick pattern markers
   useEffect(() => {
     if (!seriesApi || candleDataRef.current.length === 0) return;
     if (markersRef.current) {
-      markersRef.current.detach();
+      try { markersRef.current.detach(); } catch {}
       markersRef.current = null;
     }
-    if (showPatterns) {
+    if (showPatterns && !isScalarChartType(chartType)) {
       const markers = detectCandlestickPatterns(candleDataRef.current);
       if (markers.length > 0) {
-        markersRef.current = createSeriesMarkers(seriesApi, markers);
+        try { markersRef.current = createSeriesMarkers(seriesApi, markers); } catch {}
       }
     }
-  }, [showPatterns, seriesApi]);
+  }, [showPatterns, seriesApi, chartType]);
 
   // Library-driven indicator renderer — handles ALL indicators (SMA…ElderRay)
   // by diffing the active list against existing series. Adding/removing/editing

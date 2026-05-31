@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { createChart, CandlestickSeries, HistogramSeries, LineSeries, createSeriesMarkers, type IChartApi } from 'lightweight-charts';
+import { addPriceSeries, applyPriceData, isScalarChartType, type ChartType } from '@/lib/chartTypes';
 import { useCryptoData } from '@/hooks/useCryptoData';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { formatINR } from '@/lib/exchangeRate';
@@ -41,6 +42,7 @@ export default function CryptoChart({
   pairOverride,
   intervalOverride,
   onIntervalChange,
+  chartType = 'candles',
 }: {
   minimal?: boolean;
   toolbarBottom?: boolean;
@@ -48,6 +50,7 @@ export default function CryptoChart({
   pairOverride?: string;
   intervalOverride?: string;
   onIntervalChange?: (interval: string) => void;
+  chartType?: ChartType;
 }) {
   const navigate = useNavigate();
   const store = useCryptoStore();
@@ -229,11 +232,7 @@ export default function CryptoChart({
       });
 
 
-      const candleSeries = chart.addSeries(CandlestickSeries, {
-        upColor: '#00E6A8', downColor: '#FF6B7A',
-        borderUpColor: '#00E6A8', borderDownColor: '#FF6B7A',
-        wickUpColor: 'rgba(0, 230, 168, 0.85)', wickDownColor: 'rgba(255, 107, 122, 0.85)',
-      });
+      const candleSeries = addPriceSeries(chart, chartType);
 
       const volumeSeries = chart.addSeries(HistogramSeries, {
         priceFormat: { type: 'volume' }, priceScaleId: '',
@@ -282,7 +281,7 @@ export default function CryptoChart({
       cleanupRef.current?.();
       cleanupRef.current = null;
     };
-  }, [selectedPair, selectedInterval, fullscreen, landscapeFullscreen, chartTheme]);
+  }, [selectedPair, selectedInterval, fullscreen, landscapeFullscreen, chartTheme, chartType]);
 
   // Dynamic indicator series management
   const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
@@ -366,18 +365,18 @@ export default function CryptoChart({
       color: c.close >= c.open ? 'rgba(0, 230, 168, 0.22)' : 'rgba(255, 107, 122, 0.22)',
     }));
 
-    candleSeriesRef.current.setData(formatted);
+    applyPriceData(candleSeriesRef.current, formatted, chartType);
     volumeSeriesRef.current.setData(volumes);
     formattedCandlesRef.current = formatted;
 
     if (markersRef.current) {
-      markersRef.current.detach();
+      try { markersRef.current.detach(); } catch {}
       markersRef.current = null;
     }
-    if (showPatterns && formatted.length > 2) {
+    if (showPatterns && formatted.length > 2 && !isScalarChartType(chartType)) {
       const markers = detectCandlestickPatterns(formatted);
       if (markers.length > 0) {
-        markersRef.current = createSeriesMarkers(candleSeriesRef.current, markers);
+        try { markersRef.current = createSeriesMarkers(candleSeriesRef.current, markers); } catch {}
       }
     }
 
@@ -386,7 +385,7 @@ export default function CryptoChart({
       chartApi?.timeScale().fitContent();
       initialFitDone.current = true;
     }
-  }, [candles, usdToInr, showPatterns, chartApi]);
+  }, [candles, usdToInr, showPatterns, chartApi, chartType]);
 
   const livePriceINR = livePrice * usdToInr;
   const isDrawingActive = drawingMode !== 'none';
