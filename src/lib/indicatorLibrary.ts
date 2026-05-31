@@ -335,7 +335,10 @@ export const INDICATOR_LIBRARY: IndicatorDef[] = [
 // Append registry-driven expansion packs.
 import { PACK_100_DEFS } from './indicatorPack100';
 import { PACK_200_DEFS } from './indicatorPack200';
-INDICATOR_LIBRARY.push(...PACK_100_DEFS, ...PACK_200_DEFS);
+import { PACK_300_DEFS } from './indicatorPack300';
+import { PACK_400_DEFS } from './indicatorPack400';
+import { PACK_500_DEFS } from './indicatorPack500';
+INDICATOR_LIBRARY.push(...PACK_100_DEFS, ...PACK_200_DEFS, ...PACK_300_DEFS, ...PACK_400_DEFS, ...PACK_500_DEFS);
 
 export const INDICATOR_INDEX: Record<string, IndicatorDef> = Object.fromEntries(
   INDICATOR_LIBRARY.map(i => [i.type, i])
