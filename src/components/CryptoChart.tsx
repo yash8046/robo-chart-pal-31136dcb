@@ -406,27 +406,57 @@ export default function CryptoChart({
       color: c.close >= c.open ? 'rgba(0, 230, 168, 0.22)' : 'rgba(255, 107, 122, 0.22)',
     }));
 
-    applyPriceData(candleSeriesRef.current, formatted, chartType);
-    volumeSeriesRef.current.setData(volumes);
     formattedCandlesRef.current = formatted;
+    setReplay(r => ({
+      ...r,
+      total: formatted.length,
+      index: r.enabled ? Math.min(r.index, formatted.length - 1) : formatted.length - 1,
+    }));
+
+    // Respect bar-replay slicing.
+    const sliced = replay.enabled
+      ? formatted.slice(0, Math.max(1, replay.index + 1))
+      : formatted;
+    const slicedVol = replay.enabled
+      ? volumes.slice(0, Math.max(1, replay.index + 1))
+      : volumes;
+    applyPriceData(candleSeriesRef.current, sliced, chartType);
+    volumeSeriesRef.current.setData(slicedVol);
 
     if (markersRef.current) {
       try { markersRef.current.detach(); } catch {}
       markersRef.current = null;
     }
-    if (showPatterns && formatted.length > 2 && !isScalarChartType(chartType)) {
-      const markers = detectCandlestickPatterns(formatted);
+    if (showPatterns && sliced.length > 2 && !isScalarChartType(chartType)) {
+      const markers = detectCandlestickPatterns(sliced);
       if (markers.length > 0) {
         try { markersRef.current = createSeriesMarkers(candleSeriesRef.current, markers); } catch {}
       }
     }
 
-    // Only fitContent on first load, not on every WebSocket tick
     if (!initialFitDone.current) {
       chartApi?.timeScale().fitContent();
       initialFitDone.current = true;
     }
-  }, [candles, usdToInr, showPatterns, chartApi, chartType]);
+  }, [candles, usdToInr, showPatterns, chartApi, chartType, replay.enabled, replay.index]);
+
+  // Smart drawings sync — uses INR-converted bars to match displayed prices.
+  useEffect(() => {
+    if (!chartApi) return;
+    const fullBars = candles.map((c) => ({
+      time: c.time, open: c.open * usdToInr, high: c.high * usdToInr,
+      low: c.low * usdToInr, close: c.close * usdToInr, volume: c.volume,
+    }));
+    const bars = replay.enabled
+      ? fullBars.slice(0, Math.max(1, replay.index + 1))
+      : fullBars;
+    if (!bars.length) {
+      clearSmartDrawings(chartApi, smartSeriesRef.current);
+      return;
+    }
+    syncSmartDrawings(chartApi, smartToggles, bars, smartSeriesRef.current);
+  }, [chartApi, smartToggles, replay.enabled, replay.index, candles, usdToInr]);
+
 
   const livePriceINR = livePrice * usdToInr;
   const isDrawingActive = drawingMode !== 'none';
