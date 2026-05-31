@@ -1782,7 +1782,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       const color = colorFor(mode);
       const snapped = snapToOHLC(coord.time, coord.price);
       const newId = `${mode}_${Date.now()}`;
-      if (mode === 'hline') {
+      if (baseModeOf(mode) === 'hline') {
         onAddDrawing({ id: newId, type: mode, price: snapped.price, color });
       } else {
         const textModes: DrawingMode[] = ['text', 'anchored_text', 'note_box', 'callout'];
