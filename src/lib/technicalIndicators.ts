@@ -756,6 +756,7 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
       pnlPct: ((grossPnl - commission) / (entryPrice * positionQty)) * 100,
       signal: positionSide === 'long' ? 'buy' : 'sell',
       confidence: entryConfidence,
+      initialRisk: entryRisk,
     });
   }
 
