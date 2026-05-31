@@ -13,6 +13,13 @@ import {
   calcStochRSI, calcStochastic, calcCCI, calcMomentum, calcROC, calcWilliamsR,
   calcOBV, calcAD, calcMFI, calcCMF,
   calcDMI, calcAroon, calcLinearRegression, calcElderRay, calcPivots,
+  calcDEMA, calcTEMA, calcALMA, calcKAMA, calcZLEMA, calcT3, calcSMMA, calcLSMA, calcMcGinley, calcGMMA,
+  calcBBPercentB, calcBBWidth, calcChandelier, calcSTARC,
+  calcCamarilla, calcWoodie,
+  calcTSI, calcFisher, calcAO, calcAC, calcCoppock, calcDPO, calcTRIX, calcPPO, calcUltimateOscillator, calcCMO,
+  calcForceIndex, calcEMV, calcKlinger, calcPVT, calcVolumeOsc,
+  calcHistoricalVolatility, calcChoppiness, calcUlcer, calcRVI, calcZScore,
+  calcHalfTrend, calcSSL,
 } from './extendedIndicators';
 import type { IndicatorConfig } from '@/hooks/useChartIndicators';
 import { INDICATOR_INDEX } from './indicatorLibrary';
@@ -226,6 +233,111 @@ export function renderOneIndicator(
         push(mkLine(chart, '#ef4444', 'Bear', pane)).setData(mapData(e.bear, candles));
         break;
       }
+
+      // ── v2: Additional MAs (price overlay) ──
+      case 'dema': push(mkLine(chart, ind.color, `DEMA ${p.period}`)).setData(mapData(calcDEMA(closes, p.period || 20), candles)); break;
+      case 'tema': push(mkLine(chart, ind.color, `TEMA ${p.period}`)).setData(mapData(calcTEMA(closes, p.period || 20), candles)); break;
+      case 'alma': push(mkLine(chart, ind.color, `ALMA ${p.period}`)).setData(mapData(calcALMA(closes, p.period || 21, p.offset ?? 0.85, p.sigma || 6), candles)); break;
+      case 'kama': push(mkLine(chart, ind.color, `KAMA ${p.period}`)).setData(mapData(calcKAMA(closes, p.period || 10, p.fast || 2, p.slow || 30), candles)); break;
+      case 'zlema': push(mkLine(chart, ind.color, `ZLEMA ${p.period}`)).setData(mapData(calcZLEMA(closes, p.period || 20), candles)); break;
+      case 't3': push(mkLine(chart, ind.color, `T3 ${p.period}`)).setData(mapData(calcT3(closes, p.period || 5, p.factor ?? 0.7), candles)); break;
+      case 'smma': push(mkLine(chart, ind.color, `SMMA ${p.period}`)).setData(mapData(calcSMMA(closes, p.period || 14), candles)); break;
+      case 'lsma': push(mkLine(chart, ind.color, `LSMA ${p.period}`)).setData(mapData(calcLSMA(closes, p.period || 25, p.offset || 0), candles)); break;
+      case 'mcginley': push(mkLine(chart, ind.color, `McG ${p.period}`)).setData(mapData(calcMcGinley(closes, p.period || 14), candles)); break;
+      case 'gmma': {
+        const g = calcGMMA(closes);
+        const sCols = ['#22c55e', '#16a34a', '#15803d', '#166534', '#14532d', '#052e16'];
+        const lCols = ['#ef4444', '#dc2626', '#b91c1c', '#991b1b', '#7f1d1d', '#450a0a'];
+        g.short.forEach((arr, k) => push(mkLine(chart, sCols[k], `S${k + 1}`)).setData(mapData(arr, candles)));
+        g.long.forEach((arr, k) => push(mkLine(chart, lCols[k], `L${k + 1}`)).setData(mapData(arr, candles)));
+        break;
+      }
+      case 'halftrend': {
+        const s = push(mkLine(chart, ind.color, 'HalfTrend'));
+        s.applyOptions({ lineWidth: 2 } as any);
+        s.setData(mapData(calcHalfTrend(candles, p.amp || 2), candles));
+        break;
+      }
+      case 'ssl': {
+        const ssl = calcSSL(candles, p.period || 10);
+        push(mkLine(chart, '#22c55e', 'SSL Up')).setData(mapData(ssl.up, candles));
+        push(mkLine(chart, '#ef4444', 'SSL Dn')).setData(mapData(ssl.down, candles));
+        break;
+      }
+
+      // ── v2: Bands / Volatility overlays ──
+      case 'chandelier': {
+        const ce = calcChandelier(candles, p.period || 22, p.mult || 3);
+        push(mkLine(chart, '#22c55e', 'CE Long')).setData(mapData(ce.long, candles));
+        push(mkLine(chart, '#ef4444', 'CE Short')).setData(mapData(ce.short, candles));
+        break;
+      }
+      case 'starc': {
+        const st = calcSTARC(candles, p.period || 15, p.mult || 2);
+        push(mkLine(chart, ind.color, 'STARC U')).setData(mapData(st.map(x => x.upper), candles));
+        push(mkLine(chart, `${ind.color}80`, 'STARC M', undefined, true)).setData(mapData(st.map(x => x.middle), candles));
+        push(mkLine(chart, ind.color, 'STARC L')).setData(mapData(st.map(x => x.lower), candles));
+        break;
+      }
+
+      // ── v2: Pivots ──
+      case 'camarilla': {
+        const cp = calcCamarilla(candles);
+        if (!cp) break;
+        const cols: Record<string, string> = { P: '#94a3b8', R1: '#86efac', R2: '#4ade80', R3: '#22c55e', R4: '#16a34a', S1: '#fca5a5', S2: '#f87171', S3: '#ef4444', S4: '#dc2626' };
+        for (const [k, v] of Object.entries(cp)) {
+          push(mkLine(chart, cols[k] || ind.color, k)).setData(candles.map(c => ({ time: c.time as any, value: v as number })));
+        }
+        break;
+      }
+      case 'woodie': {
+        const wp = calcWoodie(candles);
+        if (!wp) break;
+        const cols: Record<string, string> = { P: '#94a3b8', R1: '#22c55e', R2: '#16a34a', S1: '#ef4444', S2: '#dc2626' };
+        for (const [k, v] of Object.entries(wp)) {
+          push(mkLine(chart, cols[k] || ind.color, k)).setData(candles.map(c => ({ time: c.time as any, value: v as number })));
+        }
+        break;
+      }
+
+      // ── v2: Oscillators (separate pane) ──
+      case 'bb_pctb': push(mkLine(chart, ind.color, '%B', pane)).setData(mapData(calcBBPercentB(closes, p.period || 20, p.mult || 2), candles)); break;
+      case 'bb_width': push(mkLine(chart, ind.color, 'BBW', pane)).setData(mapData(calcBBWidth(closes, p.period || 20, p.mult || 2), candles)); break;
+      case 'hv': push(mkLine(chart, ind.color, `HV ${p.period}`, pane)).setData(mapData(calcHistoricalVolatility(closes, p.period || 20), candles)); break;
+      case 'choppiness': push(mkLine(chart, ind.color, `CHOP ${p.period}`, pane)).setData(mapData(calcChoppiness(candles, p.period || 14), candles)); break;
+      case 'ulcer': push(mkLine(chart, ind.color, `UI ${p.period}`, pane)).setData(mapData(calcUlcer(closes, p.period || 14), candles)); break;
+      case 'rvi': push(mkLine(chart, ind.color, `RVI ${p.period}`, pane)).setData(mapData(calcRVI(candles, p.period || 10), candles)); break;
+      case 'tsi': {
+        const t = calcTSI(closes, p.long || 25, p.short || 13);
+        push(mkLine(chart, ind.color, 'TSI', pane)).setData(mapData(t, candles));
+        break;
+      }
+      case 'fisher': push(mkLine(chart, ind.color, `Fisher ${p.period}`, pane)).setData(mapData(calcFisher(candles, p.period || 9), candles)); break;
+      case 'ao': push(mkLine(chart, ind.color, 'AO', pane)).setData(mapData(calcAO(candles), candles)); break;
+      case 'ac': push(mkLine(chart, ind.color, 'AC', pane)).setData(mapData(calcAC(candles), candles)); break;
+      case 'coppock': push(mkLine(chart, ind.color, 'Coppock', pane)).setData(mapData(calcCoppock(closes, p.roc1 || 14, p.roc2 || 11, p.wma || 10), candles)); break;
+      case 'dpo': push(mkLine(chart, ind.color, `DPO ${p.period}`, pane)).setData(mapData(calcDPO(closes, p.period || 20), candles)); break;
+      case 'trix': push(mkLine(chart, ind.color, `TRIX ${p.period}`, pane)).setData(mapData(calcTRIX(closes, p.period || 15), candles)); break;
+      case 'ppo': {
+        const pp = calcPPO(closes, p.fast || 12, p.slow || 26, p.signal || 9);
+        push(mkLine(chart, ind.color, 'PPO', pane)).setData(mapData(pp.ppo, candles));
+        push(mkLine(chart, '#fb7185', 'Signal', pane)).setData(mapData(pp.signal, candles));
+        break;
+      }
+      case 'ultosc': push(mkLine(chart, ind.color, 'UO', pane)).setData(mapData(calcUltimateOscillator(candles, p.p1 || 7, p.p2 || 14, p.p3 || 28), candles)); break;
+      case 'cmo': push(mkLine(chart, ind.color, `CMO ${p.period}`, pane)).setData(mapData(calcCMO(closes, p.period || 14), candles)); break;
+      case 'force': push(mkLine(chart, ind.color, `Force ${p.period}`, pane)).setData(mapData(calcForceIndex(candles, p.period || 13), candles)); break;
+      case 'emv': push(mkLine(chart, ind.color, `EMV ${p.period}`, pane)).setData(mapData(calcEMV(candles, p.period || 14), candles)); break;
+      case 'klinger': {
+        const kv = calcKlinger(candles, p.fast || 34, p.slow || 55, p.signal || 13);
+        push(mkLine(chart, ind.color, 'KVO', pane)).setData(mapData(kv.kvo, candles));
+        push(mkLine(chart, '#fb7185', 'Signal', pane)).setData(mapData(kv.signal, candles));
+        break;
+      }
+      case 'pvt': push(mkLine(chart, ind.color, 'PVT', pane)).setData(mapData(calcPVT(candles), candles)); break;
+      case 'vosc': push(mkLine(chart, ind.color, 'VolOsc', pane)).setData(mapData(calcVolumeOsc(candles, p.fast || 5, p.slow || 10), candles)); break;
+      case 'zscore': push(mkLine(chart, ind.color, `Z ${p.period}`, pane)).setData(mapData(calcZScore(closes, p.period || 20), candles)); break;
+
       default:
         // Unknown indicator type — silently ignore
         break;

@@ -124,6 +124,142 @@ export const INDICATOR_LIBRARY: IndicatorDef[] = [
     params: [{ key: 'period', label: 'Length', default: 20, min: 2, max: 200, step: 1 }] },
   { type: 'elderray', short: 'Elder', label: 'Elder Ray Index', category: 'Advanced', pane: 'separate', color: '#fde68a',
     params: [{ key: 'period', label: 'EMA Length', default: 13, min: 2, max: 100, step: 1 }] },
+
+  // ── v2 Expansion: More MAs ────────────────────────────
+  { type: 'dema', short: 'DEMA', label: 'Double EMA', category: 'Trend', pane: 'price', color: '#f97316',
+    params: [{ key: 'period', label: 'Length', default: 20, min: 2, max: 500, step: 1 }] },
+  { type: 'tema', short: 'TEMA', label: 'Triple EMA', category: 'Trend', pane: 'price', color: '#fb923c',
+    params: [{ key: 'period', label: 'Length', default: 20, min: 2, max: 500, step: 1 }] },
+  { type: 'alma', short: 'ALMA', label: 'Arnaud Legoux MA', category: 'Trend', pane: 'price', color: '#c084fc',
+    params: [
+      { key: 'period', label: 'Length', default: 21, min: 2, max: 500, step: 1 },
+      { key: 'offset', label: 'Offset', default: 0.85, min: 0, max: 1, step: 0.05 },
+      { key: 'sigma', label: 'Sigma', default: 6, min: 1, max: 20, step: 1 },
+    ] },
+  { type: 'kama', short: 'KAMA', label: 'Kaufman Adaptive MA', category: 'Trend', pane: 'price', color: '#10b981',
+    params: [
+      { key: 'period', label: 'Length', default: 10, min: 2, max: 100, step: 1 },
+      { key: 'fast', label: 'Fast', default: 2, min: 1, max: 30, step: 1 },
+      { key: 'slow', label: 'Slow', default: 30, min: 2, max: 100, step: 1 },
+    ] },
+  { type: 'zlema', short: 'ZLEMA', label: 'Zero-Lag EMA', category: 'Trend', pane: 'price', color: '#06b6d4',
+    params: [{ key: 'period', label: 'Length', default: 20, min: 2, max: 500, step: 1 }] },
+  { type: 't3', short: 'T3', label: 'Tillson T3', category: 'Trend', pane: 'price', color: '#a855f7',
+    params: [
+      { key: 'period', label: 'Length', default: 5, min: 2, max: 100, step: 1 },
+      { key: 'factor', label: 'Factor', default: 0.7, min: 0, max: 1, step: 0.05 },
+    ] },
+  { type: 'smma', short: 'SMMA', label: 'Smoothed MA (RMA)', category: 'Trend', pane: 'price', color: '#eab308',
+    params: [{ key: 'period', label: 'Length', default: 14, min: 2, max: 500, step: 1 }] },
+  { type: 'lsma', short: 'LSMA', label: 'Least Squares MA', category: 'Trend', pane: 'price', color: '#84cc16',
+    params: [
+      { key: 'period', label: 'Length', default: 25, min: 2, max: 500, step: 1 },
+      { key: 'offset', label: 'Offset', default: 0, min: -50, max: 50, step: 1 },
+    ] },
+  { type: 'mcginley', short: 'McGinley', label: 'McGinley Dynamic', category: 'Trend', pane: 'price', color: '#0ea5e9',
+    params: [{ key: 'period', label: 'Length', default: 14, min: 2, max: 200, step: 1 }] },
+  { type: 'gmma', short: 'GMMA', label: 'Guppy Multiple MA', category: 'Trend', pane: 'price', color: '#22c55e',
+    params: [] },
+  { type: 'halftrend', short: 'HalfTrend', label: 'HalfTrend', category: 'Trend', pane: 'price', color: '#14b8a6',
+    params: [{ key: 'amp', label: 'Amplitude', default: 2, min: 1, max: 20, step: 1 }] },
+  { type: 'ssl', short: 'SSL', label: 'SSL Channel', category: 'Trend', pane: 'price', color: '#f59e0b',
+    params: [{ key: 'period', label: 'Length', default: 10, min: 2, max: 200, step: 1 }] },
+
+  // ── v2 Expansion: Volatility / Bands ──────────────────
+  { type: 'bb_pctb', short: 'BB %B', label: 'Bollinger %B', category: 'Volatility', pane: 'separate', color: '#3b82f6',
+    params: [
+      { key: 'period', label: 'Length', default: 20, min: 2, max: 200, step: 1 },
+      { key: 'mult', label: 'StdDev', default: 2, min: 0.5, max: 5, step: 0.1 },
+    ] },
+  { type: 'bb_width', short: 'BBW', label: 'Bollinger Bandwidth', category: 'Volatility', pane: 'separate', color: '#60a5fa',
+    params: [
+      { key: 'period', label: 'Length', default: 20, min: 2, max: 200, step: 1 },
+      { key: 'mult', label: 'StdDev', default: 2, min: 0.5, max: 5, step: 0.1 },
+    ] },
+  { type: 'chandelier', short: 'CE', label: 'Chandelier Exit', category: 'Volatility', pane: 'price', color: '#facc15',
+    params: [
+      { key: 'period', label: 'Length', default: 22, min: 2, max: 100, step: 1 },
+      { key: 'mult', label: 'ATR Mult', default: 3, min: 0.5, max: 10, step: 0.5 },
+    ] },
+  { type: 'starc', short: 'STARC', label: 'STARC Bands', category: 'Volatility', pane: 'price', color: '#0891b2',
+    params: [
+      { key: 'period', label: 'Length', default: 15, min: 2, max: 200, step: 1 },
+      { key: 'mult', label: 'ATR Mult', default: 2, min: 0.5, max: 5, step: 0.1 },
+    ] },
+  { type: 'hv', short: 'HV', label: 'Historical Volatility', category: 'Volatility', pane: 'separate', color: '#fbbf24',
+    params: [{ key: 'period', label: 'Length', default: 20, min: 2, max: 200, step: 1 }] },
+  { type: 'choppiness', short: 'CHOP', label: 'Choppiness Index', category: 'Volatility', pane: 'separate', color: '#fb923c',
+    params: [{ key: 'period', label: 'Length', default: 14, min: 2, max: 100, step: 1 }] },
+  { type: 'ulcer', short: 'UI', label: 'Ulcer Index', category: 'Volatility', pane: 'separate', color: '#f43f5e',
+    params: [{ key: 'period', label: 'Length', default: 14, min: 2, max: 100, step: 1 }] },
+  { type: 'rvi', short: 'RVI', label: 'Relative Volatility Index', category: 'Volatility', pane: 'separate', color: '#ec4899',
+    params: [{ key: 'period', label: 'Length', default: 10, min: 2, max: 100, step: 1 }] },
+
+  // ── v2 Expansion: Pivots ──────────────────────────────
+  { type: 'camarilla', short: 'Camarilla', label: 'Pivots — Camarilla', category: 'Advanced', pane: 'price', color: '#94a3b8',
+    params: [] },
+  { type: 'woodie', short: 'Woodie', label: 'Pivots — Woodie', category: 'Advanced', pane: 'price', color: '#cbd5e1',
+    params: [] },
+
+  // ── v2 Expansion: Momentum ────────────────────────────
+  { type: 'tsi', short: 'TSI', label: 'True Strength Index', category: 'Momentum', pane: 'separate', color: '#8b5cf6',
+    params: [
+      { key: 'long', label: 'Long', default: 25, min: 2, max: 100, step: 1 },
+      { key: 'short', label: 'Short', default: 13, min: 2, max: 100, step: 1 },
+    ] },
+  { type: 'fisher', short: 'Fisher', label: 'Fisher Transform', category: 'Momentum', pane: 'separate', color: '#06b6d4',
+    params: [{ key: 'period', label: 'Length', default: 9, min: 2, max: 100, step: 1 }] },
+  { type: 'ao', short: 'AO', label: 'Awesome Oscillator', category: 'Momentum', pane: 'separate', color: '#22c55e',
+    params: [] },
+  { type: 'ac', short: 'AC', label: 'Accelerator Oscillator', category: 'Momentum', pane: 'separate', color: '#16a34a',
+    params: [] },
+  { type: 'coppock', short: 'Coppock', label: 'Coppock Curve', category: 'Momentum', pane: 'separate', color: '#a855f7',
+    params: [
+      { key: 'roc1', label: 'ROC 1', default: 14, min: 2, max: 100, step: 1 },
+      { key: 'roc2', label: 'ROC 2', default: 11, min: 2, max: 100, step: 1 },
+      { key: 'wma', label: 'WMA', default: 10, min: 2, max: 100, step: 1 },
+    ] },
+  { type: 'dpo', short: 'DPO', label: 'Detrended Price Osc', category: 'Momentum', pane: 'separate', color: '#fb7185',
+    params: [{ key: 'period', label: 'Length', default: 20, min: 2, max: 200, step: 1 }] },
+  { type: 'trix', short: 'TRIX', label: 'TRIX', category: 'Momentum', pane: 'separate', color: '#facc15',
+    params: [{ key: 'period', label: 'Length', default: 15, min: 2, max: 100, step: 1 }] },
+  { type: 'ppo', short: 'PPO', label: 'Percentage Price Osc', category: 'Momentum', pane: 'separate', color: '#34d399',
+    params: [
+      { key: 'fast', label: 'Fast', default: 12, min: 2, max: 100, step: 1 },
+      { key: 'slow', label: 'Slow', default: 26, min: 2, max: 200, step: 1 },
+      { key: 'signal', label: 'Signal', default: 9, min: 1, max: 50, step: 1 },
+    ] },
+  { type: 'ultosc', short: 'UO', label: 'Ultimate Oscillator', category: 'Momentum', pane: 'separate', color: '#f59e0b',
+    params: [
+      { key: 'p1', label: 'Fast', default: 7, min: 2, max: 50, step: 1 },
+      { key: 'p2', label: 'Mid', default: 14, min: 2, max: 100, step: 1 },
+      { key: 'p3', label: 'Slow', default: 28, min: 2, max: 200, step: 1 },
+    ] },
+  { type: 'cmo', short: 'CMO', label: 'Chande Momentum Osc', category: 'Momentum', pane: 'separate', color: '#ef4444',
+    params: [{ key: 'period', label: 'Length', default: 14, min: 2, max: 100, step: 1 }] },
+
+  // ── v2 Expansion: Volume ──────────────────────────────
+  { type: 'force', short: 'Force', label: 'Elder Force Index', category: 'Volume', pane: 'separate', color: '#22c55e',
+    params: [{ key: 'period', label: 'Length', default: 13, min: 2, max: 100, step: 1 }] },
+  { type: 'emv', short: 'EMV', label: 'Ease of Movement', category: 'Volume', pane: 'separate', color: '#0ea5e9',
+    params: [{ key: 'period', label: 'Length', default: 14, min: 2, max: 100, step: 1 }] },
+  { type: 'klinger', short: 'KVO', label: 'Klinger Volume Osc', category: 'Volume', pane: 'separate', color: '#d946ef',
+    params: [
+      { key: 'fast', label: 'Fast', default: 34, min: 2, max: 100, step: 1 },
+      { key: 'slow', label: 'Slow', default: 55, min: 2, max: 200, step: 1 },
+      { key: 'signal', label: 'Signal', default: 13, min: 1, max: 50, step: 1 },
+    ] },
+  { type: 'pvt', short: 'PVT', label: 'Price Volume Trend', category: 'Volume', pane: 'separate', color: '#84cc16',
+    params: [] },
+  { type: 'vosc', short: 'VolOsc', label: 'Volume Oscillator', category: 'Volume', pane: 'separate', color: '#14b8a6',
+    params: [
+      { key: 'fast', label: 'Fast', default: 5, min: 2, max: 100, step: 1 },
+      { key: 'slow', label: 'Slow', default: 10, min: 2, max: 200, step: 1 },
+    ] },
+
+  // ── v2 Expansion: Statistical ─────────────────────────
+  { type: 'zscore', short: 'Z', label: 'Z-Score', category: 'Advanced', pane: 'separate', color: '#a78bfa',
+    params: [{ key: 'period', label: 'Length', default: 20, min: 2, max: 200, step: 1 }] },
 ];
 
 export const INDICATOR_INDEX: Record<string, IndicatorDef> = Object.fromEntries(
