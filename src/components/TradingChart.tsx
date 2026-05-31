@@ -450,16 +450,16 @@ export default function TradingChart({
   useEffect(() => {
     if (!seriesApi || candleDataRef.current.length === 0) return;
     if (markersRef.current) {
-      markersRef.current.detach();
+      try { markersRef.current.detach(); } catch {}
       markersRef.current = null;
     }
-    if (showPatterns) {
+    if (showPatterns && !isScalarChartType(chartType)) {
       const markers = detectCandlestickPatterns(candleDataRef.current);
       if (markers.length > 0) {
-        markersRef.current = createSeriesMarkers(seriesApi, markers);
+        try { markersRef.current = createSeriesMarkers(seriesApi, markers); } catch {}
       }
     }
-  }, [showPatterns, seriesApi]);
+  }, [showPatterns, seriesApi, chartType]);
 
   // Library-driven indicator renderer — handles ALL indicators (SMA…ElderRay)
   // by diffing the active list against existing series. Adding/removing/editing
