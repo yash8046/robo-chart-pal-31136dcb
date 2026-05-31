@@ -1470,7 +1470,15 @@ export default function BacktestPage() {
                     </div>
                   </AccordionTrigger>
                   <AccordionContent className="p-0">
-                    <TradesTable trades={presetResult.trades} />
+                    <TradesTable
+                      trades={presetResult.trades}
+                      symbol={presetSymbol}
+                      mode={assetType === 'crypto' ? 'crypto' : 'stocks'}
+                      timeframe={presetInterval}
+                      presetName={allPresets.find(p => p.id === selectedPreset)?.name || 'Preset'}
+                      presetDescription={allPresets.find(p => p.id === selectedPreset)?.description}
+                      config={presetConfig}
+                    />
                   </AccordionContent>
                 </AccordionItem>
               </Accordion>
