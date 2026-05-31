@@ -498,9 +498,8 @@ export default function ChartsPage() {
               </button>
             );
           })}
-          {/* Chart-type + Fullscreen — pinned to the right of the timeframe bar. */}
+          {/* Fullscreen — pinned right. Chart-type lives in the bottom toolbar. */}
           <div className="ml-auto pl-2 flex-shrink-0 sticky right-0 flex items-center gap-1" style={{ background: 'hsl(var(--background))' }}>
-            <ChartTypeMenu chartType={chartType} onChange={handleChartTypeChange} variant="pill" />
             <button
               onClick={toggleFullscreen}
               className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground transition-colors active:scale-90"
