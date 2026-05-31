@@ -264,7 +264,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
 
     // --- 2. Execute pending entry at this bar's OPEN ---
     if (!inPosition && pendingEntry && i < candles.length - 1) {
-      const fillPrice = bar.open;
+      const fillPrice = bar.open * (1 + slipPct); // long buys at ask-side slippage
       const requestedNotional = capital * (strategy.positionSizePct / 100);
       // Account for entry commission so we don't oversize the position.
       const cappedNotional = Math.min(requestedNotional, capital * 0.95) / (1 + commPct);
