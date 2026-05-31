@@ -1771,15 +1771,15 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       return;
     }
 
-    if (freeDrawModesInput.includes(mode)) {
+    if (isFreeDrawMode(mode)) {
       isDrawing.current = true;
       setIsDrawingState(true);
       penCoords.current = [{ time: coord.time, price: coord.price }];
       return;
     }
 
-    if (singleClickModes.includes(mode)) {
-      const color = defaultColors[mode] || '#ffffff';
+    if (isSingleClickMode(mode)) {
+      const color = colorFor(mode);
       const snapped = snapToOHLC(coord.time, coord.price);
       const newId = `${mode}_${Date.now()}`;
       if (mode === 'hline') {
@@ -1801,7 +1801,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       return;
     }
 
-    if (twoPointModes.includes(mode)) {
+    if (isTwoPointMode(mode)) {
       isDrawing.current = true;
       setIsDrawingState(true);
       const snapped = snapToOHLC(coord.time, coord.price);
@@ -1843,7 +1843,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       laserPixels.current.push({ x, y, t: Date.now() });
       scheduleRender(); return;
     }
-    if (freeDrawModesInput.includes(mode)) {
+    if (isFreeDrawMode(mode)) {
       const coord = fromPixelUnclamped(e.clientX, e.clientY);
       if (coord) {
         const snapped = snapToOHLC(coord.time, coord.price);
@@ -1851,7 +1851,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       }
       scheduleRender(); return;
     }
-    if (magnetMode && twoPointModes.includes(mode)) {
+    if (magnetMode && isTwoPointMode(mode)) {
       const coord = fromPixelUnclamped(e.clientX, e.clientY);
       if (coord) {
         const snapped = snapToOHLC(coord.time, coord.price);
@@ -1883,10 +1883,10 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
       return;
     }
 
-    if (freeDrawModesInput.includes(mode) && isDrawing.current) {
+    if (isFreeDrawMode(mode) && isDrawing.current) {
       isDrawing.current = false;
       if (penCoords.current.length > 1) {
-        const color = defaultColors[mode] || '#22c55e';
+        const color = colorFor(mode);
         const newId = `${mode}_${Date.now()}`;
         onAddDrawing({
           id: newId, type: mode,
@@ -1913,7 +1913,7 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     }
 
     const snapped = snapToOHLC(coord.time, coord.price);
-    const color = defaultColors[mode] || '#ffffff';
+    const color = colorFor(mode);
     const newId = `${mode}_${Date.now()}`;
     onAddDrawing({
       id: newId, type: mode as any,
