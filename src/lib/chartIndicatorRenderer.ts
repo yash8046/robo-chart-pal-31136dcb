@@ -20,6 +20,10 @@ import {
   calcForceIndex, calcEMV, calcKlinger, calcPVT, calcVolumeOsc,
   calcHistoricalVolatility, calcChoppiness, calcUlcer, calcRVI, calcZScore,
   calcHalfTrend, calcSSL,
+  calcMedianPrice, calcTypicalPrice, calcWeightedClose, calcTrueRange, calcNATR,
+  calcVortex, calcKST, calcSTC, calcTII, calcMassIndex, calcBOP, calcConnorsRSI,
+  calcSMI, calcAlligator, calcDisparity, calcKDJ, calcNVI, calcPVI, calcTwiggsMF, calcVROC,
+  calcRainbow, calcFibPivots, calcDeMarkPivots,
 } from './extendedIndicators';
 import type { IndicatorConfig } from '@/hooks/useChartIndicators';
 import { INDICATOR_INDEX } from './indicatorLibrary';
