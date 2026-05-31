@@ -668,6 +668,8 @@ export default function TradingChart({
         onToggleMagnet={toggleMagnet}
         showPatterns={showPatterns}
         onTogglePatterns={togglePatterns}
+        chartType={chartType}
+        onChartTypeChange={onChartTypeChange}
         bottomOffset={0}
         railInline
       />
