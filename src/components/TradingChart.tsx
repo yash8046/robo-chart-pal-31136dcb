@@ -206,7 +206,8 @@ export default function TradingChart({
   // For daily/weekly we mutate the last candle in place instead of rolling a
   // new bucket (Yahoo already returns today's session bar).
   const tfBucketSec = useMemo<number | null>(() => ({
-    '1m': 60, '5m': 300, '15m': 900, '1H': 3600, '4H': 14400,
+    '1m': 60, '3m': 180, '5m': 300, '15m': 900, '30m': 1800, '45m': 2700,
+    '1H': 3600, '2H': 7200, '3H': 10800, '4H': 14400, '8H': 28800, '12H': 43200,
   } as Record<string, number>)[selectedTimeframe] ?? null, [selectedTimeframe]);
 
   // Keep latest callbacks in refs so the live-tick effect doesn't tear down
