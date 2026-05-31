@@ -203,6 +203,7 @@ function getMaxBarsInTrade(candleCount: number, startIndex: number): number {
 export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition): StrategyResult {
   const indicators = computeStrategyIndicators(candles, strategy.indicators);
   const atr = calcATR(candles);
+  const commPct = strategy.commissionPct;
 
   let capital = strategy.initialCapital;
   let peakCapital = capital;
@@ -219,64 +220,115 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
   let stopLossPrice = 0;
   let takeProfitPrice = 0;
   let barsInTrade = 0;
+  // Pending fills are filled at the OPEN of the next bar (eliminates look-ahead bias).
+  let pendingEntry = false;
+  let pendingExit = false;
 
   const startIndex = Math.min(candles.length - 1, getStrategyWarmup(strategy));
   const maxBarsInTrade = getMaxBarsInTrade(candles.length, startIndex);
   let entrySignals = 0;
   let exitSignals = 0;
 
-  console.log(`[Custom Backtest] Starting: ${candles.length} candles, warmup=${startIndex}, maxBars=${maxBarsInTrade}`);
+  console.log(`[Custom Backtest] Starting: ${candles.length} candles, warmup=${startIndex}, maxBars=${maxBarsInTrade}, commPct=${commPct}`);
 
   for (let i = startIndex; i < candles.length; i++) {
-    const price = candles[i].close;
+    const bar = candles[i];
+    const price = bar.close;
 
-    // Track equity
+    // --- 1. Execute pending exit at this bar's OPEN (signal generated previous bar) ---
+    if (inPosition && pendingExit) {
+      const exitPrice = bar.open;
+      const exitCommission = exitPrice * positionQty * commPct;
+      const grossPnl = (exitPrice - entryPrice) * positionQty;
+      const netPnl = grossPnl - exitCommission; // entry commission already deducted at entry
+      capital += exitPrice * positionQty - exitCommission; // return notional minus fee
+      trades.push({
+        entryTime, exitTime: bar.time,
+        entryPrice, exitPrice, side: 'long',
+        quantity: positionQty, pnl: netPnl,
+        pnlPct: (netPnl / (entryPrice * positionQty)) * 100,
+        exitReason: 'signal',
+        duration: i - entryIndex,
+      });
+      inPosition = false;
+      pendingExit = false;
+      barsInTrade = 0;
+      stopLossPrice = 0;
+      takeProfitPrice = 0;
+    }
+
+    // --- 2. Execute pending entry at this bar's OPEN ---
+    if (!inPosition && pendingEntry && i < candles.length - 1) {
+      const fillPrice = bar.open;
+      const requestedNotional = capital * (strategy.positionSizePct / 100);
+      // Account for entry commission so we don't oversize the position.
+      const cappedNotional = Math.min(requestedNotional, capital * 0.95) / (1 + commPct);
+      positionQty = cappedNotional / fillPrice;
+      if (positionQty > 0.001) {
+        const entryCommission = fillPrice * positionQty * commPct;
+        capital -= fillPrice * positionQty + entryCommission;
+
+        entryPrice = fillPrice;
+        entryTime = bar.time;
+        entryIndex = i;
+        inPosition = true;
+        barsInTrade = 0;
+
+        const currentATR = atr[i] || fillPrice * 0.02;
+        stopLossPrice = strategy.stopLoss.type === 'percentage'
+          ? fillPrice * (1 - strategy.stopLoss.value / 100)
+          : fillPrice - currentATR * strategy.stopLoss.value;
+
+        if (strategy.takeProfit.type === 'percentage') {
+          takeProfitPrice = fillPrice * (1 + strategy.takeProfit.value / 100);
+        } else {
+          const riskDistance = fillPrice - stopLossPrice;
+          takeProfitPrice = fillPrice + riskDistance * strategy.takeProfit.value;
+        }
+      }
+      pendingEntry = false;
+    }
+
+    // --- 3. Mark-to-market for equity curve ---
     let currentEquity = capital;
     if (inPosition) {
-      currentEquity = capital + (price - entryPrice) * positionQty;
+      currentEquity = capital + price * positionQty;
       barsInTrade++;
     }
-    equityCurve.push({ time: candles[i].time, equity: currentEquity });
-
+    equityCurve.push({ time: bar.time, equity: currentEquity });
     if (currentEquity > peakCapital) peakCapital = currentEquity;
     const dd = peakCapital - currentEquity;
     if (dd > maxDrawdown) maxDrawdown = dd;
-    drawdownCurve.push({ time: candles[i].time, drawdown: peakCapital > 0 ? (dd / peakCapital) * 100 : 0 });
+    drawdownCurve.push({ time: bar.time, drawdown: peakCapital > 0 ? (dd / peakCapital) * 100 : 0 });
 
-    if (inPosition) {
-      // Check stop loss / take profit
+    // --- 4. Intrabar SL / TP (filled at trigger price, pessimistic SL-first if both hit) ---
+    if (inPosition && barsInTrade > 0) {
+      const hitSL = bar.low <= stopLossPrice;
+      const hitTP = bar.high >= takeProfitPrice;
       let exitPrice = 0;
       let exitReason: StrategyTrade['exitReason'] = 'signal';
-
-      if (candles[i].low <= stopLossPrice) {
+      if (hitSL && hitTP) {
+        // Both touched intrabar — assume worst case (SL first).
         exitPrice = stopLossPrice;
         exitReason = 'stop_loss';
-      } else if (candles[i].high >= takeProfitPrice) {
+      } else if (hitSL) {
+        exitPrice = stopLossPrice;
+        exitReason = 'stop_loss';
+      } else if (hitTP) {
         exitPrice = takeProfitPrice;
         exitReason = 'take_profit';
-      } else if (evaluateAllConditions(strategy.exitConditions, i, indicators)) {
-        exitPrice = price;
-        exitReason = 'signal';
-        exitSignals++;
       } else if (barsInTrade >= maxBarsInTrade) {
         exitPrice = price;
         exitReason = 'time_exit';
-      } else if (barsInTrade >= Math.max(6, Math.floor(maxBarsInTrade * 0.6))) {
-        const pnlPct = Math.abs((price - entryPrice) / entryPrice);
-        if (pnlPct < 0.003) {
-          exitPrice = price;
-          exitReason = 'time_exit';
-        }
       }
 
       if (exitPrice > 0) {
+        const exitCommission = exitPrice * positionQty * commPct;
         const grossPnl = (exitPrice - entryPrice) * positionQty;
-        const commission = (entryPrice + exitPrice) * positionQty * strategy.commissionPct;
-        const netPnl = grossPnl - commission;
-        capital += netPnl;
-
+        const netPnl = grossPnl - exitCommission;
+        capital += exitPrice * positionQty - exitCommission;
         trades.push({
-          entryTime, exitTime: candles[i].time,
+          entryTime, exitTime: bar.time,
           entryPrice, exitPrice, side: 'long',
           quantity: positionQty, pnl: netPnl,
           pnlPct: (netPnl / (entryPrice * positionQty)) * 100,
@@ -284,42 +336,24 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
           duration: i - entryIndex,
         });
         inPosition = false;
+        pendingExit = false;
         barsInTrade = 0;
         stopLossPrice = 0;
         takeProfitPrice = 0;
       }
     }
 
-    if (!inPosition && i < candles.length - 1) {
-      const hasEntrySignal = evaluateAllConditions(strategy.entryConditions, i, indicators);
-
-      if (hasEntrySignal) {
-        entrySignals++;
-        const requestedPositionValue = capital * (strategy.positionSizePct / 100);
-        const cappedPositionValue = Math.min(requestedPositionValue, capital * 0.95);
-        positionQty = cappedPositionValue / price;
-        if (positionQty <= 0.001) continue;
-
-        entryPrice = price;
-        entryTime = candles[i].time;
-        entryIndex = i;
-        inPosition = true;
-        barsInTrade = 0;
-
-        // Calculate stop loss
-        const currentATR = atr[i] || price * 0.02;
-        if (strategy.stopLoss.type === 'percentage') {
-          stopLossPrice = price * (1 - strategy.stopLoss.value / 100);
-        } else {
-          stopLossPrice = price - currentATR * strategy.stopLoss.value;
+    // --- 5. Evaluate signals on CLOSED bar — schedule for next bar's open ---
+    if (i < candles.length - 1) {
+      if (inPosition && !pendingExit) {
+        if (evaluateAllConditions(strategy.exitConditions, i, indicators)) {
+          pendingExit = true;
+          exitSignals++;
         }
-
-        // Calculate take profit
-        if (strategy.takeProfit.type === 'percentage') {
-          takeProfitPrice = price * (1 + strategy.takeProfit.value / 100);
-        } else {
-          const riskDistance = price - stopLossPrice;
-          takeProfitPrice = price + riskDistance * strategy.takeProfit.value;
+      } else if (!inPosition && !pendingEntry) {
+        if (evaluateAllConditions(strategy.entryConditions, i, indicators)) {
+          pendingEntry = true;
+          entrySignals++;
         }
       }
     }
@@ -327,17 +361,19 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
 
   console.log(`[Custom Backtest] Entry signals: ${entrySignals}, Exit signals: ${exitSignals}, Trades closed: ${trades.length}`);
 
-  // Close remaining position
+  // Close remaining position at the last bar's close (forced end-of-data exit)
   if (inPosition) {
-    const lastPrice = candles[candles.length - 1].close;
-    const grossPnl = (lastPrice - entryPrice) * positionQty;
-    const commission = (entryPrice + lastPrice) * positionQty * strategy.commissionPct;
-    capital += grossPnl - commission;
+    const lastBar = candles[candles.length - 1];
+    const exitPrice = lastBar.close;
+    const exitCommission = exitPrice * positionQty * commPct;
+    const grossPnl = (exitPrice - entryPrice) * positionQty;
+    const netPnl = grossPnl - exitCommission;
+    capital += exitPrice * positionQty - exitCommission;
     trades.push({
-      entryTime, exitTime: candles[candles.length - 1].time,
-      entryPrice, exitPrice: lastPrice, side: 'long',
-      quantity: positionQty, pnl: grossPnl - commission,
-      pnlPct: ((grossPnl - commission) / (entryPrice * positionQty)) * 100,
+      entryTime, exitTime: lastBar.time,
+      entryPrice, exitPrice, side: 'long',
+      quantity: positionQty, pnl: netPnl,
+      pnlPct: (netPnl / (entryPrice * positionQty)) * 100,
       exitReason: 'end',
       duration: candles.length - 1 - entryIndex,
     });
