@@ -1459,6 +1459,18 @@ export default function BacktestPage() {
                 <GlassMetricCard label="Avg Win" value={`₹${presetResult.avgWin.toFixed(0)}`} positive />
                 <GlassMetricCard label="Avg Loss" value={`₹${presetResult.avgLoss.toFixed(0)}`} positive={false} />
               </div>
+              {/* Tear Sheet — institutional risk/return metrics */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <GlassMetricCard label="Sortino" value={presetResult.tearSheet.sortinoRatio.toFixed(2)} positive={presetResult.tearSheet.sortinoRatio > 1} />
+                <GlassMetricCard label="CAGR" value={`${presetResult.tearSheet.cagr >= 0 ? '+' : ''}${presetResult.tearSheet.cagr.toFixed(1)}%`} positive={presetResult.tearSheet.cagr > 0} />
+                <GlassMetricCard label="VaR 95%" value={`-${presetResult.tearSheet.varPct95.toFixed(2)}%`} sub="1-bar loss" positive={presetResult.tearSheet.varPct95 < 2} />
+                <GlassMetricCard label="Exposure" value={`${presetResult.tearSheet.exposurePct.toFixed(0)}%`} sub="time in market" />
+                <GlassMetricCard label="Avg R" value={presetResult.tearSheet.avgRMultiple.toFixed(2)} sub="per trade" positive={presetResult.tearSheet.avgRMultiple > 0} />
+                <GlassMetricCard label="Expectancy" value={`${presetResult.tearSheet.expectancyR.toFixed(2)}R`} positive={presetResult.tearSheet.expectancyR > 0} />
+                <GlassMetricCard label="Total R" value={presetResult.tearSheet.sumRMultiple.toFixed(1)} positive={presetResult.tearSheet.sumRMultiple > 0} />
+                <GlassMetricCard label="Total Trades" value={presetResult.totalTrades.toString()} />
+              </div>
+
 
               <Accordion type="single" collapsible defaultValue="equity">
                 <AccordionItem value="equity" className="glass-card rounded-2xl overflow-hidden border-0">
@@ -1629,6 +1641,17 @@ export default function BacktestPage() {
                   <GlassMetricCard label="Avg Win" value={`₹${customResult.avgWin.toFixed(0)}`} positive />
                   <GlassMetricCard label="Avg Loss" value={`₹${customResult.avgLoss.toFixed(0)}`} positive={false} />
                 </div>
+                {/* Tear Sheet — institutional risk/return metrics */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <GlassMetricCard label="Sortino" value={customResult.tearSheet.sortinoRatio.toFixed(2)} positive={customResult.tearSheet.sortinoRatio > 1} />
+                  <GlassMetricCard label="CAGR" value={`${customResult.tearSheet.cagr >= 0 ? '+' : ''}${customResult.tearSheet.cagr.toFixed(1)}%`} positive={customResult.tearSheet.cagr > 0} />
+                  <GlassMetricCard label="VaR 95%" value={`-${customResult.tearSheet.varPct95.toFixed(2)}%`} sub="1-bar loss" positive={customResult.tearSheet.varPct95 < 2} />
+                  <GlassMetricCard label="Exposure" value={`${customResult.tearSheet.exposurePct.toFixed(0)}%`} sub="time in market" />
+                  <GlassMetricCard label="Avg R" value={customResult.tearSheet.avgRMultiple.toFixed(2)} sub="per trade" positive={customResult.tearSheet.avgRMultiple > 0} />
+                  <GlassMetricCard label="Expectancy" value={`${customResult.tearSheet.expectancyR.toFixed(2)}R`} positive={customResult.tearSheet.expectancyR > 0} />
+                  <GlassMetricCard label="Total R" value={customResult.tearSheet.sumRMultiple.toFixed(1)} positive={customResult.tearSheet.sumRMultiple > 0} />
+                </div>
+
 
                 <div className="relative">
                   <LWChart

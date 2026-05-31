@@ -1,6 +1,7 @@
 // Technical Indicators Library — Enhanced with Regime Detection, ADX, VWAP
 // All calculations are pure functions operating on OHLCV candle data
 import { calculateCharges, type ChargeMarket } from './tradingCharges';
+import { computeTearSheet, type TearSheetMetrics } from './tearsheet';
 
 export interface OHLCV {
   time: number;
@@ -539,6 +540,8 @@ export interface BacktestTrade {
   pnlPct: number;
   signal: 'buy' | 'sell';
   confidence: number;
+  /** |entry − stop| × qty in candle currency. Drives R-multiples. */
+  initialRisk?: number;
 }
 
 export interface BacktestResult {
@@ -557,6 +560,7 @@ export interface BacktestResult {
   calmarRatio: number;
   equityCurve: { time: number; equity: number }[];
   trades: BacktestTrade[];
+  tearSheet: TearSheetMetrics;
 }
 
 const DEFAULT_BACKTEST_CONFIG: BacktestConfig = {
@@ -597,6 +601,8 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
   let takeProfit = 0;
   let entryConfidence = 0;
   let barsInTrade = 0;
+  let entryRisk = 0;        // |entry − stop| × qty captured at entry, for R-multiples
+  let barsInPosition = 0;   // exposure counter
 
   // Walk through candles with a sliding window
   const windowSize = 50; // Reduced from 100 to allow earlier signals
@@ -619,6 +625,7 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
         : (entryPrice - price) * positionQty;
       currentEquity = capital + unrealizedPnl;
       barsInTrade++;
+      barsInPosition++;
     }
     equityCurve.push({ time: currentCandle.time, equity: currentEquity });
 
@@ -680,6 +687,7 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
           pnlPct: (netPnl / (entryPrice * positionQty)) * 100,
           signal: positionSide === 'long' ? 'buy' : 'sell',
           confidence: entryConfidence,
+          initialRisk: entryRisk,
         });
         inPosition = false;
         barsInTrade = 0;
@@ -724,6 +732,7 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
           stopLoss = price + slDistance;
           takeProfit = price - atr * cfg.takeProfitATRMultiplier;
         }
+        entryRisk = slDistance * positionQty; // both sides risk same distance to stop
         inPosition = true;
       }
     }
@@ -747,6 +756,7 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
       pnlPct: ((grossPnl - commission) / (entryPrice * positionQty)) * 100,
       signal: positionSide === 'long' ? 'buy' : 'sell',
       confidence: entryConfidence,
+      initialRisk: entryRisk,
     });
   }
 
@@ -778,10 +788,14 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
 
   const calmarRatio = maxDrawdownPct > 0 ? totalReturnPct / maxDrawdownPct : 0;
 
+  const exposurePct = equityCurve.length > 0 ? (barsInPosition / equityCurve.length) * 100 : 0;
+  const tearSheet = computeTearSheet(equityCurve, trades, cfg.initialCapital, exposurePct);
+
   return {
     totalReturn, totalReturnPct, sharpeRatio, maxDrawdown, maxDrawdownPct,
     winRate, profitFactor, totalTrades: trades.length,
     winningTrades: wins.length, losingTrades: losses.length,
     avgWin, avgLoss, calmarRatio, equityCurve, trades,
+    tearSheet,
   };
 }

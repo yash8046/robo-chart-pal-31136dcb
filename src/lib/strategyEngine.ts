@@ -1,6 +1,7 @@
 // Custom Strategy Builder Engine
 import { OHLCV, calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands, calcATR } from './technicalIndicators';
 import { calculateCharges, type ChargeMarket } from './tradingCharges';
+import { computeTearSheet, type TearSheetMetrics } from './tearsheet';
 
 export type IndicatorType = 'EMA' | 'SMA' | 'RSI' | 'MACD' | 'BollingerBands' | 'ATR';
 
@@ -74,6 +75,8 @@ export interface StrategyTrade {
   pnlPct: number;
   exitReason: 'signal' | 'stop_loss' | 'take_profit' | 'time_exit' | 'end';
   duration: number; // in candles
+  /** Total monetary risk taken at entry = |entry − stop| × qty. Used for R-multiples. */
+  initialRisk?: number;
 }
 
 export interface StrategyResult {
@@ -92,6 +95,7 @@ export interface StrategyResult {
   equityCurve: { time: number; equity: number }[];
   drawdownCurve: { time: number; drawdown: number }[];
   trades: StrategyTrade[];
+  tearSheet: TearSheetMetrics;
 }
 
 // Compute all indicator values for the strategy
@@ -247,6 +251,8 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
   let stopLossPrice = 0;
   let takeProfitPrice = 0;
   let barsInTrade = 0;
+  let entryRisk = 0;        // |entry − stop| × qty, captured at fill for R-multiples
+  let barsInPosition = 0;   // running tally for exposure %
   // Pending fills are filled at the OPEN of the next bar (eliminates look-ahead bias).
   let pendingEntry = false;
   let pendingExit = false;
@@ -276,6 +282,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
         pnlPct: (netPnl / (entryPrice * positionQty)) * 100,
         exitReason: 'signal',
         duration: i - entryIndex,
+        initialRisk: entryRisk,
       });
       inPosition = false;
       pendingExit = false;
@@ -312,9 +319,15 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
           const riskDistance = fillPrice - stopLossPrice;
           takeProfitPrice = fillPrice + riskDistance * strategy.takeProfit.value;
         }
+        // Lock in monetary risk for R-multiple math (clamped to positive).
+        entryRisk = Math.max(0, (fillPrice - stopLossPrice) * positionQty);
       }
       pendingEntry = false;
     }
+
+    // Exposure counter (after entry fill so the entry bar counts as held).
+    if (inPosition) barsInPosition++;
+
 
     // --- 3. Mark-to-market for equity curve ---
     let currentEquity = capital;
@@ -362,6 +375,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
           pnlPct: (netPnl / (entryPrice * positionQty)) * 100,
           exitReason,
           duration: i - entryIndex,
+          initialRisk: entryRisk,
         });
         inPosition = false;
         pendingExit = false;
@@ -404,6 +418,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
       pnlPct: (netPnl / (entryPrice * positionQty)) * 100,
       exitReason: 'end',
       duration: candles.length - 1 - entryIndex,
+      initialRisk: entryRisk,
     });
   }
 
@@ -432,11 +447,15 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
     : 0;
   const sharpeRatio = stdReturn > 0 ? (meanReturn / stdReturn) * Math.sqrt(252) : 0;
 
+  const exposurePct = equityCurve.length > 0 ? (barsInPosition / equityCurve.length) * 100 : 0;
+  const tearSheet = computeTearSheet(equityCurve, trades, strategy.initialCapital, exposurePct);
+
   return {
     totalReturn, totalReturnPct, sharpeRatio, maxDrawdown, maxDrawdownPct,
     winRate, profitFactor, totalTrades: trades.length,
     winningTrades: wins.length, losingTrades: losses.length,
     avgWin, avgLoss, equityCurve, drawdownCurve, trades,
+    tearSheet,
   };
 }
 
