@@ -48,6 +48,9 @@ export interface StrategyDefinition {
   initialCapital: number;
   positionSizePct: number; // % of capital per trade
   commissionPct: number;
+  /** Per-side slippage as a fraction (e.g. 0.0005 = 0.05%). Applied to every fill
+   *  on the worst side: longs pay more on entry and receive less on exit. */
+  slippagePct?: number;
 }
 
 export interface StrategyTrade {
