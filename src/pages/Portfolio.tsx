@@ -31,7 +31,7 @@ export default function Portfolio() {
   const navigate = useNavigate();
   useActiveCurrency();
   const { positions, trades, watchlist, loadFromDB: loadStockDB, balance, initialBalance, limitOrders } = useTradingStore();
-  const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr } = useCryptoStore();
+  const { positions: cryptoPositions, trades: cryptoTrades, loadFromDB: loadCryptoDB, usdToInr, limitOrders: cryptoLimitOrders } = useCryptoStore();
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [showAllTrades, setShowAllTrades] = useState(false);
   const [activeTab, setActiveTab] = useState<'positions' | 'sips'>('positions');
@@ -84,7 +84,12 @@ export default function Portfolio() {
   const totalReturn = totalInvested > 0 ? (totalPnl / totalInvested) * 100 : 0;
   const availableCash = calculateAvailableCash(initialBalance, balance, [...trades, ...cryptoTrades], totalInvested);
 
-  const totalTrades = trades.length + cryptoTrades.length;
+  const executedTrades = trades.length + cryptoTrades.length;
+  const openPositionsCount = positions.length + cryptoPositions.length;
+  const pendingOrdersCount =
+    limitOrders.filter((o) => o.status === 'pending' || o.status === 'open').length +
+    cryptoLimitOrders.filter((o) => o.status === 'pending').length;
+  const totalTrades = executedTrades + openPositionsCount + pendingOrdersCount;
   const winTrades = [...trades, ...cryptoTrades].filter(t => (t.pnl ?? 0) > 0).length;
   const loseTrades = [...trades, ...cryptoTrades].filter(t => (t.pnl ?? 0) < 0).length;
   const winRate = totalTrades > 0 ? ((winTrades / (winTrades + loseTrades || 1)) * 100) : 0;
@@ -94,7 +99,8 @@ export default function Portfolio() {
 
   const visibleTrades = showAllTrades ? recentTrades : recentTrades.slice(0, 5);
   const hasOpenOrders = limitOrders.some((o) => o.status === 'pending' || o.status === 'open');
-  const hasHoldings = availablePositions.length > 0 || cryptoPositions.length > 0 || sipHoldings.length > 0 || hasOpenOrders;
+  const hasCryptoLimitOrders = cryptoLimitOrders.some((o) => o.status === 'pending');
+  const hasHoldings = availablePositions.length > 0 || cryptoPositions.length > 0 || sipHoldings.length > 0 || hasOpenOrders || hasCryptoLimitOrders;
 
   return (
     <DesktopLayout>
@@ -229,6 +235,33 @@ export default function Portfolio() {
             {hasOpenOrders && (
               <div>
                 <OpenOrders />
+              </div>
+            )}
+
+            {cryptoLimitOrders.some((o) => o.status === 'pending') && (
+              <div>
+                <div className="flex items-center gap-1.5 mb-2 px-1">
+                  <Bitcoin className="w-3.5 h-3.5 text-primary/60" />
+                  <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Crypto Limit Orders</span>
+                </div>
+                <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/30">
+                  {cryptoLimitOrders.filter((o) => o.status === 'pending').map((o) => (
+                    <div key={o.id} className="flex items-center justify-between px-3 py-2.5 text-[12px]">
+                      <div className="min-w-0">
+                        <div className="font-mono font-semibold text-foreground/85">{o.pair.replace('USDT', '')} · BUY</div>
+                        <div className="text-[10px] text-muted-foreground/60 font-mono">
+                          {o.quantity} @ {formatINR(o.limitPriceInr)}
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => { useCryptoStore.getState().cancelLimitOrder(o.id, 'user_cancel'); toast.success('Order cancelled'); }}
+                        className="px-2.5 py-1 rounded-lg bg-loss/10 text-loss text-[10px] font-semibold active:scale-95"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -590,7 +623,12 @@ export default function Portfolio() {
                 >
                   <Download className="w-3 h-3" /> CSV
                 </button>
-                <span className="text-[10px] text-muted-foreground/40 font-mono">{totalTrades} total</span>
+                <span className="text-[10px] text-muted-foreground/40 font-mono">
+                  {executedTrades} filled
+                  {(openPositionsCount + pendingOrdersCount) > 0 && (
+                    <> · {openPositionsCount} open · {pendingOrdersCount} queued</>
+                  )}
+                </span>
               </div>
             </div>
             <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/20">

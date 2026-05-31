@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { useTradingStore } from '@/stores/tradingStore';
-import { fetchLiveTicker } from '@/lib/binanceApi';
+import { fetchLiveTicker, fetchAllTickers } from '@/lib/binanceApi';
 import { assertFreshCryptoTicker, logTradePrice } from '@/lib/tradePriceSafety';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { calculateCharges, calculateRealizedPnL } from '@/lib/tradingCharges';
@@ -31,6 +31,20 @@ export interface CryptoTrade {
   charges?: number;
   netAmount?: number;
   mode?: 'regular' | 'sip';
+}
+
+export interface CryptoLimitOrder {
+  id: string;
+  pair: string;
+  side: 'buy';
+  limitPriceUsd: number;
+  limitPriceInr: number;
+  quantity: number;
+  status: 'pending' | 'filled' | 'cancelled' | 'expired';
+  createdAt: number;
+  expiresAt: number;
+  filledAt?: number;
+  cancelReason?: string;
 }
 
 export interface CryptoPair {
@@ -161,6 +175,7 @@ interface CryptoState {
   selectedInterval: string;
   positions: CryptoPosition[];
   trades: CryptoTrade[];
+  limitOrders: CryptoLimitOrder[];
   usdToInr: number;
   setSelectedPair: (pair: string) => void;
   setSelectedInterval: (interval: string) => void;
@@ -169,6 +184,9 @@ interface CryptoState {
   updatePositionPrice: (pair: string, price: number) => void;
   loadExchangeRate: () => Promise<void>;
   loadFromDB: () => Promise<void>;
+  placeLimitOrder: (pair: string, limitPriceUsd: number, quantity: number, ttlMs?: number) => Promise<CryptoLimitOrder | null>;
+  cancelLimitOrder: (id: string, reason?: string) => void;
+  checkLimitOrders: () => Promise<void>;
 }
 
 export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
@@ -178,6 +196,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   selectedInterval: '5m',
   positions: [],
   trades: [],
+  limitOrders: [],
   usdToInr: 84.5,
 
   setSelectedPair: (pair) => set({ selectedPair: pair }),
@@ -472,9 +491,85 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     await get().loadFromDB();
     return true;
   },
+
+  placeLimitOrder: async (pair, limitPriceUsd, quantity, ttlMs = 7 * 24 * 60 * 60 * 1000) => {
+    if (!(limitPriceUsd > 0) || !(quantity > 0)) return null;
+    const state = get();
+    const order: CryptoLimitOrder = {
+      id: crypto.randomUUID(),
+      pair,
+      side: 'buy',
+      limitPriceUsd,
+      limitPriceInr: limitPriceUsd * state.usdToInr,
+      quantity,
+      status: 'pending',
+      createdAt: Date.now(),
+      expiresAt: Date.now() + ttlMs,
+    };
+    set({ limitOrders: [order, ...state.limitOrders] });
+    return order;
+  },
+
+  cancelLimitOrder: (id, reason) => {
+    set((s) => ({
+      limitOrders: s.limitOrders.map((o) =>
+        o.id === id && o.status === 'pending'
+          ? { ...o, status: 'cancelled', cancelReason: reason }
+          : o,
+      ),
+    }));
+  },
+
+  checkLimitOrders: async () => {
+    const state = get();
+    const pending = state.limitOrders.filter((o) => o.status === 'pending');
+    if (pending.length === 0) return;
+
+    const now = Date.now();
+    // expire stale orders first
+    const expired = pending.filter((o) => o.expiresAt <= now).map((o) => o.id);
+    if (expired.length > 0) {
+      set((s) => ({
+        limitOrders: s.limitOrders.map((o) =>
+          expired.includes(o.id) ? { ...o, status: 'expired' } : o,
+        ),
+      }));
+    }
+    const active = pending.filter((o) => o.expiresAt > now);
+    if (active.length === 0) return;
+
+    const pairs = Array.from(new Set(active.map((o) => o.pair)));
+    let tickers: Map<string, any>;
+    try {
+      tickers = await fetchAllTickers(pairs);
+    } catch {
+      return;
+    }
+
+    for (const order of active) {
+      const ticker = tickers.get(order.pair.toUpperCase());
+      const lastPriceUsd = ticker ? Number(ticker.lastPrice) : NaN;
+      if (!Number.isFinite(lastPriceUsd) || lastPriceUsd <= 0) continue;
+      // Buy limit triggers when market <= limit
+      if (lastPriceUsd > order.limitPriceUsd) continue;
+
+      try {
+        const ok = await get().executeTrade(order.pair, 'buy', lastPriceUsd, order.quantity);
+        if (ok) {
+          set((s) => ({
+            limitOrders: s.limitOrders.map((o) =>
+              o.id === order.id ? { ...o, status: 'filled', filledAt: Date.now() } : o,
+            ),
+          }));
+        }
+      } catch (e) {
+        // Skip; will retry on next tick. If balance insufficient, leave pending.
+      }
+    }
+  },
 }), {
   name: 'crypto-store',
-  version: 2,
+  version: 3,
   migrate: (persistedState: any) => {
     const state = persistedState as Partial<CryptoState>;
     const previousInitial = Number(state.initialBalance);
@@ -489,6 +584,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
 
     return {
       ...state,
+      limitOrders: state.limitOrders ?? [],
       initialBalance: SIMULATION_INITIAL_BALANCE,
       balance: Number.isFinite(adjustedBalance)
         ? Math.min(adjustedBalance, SIMULATION_INITIAL_BALANCE)
@@ -502,6 +598,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     selectedInterval: state.selectedInterval,
     positions: state.positions,
     trades: state.trades,
+    limitOrders: state.limitOrders,
     usdToInr: state.usdToInr,
   }),
 }));
