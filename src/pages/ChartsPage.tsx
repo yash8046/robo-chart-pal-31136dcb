@@ -62,6 +62,13 @@ export default function ChartsPage() {
   const [pane2Pair, setPane2Pair] = useState<string>('ETHUSDT');
   const [pane2Interval, setPane2Interval] = useState<string>('1h');
   const [isPhonePortrait, setIsPhonePortrait] = useState(false);
+  const [chartType, setChartType] = useState<ChartType>(() => loadChartType());
+  const [chartTypeOpen, setChartTypeOpen] = useState(false);
+  const handleChartTypeChange = (t: ChartType) => {
+    setChartType(t);
+    saveChartType(t);
+    setChartTypeOpen(false);
+  };
   const { trackFeatureUse } = useGamificationContext();
   useEffect(() => {
     const update = () => {
