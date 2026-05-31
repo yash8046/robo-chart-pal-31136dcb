@@ -32,6 +32,10 @@ interface Props {
   onToggle: (key: keyof SmartToggles) => void;
   replay: BarReplayState;
   onReplayChange: (patch: Partial<Omit<BarReplayState, 'total'>>) => void;
+  /** Symbol of the chart this panel will mutate (e.g. "RELIANCE" or "BTCUSDT"). */
+  targetSymbol?: string;
+  /** Which pane this targets when split-screen is active. Omit/undefined for single-pane. */
+  paneLabel?: 'Main chart' | 'Compare pane' | string;
 }
 
 const ROWS: { key: keyof SmartToggles; label: string; desc: string; icon: any; tint: string }[] = [
