@@ -29,6 +29,9 @@ import type { IndicatorConfig } from '@/hooks/useChartIndicators';
 import { INDICATOR_INDEX } from './indicatorLibrary';
 import { PACK_100 } from './indicatorPack100';
 import { PACK_200 } from './indicatorPack200';
+import { PACK_300 } from './indicatorPack300';
+import { PACK_400 } from './indicatorPack400';
+import { PACK_500 } from './indicatorPack500';
 
 // Per-pane scaleMargins. We stack oscillators in their own bottom pane.
 const OSC_MARGINS = { top: 0.72, bottom: 0.02 };
