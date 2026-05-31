@@ -585,6 +585,8 @@ export default function CryptoChart({
         onToggleMagnet={toggleMagnet}
         showPatterns={showPatterns}
         onTogglePatterns={togglePatterns}
+        chartType={chartType}
+        onChartTypeChange={onChartTypeChange}
         bottomOffset={0}
         railInline
       />
