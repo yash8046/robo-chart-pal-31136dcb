@@ -190,8 +190,153 @@ function LogicToggle({ value, onChange, disabled, accent }: { value: 'AND' | 'OR
   );
 }
 
+// ============ Logic Tree helpers & editor ============
+
+const newCondId = () => `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+const newGroupId = () => `g_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+
+const makeCondLeaf = (): LogicNode => ({
+  kind: 'cond',
+  cond: { id: newCondId(), left: 'price', operator: '>', right: 'sma1' },
+});
+
+const flatToTree = (conds: RuleCondition[], op: LogicOp): LogicNode => ({
+  kind: 'group', id: newGroupId(), op,
+  children: conds.length ? conds.map(c => ({ kind: 'cond' as const, cond: c })) : [makeCondLeaf()],
+});
+
+const treeToFlat = (node: LogicNode): { conditions: RuleCondition[]; op: LogicOp } => {
+  // Best-effort flatten: only top-level conds are preserved; nested groups are lost.
+  if (node.kind === 'cond') return { conditions: [node.cond], op: 'AND' };
+  return {
+    op: node.op,
+    conditions: node.children.filter(c => c.kind === 'cond').map(c => (c as { kind: 'cond'; cond: RuleCondition }).cond),
+  };
+};
+
+const hasNestedGroups = (node: LogicNode): boolean =>
+  node.kind === 'group' && node.children.some(c => c.kind === 'group');
+
+// Replace a node at the given path inside a tree. Path is an array of child indices.
+const updateAtPath = (root: LogicNode, path: number[], updater: (n: LogicNode) => LogicNode | null): LogicNode | null => {
+  if (path.length === 0) return updater(root);
+  if (root.kind !== 'group') return root;
+  const [idx, ...rest] = path;
+  const child = root.children[idx];
+  if (!child) return root;
+  const updated = updateAtPath(child, rest, updater);
+  const newChildren = [...root.children];
+  if (updated === null) newChildren.splice(idx, 1);
+  else newChildren[idx] = updated;
+  return { ...root, children: newChildren };
+};
+
+function LogicTreeEditor({
+  root, onChange, accent, depth = 0, path = [],
+}: {
+  root: LogicNode;
+  onChange: (next: LogicNode | null) => void;
+  accent: 'gain' | 'loss';
+  depth?: number;
+  path?: number[];
+}) {
+  if (root.kind === 'cond') {
+    return (
+      <ConditionRow
+        condition={root.cond}
+        onChange={c => onChange({ kind: 'cond', cond: c })}
+        onRemove={() => onChange(null)}
+      />
+    );
+  }
+
+  const accentText = accent === 'gain' ? 'text-gain' : 'text-loss';
+  const accentBg = accent === 'gain' ? 'bg-gain/10 border-gain/20' : 'bg-loss/10 border-loss/20';
+  const updateChild = (idx: number, child: LogicNode | null) => {
+    const next = [...root.children];
+    if (child === null) next.splice(idx, 1); else next[idx] = child;
+    onChange({ ...root, children: next });
+  };
+  const canNest = depth < 2; // Cap recursion at 3 levels for sane mobile UI.
+
+  return (
+    <div className={`rounded-xl border ${accentBg} ${depth === 0 ? 'p-2.5' : 'p-2'} space-y-2`}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <LogicToggle
+            value={root.op}
+            onChange={op => onChange({ ...root, op })}
+            disabled={root.children.length < 2}
+            accent={accent}
+          />
+          {depth > 0 && (
+            <span className="text-[9px] text-muted-foreground/60 font-mono">group</span>
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onChange({ ...root, children: [...root.children, makeCondLeaf()] })}
+            className={`flex items-center gap-1 text-[10px] ${accentText} hover:opacity-80 px-1.5 py-0.5 rounded`}
+          >
+            <Plus className="w-3 h-3" /> Cond
+          </button>
+          {canNest && (
+            <button
+              type="button"
+              onClick={() => onChange({
+                ...root,
+                children: [...root.children, { kind: 'group', id: newGroupId(), op: root.op === 'AND' ? 'OR' : 'AND', children: [makeCondLeaf()] }],
+              })}
+              className={`flex items-center gap-1 text-[10px] ${accentText} hover:opacity-80 px-1.5 py-0.5 rounded`}
+            >
+              <Plus className="w-3 h-3" /> Group
+            </button>
+          )}
+          {depth > 0 && (
+            <button
+              type="button"
+              onClick={() => onChange(null)}
+              className="text-muted-foreground/60 hover:text-loss p-0.5 rounded"
+              aria-label="Remove group"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        {root.children.map((child, i) => (
+          <div key={child.kind === 'cond' ? child.cond.id : child.id}>
+            {i > 0 && (
+              <div className="flex justify-center -my-1">
+                <span className={`text-[9px] font-bold ${accentText} px-2 py-0.5 rounded-full ${accentBg} border`}>
+                  {root.op}
+                </span>
+              </div>
+            )}
+            <LogicTreeEditor
+              root={child}
+              onChange={c => updateChild(i, c)}
+              accent={accent}
+              depth={depth + 1}
+              path={[...path, i]}
+            />
+          </div>
+        ))}
+        {root.children.length === 0 && (
+          <p className="text-[10px] text-muted-foreground/40 italic text-center py-2">Empty group</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 
 // ============ Main Page ============
+
+
 
 export default function StrategyBuilderPage() {
   const { gateWithAd: gateStrategy, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, credits, creditCost } = useRewardedAd('Strategy Backtest');
