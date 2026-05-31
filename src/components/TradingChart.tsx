@@ -307,11 +307,7 @@ export default function TradingChart({
         },
       });
 
-      const candleSeries = chart.addSeries(CandlestickSeries, {
-        upColor: '#00E6A8', downColor: '#FF6B7A',
-        borderDownColor: '#FF6B7A', borderUpColor: '#00E6A8',
-        wickDownColor: 'rgba(255, 107, 122, 0.85)', wickUpColor: 'rgba(0, 230, 168, 0.85)',
-      });
+      const candleSeries = addPriceSeries(chart, chartType);
 
       const volumeSeries = chart.addSeries(HistogramSeries, {
         priceFormat: { type: 'volume' }, priceScaleId: '',
@@ -337,7 +333,7 @@ export default function TradingChart({
             color: c.close >= c.open ? 'rgba(0, 230, 168, 0.22)' : 'rgba(255, 107, 122, 0.22)',
           }));
 
-          candleSeries.setData(candleData);
+          applyPriceData(candleSeries, candleData, chartType);
           volumeSeries.setData(volData);
           candleDataRef.current = candleData;
           rawCandlesRef.current = resp.candles.map(c => ({
