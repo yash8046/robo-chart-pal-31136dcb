@@ -146,13 +146,32 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
     setProcessing(true);
     try {
       if (isBuy && orderType === 'limit') {
-        if (priceInr > limitPriceValue) {
-          toast.error('Limit price not reached yet');
+        // Queue a real limit order. Convert INR limit price back to USD
+        // so the watcher can compare with Binance USD ticker.
+        const limitPriceUsd = usdToInr > 0 ? limitPriceValue / usdToInr : 0;
+        if (!(limitPriceUsd > 0)) {
+          toast.error('Enter a valid limit price');
           setProcessing(false);
           return;
         }
+        const order = await placeLimitOrder(pair, limitPriceUsd, qty);
+        if (!order) {
+          toast.error('Could not queue limit order');
+          setProcessing(false);
+          return;
+        }
+        setSuccess(true);
+        triggerHaptic();
+        toast.success(
+          priceUsd <= limitPriceUsd
+            ? 'Limit order queued — will fill at next tick'
+            : `Limit order queued at ${formatINR(limitPriceValue)}`,
+        );
+        trackActionForAd('order');
+        setTimeout(() => { onClose(); }, 1500);
+        return;
       }
-      
+
       const executed = await executeTrade(pair, side, priceUsd, qty);
       if (!executed) {
         toast.error('Order was not executed. Please check balance or quantity.');
