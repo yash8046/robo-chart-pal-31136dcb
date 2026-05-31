@@ -218,6 +218,18 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
   const atr = calcATR(candles);
   const commPct = strategy.commissionPct;
   const slipPct = strategy.slippagePct ?? 0.0005; // default 0.05% per side
+  const chargeMarket = strategy.chargeMarket;
+  const fxToInr = strategy.usdInrRate && strategy.usdInrRate > 0 ? strategy.usdInrRate : 1;
+  // Per-side fee in candle currency. Uses realistic broker table when
+  // chargeMarket is set, else falls back to the flat commPct.
+  const sideFee = (notional: number): number => {
+    if (chargeMarket) {
+      const inrNotional = notional * fxToInr;
+      const { total } = calculateCharges({ market: chargeMarket, notional: inrNotional, mode: 'regular' });
+      return total / fxToInr; // back to candle currency
+    }
+    return notional * commPct;
+  };
 
   let capital = strategy.initialCapital;
   let peakCapital = capital;
