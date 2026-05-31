@@ -38,6 +38,8 @@ export interface RuleCondition {
 export type StopLossType = 'percentage' | 'atr';
 export type TakeProfitType = 'percentage' | 'rr_ratio';
 
+export type LogicOp = 'AND' | 'OR';
+
 export interface StrategyDefinition {
   name: string;
   description: string;
@@ -45,6 +47,10 @@ export interface StrategyDefinition {
   indicators: IndicatorConfig[];
   entryConditions: RuleCondition[];
   exitConditions: RuleCondition[];
+  /** How to combine entryConditions. Defaults to 'AND' for backward compat. */
+  entryLogic?: LogicOp;
+  /** How to combine exitConditions. Defaults to 'AND' for backward compat. */
+  exitLogic?: LogicOp;
   stopLoss: { type: StopLossType; value: number };
   takeProfit: { type: TakeProfitType; value: number };
   initialCapital: number;
