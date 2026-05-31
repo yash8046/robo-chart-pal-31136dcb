@@ -70,7 +70,7 @@ export default function ExplainTradeButton({ symbol, mode, timeframe, strategy, 
   const [explanation, setExplanation] = useState<string | null>(null);
   const [aiTier, setAiTier] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const { gateWithAd, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } =
+  const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } =
     useRewardedAd('Explain Trade', 1);
 
   const fetchExplanation = async () => {
