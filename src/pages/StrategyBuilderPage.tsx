@@ -214,23 +214,6 @@ const treeToFlat = (node: LogicNode): { conditions: RuleCondition[]; op: LogicOp
   };
 };
 
-const hasNestedGroups = (node: LogicNode): boolean =>
-  node.kind === 'group' && node.children.some(c => c.kind === 'group');
-
-// Replace a node at the given path inside a tree. Path is an array of child indices.
-const updateAtPath = (root: LogicNode, path: number[], updater: (n: LogicNode) => LogicNode | null): LogicNode | null => {
-  if (path.length === 0) return updater(root);
-  if (root.kind !== 'group') return root;
-  const [idx, ...rest] = path;
-  const child = root.children[idx];
-  if (!child) return root;
-  const updated = updateAtPath(child, rest, updater);
-  const newChildren = [...root.children];
-  if (updated === null) newChildren.splice(idx, 1);
-  else newChildren[idx] = updated;
-  return { ...root, children: newChildren };
-};
-
 function LogicTreeEditor({
   root, onChange, accent, depth = 0, path = [],
 }: {
