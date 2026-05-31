@@ -181,7 +181,7 @@ export const PACK_100: Record<string, { def: IndicatorDef; render: Renderer }> =
       params: [{ key: 'period', label: 'Length', default: 20, min: 2, max: 200, step: 1 }] },
     render: (c, p, col) => {
       const d = calcDonchian(c, p.period || 20);
-      return [{ title: 'Mid', color: col, values: d.middle, pane: 'price' }];
+      return [{ title: 'Mid', color: col, values: lane(d, 'middle'), pane: 'price' }];
     },
   },
   hl_mid: {
