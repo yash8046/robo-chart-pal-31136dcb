@@ -625,6 +625,7 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
         : (entryPrice - price) * positionQty;
       currentEquity = capital + unrealizedPnl;
       barsInTrade++;
+      barsInPosition++;
     }
     equityCurve.push({ time: currentCandle.time, equity: currentEquity });
 
