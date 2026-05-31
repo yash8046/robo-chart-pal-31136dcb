@@ -645,6 +645,7 @@ export default function ChartsPage() {
                     timeframeOverride={pane2Timeframe}
                     marketRegionOverride={pane2Region}
                     onTimeframeChange={setPane2Timeframe}
+                    chartType={chartType}
                   />
                 ) : (
                   <CryptoChart
@@ -652,6 +653,7 @@ export default function ChartsPage() {
                     pairOverride={pane2Pair}
                     intervalOverride={pane2Interval}
                     onIntervalChange={setPane2Interval}
+                    chartType={chartType}
                   />
                 )}
               </div>
