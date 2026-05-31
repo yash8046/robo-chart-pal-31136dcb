@@ -8,7 +8,9 @@ import TopBar from '@/components/TopBar';
 import { fetchKlines } from '@/lib/binanceApi';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { type OHLCV, type BacktestResult, type BacktestConfig, runBacktest } from '@/lib/technicalIndicators';
-import { CRYPTO_PAIRS } from '@/stores/cryptoStore';
+import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
+import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
+import type { ChargeMarket } from '@/lib/tradingCharges';
 import { supabase } from '@/integrations/supabase/client';
 import {
   type StrategyDefinition, type StrategyResult, type RuleCondition,
