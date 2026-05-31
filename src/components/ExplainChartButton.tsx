@@ -289,21 +289,35 @@ export default function ExplainChartButton({ symbol, mode, indicators, timeframe
                 {loading && <AnalysisSkeleton />}
 
                 {explanation && !loading && (
-                  <div className="space-y-2.5">
-                    {parseSections(explanation).map(section => (
-                      section.isHeading ? (
-                        <div key={section.id} className="pt-1.5 first:pt-0">
-                          <h4 className="text-[11px] font-bold text-foreground/90 uppercase tracking-wider">
-                            {section.text}
-                          </h4>
-                          <div className="mt-1 h-px w-8" style={{ background: 'linear-gradient(90deg, hsl(var(--primary) / 0.5), transparent)' }} />
-                        </div>
-                      ) : (
+                  <div className="space-y-2">
+                    {parseSections(explanation).map(section => {
+                      if (section.isHeading) {
+                        return (
+                          <div key={section.id} className="pt-2 first:pt-0">
+                            <h4 className="text-[11px] font-bold text-foreground/90 uppercase tracking-wider">
+                              {section.text}
+                            </h4>
+                            <div className="mt-1 h-px w-8" style={{ background: 'linear-gradient(90deg, hsl(var(--primary) / 0.5), transparent)' }} />
+                          </div>
+                        );
+                      }
+                      const isBullet = /^[-*]\s+/.test(section.text.trimStart());
+                      if (isBullet) {
+                        return (
+                          <div key={section.id} className="flex items-start gap-2 pl-0.5">
+                            <span className="mt-[7px] w-1 h-1 rounded-full bg-primary/70 flex-shrink-0" />
+                            <p className="text-[11.5px] text-foreground/80 leading-[1.55] flex-1" style={{ maxWidth: '42ch' }}>
+                              <RichText text={section.text} />
+                            </p>
+                          </div>
+                        );
+                      }
+                      return (
                         <p key={section.id} className="text-[11px] text-foreground/65 leading-[1.7]" style={{ maxWidth: '42ch' }}>
                           <RichText text={section.text} />
                         </p>
-                      )
-                    ))}
+                      );
+                    })}
 
                     {/* Disclaimer */}
                     <div className="flex items-start gap-1.5 pt-2.5 mt-1 border-t border-border/60">
