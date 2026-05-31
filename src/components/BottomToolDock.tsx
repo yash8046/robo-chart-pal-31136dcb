@@ -4,6 +4,8 @@ import { useDockOrder, type DockItemId } from '@/hooks/useDockOrder';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
 import ToolBottomSheet from '@/components/ToolBottomSheet';
 import DrawingToolsSheet from '@/components/DrawingToolsSheet';
+import ChartTypeMenu from '@/components/ChartTypeMenu';
+import type { ChartType } from '@/lib/chartTypes';
 import { categories, type DrawingMode, type DrawingLine } from '@/components/ChartDrawingTools';
 
 const RECENTS_KEY = 'algoinsight_recent_tools';
