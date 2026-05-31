@@ -365,18 +365,18 @@ export default function CryptoChart({
       color: c.close >= c.open ? 'rgba(0, 230, 168, 0.22)' : 'rgba(255, 107, 122, 0.22)',
     }));
 
-    candleSeriesRef.current.setData(formatted);
+    applyPriceData(candleSeriesRef.current, formatted, chartType);
     volumeSeriesRef.current.setData(volumes);
     formattedCandlesRef.current = formatted;
 
     if (markersRef.current) {
-      markersRef.current.detach();
+      try { markersRef.current.detach(); } catch {}
       markersRef.current = null;
     }
-    if (showPatterns && formatted.length > 2) {
+    if (showPatterns && formatted.length > 2 && !isScalarChartType(chartType)) {
       const markers = detectCandlestickPatterns(formatted);
       if (markers.length > 0) {
-        markersRef.current = createSeriesMarkers(candleSeriesRef.current, markers);
+        try { markersRef.current = createSeriesMarkers(candleSeriesRef.current, markers); } catch {}
       }
     }
 
@@ -385,7 +385,7 @@ export default function CryptoChart({
       chartApi?.timeScale().fitContent();
       initialFitDone.current = true;
     }
-  }, [candles, usdToInr, showPatterns, chartApi]);
+  }, [candles, usdToInr, showPatterns, chartApi, chartType]);
 
   const livePriceINR = livePrice * usdToInr;
   const isDrawingActive = drawingMode !== 'none';
