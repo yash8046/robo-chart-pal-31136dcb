@@ -102,15 +102,34 @@ export function calcBollingerBands(closes: number[], period = 20, stdDev = 2) {
 }
 
 export function calcATR(candles: OHLCV[], period = 14): number[] {
-  const trs: number[] = [candles[0].high - candles[0].low];
-  for (let i = 1; i < candles.length; i++) {
-    trs.push(Math.max(
+  // Wilder's smoothing (RMA) — the canonical ATR definition.
+  // First period-1 values are NaN; ATR[period-1] = SMA(TR, period);
+  // ATR[i] = (ATR[i-1] * (period - 1) + TR[i]) / period
+  const n = candles.length;
+  const result: number[] = new Array(n).fill(NaN);
+  if (n === 0) return result;
+
+  const trs: number[] = new Array(n);
+  trs[0] = candles[0].high - candles[0].low;
+  for (let i = 1; i < n; i++) {
+    trs[i] = Math.max(
       candles[i].high - candles[i].low,
       Math.abs(candles[i].high - candles[i - 1].close),
       Math.abs(candles[i].low - candles[i - 1].close)
-    ));
+    );
   }
-  return calcSMA(trs, period);
+
+  if (n < period) return result;
+
+  let sum = 0;
+  for (let i = 0; i < period; i++) sum += trs[i];
+  let atr = sum / period;
+  result[period - 1] = atr;
+  for (let i = period; i < n; i++) {
+    atr = (atr * (period - 1) + trs[i]) / period;
+    result[i] = atr;
+  }
+  return result;
 }
 
 export function calcReturns(closes: number[]): number[] {
