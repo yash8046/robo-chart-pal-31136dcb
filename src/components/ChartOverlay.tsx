@@ -1182,9 +1182,10 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
         }
         // Pattern label overlay (Harmonic / Elliott / SMC / Forecast)
         const label = PATTERN_LABEL[d.type as DrawingMode];
-        if (label && d.points && d.points.length && series && timeScale) {
+        if (label && d.points && d.points.length && series && chart) {
+          const ts = chart.timeScale();
           const pts = d.points
-            .map(p => ({ x: timeScale.timeToCoordinate(p.time as any), y: series.priceToCoordinate(p.price) }))
+            .map(p => ({ x: ts.timeToCoordinate(p.time as any), y: series.priceToCoordinate(p.price) }))
             .filter(p => p.x != null && p.y != null) as { x: number; y: number }[];
           if (pts.length) {
             // For polyline patterns, mark each pivot with its index (X-A-B-C-D or 1-2-3...)
