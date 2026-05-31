@@ -838,3 +838,307 @@ export function calcSSL(candles: OHLCV[], period = 10) {
   }
   return { up: sslUp, down: sslDn };
 }
+
+// ============================================================
+// v3 Expansion: 30+ additional indicators
+// ============================================================
+
+// ---- Helpers ----
+const _tp = (c: OHLCV) => (c.high + c.low + c.close) / 3;
+const _hl2 = (c: OHLCV) => (c.high + c.low) / 2;
+
+// Simple price transforms
+export function calcMedianPrice(candles: OHLCV[]): number[] {
+  return candles.map(_hl2);
+}
+export function calcTypicalPrice(candles: OHLCV[]): number[] {
+  return candles.map(_tp);
+}
+export function calcWeightedClose(candles: OHLCV[]): number[] {
+  return candles.map(c => (c.high + c.low + 2 * c.close) / 4);
+}
+
+// True Range (per bar)
+export function calcTrueRange(candles: OHLCV[]): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < candles.length; i++) {
+    const c = candles[i];
+    if (i === 0) { out.push(c.high - c.low); continue; }
+    const pc = candles[i - 1].close;
+    out.push(Math.max(c.high - c.low, Math.abs(c.high - pc), Math.abs(c.low - pc)));
+  }
+  return out;
+}
+
+// Normalized ATR (% of close)
+export function calcNATR(candles: OHLCV[], period = 14): number[] {
+  const atr = calcATR(candles, period);
+  return atr.map((v, i) => isNaN(v) ? NaN : (v / candles[i].close) * 100);
+}
+
+// Vortex Indicator (+VI / -VI)
+export function calcVortex(candles: OHLCV[], period = 14): { plus: number[]; minus: number[] } {
+  const len = candles.length;
+  const tr = calcTrueRange(candles);
+  const vmP: number[] = new Array(len).fill(0);
+  const vmM: number[] = new Array(len).fill(0);
+  for (let i = 1; i < len; i++) {
+    vmP[i] = Math.abs(candles[i].high - candles[i - 1].low);
+    vmM[i] = Math.abs(candles[i].low - candles[i - 1].high);
+  }
+  const plus: number[] = new Array(len).fill(NaN);
+  const minus: number[] = new Array(len).fill(NaN);
+  for (let i = period; i < len; i++) {
+    let sP = 0, sM = 0, sT = 0;
+    for (let j = i - period + 1; j <= i; j++) { sP += vmP[j]; sM += vmM[j]; sT += tr[j]; }
+    if (sT > 0) { plus[i] = sP / sT; minus[i] = sM / sT; }
+  }
+  return { plus, minus };
+}
+
+// KST (Know Sure Thing)
+export function calcKST(closes: number[]): { kst: number[]; signal: number[] } {
+  const roc = (p: number) => closes.map((_, i) => i < p ? NaN : ((closes[i] - closes[i - p]) / closes[i - p]) * 100);
+  const r1 = calcSMA(roc(10), 10);
+  const r2 = calcSMA(roc(15), 10);
+  const r3 = calcSMA(roc(20), 10);
+  const r4 = calcSMA(roc(30), 15);
+  const kst = closes.map((_, i) =>
+    [r1[i], r2[i], r3[i], r4[i]].some(isNaN) ? NaN : r1[i] * 1 + r2[i] * 2 + r3[i] * 3 + r4[i] * 4
+  );
+  return { kst, signal: calcSMA(kst, 9) };
+}
+
+// Schaff Trend Cycle (simplified)
+export function calcSTC(closes: number[], fast = 23, slow = 50, cycle = 10): number[] {
+  const ef = calcEMA(closes, fast);
+  const es = calcEMA(closes, slow);
+  const macd = closes.map((_, i) => isNaN(ef[i]) || isNaN(es[i]) ? NaN : ef[i] - es[i]);
+  const stoch = (vals: number[], p: number) => {
+    const out: number[] = new Array(vals.length).fill(NaN);
+    for (let i = p - 1; i < vals.length; i++) {
+      let lo = Infinity, hi = -Infinity;
+      for (let j = i - p + 1; j <= i; j++) { if (isNaN(vals[j])) { lo = NaN; break; } lo = Math.min(lo, vals[j]); hi = Math.max(hi, vals[j]); }
+      if (!isNaN(lo) && hi !== lo) out[i] = ((vals[i] - lo) / (hi - lo)) * 100;
+    }
+    return out;
+  };
+  const k1 = stoch(macd, cycle);
+  const d1 = calcEMA(k1, 3);
+  const k2 = stoch(d1, cycle);
+  return calcEMA(k2, 3);
+}
+
+// Trend Intensity Index
+export function calcTII(closes: number[], period = 30): number[] {
+  const sma = calcSMA(closes, period);
+  const out: number[] = new Array(closes.length).fill(NaN);
+  const half = Math.floor(period / 2);
+  for (let i = period - 1; i < closes.length; i++) {
+    let sdp = 0, sdm = 0;
+    for (let j = i - half + 1; j <= i; j++) {
+      if (isNaN(sma[j])) continue;
+      const d = closes[j] - sma[j];
+      if (d > 0) sdp += d; else sdm -= d;
+    }
+    const tot = sdp + sdm;
+    out[i] = tot > 0 ? (sdp / tot) * 100 : 50;
+  }
+  return out;
+}
+
+// Mass Index
+export function calcMassIndex(candles: OHLCV[], period = 25): number[] {
+  const range = candles.map(c => c.high - c.low);
+  const ema1 = calcEMA(range, 9);
+  const ema2 = calcEMA(ema1, 9);
+  const ratio = ema1.map((v, i) => isNaN(v) || isNaN(ema2[i]) || ema2[i] === 0 ? NaN : v / ema2[i]);
+  const out: number[] = new Array(candles.length).fill(NaN);
+  for (let i = period - 1; i < candles.length; i++) {
+    let s = 0, ok = true;
+    for (let j = i - period + 1; j <= i; j++) { if (isNaN(ratio[j])) { ok = false; break; } s += ratio[j]; }
+    if (ok) out[i] = s;
+  }
+  return out;
+}
+
+// Balance of Power
+export function calcBOP(candles: OHLCV[]): number[] {
+  return candles.map(c => {
+    const r = c.high - c.low;
+    return r === 0 ? 0 : (c.close - c.open) / r;
+  });
+}
+
+// Connors RSI (simplified): RSI(close, 3), RSI(streak, 2), PercentRank(ROC, 100)
+export function calcConnorsRSI(closes: number[]): number[] {
+  const r1 = calcRSI(closes, 3);
+  // streak
+  const streak: number[] = new Array(closes.length).fill(0);
+  for (let i = 1; i < closes.length; i++) {
+    if (closes[i] > closes[i - 1]) streak[i] = Math.max(1, streak[i - 1] + 1);
+    else if (closes[i] < closes[i - 1]) streak[i] = Math.min(-1, streak[i - 1] - 1);
+    else streak[i] = 0;
+  }
+  const r2 = calcRSI(streak, 2);
+  // percent rank of 1-bar ROC over 100 bars
+  const roc1 = closes.map((_, i) => i === 0 ? NaN : ((closes[i] - closes[i - 1]) / closes[i - 1]) * 100);
+  const pr: number[] = new Array(closes.length).fill(NaN);
+  const L = 100;
+  for (let i = L; i < closes.length; i++) {
+    let cnt = 0;
+    for (let j = i - L + 1; j < i; j++) if (!isNaN(roc1[j]) && roc1[j] < roc1[i]) cnt++;
+    pr[i] = (cnt / L) * 100;
+  }
+  return closes.map((_, i) => isNaN(r1[i]) || isNaN(r2[i]) || isNaN(pr[i]) ? NaN : (r1[i] + r2[i] + pr[i]) / 3);
+}
+
+// Stochastic Momentum Index
+export function calcSMI(candles: OHLCV[], period = 10, smooth1 = 3, smooth2 = 3): number[] {
+  const len = candles.length;
+  const m: number[] = new Array(len).fill(NaN);
+  const r: number[] = new Array(len).fill(NaN);
+  for (let i = period - 1; i < len; i++) {
+    let hi = -Infinity, lo = Infinity;
+    for (let j = i - period + 1; j <= i; j++) { hi = Math.max(hi, candles[j].high); lo = Math.min(lo, candles[j].low); }
+    m[i] = candles[i].close - (hi + lo) / 2;
+    r[i] = hi - lo;
+  }
+  const mE = calcEMA(calcEMA(m, smooth1), smooth2);
+  const rE = calcEMA(calcEMA(r, smooth1), smooth2);
+  return mE.map((v, i) => isNaN(v) || isNaN(rE[i]) || rE[i] === 0 ? NaN : (v / (rE[i] / 2)) * 100);
+}
+
+// Williams Alligator (Jaw 13/8, Teeth 8/5, Lips 5/3 — SMMA shifted)
+export function calcAlligator(candles: OHLCV[]): { jaw: number[]; teeth: number[]; lips: number[] } {
+  const med = candles.map(_hl2);
+  const smma = (vals: number[], p: number): number[] => {
+    const out: number[] = new Array(vals.length).fill(NaN);
+    let prev = NaN;
+    for (let i = 0; i < vals.length; i++) {
+      if (i === p - 1) {
+        let s = 0; for (let j = 0; j < p; j++) s += vals[j];
+        prev = s / p; out[i] = prev;
+      } else if (i >= p) {
+        prev = (prev * (p - 1) + vals[i]) / p; out[i] = prev;
+      }
+    }
+    return out;
+  };
+  const shift = (a: number[], s: number): number[] => {
+    const out: number[] = new Array(a.length).fill(NaN);
+    for (let i = s; i < a.length; i++) out[i] = a[i - s];
+    return out;
+  };
+  return {
+    jaw: shift(smma(med, 13), 8),
+    teeth: shift(smma(med, 8), 5),
+    lips: shift(smma(med, 5), 3),
+  };
+}
+
+// Disparity Index = (close - SMA) / SMA * 100
+export function calcDisparity(closes: number[], period = 14): number[] {
+  const sma = calcSMA(closes, period);
+  return closes.map((c, i) => isNaN(sma[i]) ? NaN : ((c - sma[i]) / sma[i]) * 100);
+}
+
+// KDJ (based on stochastic)
+export function calcKDJ(candles: OHLCV[], period = 9, k = 3, d = 3): { k: number[]; d: number[]; j: number[] } {
+  const len = candles.length;
+  const rsv: number[] = new Array(len).fill(NaN);
+  for (let i = period - 1; i < len; i++) {
+    let hi = -Infinity, lo = Infinity;
+    for (let j = i - period + 1; j <= i; j++) { hi = Math.max(hi, candles[j].high); lo = Math.min(lo, candles[j].low); }
+    if (hi !== lo) rsv[i] = ((candles[i].close - lo) / (hi - lo)) * 100;
+  }
+  const kArr: number[] = new Array(len).fill(NaN);
+  const dArr: number[] = new Array(len).fill(NaN);
+  let prevK = 50, prevD = 50;
+  for (let i = 0; i < len; i++) {
+    if (isNaN(rsv[i])) continue;
+    prevK = (prevK * (k - 1) + rsv[i]) / k;
+    prevD = (prevD * (d - 1) + prevK) / d;
+    kArr[i] = prevK; dArr[i] = prevD;
+  }
+  const jArr = kArr.map((v, i) => isNaN(v) ? NaN : 3 * v - 2 * dArr[i]);
+  return { k: kArr, d: dArr, j: jArr };
+}
+
+// Negative Volume Index
+export function calcNVI(candles: OHLCV[]): number[] {
+  const out: number[] = new Array(candles.length).fill(1000);
+  for (let i = 1; i < candles.length; i++) {
+    out[i] = out[i - 1];
+    if (candles[i].volume < candles[i - 1].volume && candles[i - 1].close !== 0) {
+      out[i] = out[i - 1] * (1 + (candles[i].close - candles[i - 1].close) / candles[i - 1].close);
+    }
+  }
+  return out;
+}
+
+// Positive Volume Index
+export function calcPVI(candles: OHLCV[]): number[] {
+  const out: number[] = new Array(candles.length).fill(1000);
+  for (let i = 1; i < candles.length; i++) {
+    out[i] = out[i - 1];
+    if (candles[i].volume > candles[i - 1].volume && candles[i - 1].close !== 0) {
+      out[i] = out[i - 1] * (1 + (candles[i].close - candles[i - 1].close) / candles[i - 1].close);
+    }
+  }
+  return out;
+}
+
+// Twiggs Money Flow
+export function calcTwiggsMF(candles: OHLCV[], period = 21): number[] {
+  const tr = calcTrueRange(candles);
+  const adv = candles.map((c, i) => {
+    const t = tr[i];
+    if (!t) return 0;
+    const pc = i > 0 ? candles[i - 1].close : c.close;
+    const tHigh = Math.max(c.high, pc), tLow = Math.min(c.low, pc);
+    return ((2 * c.close - tLow - tHigh) / (tHigh - tLow || 1)) * c.volume;
+  });
+  const emaAdv = calcEMA(adv, period);
+  const emaVol = calcEMA(candles.map(c => c.volume), period);
+  return emaAdv.map((v, i) => isNaN(v) || isNaN(emaVol[i]) || emaVol[i] === 0 ? NaN : v / emaVol[i]);
+}
+
+// Volume Rate of Change
+export function calcVROC(candles: OHLCV[], period = 14): number[] {
+  return candles.map((c, i) => {
+    if (i < period) return NaN;
+    const prev = candles[i - period].volume;
+    return prev === 0 ? NaN : ((c.volume - prev) / prev) * 100;
+  });
+}
+
+// Rainbow MA — 10 SMAs from period 2 to 20
+export function calcRainbow(closes: number[]): number[][] {
+  return Array.from({ length: 10 }, (_, k) => calcSMA(closes, 2 + k * 2));
+}
+
+// Fibonacci Pivots
+export function calcFibPivots(candles: OHLCV[]) {
+  if (candles.length < 2) return null;
+  const prev = candles[candles.length - 2];
+  const P = (prev.high + prev.low + prev.close) / 3;
+  const R = prev.high - prev.low;
+  return {
+    P,
+    R1: P + 0.382 * R, R2: P + 0.618 * R, R3: P + 1.000 * R,
+    S1: P - 0.382 * R, S2: P - 0.618 * R, S3: P - 1.000 * R,
+  };
+}
+
+// DeMark Pivots
+export function calcDeMarkPivots(candles: OHLCV[]) {
+  if (candles.length < 2) return null;
+  const prev = candles[candles.length - 2];
+  let X: number;
+  if (prev.close < prev.open) X = prev.high + 2 * prev.low + prev.close;
+  else if (prev.close > prev.open) X = 2 * prev.high + prev.low + prev.close;
+  else X = prev.high + prev.low + 2 * prev.close;
+  const P = X / 4;
+  return { P, R1: X / 2 - prev.low, S1: X / 2 - prev.high };
+}

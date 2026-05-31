@@ -260,6 +260,76 @@ export const INDICATOR_LIBRARY: IndicatorDef[] = [
   // ── v2 Expansion: Statistical ─────────────────────────
   { type: 'zscore', short: 'Z', label: 'Z-Score', category: 'Advanced', pane: 'separate', color: '#a78bfa',
     params: [{ key: 'period', label: 'Length', default: 20, min: 2, max: 200, step: 1 }] },
+
+  // ── v3 Expansion: Trend ──────────────────────────────
+  { type: 'vortex', short: 'VI', label: 'Vortex Indicator', category: 'Trend', pane: 'separate', color: '#22c55e',
+    params: [{ key: 'period', label: 'Length', default: 14, min: 2, max: 100, step: 1 }] },
+  { type: 'kst', short: 'KST', label: 'Know Sure Thing', category: 'Momentum', pane: 'separate', color: '#a855f7',
+    params: [] },
+  { type: 'stc', short: 'STC', label: 'Schaff Trend Cycle', category: 'Momentum', pane: 'separate', color: '#06b6d4',
+    params: [
+      { key: 'fast', label: 'Fast', default: 23, min: 2, max: 100, step: 1 },
+      { key: 'slow', label: 'Slow', default: 50, min: 2, max: 200, step: 1 },
+      { key: 'cycle', label: 'Cycle', default: 10, min: 2, max: 50, step: 1 },
+    ] },
+  { type: 'tii', short: 'TII', label: 'Trend Intensity Index', category: 'Trend', pane: 'separate', color: '#f59e0b',
+    params: [{ key: 'period', label: 'Length', default: 30, min: 2, max: 200, step: 1 }] },
+  { type: 'alligator', short: 'Gator', label: 'Williams Alligator', category: 'Trend', pane: 'price', color: '#22c55e',
+    params: [] },
+  { type: 'rainbow', short: 'Rainbow', label: 'Rainbow MA (10)', category: 'Trend', pane: 'price', color: '#a855f7',
+    params: [] },
+
+  // ── v3 Expansion: Volatility ─────────────────────────
+  { type: 'mass', short: 'MI', label: 'Mass Index', category: 'Volatility', pane: 'separate', color: '#fb923c',
+    params: [{ key: 'period', label: 'Length', default: 25, min: 2, max: 100, step: 1 }] },
+  { type: 'natr', short: 'NATR', label: 'Normalized ATR', category: 'Volatility', pane: 'separate', color: '#fbbf24',
+    params: [{ key: 'period', label: 'Length', default: 14, min: 2, max: 100, step: 1 }] },
+  { type: 'tr', short: 'TR', label: 'True Range', category: 'Volatility', pane: 'separate', color: '#facc15',
+    params: [] },
+
+  // ── v3 Expansion: Momentum ───────────────────────────
+  { type: 'bop', short: 'BOP', label: 'Balance of Power', category: 'Momentum', pane: 'separate', color: '#34d399',
+    params: [] },
+  { type: 'crsi', short: 'CRSI', label: 'Connors RSI', category: 'Momentum', pane: 'separate', color: '#8b5cf6',
+    params: [] },
+  { type: 'smi', short: 'SMI', label: 'Stochastic Momentum Idx', category: 'Momentum', pane: 'separate', color: '#ec4899',
+    params: [
+      { key: 'period', label: 'Length', default: 10, min: 2, max: 100, step: 1 },
+      { key: 'smooth1', label: 'Smooth 1', default: 3, min: 1, max: 50, step: 1 },
+      { key: 'smooth2', label: 'Smooth 2', default: 3, min: 1, max: 50, step: 1 },
+    ] },
+  { type: 'disparity', short: 'DI', label: 'Disparity Index', category: 'Momentum', pane: 'separate', color: '#60a5fa',
+    params: [{ key: 'period', label: 'Length', default: 14, min: 2, max: 200, step: 1 }] },
+  { type: 'kdj', short: 'KDJ', label: 'KDJ', category: 'Momentum', pane: 'separate', color: '#f97316',
+    params: [
+      { key: 'period', label: 'Length', default: 9, min: 2, max: 100, step: 1 },
+      { key: 'k', label: '%K Smooth', default: 3, min: 1, max: 50, step: 1 },
+      { key: 'd', label: '%D Smooth', default: 3, min: 1, max: 50, step: 1 },
+    ] },
+
+  // ── v3 Expansion: Volume ─────────────────────────────
+  { type: 'nvi', short: 'NVI', label: 'Negative Volume Index', category: 'Volume', pane: 'separate', color: '#ef4444',
+    params: [] },
+  { type: 'pvi', short: 'PVI', label: 'Positive Volume Index', category: 'Volume', pane: 'separate', color: '#22c55e',
+    params: [] },
+  { type: 'twiggs', short: 'TMF', label: 'Twiggs Money Flow', category: 'Volume', pane: 'separate', color: '#10b981',
+    params: [{ key: 'period', label: 'Length', default: 21, min: 2, max: 200, step: 1 }] },
+  { type: 'vroc', short: 'VROC', label: 'Volume Rate of Change', category: 'Volume', pane: 'separate', color: '#0ea5e9',
+    params: [{ key: 'period', label: 'Length', default: 14, min: 2, max: 200, step: 1 }] },
+
+  // ── v3 Expansion: Price Transforms ───────────────────
+  { type: 'median', short: 'Median', label: 'Median Price (HL/2)', category: 'Advanced', pane: 'price', color: '#94a3b8',
+    params: [] },
+  { type: 'typical', short: 'Typical', label: 'Typical Price (HLC/3)', category: 'Advanced', pane: 'price', color: '#cbd5e1',
+    params: [] },
+  { type: 'wclose', short: 'WClose', label: 'Weighted Close', category: 'Advanced', pane: 'price', color: '#a78bfa',
+    params: [] },
+
+  // ── v3 Expansion: Pivots ─────────────────────────────
+  { type: 'fibpivot', short: 'FibPiv', label: 'Pivots — Fibonacci', category: 'Advanced', pane: 'price', color: '#c084fc',
+    params: [] },
+  { type: 'demarkpivot', short: 'DM Piv', label: 'Pivots — DeMark', category: 'Advanced', pane: 'price', color: '#fde68a',
+    params: [] },
 ];
 
 export const INDICATOR_INDEX: Record<string, IndicatorDef> = Object.fromEntries(
