@@ -402,6 +402,7 @@ const App = () => {
           <GamificationProvider>
         
         <LimitOrderWatcher />
+        <CryptoLimitOrderWatcher />
         {!standaloneRoute && <DailyRewardPopup />}
         {!standaloneRoute && <GlobalPullToRefresh />}
         
