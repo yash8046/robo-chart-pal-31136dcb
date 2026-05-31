@@ -175,6 +175,7 @@ interface CryptoState {
   selectedInterval: string;
   positions: CryptoPosition[];
   trades: CryptoTrade[];
+  limitOrders: CryptoLimitOrder[];
   usdToInr: number;
   setSelectedPair: (pair: string) => void;
   setSelectedInterval: (interval: string) => void;
@@ -183,6 +184,9 @@ interface CryptoState {
   updatePositionPrice: (pair: string, price: number) => void;
   loadExchangeRate: () => Promise<void>;
   loadFromDB: () => Promise<void>;
+  placeLimitOrder: (pair: string, limitPriceUsd: number, quantity: number, ttlMs?: number) => Promise<CryptoLimitOrder | null>;
+  cancelLimitOrder: (id: string, reason?: string) => void;
+  checkLimitOrders: () => Promise<void>;
 }
 
 export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
@@ -192,6 +196,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   selectedInterval: '5m',
   positions: [],
   trades: [],
+  limitOrders: [],
   usdToInr: 84.5,
 
   setSelectedPair: (pair) => set({ selectedPair: pair }),
