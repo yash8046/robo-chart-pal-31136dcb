@@ -15,6 +15,7 @@ import { supabase } from '@/integrations/supabase/client';
 import {
   type StrategyDefinition, type StrategyResult, type RuleCondition,
   type IndicatorConfig, type IndicatorType, type ConditionSource, type ConditionOperator,
+  type LogicNode, type LogicOp,
   DEFAULT_INDICATOR_PARAMS, STRATEGY_TEMPLATES,
   exportTradesCSV,
 } from '@/lib/strategyEngine';
