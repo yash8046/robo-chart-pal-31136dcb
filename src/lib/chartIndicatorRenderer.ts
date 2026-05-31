@@ -428,7 +428,7 @@ export function renderOneIndicator(
 
       default: {
         // Generic registries: expansion packs of additional indicators.
-        const packEntry = PACK_100[ind.type] || PACK_200[ind.type];
+        const packEntry = PACK_100[ind.type] || PACK_200[ind.type] || PACK_300[ind.type] || PACK_400[ind.type] || PACK_500[ind.type];
         if (packEntry) {
           const lines = packEntry.render(candles, p, ind.color);
           for (const ln of lines) {
