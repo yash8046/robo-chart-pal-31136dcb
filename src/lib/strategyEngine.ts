@@ -370,7 +370,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
   // Close remaining position at the last bar's close (forced end-of-data exit)
   if (inPosition) {
     const lastBar = candles[candles.length - 1];
-    const exitPrice = lastBar.close;
+    const exitPrice = lastBar.close * (1 - slipPct);
     const exitCommission = exitPrice * positionQty * commPct;
     const grossPnl = (exitPrice - entryPrice) * positionQty;
     const netPnl = grossPnl - exitCommission - entryCommission;
