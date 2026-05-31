@@ -272,7 +272,18 @@ export default function StrategyBuilderPage() {
       const candles = filterCandlesByRange(allCandles, dateRange);
       setPeriodLabel(formatBacktestPeriod(candles));
       if (candles.length < 80) { setError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); setRunning(false); return false; }
-      const stratResult = await runCustomStrategyAsync(candles, strategy);
+      const usdToInr = useCryptoStore.getState().usdToInr;
+      let chargeMarket: ChargeMarket;
+      let usdInrRate = 1;
+      if (strategy.market === 'crypto') {
+        chargeMarket = 'crypto'; usdInrRate = usdToInr;
+      } else {
+        const selectedStock = stockOptions.find(s => s.symbol === symbol);
+        const yahooSymbol = selectedStock?.yahoo_symbol || symbol;
+        if (isIndianYahooSymbol(yahooSymbol)) chargeMarket = 'in_stock';
+        else { chargeMarket = 'us_stock'; usdInrRate = usdToInr; }
+      }
+      const stratResult = await runCustomStrategyAsync(candles, { ...strategy, chargeMarket, usdInrRate });
       setResult(stratResult);
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
