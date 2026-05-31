@@ -250,7 +250,13 @@ function getStrategyWarmup(strategy: StrategyDefinition): number {
     }
   }
 
-  if ([...strategy.entryConditions, ...strategy.exitConditions].some(c => c.operator === 'crosses_above' || c.operator === 'crosses_below')) {
+  const allConds = [
+    ...strategy.entryConditions,
+    ...strategy.exitConditions,
+    ...collectTreeConditions(strategy.entryTree),
+    ...collectTreeConditions(strategy.exitTree),
+  ];
+  if (allConds.some(c => c.operator === 'crosses_above' || c.operator === 'crosses_below')) {
     warmup += 1;
   }
 
