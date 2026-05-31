@@ -333,26 +333,66 @@ export default function SettingsPage() {
 
         {/* Confirm switch modal */}
         {confirmSwitch && (
-          <div className="fixed inset-0 z-[400] grid place-items-center p-4 bg-black/60" onClick={() => setConfirmSwitch(null)}>
+          <div className="fixed inset-0 z-[400] grid place-items-center p-4 bg-black/60" onClick={() => !switching && setConfirmSwitch(null)}>
             <div className="w-full max-w-sm glass-card-strong rounded-3xl p-5 border border-border/40" onClick={e => e.stopPropagation()}>
               <div className="flex items-start gap-3">
                 <div className="shrink-0 w-10 h-10 rounded-xl bg-warning/15 grid place-items-center">
                   <AlertTriangle className="w-5 h-5 text-warning" />
                 </div>
-                <div>
-                  <p className="text-sm font-extrabold text-foreground">Switch to {confirmSwitch === 'GLOBAL' ? 'Global ($)' : 'Indian (₹)'} mode?</p>
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Your balances and trade history are kept as-is. Display currency will change everywhere in the app.
+                <div className="min-w-0">
+                  <p className="text-sm font-extrabold text-foreground">
+                    Switch to {confirmSwitch === 'GLOBAL' ? 'Global ($)' : 'Indian (₹)'} mode?
+                  </p>
+                  <p className="text-[11px] text-muted-foreground mt-1 leading-snug">
+                    Your paper-money balance will be <span className="font-bold text-foreground">converted</span> to {confirmSwitch === 'GLOBAL' ? 'USD' : 'INR'} at the current live mid-market exchange rate.
                   </p>
                 </div>
               </div>
+
+              {/* Live rate preview */}
+              <div className="mt-3 rounded-xl border border-border/30 bg-card/40 p-3">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-muted-foreground">Live FX rate</span>
+                  <span className="font-mono font-bold text-foreground">
+                    {previewRate ? `1 USD = ₹${previewRate.toFixed(2)}` : 'Loading…'}
+                  </span>
+                </div>
+                <div className="mt-2 pt-2 border-t border-border/15 flex items-center justify-between text-[11px]">
+                  <span className="text-muted-foreground">Rate refreshes</span>
+                  <span className="font-mono text-foreground/80">every 60s</span>
+                </div>
+              </div>
+
+              {/* Warning bullets */}
+              <ul className="mt-3 space-y-1.5 text-[10.5px] text-muted-foreground/90 leading-snug">
+                <li className="flex gap-1.5"><span className="text-warning">•</span><span>Open positions stay open — their P&amp;L will re-quote in the new currency.</span></li>
+                <li className="flex gap-1.5"><span className="text-warning">•</span><span>Past trade history remains in its original currency for accuracy.</span></li>
+                <li className="flex gap-1.5"><span className="text-warning">•</span><span>FX rates fluctuate — the converted balance is a snapshot at switch time.</span></li>
+              </ul>
+
               <div className="flex gap-2 mt-4">
-                <button onClick={() => setConfirmSwitch(null)} className="flex-1 py-2.5 rounded-xl bg-card/40 border border-border/30 text-xs font-bold text-foreground active:scale-[0.98]">Cancel</button>
-                <button onClick={() => switchRegion(confirmSwitch)} className="flex-[2] py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold active:scale-[0.98]">Switch</button>
+                <button
+                  disabled={switching}
+                  onClick={() => setConfirmSwitch(null)}
+                  className="flex-1 py-2.5 rounded-xl bg-card/40 border border-border/30 text-xs font-bold text-foreground active:scale-[0.98] disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  disabled={switching || !previewRate}
+                  onClick={() => switchRegion(confirmSwitch)}
+                  className="flex-[2] py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold active:scale-[0.98] disabled:opacity-60"
+                >
+                  {switching ? 'Converting…' : `Convert & Switch`}
+                </button>
               </div>
             </div>
           </div>
         )}
+      </div>
+    </DesktopLayout>
+  );
+}
       </div>
     </DesktopLayout>
   );

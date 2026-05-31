@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import StockGridSection, { type StockGridItem } from '@/components/StockGridSection';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { useUserRegion } from '@/hooks/useUserRegion';
 
 interface MarketStock {
   symbol: string;
@@ -40,6 +41,8 @@ export default function ExploreStocks() {
   const navigate = useNavigate();
   const usEnabled = useFeatureEnabled('us_market_enabled');
   const inEnabled = useFeatureEnabled('india_market_enabled', true);
+  const { user_region } = useUserRegion();
+  const usFirst = user_region === 'GLOBAL';
   const [markets, setMarkets] = useState<Record<MarketKey, MarketMovers>>({
     IN: { gainers: [], losers: [] },
     US: { gainers: [], losers: [] },
@@ -186,10 +189,12 @@ export default function ExploreStocks() {
     </div>
   );
 
+  const inSection = inEnabled ? <MarketSection key="IN" market="IN" label="India" exchange="NSE" gainers={markets.IN.gainers} losers={markets.IN.losers} /> : null;
+  const usSection = usEnabled ? <MarketSection key="US" market="US" label="US" exchange="NYSE · NASDAQ" gainers={markets.US.gainers} losers={markets.US.losers} /> : null;
+
   return (
     <div className="space-y-6">
-      {inEnabled && <MarketSection market="IN" label="India" exchange="NSE" gainers={markets.IN.gainers} losers={markets.IN.losers} />}
-      {usEnabled && <MarketSection market="US" label="US" exchange="NYSE · NASDAQ" gainers={markets.US.gainers} losers={markets.US.losers} />}
+      {usFirst ? <>{usSection}{inSection}</> : <>{inSection}{usSection}</>}
     </div>
   );
 }
