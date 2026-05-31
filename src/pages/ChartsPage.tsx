@@ -29,6 +29,12 @@ const isIndianStockItem = (stock: Pick<MasterStock, 'symbol' | 'yahoo_symbol'>) 
 };
 
 type ChartMode = 'stocks' | 'crypto';
+const CHART_MODE_STORAGE_KEY = 'algo.charts.mode';
+
+const loadPreferredChartMode = (): ChartMode => {
+  if (typeof window === 'undefined') return 'stocks';
+  return window.localStorage.getItem(CHART_MODE_STORAGE_KEY) === 'crypto' ? 'crypto' : 'stocks';
+};
 
 const STOCK_TIMEFRAMES = ['1m','3m','5m','15m','30m','45m','1H','2H','3H','4H','8H','12H','1D','1W'];
 const CRYPTO_INTERVALS = [
@@ -52,7 +58,7 @@ const CRYPTO_INTERVALS = [
 export default function ChartsPage() {
   const location = useLocation();
   const navState = location.state as { mode?: ChartMode; symbol?: string; yahooSymbol?: string; region?: 'IN' | 'US'; timeframe?: string; fullscreen?: boolean } | null;
-  const [mode, setMode] = useState<ChartMode>(navState?.mode || 'stocks');
+  const [mode, setMode] = useState<ChartMode>(() => navState?.mode || loadPreferredChartMode());
   const { watchlist, selectedSymbol, setSelectedSymbol, selectedTimeframe, setSelectedTimeframe, marketRegion, setMarketRegion } = useTradingStore();
   const { selectedPair, setSelectedPair, selectedInterval, setSelectedInterval } = useCryptoStore();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -78,6 +84,9 @@ export default function ChartsPage() {
     saveChartType(t);
   };
   const { trackFeatureUse } = useGamificationContext();
+  useEffect(() => {
+    try { window.localStorage.setItem(CHART_MODE_STORAGE_KEY, mode); } catch {}
+  }, [mode]);
   useEffect(() => {
     const update = () => {
       const w = window.innerWidth;
@@ -141,6 +150,7 @@ export default function ChartsPage() {
   useEffect(() => {
     if (navState?.symbol) {
       if (navState.mode === 'stocks') {
+        setMode('stocks');
         setSelectedSymbol(navState.symbol);
         const nextRegion = navState.region ?? (isIndianYahooSymbol(navState.yahooSymbol || navState.symbol) ? 'IN' : 'US');
         setMarketRegion(nextRegion);
@@ -152,9 +162,16 @@ export default function ChartsPage() {
           trackFeatureUse('fullscreen_uses').catch(() => {});
         }
       }
-      else if (navState.mode === 'crypto') setSelectedPair(navState.symbol);
+      else if (navState.mode === 'crypto') {
+        setMode('crypto');
+        setSelectedPair(navState.symbol);
+        if (navState.timeframe) {
+          const nextInterval = CRYPTO_INTERVALS.find((i) => i.label === navState.timeframe || i.value === navState.timeframe)?.value;
+          if (nextInterval) setSelectedInterval(nextInterval);
+        }
+      }
     }
-  }, [navState, setMarketRegion, setSelectedPair, setSelectedSymbol, setSelectedTimeframe, trackFeatureUse]);
+  }, [navState, setMarketRegion, setSelectedInterval, setSelectedPair, setSelectedSymbol, setSelectedTimeframe, trackFeatureUse]);
 
   useEffect(() => {
     if (mode !== 'stocks' || !selectedSymbol) return;
