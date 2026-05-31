@@ -14,8 +14,9 @@ import {
   type StrategyDefinition, type StrategyResult, type RuleCondition,
   type IndicatorConfig, type IndicatorType, type ConditionSource, type ConditionOperator,
   DEFAULT_INDICATOR_PARAMS, STRATEGY_TEMPLATES,
-  runCustomStrategy, exportTradesCSV,
+  exportTradesCSV,
 } from '@/lib/strategyEngine';
+import { runCustomStrategyAsync } from '@/lib/backtestWorkerClient';
 import { type DateRangePreset, DATE_RANGE_OPTIONS, filterCandlesByRange, formatBacktestPeriod } from '@/lib/backtestDateRange';
 import {
   BarChart3, TrendingUp, TrendingDown, AlertTriangle, Play, Settings,
@@ -764,7 +765,7 @@ export default function BacktestPage() {
       setCustomCandleCount(candles.length); setCustomDataTimestamp(Date.now());
       setCustomPeriodLabel(formatBacktestPeriod(candles));
       if (candles.length < 80) { setCustomError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); return false; }
-      const stratResult = runCustomStrategy(candles, strategy);
+      const stratResult = await runCustomStrategyAsync(candles, strategy);
       await showAdBeforeAction();
       setCustomResult(stratResult);
       saveLastSettings(LAST_CUSTOM_KEY, { customSymbol, customInterval, customDateRange, strategy });

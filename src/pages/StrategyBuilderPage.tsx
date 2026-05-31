@@ -14,8 +14,9 @@ import {
   type StrategyDefinition, type StrategyResult, type RuleCondition,
   type IndicatorConfig, type IndicatorType, type ConditionSource, type ConditionOperator,
   DEFAULT_INDICATOR_PARAMS, STRATEGY_TEMPLATES,
-  runCustomStrategy, exportTradesCSV,
+  exportTradesCSV,
 } from '@/lib/strategyEngine';
+import { runCustomStrategyAsync } from '@/lib/backtestWorkerClient';
 import { type DateRangePreset, DATE_RANGE_OPTIONS, filterCandlesByRange, formatBacktestPeriod } from '@/lib/backtestDateRange';
 import {
   Play, Settings, Plus, Trash2, Maximize2, Minimize2,
@@ -268,7 +269,7 @@ export default function StrategyBuilderPage() {
       const candles = filterCandlesByRange(allCandles, dateRange);
       setPeriodLabel(formatBacktestPeriod(candles));
       if (candles.length < 80) { setError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); setRunning(false); return false; }
-      const stratResult = runCustomStrategy(candles, strategy);
+      const stratResult = await runCustomStrategyAsync(candles, strategy);
       setResult(stratResult);
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
