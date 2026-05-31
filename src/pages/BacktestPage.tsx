@@ -1636,7 +1636,7 @@ export default function BacktestPage() {
                             <td className="py-2 px-3 text-right">
                               <ExplainTradeButton
                                 symbol={customSymbol}
-                                mode={customMode}
+                                mode={strategy.market === 'crypto' ? 'crypto' : 'stocks'}
                                 timeframe={customInterval}
                                 strategy={strategy}
                                 trade={t}
