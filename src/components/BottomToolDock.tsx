@@ -618,6 +618,12 @@ export default function BottomToolDock({
           })}
           </div>
           {bottomPinnedLayout && !editMode && renderBottomPinnedTools()}
+          {/* Chart type — trailing pill, always visible (not draggable). */}
+          {chartType && onChartTypeChange && !editMode && (
+            <div className="ml-1 pl-1.5 flex-shrink-0 flex items-center border-l" style={{ borderColor: 'hsl(var(--border-color) / 0.5)' }}>
+              <ChartTypeMenu chartType={chartType} onChange={onChartTypeChange} variant="dock" />
+            </div>
+          )}
         </div>
       </div>
       </>
