@@ -255,8 +255,8 @@ export default function ExplainTradeButton({ symbol, mode, timeframe, strategy, 
           </div>
 
           {/* Credit popups */}
-          {showLowCreditsPopup && <LowCreditsPopup onClose={dismissPopup} onWatchAd={handleWatchAd} creditCost={creditCost} />}
-          {showConfirmPopup && <CreditConfirmPopup onConfirm={handleConfirm} onCancel={dismissConfirm} creditCost={creditCost} featureName="Explain Trade" />}
+          <LowCreditsPopup open={showLowCreditsPopup} onClose={dismissPopup} onWatchAd={handleWatchAd} credits={null} needed={creditCost} />
+          <CreditConfirmPopup open={showConfirmPopup} onClose={dismissConfirm} onConfirm={handleConfirm} credits={null} cost={creditCost} featureName="Explain Trade" />
         </>,
         document.body,
       )}
