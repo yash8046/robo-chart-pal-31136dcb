@@ -42,6 +42,7 @@ export default function CryptoChart({
   pairOverride,
   intervalOverride,
   onIntervalChange,
+  chartType = 'candles',
 }: {
   minimal?: boolean;
   toolbarBottom?: boolean;
@@ -49,6 +50,7 @@ export default function CryptoChart({
   pairOverride?: string;
   intervalOverride?: string;
   onIntervalChange?: (interval: string) => void;
+  chartType?: ChartType;
 }) {
   const navigate = useNavigate();
   const store = useCryptoStore();
