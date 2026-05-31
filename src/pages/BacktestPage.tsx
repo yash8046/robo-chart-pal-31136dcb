@@ -744,7 +744,24 @@ export default function BacktestPage() {
       setPresetCandleCount(candles.length); setPresetDataTimestamp(Date.now());
       setPresetPeriodLabel(formatBacktestPeriod(candles));
       if (candles.length < 80) { setPresetError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); return false; }
-      const backtestResult = runBacktest(candles, presetConfig);
+      // Pick realistic broker fees: Indian stocks → INR table, US stocks/crypto → USD via live FX.
+      const usdToInr = useCryptoStore.getState().usdToInr;
+      let chargeMarket: ChargeMarket;
+      let usdInrRate = 1;
+      if (assetType === 'crypto') {
+        chargeMarket = 'crypto';
+        usdInrRate = usdToInr;
+      } else {
+        const selectedStock = stockOptions.find(s => s.symbol === presetSymbol);
+        const yahooSymbol = selectedStock?.yahoo_symbol || presetSymbol;
+        if (isIndianYahooSymbol(yahooSymbol)) {
+          chargeMarket = 'in_stock';
+        } else {
+          chargeMarket = 'us_stock';
+          usdInrRate = usdToInr;
+        }
+      }
+      const backtestResult = runBacktest(candles, { ...presetConfig, chargeMarket, usdInrRate });
       await showAdBeforeAction();
       setPresetResult(backtestResult);
       saveLastSettings(LAST_PRESET_KEY, { assetType, presetSymbol, presetInterval, selectedPreset, presetDateRange, presetConfig });
