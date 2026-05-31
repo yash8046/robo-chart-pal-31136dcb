@@ -595,7 +595,12 @@ export default function Portfolio() {
                 >
                   <Download className="w-3 h-3" /> CSV
                 </button>
-                <span className="text-[10px] text-muted-foreground/40 font-mono">{totalTrades} total</span>
+                <span className="text-[10px] text-muted-foreground/40 font-mono">
+                  {executedTrades} filled
+                  {(openPositionsCount + pendingOrdersCount) > 0 && (
+                    <> · {openPositionsCount} open · {pendingOrdersCount} queued</>
+                  )}
+                </span>
               </div>
             </div>
             <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/20">
