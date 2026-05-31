@@ -520,6 +520,12 @@ export interface BacktestConfig {
   takeProfitATRMultiplier: number;
   commissionPct: number;     // per trade (e.g. 0.001 = 0.1%)
   slippagePct?: number;      // per trade slippage (e.g. 0.001 = 0.1%)
+  /** When set, realistic broker fees (brokerage + exchange + GST + min ₹) from
+   *  tradingCharges.ts are used instead of the flat commissionPct. */
+  chargeMarket?: ChargeMarket;
+  /** USD→INR rate for converting USD candle notional to INR before the fee
+   *  table. Defaults to 1 (candles already in INR). */
+  usdInrRate?: number;
 }
 
 export interface BacktestTrade {
