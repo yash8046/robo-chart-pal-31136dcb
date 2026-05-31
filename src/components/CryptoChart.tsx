@@ -54,6 +54,7 @@ export default function CryptoChart({
   onIntervalChange,
   chartType = 'candles',
   onChartTypeChange,
+  smartTarget = 'main',
 }: {
   minimal?: boolean;
   toolbarBottom?: boolean;
@@ -63,6 +64,7 @@ export default function CryptoChart({
   onIntervalChange?: (interval: string) => void;
   chartType?: ChartType;
   onChartTypeChange?: (t: ChartType) => void;
+  smartTarget?: 'main' | 'pane2';
 }) {
   const navigate = useNavigate();
   const store = useCryptoStore();
