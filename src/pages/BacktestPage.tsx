@@ -8,7 +8,9 @@ import TopBar from '@/components/TopBar';
 import { fetchKlines } from '@/lib/binanceApi';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { type OHLCV, type BacktestResult, type BacktestConfig, runBacktest } from '@/lib/technicalIndicators';
-import { CRYPTO_PAIRS } from '@/stores/cryptoStore';
+import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
+import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
+import type { ChargeMarket } from '@/lib/tradingCharges';
 import { supabase } from '@/integrations/supabase/client';
 import {
   type StrategyDefinition, type StrategyResult, type RuleCondition,
@@ -742,7 +744,24 @@ export default function BacktestPage() {
       setPresetCandleCount(candles.length); setPresetDataTimestamp(Date.now());
       setPresetPeriodLabel(formatBacktestPeriod(candles));
       if (candles.length < 80) { setPresetError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); return false; }
-      const backtestResult = runBacktest(candles, presetConfig);
+      // Pick realistic broker fees: Indian stocks → INR table, US stocks/crypto → USD via live FX.
+      const usdToInr = useCryptoStore.getState().usdToInr;
+      let chargeMarket: ChargeMarket;
+      let usdInrRate = 1;
+      if (assetType === 'crypto') {
+        chargeMarket = 'crypto';
+        usdInrRate = usdToInr;
+      } else {
+        const selectedStock = stockOptions.find(s => s.symbol === presetSymbol);
+        const yahooSymbol = selectedStock?.yahoo_symbol || presetSymbol;
+        if (isIndianYahooSymbol(yahooSymbol)) {
+          chargeMarket = 'in_stock';
+        } else {
+          chargeMarket = 'us_stock';
+          usdInrRate = usdToInr;
+        }
+      }
+      const backtestResult = runBacktest(candles, { ...presetConfig, chargeMarket, usdInrRate });
       await showAdBeforeAction();
       setPresetResult(backtestResult);
       saveLastSettings(LAST_PRESET_KEY, { assetType, presetSymbol, presetInterval, selectedPreset, presetDateRange, presetConfig });
@@ -811,7 +830,18 @@ export default function BacktestPage() {
       setCustomCandleCount(candles.length); setCustomDataTimestamp(Date.now());
       setCustomPeriodLabel(formatBacktestPeriod(candles));
       if (candles.length < 80) { setCustomError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); return false; }
-      const stratResult = await runCustomStrategyAsync(candles, strategy);
+      const usdToInr = useCryptoStore.getState().usdToInr;
+      let chargeMarket: ChargeMarket;
+      let usdInrRate = 1;
+      if (strategy.market === 'crypto') {
+        chargeMarket = 'crypto'; usdInrRate = usdToInr;
+      } else {
+        const selectedStock = stockOptions.find(s => s.symbol === customSymbol);
+        const yahooSymbol = selectedStock?.yahoo_symbol || customSymbol;
+        if (isIndianYahooSymbol(yahooSymbol)) chargeMarket = 'in_stock';
+        else { chargeMarket = 'us_stock'; usdInrRate = usdToInr; }
+      }
+      const stratResult = await runCustomStrategyAsync(candles, { ...strategy, chargeMarket, usdInrRate });
       await showAdBeforeAction();
       setCustomResult(stratResult);
       saveLastSettings(LAST_CUSTOM_KEY, { customSymbol, customInterval, customDateRange, strategy });

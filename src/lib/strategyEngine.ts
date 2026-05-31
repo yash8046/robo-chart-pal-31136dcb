@@ -1,5 +1,6 @@
 // Custom Strategy Builder Engine
 import { OHLCV, calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands, calcATR } from './technicalIndicators';
+import { calculateCharges, type ChargeMarket } from './tradingCharges';
 
 export type IndicatorType = 'EMA' | 'SMA' | 'RSI' | 'MACD' | 'BollingerBands' | 'ATR';
 
@@ -51,7 +52,16 @@ export interface StrategyDefinition {
   /** Per-side slippage as a fraction (e.g. 0.0005 = 0.05%). Applied to every fill
    *  on the worst side: longs pay more on entry and receive less on exit. */
   slippagePct?: number;
+  /** When set, realistic broker fees (brokerage + exchange + GST + min ₹) from
+   *  tradingCharges.ts are used instead of the flat commissionPct. */
+  chargeMarket?: ChargeMarket;
+  /** USD→INR rate. Required when chargeMarket is 'us_stock' or 'crypto' and
+   *  candle prices are in USD — used to express notional in INR for the fee
+   *  table, then converted back to candle currency. Defaults to 1 (candles
+   *  already in INR, e.g. Indian stocks). */
+  usdInrRate?: number;
 }
+
 
 export interface StrategyTrade {
   entryTime: number;
@@ -208,6 +218,18 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
   const atr = calcATR(candles);
   const commPct = strategy.commissionPct;
   const slipPct = strategy.slippagePct ?? 0.0005; // default 0.05% per side
+  const chargeMarket = strategy.chargeMarket;
+  const fxToInr = strategy.usdInrRate && strategy.usdInrRate > 0 ? strategy.usdInrRate : 1;
+  // Per-side fee in candle currency. Uses realistic broker table when
+  // chargeMarket is set, else falls back to the flat commPct.
+  const sideFee = (notional: number): number => {
+    if (chargeMarket) {
+      const inrNotional = notional * fxToInr;
+      const { total } = calculateCharges({ market: chargeMarket, notional: inrNotional, mode: 'regular' });
+      return total / fxToInr; // back to candle currency
+    }
+    return notional * commPct;
+  };
 
   let capital = strategy.initialCapital;
   let peakCapital = capital;
@@ -243,7 +265,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
     // --- 1. Execute pending exit at this bar's OPEN (signal generated previous bar) ---
     if (inPosition && pendingExit) {
       const exitPrice = bar.open * (1 - slipPct); // long sells at bid-side slippage
-      const exitCommission = exitPrice * positionQty * commPct;
+      const exitCommission = sideFee(exitPrice * positionQty);
       const grossPnl = (exitPrice - entryPrice) * positionQty;
       const netPnl = grossPnl - exitCommission - entryCommission;
       capital += exitPrice * positionQty - exitCommission; // return notional minus fee
@@ -270,7 +292,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
       const cappedNotional = Math.min(requestedNotional, capital * 0.95) / (1 + commPct);
       positionQty = cappedNotional / fillPrice;
       if (positionQty > 0.001) {
-        entryCommission = fillPrice * positionQty * commPct;
+        entryCommission = sideFee(fillPrice * positionQty);
         capital -= fillPrice * positionQty + entryCommission;
 
         entryPrice = fillPrice;
@@ -329,7 +351,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
 
       if (rawExit > 0) {
         const exitPrice = rawExit * (1 - slipPct);
-        const exitCommission = exitPrice * positionQty * commPct;
+        const exitCommission = sideFee(exitPrice * positionQty);
         const grossPnl = (exitPrice - entryPrice) * positionQty;
         const netPnl = grossPnl - exitCommission - entryCommission;
         capital += exitPrice * positionQty - exitCommission;
@@ -371,7 +393,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
   if (inPosition) {
     const lastBar = candles[candles.length - 1];
     const exitPrice = lastBar.close * (1 - slipPct);
-    const exitCommission = exitPrice * positionQty * commPct;
+    const exitCommission = sideFee(exitPrice * positionQty);
     const grossPnl = (exitPrice - entryPrice) * positionQty;
     const netPnl = grossPnl - exitCommission - entryCommission;
     capital += exitPrice * positionQty - exitCommission;

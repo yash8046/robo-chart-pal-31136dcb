@@ -8,7 +8,9 @@ import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { fetchKlines } from '@/lib/binanceApi';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { type OHLCV } from '@/lib/technicalIndicators';
-import { CRYPTO_PAIRS } from '@/stores/cryptoStore';
+import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
+import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
+import type { ChargeMarket } from '@/lib/tradingCharges';
 import { supabase } from '@/integrations/supabase/client';
 import {
   type StrategyDefinition, type StrategyResult, type RuleCondition,
@@ -270,7 +272,18 @@ export default function StrategyBuilderPage() {
       const candles = filterCandlesByRange(allCandles, dateRange);
       setPeriodLabel(formatBacktestPeriod(candles));
       if (candles.length < 80) { setError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); setRunning(false); return false; }
-      const stratResult = await runCustomStrategyAsync(candles, strategy);
+      const usdToInr = useCryptoStore.getState().usdToInr;
+      let chargeMarket: ChargeMarket;
+      let usdInrRate = 1;
+      if (strategy.market === 'crypto') {
+        chargeMarket = 'crypto'; usdInrRate = usdToInr;
+      } else {
+        const selectedStock = stockOptions.find(s => s.symbol === symbol);
+        const yahooSymbol = selectedStock?.yahoo_symbol || symbol;
+        if (isIndianYahooSymbol(yahooSymbol)) chargeMarket = 'in_stock';
+        else { chargeMarket = 'us_stock'; usdInrRate = usdToInr; }
+      }
+      const stratResult = await runCustomStrategyAsync(candles, { ...strategy, chargeMarket, usdInrRate });
       setResult(stratResult);
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});

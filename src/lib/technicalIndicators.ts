@@ -1,5 +1,6 @@
 // Technical Indicators Library — Enhanced with Regime Detection, ADX, VWAP
 // All calculations are pure functions operating on OHLCV candle data
+import { calculateCharges, type ChargeMarket } from './tradingCharges';
 
 export interface OHLCV {
   time: number;
@@ -519,6 +520,12 @@ export interface BacktestConfig {
   takeProfitATRMultiplier: number;
   commissionPct: number;     // per trade (e.g. 0.001 = 0.1%)
   slippagePct?: number;      // per trade slippage (e.g. 0.001 = 0.1%)
+  /** When set, realistic broker fees (brokerage + exchange + GST + min ₹) from
+   *  tradingCharges.ts are used instead of the flat commissionPct. */
+  chargeMarket?: ChargeMarket;
+  /** USD→INR rate for converting USD candle notional to INR before the fee
+   *  table. Defaults to 1 (candles already in INR). */
+  usdInrRate?: number;
 }
 
 export interface BacktestTrade {
@@ -568,6 +575,18 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
   let maxDrawdown = 0;
   const trades: BacktestTrade[] = [];
   const equityCurve: { time: number; equity: number }[] = [];
+
+  const fxToInr = cfg.usdInrRate && cfg.usdInrRate > 0 ? cfg.usdInrRate : 1;
+  // Per-side fee in candle currency. Uses realistic broker table when
+  // cfg.chargeMarket is set, else falls back to the flat commissionPct.
+  const sideFee = (notional: number): number => {
+    if (cfg.chargeMarket) {
+      const { total } = calculateCharges({ market: cfg.chargeMarket, notional: notional * fxToInr, mode: 'regular' });
+      return total / fxToInr;
+    }
+    return notional * cfg.commissionPct;
+  };
+
 
   let inPosition = false;
   let positionSide: 'long' | 'short' = 'long';
@@ -648,7 +667,8 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
         const grossPnl = positionSide === 'long'
           ? (exitPrice - entryPrice) * positionQty
           : (entryPrice - exitPrice) * positionQty;
-        const commission = exitPrice * positionQty * cfg.commissionPct * 2;
+        // Round-trip fee = entry side + exit side (estimated from exit notional).
+        const commission = sideFee(exitPrice * positionQty) * 2;
         const slippage = exitPrice * positionQty * (cfg.slippagePct ?? 0) * 2;
         const netPnl = grossPnl - commission - slippage;
 
@@ -717,7 +737,7 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
     const grossPnl = positionSide === 'long'
       ? (lastPrice - entryPrice) * positionQty
       : (entryPrice - lastPrice) * positionQty;
-    const commission = lastPrice * positionQty * cfg.commissionPct * 2;
+    const commission = sideFee(lastPrice * positionQty) * 2;
     const slippage = lastPrice * positionQty * (cfg.slippagePct ?? 0) * 2;
     capital += grossPnl - commission - slippage;
     trades.push({
