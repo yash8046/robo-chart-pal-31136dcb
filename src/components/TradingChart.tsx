@@ -40,6 +40,7 @@ export default function TradingChart({
   timeframeOverride,
   marketRegionOverride,
   onTimeframeChange,
+  chartType = 'candles',
 }: {
   minimal?: boolean;
   toolbarBottom?: boolean;
@@ -48,6 +49,7 @@ export default function TradingChart({
   timeframeOverride?: string;
   marketRegionOverride?: 'IN' | 'US';
   onTimeframeChange?: (tf: string) => void;
+  chartType?: ChartType;
 }) {
   const navigate = useNavigate();
   const chartRef = useRef<HTMLDivElement>(null);
