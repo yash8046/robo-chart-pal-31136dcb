@@ -450,13 +450,6 @@
     transform: translateY(0);
     box-shadow: 0 3px 10px hsl(169 88% 56% / 0.28);
   }
-  .btn-gradient-primary:hover {
-    box-shadow: 0 6px 24px hsl(172 66% 50% / 0.4), 0 2px 6px hsl(0 0% 0% / 0.25);
-  }
-  .btn-gradient-primary:active {
-    transform: scale(0.97);
-    box-shadow: 0 2px 8px hsl(172 66% 50% / 0.2);
-  }
   .btn-gradient-primary:disabled {
     opacity: 0.5;
     box-shadow: none;
