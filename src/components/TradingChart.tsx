@@ -45,6 +45,7 @@ export default function TradingChart({
   onTimeframeChange,
   chartType = 'candles',
   onChartTypeChange,
+  smartTarget = 'main',
 }: {
   minimal?: boolean;
   toolbarBottom?: boolean;
@@ -55,6 +56,8 @@ export default function TradingChart({
   onTimeframeChange?: (tf: string) => void;
   chartType?: ChartType;
   onChartTypeChange?: (t: ChartType) => void;
+  /** Scope for the global "open smart panel" event. Use 'pane2' for compare pane. */
+  smartTarget?: 'main' | 'pane2';
 }) {
   const navigate = useNavigate();
   const chartRef = useRef<HTMLDivElement>(null);
