@@ -80,6 +80,14 @@ export function useChartIndicators() {
     setFavorites(prev => prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type]);
   }, []);
 
+  // Replace the entire active list — used when applying a template preset.
+  const replaceAll = useCallback((items: Array<Omit<IndicatorConfig, 'id'>>) => {
+    setIndicators(items.map((cfg) => ({
+      ...cfg,
+      id: `${cfg.type}_${Date.now()}_${Math.floor(Math.random() * 9999)}`,
+    })));
+  }, []);
+
   return {
     indicators,
     favorites,
@@ -89,5 +97,6 @@ export function useChartIndicators() {
     removeIndicator,
     updateIndicatorParams,
     toggleFavorite,
+    replaceAll,
   };
 }

@@ -17,6 +17,9 @@ import { usePinnedTools } from '@/hooks/usePinnedTools';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
 import BottomToolDock from '@/components/BottomToolDock';
+import ChartSmartPanel, { type SmartToggles, type BarReplayState } from '@/components/ChartSmartPanel';
+import { syncSmartDrawings, clearSmartDrawings } from '@/lib/smartDrawingsRenderer';
+import { useIndicatorTemplates } from '@/hooks/useIndicatorTemplates';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone, Pin } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
@@ -196,11 +199,24 @@ export default function TradingChart({
     rawSetDrawingMode(mode);
   }, [rawSetDrawingMode, trackFeatureUse]);
 
-  const { indicators, favorites, recent, addIndicator, toggleIndicator, removeIndicator, updateIndicatorParams, toggleFavorite } = useChartIndicators();
+  const { indicators, favorites, recent, addIndicator, toggleIndicator, removeIndicator, updateIndicatorParams, toggleFavorite, replaceAll } = useChartIndicators();
   const { alerts, activeAlerts, triggeredAlerts, addAlert, removeAlert, clearTriggered, checkAlerts, requestNotificationPermission } = usePriceAlerts();
   const [indicatorModalOpen, setIndicatorModalOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const currentPriceRef = useRef(0);
+
+  // Smart tools (auto drawings + bar replay) state.
+  const [smartPanelOpen, setSmartPanelOpen] = useState(false);
+  const [smartToggles, setSmartToggles] = useState<SmartToggles>({ vwap: false, sr: false, trendlines: false, fib: false });
+  const [totalBars, setTotalBars] = useState(0);
+  const [replay, setReplay] = useState<BarReplayState>({ enabled: false, index: 0, total: 0, playing: false, speed: 2 });
+  const smartSeriesRef = useRef<Map<string, any>>(new Map());
+  const smartActive = smartToggles.vwap || smartToggles.sr || smartToggles.trendlines || smartToggles.fib || replay.enabled;
+  const { templates, save: saveTemplate, remove: removeTemplate } = useIndicatorTemplates();
+  const applyTemplate = useCallback((id: string) => {
+    const tpl = templates.find(t => t.id === id);
+    if (tpl) replaceAll(tpl.items);
+  }, [templates, replaceAll]);
 
   // Timeframe → seconds bucket for intraday live-candle updates.
   // For daily/weekly we mutate the last candle in place instead of rolling a
@@ -358,6 +374,8 @@ export default function TradingChart({
           rawCandlesRef.current = resp.candles.map(c => ({
             time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
           }));
+          setTotalBars(candleData.length);
+          setReplay(r => ({ ...r, total: candleData.length, index: r.enabled ? Math.min(r.index, candleData.length - 1) : candleData.length - 1 }));
 
           try { chart.timeScale().fitContent(); } catch {}
           // For intraday timeframes, zoom in to today's market session so
@@ -485,8 +503,32 @@ export default function TradingChart({
   // an indicator triggers only the work for that single series.
   useEffect(() => {
     if (!chartApi || rawCandlesRef.current.length === 0) return;
-    syncIndicators(chartApi, indicators, rawCandlesRef.current, indicatorSeriesRef.current);
-  }, [indicators, chartApi]);
+    const bars = replay.enabled
+      ? rawCandlesRef.current.slice(0, Math.max(1, replay.index + 1))
+      : rawCandlesRef.current;
+    syncIndicators(chartApi, indicators, bars, indicatorSeriesRef.current);
+  }, [indicators, chartApi, replay.enabled, replay.index, totalBars]);
+
+  // Smart drawings sync — diff-based, also respects bar-replay slicing.
+  useEffect(() => {
+    if (!chartApi) return;
+    const bars = replay.enabled
+      ? rawCandlesRef.current.slice(0, Math.max(1, replay.index + 1))
+      : rawCandlesRef.current;
+    if (!bars.length) {
+      clearSmartDrawings(chartApi, smartSeriesRef.current);
+      return;
+    }
+    syncSmartDrawings(chartApi, smartToggles, bars, smartSeriesRef.current);
+  }, [chartApi, smartToggles, replay.enabled, replay.index, totalBars]);
+
+  // Bar replay — when enabled/index changes, slice the visible series data.
+  useEffect(() => {
+    if (!seriesApi || candleDataRef.current.length === 0) return;
+    const full = candleDataRef.current;
+    const data = replay.enabled ? full.slice(0, Math.max(1, replay.index + 1)) : full;
+    try { applyPriceData(seriesApi, data, chartType); } catch {}
+  }, [replay.enabled, replay.index, seriesApi, chartType, totalBars]);
 
   const isDrawingActive = drawingMode !== 'none';
   const hasDrawings = drawings.length > 0;
@@ -671,8 +713,19 @@ export default function TradingChart({
         onTogglePatterns={togglePatterns}
         chartType={chartType}
         onChartTypeChange={onChartTypeChange}
+        onOpenSmart={() => setSmartPanelOpen(true)}
+        smartActive={smartActive}
         bottomOffset={0}
         railInline
+      />
+
+      <ChartSmartPanel
+        open={smartPanelOpen}
+        onClose={() => setSmartPanelOpen(false)}
+        toggles={smartToggles}
+        onToggle={(key) => setSmartToggles(t => ({ ...t, [key]: !t[key] }))}
+        replay={replay}
+        onReplayChange={(patch) => setReplay(r => ({ ...r, ...patch }))}
       />
 
       {/* Controlled modals/panels (no visible trigger — opened by dock) */}
@@ -687,6 +740,10 @@ export default function TradingChart({
         onAdd={addIndicator}
         onUpdateParams={updateIndicatorParams}
         onToggleFavorite={toggleFavorite}
+        templates={templates}
+        onSaveTemplate={(name) => saveTemplate(name, indicators)}
+        onApplyTemplate={applyTemplate}
+        onDeleteTemplate={removeTemplate}
       />
       <PriceAlertPanel
         alerts={alerts}

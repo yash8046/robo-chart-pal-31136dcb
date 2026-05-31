@@ -15,6 +15,9 @@ import { useChartIndicators } from '@/hooks/useChartIndicators';
 import { usePriceAlerts } from '@/hooks/usePriceAlerts';
 import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
 import BottomToolDock from '@/components/BottomToolDock';
+import ChartSmartPanel, { type SmartToggles, type BarReplayState } from '@/components/ChartSmartPanel';
+import { syncSmartDrawings, clearSmartDrawings } from '@/lib/smartDrawingsRenderer';
+import { useIndicatorTemplates } from '@/hooks/useIndicatorTemplates';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone } from 'lucide-react';
@@ -151,11 +154,23 @@ export default function CryptoChart({
         labelBg: 'hsl(210 28% 92%)',
       }, [isDarkTheme]);
 
-  const { indicators: overlayIndicators, toggleIndicator, removeIndicator } = useChartIndicators();
+  const { indicators: overlayIndicators, toggleIndicator, removeIndicator, addIndicator, updateIndicatorParams, favorites, recent, toggleFavorite, replaceAll } = useChartIndicators();
   const { alerts, activeAlerts, triggeredAlerts, addAlert, removeAlert, clearTriggered, checkAlerts, requestNotificationPermission } = usePriceAlerts();
   const [indicatorModalOpen, setIndicatorModalOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const { togglePin, isPinned } = usePinnedTools();
+
+  // Smart tools (auto drawings + bar replay).
+  const [smartPanelOpen, setSmartPanelOpen] = useState(false);
+  const [smartToggles, setSmartToggles] = useState<SmartToggles>({ vwap: false, sr: false, trendlines: false, fib: false });
+  const [replay, setReplay] = useState<BarReplayState>({ enabled: false, index: 0, total: 0, playing: false, speed: 2 });
+  const smartSeriesRef = useRef<Map<string, any>>(new Map());
+  const smartActive = smartToggles.vwap || smartToggles.sr || smartToggles.trendlines || smartToggles.fib || replay.enabled;
+  const { templates, save: saveTemplate, remove: removeTemplate } = useIndicatorTemplates();
+  const applyTemplate = useCallback((id: string) => {
+    const tpl = templates.find(t => t.id === id);
+    if (tpl) replaceAll(tpl.items);
+  }, [templates, replaceAll]);
 
   const exitLandscape = async () => {
     try {
@@ -391,27 +406,57 @@ export default function CryptoChart({
       color: c.close >= c.open ? 'rgba(0, 230, 168, 0.22)' : 'rgba(255, 107, 122, 0.22)',
     }));
 
-    applyPriceData(candleSeriesRef.current, formatted, chartType);
-    volumeSeriesRef.current.setData(volumes);
     formattedCandlesRef.current = formatted;
+    setReplay(r => ({
+      ...r,
+      total: formatted.length,
+      index: r.enabled ? Math.min(r.index, formatted.length - 1) : formatted.length - 1,
+    }));
+
+    // Respect bar-replay slicing.
+    const sliced = replay.enabled
+      ? formatted.slice(0, Math.max(1, replay.index + 1))
+      : formatted;
+    const slicedVol = replay.enabled
+      ? volumes.slice(0, Math.max(1, replay.index + 1))
+      : volumes;
+    applyPriceData(candleSeriesRef.current, sliced, chartType);
+    volumeSeriesRef.current.setData(slicedVol);
 
     if (markersRef.current) {
       try { markersRef.current.detach(); } catch {}
       markersRef.current = null;
     }
-    if (showPatterns && formatted.length > 2 && !isScalarChartType(chartType)) {
-      const markers = detectCandlestickPatterns(formatted);
+    if (showPatterns && sliced.length > 2 && !isScalarChartType(chartType)) {
+      const markers = detectCandlestickPatterns(sliced);
       if (markers.length > 0) {
         try { markersRef.current = createSeriesMarkers(candleSeriesRef.current, markers); } catch {}
       }
     }
 
-    // Only fitContent on first load, not on every WebSocket tick
     if (!initialFitDone.current) {
       chartApi?.timeScale().fitContent();
       initialFitDone.current = true;
     }
-  }, [candles, usdToInr, showPatterns, chartApi, chartType]);
+  }, [candles, usdToInr, showPatterns, chartApi, chartType, replay.enabled, replay.index]);
+
+  // Smart drawings sync — uses INR-converted bars to match displayed prices.
+  useEffect(() => {
+    if (!chartApi) return;
+    const fullBars = candles.map((c) => ({
+      time: c.time, open: c.open * usdToInr, high: c.high * usdToInr,
+      low: c.low * usdToInr, close: c.close * usdToInr, volume: c.volume,
+    }));
+    const bars = replay.enabled
+      ? fullBars.slice(0, Math.max(1, replay.index + 1))
+      : fullBars;
+    if (!bars.length) {
+      clearSmartDrawings(chartApi, smartSeriesRef.current);
+      return;
+    }
+    syncSmartDrawings(chartApi, smartToggles, bars, smartSeriesRef.current);
+  }, [chartApi, smartToggles, replay.enabled, replay.index, candles, usdToInr]);
+
 
   const livePriceINR = livePrice * usdToInr;
   const isDrawingActive = drawingMode !== 'none';
@@ -594,8 +639,19 @@ export default function CryptoChart({
         onTogglePatterns={togglePatterns}
         chartType={chartType}
         onChartTypeChange={onChartTypeChange}
+        onOpenSmart={() => setSmartPanelOpen(true)}
+        smartActive={smartActive}
         bottomOffset={0}
         railInline
+      />
+
+      <ChartSmartPanel
+        open={smartPanelOpen}
+        onClose={() => setSmartPanelOpen(false)}
+        toggles={smartToggles}
+        onToggle={(key) => setSmartToggles(t => ({ ...t, [key]: !t[key] }))}
+        replay={replay}
+        onReplayChange={(patch) => setReplay(r => ({ ...r, ...patch }))}
       />
 
       <IndicatorManagerModal
@@ -604,6 +660,15 @@ export default function CryptoChart({
         indicators={overlayIndicators}
         onToggle={toggleIndicator}
         onRemove={removeIndicator}
+        favorites={favorites}
+        recent={recent}
+        onAdd={addIndicator}
+        onUpdateParams={updateIndicatorParams}
+        onToggleFavorite={toggleFavorite}
+        templates={templates}
+        onSaveTemplate={(name) => saveTemplate(name, overlayIndicators)}
+        onApplyTemplate={applyTemplate}
+        onDeleteTemplate={removeTemplate}
       />
       <PriceAlertPanel
         alerts={alerts}
