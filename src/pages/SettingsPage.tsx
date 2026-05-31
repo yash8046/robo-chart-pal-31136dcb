@@ -393,7 +393,3 @@ export default function SettingsPage() {
     </DesktopLayout>
   );
 }
-      </div>
-    </DesktopLayout>
-  );
-}
