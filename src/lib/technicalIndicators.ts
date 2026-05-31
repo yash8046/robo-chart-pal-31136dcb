@@ -732,6 +732,7 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
           stopLoss = price + slDistance;
           takeProfit = price - atr * cfg.takeProfitATRMultiplier;
         }
+        entryRisk = slDistance * positionQty; // both sides risk same distance to stop
         inPosition = true;
       }
     }
