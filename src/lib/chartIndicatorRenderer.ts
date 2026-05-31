@@ -13,6 +13,13 @@ import {
   calcStochRSI, calcStochastic, calcCCI, calcMomentum, calcROC, calcWilliamsR,
   calcOBV, calcAD, calcMFI, calcCMF,
   calcDMI, calcAroon, calcLinearRegression, calcElderRay, calcPivots,
+  calcDEMA, calcTEMA, calcALMA, calcKAMA, calcZLEMA, calcT3, calcSMMA, calcLSMA, calcMcGinley, calcGMMA,
+  calcBBPercentB, calcBBWidth, calcChandelier, calcSTARC,
+  calcCamarilla, calcWoodie,
+  calcTSI, calcFisher, calcAO, calcAC, calcCoppock, calcDPO, calcTRIX, calcPPO, calcUltimateOscillator, calcCMO,
+  calcForceIndex, calcEMV, calcKlinger, calcPVT, calcVolumeOsc,
+  calcHistoricalVolatility, calcChoppiness, calcUlcer, calcRVI, calcZScore,
+  calcHalfTrend, calcSSL,
 } from './extendedIndicators';
 import type { IndicatorConfig } from '@/hooks/useChartIndicators';
 import { INDICATOR_INDEX } from './indicatorLibrary';
