@@ -165,15 +165,23 @@ export default function ChartSmartPanel({
                 Bar replay
               </p>
               <button
+                role="switch"
+                aria-checked={replay.enabled}
+                aria-label="Toggle bar replay"
                 onClick={() => onReplayChange({ enabled: !replay.enabled, playing: false })}
-                className="text-[10px] font-semibold px-2 py-0.5 rounded-full transition-colors"
+                className="relative h-6 w-11 rounded-full transition-colors flex-shrink-0"
                 style={{
-                  background: replay.enabled ? 'hsl(var(--primary) / 0.18)' : 'hsl(var(--accent) / 0.4)',
-                  color: replay.enabled ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
-                  border: `1px solid ${replay.enabled ? 'hsl(var(--primary) / 0.4)' : 'hsl(var(--border-color))'}`,
+                  background: replay.enabled
+                    ? 'linear-gradient(135deg, hsl(var(--primary)), hsl(205 78% 47%))'
+                    : 'hsl(var(--muted) / 0.35)',
+                  border: `1px solid ${replay.enabled ? 'hsl(var(--primary) / 0.55)' : 'hsl(var(--border-color))'}`,
+                  boxShadow: replay.enabled ? '0 4px 14px -6px hsl(var(--primary) / 0.55)' : 'none',
                 }}
               >
-                {replay.enabled ? 'ON' : 'OFF'}
+                <span
+                  className="absolute top-0.5 h-[18px] w-[18px] rounded-full bg-white shadow transition-transform"
+                  style={{ left: 2, transform: replay.enabled ? 'translateX(20px)' : 'translateX(0)' }}
+                />
               </button>
             </div>
 

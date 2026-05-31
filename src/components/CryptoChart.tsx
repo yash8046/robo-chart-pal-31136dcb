@@ -54,6 +54,7 @@ export default function CryptoChart({
   onIntervalChange,
   chartType = 'candles',
   onChartTypeChange,
+  smartTarget = 'main',
 }: {
   minimal?: boolean;
   toolbarBottom?: boolean;
@@ -63,6 +64,7 @@ export default function CryptoChart({
   onIntervalChange?: (interval: string) => void;
   chartType?: ChartType;
   onChartTypeChange?: (t: ChartType) => void;
+  smartTarget?: 'main' | 'pane2';
 }) {
   const navigate = useNavigate();
   const store = useCryptoStore();
@@ -167,10 +169,11 @@ export default function CryptoChart({
   const smartSeriesRef = useRef<Map<string, any>>(new Map());
   const smartActive = smartToggles.vwap || smartToggles.sr || smartToggles.trendlines || smartToggles.fib || replay.enabled;
   useEffect(() => {
+    const evt = `chart:open-smart:${smartTarget}`;
     const open = () => setSmartPanelOpen(true);
-    window.addEventListener('chart:open-smart', open);
-    return () => window.removeEventListener('chart:open-smart', open);
-  }, []);
+    window.addEventListener(evt, open);
+    return () => window.removeEventListener(evt, open);
+  }, [smartTarget]);
   const { templates, save: saveTemplate, remove: removeTemplate } = useIndicatorTemplates();
   const applyTemplate = useCallback((id: string) => {
     const tpl = templates.find(t => t.id === id);

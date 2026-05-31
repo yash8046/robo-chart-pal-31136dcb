@@ -45,6 +45,7 @@ export default function TradingChart({
   onTimeframeChange,
   chartType = 'candles',
   onChartTypeChange,
+  smartTarget = 'main',
 }: {
   minimal?: boolean;
   toolbarBottom?: boolean;
@@ -55,6 +56,8 @@ export default function TradingChart({
   onTimeframeChange?: (tf: string) => void;
   chartType?: ChartType;
   onChartTypeChange?: (t: ChartType) => void;
+  /** Scope for the global "open smart panel" event. Use 'pane2' for compare pane. */
+  smartTarget?: 'main' | 'pane2';
 }) {
   const navigate = useNavigate();
   const chartRef = useRef<HTMLDivElement>(null);
@@ -213,10 +216,11 @@ export default function TradingChart({
   const smartSeriesRef = useRef<Map<string, any>>(new Map());
   const smartActive = smartToggles.vwap || smartToggles.sr || smartToggles.trendlines || smartToggles.fib || replay.enabled;
   useEffect(() => {
+    const evt = `chart:open-smart:${smartTarget}`;
     const open = () => setSmartPanelOpen(true);
-    window.addEventListener('chart:open-smart', open);
-    return () => window.removeEventListener('chart:open-smart', open);
-  }, []);
+    window.addEventListener(evt, open);
+    return () => window.removeEventListener(evt, open);
+  }, [smartTarget]);
   const { templates, save: saveTemplate, remove: removeTemplate } = useIndicatorTemplates();
   const applyTemplate = useCallback((id: string) => {
     const tpl = templates.find(t => t.id === id);
