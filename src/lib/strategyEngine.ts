@@ -447,11 +447,15 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
     : 0;
   const sharpeRatio = stdReturn > 0 ? (meanReturn / stdReturn) * Math.sqrt(252) : 0;
 
+  const exposurePct = equityCurve.length > 0 ? (barsInPosition / equityCurve.length) * 100 : 0;
+  const tearSheet = computeTearSheet(equityCurve, trades, strategy.initialCapital, exposurePct);
+
   return {
     totalReturn, totalReturnPct, sharpeRatio, maxDrawdown, maxDrawdownPct,
     winRate, profitFactor, totalTrades: trades.length,
     winningTrades: wins.length, losingTrades: losses.length,
     avgWin, avgLoss, equityCurve, drawdownCurve, trades,
+    tearSheet,
   };
 }
 
