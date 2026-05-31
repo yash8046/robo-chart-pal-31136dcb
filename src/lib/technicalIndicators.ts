@@ -601,6 +601,8 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
   let takeProfit = 0;
   let entryConfidence = 0;
   let barsInTrade = 0;
+  let entryRisk = 0;        // |entry − stop| × qty captured at entry, for R-multiples
+  let barsInPosition = 0;   // exposure counter
 
   // Walk through candles with a sliding window
   const windowSize = 50; // Reduced from 100 to allow earlier signals
