@@ -265,7 +265,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
     // --- 1. Execute pending exit at this bar's OPEN (signal generated previous bar) ---
     if (inPosition && pendingExit) {
       const exitPrice = bar.open * (1 - slipPct); // long sells at bid-side slippage
-      const exitCommission = exitPrice * positionQty * commPct;
+      const exitCommission = sideFee(exitPrice * positionQty);
       const grossPnl = (exitPrice - entryPrice) * positionQty;
       const netPnl = grossPnl - exitCommission - entryCommission;
       capital += exitPrice * positionQty - exitCommission; // return notional minus fee
@@ -292,7 +292,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
       const cappedNotional = Math.min(requestedNotional, capital * 0.95) / (1 + commPct);
       positionQty = cappedNotional / fillPrice;
       if (positionQty > 0.001) {
-        entryCommission = fillPrice * positionQty * commPct;
+        entryCommission = sideFee(fillPrice * positionQty);
         capital -= fillPrice * positionQty + entryCommission;
 
         entryPrice = fillPrice;
@@ -351,7 +351,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
 
       if (rawExit > 0) {
         const exitPrice = rawExit * (1 - slipPct);
-        const exitCommission = exitPrice * positionQty * commPct;
+        const exitCommission = sideFee(exitPrice * positionQty);
         const grossPnl = (exitPrice - entryPrice) * positionQty;
         const netPnl = grossPnl - exitCommission - entryCommission;
         capital += exitPrice * positionQty - exitCommission;
@@ -393,7 +393,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
   if (inPosition) {
     const lastBar = candles[candles.length - 1];
     const exitPrice = lastBar.close * (1 - slipPct);
-    const exitCommission = exitPrice * positionQty * commPct;
+    const exitCommission = sideFee(exitPrice * positionQty);
     const grossPnl = (exitPrice - entryPrice) * positionQty;
     const netPnl = grossPnl - exitCommission - entryCommission;
     capital += exitPrice * positionQty - exitCommission;
