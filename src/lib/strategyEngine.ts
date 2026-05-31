@@ -40,6 +40,13 @@ export type TakeProfitType = 'percentage' | 'rr_ratio';
 
 export type LogicOp = 'AND' | 'OR';
 
+/** Recursive logic tree. A node is either a single condition leaf or a group
+ *  that combines its children with AND / OR. Enables full boolean trees like
+ *  (A AND B) OR (C AND (D OR E)). */
+export type LogicNode =
+  | { kind: 'cond'; cond: RuleCondition }
+  | { kind: 'group'; id: string; op: LogicOp; children: LogicNode[] };
+
 export interface StrategyDefinition {
   name: string;
   description: string;
@@ -47,10 +54,14 @@ export interface StrategyDefinition {
   indicators: IndicatorConfig[];
   entryConditions: RuleCondition[];
   exitConditions: RuleCondition[];
-  /** How to combine entryConditions. Defaults to 'AND' for backward compat. */
+  /** Top-level operator for the legacy flat entryConditions list. Defaults to 'AND'. */
   entryLogic?: LogicOp;
-  /** How to combine exitConditions. Defaults to 'AND' for backward compat. */
+  /** Top-level operator for the legacy flat exitConditions list. Defaults to 'AND'. */
   exitLogic?: LogicOp;
+  /** Optional nested logic tree. When set, overrides entryConditions+entryLogic. */
+  entryTree?: LogicNode;
+  /** Optional nested logic tree. When set, overrides exitConditions+exitLogic. */
+  exitTree?: LogicNode;
   stopLoss: { type: StopLossType; value: number };
   takeProfit: { type: TakeProfitType; value: number };
   initialCapital: number;
