@@ -232,11 +232,7 @@ export default function CryptoChart({
       });
 
 
-      const candleSeries = chart.addSeries(CandlestickSeries, {
-        upColor: '#00E6A8', downColor: '#FF6B7A',
-        borderUpColor: '#00E6A8', borderDownColor: '#FF6B7A',
-        wickUpColor: 'rgba(0, 230, 168, 0.85)', wickDownColor: 'rgba(255, 107, 122, 0.85)',
-      });
+      const candleSeries = addPriceSeries(chart, chartType);
 
       const volumeSeries = chart.addSeries(HistogramSeries, {
         priceFormat: { type: 'volume' }, priceScaleId: '',
