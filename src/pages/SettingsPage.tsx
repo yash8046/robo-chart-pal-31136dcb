@@ -9,6 +9,7 @@ import TopBar from '@/components/TopBar';
 import NotificationSettings from '@/components/NotificationSettings';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
+import { getUsdToInrRate } from '@/lib/exchangeRate';
 
 // Fixed cron-driven schedules (UTC hours/minutes). Mirrors supabase cron jobs.
 // Display only — these are not user-configurable.
@@ -58,7 +59,18 @@ export default function SettingsPage() {
   const { user } = useAuth();
   const region = useUserRegion();
   const [confirmSwitch, setConfirmSwitch] = useState<UserRegion | null>(null);
+  const [switching, setSwitching] = useState(false);
+  const [previewRate, setPreviewRate] = useState<number | null>(null);
   const [prefs, setPrefs] = useState<Record<string, boolean>>({});
+
+  // Load live FX rate whenever the confirm modal opens so the warning shows
+  // the actual converted amount the user will receive.
+  useEffect(() => {
+    if (!confirmSwitch) { setPreviewRate(null); return; }
+    let cancelled = false;
+    getUsdToInrRate().then((r) => { if (!cancelled) setPreviewRate(r); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [confirmSwitch]);
 
   useEffect(() => {
     if (!user) return;
@@ -89,12 +101,59 @@ export default function SettingsPage() {
   };
 
   const switchRegion = async (next: UserRegion) => {
-    await region.update({
-      user_region: next,
-      display_currency: next === 'GLOBAL' ? 'USD' : 'INR',
-    });
-    toast.success(`Switched to ${next === 'GLOBAL' ? 'Global ($)' : 'Indian (₹)'} mode. Restart trading for full currency conversion.`);
-    setConfirmSwitch(null);
+    if (!user) return;
+    setSwitching(true);
+    try {
+      const newCurrency: 'INR' | 'USD' = next === 'GLOBAL' ? 'USD' : 'INR';
+      const rate = await getUsdToInrRate();
+
+      // 1. Pull current portfolio_balance rows so we can convert in place.
+      const { data: rows } = await (supabase as any)
+        .from('portfolio_balance')
+        .select('market, balance, initial_balance, currency')
+        .eq('user_id', user.id);
+
+      // 2. Convert each row to the new currency using the live rate.
+      if (Array.isArray(rows) && rows.length > 0) {
+        const updates = rows
+          .filter((r: any) => r.currency !== newCurrency)
+          .map((r: any) => {
+            const factor = r.currency === 'USD' && newCurrency === 'INR' ? rate
+              : r.currency === 'INR' && newCurrency === 'USD' ? 1 / rate
+              : 1;
+            return {
+              user_id: user.id,
+              market: r.market,
+              balance: Number((r.balance * factor).toFixed(2)),
+              initial_balance: Number((r.initial_balance * factor).toFixed(2)),
+              currency: newCurrency,
+            };
+          });
+        if (updates.length > 0) {
+          await (supabase as any)
+            .from('portfolio_balance')
+            .upsert(updates, { onConflict: 'user_id,market' });
+        }
+      }
+
+      // 3. Persist the new region/currency.
+      await region.update({
+        user_region: next,
+        display_currency: newCurrency,
+      });
+
+      toast.success(
+        next === 'GLOBAL'
+          ? `Switched to Global ($). Balance converted at ₹${rate.toFixed(2)}/$`
+          : `Switched to Indian (₹). Balance converted at ₹${rate.toFixed(2)}/$`
+      );
+      setConfirmSwitch(null);
+    } catch (e) {
+      console.warn('Region switch failed', e);
+      toast.error('Could not switch region. Please try again.');
+    } finally {
+      setSwitching(false);
+    }
   };
 
   const CATEGORIES: { key: string; label: string; desc: string }[] = [
@@ -132,7 +191,7 @@ export default function SettingsPage() {
 
             <div className="grid grid-cols-2 gap-2.5">
               {([
-                { v: 'INDIA',  emoji: '🇮🇳', title: 'Indian',  bal: '₹10,00,000', curr: '₹ INR' },
+                { v: 'INDIA',  emoji: '🇮🇳', title: 'Indian',  bal: '₹1,00,00,000', curr: '₹ INR' },
                 { v: 'GLOBAL', emoji: '🌍', title: 'Global',  bal: '$100,000',  curr: '$ USD' },
               ] as const).map(opt => {
                 const active = region.user_region === opt.v;
