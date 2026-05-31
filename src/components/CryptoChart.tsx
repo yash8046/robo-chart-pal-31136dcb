@@ -25,14 +25,21 @@ import { useChartInteractionFlag } from '@/hooks/useChartInteractionFlag';
 
 
 const INTERVALS = [
-  { label: '1m', value: '1m' },
-  { label: '5m', value: '5m' },
+  { label: '1m',  value: '1m'  },
+  { label: '3m',  value: '3m'  },
+  { label: '5m',  value: '5m'  },
   { label: '15m', value: '15m' },
-  { label: '1H', value: '1h' },
-  { label: '4H', value: '4h' },
-  { label: '1D', value: '1d' },
-  { label: '1W', value: '1w' },
-  { label: '1M', value: '1M' },
+  { label: '30m', value: '30m' },
+  { label: '1H',  value: '1h'  },
+  { label: '2H',  value: '2h'  },
+  { label: '4H',  value: '4h'  },
+  { label: '6H',  value: '6h'  },
+  { label: '8H',  value: '8h'  },
+  { label: '12H', value: '12h' },
+  { label: '1D',  value: '1d'  },
+  { label: '3D',  value: '3d'  },
+  { label: '1W',  value: '1w'  },
+  { label: '1M',  value: '1M'  },
 ];
 
 export default function CryptoChart({
