@@ -326,7 +326,7 @@ export const PACK_100: Record<string, { def: IndicatorDef; render: Renderer }> =
   macd_5_35_5: {
     def: { type: 'macd_5_35_5', short: 'MACD 5/35', label: 'MACD (5,35,5)', category: 'Momentum', pane: 'separate', color: '#22c55e', params: [] },
     render: (c) => {
-      const m = calcMACD(closesOf(c), 5, 35, 5);
+      const m = localMACD(closesOf(c), 5, 35, 5);
       return [
         { title: 'MACD', color: '#22c55e', values: m.macd, pane: 'osc' },
         { title: 'Signal', color: '#ef4444', values: m.signal, pane: 'osc' },
@@ -336,7 +336,7 @@ export const PACK_100: Record<string, { def: IndicatorDef; render: Renderer }> =
   macd_8_17_9: {
     def: { type: 'macd_8_17_9', short: 'MACD 8/17', label: 'MACD (8,17,9)', category: 'Momentum', pane: 'separate', color: '#16a34a', params: [] },
     render: (c) => {
-      const m = calcMACD(closesOf(c), 8, 17, 9);
+      const m = localMACD(closesOf(c), 8, 17, 9);
       return [
         { title: 'MACD', color: '#16a34a', values: m.macd, pane: 'osc' },
         { title: 'Signal', color: '#dc2626', values: m.signal, pane: 'osc' },
@@ -346,7 +346,7 @@ export const PACK_100: Record<string, { def: IndicatorDef; render: Renderer }> =
   macd_19_39_9: {
     def: { type: 'macd_19_39_9', short: 'MACD 19/39', label: 'MACD (19,39,9)', category: 'Momentum', pane: 'separate', color: '#15803d', params: [] },
     render: (c) => {
-      const m = calcMACD(closesOf(c), 19, 39, 9);
+      const m = localMACD(closesOf(c), 19, 39, 9);
       return [
         { title: 'MACD', color: '#15803d', values: m.macd, pane: 'osc' },
         { title: 'Signal', color: '#b91c1c', values: m.signal, pane: 'osc' },
