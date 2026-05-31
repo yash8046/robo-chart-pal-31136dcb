@@ -12,8 +12,19 @@
 import type { IndicatorDef } from './indicatorLibrary';
 import type { OHLCV } from './technicalIndicators';
 import {
-  calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands, calcATR,
+  calcSMA, calcEMA, calcRSI, calcBollingerBands, calcATR,
 } from './technicalIndicators';
+
+// Local MACD helper supporting custom fast/slow/signal lengths.
+function localMACD(closes: number[], fast: number, slow: number, signal: number) {
+  const f = calcEMA(closes, fast);
+  const s = calcEMA(closes, slow);
+  const macd = f.map((v, i) => v - s[i]);
+  const sig = calcEMA(macd.map(v => isNaN(v) ? 0 : v), signal);
+  return { macd, signal: sig };
+}
+// Helpers to map array-of-object indicator results to flat number[] lanes.
+const lane = <T, K extends keyof T>(arr: T[], k: K): number[] => arr.map(x => x[k] as unknown as number);
 import {
   calcWMA, calcHMA, calcVWMA, calcStochastic, calcCCI, calcMomentum, calcROC, calcWilliamsR,
   calcMFI, calcCMF, calcKeltner, calcDonchian, calcStdDev, calcZScore, calcAroon, calcDMI,
