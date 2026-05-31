@@ -1,6 +1,7 @@
 // Custom Strategy Builder Engine
 import { OHLCV, calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands, calcATR } from './technicalIndicators';
 import { calculateCharges, type ChargeMarket } from './tradingCharges';
+import { computeTearSheet, type TearSheetMetrics } from './tearsheet';
 
 export type IndicatorType = 'EMA' | 'SMA' | 'RSI' | 'MACD' | 'BollingerBands' | 'ATR';
 
