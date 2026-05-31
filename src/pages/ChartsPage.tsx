@@ -422,7 +422,7 @@ export default function ChartsPage() {
               compact
             />
             <button
-              onClick={() => window.dispatchEvent(new CustomEvent('chart:open-smart'))}
+              onClick={() => window.dispatchEvent(new CustomEvent('chart:open-smart:main'))}
               className="w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-90 group relative overflow-hidden"
               style={{
                 background: 'linear-gradient(135deg, hsl(280 85% 60% / 0.16) 0%, hsl(var(--primary) / 0.14) 100%)',
