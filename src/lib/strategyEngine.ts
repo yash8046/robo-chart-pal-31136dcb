@@ -241,7 +241,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
       const exitPrice = bar.open;
       const exitCommission = exitPrice * positionQty * commPct;
       const grossPnl = (exitPrice - entryPrice) * positionQty;
-      const netPnl = grossPnl - exitCommission; // entry commission already deducted at entry
+      const netPnl = grossPnl - exitCommission - entryCommission;
       capital += exitPrice * positionQty - exitCommission; // return notional minus fee
       trades.push({
         entryTime, exitTime: bar.time,
@@ -266,7 +266,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
       const cappedNotional = Math.min(requestedNotional, capital * 0.95) / (1 + commPct);
       positionQty = cappedNotional / fillPrice;
       if (positionQty > 0.001) {
-        const entryCommission = fillPrice * positionQty * commPct;
+        entryCommission = fillPrice * positionQty * commPct;
         capital -= fillPrice * positionQty + entryCommission;
 
         entryPrice = fillPrice;
@@ -326,7 +326,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
       if (exitPrice > 0) {
         const exitCommission = exitPrice * positionQty * commPct;
         const grossPnl = (exitPrice - entryPrice) * positionQty;
-        const netPnl = grossPnl - exitCommission;
+        const netPnl = grossPnl - exitCommission - entryCommission;
         capital += exitPrice * positionQty - exitCommission;
         trades.push({
           entryTime, exitTime: bar.time,
@@ -368,7 +368,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
     const exitPrice = lastBar.close;
     const exitCommission = exitPrice * positionQty * commPct;
     const grossPnl = (exitPrice - entryPrice) * positionQty;
-    const netPnl = grossPnl - exitCommission;
+    const netPnl = grossPnl - exitCommission - entryCommission;
     capital += exitPrice * positionQty - exitCommission;
     trades.push({
       entryTime, exitTime: lastBar.time,
