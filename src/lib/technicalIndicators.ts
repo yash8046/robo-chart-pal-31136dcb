@@ -667,7 +667,8 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
         const grossPnl = positionSide === 'long'
           ? (exitPrice - entryPrice) * positionQty
           : (entryPrice - exitPrice) * positionQty;
-        const commission = exitPrice * positionQty * cfg.commissionPct * 2;
+        // Round-trip fee = entry side + exit side (estimated from exit notional).
+        const commission = sideFee(exitPrice * positionQty) * 2;
         const slippage = exitPrice * positionQty * (cfg.slippagePct ?? 0) * 2;
         const netPnl = grossPnl - commission - slippage;
 
