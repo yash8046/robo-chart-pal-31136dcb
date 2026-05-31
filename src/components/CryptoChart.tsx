@@ -281,7 +281,7 @@ export default function CryptoChart({
       cleanupRef.current?.();
       cleanupRef.current = null;
     };
-  }, [selectedPair, selectedInterval, fullscreen, landscapeFullscreen, chartTheme]);
+  }, [selectedPair, selectedInterval, fullscreen, landscapeFullscreen, chartTheme, chartType]);
 
   // Dynamic indicator series management
   const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
