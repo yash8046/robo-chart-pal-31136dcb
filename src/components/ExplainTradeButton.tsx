@@ -70,7 +70,7 @@ export default function ExplainTradeButton({ symbol, mode, timeframe, strategy, 
   const [explanation, setExplanation] = useState<string | null>(null);
   const [aiTier, setAiTier] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const { gateWithAd, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } =
+  const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } =
     useRewardedAd('Explain Trade', 1);
 
   const fetchExplanation = async () => {
@@ -259,8 +259,8 @@ export default function ExplainTradeButton({ symbol, mode, timeframe, strategy, 
 
       {/* Credit popups — rendered unconditionally so the confirm gate can appear
           BEFORE the explanation modal opens. */}
-      <LowCreditsPopup open={showLowCreditsPopup} onClose={dismissPopup} onWatchAd={handleWatchAd} credits={null} needed={creditCost} />
-      <CreditConfirmPopup open={showConfirmPopup} onClose={dismissConfirm} onConfirm={handleConfirm} credits={null} cost={creditCost} featureName="Explain Trade" />
+      <LowCreditsPopup open={showLowCreditsPopup} onClose={dismissPopup} onWatchAd={handleWatchAd} credits={credits} needed={creditCost} />
+      <CreditConfirmPopup open={showConfirmPopup} onClose={dismissConfirm} onConfirm={handleConfirm} credits={credits} cost={creditCost} featureName="Explain Trade" />
     </>
   );
 }
