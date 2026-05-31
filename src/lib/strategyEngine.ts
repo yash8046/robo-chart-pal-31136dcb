@@ -217,6 +217,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
   let entryTime = 0;
   let entryIndex = 0;
   let positionQty = 0;
+  let entryCommission = 0;
   let stopLossPrice = 0;
   let takeProfitPrice = 0;
   let barsInTrade = 0;
