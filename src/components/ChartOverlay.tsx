@@ -1441,6 +1441,13 @@ export default function ChartOverlay({ chart, series, drawingMode, drawingModeRe
     'gann_fan', 'gann_box', 'gann_square',
   ];
 
+  // Resolve the underlying interaction primitive for any mode (incl. harm_/ell_/smc_).
+  const baseModeOf = (m: DrawingMode): DrawingMode => (BASE_MODE[m] || m) as DrawingMode;
+  const isSingleClickMode = (m: DrawingMode) => singleClickModes.includes(baseModeOf(m));
+  const isFreeDrawMode = (m: DrawingMode) => freeDrawModesInput.includes(baseModeOf(m));
+  const isTwoPointMode = (m: DrawingMode) => twoPointModes.includes(baseModeOf(m));
+  const colorFor = (m: DrawingMode) => PATTERN_COLOR[m] || defaultColors[m] || defaultColors[baseModeOf(m)] || '#22c55e';
+
   const defaultColors: Record<string, string> = {
     trendline: '#22c55e', ray: '#22c55e', extended_line: '#22c55e', arrow_line: '#22c55e',
     info_line: '#06b6d4', trend_angle: '#f59e0b', h_segment: '#f59e0b',
