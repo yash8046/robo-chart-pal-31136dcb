@@ -374,6 +374,8 @@ export default function TradingChart({
           rawCandlesRef.current = resp.candles.map(c => ({
             time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
           }));
+          setTotalBars(candleData.length);
+          setReplay(r => ({ ...r, total: candleData.length, index: r.enabled ? Math.min(r.index, candleData.length - 1) : candleData.length - 1 }));
 
           try { chart.timeScale().fitContent(); } catch {}
           // For intraday timeframes, zoom in to today's market session so
@@ -501,8 +503,32 @@ export default function TradingChart({
   // an indicator triggers only the work for that single series.
   useEffect(() => {
     if (!chartApi || rawCandlesRef.current.length === 0) return;
-    syncIndicators(chartApi, indicators, rawCandlesRef.current, indicatorSeriesRef.current);
-  }, [indicators, chartApi]);
+    const bars = replay.enabled
+      ? rawCandlesRef.current.slice(0, Math.max(1, replay.index + 1))
+      : rawCandlesRef.current;
+    syncIndicators(chartApi, indicators, bars, indicatorSeriesRef.current);
+  }, [indicators, chartApi, replay.enabled, replay.index, totalBars]);
+
+  // Smart drawings sync — diff-based, also respects bar-replay slicing.
+  useEffect(() => {
+    if (!chartApi) return;
+    const bars = replay.enabled
+      ? rawCandlesRef.current.slice(0, Math.max(1, replay.index + 1))
+      : rawCandlesRef.current;
+    if (!bars.length) {
+      clearSmartDrawings(chartApi, smartSeriesRef.current);
+      return;
+    }
+    syncSmartDrawings(chartApi, smartToggles, bars, smartSeriesRef.current);
+  }, [chartApi, smartToggles, replay.enabled, replay.index, totalBars]);
+
+  // Bar replay — when enabled/index changes, slice the visible series data.
+  useEffect(() => {
+    if (!seriesApi || candleDataRef.current.length === 0) return;
+    const full = candleDataRef.current;
+    const data = replay.enabled ? full.slice(0, Math.max(1, replay.index + 1)) : full;
+    try { applyPriceData(seriesApi, data, chartType); } catch {}
+  }, [replay.enabled, replay.index, seriesApi, chartType, totalBars]);
 
   const isDrawingActive = drawingMode !== 'none';
   const hasDrawings = drawings.length > 0;
