@@ -358,9 +358,9 @@ export const PACK_100: Record<string, { def: IndicatorDef; render: Renderer }> =
     render: (c, _p, col) => {
       const b = calcBollingerBands(closesOf(c), 50, 2);
       return [
-        { title: 'Upper', color: col, values: b.upper, pane: 'price' },
-        { title: 'Mid', color: '#94a3b8', values: b.middle, pane: 'price' },
-        { title: 'Lower', color: col, values: b.lower, pane: 'price' },
+        { title: 'Upper', color: col, values: lane(b, 'upper'), pane: 'price' },
+        { title: 'Mid', color: '#94a3b8', values: lane(b, 'middle'), pane: 'price' },
+        { title: 'Lower', color: col, values: lane(b, 'lower'), pane: 'price' },
       ];
     },
   },
@@ -369,9 +369,9 @@ export const PACK_100: Record<string, { def: IndicatorDef; render: Renderer }> =
     render: (c, _p, col) => {
       const b = calcBollingerBands(closesOf(c), 10, 1);
       return [
-        { title: 'Upper', color: col, values: b.upper, pane: 'price' },
-        { title: 'Mid', color: '#94a3b8', values: b.middle, pane: 'price' },
-        { title: 'Lower', color: col, values: b.lower, pane: 'price' },
+        { title: 'Upper', color: col, values: lane(b, 'upper'), pane: 'price' },
+        { title: 'Mid', color: '#94a3b8', values: lane(b, 'middle'), pane: 'price' },
+        { title: 'Lower', color: col, values: lane(b, 'lower'), pane: 'price' },
       ];
     },
   },
@@ -380,9 +380,9 @@ export const PACK_100: Record<string, { def: IndicatorDef; render: Renderer }> =
     render: (c, _p, col) => {
       const b = calcBollingerBands(closesOf(c), 20, 3);
       return [
-        { title: 'Upper', color: col, values: b.upper, pane: 'price' },
-        { title: 'Mid', color: '#94a3b8', values: b.middle, pane: 'price' },
-        { title: 'Lower', color: col, values: b.lower, pane: 'price' },
+        { title: 'Upper', color: col, values: lane(b, 'upper'), pane: 'price' },
+        { title: 'Mid', color: '#94a3b8', values: lane(b, 'middle'), pane: 'price' },
+        { title: 'Lower', color: col, values: lane(b, 'lower'), pane: 'price' },
       ];
     },
   },
@@ -393,8 +393,7 @@ export const PACK_100: Record<string, { def: IndicatorDef; render: Renderer }> =
       const n = p.period || 20;
       const b = calcBollingerBands(closesOf(c), n, 2);
       const k = calcKeltner(c, n, 1.5);
-      // Positive when BB inside KC = squeeze (1), negative when expanded (0)
-      const v = b.upper.map((u, i) => (u < k.upper[i] && b.lower[i] > k.lower[i] ? 1 : 0));
+      const v = b.map((bb, i) => (bb.upper < k[i].upper && bb.lower > k[i].lower ? 1 : 0));
       return [{ title: 'Squeeze', color: col, values: v, pane: 'osc' }];
     },
   },
@@ -403,7 +402,7 @@ export const PACK_100: Record<string, { def: IndicatorDef; render: Renderer }> =
       params: [{ key: 'period', label: 'Length', default: 20, min: 2, max: 200, step: 1 }] },
     render: (c, p, col) => {
       const b = calcBollingerBands(closesOf(c), p.period || 20, 2);
-      return [{ title: 'BBW%', color: col, values: b.upper.map((u, i) => b.middle[i] ? ((u - b.lower[i]) / b.middle[i]) * 100 : NaN), pane: 'osc' }];
+      return [{ title: 'BBW%', color: col, values: b.map(bb => bb.middle ? ((bb.upper - bb.lower) / bb.middle) * 100 : NaN), pane: 'osc' }];
     },
   },
   kc_width: {
@@ -411,7 +410,7 @@ export const PACK_100: Record<string, { def: IndicatorDef; render: Renderer }> =
       params: [{ key: 'period', label: 'Length', default: 20, min: 2, max: 200, step: 1 }] },
     render: (c, p, col) => {
       const k = calcKeltner(c, p.period || 20, 2);
-      return [{ title: 'KCW', color: col, values: k.upper.map((u, i) => u - k.lower[i]), pane: 'osc' }];
+      return [{ title: 'KCW', color: col, values: k.map(x => x.upper - x.lower), pane: 'osc' }];
     },
   },
   donchian_width: {
@@ -419,7 +418,7 @@ export const PACK_100: Record<string, { def: IndicatorDef; render: Renderer }> =
       params: [{ key: 'period', label: 'Length', default: 20, min: 2, max: 200, step: 1 }] },
     render: (c, p, col) => {
       const d = calcDonchian(c, p.period || 20);
-      return [{ title: 'DCW', color: col, values: d.upper.map((u, i) => u - d.lower[i]), pane: 'osc' }];
+      return [{ title: 'DCW', color: col, values: d.map(x => x.upper - x.lower), pane: 'osc' }];
     },
   },
 
