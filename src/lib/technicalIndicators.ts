@@ -540,6 +540,8 @@ export interface BacktestTrade {
   pnlPct: number;
   signal: 'buy' | 'sell';
   confidence: number;
+  /** |entry − stop| × qty in candle currency. Drives R-multiples. */
+  initialRisk?: number;
 }
 
 export interface BacktestResult {
@@ -558,6 +560,7 @@ export interface BacktestResult {
   calmarRatio: number;
   equityCurve: { time: number; equity: number }[];
   trades: BacktestTrade[];
+  tearSheet: TearSheetMetrics;
 }
 
 const DEFAULT_BACKTEST_CONFIG: BacktestConfig = {
