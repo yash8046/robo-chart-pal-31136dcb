@@ -212,6 +212,11 @@ export default function TradingChart({
   const [replay, setReplay] = useState<BarReplayState>({ enabled: false, index: 0, total: 0, playing: false, speed: 2 });
   const smartSeriesRef = useRef<Map<string, any>>(new Map());
   const smartActive = smartToggles.vwap || smartToggles.sr || smartToggles.trendlines || smartToggles.fib || replay.enabled;
+  useEffect(() => {
+    const open = () => setSmartPanelOpen(true);
+    window.addEventListener('chart:open-smart', open);
+    return () => window.removeEventListener('chart:open-smart', open);
+  }, []);
   const { templates, save: saveTemplate, remove: removeTemplate } = useIndicatorTemplates();
   const applyTemplate = useCallback((id: string) => {
     const tpl = templates.find(t => t.id === id);
