@@ -40,6 +40,13 @@ export type TakeProfitType = 'percentage' | 'rr_ratio';
 
 export type LogicOp = 'AND' | 'OR';
 
+/** Recursive logic tree. A node is either a single condition leaf or a group
+ *  that combines its children with AND / OR. Enables full boolean trees like
+ *  (A AND B) OR (C AND (D OR E)). */
+export type LogicNode =
+  | { kind: 'cond'; cond: RuleCondition }
+  | { kind: 'group'; id: string; op: LogicOp; children: LogicNode[] };
+
 export interface StrategyDefinition {
   name: string;
   description: string;
@@ -47,10 +54,14 @@ export interface StrategyDefinition {
   indicators: IndicatorConfig[];
   entryConditions: RuleCondition[];
   exitConditions: RuleCondition[];
-  /** How to combine entryConditions. Defaults to 'AND' for backward compat. */
+  /** Top-level operator for the legacy flat entryConditions list. Defaults to 'AND'. */
   entryLogic?: LogicOp;
-  /** How to combine exitConditions. Defaults to 'AND' for backward compat. */
+  /** Top-level operator for the legacy flat exitConditions list. Defaults to 'AND'. */
   exitLogic?: LogicOp;
+  /** Optional nested logic tree. When set, overrides entryConditions+entryLogic. */
+  entryTree?: LogicNode;
+  /** Optional nested logic tree. When set, overrides exitConditions+exitLogic. */
+  exitTree?: LogicNode;
   stopLoss: { type: StopLossType; value: number };
   takeProfit: { type: TakeProfitType; value: number };
   initialCapital: number;
@@ -190,6 +201,32 @@ function evaluateAllConditions(conditions: RuleCondition[], index: number, indic
     : conditions.every(c => evaluateCondition(c, index, indicators));
 }
 
+function evaluateLogicNode(node: LogicNode, index: number, indicators: Record<string, number[]>): boolean {
+  if (node.kind === 'cond') return evaluateCondition(node.cond, index, indicators);
+  if (node.children.length === 0) return false;
+  return node.op === 'OR'
+    ? node.children.some(c => evaluateLogicNode(c, index, indicators))
+    : node.children.every(c => evaluateLogicNode(c, index, indicators));
+}
+
+/** Collect every RuleCondition reachable in a tree (used for warmup detection). */
+function collectTreeConditions(node: LogicNode | undefined): RuleCondition[] {
+  if (!node) return [];
+  if (node.kind === 'cond') return [node.cond];
+  return node.children.flatMap(collectTreeConditions);
+}
+
+function evaluateSide(
+  index: number,
+  indicators: Record<string, number[]>,
+  tree: LogicNode | undefined,
+  conditions: RuleCondition[],
+  op: LogicOp,
+): boolean {
+  if (tree) return evaluateLogicNode(tree, index, indicators);
+  return evaluateAllConditions(conditions, index, indicators, op);
+}
+
 function getStrategyWarmup(strategy: StrategyDefinition): number {
   let warmup = 2;
 
@@ -213,7 +250,13 @@ function getStrategyWarmup(strategy: StrategyDefinition): number {
     }
   }
 
-  if ([...strategy.entryConditions, ...strategy.exitConditions].some(c => c.operator === 'crosses_above' || c.operator === 'crosses_below')) {
+  const allConds = [
+    ...strategy.entryConditions,
+    ...strategy.exitConditions,
+    ...collectTreeConditions(strategy.entryTree),
+    ...collectTreeConditions(strategy.exitTree),
+  ];
+  if (allConds.some(c => c.operator === 'crosses_above' || c.operator === 'crosses_below')) {
     warmup += 1;
   }
 
@@ -396,12 +439,12 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
     // --- 5. Evaluate signals on CLOSED bar — schedule for next bar's open ---
     if (i < candles.length - 1) {
       if (inPosition && !pendingExit) {
-        if (evaluateAllConditions(strategy.exitConditions, i, indicators, strategy.exitLogic ?? 'AND')) {
+        if (evaluateSide(i, indicators, strategy.exitTree, strategy.exitConditions, strategy.exitLogic ?? 'AND')) {
           pendingExit = true;
           exitSignals++;
         }
       } else if (!inPosition && !pendingEntry) {
-        if (evaluateAllConditions(strategy.entryConditions, i, indicators, strategy.entryLogic ?? 'AND')) {
+        if (evaluateSide(i, indicators, strategy.entryTree, strategy.entryConditions, strategy.entryLogic ?? 'AND')) {
           pendingEntry = true;
           entrySignals++;
         }

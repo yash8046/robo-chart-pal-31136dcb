@@ -15,6 +15,7 @@ import { supabase } from '@/integrations/supabase/client';
 import {
   type StrategyDefinition, type StrategyResult, type RuleCondition,
   type IndicatorConfig, type IndicatorType, type ConditionSource, type ConditionOperator,
+  type LogicNode, type LogicOp,
   DEFAULT_INDICATOR_PARAMS, STRATEGY_TEMPLATES,
   exportTradesCSV,
 } from '@/lib/strategyEngine';
@@ -189,8 +190,136 @@ function LogicToggle({ value, onChange, disabled, accent }: { value: 'AND' | 'OR
   );
 }
 
+// ============ Logic Tree helpers & editor ============
+
+const newCondId = () => `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+const newGroupId = () => `g_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+
+const makeCondLeaf = (): LogicNode => ({
+  kind: 'cond',
+  cond: { id: newCondId(), left: 'price', operator: '>', right: 'sma1' },
+});
+
+const flatToTree = (conds: RuleCondition[], op: LogicOp): LogicNode => ({
+  kind: 'group', id: newGroupId(), op,
+  children: conds.length ? conds.map(c => ({ kind: 'cond' as const, cond: c })) : [makeCondLeaf()],
+});
+
+const treeToFlat = (node: LogicNode): { conditions: RuleCondition[]; op: LogicOp } => {
+  // Best-effort flatten: only top-level conds are preserved; nested groups are lost.
+  if (node.kind === 'cond') return { conditions: [node.cond], op: 'AND' };
+  return {
+    op: node.op,
+    conditions: node.children.filter(c => c.kind === 'cond').map(c => (c as { kind: 'cond'; cond: RuleCondition }).cond),
+  };
+};
+
+function LogicTreeEditor({
+  root, onChange, accent, depth = 0, path = [],
+}: {
+  root: LogicNode;
+  onChange: (next: LogicNode | null) => void;
+  accent: 'gain' | 'loss';
+  depth?: number;
+  path?: number[];
+}) {
+  if (root.kind === 'cond') {
+    return (
+      <ConditionRow
+        condition={root.cond}
+        onChange={c => onChange({ kind: 'cond', cond: c })}
+        onRemove={() => onChange(null)}
+      />
+    );
+  }
+
+  const accentText = accent === 'gain' ? 'text-gain' : 'text-loss';
+  const accentBg = accent === 'gain' ? 'bg-gain/10 border-gain/20' : 'bg-loss/10 border-loss/20';
+  const updateChild = (idx: number, child: LogicNode | null) => {
+    const next = [...root.children];
+    if (child === null) next.splice(idx, 1); else next[idx] = child;
+    onChange({ ...root, children: next });
+  };
+  const canNest = depth < 2; // Cap recursion at 3 levels for sane mobile UI.
+
+  return (
+    <div className={`rounded-xl border ${accentBg} ${depth === 0 ? 'p-2.5' : 'p-2'} space-y-2`}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <LogicToggle
+            value={root.op}
+            onChange={op => onChange({ ...root, op })}
+            disabled={root.children.length < 2}
+            accent={accent}
+          />
+          {depth > 0 && (
+            <span className="text-[9px] text-muted-foreground/60 font-mono">group</span>
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onChange({ ...root, children: [...root.children, makeCondLeaf()] })}
+            className={`flex items-center gap-1 text-[10px] ${accentText} hover:opacity-80 px-1.5 py-0.5 rounded`}
+          >
+            <Plus className="w-3 h-3" /> Cond
+          </button>
+          {canNest && (
+            <button
+              type="button"
+              onClick={() => onChange({
+                ...root,
+                children: [...root.children, { kind: 'group', id: newGroupId(), op: root.op === 'AND' ? 'OR' : 'AND', children: [makeCondLeaf()] }],
+              })}
+              className={`flex items-center gap-1 text-[10px] ${accentText} hover:opacity-80 px-1.5 py-0.5 rounded`}
+            >
+              <Plus className="w-3 h-3" /> Group
+            </button>
+          )}
+          {depth > 0 && (
+            <button
+              type="button"
+              onClick={() => onChange(null)}
+              className="text-muted-foreground/60 hover:text-loss p-0.5 rounded"
+              aria-label="Remove group"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        {root.children.map((child, i) => (
+          <div key={child.kind === 'cond' ? child.cond.id : child.id}>
+            {i > 0 && (
+              <div className="flex justify-center -my-1">
+                <span className={`text-[9px] font-bold ${accentText} px-2 py-0.5 rounded-full ${accentBg} border`}>
+                  {root.op}
+                </span>
+              </div>
+            )}
+            <LogicTreeEditor
+              root={child}
+              onChange={c => updateChild(i, c)}
+              accent={accent}
+              depth={depth + 1}
+              path={[...path, i]}
+            />
+          </div>
+        ))}
+        {root.children.length === 0 && (
+          <p className="text-[10px] text-muted-foreground/40 italic text-center py-2">Empty group</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 
 // ============ Main Page ============
+
+
 
 export default function StrategyBuilderPage() {
   const { gateWithAd: gateStrategy, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, credits, creditCost } = useRewardedAd('Strategy Backtest');
@@ -487,33 +616,60 @@ export default function StrategyBuilderPage() {
           <SectionHeader icon={<TrendingUp className="w-3.5 h-3.5 text-gain" />} title="Entry Rules" color="bg-gain/10"
             action={
               <div className="flex items-center gap-2">
-                <LogicToggle
-                  value={strategy.entryLogic ?? 'AND'}
-                  onChange={op => updateStrategy({ entryLogic: op })}
-                  disabled={strategy.entryConditions.length < 2}
-                  accent="gain"
-                />
-                <button onClick={() => addCondition('entry')} className="flex items-center gap-1 text-[10px] text-gain hover:text-gain/80 px-2 py-1 rounded-lg hover:bg-gain/10 transition-colors font-medium">
-                  <Plus className="w-3.5 h-3.5" /> Add
+                {!strategy.entryTree && (
+                  <LogicToggle
+                    value={strategy.entryLogic ?? 'AND'}
+                    onChange={op => updateStrategy({ entryLogic: op })}
+                    disabled={strategy.entryConditions.length < 2}
+                    accent="gain"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (strategy.entryTree) {
+                      const flat = treeToFlat(strategy.entryTree);
+                      updateStrategy({ entryTree: undefined, entryConditions: flat.conditions, entryLogic: flat.op });
+                    } else {
+                      updateStrategy({ entryTree: flatToTree(strategy.entryConditions, strategy.entryLogic ?? 'AND') });
+                    }
+                  }}
+                  className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${strategy.entryTree ? 'bg-gain/20 text-gain border-gain/40' : 'text-muted-foreground/60 border-border/40 hover:text-gain'}`}
+                  title={strategy.entryTree ? 'Advanced groups ON — click to flatten' : 'Enable nested AND/OR groups'}
+                >
+                  ƒ(x)
                 </button>
+                {!strategy.entryTree && (
+                  <button onClick={() => addCondition('entry')} className="flex items-center gap-1 text-[10px] text-gain hover:text-gain/80 px-2 py-1 rounded-lg hover:bg-gain/10 transition-colors font-medium">
+                    <Plus className="w-3.5 h-3.5" /> Add
+                  </button>
+                )}
               </div>
             }
           />
-          <div className="space-y-2">
-            {strategy.entryConditions.map((c, i) => (
-              <div key={c.id}>
-                {i > 0 && (
-                  <div className="flex justify-center -my-1">
-                    <span className="text-[9px] font-bold text-gain/70 px-2 py-0.5 rounded-full bg-gain/10 border border-gain/20">
-                      {strategy.entryLogic ?? 'AND'}
-                    </span>
-                  </div>
-                )}
-                <ConditionRow condition={c} onChange={cond => updateCondition('entry', i, cond)} onRemove={() => removeCondition('entry', i)} />
-              </div>
-            ))}
-            {strategy.entryConditions.length === 0 && <p className="text-[10px] text-muted-foreground/40 italic text-center py-3">No entry conditions</p>}
-          </div>
+          {strategy.entryTree ? (
+            <LogicTreeEditor
+              root={strategy.entryTree}
+              accent="gain"
+              onChange={next => updateStrategy({ entryTree: next ?? { kind: 'group', id: newGroupId(), op: 'AND', children: [makeCondLeaf()] } })}
+            />
+          ) : (
+            <div className="space-y-2">
+              {strategy.entryConditions.map((c, i) => (
+                <div key={c.id}>
+                  {i > 0 && (
+                    <div className="flex justify-center -my-1">
+                      <span className="text-[9px] font-bold text-gain/70 px-2 py-0.5 rounded-full bg-gain/10 border border-gain/20">
+                        {strategy.entryLogic ?? 'AND'}
+                      </span>
+                    </div>
+                  )}
+                  <ConditionRow condition={c} onChange={cond => updateCondition('entry', i, cond)} onRemove={() => removeCondition('entry', i)} />
+                </div>
+              ))}
+              {strategy.entryConditions.length === 0 && <p className="text-[10px] text-muted-foreground/40 italic text-center py-3">No entry conditions</p>}
+            </div>
+          )}
         </div>
 
         {/* Exit Conditions */}
@@ -521,34 +677,62 @@ export default function StrategyBuilderPage() {
           <SectionHeader icon={<TrendingDown className="w-3.5 h-3.5 text-loss" />} title="Exit Rules" color="bg-loss/10"
             action={
               <div className="flex items-center gap-2">
-                <LogicToggle
-                  value={strategy.exitLogic ?? 'AND'}
-                  onChange={op => updateStrategy({ exitLogic: op })}
-                  disabled={strategy.exitConditions.length < 2}
-                  accent="loss"
-                />
-                <button onClick={() => addCondition('exit')} className="flex items-center gap-1 text-[10px] text-loss hover:text-loss/80 px-2 py-1 rounded-lg hover:bg-loss/10 transition-colors font-medium">
-                  <Plus className="w-3.5 h-3.5" /> Add
+                {!strategy.exitTree && (
+                  <LogicToggle
+                    value={strategy.exitLogic ?? 'AND'}
+                    onChange={op => updateStrategy({ exitLogic: op })}
+                    disabled={strategy.exitConditions.length < 2}
+                    accent="loss"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (strategy.exitTree) {
+                      const flat = treeToFlat(strategy.exitTree);
+                      updateStrategy({ exitTree: undefined, exitConditions: flat.conditions, exitLogic: flat.op });
+                    } else {
+                      updateStrategy({ exitTree: flatToTree(strategy.exitConditions, strategy.exitLogic ?? 'AND') });
+                    }
+                  }}
+                  className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${strategy.exitTree ? 'bg-loss/20 text-loss border-loss/40' : 'text-muted-foreground/60 border-border/40 hover:text-loss'}`}
+                  title={strategy.exitTree ? 'Advanced groups ON — click to flatten' : 'Enable nested AND/OR groups'}
+                >
+                  ƒ(x)
                 </button>
+                {!strategy.exitTree && (
+                  <button onClick={() => addCondition('exit')} className="flex items-center gap-1 text-[10px] text-loss hover:text-loss/80 px-2 py-1 rounded-lg hover:bg-loss/10 transition-colors font-medium">
+                    <Plus className="w-3.5 h-3.5" /> Add
+                  </button>
+                )}
               </div>
             }
           />
-          <div className="space-y-2">
-            {strategy.exitConditions.map((c, i) => (
-              <div key={c.id}>
-                {i > 0 && (
-                  <div className="flex justify-center -my-1">
-                    <span className="text-[9px] font-bold text-loss/70 px-2 py-0.5 rounded-full bg-loss/10 border border-loss/20">
-                      {strategy.exitLogic ?? 'AND'}
-                    </span>
-                  </div>
-                )}
-                <ConditionRow condition={c} onChange={cond => updateCondition('exit', i, cond)} onRemove={() => removeCondition('exit', i)} />
-              </div>
-            ))}
-            {strategy.exitConditions.length === 0 && <p className="text-[10px] text-muted-foreground/40 italic text-center py-3">No exit conditions</p>}
-          </div>
+          {strategy.exitTree ? (
+            <LogicTreeEditor
+              root={strategy.exitTree}
+              accent="loss"
+              onChange={next => updateStrategy({ exitTree: next ?? { kind: 'group', id: newGroupId(), op: 'AND', children: [makeCondLeaf()] } })}
+            />
+          ) : (
+            <div className="space-y-2">
+              {strategy.exitConditions.map((c, i) => (
+                <div key={c.id}>
+                  {i > 0 && (
+                    <div className="flex justify-center -my-1">
+                      <span className="text-[9px] font-bold text-loss/70 px-2 py-0.5 rounded-full bg-loss/10 border border-loss/20">
+                        {strategy.exitLogic ?? 'AND'}
+                      </span>
+                    </div>
+                  )}
+                  <ConditionRow condition={c} onChange={cond => updateCondition('exit', i, cond)} onRemove={() => removeCondition('exit', i)} />
+                </div>
+              ))}
+              {strategy.exitConditions.length === 0 && <p className="text-[10px] text-muted-foreground/40 italic text-center py-3">No exit conditions</p>}
+            </div>
+          )}
         </div>
+
 
         {/* Risk Management */}
         <div>
@@ -598,7 +782,7 @@ export default function StrategyBuilderPage() {
 
       {/* Sticky bottom action bar */}
       <div className="flex-shrink-0 flex gap-2 p-3 border-t border-border/30 glass-card-strong">
-        <button onClick={() => gateStrategy(runTest)} disabled={running || strategy.entryConditions.length === 0}
+        <button onClick={() => gateStrategy(runTest)} disabled={running || (!strategy.entryTree && strategy.entryConditions.length === 0)}
           className="flex-1 flex items-center justify-center gap-2 px-3 py-3 text-xs font-bold rounded-2xl btn-gradient-primary text-primary-foreground min-h-[48px]">
           {running ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
           {running ? 'Running...' : 'Run Backtest'}
