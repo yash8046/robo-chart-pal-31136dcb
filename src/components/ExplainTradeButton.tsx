@@ -253,13 +253,14 @@ export default function ExplainTradeButton({ symbol, mode, timeframe, strategy, 
               </p>
             </div>
           </div>
-
-          {/* Credit popups */}
-          <LowCreditsPopup open={showLowCreditsPopup} onClose={dismissPopup} onWatchAd={handleWatchAd} credits={null} needed={creditCost} />
-          <CreditConfirmPopup open={showConfirmPopup} onClose={dismissConfirm} onConfirm={handleConfirm} credits={null} cost={creditCost} featureName="Explain Trade" />
         </>,
         document.body,
       )}
+
+      {/* Credit popups — rendered unconditionally so the confirm gate can appear
+          BEFORE the explanation modal opens. */}
+      <LowCreditsPopup open={showLowCreditsPopup} onClose={dismissPopup} onWatchAd={handleWatchAd} credits={null} needed={creditCost} />
+      <CreditConfirmPopup open={showConfirmPopup} onClose={dismissConfirm} onConfirm={handleConfirm} credits={null} cost={creditCost} featureName="Explain Trade" />
     </>
   );
 }
