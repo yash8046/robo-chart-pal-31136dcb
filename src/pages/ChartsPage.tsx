@@ -418,7 +418,7 @@ export default function ChartsPage() {
               title={compareOn ? 'Exit compare' : 'Compare two charts'}
               aria-label="Toggle multi-chart compare"
             >
-              <Columns2 className="w-4 h-4" strokeWidth={2.2} />
+              <Columns2 className="w-4 h-4 -scale-x-100" strokeWidth={2.2} />
             </button>
             {isAndroid && (
               <button

@@ -9,6 +9,7 @@ import TopBar from '@/components/TopBar';
 import NotificationSettings from '@/components/NotificationSettings';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
+import { getUsdToInrRate } from '@/lib/exchangeRate';
 
 // Fixed cron-driven schedules (UTC hours/minutes). Mirrors supabase cron jobs.
 // Display only — these are not user-configurable.
@@ -58,7 +59,18 @@ export default function SettingsPage() {
   const { user } = useAuth();
   const region = useUserRegion();
   const [confirmSwitch, setConfirmSwitch] = useState<UserRegion | null>(null);
+  const [switching, setSwitching] = useState(false);
+  const [previewRate, setPreviewRate] = useState<number | null>(null);
   const [prefs, setPrefs] = useState<Record<string, boolean>>({});
+
+  // Load live FX rate whenever the confirm modal opens so the warning shows
+  // the actual converted amount the user will receive.
+  useEffect(() => {
+    if (!confirmSwitch) { setPreviewRate(null); return; }
+    let cancelled = false;
+    getUsdToInrRate().then((r) => { if (!cancelled) setPreviewRate(r); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [confirmSwitch]);
 
   useEffect(() => {
     if (!user) return;
@@ -89,12 +101,59 @@ export default function SettingsPage() {
   };
 
   const switchRegion = async (next: UserRegion) => {
-    await region.update({
-      user_region: next,
-      display_currency: next === 'GLOBAL' ? 'USD' : 'INR',
-    });
-    toast.success(`Switched to ${next === 'GLOBAL' ? 'Global ($)' : 'Indian (₹)'} mode. Restart trading for full currency conversion.`);
-    setConfirmSwitch(null);
+    if (!user) return;
+    setSwitching(true);
+    try {
+      const newCurrency: 'INR' | 'USD' = next === 'GLOBAL' ? 'USD' : 'INR';
+      const rate = await getUsdToInrRate();
+
+      // 1. Pull current portfolio_balance rows so we can convert in place.
+      const { data: rows } = await (supabase as any)
+        .from('portfolio_balance')
+        .select('market, balance, initial_balance, currency')
+        .eq('user_id', user.id);
+
+      // 2. Convert each row to the new currency using the live rate.
+      if (Array.isArray(rows) && rows.length > 0) {
+        const updates = rows
+          .filter((r: any) => r.currency !== newCurrency)
+          .map((r: any) => {
+            const factor = r.currency === 'USD' && newCurrency === 'INR' ? rate
+              : r.currency === 'INR' && newCurrency === 'USD' ? 1 / rate
+              : 1;
+            return {
+              user_id: user.id,
+              market: r.market,
+              balance: Number((r.balance * factor).toFixed(2)),
+              initial_balance: Number((r.initial_balance * factor).toFixed(2)),
+              currency: newCurrency,
+            };
+          });
+        if (updates.length > 0) {
+          await (supabase as any)
+            .from('portfolio_balance')
+            .upsert(updates, { onConflict: 'user_id,market' });
+        }
+      }
+
+      // 3. Persist the new region/currency.
+      await region.update({
+        user_region: next,
+        display_currency: newCurrency,
+      });
+
+      toast.success(
+        next === 'GLOBAL'
+          ? `Switched to Global ($). Balance converted at ₹${rate.toFixed(2)}/$`
+          : `Switched to Indian (₹). Balance converted at ₹${rate.toFixed(2)}/$`
+      );
+      setConfirmSwitch(null);
+    } catch (e) {
+      console.warn('Region switch failed', e);
+      toast.error('Could not switch region. Please try again.');
+    } finally {
+      setSwitching(false);
+    }
   };
 
   const CATEGORIES: { key: string; label: string; desc: string }[] = [
@@ -132,7 +191,7 @@ export default function SettingsPage() {
 
             <div className="grid grid-cols-2 gap-2.5">
               {([
-                { v: 'INDIA',  emoji: '🇮🇳', title: 'Indian',  bal: '₹10,00,000', curr: '₹ INR' },
+                { v: 'INDIA',  emoji: '🇮🇳', title: 'Indian',  bal: '₹1,00,00,000', curr: '₹ INR' },
                 { v: 'GLOBAL', emoji: '🌍', title: 'Global',  bal: '$100,000',  curr: '$ USD' },
               ] as const).map(opt => {
                 const active = region.user_region === opt.v;
@@ -274,22 +333,58 @@ export default function SettingsPage() {
 
         {/* Confirm switch modal */}
         {confirmSwitch && (
-          <div className="fixed inset-0 z-[400] grid place-items-center p-4 bg-black/60" onClick={() => setConfirmSwitch(null)}>
+          <div className="fixed inset-0 z-[400] grid place-items-center p-4 bg-black/60" onClick={() => !switching && setConfirmSwitch(null)}>
             <div className="w-full max-w-sm glass-card-strong rounded-3xl p-5 border border-border/40" onClick={e => e.stopPropagation()}>
               <div className="flex items-start gap-3">
                 <div className="shrink-0 w-10 h-10 rounded-xl bg-warning/15 grid place-items-center">
                   <AlertTriangle className="w-5 h-5 text-warning" />
                 </div>
-                <div>
-                  <p className="text-sm font-extrabold text-foreground">Switch to {confirmSwitch === 'GLOBAL' ? 'Global ($)' : 'Indian (₹)'} mode?</p>
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Your balances and trade history are kept as-is. Display currency will change everywhere in the app.
+                <div className="min-w-0">
+                  <p className="text-sm font-extrabold text-foreground">
+                    Switch to {confirmSwitch === 'GLOBAL' ? 'Global ($)' : 'Indian (₹)'} mode?
+                  </p>
+                  <p className="text-[11px] text-muted-foreground mt-1 leading-snug">
+                    Your paper-money balance will be <span className="font-bold text-foreground">converted</span> to {confirmSwitch === 'GLOBAL' ? 'USD' : 'INR'} at the current live mid-market exchange rate.
                   </p>
                 </div>
               </div>
+
+              {/* Live rate preview */}
+              <div className="mt-3 rounded-xl border border-border/30 bg-card/40 p-3">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-muted-foreground">Live FX rate</span>
+                  <span className="font-mono font-bold text-foreground">
+                    {previewRate ? `1 USD = ₹${previewRate.toFixed(2)}` : 'Loading…'}
+                  </span>
+                </div>
+                <div className="mt-2 pt-2 border-t border-border/15 flex items-center justify-between text-[11px]">
+                  <span className="text-muted-foreground">Rate refreshes</span>
+                  <span className="font-mono text-foreground/80">every 60s</span>
+                </div>
+              </div>
+
+              {/* Warning bullets */}
+              <ul className="mt-3 space-y-1.5 text-[10.5px] text-muted-foreground/90 leading-snug">
+                <li className="flex gap-1.5"><span className="text-warning">•</span><span>Open positions stay open — their P&amp;L will re-quote in the new currency.</span></li>
+                <li className="flex gap-1.5"><span className="text-warning">•</span><span>Past trade history remains in its original currency for accuracy.</span></li>
+                <li className="flex gap-1.5"><span className="text-warning">•</span><span>FX rates fluctuate — the converted balance is a snapshot at switch time.</span></li>
+              </ul>
+
               <div className="flex gap-2 mt-4">
-                <button onClick={() => setConfirmSwitch(null)} className="flex-1 py-2.5 rounded-xl bg-card/40 border border-border/30 text-xs font-bold text-foreground active:scale-[0.98]">Cancel</button>
-                <button onClick={() => switchRegion(confirmSwitch)} className="flex-[2] py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold active:scale-[0.98]">Switch</button>
+                <button
+                  disabled={switching}
+                  onClick={() => setConfirmSwitch(null)}
+                  className="flex-1 py-2.5 rounded-xl bg-card/40 border border-border/30 text-xs font-bold text-foreground active:scale-[0.98] disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  disabled={switching || !previewRate}
+                  onClick={() => switchRegion(confirmSwitch)}
+                  className="flex-[2] py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold active:scale-[0.98] disabled:opacity-60"
+                >
+                  {switching ? 'Converting…' : `Convert & Switch`}
+                </button>
               </div>
             </div>
           </div>

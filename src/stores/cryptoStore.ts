@@ -166,7 +166,7 @@ async function getUserId(): Promise<string | null> {
   return data.user?.id ?? null;
 }
 
-const SIMULATION_INITIAL_BALANCE = 1000000;
+const SIMULATION_INITIAL_BALANCE = 10000000;
 
 interface CryptoState {
   balance: number;

@@ -236,7 +236,7 @@ let latestUsdToInr = 85.5;
 getUsdToInrRate().then((rate) => { latestUsdToInr = rate; setExitChargeUsdInr(rate); }).catch(() => {});
 subscribeToRate((rate) => { latestUsdToInr = rate; setExitChargeUsdInr(rate); });
 
-const SIMULATION_INITIAL_BALANCE = 1000000;
+const SIMULATION_INITIAL_BALANCE = 10000000;
 
 
 
