@@ -22,21 +22,26 @@ interface Props {
   compact?: boolean;
 }
 
-/** Parse markdown-style bold and color-code sentiment words */
+/** Parse markdown-style bold and color-code sentiment words. Preserves **bold**. */
 function RichText({ text }: { text: string }) {
-  const normalized = text
-    .replace(/^[-*]\s+/, '')
-    .replace(/\*\*(.*?)\*\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
-    .trim();
-  const parts = normalized.split(/(bullish|bearish|support|resistance|uptrend|downtrend|breakout|breakdown|recovery|decline|strong|weak|long|short)/gi);
+  const stripped = text.replace(/^[-*]\s+/, '').replace(/`([^`]+)`/g, '$1').trim();
+  // Split into bold vs non-bold spans
+  const boldParts = stripped.split(/(\*\*[^*]+\*\*)/g);
+  const colorize = (s: string, key: string) => {
+    const parts = s.split(/(bullish|bearish|support|resistance|uptrend|downtrend|breakout|breakdown|recovery|decline|strong|weak|long|short|stronger|weaker)/gi);
+    return parts.map((part, i) => {
+      const isBullish = /^(bullish|support|uptrend|breakout|recovery|strong|long|stronger)$/i.test(part);
+      const isBearish = /^(bearish|resistance|downtrend|breakdown|decline|weak|short|weaker)$/i.test(part);
+      if (isBullish || isBearish) return <span key={`${key}-${i}`} className={`font-semibold ${isBullish ? 'text-gain' : 'text-loss'}`}>{part}</span>;
+      return <span key={`${key}-${i}`}>{part}</span>;
+    });
+  };
   return (
     <>
-      {parts.map((part, i) => {
-        const isBullish = /^(bullish|support|uptrend|breakout|recovery|strong|long)$/i.test(part);
-        const isBearish = /^(bearish|resistance|downtrend|breakdown|decline|weak|short)$/i.test(part);
-        if (isBullish || isBearish) return <span key={i} className={`font-bold ${isBullish ? 'text-gain' : 'text-loss'}`}>{part}</span>;
-        return <span key={i}>{part}</span>;
+      {boldParts.map((seg, i) => {
+        const m = seg.match(/^\*\*([^*]+)\*\*$/);
+        if (m) return <span key={i} className="font-bold text-foreground">{colorize(m[1], `b${i}`)}</span>;
+        return <span key={i}>{colorize(seg, `t${i}`)}</span>;
       })}
     </>
   );
