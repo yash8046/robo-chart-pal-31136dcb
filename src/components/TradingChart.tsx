@@ -538,6 +538,11 @@ export default function TradingChart({
               indicators={indicators}
               onToggle={toggleIndicator}
               onRemove={removeIndicator}
+              favorites={favorites}
+              recent={recent}
+              onAdd={addIndicator}
+              onUpdateParams={updateIndicatorParams}
+              onToggleFavorite={toggleFavorite}
             />
             <PriceAlertPanel
               alerts={alerts}
@@ -641,6 +646,11 @@ export default function TradingChart({
         indicators={indicators}
         onToggle={toggleIndicator}
         onRemove={removeIndicator}
+        favorites={favorites}
+        recent={recent}
+        onAdd={addIndicator}
+        onUpdateParams={updateIndicatorParams}
+        onToggleFavorite={toggleFavorite}
       />
       <PriceAlertPanel
         alerts={alerts}
@@ -694,6 +704,11 @@ export default function TradingChart({
         indicators={indicators}
         onToggle={toggleIndicator}
         onRemove={removeIndicator}
+        favorites={favorites}
+        recent={recent}
+        onAdd={addIndicator}
+        onUpdateParams={updateIndicatorParams}
+        onToggleFavorite={toggleFavorite}
       />
       <PriceAlertPanel
         alerts={alerts}
@@ -770,6 +785,11 @@ export default function TradingChart({
                   indicators={indicators}
                   onToggle={toggleIndicator}
                   onRemove={removeIndicator}
+                  favorites={favorites}
+                  recent={recent}
+                  onAdd={addIndicator}
+                  onUpdateParams={updateIndicatorParams}
+                  onToggleFavorite={toggleFavorite}
                 />
                 <PriceAlertPanel
                   alerts={alerts}
