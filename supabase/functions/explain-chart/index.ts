@@ -96,39 +96,50 @@ serve(async (req) => {
       : "";
 
     const tierExtraSections = tierCfg.tier === 'advanced'
-      ? `\n5. Pattern Recognition — explicitly name any candlestick or chart patterns suggested by the indicator state\n6. Multi-Timeframe Context — how the higher timeframe bias likely interacts\n7. Volatility & Risk Envelope — describe current ATR-implied range\n8. Watch-list — 3 specific things that would invalidate the read`
+      ? `\n**Patterns**\n- name any candlestick/chart pattern visible (1-line each)\n**Higher Timeframe Bias**\n- one line on how the bigger picture frames this view\n**Volatility & Risk**\n- ATR-implied range in one bullet\n**What Would Invalidate This Read**\n- 2-3 short bullets`
       : tierCfg.tier === 'standard'
-      ? `\n5. Pattern Recognition — name any candlestick or chart patterns suggested\n6. Volatility note — describe current ATR-implied range`
+      ? `\n**Patterns**\n- name any candlestick/chart pattern in 1 bullet each\n**Volatility Note**\n- one bullet on ATR-implied range`
       : '';
 
-    const systemPrompt = `You are a financial educator explaining chart patterns to beginners.
-You must:
-- Explain what the chart is showing in plain, simple English
-- Describe the current trend (bullish, bearish, or sideways)
-- Explain any notable patterns visible
-- Describe what key indicators suggest about momentum
-- Mention support and resistance concepts if relevant
-- Keep it under ${wordCap} words
-- Use sections with clear headings
-- NEVER give buy/sell advice or price predictions
-- NEVER say "buy now", "sell immediately", or "guaranteed"
-- Always remind this is educational, not financial advice
+    const systemPrompt = `You are a financial educator explaining a chart to a beginner.
 
-Format with ** for headings and clear paragraphs separated by double newlines.${tierCfg.promptAddendum}`;
+FORMAT RULES — follow strictly:
+- Output must be SCANNABLE bullet points, NOT paragraphs.
+- Start every section with a bold heading wrapped in ** **.
+- Under each heading, use 2-4 short bullets prefixed with "- ".
+- Each bullet starts with a SHORT key phrase in **bold** (3-6 words), then a dash, then a one-line explanation. Example: "- **Strong uptrend** — price is making higher highs and higher lows on this timeframe."
+- No long prose. No multi-sentence bullets. Max 1 line per bullet.
+- Total under ${wordCap} words.
+
+CONTENT RULES:
+- Use LONG / SHORT bias language, never "buy/sell".
+- Never give price predictions or guarantees.
+- Always frame as educational, observational — not financial advice.${tierCfg.promptAddendum}`;
 
     const tfLabel = safeTimeframe ?? "current";
     const dateLabel = safeDate ?? new Date().toISOString().slice(0, 10);
-    const userPrompt = `Explain the current chart for ${symbol} (${mode === "stocks" ? "Indian Stock Market" : "Cryptocurrency"}).
-Timeframe in view: ${tfLabel} candles. Trading day in IST: ${dateLabel}.
-Scope your entire analysis to this specific date and timeframe — do not reference older periods or broader history unless directly relevant to today's ${tfLabel} structure. ${indicatorContext}
+    const userPrompt = `Explain the chart for ${symbol} (${mode === "stocks" ? "Indian Stock Market" : "Cryptocurrency"}).
+Timeframe: ${tfLabel} candles. IST date: ${dateLabel}. ${indicatorContext}
+Scope analysis strictly to this timeframe & date.
 
-Provide a beginner-friendly explanation covering:
-1. Current Trend - What direction is the price moving on the ${tfLabel} chart today (${dateLabel})?
-2. Key Observations - What stands out on this ${tfLabel} chart for today?
-3. Indicator Insights - What do the indicators suggest about momentum on this timeframe?
-4. Important Levels - Any notable intraday support/resistance areas for the ${tfLabel} view?${tierExtraSections}
+Use these sections in order, each as bullet points (key phrase — short explanation):
 
-Keep it educational and easy to understand.`;
+**TL;DR**
+- 3 bullets: trend in one phrase, momentum in one phrase, key level in one phrase.
+
+**Current Trend**
+- 2-3 bullets on direction and strength on ${tfLabel}.
+
+**Key Observations**
+- 2-3 bullets on what stands out today.
+
+**Indicator Insights**
+- 2-3 bullets on what momentum indicators suggest.
+
+**Important Levels**
+- 2-3 bullets naming intraday support / resistance.${tierExtraSections}
+
+Keep every bullet to ONE short line. No paragraphs.`;
 
     // 5) Call AI gateway with timeout
     let response: Response;
