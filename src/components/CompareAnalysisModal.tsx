@@ -24,32 +24,46 @@ interface Props {
 }
 
 function RichText({ text }: { text: string }) {
-  const normalized = text
-    .replace(/^[-*]\s+/, '')
-    .replace(/\*\*(.*?)\*\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
-    .trim();
-  const parts = normalized.split(/(bullish|bearish|support|resistance|uptrend|downtrend|breakout|breakdown|long|short|stronger|weaker)/gi);
+  const stripped = text.replace(/^[-*]\s+/, '').replace(/`([^`]+)`/g, '$1').trim();
+  const boldParts = stripped.split(/(\*\*[^*]+\*\*)/g);
+  const colorize = (s: string, key: string) => {
+    const parts = s.split(/(bullish|bearish|support|resistance|uptrend|downtrend|breakout|breakdown|long|short|stronger|weaker|strong|weak)/gi);
+    return parts.map((part, i) => {
+      const isBull = /^(bullish|support|uptrend|breakout|long|stronger|strong)$/i.test(part);
+      const isBear = /^(bearish|resistance|downtrend|breakdown|short|weaker|weak)$/i.test(part);
+      if (isBull || isBear) return <span key={`${key}-${i}`} className={`font-semibold ${isBull ? 'text-gain' : 'text-loss'}`}>{part}</span>;
+      return <span key={`${key}-${i}`}>{part}</span>;
+    });
+  };
   return (
     <>
-      {parts.map((part, i) => {
-        const isBull = /^(bullish|support|uptrend|breakout|long|stronger)$/i.test(part);
-        const isBear = /^(bearish|resistance|downtrend|breakdown|short|weaker)$/i.test(part);
-        if (isBull || isBear) return <span key={i} className={`font-bold ${isBull ? 'text-gain' : 'text-loss'}`}>{part}</span>;
-        return <span key={i}>{part}</span>;
+      {boldParts.map((seg, i) => {
+        const m = seg.match(/^\*\*([^*]+)\*\*$/);
+        if (m) return <span key={i} className="font-bold text-foreground">{colorize(m[1], `b${i}`)}</span>;
+        return <span key={i}>{colorize(seg, `t${i}`)}</span>;
       })}
     </>
   );
 }
 
 function Section({ heading, body }: { heading: string; body: string }) {
+  const lines = body.split('\n').map((l) => l.trim()).filter(Boolean);
   return (
     <div className="rounded-xl p-3" style={{ background: 'hsl(var(--accent) / 0.22)', border: '1px solid hsl(var(--border-color) / 0.6)' }}>
       <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-primary/90 mb-1.5">{heading}</div>
-      <div className="text-[12.5px] leading-relaxed text-foreground/90 whitespace-pre-wrap">
-        {body.split('\n').filter(Boolean).map((line, i) => (
-          <p key={i} className="mb-1.5"><RichText text={line} /></p>
-        ))}
+      <div className="space-y-1.5 text-[12.5px] leading-relaxed text-foreground/90">
+        {lines.map((line, i) => {
+          const isBullet = /^[-*]\s+/.test(line);
+          if (isBullet) {
+            return (
+              <div key={i} className="flex items-start gap-2">
+                <span className="mt-[7px] w-1 h-1 rounded-full bg-primary/70 flex-shrink-0" />
+                <p className="flex-1"><RichText text={line} /></p>
+              </div>
+            );
+          }
+          return <p key={i}><RichText text={line} /></p>;
+        })}
       </div>
     </div>
   );
