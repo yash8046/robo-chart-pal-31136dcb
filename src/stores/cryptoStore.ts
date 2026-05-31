@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { useTradingStore } from '@/stores/tradingStore';
-import { fetchLiveTicker } from '@/lib/binanceApi';
+import { fetchLiveTicker, fetchAllTickers } from '@/lib/binanceApi';
 import { assertFreshCryptoTicker, logTradePrice } from '@/lib/tradePriceSafety';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { calculateCharges, calculateRealizedPnL } from '@/lib/tradingCharges';
