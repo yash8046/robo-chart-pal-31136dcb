@@ -207,6 +207,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
   const indicators = computeStrategyIndicators(candles, strategy.indicators);
   const atr = calcATR(candles);
   const commPct = strategy.commissionPct;
+  const slipPct = strategy.slippagePct ?? 0.0005; // default 0.05% per side
 
   let capital = strategy.initialCapital;
   let peakCapital = capital;
