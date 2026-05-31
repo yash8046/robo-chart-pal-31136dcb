@@ -342,6 +342,85 @@ export function renderOneIndicator(
       case 'vosc': push(mkLine(chart, ind.color, 'VolOsc', pane)).setData(mapData(calcVolumeOsc(candles, p.fast || 5, p.slow || 10), candles)); break;
       case 'zscore': push(mkLine(chart, ind.color, `Z ${p.period}`, pane)).setData(mapData(calcZScore(closes, p.period || 20), candles)); break;
 
+      // ── v3: Price transforms (overlay) ──
+      case 'median': push(mkLine(chart, ind.color, 'Median')).setData(mapData(calcMedianPrice(candles), candles)); break;
+      case 'typical': push(mkLine(chart, ind.color, 'Typical')).setData(mapData(calcTypicalPrice(candles), candles)); break;
+      case 'wclose': push(mkLine(chart, ind.color, 'WClose')).setData(mapData(calcWeightedClose(candles), candles)); break;
+
+      // ── v3: Trend ──
+      case 'alligator': {
+        const a = calcAlligator(candles);
+        push(mkLine(chart, '#3b82f6', 'Jaw')).setData(mapData(a.jaw, candles));
+        push(mkLine(chart, '#ef4444', 'Teeth')).setData(mapData(a.teeth, candles));
+        push(mkLine(chart, '#22c55e', 'Lips')).setData(mapData(a.lips, candles));
+        break;
+      }
+      case 'rainbow': {
+        const r = calcRainbow(closes);
+        const cols = ['#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e', '#14b8a6', '#06b6d4', '#3b82f6', '#a855f7'];
+        r.forEach((arr, k) => push(mkLine(chart, cols[k], `R${k + 1}`)).setData(mapData(arr, candles)));
+        break;
+      }
+
+      // ── v3: Volatility (separate pane) ──
+      case 'mass': push(mkLine(chart, ind.color, `MI ${p.period}`, pane)).setData(mapData(calcMassIndex(candles, p.period || 25), candles)); break;
+      case 'natr': push(mkLine(chart, ind.color, `NATR ${p.period}`, pane)).setData(mapData(calcNATR(candles, p.period || 14), candles)); break;
+      case 'tr': push(mkLine(chart, ind.color, 'TR', pane)).setData(mapData(calcTrueRange(candles), candles)); break;
+
+      // ── v3: Momentum ──
+      case 'vortex': {
+        const v = calcVortex(candles, p.period || 14);
+        push(mkLine(chart, '#22c55e', '+VI', pane)).setData(mapData(v.plus, candles));
+        push(mkLine(chart, '#ef4444', '-VI', pane)).setData(mapData(v.minus, candles));
+        break;
+      }
+      case 'kst': {
+        const k = calcKST(closes);
+        push(mkLine(chart, ind.color, 'KST', pane)).setData(mapData(k.kst, candles));
+        push(mkLine(chart, '#fb7185', 'Signal', pane)).setData(mapData(k.signal, candles));
+        break;
+      }
+      case 'stc': push(mkLine(chart, ind.color, 'STC', pane)).setData(mapData(calcSTC(closes, p.fast || 23, p.slow || 50, p.cycle || 10), candles)); break;
+      case 'tii': push(mkLine(chart, ind.color, `TII ${p.period}`, pane)).setData(mapData(calcTII(closes, p.period || 30), candles)); break;
+      case 'bop': push(mkLine(chart, ind.color, 'BOP', pane)).setData(mapData(calcBOP(candles), candles)); break;
+      case 'crsi': push(mkLine(chart, ind.color, 'CRSI', pane)).setData(mapData(calcConnorsRSI(closes), candles)); break;
+      case 'smi': push(mkLine(chart, ind.color, 'SMI', pane)).setData(mapData(calcSMI(candles, p.period || 10, p.smooth1 || 3, p.smooth2 || 3), candles)); break;
+      case 'disparity': push(mkLine(chart, ind.color, `DI ${p.period}`, pane)).setData(mapData(calcDisparity(closes, p.period || 14), candles)); break;
+      case 'kdj': {
+        const k = calcKDJ(candles, p.period || 9, p.k || 3, p.d || 3);
+        push(mkLine(chart, '#f97316', '%K', pane)).setData(mapData(k.k, candles));
+        push(mkLine(chart, '#fb7185', '%D', pane)).setData(mapData(k.d, candles));
+        push(mkLine(chart, '#22d3ee', '%J', pane)).setData(mapData(k.j, candles));
+        break;
+      }
+
+      // ── v3: Volume ──
+      case 'nvi': push(mkLine(chart, ind.color, 'NVI', pane)).setData(mapData(calcNVI(candles), candles)); break;
+      case 'pvi': push(mkLine(chart, ind.color, 'PVI', pane)).setData(mapData(calcPVI(candles), candles)); break;
+      case 'twiggs': push(mkLine(chart, ind.color, `TMF ${p.period}`, pane)).setData(mapData(calcTwiggsMF(candles, p.period || 21), candles)); break;
+      case 'vroc': push(mkLine(chart, ind.color, `VROC ${p.period}`, pane)).setData(mapData(calcVROC(candles, p.period || 14), candles)); break;
+
+      // ── v3: Pivots ──
+      case 'fibpivot': {
+        const fp = calcFibPivots(candles);
+        if (!fp) break;
+        const cols: Record<string, string> = { P: '#94a3b8', R1: '#86efac', R2: '#4ade80', R3: '#22c55e', S1: '#fca5a5', S2: '#f87171', S3: '#ef4444' };
+        for (const [k, v] of Object.entries(fp)) {
+          push(mkLine(chart, cols[k] || ind.color, k)).setData(candles.map(c => ({ time: c.time as any, value: v as number })));
+        }
+        break;
+      }
+      case 'demarkpivot': {
+        const dp = calcDeMarkPivots(candles);
+        if (!dp) break;
+        const cols: Record<string, string> = { P: '#94a3b8', R1: '#22c55e', S1: '#ef4444' };
+        for (const [k, v] of Object.entries(dp)) {
+          push(mkLine(chart, cols[k] || ind.color, k)).setData(candles.map(c => ({ time: c.time as any, value: v as number })));
+        }
+        break;
+      }
+
+
       default:
         // Unknown indicator type — silently ignore
         break;
