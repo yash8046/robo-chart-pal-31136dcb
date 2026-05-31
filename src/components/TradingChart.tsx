@@ -713,8 +713,19 @@ export default function TradingChart({
         onTogglePatterns={togglePatterns}
         chartType={chartType}
         onChartTypeChange={onChartTypeChange}
+        onOpenSmart={() => setSmartPanelOpen(true)}
+        smartActive={smartActive}
         bottomOffset={0}
         railInline
+      />
+
+      <ChartSmartPanel
+        open={smartPanelOpen}
+        onClose={() => setSmartPanelOpen(false)}
+        toggles={smartToggles}
+        onToggle={(key) => setSmartToggles(t => ({ ...t, [key]: !t[key] }))}
+        replay={replay}
+        onReplayChange={(patch) => setReplay(r => ({ ...r, ...patch }))}
       />
 
       {/* Controlled modals/panels (no visible trigger — opened by dock) */}
@@ -729,6 +740,10 @@ export default function TradingChart({
         onAdd={addIndicator}
         onUpdateParams={updateIndicatorParams}
         onToggleFavorite={toggleFavorite}
+        templates={templates}
+        onSaveTemplate={(name) => saveTemplate(name, indicators)}
+        onApplyTemplate={applyTemplate}
+        onDeleteTemplate={removeTemplate}
       />
       <PriceAlertPanel
         alerts={alerts}
