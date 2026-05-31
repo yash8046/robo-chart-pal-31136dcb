@@ -55,6 +55,7 @@ export default function CryptoChart({
   chartType = 'candles',
   onChartTypeChange,
   smartTarget = 'main',
+  smartPaneLabel,
 }: {
   minimal?: boolean;
   toolbarBottom?: boolean;
@@ -65,6 +66,8 @@ export default function CryptoChart({
   chartType?: ChartType;
   onChartTypeChange?: (t: ChartType) => void;
   smartTarget?: 'main' | 'pane2';
+  /** Optional label shown in Smart panel header — set only when split-screen is active. */
+  smartPaneLabel?: string;
 }) {
   const navigate = useNavigate();
   const store = useCryptoStore();
