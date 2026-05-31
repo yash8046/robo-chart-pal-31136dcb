@@ -525,21 +525,7 @@ export default function ChartsPage() {
               </button>
             );
           })}
-          {/* Fullscreen — pinned right. Chart-type lives in the bottom toolbar. */}
-          <div className="ml-auto pl-2 flex-shrink-0 sticky right-0 flex items-center gap-1" style={{ background: 'hsl(var(--background))' }}>
-            <button
-              onClick={toggleFullscreen}
-              className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground transition-colors active:scale-90"
-              style={{
-                background: 'hsl(var(--card-bg))',
-                border: '1px solid hsl(var(--border-color))',
-              }}
-              title={fullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-              aria-label="Toggle fullscreen"
-            >
-              {fullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-            </button>
-          </div>
+          {/* Chart-type lives in the bottom toolbar; fullscreen moved to header. */}
         </div>
       )}
 
