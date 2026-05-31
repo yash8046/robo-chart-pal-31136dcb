@@ -281,7 +281,24 @@ export default function CryptoChart({
       cleanupRef.current?.();
       cleanupRef.current = null;
     };
-  }, [selectedPair, selectedInterval, fullscreen, landscapeFullscreen, chartTheme, chartType]);
+  }, [selectedPair, selectedInterval, fullscreen, landscapeFullscreen, chartTheme]);
+
+  // Swap price series in place when chartType changes — avoids the
+  // "Object is disposed" race from tearing down the whole chart and leaves
+  // the candle overlay continuously visible.
+  useEffect(() => {
+    if (!chartApi) return;
+    if (candleSeriesRef.current) {
+      try { chartApi.removeSeries(candleSeriesRef.current); } catch {}
+    }
+    const next = addPriceSeries(chartApi, chartType);
+    candleSeriesRef.current = next;
+    setSeriesApi(next);
+    if (formattedCandlesRef.current.length) {
+      try { applyPriceData(next, formattedCandlesRef.current, chartType); } catch {}
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chartType, chartApi]);
 
   // Dynamic indicator series management
   const indicatorSeriesRef = useRef<Map<string, any>>(new Map());

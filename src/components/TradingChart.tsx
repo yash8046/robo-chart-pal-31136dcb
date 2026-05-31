@@ -444,7 +444,23 @@ export default function TradingChart({
       cleanupRef.current?.();
       cleanupRef.current = null;
     };
-  }, [selectedSymbol, selectedTimeframe, marketRegion, chartTheme, chartType]);
+  }, [selectedSymbol, selectedTimeframe, marketRegion, chartTheme]);
+
+  // Swap the price series in place when chartType changes — avoids tearing
+  // down the whole chart (which races lightweight-charts' internal RAF and
+  // throws "Object is disposed", leaving the candle overlay blank).
+  useEffect(() => {
+    if (!chartApi) return;
+    if (seriesApi) {
+      try { chartApi.removeSeries(seriesApi); } catch {}
+    }
+    const next = addPriceSeries(chartApi, chartType);
+    if (candleDataRef.current.length) {
+      try { applyPriceData(next, candleDataRef.current, chartType); } catch {}
+    }
+    setSeriesApi(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chartType, chartApi]);
 
   // Apply candlestick pattern markers
   useEffect(() => {
