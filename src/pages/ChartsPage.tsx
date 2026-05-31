@@ -422,18 +422,31 @@ export default function ChartsPage() {
               compact
             />
             <button
-              onClick={() => window.dispatchEvent(new CustomEvent('chart:open-smart:main'))}
+              onClick={() => {
+                if (compareOn) setCompareOpen(true);
+                else window.dispatchEvent(new CustomEvent('chart:open-smart:main'));
+              }}
               className="w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-90 group relative overflow-hidden"
               style={{
-                background: 'linear-gradient(135deg, hsl(280 85% 60% / 0.16) 0%, hsl(var(--primary) / 0.14) 100%)',
-                border: '1px solid hsl(280 85% 60% / 0.32)',
+                background: compareOn
+                  ? 'linear-gradient(135deg, hsl(280 90% 62% / 0.32) 0%, hsl(var(--primary) / 0.22) 100%)'
+                  : 'linear-gradient(135deg, hsl(280 85% 60% / 0.16) 0%, hsl(var(--primary) / 0.14) 100%)',
+                border: `1px solid ${compareOn ? 'hsl(280 90% 62% / 0.6)' : 'hsl(280 85% 60% / 0.32)'}`,
                 color: 'hsl(280 90% 75%)',
-                boxShadow: '0 4px 14px -6px hsl(280 85% 60% / 0.45)',
+                boxShadow: compareOn
+                  ? '0 4px 18px -4px hsl(280 90% 62% / 0.65)'
+                  : '0 4px 14px -6px hsl(280 85% 60% / 0.45)',
               }}
-              title="Smart tools — auto drawings & bar replay"
-              aria-label="Open smart tools"
+              title={compareOn ? 'AI comparison of both charts' : 'Smart tools — auto drawings & bar replay'}
+              aria-label={compareOn ? 'Run AI comparison' : 'Open smart tools'}
             >
               <Wand2 className="w-4 h-4 drop-shadow-[0_0_6px_hsl(280_90%_70%/0.55)]" strokeWidth={2.2} />
+              {compareOn && (
+                <span
+                  className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full"
+                  style={{ background: 'hsl(280 90% 62%)', boxShadow: '0 0 6px hsl(280 90% 62% / 0.8)' }}
+                />
+              )}
             </button>
             <button
               onClick={toggleFullscreen}
