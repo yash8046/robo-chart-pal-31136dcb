@@ -738,6 +738,8 @@ export default function TradingChart({
         onToggle={(key) => setSmartToggles(t => ({ ...t, [key]: !t[key] }))}
         replay={replay}
         onReplayChange={(patch) => setReplay(r => ({ ...r, ...patch }))}
+        targetSymbol={selectedSymbol}
+        paneLabel={smartPaneLabel}
       />
 
       {/* Controlled modals/panels (no visible trigger — opened by dock) */}
