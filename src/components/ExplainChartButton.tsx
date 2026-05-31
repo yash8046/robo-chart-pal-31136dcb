@@ -22,21 +22,26 @@ interface Props {
   compact?: boolean;
 }
 
-/** Parse markdown-style bold and color-code sentiment words */
+/** Parse markdown-style bold and color-code sentiment words. Preserves **bold**. */
 function RichText({ text }: { text: string }) {
-  const normalized = text
-    .replace(/^[-*]\s+/, '')
-    .replace(/\*\*(.*?)\*\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
-    .trim();
-  const parts = normalized.split(/(bullish|bearish|support|resistance|uptrend|downtrend|breakout|breakdown|recovery|decline|strong|weak|long|short)/gi);
+  const stripped = text.replace(/^[-*]\s+/, '').replace(/`([^`]+)`/g, '$1').trim();
+  // Split into bold vs non-bold spans
+  const boldParts = stripped.split(/(\*\*[^*]+\*\*)/g);
+  const colorize = (s: string, key: string) => {
+    const parts = s.split(/(bullish|bearish|support|resistance|uptrend|downtrend|breakout|breakdown|recovery|decline|strong|weak|long|short|stronger|weaker)/gi);
+    return parts.map((part, i) => {
+      const isBullish = /^(bullish|support|uptrend|breakout|recovery|strong|long|stronger)$/i.test(part);
+      const isBearish = /^(bearish|resistance|downtrend|breakdown|decline|weak|short|weaker)$/i.test(part);
+      if (isBullish || isBearish) return <span key={`${key}-${i}`} className={`font-semibold ${isBullish ? 'text-gain' : 'text-loss'}`}>{part}</span>;
+      return <span key={`${key}-${i}`}>{part}</span>;
+    });
+  };
   return (
     <>
-      {parts.map((part, i) => {
-        const isBullish = /^(bullish|support|uptrend|breakout|recovery|strong|long)$/i.test(part);
-        const isBearish = /^(bearish|resistance|downtrend|breakdown|decline|weak|short)$/i.test(part);
-        if (isBullish || isBearish) return <span key={i} className={`font-bold ${isBullish ? 'text-gain' : 'text-loss'}`}>{part}</span>;
-        return <span key={i}>{part}</span>;
+      {boldParts.map((seg, i) => {
+        const m = seg.match(/^\*\*([^*]+)\*\*$/);
+        if (m) return <span key={i} className="font-bold text-foreground">{colorize(m[1], `b${i}`)}</span>;
+        return <span key={i}>{colorize(seg, `t${i}`)}</span>;
       })}
     </>
   );
@@ -284,21 +289,35 @@ export default function ExplainChartButton({ symbol, mode, indicators, timeframe
                 {loading && <AnalysisSkeleton />}
 
                 {explanation && !loading && (
-                  <div className="space-y-2.5">
-                    {parseSections(explanation).map(section => (
-                      section.isHeading ? (
-                        <div key={section.id} className="pt-1.5 first:pt-0">
-                          <h4 className="text-[11px] font-bold text-foreground/90 uppercase tracking-wider">
-                            {section.text}
-                          </h4>
-                          <div className="mt-1 h-px w-8" style={{ background: 'linear-gradient(90deg, hsl(var(--primary) / 0.5), transparent)' }} />
-                        </div>
-                      ) : (
+                  <div className="space-y-2">
+                    {parseSections(explanation).map(section => {
+                      if (section.isHeading) {
+                        return (
+                          <div key={section.id} className="pt-2 first:pt-0">
+                            <h4 className="text-[11px] font-bold text-foreground/90 uppercase tracking-wider">
+                              {section.text}
+                            </h4>
+                            <div className="mt-1 h-px w-8" style={{ background: 'linear-gradient(90deg, hsl(var(--primary) / 0.5), transparent)' }} />
+                          </div>
+                        );
+                      }
+                      const isBullet = /^[-*]\s+/.test(section.text.trimStart());
+                      if (isBullet) {
+                        return (
+                          <div key={section.id} className="flex items-start gap-2 pl-0.5">
+                            <span className="mt-[7px] w-1 h-1 rounded-full bg-primary/70 flex-shrink-0" />
+                            <p className="text-[11.5px] text-foreground/80 leading-[1.55] flex-1" style={{ maxWidth: '42ch' }}>
+                              <RichText text={section.text} />
+                            </p>
+                          </div>
+                        );
+                      }
+                      return (
                         <p key={section.id} className="text-[11px] text-foreground/65 leading-[1.7]" style={{ maxWidth: '42ch' }}>
                           <RichText text={section.text} />
                         </p>
-                      )
-                    ))}
+                      );
+                    })}
 
                     {/* Disclaimer */}
                     <div className="flex items-start gap-1.5 pt-2.5 mt-1 border-t border-border/60">
