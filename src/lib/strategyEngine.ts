@@ -251,6 +251,8 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
   let stopLossPrice = 0;
   let takeProfitPrice = 0;
   let barsInTrade = 0;
+  let entryRisk = 0;        // |entry − stop| × qty, captured at fill for R-multiples
+  let barsInPosition = 0;   // running tally for exposure %
   // Pending fills are filled at the OPEN of the next bar (eliminates look-ahead bias).
   let pendingEntry = false;
   let pendingExit = false;
