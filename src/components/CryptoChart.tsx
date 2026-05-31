@@ -663,6 +663,8 @@ export default function CryptoChart({
         onToggle={(key) => setSmartToggles(t => ({ ...t, [key]: !t[key] }))}
         replay={replay}
         onReplayChange={(patch) => setReplay(r => ({ ...r, ...patch }))}
+        targetSymbol={selectedPair}
+        paneLabel={smartPaneLabel}
       />
 
       <IndicatorManagerModal
