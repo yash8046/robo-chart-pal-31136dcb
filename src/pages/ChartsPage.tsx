@@ -568,7 +568,7 @@ export default function ChartsPage() {
         >
           {/* Pane 1 (controlled by global header + timeframe bar) */}
           <div className={`relative min-w-0 min-h-0 ${compareOn ? 'flex-1 basis-0 overflow-hidden' : 'flex-1'}`}>
-            {mode === 'stocks' ? <TradingChart toolbarLeft /> : <CryptoChart toolbarLeft />}
+            {mode === 'stocks' ? <TradingChart toolbarLeft chartType={chartType} /> : <CryptoChart toolbarLeft chartType={chartType} />}
           </div>
 
           {/* Pane 2 — only when compare on */}
