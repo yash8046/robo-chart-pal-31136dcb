@@ -9,6 +9,7 @@ import { ChevronDown, Search, Maximize2, Minimize2, RotateCw, Columns2, X, Wand2
 import { loadChartType, saveChartType, type ChartType } from '@/lib/chartTypes';
 import ChartTypeMenu from '@/components/ChartTypeMenu';
 import ExplainChartButton from '@/components/ExplainChartButton';
+import CompareAnalysisModal from '@/components/CompareAnalysisModal';
 import { Capacitor } from '@capacitor/core';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { supabase } from '@/integrations/supabase/client';
@@ -63,6 +64,7 @@ export default function ChartsPage() {
 
   // Multi-chart compare state
   const [compareOn, setCompareOn] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [searchTarget, setSearchTarget] = useState<1 | 2>(1);
   const [pane2Symbol, setPane2Symbol] = useState<string>('^BSESN');
   const [pane2Region, setPane2Region] = useState<'IN' | 'US'>('IN');
@@ -422,18 +424,31 @@ export default function ChartsPage() {
               compact
             />
             <button
-              onClick={() => window.dispatchEvent(new CustomEvent('chart:open-smart:main'))}
+              onClick={() => {
+                if (compareOn) setCompareOpen(true);
+                else window.dispatchEvent(new CustomEvent('chart:open-smart:main'));
+              }}
               className="w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-90 group relative overflow-hidden"
               style={{
-                background: 'linear-gradient(135deg, hsl(280 85% 60% / 0.16) 0%, hsl(var(--primary) / 0.14) 100%)',
-                border: '1px solid hsl(280 85% 60% / 0.32)',
+                background: compareOn
+                  ? 'linear-gradient(135deg, hsl(280 90% 62% / 0.32) 0%, hsl(var(--primary) / 0.22) 100%)'
+                  : 'linear-gradient(135deg, hsl(280 85% 60% / 0.16) 0%, hsl(var(--primary) / 0.14) 100%)',
+                border: `1px solid ${compareOn ? 'hsl(280 90% 62% / 0.6)' : 'hsl(280 85% 60% / 0.32)'}`,
                 color: 'hsl(280 90% 75%)',
-                boxShadow: '0 4px 14px -6px hsl(280 85% 60% / 0.45)',
+                boxShadow: compareOn
+                  ? '0 4px 18px -4px hsl(280 90% 62% / 0.65)'
+                  : '0 4px 14px -6px hsl(280 85% 60% / 0.45)',
               }}
-              title="Smart tools — auto drawings & bar replay"
-              aria-label="Open smart tools"
+              title={compareOn ? 'AI comparison of both charts' : 'Smart tools — auto drawings & bar replay'}
+              aria-label={compareOn ? 'Run AI comparison' : 'Open smart tools'}
             >
               <Wand2 className="w-4 h-4 drop-shadow-[0_0_6px_hsl(280_90%_70%/0.55)]" strokeWidth={2.2} />
+              {compareOn && (
+                <span
+                  className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full"
+                  style={{ background: 'hsl(280 90% 62%)', boxShadow: '0 0 6px hsl(280 90% 62% / 0.8)' }}
+                />
+              )}
             </button>
             <button
               onClick={toggleFullscreen}
@@ -607,19 +622,6 @@ export default function ChartsPage() {
                   })}
                 </div>
                 <button
-                  onClick={() => window.dispatchEvent(new CustomEvent('chart:open-smart:pane2'))}
-                  className="w-7 h-7 rounded-md flex items-center justify-center transition-all active:scale-90"
-                  style={{
-                    background: 'linear-gradient(135deg, hsl(280 85% 60% / 0.18), hsl(var(--primary) / 0.14))',
-                    border: '1px solid hsl(280 85% 60% / 0.34)',
-                    color: 'hsl(280 90% 75%)',
-                  }}
-                  title="Smart tools (pane 2)"
-                  aria-label="Open smart tools for pane 2"
-                >
-                  <Wand2 className="w-3.5 h-3.5" strokeWidth={2.2} />
-                </button>
-                <button
                   onClick={() => setCompareOn(false)}
                   className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground active:scale-90"
                   style={{ background: 'hsl(var(--card-bg))', border: '1px solid hsl(var(--border-color))' }}
@@ -688,6 +690,29 @@ export default function ChartsPage() {
             setSearchOpen(false);
             setSearchQuery('');
           }}
+        />
+      )}
+
+      {/* AI comparison modal — opens when Smart wand is clicked while split-screen is active */}
+      {compareOn && (
+        <CompareAnalysisModal
+          open={compareOpen}
+          onClose={() => setCompareOpen(false)}
+          a={{
+            symbol: mode === 'stocks' ? selectedSymbol : selectedPair,
+            mode,
+            label: currentSymbolDisplay,
+          }}
+          b={{
+            symbol: mode === 'stocks' ? pane2Symbol : pane2Pair,
+            mode,
+            label: mode === 'stocks'
+              ? (displayStockSymbol(pane2Symbol) !== pane2Symbol
+                  ? displayStockSymbol(pane2Symbol)
+                  : (pane2Region === 'US' ? pane2Symbol : `${pane2Symbol}.NS`))
+              : (CRYPTO_PAIRS.find((p) => p.symbol === pane2Pair)?.label || pane2Pair),
+          }}
+          timeframe={mode === 'stocks' ? (pane2Timeframe || selectedTimeframe) : (pane2Interval || selectedInterval)}
         />
       )}
     </div>
