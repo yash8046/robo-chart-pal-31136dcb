@@ -16,6 +16,7 @@ import {
   DEFAULT_INDICATOR_PARAMS, STRATEGY_TEMPLATES,
   runCustomStrategy, exportTradesCSV,
 } from '@/lib/strategyEngine';
+import { runCustomStrategyAsync } from '@/lib/backtestWorkerClient';
 import { type DateRangePreset, DATE_RANGE_OPTIONS, filterCandlesByRange, formatBacktestPeriod } from '@/lib/backtestDateRange';
 import {
   Play, Settings, Plus, Trash2, Maximize2, Minimize2,
