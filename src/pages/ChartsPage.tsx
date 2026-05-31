@@ -628,6 +628,20 @@ export default function ChartsPage() {
                   })}
                 </div>
                 <button
+                  onClick={() => window.dispatchEvent(new CustomEvent('chart:open-smart:pane2'))}
+                  className="w-7 h-7 rounded-md flex items-center justify-center active:scale-90"
+                  style={{
+                    background: 'linear-gradient(135deg, hsl(280 85% 60% / 0.18) 0%, hsl(var(--primary) / 0.14) 100%)',
+                    border: '1px solid hsl(280 85% 60% / 0.38)',
+                    color: 'hsl(280 90% 80%)',
+                    boxShadow: '0 2px 8px -2px hsl(280 85% 60% / 0.45)',
+                  }}
+                  title="Smart tools (this chart)"
+                  aria-label="Open smart tools for this chart"
+                >
+                  <Wand2 className="w-3.5 h-3.5" strokeWidth={2.2} />
+                </button>
+                <button
                   onClick={() => setCompareOn(false)}
                   className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground active:scale-90"
                   style={{ background: 'hsl(var(--card-bg))', border: '1px solid hsl(var(--border-color))' }}
