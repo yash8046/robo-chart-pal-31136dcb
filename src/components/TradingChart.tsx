@@ -4,7 +4,7 @@ import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, 
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { calculateSMA } from '@/lib/mockData';
-import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcVWAP, calcSMA as calcSMALib } from '@/lib/technicalIndicators';
+import { syncIndicators } from '@/lib/chartIndicatorRenderer';
 import ChartDrawingTools, { categories as toolCategories } from '@/components/ChartDrawingTools';
 import ChartOverlay from '@/components/ChartOverlay';
 import PriceAlertPanel from '@/components/PriceAlertPanel';
@@ -79,7 +79,7 @@ export default function TradingChart({
   const markersRef = useRef<any>(null);
   const candleDataRef = useRef<any[]>([]);
   const rawCandlesRef = useRef<any[]>([]);
-  const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
+  const indicatorSeriesRef = useRef<Map<string, any[]>>(new Map());
   // Parent wrapper of the chart canvas — we toggle data-interacting on it
   // during pan/zoom so floating overlays drop their backdrop-blur/shadows.
   const chartScopeRef = useRef<HTMLDivElement>(null);
@@ -191,7 +191,7 @@ export default function TradingChart({
     rawSetDrawingMode(mode);
   }, [rawSetDrawingMode, trackFeatureUse]);
 
-  const { indicators, toggleIndicator, removeIndicator } = useChartIndicators();
+  const { indicators, favorites, recent, addIndicator, toggleIndicator, removeIndicator, updateIndicatorParams, toggleFavorite } = useChartIndicators();
   const { alerts, activeAlerts, triggeredAlerts, addAlert, removeAlert, clearTriggered, checkAlerts, requestNotificationPermission } = usePriceAlerts();
   const [indicatorModalOpen, setIndicatorModalOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
@@ -446,65 +446,12 @@ export default function TradingChart({
     }
   }, [showPatterns, seriesApi]);
 
-  // Manage indicator series
+  // Library-driven indicator renderer — handles ALL indicators (SMA…ElderRay)
+  // by diffing the active list against existing series. Adding/removing/editing
+  // an indicator triggers only the work for that single series.
   useEffect(() => {
     if (!chartApi || rawCandlesRef.current.length === 0) return;
-    const candles = rawCandlesRef.current;
-    const closes = candles.map((c: any) => c.close);
-    const activeIds = new Set(indicators.map(i => i.id));
-
-    // Remove old series
-    indicatorSeriesRef.current.forEach((s, id) => {
-      if (!activeIds.has(id)) {
-        try { chartApi.removeSeries(s); } catch {}
-        indicatorSeriesRef.current.delete(id);
-      }
-    });
-
-    // Add/update indicator series
-    for (const ind of indicators) {
-      if (indicatorSeriesRef.current.has(ind.id)) continue;
-      try {
-        if (ind.type === 'sma' || ind.type === 'ema') {
-          const vals = ind.type === 'sma' ? calcSMALib(closes, ind.period || 20) : calcEMA(closes, ind.period || 12);
-          const s = chartApi.addSeries(LineSeries, { color: ind.color, lineWidth: 1, title: `${ind.type.toUpperCase()} ${ind.period || ''}` });
-          const data = vals.map((v, i) => ({ time: candles[i].time as any, value: v })).filter(d => !isNaN(d.value));
-          s.setData(data);
-          indicatorSeriesRef.current.set(ind.id, s);
-        } else if (ind.type === 'bollinger') {
-          const bb = calcBollingerBands(closes, ind.period || 20);
-          const sU = chartApi.addSeries(LineSeries, { color: '#3b82f6', lineWidth: 1, title: 'BB Upper' });
-          const sL = chartApi.addSeries(LineSeries, { color: '#3b82f6', lineWidth: 1, title: 'BB Lower' });
-          sU.setData(bb.map((b, i) => ({ time: candles[i].time as any, value: b.upper })).filter(d => !isNaN(d.value)));
-          sL.setData(bb.map((b, i) => ({ time: candles[i].time as any, value: b.lower })).filter(d => !isNaN(d.value)));
-          indicatorSeriesRef.current.set(ind.id, sU);
-          indicatorSeriesRef.current.set(ind.id + '_lower', sL);
-        } else if (ind.type === 'vwap') {
-          const vwap = calcVWAP(candles);
-          const s = chartApi.addSeries(LineSeries, { color: ind.color, lineWidth: 1, title: 'VWAP' });
-          s.setData(vwap.map((v, i) => ({ time: candles[i].time as any, value: v })).filter(d => !isNaN(d.value)));
-          indicatorSeriesRef.current.set(ind.id, s);
-        } else if (ind.type === 'rsi') {
-          // RSI rendered as separate pane via price scale
-          const rsi = calcRSI(closes, 14);
-          const s = chartApi.addSeries(LineSeries, { color: ind.color, lineWidth: 1, title: 'RSI', priceScaleId: 'rsi' });
-          s.priceScale().applyOptions({ scaleMargins: { top: 0.7, bottom: 0.05 } });
-          s.setData(rsi.map((v, i) => ({ time: candles[i].time as any, value: v })).filter(d => !isNaN(d.value)));
-          indicatorSeriesRef.current.set(ind.id, s);
-        } else if (ind.type === 'macd') {
-          const macd = calcMACD(closes);
-          const s = chartApi.addSeries(LineSeries, { color: '#22c55e', lineWidth: 1, title: 'MACD', priceScaleId: 'macd' });
-          s.priceScale().applyOptions({ scaleMargins: { top: 0.75, bottom: 0.02 } });
-          const sSignal = chartApi.addSeries(LineSeries, { color: '#ef4444', lineWidth: 1, title: 'Signal', priceScaleId: 'macd' });
-          s.setData(macd.map((m, i) => ({ time: candles[i].time as any, value: m.macd })).filter(d => !isNaN(d.value)));
-          sSignal.setData(macd.map((m, i) => ({ time: candles[i].time as any, value: m.signal })).filter(d => !isNaN(d.value)));
-          indicatorSeriesRef.current.set(ind.id, s);
-          indicatorSeriesRef.current.set(ind.id + '_signal', sSignal);
-        }
-      } catch (err) {
-        console.error('Indicator error:', ind.type, err);
-      }
-    }
+    syncIndicators(chartApi, indicators, rawCandlesRef.current, indicatorSeriesRef.current);
   }, [indicators, chartApi]);
 
   const isDrawingActive = drawingMode !== 'none';
@@ -591,6 +538,11 @@ export default function TradingChart({
               indicators={indicators}
               onToggle={toggleIndicator}
               onRemove={removeIndicator}
+              favorites={favorites}
+              recent={recent}
+              onAdd={addIndicator}
+              onUpdateParams={updateIndicatorParams}
+              onToggleFavorite={toggleFavorite}
             />
             <PriceAlertPanel
               alerts={alerts}
@@ -694,6 +646,11 @@ export default function TradingChart({
         indicators={indicators}
         onToggle={toggleIndicator}
         onRemove={removeIndicator}
+        favorites={favorites}
+        recent={recent}
+        onAdd={addIndicator}
+        onUpdateParams={updateIndicatorParams}
+        onToggleFavorite={toggleFavorite}
       />
       <PriceAlertPanel
         alerts={alerts}
@@ -747,6 +704,11 @@ export default function TradingChart({
         indicators={indicators}
         onToggle={toggleIndicator}
         onRemove={removeIndicator}
+        favorites={favorites}
+        recent={recent}
+        onAdd={addIndicator}
+        onUpdateParams={updateIndicatorParams}
+        onToggleFavorite={toggleFavorite}
       />
       <PriceAlertPanel
         alerts={alerts}
@@ -823,6 +785,11 @@ export default function TradingChart({
                   indicators={indicators}
                   onToggle={toggleIndicator}
                   onRemove={removeIndicator}
+                  favorites={favorites}
+                  recent={recent}
+                  onAdd={addIndicator}
+                  onUpdateParams={updateIndicatorParams}
+                  onToggleFavorite={toggleFavorite}
                 />
                 <PriceAlertPanel
                   alerts={alerts}
