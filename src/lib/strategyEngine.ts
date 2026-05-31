@@ -375,6 +375,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
           pnlPct: (netPnl / (entryPrice * positionQty)) * 100,
           exitReason,
           duration: i - entryIndex,
+          initialRisk: entryRisk,
         });
         inPosition = false;
         pendingExit = false;
