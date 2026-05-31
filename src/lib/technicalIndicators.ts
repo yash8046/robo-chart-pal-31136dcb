@@ -576,6 +576,18 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
   const trades: BacktestTrade[] = [];
   const equityCurve: { time: number; equity: number }[] = [];
 
+  const fxToInr = cfg.usdInrRate && cfg.usdInrRate > 0 ? cfg.usdInrRate : 1;
+  // Per-side fee in candle currency. Uses realistic broker table when
+  // cfg.chargeMarket is set, else falls back to the flat commissionPct.
+  const sideFee = (notional: number): number => {
+    if (cfg.chargeMarket) {
+      const { total } = calculateCharges({ market: cfg.chargeMarket, notional: notional * fxToInr, mode: 'regular' });
+      return total / fxToInr;
+    }
+    return notional * cfg.commissionPct;
+  };
+
+
   let inPosition = false;
   let positionSide: 'long' | 'short' = 'long';
   let entryPrice = 0;
