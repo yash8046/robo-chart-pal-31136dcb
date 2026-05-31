@@ -14,8 +14,21 @@ import {
 } from 'lucide-react';
 import { CHART_TYPES, type ChartType } from '@/lib/chartTypes';
 
+// Crisp custom candlestick glyph — two candles (one bull, one bear) with wicks.
+// Reads its color from `currentColor` so it inherits text color like a Lucide icon.
+const CandleIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    {/* Bull candle (left) */}
+    <line x1="8" y1="3" x2="8" y2="21" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    <rect x="5.5" y="8" width="5" height="9" rx="1" fill="currentColor" opacity="0.95" />
+    {/* Bear candle (right) */}
+    <line x1="16" y1="3" x2="16" y2="21" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    <rect x="13.5" y="6" width="5" height="11" rx="1" stroke="currentColor" strokeWidth="1.6" fill="none" />
+  </svg>
+);
+
 const ICONS: Record<ChartType, React.ComponentType<{ className?: string }>> = {
-  candles:  CandlestickChart,
+  candles:  CandleIcon,
   hollow:   CandlestickChart,
   heikin:   BarChart3,
   bars:     BarChart2,
