@@ -201,6 +201,32 @@ function evaluateAllConditions(conditions: RuleCondition[], index: number, indic
     : conditions.every(c => evaluateCondition(c, index, indicators));
 }
 
+function evaluateLogicNode(node: LogicNode, index: number, indicators: Record<string, number[]>): boolean {
+  if (node.kind === 'cond') return evaluateCondition(node.cond, index, indicators);
+  if (node.children.length === 0) return false;
+  return node.op === 'OR'
+    ? node.children.some(c => evaluateLogicNode(c, index, indicators))
+    : node.children.every(c => evaluateLogicNode(c, index, indicators));
+}
+
+/** Collect every RuleCondition reachable in a tree (used for warmup detection). */
+function collectTreeConditions(node: LogicNode | undefined): RuleCondition[] {
+  if (!node) return [];
+  if (node.kind === 'cond') return [node.cond];
+  return node.children.flatMap(collectTreeConditions);
+}
+
+function evaluateSide(
+  index: number,
+  indicators: Record<string, number[]>,
+  tree: LogicNode | undefined,
+  conditions: RuleCondition[],
+  op: LogicOp,
+): boolean {
+  if (tree) return evaluateLogicNode(tree, index, indicators);
+  return evaluateAllConditions(conditions, index, indicators, op);
+}
+
 function getStrategyWarmup(strategy: StrategyDefinition): number {
   let warmup = 2;
 
