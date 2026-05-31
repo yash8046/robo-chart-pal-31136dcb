@@ -1633,6 +1633,15 @@ export default function BacktestPage() {
                                 {t.exitReason.replace('_', ' ')}
                               </span>
                             </td>
+                            <td className="py-2 px-3 text-right">
+                              <ExplainTradeButton
+                                symbol={customSymbol}
+                                mode={customMode}
+                                timeframe={customInterval}
+                                strategy={strategy}
+                                trade={t}
+                              />
+                            </td>
                           </tr>
                         ))}
                       </tbody>
