@@ -17,6 +17,7 @@ import PageTransition from "@/components/PageTransition";
 import { Capacitor } from "@capacitor/core";
 
 import LimitOrderWatcher from "@/components/LimitOrderWatcher";
+import CryptoLimitOrderWatcher from "@/components/CryptoLimitOrderWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
 import AlgoBotBubble from "./components/AlgoBot/AlgoBotBubble";
 import GlobalPullToRefresh from "./components/GlobalPullToRefresh";
