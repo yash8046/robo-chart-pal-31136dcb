@@ -310,24 +310,25 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
     if (inPosition && barsInTrade > 0) {
       const hitSL = bar.low <= stopLossPrice;
       const hitTP = bar.high >= takeProfitPrice;
-      let exitPrice = 0;
+      let rawExit = 0;
       let exitReason: StrategyTrade['exitReason'] = 'signal';
       if (hitSL && hitTP) {
         // Both touched intrabar — assume worst case (SL first).
-        exitPrice = stopLossPrice;
+        rawExit = stopLossPrice;
         exitReason = 'stop_loss';
       } else if (hitSL) {
-        exitPrice = stopLossPrice;
+        rawExit = stopLossPrice;
         exitReason = 'stop_loss';
       } else if (hitTP) {
-        exitPrice = takeProfitPrice;
+        rawExit = takeProfitPrice;
         exitReason = 'take_profit';
       } else if (barsInTrade >= maxBarsInTrade) {
-        exitPrice = price;
+        rawExit = price;
         exitReason = 'time_exit';
       }
 
-      if (exitPrice > 0) {
+      if (rawExit > 0) {
+        const exitPrice = rawExit * (1 - slipPct);
         const exitCommission = exitPrice * positionQty * commPct;
         const grossPnl = (exitPrice - entryPrice) * positionQty;
         const netPnl = grossPnl - exitCommission - entryCommission;
