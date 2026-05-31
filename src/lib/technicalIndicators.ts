@@ -146,16 +146,30 @@ export function calcVolatility(closes: number[], period = 20): number[] {
   });
 }
 
-// ============ NEW: ADX (Average Directional Index) ============
+// ============ ADX (Average Directional Index) — Wilder's smoothing ============
+
+/** Wilder's RMA: seed = SMA of first `period` values, then RMA[i] = (RMA[i-1]*(p-1) + x[i]) / p */
+function wilderRMA(values: number[], period: number): number[] {
+  const out: number[] = new Array(values.length).fill(NaN);
+  if (values.length < period) return out;
+  let sum = 0;
+  for (let i = 0; i < period; i++) sum += values[i];
+  out[period - 1] = sum / period;
+  for (let i = period; i < values.length; i++) {
+    out[i] = (out[i - 1] * (period - 1) + values[i]) / period;
+  }
+  return out;
+}
 
 export function calcADX(candles: OHLCV[], period = 14): number[] {
-  if (candles.length < period + 1) return candles.map(() => NaN);
+  const n = candles.length;
+  if (n < period + 1) return candles.map(() => NaN);
 
   const plusDM: number[] = [0];
   const minusDM: number[] = [0];
   const tr: number[] = [candles[0].high - candles[0].low];
 
-  for (let i = 1; i < candles.length; i++) {
+  for (let i = 1; i < n; i++) {
     const upMove = candles[i].high - candles[i - 1].high;
     const downMove = candles[i - 1].low - candles[i].low;
     plusDM.push(upMove > downMove && upMove > 0 ? upMove : 0);
@@ -167,32 +181,63 @@ export function calcADX(candles: OHLCV[], period = 14): number[] {
     ));
   }
 
-  const smoothedTR = calcEMA(tr, period);
-  const smoothedPDM = calcEMA(plusDM, period);
-  const smoothedMDM = calcEMA(minusDM, period);
+  // Wilder smoothing of TR, +DM, -DM
+  const smTR = wilderRMA(tr, period);
+  const smPDM = wilderRMA(plusDM, period);
+  const smMDM = wilderRMA(minusDM, period);
 
-  const dx: number[] = [];
-  for (let i = 0; i < candles.length; i++) {
-    if (isNaN(smoothedTR[i]) || smoothedTR[i] === 0) { dx.push(NaN); continue; }
-    const pdi = (smoothedPDM[i] / smoothedTR[i]) * 100;
-    const mdi = (smoothedMDM[i] / smoothedTR[i]) * 100;
+  const dx: number[] = new Array(n).fill(NaN);
+  for (let i = 0; i < n; i++) {
+    if (isNaN(smTR[i]) || smTR[i] === 0) continue;
+    const pdi = (smPDM[i] / smTR[i]) * 100;
+    const mdi = (smMDM[i] / smTR[i]) * 100;
     const sum = pdi + mdi;
-    dx.push(sum === 0 ? 0 : Math.abs(pdi - mdi) / sum * 100);
+    dx[i] = sum === 0 ? 0 : (Math.abs(pdi - mdi) / sum) * 100;
   }
 
-  return calcEMA(dx.map(v => isNaN(v) ? 0 : v), period);
+  // ADX = Wilder smoothing of DX (skip leading NaNs by feeding only valid values)
+  const adx: number[] = new Array(n).fill(NaN);
+  const firstValid = dx.findIndex(v => !isNaN(v));
+  if (firstValid === -1) return adx;
+  const dxValid = dx.slice(firstValid).map(v => isNaN(v) ? 0 : v);
+  const adxValid = wilderRMA(dxValid, period);
+  for (let i = 0; i < adxValid.length; i++) adx[firstValid + i] = adxValid[i];
+  return adx;
 }
 
-// ============ NEW: VWAP ============
+// ============ VWAP (resets per trading session) ============
+
+/** Returns true when `tNowMs` and `tPrevMs` fall on different UTC calendar days.
+ *  Equity VWAP is canonically session-based; for daily candles this is a no-op
+ *  (each bar is its own session), for intraday it correctly resets at midnight. */
+function isNewSession(tNowMs: number, tPrevMs: number): boolean {
+  const a = new Date(tNowMs);
+  const b = new Date(tPrevMs);
+  return a.getUTCFullYear() !== b.getUTCFullYear()
+    || a.getUTCMonth() !== b.getUTCMonth()
+    || a.getUTCDate() !== b.getUTCDate();
+}
 
 export function calcVWAP(candles: OHLCV[]): number[] {
   let cumVP = 0, cumVol = 0;
-  return candles.map(c => {
+  let prevTime = 0;
+  const out: number[] = [];
+  for (let i = 0; i < candles.length; i++) {
+    const c = candles[i];
+    // Normalise time: lightweight-charts uses seconds for UTCTimestamp, our
+    // engines use ms. Accept either by upscaling values that look like seconds.
+    const tMs = c.time < 1e12 ? c.time * 1000 : c.time;
+    if (i > 0 && isNewSession(tMs, prevTime)) {
+      cumVP = 0;
+      cumVol = 0;
+    }
     const tp = (c.high + c.low + c.close) / 3;
     cumVP += tp * c.volume;
     cumVol += c.volume;
-    return cumVol === 0 ? tp : cumVP / cumVol;
-  });
+    out.push(cumVol === 0 ? tp : cumVP / cumVol);
+    prevTime = tMs;
+  }
+  return out;
 }
 
 // ============ Market Regime Detection ============

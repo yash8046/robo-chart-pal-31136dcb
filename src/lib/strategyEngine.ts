@@ -48,6 +48,9 @@ export interface StrategyDefinition {
   initialCapital: number;
   positionSizePct: number; // % of capital per trade
   commissionPct: number;
+  /** Per-side slippage as a fraction (e.g. 0.0005 = 0.05%). Applied to every fill
+   *  on the worst side: longs pay more on entry and receive less on exit. */
+  slippagePct?: number;
 }
 
 export interface StrategyTrade {
@@ -204,6 +207,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
   const indicators = computeStrategyIndicators(candles, strategy.indicators);
   const atr = calcATR(candles);
   const commPct = strategy.commissionPct;
+  const slipPct = strategy.slippagePct ?? 0.0005; // default 0.05% per side
 
   let capital = strategy.initialCapital;
   let peakCapital = capital;
@@ -238,7 +242,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
 
     // --- 1. Execute pending exit at this bar's OPEN (signal generated previous bar) ---
     if (inPosition && pendingExit) {
-      const exitPrice = bar.open;
+      const exitPrice = bar.open * (1 - slipPct); // long sells at bid-side slippage
       const exitCommission = exitPrice * positionQty * commPct;
       const grossPnl = (exitPrice - entryPrice) * positionQty;
       const netPnl = grossPnl - exitCommission - entryCommission;
@@ -260,7 +264,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
 
     // --- 2. Execute pending entry at this bar's OPEN ---
     if (!inPosition && pendingEntry && i < candles.length - 1) {
-      const fillPrice = bar.open;
+      const fillPrice = bar.open * (1 + slipPct); // long buys at ask-side slippage
       const requestedNotional = capital * (strategy.positionSizePct / 100);
       // Account for entry commission so we don't oversize the position.
       const cappedNotional = Math.min(requestedNotional, capital * 0.95) / (1 + commPct);
@@ -306,24 +310,25 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
     if (inPosition && barsInTrade > 0) {
       const hitSL = bar.low <= stopLossPrice;
       const hitTP = bar.high >= takeProfitPrice;
-      let exitPrice = 0;
+      let rawExit = 0;
       let exitReason: StrategyTrade['exitReason'] = 'signal';
       if (hitSL && hitTP) {
         // Both touched intrabar — assume worst case (SL first).
-        exitPrice = stopLossPrice;
+        rawExit = stopLossPrice;
         exitReason = 'stop_loss';
       } else if (hitSL) {
-        exitPrice = stopLossPrice;
+        rawExit = stopLossPrice;
         exitReason = 'stop_loss';
       } else if (hitTP) {
-        exitPrice = takeProfitPrice;
+        rawExit = takeProfitPrice;
         exitReason = 'take_profit';
       } else if (barsInTrade >= maxBarsInTrade) {
-        exitPrice = price;
+        rawExit = price;
         exitReason = 'time_exit';
       }
 
-      if (exitPrice > 0) {
+      if (rawExit > 0) {
+        const exitPrice = rawExit * (1 - slipPct);
         const exitCommission = exitPrice * positionQty * commPct;
         const grossPnl = (exitPrice - entryPrice) * positionQty;
         const netPnl = grossPnl - exitCommission - entryCommission;
@@ -365,7 +370,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
   // Close remaining position at the last bar's close (forced end-of-data exit)
   if (inPosition) {
     const lastBar = candles[candles.length - 1];
-    const exitPrice = lastBar.close;
+    const exitPrice = lastBar.close * (1 - slipPct);
     const exitCommission = exitPrice * positionQty * commPct;
     const grossPnl = (exitPrice - entryPrice) * positionQty;
     const netPnl = grossPnl - exitCommission - entryCommission;
