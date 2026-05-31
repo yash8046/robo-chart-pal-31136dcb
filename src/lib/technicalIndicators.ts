@@ -1,5 +1,6 @@
 // Technical Indicators Library — Enhanced with Regime Detection, ADX, VWAP
 // All calculations are pure functions operating on OHLCV candle data
+import { calculateCharges, type ChargeMarket } from './tradingCharges';
 
 export interface OHLCV {
   time: number;
