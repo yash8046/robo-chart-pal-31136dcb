@@ -737,7 +737,7 @@ export function runBacktest(candles: OHLCV[], config: Partial<BacktestConfig> = 
     const grossPnl = positionSide === 'long'
       ? (lastPrice - entryPrice) * positionQty
       : (entryPrice - lastPrice) * positionQty;
-    const commission = lastPrice * positionQty * cfg.commissionPct * 2;
+    const commission = sideFee(lastPrice * positionQty) * 2;
     const slippage = lastPrice * positionQty * (cfg.slippagePct ?? 0) * 2;
     capital += grossPnl - commission - slippage;
     trades.push({
