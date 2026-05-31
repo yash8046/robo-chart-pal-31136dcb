@@ -60,6 +60,8 @@ export interface StrategyDefinition {
    *  table, then converted back to candle currency. Defaults to 1 (candles
    *  already in INR, e.g. Indian stocks). */
   usdInrRate?: number;
+}
+
 
 export interface StrategyTrade {
   entryTime: number;
