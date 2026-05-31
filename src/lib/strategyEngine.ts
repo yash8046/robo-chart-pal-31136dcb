@@ -242,7 +242,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
 
     // --- 1. Execute pending exit at this bar's OPEN (signal generated previous bar) ---
     if (inPosition && pendingExit) {
-      const exitPrice = bar.open;
+      const exitPrice = bar.open * (1 - slipPct); // long sells at bid-side slippage
       const exitCommission = exitPrice * positionQty * commPct;
       const grossPnl = (exitPrice - entryPrice) * positionQty;
       const netPnl = grossPnl - exitCommission - entryCommission;
