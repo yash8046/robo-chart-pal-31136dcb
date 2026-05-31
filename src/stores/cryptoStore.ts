@@ -33,6 +33,20 @@ export interface CryptoTrade {
   mode?: 'regular' | 'sip';
 }
 
+export interface CryptoLimitOrder {
+  id: string;
+  pair: string;
+  side: 'buy';
+  limitPriceUsd: number;
+  limitPriceInr: number;
+  quantity: number;
+  status: 'pending' | 'filled' | 'cancelled' | 'expired';
+  createdAt: number;
+  expiresAt: number;
+  filledAt?: number;
+  cancelReason?: string;
+}
+
 export interface CryptoPair {
   symbol: string;
   label: string;
