@@ -607,6 +607,19 @@ export default function ChartsPage() {
                   })}
                 </div>
                 <button
+                  onClick={() => window.dispatchEvent(new CustomEvent('chart:open-smart:pane2'))}
+                  className="w-7 h-7 rounded-md flex items-center justify-center transition-all active:scale-90"
+                  style={{
+                    background: 'linear-gradient(135deg, hsl(280 85% 60% / 0.18), hsl(var(--primary) / 0.14))',
+                    border: '1px solid hsl(280 85% 60% / 0.34)',
+                    color: 'hsl(280 90% 75%)',
+                  }}
+                  title="Smart tools (pane 2)"
+                  aria-label="Open smart tools for pane 2"
+                >
+                  <Wand2 className="w-3.5 h-3.5" strokeWidth={2.2} />
+                </button>
+                <button
                   onClick={() => setCompareOn(false)}
                   className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground active:scale-90"
                   style={{ background: 'hsl(var(--card-bg))', border: '1px solid hsl(var(--border-color))' }}
@@ -625,6 +638,7 @@ export default function ChartsPage() {
                     marketRegionOverride={pane2Region}
                     onTimeframeChange={setPane2Timeframe}
                     chartType={chartType}
+                    smartTarget="pane2"
                   />
                 ) : (
                   <CryptoChart
@@ -633,6 +647,7 @@ export default function ChartsPage() {
                     intervalOverride={pane2Interval}
                     onIntervalChange={setPane2Interval}
                     chartType={chartType}
+                    smartTarget="pane2"
                   />
                 )}
               </div>
