@@ -248,6 +248,7 @@ export function getDrawingToolEducation(mode: DrawingMode, label: string) {
     Harmonic: { what: `${label} maps a harmonic XABCD price structure for potential reversal zones.`, how: 'Tap the X, A, B, C, then D pivots in order; the connected legs project the pattern shape.' },
     Elliott: { what: `${label} sketches an Elliott Wave count from your chosen pivots.`, how: 'Tap each wave pivot in order (e.g. 1-2-3-4-5 or A-B-C); the polyline shows the wave structure.' },
     Structure: { what: `${label} marks an SMC/ICT zone or structural break for context.`, how: 'Drag a rectangle around the order block / FVG / liquidity zone, or anchor a structural break line between two pivots.' },
+  };
   return defaults[category || ''] || { what: `${label} helps mark chart observations.`, how: 'Select the tool, place it on the chart, then adjust anchors around the area you want to study.' };
 }
 
