@@ -799,7 +799,7 @@ export default function StrategyBuilderPage() {
 
       {/* Sticky bottom action bar */}
       <div className="flex-shrink-0 flex gap-2 p-3 border-t border-border/30 glass-card-strong">
-        <button onClick={() => gateStrategy(runTest)} disabled={running || strategy.entryConditions.length === 0}
+        <button onClick={() => gateStrategy(runTest)} disabled={running || (!strategy.entryTree && strategy.entryConditions.length === 0)}
           className="flex-1 flex items-center justify-center gap-2 px-3 py-3 text-xs font-bold rounded-2xl btn-gradient-primary text-primary-foreground min-h-[48px]">
           {running ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
           {running ? 'Running...' : 'Run Backtest'}
