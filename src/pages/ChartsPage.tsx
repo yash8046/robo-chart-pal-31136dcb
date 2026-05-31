@@ -413,7 +413,7 @@ export default function ChartsPage() {
             )}
           </div>
 
-          {/* RIGHT: Explain + Landscape + Fullscreen */}
+          {/* RIGHT: Explain + Smart + Fullscreen + Split + Landscape */}
           <div className="flex items-center gap-1.5">
             <ExplainChartButton
               symbol={mode === 'stocks' ? selectedSymbol : selectedPair}
@@ -422,6 +422,33 @@ export default function ChartsPage() {
               compact
             />
             <button
+              onClick={() => window.dispatchEvent(new CustomEvent('chart:open-smart'))}
+              className="w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-90 group relative overflow-hidden"
+              style={{
+                background: 'linear-gradient(135deg, hsl(280 85% 60% / 0.16) 0%, hsl(var(--primary) / 0.14) 100%)',
+                border: '1px solid hsl(280 85% 60% / 0.32)',
+                color: 'hsl(280 90% 75%)',
+                boxShadow: '0 4px 14px -6px hsl(280 85% 60% / 0.45)',
+              }}
+              title="Smart tools — auto drawings & bar replay"
+              aria-label="Open smart tools"
+            >
+              <Wand2 className="w-4 h-4 drop-shadow-[0_0_6px_hsl(280_90%_70%/0.55)]" strokeWidth={2.2} />
+            </button>
+            <button
+              onClick={toggleFullscreen}
+              className="w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-90"
+              style={{
+                background: fullscreen ? 'hsl(var(--primary) / 0.18)' : 'rgba(255,255,255,0.04)',
+                border: `1px solid ${fullscreen ? 'hsl(var(--primary) / 0.45)' : 'rgba(255,255,255,0.08)'}`,
+                color: fullscreen ? 'hsl(var(--primary))' : 'hsl(var(--foreground))',
+              }}
+              title={fullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+              aria-label="Toggle fullscreen"
+            >
+              {fullscreen ? <Minimize2 className="w-4 h-4" strokeWidth={2.2} /> : <Maximize2 className="w-4 h-4" strokeWidth={2.2} />}
+            </button>
+            <button
               onClick={() => setCompareOn((v) => !v)}
               className="w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-90"
               style={{
@@ -429,10 +456,10 @@ export default function ChartsPage() {
                 border: `1px solid ${compareOn ? 'hsl(var(--primary) / 0.45)' : 'rgba(255,255,255,0.08)'}`,
                 color: compareOn ? 'hsl(var(--primary))' : 'hsl(var(--foreground))',
               }}
-              title={compareOn ? 'Exit compare' : 'Compare two charts'}
-              aria-label="Toggle multi-chart compare"
+              title={compareOn ? 'Exit split screen' : 'Split screen'}
+              aria-label="Toggle split screen"
             >
-              <Columns2 className="w-4 h-4 -scale-x-100" strokeWidth={2.2} />
+              <Columns2 className="w-4 h-4 rotate-90" strokeWidth={2.2} />
             </button>
             {isAndroid && (
               <button
