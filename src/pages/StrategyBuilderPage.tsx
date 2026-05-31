@@ -467,14 +467,31 @@ export default function StrategyBuilderPage() {
         <div>
           <SectionHeader icon={<TrendingUp className="w-3.5 h-3.5 text-gain" />} title="Entry Rules" color="bg-gain/10"
             action={
-              <button onClick={() => addCondition('entry')} className="flex items-center gap-1 text-[10px] text-gain hover:text-gain/80 px-2 py-1 rounded-lg hover:bg-gain/10 transition-colors font-medium">
-                <Plus className="w-3.5 h-3.5" /> Add
-              </button>
+              <div className="flex items-center gap-2">
+                <LogicToggle
+                  value={strategy.entryLogic ?? 'AND'}
+                  onChange={op => updateStrategy({ entryLogic: op })}
+                  disabled={strategy.entryConditions.length < 2}
+                  accent="gain"
+                />
+                <button onClick={() => addCondition('entry')} className="flex items-center gap-1 text-[10px] text-gain hover:text-gain/80 px-2 py-1 rounded-lg hover:bg-gain/10 transition-colors font-medium">
+                  <Plus className="w-3.5 h-3.5" /> Add
+                </button>
+              </div>
             }
           />
           <div className="space-y-2">
             {strategy.entryConditions.map((c, i) => (
-              <ConditionRow key={c.id} condition={c} onChange={cond => updateCondition('entry', i, cond)} onRemove={() => removeCondition('entry', i)} />
+              <div key={c.id}>
+                {i > 0 && (
+                  <div className="flex justify-center -my-1">
+                    <span className="text-[9px] font-bold text-gain/70 px-2 py-0.5 rounded-full bg-gain/10 border border-gain/20">
+                      {strategy.entryLogic ?? 'AND'}
+                    </span>
+                  </div>
+                )}
+                <ConditionRow condition={c} onChange={cond => updateCondition('entry', i, cond)} onRemove={() => removeCondition('entry', i)} />
+              </div>
             ))}
             {strategy.entryConditions.length === 0 && <p className="text-[10px] text-muted-foreground/40 italic text-center py-3">No entry conditions</p>}
           </div>
@@ -484,14 +501,31 @@ export default function StrategyBuilderPage() {
         <div>
           <SectionHeader icon={<TrendingDown className="w-3.5 h-3.5 text-loss" />} title="Exit Rules" color="bg-loss/10"
             action={
-              <button onClick={() => addCondition('exit')} className="flex items-center gap-1 text-[10px] text-loss hover:text-loss/80 px-2 py-1 rounded-lg hover:bg-loss/10 transition-colors font-medium">
-                <Plus className="w-3.5 h-3.5" /> Add
-              </button>
+              <div className="flex items-center gap-2">
+                <LogicToggle
+                  value={strategy.exitLogic ?? 'AND'}
+                  onChange={op => updateStrategy({ exitLogic: op })}
+                  disabled={strategy.exitConditions.length < 2}
+                  accent="loss"
+                />
+                <button onClick={() => addCondition('exit')} className="flex items-center gap-1 text-[10px] text-loss hover:text-loss/80 px-2 py-1 rounded-lg hover:bg-loss/10 transition-colors font-medium">
+                  <Plus className="w-3.5 h-3.5" /> Add
+                </button>
+              </div>
             }
           />
           <div className="space-y-2">
             {strategy.exitConditions.map((c, i) => (
-              <ConditionRow key={c.id} condition={c} onChange={cond => updateCondition('exit', i, cond)} onRemove={() => removeCondition('exit', i)} />
+              <div key={c.id}>
+                {i > 0 && (
+                  <div className="flex justify-center -my-1">
+                    <span className="text-[9px] font-bold text-loss/70 px-2 py-0.5 rounded-full bg-loss/10 border border-loss/20">
+                      {strategy.exitLogic ?? 'AND'}
+                    </span>
+                  </div>
+                )}
+                <ConditionRow condition={c} onChange={cond => updateCondition('exit', i, cond)} onRemove={() => removeCondition('exit', i)} />
+              </div>
             ))}
             {strategy.exitConditions.length === 0 && <p className="text-[10px] text-muted-foreground/40 italic text-center py-3">No exit conditions</p>}
           </div>
