@@ -319,9 +319,15 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
           const riskDistance = fillPrice - stopLossPrice;
           takeProfitPrice = fillPrice + riskDistance * strategy.takeProfit.value;
         }
+        // Lock in monetary risk for R-multiple math (clamped to positive).
+        entryRisk = Math.max(0, (fillPrice - stopLossPrice) * positionQty);
       }
       pendingEntry = false;
     }
+
+    // Exposure counter (after entry fill so the entry bar counts as held).
+    if (inPosition) barsInPosition++;
+
 
     // --- 3. Mark-to-market for equity curve ---
     let currentEquity = capital;
