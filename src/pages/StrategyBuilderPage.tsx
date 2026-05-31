@@ -269,7 +269,7 @@ export default function StrategyBuilderPage() {
       const candles = filterCandlesByRange(allCandles, dateRange);
       setPeriodLabel(formatBacktestPeriod(candles));
       if (candles.length < 80) { setError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); setRunning(false); return false; }
-      const stratResult = runCustomStrategy(candles, strategy);
+      const stratResult = await runCustomStrategyAsync(candles, strategy);
       setResult(stratResult);
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
