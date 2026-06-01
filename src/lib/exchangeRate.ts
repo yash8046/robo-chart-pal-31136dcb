@@ -108,20 +108,21 @@ export function formatINR(val: number): string {
   return sym + v.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-/** Compact display of an INR value, auto-switching to USD ($K/M/B) when active=USD. */
+/**
+ * Exact-amount display of an INR value (auto-switches to USD when active=USD).
+ * Previously abbreviated to K/L/Cr/M/B — that created a vague impression of
+ * holdings, P&L, locked cash and available balance. Per product rule, all
+ * money in portfolios, holdings, positions, orders and balances must show
+ * the full amount with thousands separators (e.g. ₹12,34,567.89).
+ *
+ * Kept the original function name so every existing caller (Portfolio,
+ * Positions, OpenOrders, CryptoPositions, TradeBottomSheet, AISignals,
+ * PortfolioSummary, etc.) is upgraded automatically.
+ */
 export function formatCompactINR(val: number): string {
   const { v, sym, locale } = inrToActive(val);
-  const abs = Math.abs(v);
   const sign = v < 0 ? '-' : '';
-  if (_activeCurrency === 'USD') {
-    if (abs >= 1e9) return `${sign}${sym}${(abs / 1e9).toFixed(2)}B`;
-    if (abs >= 1e6) return `${sign}${sym}${(abs / 1e6).toFixed(2)}M`;
-    if (abs >= 1e3) return `${sign}${sym}${(abs / 1e3).toFixed(1)}K`;
-    return `${sign}${sym}${abs.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  }
-  if (abs >= 1e7) return `${sign}${sym}${(abs / 1e7).toFixed(2)}Cr`;
-  if (abs >= 1e5) return `${sign}${sym}${(abs / 1e5).toFixed(2)}L`;
-  if (abs >= 1e3) return `${sign}${sym}${(abs / 1e3).toFixed(1)}K`;
+  const abs = Math.abs(v);
   return `${sign}${sym}${abs.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
