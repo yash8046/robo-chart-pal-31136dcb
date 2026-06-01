@@ -10,7 +10,7 @@ import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData, YahooCandle } from '@/lib/yahooFinance';
 import { supabase } from '@/integrations/supabase/client';
-import { getUsdToInrRate } from '@/lib/exchangeRate';
+import { getUsdToInrRate, formatMoneyINR, formatCompactINR, currentCurrencySymbol, getActiveCurrency, subscribeToCurrency } from '@/lib/exchangeRate';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
 import SipCreateModal from '@/components/SipCreateModal';
 import StockLogo from '@/components/StockLogo';
@@ -108,6 +108,19 @@ const isUntradeable = (sym?: string, yahooSym?: string) => {
 };
 
 function formatLargeNumber(n: number) {
+  // n is stored in INR (app's internal unit). Convert to active currency for display.
+  if (getActiveCurrency() === 'USD') {
+    // Use formatCompactINR's converter implicitly via formatMoneyINR for small;
+    // for large numbers use US abbreviations (K/M/B/T).
+    // Get USD value by leveraging formatMoneyINR symbol stripping is messy — recompute:
+    const rate = (Number((globalThis as any).__usdInrRate) || 85.5);
+    const v = n / rate;
+    if (v >= 1e12) return `$${(v / 1e12).toFixed(2)}T`;
+    if (v >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;
+    if (v >= 1e6) return `$${(v / 1e6).toFixed(2)}M`;
+    if (v >= 1e3) return `$${(v / 1e3).toFixed(2)}K`;
+    return `$${v.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+  }
   if (n >= 1e12) return `₹${(n / 1e12).toFixed(2)}T`;
   if (n >= 1e7) return `₹${(n / 1e7).toFixed(2)}Cr`;
   if (n >= 1e5) return `₹${(n / 1e5).toFixed(2)}L`;
