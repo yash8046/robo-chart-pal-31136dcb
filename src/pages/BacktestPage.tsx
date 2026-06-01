@@ -717,6 +717,19 @@ export default function BacktestPage() {
     try { return JSON.parse(localStorage.getItem('saved_strategies') || '[]'); } catch { return []; }
   });
 
+  // ---- Optimizer state (Phase E) ----
+  // We cache the candles + market context from the last successful backtest run
+  // so the optimizer doesn't have to refetch from the network for every grid
+  // sweep. The optimizer always reuses these — keeps the comparison apples-to-apples.
+  const [optimizerOpen, setOptimizerOpen] = useState(false);
+  const [optSelections, setOptSelections] = useState<ParamRangeSelection[]>([]);
+  const [optRunning, setOptRunning] = useState(false);
+  const [optProgress, setOptProgress] = useState<{ done: number; total: number } | null>(null);
+  const [optOutcome, setOptOutcome] = useState<OptimizationOutcome | null>(null);
+  const [optError, setOptError] = useState<string | null>(null);
+  const lastRunCandlesRef = useRef<OHLCV[] | null>(null);
+  const lastRunContextRef = useRef<{ chargeMarket: ChargeMarket; usdInrRate: number } | null>(null);
+
   useEffect(() => {
     if (mode === 'custom') setSidebarOpen(true);
   }, [mode]);
