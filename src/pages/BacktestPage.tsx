@@ -934,6 +934,8 @@ export default function BacktestPage() {
       const stratResult = await runCustomStrategyAsync(candles, { ...strategy, chargeMarket, usdInrRate });
       await showAdBeforeAction();
       setCustomResult(stratResult);
+      lastRunCandlesRef.current = candles;
+      lastRunContextRef.current = { chargeMarket, usdInrRate };
       saveLastSettings(LAST_CUSTOM_KEY, { customSymbol, customInterval, customDateRange, strategy });
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
