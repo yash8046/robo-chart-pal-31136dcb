@@ -276,7 +276,9 @@ function cleanSymbol(symbol: string): string {
 
 function getDomain(symbol: string): string | null {
   const clean = cleanSymbol(symbol);
-  return SYMBOL_DOMAIN_MAP[clean] || US_DOMAIN_MAP[clean] || null;
+  // US universe is keyed on raw ticker (e.g. "BRK-B"), so try raw first.
+  const raw = symbol.replace(/\.NS$|\.BO$/, '').toUpperCase();
+  return SYMBOL_DOMAIN_MAP[clean] || US_DOMAIN_MAP[raw] || US_DOMAIN_MAP[clean] || null;
 }
 
 function getInitials(symbol: string, name?: string): string {
