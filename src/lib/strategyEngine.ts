@@ -1,12 +1,12 @@
 // Custom Strategy Builder Engine
-import { OHLCV, calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands, calcATR } from './technicalIndicators';
+import { OHLCV, calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands, calcATR, calcADX, calcVWAP } from './technicalIndicators';
 import { calculateCharges, type ChargeMarket } from './tradingCharges';
 import { computeTearSheet, type TearSheetMetrics } from './tearsheet';
 import { buildFilterContext, passesFilters, type StrategyFilters } from './strategyFilters';
 export type { StrategyFilters, TimeWindow } from './strategyFilters';
 export { FILTER_PRESETS } from './strategyFilters';
 
-export type IndicatorType = 'EMA' | 'SMA' | 'RSI' | 'MACD' | 'BollingerBands' | 'ATR';
+export type IndicatorType = 'EMA' | 'SMA' | 'RSI' | 'MACD' | 'BollingerBands' | 'ATR' | 'ADX' | 'VWAP' | 'Supertrend';
 
 export interface IndicatorConfig {
   type: IndicatorType;
@@ -20,14 +20,25 @@ export const DEFAULT_INDICATOR_PARAMS: Record<IndicatorType, Record<string, numb
   MACD: { fastPeriod: 12, slowPeriod: 26, signalPeriod: 9 },
   BollingerBands: { period: 20, stdDev: 2 },
   ATR: { period: 14 },
+  ADX: { period: 14 },
+  VWAP: {},
+  Supertrend: { period: 10, multiplier: 3 },
 };
 
-export type ConditionOperator = '>' | '<' | 'crosses_above' | 'crosses_below';
+export type ConditionOperator =
+  | '>' | '<'
+  | 'crosses_above' | 'crosses_below'
+  /** Cross confirmed for N consecutive bars (uses confirmBars; defaults to 2). */
+  | 'crosses_above_n' | 'crosses_below_n'
+  /** Monotonic rise/fall over the last N bars (uses confirmBars). Useful for
+   *  MACD-histogram flips or "RSI rising 3 bars". */
+  | 'rises_n' | 'falls_n';
 
 export type ConditionSource =
   | 'price' | 'ema1' | 'ema2' | 'sma1' | 'sma2'
   | 'rsi' | 'macd_line' | 'macd_signal' | 'macd_histogram'
   | 'bb_upper' | 'bb_lower' | 'bb_middle'
+  | 'adx' | 'vwap' | 'supertrend'
   | 'value';
 
 export interface RuleCondition {
@@ -36,6 +47,8 @@ export interface RuleCondition {
   operator: ConditionOperator;
   right: ConditionSource;
   rightValue?: number; // used when right === 'value'
+  /** Bars of confirmation required for *_n operators. Default 2. */
+  confirmBars?: number;
 }
 
 export type StopLossType = 'percentage' | 'atr';
@@ -43,12 +56,12 @@ export type TakeProfitType = 'percentage' | 'rr_ratio';
 
 export type LogicOp = 'AND' | 'OR';
 
-/** Recursive logic tree. A node is either a single condition leaf or a group
- *  that combines its children with AND / OR. Enables full boolean trees like
- *  (A AND B) OR (C AND (D OR E)). */
+/** Recursive logic tree. Supports condition leaves, AND/OR groups, and NOT
+ *  inversion. Enables full boolean trees like NOT(A) AND (B OR C). */
 export type LogicNode =
   | { kind: 'cond'; cond: RuleCondition }
-  | { kind: 'group'; id: string; op: LogicOp; children: LogicNode[] };
+  | { kind: 'group'; id: string; op: LogicOp; children: LogicNode[] }
+  | { kind: 'not'; id: string; child: LogicNode };
 
 export interface StrategyDefinition {
   name: string;
