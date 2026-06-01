@@ -10,7 +10,7 @@ import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData, YahooCandle } from '@/lib/yahooFinance';
 import { supabase } from '@/integrations/supabase/client';
-import { getUsdToInrRate } from '@/lib/exchangeRate';
+import { getUsdToInrRate, getCachedUsdToInrRate, formatMoneyINR, getActiveCurrency } from '@/lib/exchangeRate';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
 import SipCreateModal from '@/components/SipCreateModal';
 import StockLogo from '@/components/StockLogo';
@@ -108,6 +108,18 @@ const isUntradeable = (sym?: string, yahooSym?: string) => {
 };
 
 function formatLargeNumber(n: number) {
+  // n is stored in INR (app's internal unit). Convert to active currency for display.
+  if (getActiveCurrency() === 'USD') {
+    // Use formatCompactINR's converter implicitly via formatMoneyINR for small;
+    // for large numbers use US abbreviations (K/M/B/T).
+    const rate = getCachedUsdToInrRate();
+    const v = n / rate;
+    if (v >= 1e12) return `$${(v / 1e12).toFixed(2)}T`;
+    if (v >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;
+    if (v >= 1e6) return `$${(v / 1e6).toFixed(2)}M`;
+    if (v >= 1e3) return `$${(v / 1e3).toFixed(2)}K`;
+    return `$${v.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+  }
   if (n >= 1e12) return `₹${(n / 1e12).toFixed(2)}T`;
   if (n >= 1e7) return `₹${(n / 1e7).toFixed(2)}Cr`;
   if (n >= 1e5) return `₹${(n / 1e5).toFixed(2)}L`;
@@ -950,13 +962,13 @@ export default function StockDetailPage() {
   const fundItems: { icon: any; label: string; value: string; infoTerm?: string }[] = [];
   if (data.marketCap != null) fundItems.push({ icon: Building2, label: 'Market Cap', value: formatLargeNumber(data.marketCap), infoTerm: 'Market Cap' });
   if (data.peRatio != null) fundItems.push({ icon: BarChart3, label: 'P/E Ratio', value: data.peRatio.toFixed(2), infoTerm: 'P/E Ratio' });
-  if (data.eps != null) fundItems.push({ icon: DollarSign, label: 'EPS', value: `₹${data.eps.toFixed(2)}`, infoTerm: 'EPS' });
+  if (data.eps != null) fundItems.push({ icon: DollarSign, label: 'EPS', value: formatMoneyINR(data.eps), infoTerm: 'EPS' });
   if (data.revenue != null) fundItems.push({ icon: Layers, label: 'Revenue', value: formatLargeNumber(data.revenue), infoTerm: 'Revenue' });
   if (data.dividendYield != null && data.dividendYield > 0) fundItems.push({ icon: Target, label: 'Div Yield', value: `${(data.dividendYield * 100).toFixed(2)}%`, infoTerm: 'Dividend Yield' });
   if (data.volume != null) fundItems.push({ icon: Activity, label: 'Volume', value: data.volume.toLocaleString('en-IN') });
   if (data.avgVolume != null) fundItems.push({ icon: Layers, label: 'Avg Volume', value: data.avgVolume.toLocaleString('en-IN') });
-  if (data.high52w != null) fundItems.push({ icon: TrendingUp, label: '52W High', value: `₹${data.high52w.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` });
-  if (data.low52w != null) fundItems.push({ icon: TrendingDown, label: '52W Low', value: `₹${data.low52w.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` });
+  if (data.high52w != null) fundItems.push({ icon: TrendingUp, label: '52W High', value: formatMoneyINR(data.high52w) });
+  if (data.low52w != null) fundItems.push({ icon: TrendingDown, label: '52W Low', value: formatMoneyINR(data.low52w) });
   if (data.beta != null) fundItems.push({ icon: Activity, label: 'Beta', value: data.beta.toFixed(2) });
 
   const mainContent = (
@@ -1000,7 +1012,7 @@ export default function StockDetailPage() {
           <div className="flex items-baseline gap-3">
             <AnimatedNumber
               value={data.price}
-              format={v => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              format={v => formatMoneyINR(v)}
               className="font-mono text-[32px] font-bold tracking-tight text-foreground"
             />
           </div>
@@ -1009,7 +1021,7 @@ export default function StockDetailPage() {
               {isUp ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
               <AnimatedNumber
                 value={Math.abs(data.change)}
-                format={v => `${isUp ? '+' : ''}₹${v.toFixed(2)}`}
+                format={v => `${isUp ? '+' : ''}${formatMoneyINR(v)}`}
                 className=""
               />
             </span>
@@ -1047,8 +1059,8 @@ export default function StockDetailPage() {
               </div>
               <div className="space-y-1.5">
                 <div className="flex justify-between text-[10px] font-mono">
-                  <span className="text-loss">₹{data.dayLow.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
-                  <span className="text-gain">₹{data.dayHigh.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                  <span className="text-loss">{formatMoneyINR(data.dayLow)}</span>
+                  <span className="text-gain">{formatMoneyINR(data.dayHigh)}</span>
                 </div>
                 <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
                   <div
@@ -1072,8 +1084,8 @@ export default function StockDetailPage() {
               <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">52-Week Range</p>
               <div className="space-y-1.5">
                 <div className="flex justify-between text-[10px] font-mono text-muted-foreground/60">
-                  <span>₹{data.low52w.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
-                  <span>₹{data.high52w.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                  <span>{formatMoneyINR(data.low52w)}</span>
+                  <span>{formatMoneyINR(data.high52w)}</span>
                 </div>
                 <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
                   <div
@@ -1153,7 +1165,7 @@ export default function StockDetailPage() {
                 <>
                   <div className="flex justify-between items-center">
                     <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">Total Invested</span>
-                    <span className="text-sm font-mono font-bold text-foreground">₹{currentHolding.total_invested.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                    <span className="text-sm font-mono font-bold text-foreground">{formatMoneyINR(currentHolding.total_invested)}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">Quantity</span>
@@ -1161,12 +1173,12 @@ export default function StockDetailPage() {
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">Avg Price</span>
-                    <span className="text-sm font-mono font-bold text-foreground">₹{currentHolding.avg_price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                    <span className="text-sm font-mono font-bold text-foreground">{formatMoneyINR(currentHolding.avg_price)}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider">P&L</span>
                     <span className={`text-sm font-mono font-bold ${currentHolding.pnl >= 0 ? 'text-gain' : 'text-loss'}`}>
-                      {currentHolding.pnl >= 0 ? '+' : ''}₹{currentHolding.pnl.toLocaleString('en-IN', { maximumFractionDigits: 2 })} ({currentHolding.pnlPct >= 0 ? '+' : ''}{currentHolding.pnlPct.toFixed(2)}%)
+                      {currentHolding.pnl >= 0 ? '+' : ''}{formatMoneyINR(currentHolding.pnl)} ({currentHolding.pnlPct >= 0 ? '+' : ''}{currentHolding.pnlPct.toFixed(2)}%)
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/10">
