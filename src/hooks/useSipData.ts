@@ -79,9 +79,12 @@ export interface SipHolding {
 
 export function useSipPlans() {
   const { user } = useAuth();
+  useSipRealtimeSync();
   return useQuery({
     queryKey: ['sip-plans', user?.id],
     enabled: !!user,
+    staleTime: 0,
+    refetchOnMount: 'always',
     queryFn: async () => {
       const { data, error } = await supabase
         .from('sip_plans')
@@ -95,9 +98,12 @@ export function useSipPlans() {
 
 export function useSipTransactions(sipId?: string) {
   const { user } = useAuth();
+  useSipRealtimeSync();
   return useQuery({
     queryKey: ['sip-transactions', user?.id, sipId],
     enabled: !!user,
+    staleTime: 0,
+    refetchOnMount: 'always',
     queryFn: async () => {
       let q = supabase.from('sip_transactions').select('*').order('executed_at', { ascending: false });
       if (sipId) q = q.eq('sip_id', sipId);
@@ -110,9 +116,12 @@ export function useSipTransactions(sipId?: string) {
 
 export function useSipHoldings() {
   const { user } = useAuth();
+  useSipRealtimeSync();
   return useQuery({
     queryKey: ['sip-holdings', user?.id],
     enabled: !!user,
+    staleTime: 0,
+    refetchOnMount: 'always',
     queryFn: async () => {
       const { data, error } = await supabase.from('sip_holdings').select('*');
       if (error) throw error;
