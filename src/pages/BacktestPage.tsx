@@ -21,6 +21,10 @@ import {
   exportTradesCSV,
 } from '@/lib/strategyEngine';
 import { runCustomStrategyAsync } from '@/lib/backtestWorkerClient';
+import {
+  OPTIMIZABLE_PARAMS, runGridOptimization, applyParamsToStrategy,
+  type ParamRangeSelection, type OptimizationOutcome, type OptimizationRunResult,
+} from '@/lib/strategyOptimizer';
 import ExplainTradeButton from '@/components/ExplainTradeButton';
 import { type DateRangePreset, DATE_RANGE_OPTIONS, filterCandlesByRange, formatBacktestPeriod } from '@/lib/backtestDateRange';
 import {
