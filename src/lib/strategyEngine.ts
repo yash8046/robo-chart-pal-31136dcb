@@ -402,9 +402,10 @@ function evaluateSide(
   tree: LogicNode | undefined,
   conditions: RuleCondition[],
   op: LogicOp,
+  tfCtx: TFContext | null,
 ): boolean {
-  if (tree) return evaluateLogicNode(tree, index, indicators);
-  return evaluateAllConditions(conditions, index, indicators, op);
+  if (tree) return evaluateLogicNode(tree, index, indicators, tfCtx);
+  return evaluateAllConditions(conditions, index, indicators, tfCtx, op);
 }
 
 function getStrategyWarmup(strategy: StrategyDefinition): number {
