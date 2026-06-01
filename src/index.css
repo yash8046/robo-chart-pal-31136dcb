@@ -851,6 +851,19 @@ html.is-native [contenteditable="true"] {
   .admin-shell a > span { min-width: 0; }
   .admin-shell button svg,
   .admin-shell a svg { flex-shrink: 0; }
+  .admin-shell > div > .flex:first-child {
+    align-items: flex-start !important;
+  }
+  .admin-shell > div > .flex:first-child > :last-child {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    max-width: 100%;
+  }
+  .admin-shell [class*="justify-between"] {
+    min-width: 0;
+  }
   .admin-shell h1,
   .admin-shell h2,
   .admin-shell h3,
