@@ -1602,6 +1602,21 @@ export default function BacktestPage() {
 
           {presetResult && (
             <div className="space-y-3 animate-fade-in">
+              {presetRegime && (
+                <div className="glass-card rounded-2xl px-4 py-2.5 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Activity className="w-3.5 h-3.5 text-primary" />
+                    <span className="text-[11px] text-muted-foreground">Detected market regime</span>
+                  </div>
+                  <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full capitalize ${
+                    presetRegime === 'trending' ? 'bg-gain/15 text-gain border border-gain/25' :
+                    presetRegime === 'ranging' ? 'bg-primary/15 text-primary border border-primary/25' :
+                    'bg-warning/15 text-warning border border-warning/25'
+                  }`}>
+                    {presetRegime}
+                  </span>
+                </div>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-2">
                 <GlassMetricCard label="Total Return" value={`${presetResult.totalReturnPct >= 0 ? '+' : ''}${presetResult.totalReturnPct.toFixed(2)}%`}
                   sub={`₹${presetResult.totalReturn.toFixed(0)}`} positive={presetResult.totalReturn >= 0} icon={<TrendingUp className="w-3 h-3" />} />
