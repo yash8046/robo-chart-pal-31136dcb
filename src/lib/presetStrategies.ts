@@ -54,6 +54,25 @@ export const PRESET_STRATEGIES: Record<PresetStrategyId, StrategyDefinition> = {
     positionSizePct: 15,
     commissionPct: 0.001,
     slippagePct: 0.0005,
+    // Trend-followers thrive in trending markets, get whipsawed in ranges,
+    // and need wider stops in volatile regimes. Auto-tuned per detected regime.
+    regimeVariants: {
+      trending: {
+        stopLoss: { type: 'atr', value: 3 },
+        takeProfit: { type: 'rr_ratio', value: 5 },
+        trailingStop: { type: 'atr', value: 3 },
+      },
+      ranging: {
+        positionSizePct: 8, // smaller bets — strategy is out of its element
+        stopLoss: { type: 'atr', value: 1.8 },
+        takeProfit: { type: 'rr_ratio', value: 2 },
+      },
+      volatile: {
+        stopLoss: { type: 'atr', value: 3.5 },
+        takeProfit: { type: 'rr_ratio', value: 3 },
+        breakEvenAt: { type: 'rr_ratio', value: 1 }, // lock to BE early
+      },
+    },
   },
 
   // ----- Mean Reversion -----
