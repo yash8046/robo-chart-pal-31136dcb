@@ -490,6 +490,8 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
         }
         // Lock in monetary risk for R-multiple math (clamped to positive).
         entryRisk = Math.max(0, (fillPrice - stopLossPrice) * positionQty);
+        highestSinceEntry = fillPrice;
+        breakEvenArmed = false;
       }
       pendingEntry = false;
     }
