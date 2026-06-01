@@ -458,8 +458,11 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
         }
       } else if (!inPosition && !pendingEntry) {
         if (evaluateSide(i, indicators, strategy.entryTree, strategy.entryConditions, strategy.entryLogic ?? 'AND')) {
-          pendingEntry = true;
-          entrySignals++;
+          // Gate on entry filters (volume / time-of-day / regime). Exits ignore filters.
+          if (!filterCtx || passesFilters(i, candles, strategy.entryFilters, filterCtx)) {
+            pendingEntry = true;
+            entrySignals++;
+          }
         }
       }
     }
