@@ -809,6 +809,14 @@ export default function BacktestPage() {
       let backtestResult: BacktestResult;
       if (hasV2Strategy(selectedPreset)) {
         const v2 = getPresetStrategy(selectedPreset)!;
+        // Build entry filters from UI toggles. Only attach the keys the user enabled
+        // so an "off" filter is truly absent (no perf cost, no behavior change).
+        const entryFilters: StrategyDefinition['entryFilters'] = {};
+        if (filterVolume) entryFilters.volumeMultiple = 1.5;
+        if (filterSession) entryFilters.allowedWindowsIST = [{ start: '09:30', end: '15:00' }];
+        if (filterRegime === 'trending') entryFilters.minADX = 20;
+        if (filterRegime === 'ranging') entryFilters.maxADX = 20;
+        const hasAnyFilter = Object.keys(entryFilters).length > 0;
         const v2Strategy: StrategyDefinition = {
           ...v2,
           market: assetType === 'crypto' ? 'crypto' : 'stocks',
@@ -817,6 +825,7 @@ export default function BacktestPage() {
           stopLoss: { ...v2.stopLoss, value: v2.stopLoss.value * pack.atrStopMultiplierBias },
           chargeMarket,
           usdInrRate,
+          entryFilters: hasAnyFilter ? entryFilters : undefined,
         };
         const stratResult = await runCustomStrategyAsync(candles, v2Strategy);
         backtestResult = adaptStrategyResultToBacktest(stratResult);
@@ -825,7 +834,7 @@ export default function BacktestPage() {
       }
       await showAdBeforeAction();
       setPresetResult(backtestResult);
-      saveLastSettings(LAST_PRESET_KEY, { assetType, presetSymbol, presetInterval, selectedPreset, assetPack, presetDateRange, presetConfig });
+      saveLastSettings(LAST_PRESET_KEY, { assetType, presetSymbol, presetInterval, selectedPreset, assetPack, presetDateRange, presetConfig, filterVolume, filterSession, filterRegime });
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
       return true;
