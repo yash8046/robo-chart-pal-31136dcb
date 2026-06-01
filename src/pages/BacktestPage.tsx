@@ -12,6 +12,7 @@ import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 import type { ChargeMarket } from '@/lib/tradingCharges';
 import { ASSET_PACKS, type AssetPackId, resolveActivePack } from '@/lib/assetClassPacks';
+import { hasV2Strategy, getPresetStrategy } from '@/lib/presetStrategies';
 import { supabase } from '@/integrations/supabase/client';
 import {
   type StrategyDefinition, type StrategyResult, type RuleCondition,
