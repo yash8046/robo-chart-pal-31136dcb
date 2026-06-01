@@ -65,12 +65,12 @@ export default function AdminExperimentsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-end justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold tracking-tight">Experiments &amp; A/B Tests</h1>
           <p className="mt-1 text-sm text-muted-foreground">Variants, rollouts, sticky cohorts, conversion tracking.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex">
           <Button variant="outline" size="sm" onClick={load} disabled={loading}>
             <RotateCcw className={cn('h-4 w-4', loading && 'animate-spin')} /> Refresh
           </Button>
@@ -106,16 +106,16 @@ export default function AdminExperimentsPage() {
                 const rate = r.assigned_count > 0 ? (r.conversion_count / r.assigned_count) * 100 : null;
                 return (
                   <tr key={r.id} onClick={() => setDetailId(r.id)} className="cursor-pointer border-b border-white/5 transition-colors hover:bg-white/[0.03] last:border-0">
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3" data-label="Experiment">
                       <div className="font-medium">{r.name}</div>
                       <div className="font-mono text-[11px] text-muted-foreground">{r.key}</div>
                     </td>
-                    <td className="px-4 py-3"><Badge variant="outline" className={cn('capitalize', STATUS_STYLES[r.status])}>{r.status}</Badge></td>
-                    <td className="px-4 py-3 text-right tabular-nums">{r.traffic_percentage}%</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{r.variant_count}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{r.assigned_count.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{r.exposure_count.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{rate == null ? '—' : `${rate.toFixed(1)}%`}</td>
+                    <td className="px-4 py-3" data-label="Status"><Badge variant="outline" className={cn('capitalize', STATUS_STYLES[r.status])}>{r.status}</Badge></td>
+                    <td className="px-4 py-3 text-right tabular-nums" data-label="Traffic">{r.traffic_percentage}%</td>
+                    <td className="px-4 py-3 text-right tabular-nums" data-label="Variants">{r.variant_count}</td>
+                    <td className="px-4 py-3 text-right tabular-nums" data-label="Assigned">{r.assigned_count.toLocaleString()}</td>
+                    <td className="px-4 py-3 text-right tabular-nums" data-label="Exposures">{r.exposure_count.toLocaleString()}</td>
+                    <td className="px-4 py-3 text-right tabular-nums" data-label="Conv. rate">{rate == null ? '—' : `${rate.toFixed(1)}%`}</td>
                   </tr>
                 );
               })}
