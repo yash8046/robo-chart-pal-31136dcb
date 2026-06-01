@@ -811,4 +811,28 @@ html.is-native [contenteditable="true"] {
   [data-admin-modal] {
     padding-bottom: env(safe-area-inset-bottom) !important;
   }
+
+  /* Prevent any text/button overflow inside admin cards on Android phones */
+  .admin-shell { overflow-x: hidden; }
+  .admin-shell * { min-width: 0; }
+  .admin-shell .rounded-lg,
+  .admin-shell .rounded-xl,
+  .admin-shell .rounded-2xl,
+  .admin-shell [class*="border"] { max-width: 100%; }
+  .admin-shell button,
+  .admin-shell a {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .admin-shell h1,
+  .admin-shell h2,
+  .admin-shell h3,
+  .admin-shell p,
+  .admin-shell span,
+  .admin-shell div { overflow-wrap: anywhere; }
+  /* Make in-card grids stay inside the card */
+  .admin-shell .grid { min-width: 0; }
 }
