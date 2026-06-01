@@ -78,7 +78,13 @@ export interface StrategyDefinition {
    *  table, then converted back to candle currency. Defaults to 1 (candles
    *  already in INR, e.g. Indian stocks). */
   usdInrRate?: number;
+  /** When this strategy descends from a built-in preset, record the preset id
+   *  and the version it was forked from. Lets us warn users (or auto-update)
+   *  when the preset's defaults change in a later release. */
+  presetId?: string;
+  presetVersion?: number;
 }
+
 
 
 export interface StrategyTrade {

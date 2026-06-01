@@ -12,6 +12,7 @@ import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 import type { ChargeMarket } from '@/lib/tradingCharges';
 import { ASSET_PACKS, type AssetPackId, resolveActivePack } from '@/lib/assetClassPacks';
+import { hasV2Strategy, getPresetStrategy } from '@/lib/presetStrategies';
 import { supabase } from '@/integrations/supabase/client';
 import {
   type StrategyDefinition, type StrategyResult, type RuleCondition,
@@ -176,6 +177,39 @@ function loadLastSettings<T>(key: string): Partial<T> | null {
 function saveLastSettings(key: string, data: unknown) {
   try { localStorage.setItem(key, JSON.stringify(data)); } catch { /* ignore quota */ }
 }
+
+// Adapter: StrategyResult (custom engine) → BacktestResult (legacy UI shape).
+// Lets the existing preset-mode UI render results from v2 preset strategies
+// without duplicating the equity / trade-table components.
+function adaptStrategyResultToBacktest(s: StrategyResult): BacktestResult {
+  const calmar = s.maxDrawdownPct > 0 ? s.totalReturnPct / s.maxDrawdownPct : 0;
+  return {
+    totalReturn: s.totalReturn,
+    totalReturnPct: s.totalReturnPct,
+    sharpeRatio: s.sharpeRatio,
+    maxDrawdown: s.maxDrawdown,
+    maxDrawdownPct: s.maxDrawdownPct,
+    winRate: s.winRate,
+    profitFactor: s.profitFactor,
+    totalTrades: s.totalTrades,
+    winningTrades: s.winningTrades,
+    losingTrades: s.losingTrades,
+    avgWin: s.avgWin,
+    avgLoss: s.avgLoss,
+    calmarRatio: calmar,
+    equityCurve: s.equityCurve,
+    trades: s.trades.map(t => ({
+      entryTime: t.entryTime, exitTime: t.exitTime,
+      entryPrice: t.entryPrice, exitPrice: t.exitPrice,
+      side: t.side, quantity: t.quantity, pnl: t.pnl, pnlPct: t.pnlPct,
+      signal: t.side === 'long' ? 'buy' : 'sell',
+      confidence: 1,
+      initialRisk: t.initialRisk,
+    })),
+    tearSheet: s.tearSheet,
+  };
+}
+
 
 
 // ============ Premium Sub-Components ============
@@ -766,7 +800,25 @@ export default function BacktestPage() {
         maxRiskPerTrade: Math.min(presetConfig.maxRiskPerTrade, pack.maxRiskPerTrade),
         stopLossATRMultiplier: presetConfig.stopLossATRMultiplier * pack.atrStopMultiplierBias,
       };
-      const backtestResult = runBacktest(candles, { ...effectiveConfig, chargeMarket, usdInrRate });
+      // ---- v2 engine route: presets with a full StrategyDefinition run
+      // through the custom rule engine; AI Ensemble keeps the legacy ensemble. ----
+      let backtestResult: BacktestResult;
+      if (hasV2Strategy(selectedPreset)) {
+        const v2 = getPresetStrategy(selectedPreset)!;
+        const v2Strategy: StrategyDefinition = {
+          ...v2,
+          market: assetType === 'crypto' ? 'crypto' : 'stocks',
+          commissionPct: pack.commissionPct,
+          slippagePct: pack.slippagePct,
+          stopLoss: { ...v2.stopLoss, value: v2.stopLoss.value * pack.atrStopMultiplierBias },
+          chargeMarket,
+          usdInrRate,
+        };
+        const stratResult = await runCustomStrategyAsync(candles, v2Strategy);
+        backtestResult = adaptStrategyResultToBacktest(stratResult);
+      } else {
+        backtestResult = runBacktest(candles, { ...effectiveConfig, chargeMarket, usdInrRate });
+      }
       await showAdBeforeAction();
       setPresetResult(backtestResult);
       saveLastSettings(LAST_PRESET_KEY, { assetType, presetSymbol, presetInterval, selectedPreset, assetPack, presetDateRange, presetConfig });

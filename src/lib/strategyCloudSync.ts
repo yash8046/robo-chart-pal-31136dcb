@@ -54,6 +54,8 @@ export async function upsertCloudStrategy(strategy: StrategyDefinition): Promise
       market: strategy.market,
       definition: JSON.parse(JSON.stringify(strategy)),
       source: 'manual',
+      preset_id: strategy.presetId ?? null,
+      preset_version: strategy.presetVersion ?? null,
     }], { onConflict: 'user_id,name' });
   if (error) return { ok: false, error: error.message };
   return { ok: true };
