@@ -218,7 +218,7 @@ export default function AdminDashboardPage() {
       </div>
 
       <Card className="border-white/5 bg-white/[0.02] p-4">
-        <div className="mb-3 flex items-center gap-2">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           <Clock className="h-4 w-4 text-muted-foreground" />
           <h3 className="text-sm font-semibold tracking-tight">Recent Trades</h3>
           <span className="ml-auto text-xs text-muted-foreground">{(boards?.recent_trades || []).length} trades</span>
@@ -243,15 +243,15 @@ export default function AdminDashboardPage() {
                 const pnl = t.realized_pnl == null ? null : Number(t.realized_pnl);
                 return (
                   <tr key={t.id} className="border-b border-white/5 last:border-0">
-                    <td className="px-2 py-2">
+                    <td className="px-2 py-2" data-label="User">
                       <div className="truncate font-medium">{t.full_name || t.email || (t.user_id || '').slice(0, 8)}</div>
                       <div className="truncate text-xs text-muted-foreground">{t.email}</div>
                     </td>
-                    <td className="px-2 py-2">
+                    <td className="px-2 py-2" data-label="Symbol">
                       <div className="font-medium">{t.symbol}</div>
                       <div className="text-xs text-muted-foreground">{t.market}</div>
                     </td>
-                    <td className="px-2 py-2">
+                    <td className="px-2 py-2" data-label="Side">
                       <div className="flex flex-wrap items-center gap-1">
                         <Badge variant="outline" className={cn(
                           'uppercase',
@@ -262,16 +262,16 @@ export default function AdminDashboardPage() {
                         )}
                       </div>
                     </td>
-                    <td className="px-2 py-2 text-right tabular-nums">{Number(t.quantity).toLocaleString('en-IN')}</td>
-                    <td className="px-2 py-2 text-right tabular-nums">{t.currency === 'INR' ? '₹' : ''}{Number(t.price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                    <td className="px-2 py-2 text-right tabular-nums" data-label="Qty">{Number(t.quantity).toLocaleString('en-IN')}</td>
+                    <td className="px-2 py-2 text-right tabular-nums" data-label="Price">{t.currency === 'INR' ? '₹' : ''}{Number(t.price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
                     <td className={cn(
                       'px-2 py-2 text-right tabular-nums',
                       pnl === null && 'text-muted-foreground',
                       pnl !== null && pnl > 0 && 'text-emerald-400',
                       pnl !== null && pnl < 0 && 'text-rose-400',
                       pnl === 0 && 'text-muted-foreground',
-                    )}>{pnl === null ? '—' : `${pnl >= 0 ? '+' : ''}₹${fmtInt(pnl)}`}</td>
-                    <td className="px-2 py-2 text-right text-xs text-muted-foreground">{timeAgo(t.created_at)}</td>
+                    )} data-label="P&L">{pnl === null ? '—' : `${pnl >= 0 ? '+' : ''}₹${fmtInt(pnl)}`}</td>
+                    <td className="px-2 py-2 text-right text-xs text-muted-foreground" data-label="When">{timeAgo(t.created_at)}</td>
                   </tr>
                 );
               })}
@@ -295,9 +295,9 @@ function Pager({ page, pageSize, total, onPageChange }: { page: number; pageSize
   const start = page * pageSize + 1;
   const end = Math.min(total, (page + 1) * pageSize);
   return (
-    <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/5 pt-3">
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3">
       <span className="text-xs text-muted-foreground">{start}–{end} of {total}</span>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center justify-end gap-1">
         <Button variant="outline" size="sm" disabled={page === 0} onClick={() => onPageChange(page - 1)}>
           <ChevronLeft className="h-3.5 w-3.5" /> Prev
         </Button>
@@ -333,7 +333,7 @@ function LeaderCard({ title, icon: Icon, accent, empty, children, page, pageSize
   const hasItems = arr.filter(Boolean).length > 0;
   return (
     <Card className="border-white/5 bg-white/[0.02] p-4">
-      <div className="mb-3 flex items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <Icon className={cn('h-4 w-4', accent)} />
         <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
         {typeof total === 'number' && total > 0 && (
@@ -363,7 +363,7 @@ function LeaderRow({ rank, name, sub, value, valueTone, hint, hintTone }: any) {
         <div className="truncate text-sm font-medium">{name}</div>
         {sub && <div className="truncate text-xs text-muted-foreground">{sub}</div>}
       </div>
-      <div className="shrink-0 max-w-[40%] text-right">
+      <div className="shrink-0 max-w-[44%] overflow-hidden text-right">
         <div className={cn('truncate text-sm font-semibold tabular-nums', toneClass(valueTone))}>{value}</div>
         {hint && <div className={cn('truncate text-[10px] tabular-nums', toneClass(hintTone) === 'text-foreground' ? 'text-muted-foreground' : toneClass(hintTone))}>{hint}</div>}
       </div>
