@@ -228,6 +228,7 @@ function evaluateAllConditions(conditions: RuleCondition[], index: number, indic
 
 function evaluateLogicNode(node: LogicNode, index: number, indicators: Record<string, number[]>): boolean {
   if (node.kind === 'cond') return evaluateCondition(node.cond, index, indicators);
+  if (node.kind === 'not') return !evaluateLogicNode(node.child, index, indicators);
   if (node.children.length === 0) return false;
   return node.op === 'OR'
     ? node.children.some(c => evaluateLogicNode(c, index, indicators))
@@ -238,6 +239,7 @@ function evaluateLogicNode(node: LogicNode, index: number, indicators: Record<st
 function collectTreeConditions(node: LogicNode | undefined): RuleCondition[] {
   if (!node) return [];
   if (node.kind === 'cond') return [node.cond];
+  if (node.kind === 'not') return collectTreeConditions(node.child);
   return node.children.flatMap(collectTreeConditions);
 }
 
