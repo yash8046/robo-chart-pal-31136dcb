@@ -449,8 +449,56 @@ function getMaxBarsInTrade(candleCount: number, startIndex: number): number {
   return Math.max(8, Math.min(40, Math.floor(activeBars * 0.18)));
 }
 
-export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition): StrategyResult {
+export function runCustomStrategy(candles: OHLCV[], inputStrategy: StrategyDefinition): StrategyResult {
+  // Phase D — pick a regime variant (once, on the whole window) and merge
+  // overrides into the working strategy. Indicators/conditions are fixed; only
+  // risk knobs + filters flex with the regime.
+  let detectedRegime: Regime | undefined;
+  let strategy: StrategyDefinition = inputStrategy;
+  if (inputStrategy.regimeVariants && Object.keys(inputStrategy.regimeVariants).length > 0) {
+    detectedRegime = detectDominantRegime(candles);
+    const variant = inputStrategy.regimeVariants[detectedRegime];
+    if (variant) {
+      strategy = {
+        ...inputStrategy,
+        stopLoss: variant.stopLoss ?? inputStrategy.stopLoss,
+        takeProfit: variant.takeProfit ?? inputStrategy.takeProfit,
+        trailingStop: variant.trailingStop ?? inputStrategy.trailingStop,
+        chandelierExit: variant.chandelierExit ?? inputStrategy.chandelierExit,
+        breakEvenAt: variant.breakEvenAt ?? inputStrategy.breakEvenAt,
+        entryFilters: variant.entryFilters ?? inputStrategy.entryFilters,
+        positionSizePct: variant.positionSizePct ?? inputStrategy.positionSizePct,
+      };
+      console.log(`[Custom Backtest] Regime detected: ${detectedRegime} — variant overrides applied.`);
+    } else {
+      console.log(`[Custom Backtest] Regime detected: ${detectedRegime} — no variant defined, using defaults.`);
+    }
+  }
+
   const indicators = computeStrategyIndicators(candles, strategy.indicators);
+
+  // Phase D — MTF resampling. For each declared HTF, aggregate base candles
+  // and compute the same indicator set against the HTF series. Indicators
+  // are stored under "tfId:source" keys so resolveAt() can look them up.
+  let tfCtx: TFContext | null = null;
+  if (strategy.mtfTimeframes && strategy.mtfTimeframes.length > 0) {
+    const baseMin = inferBaseMinutes(candles);
+    const maps: Record<string, number[]> = {};
+    for (const spec of strategy.mtfTimeframes) {
+      if (spec.minutes <= baseMin) {
+        console.warn(`[MTF] Skipping ${spec.id}: ${spec.minutes}m <= base ${baseMin}m`);
+        continue;
+      }
+      const { htf, baseToHtf } = aggregateToTimeframe(candles, spec.minutes);
+      const htfIndicators = computeStrategyIndicators(htf, strategy.indicators);
+      for (const [source, series] of Object.entries(htfIndicators)) {
+        indicators[`${spec.id}:${source}`] = series;
+      }
+      maps[spec.id] = baseToHtf;
+    }
+    if (Object.keys(maps).length > 0) tfCtx = { maps };
+  }
+
   const atr = calcATR(candles);
   const filterCtx = strategy.entryFilters ? buildFilterContext(candles) : null;
   const commPct = strategy.commissionPct;
