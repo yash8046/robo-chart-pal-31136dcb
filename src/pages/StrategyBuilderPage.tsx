@@ -26,13 +26,18 @@ import {
   Play, Settings, Plus, Trash2, Maximize2, Minimize2,
   Download, ChevronDown, ChevronRight, Save, Layers, Target,
   TrendingUp, TrendingDown, BarChart3, AlertTriangle, Film, Shield,
-  RefreshCw, Calendar, HelpCircle,
+  RefreshCw, Calendar, HelpCircle, Sparkles, Cloud, CloudOff,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { AppSelect, type AppSelectOption } from '@/components/ui/app-select';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { saveCSV } from '@/lib/csvExport';
+import {
+  fetchCloudStrategies, upsertCloudStrategy, deleteCloudStrategy,
+  readLocalStrategies, writeLocalStrategies, mergeStrategyLists,
+} from '@/lib/strategyCloudSync';
+import { toast } from 'sonner';
 
 // ============ Sub-Components ============
 
