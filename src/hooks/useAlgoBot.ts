@@ -233,6 +233,15 @@ export function useAlgoBot() {
           prev.map((m) => (m.id === assistantId ? { ...m, content: acc, streaming: false } : m)),
         );
 
+        // After a successful credit-spending AI Bot reply, ping the ad tracker.
+        // It only fires an interstitial after a randomized 2–3 requests and
+        // respects the global decision engine (cooldowns, ad-free, critical
+        // actions, suppression windows).
+        try {
+          const { trackAiBotRequestForAd } = await import('@/lib/adService');
+          trackAiBotRequestForAd();
+        } catch {}
+
       } catch (e: any) {
         if (e?.name === 'AbortError') {
           setMessages((prev) =>
