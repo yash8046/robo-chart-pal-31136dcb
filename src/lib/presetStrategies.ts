@@ -10,7 +10,7 @@ import type { StrategyDefinition } from './strategyEngine';
 
 /** Current schema version for all built-in preset strategies. Bump when
  *  changing rules or risk parameters. */
-export const PRESET_STRATEGY_VERSION = 1;
+export const PRESET_STRATEGY_VERSION = 2;
 
 /** Stable preset IDs. The AI Ensemble preset is intentionally NOT here —
  *  it stays on the legacy ensemble engine because it blends 4 signals with
