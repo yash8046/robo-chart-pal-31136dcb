@@ -26,7 +26,7 @@ export async function fetchCloudStrategies(): Promise<StrategyDefinition[]> {
     .order('updated_at', { ascending: false });
   if (error) return [];
   return (data || []).map(row => ({
-    ...(row.definition as StrategyDefinition),
+    ...(row.definition as unknown as StrategyDefinition),
     name: row.name,
     description: row.description ?? '',
     market: (row.market as StrategyDefinition['market']) ?? 'stocks',
