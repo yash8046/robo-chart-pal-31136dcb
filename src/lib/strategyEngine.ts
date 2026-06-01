@@ -52,6 +52,10 @@ export interface RuleCondition {
   rightValue?: number; // used when right === 'value'
   /** Bars of confirmation required for *_n operators. Default 2. */
   confirmBars?: number;
+  /** Optional higher-timeframe context (must match a strategy.mtfTimeframes id).
+   *  When set, both sides resolve against that TF's resampled indicators and
+   *  prior-bar offsets step in HTF bars, not base bars. */
+  timeframe?: string;
 }
 
 export type StopLossType = 'percentage' | 'atr';
