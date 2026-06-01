@@ -283,6 +283,7 @@ function getMaxBarsInTrade(candleCount: number, startIndex: number): number {
 export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition): StrategyResult {
   const indicators = computeStrategyIndicators(candles, strategy.indicators);
   const atr = calcATR(candles);
+  const filterCtx = strategy.entryFilters ? buildFilterContext(candles) : null;
   const commPct = strategy.commissionPct;
   const slipPct = strategy.slippagePct ?? 0.0005; // default 0.05% per side
   const chargeMarket = strategy.chargeMarket;
