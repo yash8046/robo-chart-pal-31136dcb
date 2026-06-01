@@ -261,6 +261,8 @@ export function getRecommendations(regionPref: RegionPreference = 'IN'): Recomme
 export function clearStockPersonalizationCache() {
   try {
     sessionStorage.removeItem(RECOMMENDATIONS_CACHE_KEY);
+    sessionStorage.removeItem(`${RECOMMENDATIONS_CACHE_KEY}:IN`);
+    sessionStorage.removeItem(`${RECOMMENDATIONS_CACHE_KEY}:US`);
     localStorage.removeItem('explore-movers-cache');
   } catch {
   }
