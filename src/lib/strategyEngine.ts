@@ -1,12 +1,12 @@
 // Custom Strategy Builder Engine
-import { OHLCV, calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands, calcATR } from './technicalIndicators';
+import { OHLCV, calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands, calcATR, calcADX, calcVWAP } from './technicalIndicators';
 import { calculateCharges, type ChargeMarket } from './tradingCharges';
 import { computeTearSheet, type TearSheetMetrics } from './tearsheet';
 import { buildFilterContext, passesFilters, type StrategyFilters } from './strategyFilters';
 export type { StrategyFilters, TimeWindow } from './strategyFilters';
 export { FILTER_PRESETS } from './strategyFilters';
 
-export type IndicatorType = 'EMA' | 'SMA' | 'RSI' | 'MACD' | 'BollingerBands' | 'ATR';
+export type IndicatorType = 'EMA' | 'SMA' | 'RSI' | 'MACD' | 'BollingerBands' | 'ATR' | 'ADX' | 'VWAP' | 'Supertrend';
 
 export interface IndicatorConfig {
   type: IndicatorType;
@@ -20,14 +20,25 @@ export const DEFAULT_INDICATOR_PARAMS: Record<IndicatorType, Record<string, numb
   MACD: { fastPeriod: 12, slowPeriod: 26, signalPeriod: 9 },
   BollingerBands: { period: 20, stdDev: 2 },
   ATR: { period: 14 },
+  ADX: { period: 14 },
+  VWAP: {},
+  Supertrend: { period: 10, multiplier: 3 },
 };
 
-export type ConditionOperator = '>' | '<' | 'crosses_above' | 'crosses_below';
+export type ConditionOperator =
+  | '>' | '<'
+  | 'crosses_above' | 'crosses_below'
+  /** Cross confirmed for N consecutive bars (uses confirmBars; defaults to 2). */
+  | 'crosses_above_n' | 'crosses_below_n'
+  /** Monotonic rise/fall over the last N bars (uses confirmBars). Useful for
+   *  MACD-histogram flips or "RSI rising 3 bars". */
+  | 'rises_n' | 'falls_n';
 
 export type ConditionSource =
   | 'price' | 'ema1' | 'ema2' | 'sma1' | 'sma2'
   | 'rsi' | 'macd_line' | 'macd_signal' | 'macd_histogram'
   | 'bb_upper' | 'bb_lower' | 'bb_middle'
+  | 'adx' | 'vwap' | 'supertrend'
   | 'value';
 
 export interface RuleCondition {
@@ -36,6 +47,8 @@ export interface RuleCondition {
   operator: ConditionOperator;
   right: ConditionSource;
   rightValue?: number; // used when right === 'value'
+  /** Bars of confirmation required for *_n operators. Default 2. */
+  confirmBars?: number;
 }
 
 export type StopLossType = 'percentage' | 'atr';
@@ -43,12 +56,12 @@ export type TakeProfitType = 'percentage' | 'rr_ratio';
 
 export type LogicOp = 'AND' | 'OR';
 
-/** Recursive logic tree. A node is either a single condition leaf or a group
- *  that combines its children with AND / OR. Enables full boolean trees like
- *  (A AND B) OR (C AND (D OR E)). */
+/** Recursive logic tree. Supports condition leaves, AND/OR groups, and NOT
+ *  inversion. Enables full boolean trees like NOT(A) AND (B OR C). */
 export type LogicNode =
   | { kind: 'cond'; cond: RuleCondition }
-  | { kind: 'group'; id: string; op: LogicOp; children: LogicNode[] };
+  | { kind: 'group'; id: string; op: LogicOp; children: LogicNode[] }
+  | { kind: 'not'; id: string; child: LogicNode };
 
 export interface StrategyDefinition {
   name: string;
@@ -67,6 +80,16 @@ export interface StrategyDefinition {
   exitTree?: LogicNode;
   stopLoss: { type: StopLossType; value: number };
   takeProfit: { type: TakeProfitType; value: number };
+  /** Trailing stop: ratchets stopLossPrice up as price rises. Never moves down.
+   *  - percentage: stop trails N% below the highest close since entry.
+   *  - atr: stop trails N × ATR(14) below the highest close since entry. */
+  trailingStop?: { type: 'percentage' | 'atr'; value: number };
+  /** Chandelier exit: stop = highestHigh(period) − atr × multiplier. Replaces
+   *  the static stop once active and is recomputed each bar. */
+  chandelierExit?: { period: number; atrMultiplier: number };
+  /** Break-even: when unrealized profit reaches X (R-multiples for 'rr_ratio',
+   *  or % of entry for 'percentage'), move stop to entry price. One-shot. */
+  breakEvenAt?: { type: 'rr_ratio' | 'percentage'; value: number };
   initialCapital: number;
   positionSizePct: number; // % of capital per trade
   commissionPct: number;
@@ -168,10 +191,52 @@ function computeStrategyIndicators(candles: OHLCV[], indicators: IndicatorConfig
         result.atr = calcATR(candles, ind.params.period);
         break;
       }
+      case 'ADX': {
+        result.adx = calcADX(candles, ind.params.period);
+        break;
+      }
+      case 'VWAP': {
+        result.vwap = calcVWAP(candles);
+        break;
+      }
+      case 'Supertrend': {
+        result.supertrend = calcSupertrend(candles, ind.params.period, ind.params.multiplier);
+        break;
+      }
     }
   }
 
   return result;
+}
+
+/** Supertrend: trailing trend line built from HL2 ± ATR×multiplier. Returns
+ *  the active band so price > supertrend ⇒ uptrend, price < ⇒ downtrend. */
+function calcSupertrend(candles: OHLCV[], period = 10, multiplier = 3): number[] {
+  const atr = calcATR(candles, period);
+  const out: number[] = new Array(candles.length).fill(NaN);
+  let prevUpper = NaN, prevLower = NaN, prevDirUp = true, prevST = NaN;
+  for (let i = 0; i < candles.length; i++) {
+    const c = candles[i];
+    const a = atr[i];
+    if (!Number.isFinite(a)) continue;
+    const hl2 = (c.high + c.low) / 2;
+    const basicUpper = hl2 + multiplier * a;
+    const basicLower = hl2 - multiplier * a;
+    const prevClose = i > 0 ? candles[i - 1].close : c.close;
+    const finalUpper = !Number.isFinite(prevUpper) || basicUpper < prevUpper || prevClose > prevUpper ? basicUpper : prevUpper;
+    const finalLower = !Number.isFinite(prevLower) || basicLower > prevLower || prevClose < prevLower ? basicLower : prevLower;
+    let dirUp = prevDirUp;
+    if (Number.isFinite(prevST)) {
+      if (prevDirUp && c.close < finalLower) dirUp = false;
+      else if (!prevDirUp && c.close > finalUpper) dirUp = true;
+    } else {
+      dirUp = c.close >= hl2;
+    }
+    const st = dirUp ? finalLower : finalUpper;
+    out[i] = st;
+    prevUpper = finalUpper; prevLower = finalLower; prevDirUp = dirUp; prevST = st;
+  }
+  return out;
 }
 
 function getSourceValue(source: ConditionSource, index: number, indicators: Record<string, number[]>, constValue?: number): number {
@@ -202,6 +267,40 @@ function evaluateCondition(cond: RuleCondition, index: number, indicators: Recor
       if (isNaN(prevLeft) || isNaN(prevRight)) return false;
       return prevLeft >= prevRight && left < right;
     }
+    case 'crosses_above_n':
+    case 'crosses_below_n': {
+      // Confirmed cross: a base cross at some prior bar AND price has held
+      // the new relationship for every bar since (no whipsaw).
+      const n = Math.max(1, cond.confirmBars ?? 2);
+      if (index < n) return false;
+      const wantAbove = cond.operator === 'crosses_above_n';
+      // All last n bars must satisfy the post-cross side.
+      for (let k = 0; k < n; k++) {
+        const l = getSourceValue(cond.left, index - k, indicators);
+        const r = getSourceValue(cond.right, index - k, indicators, cond.rightValue);
+        if (isNaN(l) || isNaN(r)) return false;
+        if (wantAbove ? !(l > r) : !(l < r)) return false;
+      }
+      // Bar before the window must be on the other side (the actual cross).
+      const baseL = getSourceValue(cond.left, index - n, indicators);
+      const baseR = getSourceValue(cond.right, index - n, indicators, cond.rightValue);
+      if (isNaN(baseL) || isNaN(baseR)) return false;
+      return wantAbove ? baseL <= baseR : baseL >= baseR;
+    }
+    case 'rises_n':
+    case 'falls_n': {
+      // Monotonic series direction over the last N bars (histogram flip etc.).
+      const n = Math.max(1, cond.confirmBars ?? 2);
+      if (index < n) return false;
+      const wantRise = cond.operator === 'rises_n';
+      for (let k = 0; k < n; k++) {
+        const cur = getSourceValue(cond.left, index - k, indicators);
+        const prev = getSourceValue(cond.left, index - k - 1, indicators);
+        if (isNaN(cur) || isNaN(prev)) return false;
+        if (wantRise ? !(cur > prev) : !(cur < prev)) return false;
+      }
+      return true;
+    }
   }
   return false;
 }
@@ -215,6 +314,7 @@ function evaluateAllConditions(conditions: RuleCondition[], index: number, indic
 
 function evaluateLogicNode(node: LogicNode, index: number, indicators: Record<string, number[]>): boolean {
   if (node.kind === 'cond') return evaluateCondition(node.cond, index, indicators);
+  if (node.kind === 'not') return !evaluateLogicNode(node.child, index, indicators);
   if (node.children.length === 0) return false;
   return node.op === 'OR'
     ? node.children.some(c => evaluateLogicNode(c, index, indicators))
@@ -225,6 +325,7 @@ function evaluateLogicNode(node: LogicNode, index: number, indicators: Record<st
 function collectTreeConditions(node: LogicNode | undefined): RuleCondition[] {
   if (!node) return [];
   if (node.kind === 'cond') return [node.cond];
+  if (node.kind === 'not') return collectTreeConditions(node.child);
   return node.children.flatMap(collectTreeConditions);
 }
 
@@ -317,6 +418,8 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
   let barsInTrade = 0;
   let entryRisk = 0;        // |entry − stop| × qty, captured at fill for R-multiples
   let barsInPosition = 0;   // running tally for exposure %
+  let highestSinceEntry = 0; // tracked for trailing stop / chandelier exit
+  let breakEvenArmed = false; // one-shot guard for moveToBreakEven
   // Pending fills are filled at the OPEN of the next bar (eliminates look-ahead bias).
   let pendingEntry = false;
   let pendingExit = false;
@@ -353,6 +456,8 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
       barsInTrade = 0;
       stopLossPrice = 0;
       takeProfitPrice = 0;
+      highestSinceEntry = 0;
+      breakEvenArmed = false;
     }
 
     // --- 2. Execute pending entry at this bar's OPEN ---
@@ -385,6 +490,8 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
         }
         // Lock in monetary risk for R-multiple math (clamped to positive).
         entryRisk = Math.max(0, (fillPrice - stopLossPrice) * positionQty);
+        highestSinceEntry = fillPrice;
+        breakEvenArmed = false;
       }
       pendingEntry = false;
     }
@@ -404,6 +511,50 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
     const dd = peakCapital - currentEquity;
     if (dd > maxDrawdown) maxDrawdown = dd;
     drawdownCurve.push({ time: bar.time, drawdown: peakCapital > 0 ? (dd / peakCapital) * 100 : 0 });
+
+    // --- 3b. Dynamic stop updates: trailing / chandelier / break-even.
+    //         Stops can only move in the trade's favor (never widen risk). ---
+    if (inPosition && barsInTrade > 0) {
+      if (bar.high > highestSinceEntry) highestSinceEntry = bar.high;
+      let proposedStop = stopLossPrice;
+
+      // Break-even: move stop to entry once profit reaches threshold (one-shot).
+      if (!breakEvenArmed && strategy.breakEvenAt) {
+        const be = strategy.breakEvenAt;
+        const trigger = be.type === 'percentage'
+          ? entryPrice * (1 + be.value / 100)
+          : entryPrice + (entryPrice - stopLossPrice) * be.value; // rr_ratio
+        if (Number.isFinite(trigger) && price >= trigger) {
+          proposedStop = Math.max(proposedStop, entryPrice);
+          breakEvenArmed = true;
+        }
+      }
+
+      // Trailing stop: lifts as highestSinceEntry rises.
+      if (strategy.trailingStop) {
+        const ts = strategy.trailingStop;
+        const trailDist = ts.type === 'percentage'
+          ? highestSinceEntry * (ts.value / 100)
+          : (atr[i] || price * 0.02) * ts.value;
+        const trailStop = highestSinceEntry - trailDist;
+        if (Number.isFinite(trailStop)) proposedStop = Math.max(proposedStop, trailStop);
+      }
+
+      // Chandelier exit: highestHigh(period) − ATR×multiplier.
+      if (strategy.chandelierExit) {
+        const ce = strategy.chandelierExit;
+        const start = Math.max(entryIndex, i - ce.period + 1);
+        let hh = -Infinity;
+        for (let k = start; k <= i; k++) if (candles[k].high > hh) hh = candles[k].high;
+        const cStop = hh - (atr[i] || price * 0.02) * ce.atrMultiplier;
+        if (Number.isFinite(cStop)) proposedStop = Math.max(proposedStop, cStop);
+      }
+
+      // One-way ratchet: never widen risk.
+      if (proposedStop > stopLossPrice && proposedStop < price) {
+        stopLossPrice = proposedStop;
+      }
+    }
 
     // --- 4. Intrabar SL / TP (filled at trigger price, pessimistic SL-first if both hit) ---
     if (inPosition && barsInTrade > 0) {
@@ -446,6 +597,8 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
         barsInTrade = 0;
         stopLossPrice = 0;
         takeProfitPrice = 0;
+        highestSinceEntry = 0;
+        breakEvenArmed = false;
       }
     }
 
