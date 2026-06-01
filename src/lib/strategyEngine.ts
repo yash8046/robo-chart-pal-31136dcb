@@ -119,6 +119,26 @@ export interface StrategyDefinition {
   /** Entry-side gating: volume, time-of-day windows, ADX/BBW regime, max positions.
    *  Filters block new entries; they do not affect open positions or exits. */
   entryFilters?: StrategyFilters;
+  /** Higher-timeframe contexts to resample at backtest start. Any RuleCondition
+   *  whose .timeframe matches one of these ids resolves against the HTF bars. */
+  mtfTimeframes?: TimeframeSpec[];
+  /** Per-regime overrides applied once, on whichever regime dominates the
+   *  candle window. Lets a single preset behave differently in trending vs
+   *  ranging vs volatile markets without forking the whole definition. */
+  regimeVariants?: Partial<Record<Regime, StrategyVariantOverrides>>;
+}
+
+/** Subset of StrategyDefinition fields that a regime variant may override.
+ *  Indicators, conditions, and the logic tree are intentionally fixed — only
+ *  risk knobs and filters flex with the regime. */
+export interface StrategyVariantOverrides {
+  stopLoss?: { type: StopLossType; value: number };
+  takeProfit?: { type: TakeProfitType; value: number };
+  trailingStop?: { type: 'percentage' | 'atr'; value: number };
+  chandelierExit?: { period: number; atrMultiplier: number };
+  breakEvenAt?: { type: 'rr_ratio' | 'percentage'; value: number };
+  entryFilters?: StrategyFilters;
+  positionSizePct?: number;
 }
 
 
