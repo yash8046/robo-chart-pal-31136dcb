@@ -512,6 +512,50 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
     if (dd > maxDrawdown) maxDrawdown = dd;
     drawdownCurve.push({ time: bar.time, drawdown: peakCapital > 0 ? (dd / peakCapital) * 100 : 0 });
 
+    // --- 3b. Dynamic stop updates: trailing / chandelier / break-even.
+    //         Stops can only move in the trade's favor (never widen risk). ---
+    if (inPosition && barsInTrade > 0) {
+      if (bar.high > highestSinceEntry) highestSinceEntry = bar.high;
+      let proposedStop = stopLossPrice;
+
+      // Break-even: move stop to entry once profit reaches threshold (one-shot).
+      if (!breakEvenArmed && strategy.breakEvenAt) {
+        const be = strategy.breakEvenAt;
+        const trigger = be.type === 'percentage'
+          ? entryPrice * (1 + be.value / 100)
+          : entryPrice + (entryPrice - stopLossPrice) * be.value; // rr_ratio
+        if (Number.isFinite(trigger) && price >= trigger) {
+          proposedStop = Math.max(proposedStop, entryPrice);
+          breakEvenArmed = true;
+        }
+      }
+
+      // Trailing stop: lifts as highestSinceEntry rises.
+      if (strategy.trailingStop) {
+        const ts = strategy.trailingStop;
+        const trailDist = ts.type === 'percentage'
+          ? highestSinceEntry * (ts.value / 100)
+          : (atr[i] || price * 0.02) * ts.value;
+        const trailStop = highestSinceEntry - trailDist;
+        if (Number.isFinite(trailStop)) proposedStop = Math.max(proposedStop, trailStop);
+      }
+
+      // Chandelier exit: highestHigh(period) − ATR×multiplier.
+      if (strategy.chandelierExit) {
+        const ce = strategy.chandelierExit;
+        const start = Math.max(entryIndex, i - ce.period + 1);
+        let hh = -Infinity;
+        for (let k = start; k <= i; k++) if (candles[k].high > hh) hh = candles[k].high;
+        const cStop = hh - (atr[i] || price * 0.02) * ce.atrMultiplier;
+        if (Number.isFinite(cStop)) proposedStop = Math.max(proposedStop, cStop);
+      }
+
+      // One-way ratchet: never widen risk.
+      if (proposedStop > stopLossPrice && proposedStop < price) {
+        stopLossPrice = proposedStop;
+      }
+    }
+
     // --- 4. Intrabar SL / TP (filled at trigger price, pessimistic SL-first if both hit) ---
     if (inPosition && barsInTrade > 0) {
       const hitSL = bar.low <= stopLossPrice;
