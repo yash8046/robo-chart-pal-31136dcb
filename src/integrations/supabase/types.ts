@@ -2871,6 +2871,7 @@ export type Database = {
         Returns: Json
       }
       admin_top_credit_users: { Args: { _limit?: number }; Returns: Json }
+      admin_trading_leaderboards: { Args: never; Returns: Json }
       admin_unban_user: { Args: { _user_id: string }; Returns: Json }
       admin_update_notification_job: {
         Args: { p_active?: boolean; p_jobname: string; p_schedule?: string }
