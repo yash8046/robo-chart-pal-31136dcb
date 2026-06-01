@@ -87,7 +87,7 @@ export default function ForceUpdateGate() {
         await AppUpdate.startFlexibleUpdate();
         // When the user finishes downloading, complete the install.
         AppUpdate.addListener('onFlexibleUpdateStateChange', async (st) => {
-          if (st.installStatus === FlexibleUpdateState.DOWNLOADED) {
+          if (st.installStatus === FlexibleUpdateInstallStatus.DOWNLOADED) {
             try { await AppUpdate.completeFlexibleUpdate(); } catch {}
           }
         });
