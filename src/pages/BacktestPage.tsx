@@ -944,6 +944,64 @@ export default function BacktestPage() {
     finally { setCustomRunning(false); if (isMobile) setSidebarOpen(false); }
   };
 
+  // ---- Optimizer handlers (Phase E) ----
+  // Available params depend on the current strategy (e.g. RSI knobs only
+  // appear when RSI is in the indicator list). Recomputed per render so the
+  // selector list stays in sync as the user edits indicators.
+  const availableOptParams = useMemo(
+    () => OPTIMIZABLE_PARAMS.filter(p => p.isApplicable(strategy)),
+    [strategy],
+  );
+
+  const toggleOptParam = (id: string) => {
+    setOptSelections(prev => {
+      if (prev.some(s => s.id === id)) return prev.filter(s => s.id !== id);
+      const def = OPTIMIZABLE_PARAMS.find(p => p.id === id);
+      if (!def) return prev;
+      if (prev.length >= 3) return prev; // hard-cap at 3 axes to keep grid small
+      return [...prev, { id, min: def.defaultMin, max: def.defaultMax, step: def.defaultStep }];
+    });
+  };
+
+  const updateOptSelection = (id: string, patch: Partial<ParamRangeSelection>) => {
+    setOptSelections(prev => prev.map(s => s.id === id ? { ...s, ...patch } : s));
+  };
+
+  const runOptimizer = async () => {
+    const candles = lastRunCandlesRef.current;
+    const ctx = lastRunContextRef.current;
+    if (!candles || !ctx) {
+      setOptError('Run a backtest first — the optimizer reuses the same candles.');
+      return;
+    }
+    if (optSelections.length === 0) {
+      setOptError('Select at least one parameter to sweep.');
+      return;
+    }
+    setOptError(null); setOptRunning(true); setOptOutcome(null); setOptProgress({ done: 0, total: 0 });
+    try {
+      const outcome = await runGridOptimization(
+        candles,
+        { ...strategy, chargeMarket: ctx.chargeMarket, usdInrRate: ctx.usdInrRate },
+        optSelections,
+        (done, total) => setOptProgress({ done, total }),
+      );
+      setOptOutcome(outcome);
+    } catch (e: any) {
+      setOptError(e?.message || 'Optimization failed');
+    } finally {
+      setOptRunning(false);
+    }
+  };
+
+  const adoptOptResult = (r: OptimizationRunResult) => {
+    setStrategy(prev => applyParamsToStrategy(prev, r.params));
+    setOptimizerOpen(false);
+    const { toast } = require('sonner');
+    toast?.success?.('Parameters applied — re-run backtest to confirm');
+  };
+
+
   const downloadCSV = async () => {
     if (!customResult) return;
     const csv = exportTradesCSV(customResult.trades);
