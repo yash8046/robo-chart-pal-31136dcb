@@ -10,7 +10,7 @@ import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData, YahooCandle } from '@/lib/yahooFinance';
 import { supabase } from '@/integrations/supabase/client';
-import { getUsdToInrRate, formatMoneyINR, formatCompactINR, currentCurrencySymbol, getActiveCurrency, subscribeToCurrency } from '@/lib/exchangeRate';
+import { getUsdToInrRate, getCachedUsdToInrRate, formatMoneyINR, formatCompactINR, currentCurrencySymbol, getActiveCurrency, subscribeToCurrency } from '@/lib/exchangeRate';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
 import SipCreateModal from '@/components/SipCreateModal';
 import StockLogo from '@/components/StockLogo';
@@ -112,8 +112,7 @@ function formatLargeNumber(n: number) {
   if (getActiveCurrency() === 'USD') {
     // Use formatCompactINR's converter implicitly via formatMoneyINR for small;
     // for large numbers use US abbreviations (K/M/B/T).
-    // Get USD value by leveraging formatMoneyINR symbol stripping is messy — recompute:
-    const rate = (Number((globalThis as any).__usdInrRate) || 85.5);
+    const rate = getCachedUsdToInrRate();
     const v = n / rate;
     if (v >= 1e12) return `$${(v / 1e12).toFixed(2)}T`;
     if (v >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;

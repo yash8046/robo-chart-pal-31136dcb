@@ -26,6 +26,10 @@ const RATE_APIS = [
   },
 ];
 
+export function getCachedUsdToInrRate(): number {
+  return cachedRate ?? 85.5;
+}
+
 export async function getUsdToInrRate(): Promise<number> {
   if (cachedRate && Date.now() - lastFetch < CACHE_TTL) return cachedRate;
 
