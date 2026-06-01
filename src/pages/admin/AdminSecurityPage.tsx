@@ -24,7 +24,7 @@ export default function AdminSecurityPage() {
         <p className="mt-1 text-sm text-muted-foreground">Track admin actions, review user reports, and manage bans.</p>
       </div>
 
-      <div className="flex gap-1.5 border-b border-white/5">
+      <div className="grid grid-cols-3 gap-1.5 border-b border-white/5 sm:flex">
         <TabBtn active={tab === 'audit'} onClick={() => setTab('audit')} icon={<ScrollText className="h-4 w-4" />} label="Audit log" />
         <TabBtn active={tab === 'reports'} onClick={() => setTab('reports')} icon={<FileWarning className="h-4 w-4" />} label="Abuse reports" />
         <TabBtn active={tab === 'bans'} onClick={() => setTab('bans')} icon={<Ban className="h-4 w-4" />} label="Bans" />
@@ -39,9 +39,9 @@ export default function AdminSecurityPage() {
 
 function TabBtn({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string }) {
   return (
-    <button onClick={onClick} className={cn('flex items-center gap-2 px-4 py-2 text-sm border-b-2 -mb-px transition-colors',
+    <button onClick={onClick} className={cn('flex min-w-0 items-center justify-center gap-1.5 border-b-2 px-2 py-2 text-xs transition-colors sm:-mb-px sm:justify-start sm:gap-2 sm:px-4 sm:text-sm',
       active ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-      {icon} {label}
+      <span className="shrink-0">{icon}</span><span className="truncate">{label}</span>
     </button>
   );
 }
@@ -64,12 +64,12 @@ function AuditTab() {
 
   return (
     <Card className="overflow-hidden border-white/5 bg-white/[0.02]">
-      <div className="flex items-center gap-2 border-b border-white/5 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-white/5 px-3 py-2">
         <Input value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}
           placeholder="Filter by action (e.g. broadcast.send, ban.user)…"
           className="h-8 max-w-sm border-white/5 bg-transparent text-xs" />
         <Button size="sm" variant="outline" onClick={load}><RefreshCcw className="h-3.5 w-3.5" /></Button>
-        <span className="ml-auto text-xs text-muted-foreground">{rows.length} events</span>
+        <span className="ml-auto shrink-0 text-xs text-muted-foreground">{rows.length} events</span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
@@ -85,11 +85,11 @@ function AuditTab() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className="border-t border-white/5 hover:bg-white/[0.03]">
-                <td className="px-3 py-1.5 text-muted-foreground whitespace-nowrap">{new Date(r.created_at).toLocaleString()}</td>
-                <td className="px-3 py-1.5 max-w-[180px] truncate">{r.actor_email ?? '—'}</td>
-                <td className="px-3 py-1.5 font-mono">{r.action}</td>
-                <td className="px-3 py-1.5 text-muted-foreground">{r.target_type}{r.target_id ? `:${r.target_id.slice(0,8)}` : ''}</td>
-                <td className="px-3 py-1.5"><code className="text-[10px] text-muted-foreground">{r.metadata && Object.keys(r.metadata).length ? JSON.stringify(r.metadata) : '—'}</code></td>
+                <td className="px-3 py-1.5 text-muted-foreground whitespace-nowrap" data-label="Time">{new Date(r.created_at).toLocaleString()}</td>
+                <td className="px-3 py-1.5 max-w-[180px] truncate" data-label="Actor">{r.actor_email ?? '—'}</td>
+                <td className="px-3 py-1.5 font-mono" data-label="Action">{r.action}</td>
+                <td className="px-3 py-1.5 text-muted-foreground" data-label="Target">{r.target_type}{r.target_id ? `:${r.target_id.slice(0,8)}` : ''}</td>
+                <td className="px-3 py-1.5" data-label="Metadata"><code className="block max-w-full truncate text-[10px] text-muted-foreground">{r.metadata && Object.keys(r.metadata).length ? JSON.stringify(r.metadata) : '—'}</code></td>
               </tr>
             ))}
             {rows.length === 0 && (
@@ -127,13 +127,13 @@ function ReportsTab() {
 
   return (
     <div className="space-y-3">
-      <Card className="flex items-center gap-2 border-white/5 bg-white/[0.02] p-2">
+      <Card className="grid grid-cols-2 gap-2 border-white/5 bg-white/[0.02] p-2 sm:flex sm:flex-wrap sm:items-center">
         {['open', 'reviewing', 'resolved', 'dismissed', 'all'].map((s) => (
           <button key={s} onClick={() => setStatusFilter(s)}
             className={cn('rounded-md px-2.5 py-1 text-xs capitalize',
               statusFilter === s ? 'bg-primary/20 text-primary' : 'text-muted-foreground hover:bg-white/5')}>{s}</button>
         ))}
-        <span className="ml-auto text-xs text-muted-foreground">{rows.length}</span>
+        <span className="self-center text-right text-xs text-muted-foreground sm:ml-auto">{rows.length}</span>
       </Card>
       {loading ? (
         <Card className="flex items-center justify-center border-white/5 bg-white/[0.02] p-10"><Loader2 className="h-5 w-5 animate-spin" /></Card>
@@ -143,7 +143,7 @@ function ReportsTab() {
         <Card key={r.id} className="border-white/5 bg-white/[0.02] p-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex-1 space-y-1">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline" className="h-4 px-1 text-[9px] uppercase">{r.category}</Badge>
                 <Badge variant="outline" className={cn('h-4 px-1 text-[9px] uppercase',
                   r.status === 'open' ? 'border-amber-500/40 text-amber-400' :
@@ -158,7 +158,7 @@ function ReportsTab() {
               <p className="text-sm">{r.reason}</p>
               {r.resolution_notes && <p className="text-xs text-muted-foreground italic">Notes: {r.resolution_notes}</p>}
             </div>
-            <div className="flex flex-col gap-1.5">
+              <div className="grid w-full grid-cols-3 gap-1.5 sm:w-auto sm:grid-cols-1">
               {r.status === 'open' && <Button size="sm" variant="outline" onClick={() => resolve(r.id, 'reviewing')}>Take</Button>}
               {r.status !== 'resolved' && <Button size="sm" variant="outline" onClick={() => resolve(r.id, 'resolved')}>Resolve</Button>}
               {r.status !== 'dismissed' && <Button size="sm" variant="ghost" onClick={() => resolve(r.id, 'dismissed')}>Dismiss</Button>}
@@ -209,9 +209,9 @@ function BansTab() {
           {rows.map((b) => {
             const expired = b.expires_at && new Date(b.expires_at) < new Date();
             return (
-              <div key={b.user_id + b.banned_at} className="flex items-center justify-between px-4 py-3">
-                <div>
-                  <div className="flex items-center gap-2">
+              <div key={b.user_id + b.banned_at} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{b.email ?? b.user_id.slice(0, 8)}</span>
                     {expired && <Badge variant="outline" className="h-4 px-1 text-[9px] uppercase border-muted text-muted-foreground">expired</Badge>}
                   </div>

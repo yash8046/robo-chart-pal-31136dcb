@@ -65,12 +65,12 @@ export default function AdminExperimentsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-end justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold tracking-tight">Experiments &amp; A/B Tests</h1>
           <p className="mt-1 text-sm text-muted-foreground">Variants, rollouts, sticky cohorts, conversion tracking.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex">
           <Button variant="outline" size="sm" onClick={load} disabled={loading}>
             <RotateCcw className={cn('h-4 w-4', loading && 'animate-spin')} /> Refresh
           </Button>
@@ -106,16 +106,16 @@ export default function AdminExperimentsPage() {
                 const rate = r.assigned_count > 0 ? (r.conversion_count / r.assigned_count) * 100 : null;
                 return (
                   <tr key={r.id} onClick={() => setDetailId(r.id)} className="cursor-pointer border-b border-white/5 transition-colors hover:bg-white/[0.03] last:border-0">
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3" data-label="Experiment">
                       <div className="font-medium">{r.name}</div>
                       <div className="font-mono text-[11px] text-muted-foreground">{r.key}</div>
                     </td>
-                    <td className="px-4 py-3"><Badge variant="outline" className={cn('capitalize', STATUS_STYLES[r.status])}>{r.status}</Badge></td>
-                    <td className="px-4 py-3 text-right tabular-nums">{r.traffic_percentage}%</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{r.variant_count}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{r.assigned_count.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{r.exposure_count.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{rate == null ? '—' : `${rate.toFixed(1)}%`}</td>
+                    <td className="px-4 py-3" data-label="Status"><Badge variant="outline" className={cn('capitalize', STATUS_STYLES[r.status])}>{r.status}</Badge></td>
+                    <td className="px-4 py-3 text-right tabular-nums" data-label="Traffic">{r.traffic_percentage}%</td>
+                    <td className="px-4 py-3 text-right tabular-nums" data-label="Variants">{r.variant_count}</td>
+                    <td className="px-4 py-3 text-right tabular-nums" data-label="Assigned">{r.assigned_count.toLocaleString()}</td>
+                    <td className="px-4 py-3 text-right tabular-nums" data-label="Exposures">{r.exposure_count.toLocaleString()}</td>
+                    <td className="px-4 py-3 text-right tabular-nums" data-label="Conv. rate">{rate == null ? '—' : `${rate.toFixed(1)}%`}</td>
                   </tr>
                 );
               })}
@@ -241,13 +241,13 @@ function ExperimentEditor({
           <div className="flex h-40 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div>
         ) : (
           <div className="mt-4 space-y-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Key (immutable id)"><Input value={form.key} disabled={!!form.id} onChange={(e) => setForm({ ...form, key: e.target.value })} placeholder="onboarding_v2" /></Field>
               <Field label="Name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Onboarding v2" /></Field>
             </div>
             <Field label="Description"><Textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
             <Field label="Hypothesis"><Textarea rows={2} value={form.hypothesis} onChange={(e) => setForm({ ...form, hypothesis: e.target.value })} placeholder="If we shorten onboarding to 3 steps, then signup completion will increase 10%." /></Field>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Traffic %"><Input type="number" min={0} max={100} value={form.traffic_percentage} onChange={(e) => setForm({ ...form, traffic_percentage: Number(e.target.value) })} /></Field>
               <Field label="Primary metric"><Input value={form.primary_metric} onChange={(e) => setForm({ ...form, primary_metric: e.target.value })} placeholder="signup_completed" /></Field>
             </div>
@@ -260,15 +260,15 @@ function ExperimentEditor({
               <div className="space-y-2">
                 {variants.map((v, i) => (
                   <Card key={i} className="border-white/5 bg-white/[0.02] p-3">
-                    <div className="grid grid-cols-12 gap-2">
-                      <Input className="col-span-3 h-9 border-white/5 bg-transparent" placeholder="key" value={v.key} onChange={(e) => updateVariant(i, { key: e.target.value })} />
-                      <Input className="col-span-4 h-9 border-white/5 bg-transparent" placeholder="name" value={v.name} onChange={(e) => updateVariant(i, { name: e.target.value })} />
-                      <Input className="col-span-2 h-9 border-white/5 bg-transparent" type="number" placeholder="weight" value={v.weight} onChange={(e) => updateVariant(i, { weight: Number(e.target.value) })} />
-                      <label className="col-span-2 flex items-center gap-1.5 text-xs">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-12">
+                      <Input className="h-9 border-white/5 bg-transparent sm:col-span-3" placeholder="key" value={v.key} onChange={(e) => updateVariant(i, { key: e.target.value })} />
+                      <Input className="h-9 border-white/5 bg-transparent sm:col-span-4" placeholder="name" value={v.name} onChange={(e) => updateVariant(i, { name: e.target.value })} />
+                      <Input className="h-9 border-white/5 bg-transparent sm:col-span-2" type="number" placeholder="weight" value={v.weight} onChange={(e) => updateVariant(i, { weight: Number(e.target.value) })} />
+                      <label className="flex items-center gap-1.5 text-xs sm:col-span-2">
                         <input type="checkbox" checked={v.is_control} onChange={(e) => setVariants((arr) => arr.map((x, idx) => ({ ...x, is_control: idx === i ? e.target.checked : (e.target.checked ? false : x.is_control) })))} />
                         Control
                       </label>
-                      <Button size="icon" variant="ghost" className="col-span-1 h-9 w-9" onClick={() => removeVariant(i)} disabled={!!v.id}><X className="h-4 w-4" /></Button>
+                      <Button size="icon" variant="ghost" className="h-9 w-full sm:col-span-1 sm:w-9" onClick={() => removeVariant(i)} disabled={!!v.id}><X className="h-4 w-4" /></Button>
                     </div>
                     <Textarea
                       rows={2}
@@ -380,19 +380,19 @@ function ExperimentDetail({
                 <tbody>
                   {variants.map((v) => (
                     <tr key={v.id} className="border-t border-white/5">
-                      <td className="px-4 py-2">
+                      <td className="px-4 py-2" data-label="Variant">
                         <div className="flex items-center gap-2">
                           <span className="font-medium">{v.name}</span>
                           {v.is_control && <Badge variant="outline" className="h-4 px-1 text-[9px] uppercase tracking-wide">Control</Badge>}
                         </div>
                         <div className="font-mono text-[11px] text-muted-foreground">{v.key}</div>
                       </td>
-                      <td className="px-4 py-2 text-right tabular-nums">{v.weight}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{v.assigned}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{v.exposures}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{v.conversions}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{v.conversion_rate == null ? '—' : `${(v.conversion_rate * 100).toFixed(1)}%`}</td>
-                      <td className={cn('px-4 py-2 text-right tabular-nums', v.lift_pct != null && (v.lift_pct >= 0 ? 'text-emerald-400' : 'text-destructive'))}>
+                      <td className="px-4 py-2 text-right tabular-nums" data-label="Weight">{v.weight}</td>
+                      <td className="px-4 py-2 text-right tabular-nums" data-label="Assigned">{v.assigned}</td>
+                      <td className="px-4 py-2 text-right tabular-nums" data-label="Exposures">{v.exposures}</td>
+                      <td className="px-4 py-2 text-right tabular-nums" data-label="Conv.">{v.conversions}</td>
+                      <td className="px-4 py-2 text-right tabular-nums" data-label="Rate">{v.conversion_rate == null ? '—' : `${(v.conversion_rate * 100).toFixed(1)}%`}</td>
+                      <td className={cn('px-4 py-2 text-right tabular-nums', v.lift_pct != null && (v.lift_pct >= 0 ? 'text-emerald-400' : 'text-destructive'))} data-label="Lift">
                         {v.lift_pct == null ? '—' : `${v.lift_pct > 0 ? '+' : ''}${v.lift_pct}%`}
                       </td>
                     </tr>

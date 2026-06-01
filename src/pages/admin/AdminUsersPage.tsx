@@ -146,8 +146,8 @@ export default function AdminUsersPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold tracking-tight">User Management</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {total.toLocaleString()} total
@@ -184,7 +184,7 @@ export default function AdminUsersPage() {
             className="border-white/5 bg-transparent pl-9"
           />
         </div>
-        <div className="flex flex-wrap gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
           {PLAN_FILTERS.map((f) => {
             const active = planFilter === f.key;
             const count =
@@ -196,7 +196,7 @@ export default function AdminUsersPage() {
                 key={f.key}
                 size="sm"
                 variant={active ? 'secondary' : 'outline'}
-                className="h-7 px-2.5 text-xs"
+                className="h-auto min-h-8 justify-center px-2 py-1 text-xs"
                 onClick={() => setPlanFilter(f.key)}
               >
                 {f.label}
@@ -237,7 +237,7 @@ export default function AdminUsersPage() {
                   onClick={() => setSelected(u)}
                   className="cursor-pointer border-b border-white/5 transition-colors hover:bg-white/[0.03] last:border-0"
                 >
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3" data-label="User">
                     <div className="flex items-center gap-3">
                       <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
                         {(u.full_name || u.email || '?').charAt(0).toUpperCase()}
@@ -251,7 +251,7 @@ export default function AdminUsersPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3" data-label="Plan">
                     <div className="flex flex-col items-start gap-1">
                       <Badge variant="outline" className="capitalize">{planLabel(u.plan)}</Badge>
                       {(() => {
@@ -270,17 +270,17 @@ export default function AdminUsersPage() {
                       })()}
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-right tabular-nums">{u.total_credits}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{u.trade_count}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{u.open_positions}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 text-right tabular-nums" data-label="Credits">{u.total_credits}</td>
+                  <td className="px-4 py-3 text-right tabular-nums" data-label="Trades">{u.trade_count}</td>
+                  <td className="px-4 py-3 text-right tabular-nums" data-label="Positions">{u.open_positions}</td>
+                  <td className="px-4 py-3" data-label="Status">
                     {u.is_banned ? (
                       <Badge className="bg-destructive/15 text-destructive">Banned</Badge>
                     ) : (
                       <Badge variant="outline" className="border-emerald-500/30 text-emerald-400">Active</Badge>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground">
+                  <td className="px-4 py-3 text-xs text-muted-foreground" data-label="Joined">
                     {new Date(u.created_at).toLocaleDateString()}
                   </td>
                 </tr>
@@ -289,7 +289,7 @@ export default function AdminUsersPage() {
           </table>
         </div>
 
-        <div className="flex items-center justify-between border-t border-white/5 px-4 py-3 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 px-4 py-3 text-xs text-muted-foreground">
           <span>Page {page + 1} of {totalPages}</span>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" disabled={page === 0 || loading} onClick={() => setPage((p) => Math.max(0, p - 1))}>
