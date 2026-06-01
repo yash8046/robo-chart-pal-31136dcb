@@ -754,7 +754,7 @@ export default function BacktestPage() {
       const usdToInr = useCryptoStore.getState().usdToInr;
       const selectedStockMeta = stockOptions.find(s => s.symbol === presetSymbol);
       const yahooSymbol = selectedStockMeta?.yahoo_symbol || presetSymbol;
-      const pack = resolveActivePack(assetType, assetType === 'crypto' ? undefined : yahooSymbol);
+      const pack = resolveActivePack(assetPack, assetType, assetType === 'crypto' ? undefined : yahooSymbol);
       const usdInrRate = pack.chargeMarket === 'in_stock' ? 1 : usdToInr;
       const chargeMarket: ChargeMarket = pack.chargeMarket;
       // Effective config = preset values overridden by pack-calibrated
