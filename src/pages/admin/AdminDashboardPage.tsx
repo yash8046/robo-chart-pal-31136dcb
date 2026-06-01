@@ -145,11 +145,15 @@ export default function AdminDashboardPage() {
 
       {/* Trading leaderboards */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <LeaderCard title="Most Active Users (30d)" icon={Flame} accent="text-orange-400" empty="No trades yet.">
-          {(boards?.most_active || []).map((r: any, i: number) => (
+        <LeaderCard
+          title="Most Active Users (30d)" icon={Flame} accent="text-orange-400" empty="No trades yet."
+          page={pages.most_active} pageSize={PAGE_SIZE} total={(boards?.most_active || []).length}
+          onPageChange={(n) => setPage('most_active', n)}
+        >
+          {paginate(boards?.most_active || [], 'most_active').map((r: any, i: number) => (
             <LeaderRow
               key={r.user_id}
-              rank={i + 1}
+              rank={pages.most_active * PAGE_SIZE + i + 1}
               name={r.full_name || r.email || r.user_id.slice(0, 8)}
               sub={r.email}
               value={`${r.trade_count} trades`}
@@ -159,11 +163,15 @@ export default function AdminDashboardPage() {
           ))}
         </LeaderCard>
 
-        <LeaderCard title="Most Traded Symbols (30d)" icon={BarChart3} accent="text-violet-400" empty="No symbol data.">
-          {(boards?.top_symbols || []).map((r: any, i: number) => (
+        <LeaderCard
+          title="Most Traded Symbols (30d)" icon={BarChart3} accent="text-violet-400" empty="No symbol data."
+          page={pages.top_symbols} pageSize={PAGE_SIZE} total={(boards?.top_symbols || []).length}
+          onPageChange={(n) => setPage('top_symbols', n)}
+        >
+          {paginate(boards?.top_symbols || [], 'top_symbols').map((r: any, i: number) => (
             <LeaderRow
               key={`${r.symbol}-${r.market}`}
-              rank={i + 1}
+              rank={pages.top_symbols * PAGE_SIZE + i + 1}
               name={r.symbol}
               sub={`${r.market || 'mkt'} · ${r.user_count} users`}
               value={`${r.trade_count} trades`}
@@ -172,11 +180,15 @@ export default function AdminDashboardPage() {
           ))}
         </LeaderCard>
 
-        <LeaderCard title="Top Profit Makers" icon={Trophy} accent="text-emerald-400" empty="No profitable users yet.">
-          {(boards?.top_profit || []).map((r: any, i: number) => (
+        <LeaderCard
+          title="Top Profit Makers" icon={Trophy} accent="text-emerald-400" empty="No profitable users yet."
+          page={pages.top_profit} pageSize={PAGE_SIZE} total={(boards?.top_profit || []).length}
+          onPageChange={(n) => setPage('top_profit', n)}
+        >
+          {paginate(boards?.top_profit || [], 'top_profit').map((r: any, i: number) => (
             <LeaderRow
               key={r.user_id}
-              rank={i + 1}
+              rank={pages.top_profit * PAGE_SIZE + i + 1}
               name={r.full_name || r.email || r.user_id.slice(0, 8)}
               sub={r.email}
               value={`+₹${fmtInt(r.total_pnl)}`}
@@ -186,11 +198,15 @@ export default function AdminDashboardPage() {
           ))}
         </LeaderCard>
 
-        <LeaderCard title="Top Loss Makers" icon={TrendingDown} accent="text-rose-400" empty="No losses recorded.">
-          {(boards?.top_loss || []).map((r: any, i: number) => (
+        <LeaderCard
+          title="Top Loss Makers" icon={TrendingDown} accent="text-rose-400" empty="No losses recorded."
+          page={pages.top_loss} pageSize={PAGE_SIZE} total={(boards?.top_loss || []).length}
+          onPageChange={(n) => setPage('top_loss', n)}
+        >
+          {paginate(boards?.top_loss || [], 'top_loss').map((r: any, i: number) => (
             <LeaderRow
               key={r.user_id}
-              rank={i + 1}
+              rank={pages.top_loss * PAGE_SIZE + i + 1}
               name={r.full_name || r.email || r.user_id.slice(0, 8)}
               sub={r.email}
               value={`-₹${fmtInt(Math.abs(Number(r.total_pnl)))}`}
