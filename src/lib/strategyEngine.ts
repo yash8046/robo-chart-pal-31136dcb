@@ -86,6 +86,9 @@ export interface StrategyDefinition {
    *  when the preset's defaults change in a later release. */
   presetId?: string;
   presetVersion?: number;
+  /** Entry-side gating: volume, time-of-day windows, ADX/BBW regime, max positions.
+   *  Filters block new entries; they do not affect open positions or exits. */
+  entryFilters?: StrategyFilters;
 }
 
 
