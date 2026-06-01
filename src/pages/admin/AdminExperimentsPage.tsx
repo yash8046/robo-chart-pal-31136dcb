@@ -380,19 +380,19 @@ function ExperimentDetail({
                 <tbody>
                   {variants.map((v) => (
                     <tr key={v.id} className="border-t border-white/5">
-                      <td className="px-4 py-2">
+                      <td className="px-4 py-2" data-label="Variant">
                         <div className="flex items-center gap-2">
                           <span className="font-medium">{v.name}</span>
                           {v.is_control && <Badge variant="outline" className="h-4 px-1 text-[9px] uppercase tracking-wide">Control</Badge>}
                         </div>
                         <div className="font-mono text-[11px] text-muted-foreground">{v.key}</div>
                       </td>
-                      <td className="px-4 py-2 text-right tabular-nums">{v.weight}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{v.assigned}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{v.exposures}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{v.conversions}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{v.conversion_rate == null ? '—' : `${(v.conversion_rate * 100).toFixed(1)}%`}</td>
-                      <td className={cn('px-4 py-2 text-right tabular-nums', v.lift_pct != null && (v.lift_pct >= 0 ? 'text-emerald-400' : 'text-destructive'))}>
+                      <td className="px-4 py-2 text-right tabular-nums" data-label="Weight">{v.weight}</td>
+                      <td className="px-4 py-2 text-right tabular-nums" data-label="Assigned">{v.assigned}</td>
+                      <td className="px-4 py-2 text-right tabular-nums" data-label="Exposures">{v.exposures}</td>
+                      <td className="px-4 py-2 text-right tabular-nums" data-label="Conv.">{v.conversions}</td>
+                      <td className="px-4 py-2 text-right tabular-nums" data-label="Rate">{v.conversion_rate == null ? '—' : `${(v.conversion_rate * 100).toFixed(1)}%`}</td>
+                      <td className={cn('px-4 py-2 text-right tabular-nums', v.lift_pct != null && (v.lift_pct >= 0 ? 'text-emerald-400' : 'text-destructive'))} data-label="Lift">
                         {v.lift_pct == null ? '—' : `${v.lift_pct > 0 ? '+' : ''}${v.lift_pct}%`}
                       </td>
                     </tr>
