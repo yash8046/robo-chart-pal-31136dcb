@@ -23,7 +23,7 @@ export interface OptimizableParam {
   id: string;
   label: string;
   /** Short hint shown under the slider — keeps the UI self-documenting. */
-  hint: string | ((s: StrategyDefinition) => string);
+  hint: string;
   defaultMin: number;
   defaultMax: number;
   defaultStep: number;
