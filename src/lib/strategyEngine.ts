@@ -181,10 +181,52 @@ function computeStrategyIndicators(candles: OHLCV[], indicators: IndicatorConfig
         result.atr = calcATR(candles, ind.params.period);
         break;
       }
+      case 'ADX': {
+        result.adx = calcADX(candles, ind.params.period);
+        break;
+      }
+      case 'VWAP': {
+        result.vwap = calcVWAP(candles);
+        break;
+      }
+      case 'Supertrend': {
+        result.supertrend = calcSupertrend(candles, ind.params.period, ind.params.multiplier);
+        break;
+      }
     }
   }
 
   return result;
+}
+
+/** Supertrend: trailing trend line built from HL2 ± ATR×multiplier. Returns
+ *  the active band so price > supertrend ⇒ uptrend, price < ⇒ downtrend. */
+function calcSupertrend(candles: OHLCV[], period = 10, multiplier = 3): number[] {
+  const atr = calcATR(candles, period);
+  const out: number[] = new Array(candles.length).fill(NaN);
+  let prevUpper = NaN, prevLower = NaN, prevDirUp = true, prevST = NaN;
+  for (let i = 0; i < candles.length; i++) {
+    const c = candles[i];
+    const a = atr[i];
+    if (!Number.isFinite(a)) continue;
+    const hl2 = (c.high + c.low) / 2;
+    const basicUpper = hl2 + multiplier * a;
+    const basicLower = hl2 - multiplier * a;
+    const prevClose = i > 0 ? candles[i - 1].close : c.close;
+    const finalUpper = !Number.isFinite(prevUpper) || basicUpper < prevUpper || prevClose > prevUpper ? basicUpper : prevUpper;
+    const finalLower = !Number.isFinite(prevLower) || basicLower > prevLower || prevClose < prevLower ? basicLower : prevLower;
+    let dirUp = prevDirUp;
+    if (Number.isFinite(prevST)) {
+      if (prevDirUp && c.close < finalLower) dirUp = false;
+      else if (!prevDirUp && c.close > finalUpper) dirUp = true;
+    } else {
+      dirUp = c.close >= hl2;
+    }
+    const st = dirUp ? finalLower : finalUpper;
+    out[i] = st;
+    prevUpper = finalUpper; prevLower = finalLower; prevDirUp = dirUp; prevST = st;
+  }
+  return out;
 }
 
 function getSourceValue(source: ConditionSource, index: number, indicators: Record<string, number[]>, constValue?: number): number {
