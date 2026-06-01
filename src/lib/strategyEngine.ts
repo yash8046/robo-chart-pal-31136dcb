@@ -456,6 +456,8 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
       barsInTrade = 0;
       stopLossPrice = 0;
       takeProfitPrice = 0;
+      highestSinceEntry = 0;
+      breakEvenArmed = false;
     }
 
     // --- 2. Execute pending entry at this bar's OPEN ---
