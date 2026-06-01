@@ -662,6 +662,7 @@ export default function BacktestPage() {
   const [presetInterval, setPresetInterval] = useState(lastPreset.presetInterval ?? '1d');
   const [presetRunning, setPresetRunning] = useState(false);
   const [presetResult, setPresetResult] = useState<BacktestResult | null>(null);
+  const [presetRegime, setPresetRegime] = useState<'trending' | 'ranging' | 'volatile' | null>(null);
   const [presetError, setPresetError] = useState<string | null>(null);
   const [showConfig, setShowConfig] = useState(false);
   const [showExplainer, setShowExplainer] = useState(false);
