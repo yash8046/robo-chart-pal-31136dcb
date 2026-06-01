@@ -26,13 +26,18 @@ import {
   Play, Settings, Plus, Trash2, Maximize2, Minimize2,
   Download, ChevronDown, ChevronRight, Save, Layers, Target,
   TrendingUp, TrendingDown, BarChart3, AlertTriangle, Film, Shield,
-  RefreshCw, Calendar, HelpCircle,
+  RefreshCw, Calendar, HelpCircle, Sparkles, Cloud, CloudOff,
 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { AppSelect, type AppSelectOption } from '@/components/ui/app-select';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { saveCSV } from '@/lib/csvExport';
+import {
+  fetchCloudStrategies, upsertCloudStrategy, deleteCloudStrategy,
+  readLocalStrategies, writeLocalStrategies, mergeStrategyLists,
+} from '@/lib/strategyCloudSync';
+import { toast } from 'sonner';
 
 // ============ Sub-Components ============
 
@@ -350,9 +355,29 @@ export default function StrategyBuilderPage() {
   const cryptoIntervalOptions: AppSelectOption[] = useMemo(() => [{ value: '1m', label: '1m' }, { value: '5m', label: '5m' }, { value: '15m', label: '15m' }, { value: '1h', label: '1H' }, { value: '4h', label: '4H' }, { value: '1d', label: '1D' }], []);
   const stockIntervalOptions: AppSelectOption[] = useMemo(() => [{ value: '1m', label: '1m' }, { value: '5m', label: '5m' }, { value: '15m', label: '15m' }, { value: '1h', label: '1H' }, { value: '4h', label: '4H' }, { value: '1d', label: '1D' }, { value: '1w', label: '1W' }], []);
   const [fullscreenChart, setFullscreenChart] = useState<'equity' | 'drawdown' | null>(null);
-  const [savedStrategies, setSavedStrategies] = useState<StrategyDefinition[]>(() => {
-    try { return JSON.parse(localStorage.getItem('saved_strategies') || '[]'); } catch { return []; }
-  });
+  const [savedStrategies, setSavedStrategies] = useState<StrategyDefinition[]>(() => readLocalStrategies());
+  const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [cloudReady, setCloudReady] = useState(false);
+
+  // NL → Strategy state
+  const [nlOpen, setNlOpen] = useState(false);
+  const [nlPrompt, setNlPrompt] = useState('');
+  const [nlBusy, setNlBusy] = useState(false);
+
+  // One-shot cloud merge on mount (local mirror keeps things fast meanwhile)
+  useEffect(() => {
+    (async () => {
+      try {
+        const cloud = await fetchCloudStrategies();
+        if (cloud.length > 0) {
+          const merged = mergeStrategyLists(cloud, readLocalStrategies());
+          setSavedStrategies(merged);
+          writeLocalStrategies(merged);
+        }
+        setCloudReady(true);
+      } catch { setCloudReady(true); }
+    })();
+  }, []);
 
   useEffect(() => {
     if (strategy.market !== 'stocks') return;
@@ -390,16 +415,54 @@ export default function StrategyBuilderPage() {
   const loadTemplate = (template: StrategyDefinition) => {
     setStrategy({ ...template }); setSymbol(template.market === 'crypto' ? 'BTCUSDT' : 'NIFTY 50'); setResult(null);
   };
-  const saveStrategy = () => {
+  const saveStrategy = async () => {
     const updated = [...savedStrategies.filter(s => s.name !== strategy.name), { ...strategy }];
-    setSavedStrategies(updated); localStorage.setItem('saved_strategies', JSON.stringify(updated));
+    setSavedStrategies(updated);
+    writeLocalStrategies(updated);
     awardXP('SAVE_STRATEGY').catch(() => {});
     unlockAchievement('used_strategy').catch(() => {});
+    setCloudSyncing(true);
+    const res = await upsertCloudStrategy(strategy);
+    setCloudSyncing(false);
+    if (res.ok) toast.success('Strategy saved & synced to cloud');
+    else if (res.error === 'not_authenticated') toast.message('Saved locally — sign in to sync across devices');
+    else toast.error('Saved locally — cloud sync failed');
   };
-  const deleteStrategy = (name: string) => {
+  const deleteStrategy = async (name: string) => {
     const updated = savedStrategies.filter(s => s.name !== name);
-    setSavedStrategies(updated); localStorage.setItem('saved_strategies', JSON.stringify(updated));
+    setSavedStrategies(updated);
+    writeLocalStrategies(updated);
+    await deleteCloudStrategy(name);
   };
+
+  const generateFromPrompt = async () => {
+    const trimmed = nlPrompt.trim();
+    if (trimmed.length < 8) { toast.error('Describe your strategy in a bit more detail.'); return; }
+    setNlBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('nl-to-strategy', {
+        body: { prompt: trimmed, market: strategy.market },
+      });
+      if (error) throw error;
+      if (data?.error) {
+        if (data.error === 'INSUFFICIENT_CREDITS') toast.error('Not enough credits for AI generation.');
+        else toast.error(typeof data.error === 'string' ? data.error : 'AI generation failed');
+        return;
+      }
+      const gen = data?.strategy as StrategyDefinition | undefined;
+      if (!gen) { toast.error('AI returned no strategy.'); return; }
+      setStrategy({ ...gen });
+      setResult(null);
+      setNlOpen(false);
+      setNlPrompt('');
+      toast.success(`Generated "${gen.name}" — review and run`);
+    } catch (e: any) {
+      toast.error(e?.message || 'AI generation failed');
+    } finally {
+      setNlBusy(false);
+    }
+  };
+
 
   const runTest = async (): Promise<boolean> => {
     if (isMobile) setSidebarOpen(false);
@@ -489,9 +552,57 @@ export default function StrategyBuilderPage() {
             className="w-full glass-input text-foreground text-xs font-semibold px-3 py-2.5 rounded-xl" />
         </div>
 
+        {/* AI Generator */}
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-[10px] text-muted-foreground/70 tracking-wide uppercase font-medium">Describe your strategy</label>
+            <button
+              onClick={() => setNlOpen(o => !o)}
+              className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg glass-card text-primary hover:bg-primary/10 font-bold transition-colors"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {nlOpen ? 'Close' : 'AI Generate'}
+            </button>
+          </div>
+          {nlOpen && (
+            <div className="glass-card rounded-xl p-3 space-y-2 animate-fade-in">
+              <textarea
+                value={nlPrompt}
+                onChange={e => setNlPrompt(e.target.value.slice(0, 800))}
+                placeholder='e.g. "Go long when RSI crosses above 30 and price is above the 50 EMA. Exit when RSI > 70 or stop-loss at 2%."'
+                rows={3}
+                className="w-full glass-input text-foreground text-[11px] px-2.5 py-2 rounded-lg resize-none"
+              />
+              <div className="flex items-center justify-between text-[9px] text-muted-foreground/60">
+                <span>{nlPrompt.length}/800 · costs 2 credits</span>
+                <button
+                  onClick={generateFromPrompt}
+                  disabled={nlBusy || nlPrompt.trim().length < 8}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg btn-gradient-primary text-primary-foreground text-[10px] font-bold disabled:opacity-50 min-h-[32px]"
+                >
+                  {nlBusy ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                  {nlBusy ? 'Thinking…' : 'Generate'}
+                </button>
+              </div>
+              <p className="text-[9px] text-muted-foreground/50 italic">
+                AI Insight only — non-advisory. Always review the rules before running.
+              </p>
+            </div>
+          )}
+        </div>
+
         {/* Templates */}
         <div>
-          <label className="text-[10px] text-muted-foreground/70 block mb-2 tracking-wide uppercase font-medium">Templates</label>
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-[10px] text-muted-foreground/70 tracking-wide uppercase font-medium">Templates</label>
+            <span className="flex items-center gap-1 text-[9px] text-muted-foreground/60">
+              {cloudSyncing
+                ? <><RefreshCw className="w-3 h-3 animate-spin" /> Syncing…</>
+                : cloudReady
+                  ? <><Cloud className="w-3 h-3 text-gain" /> Cloud synced</>
+                  : <><CloudOff className="w-3 h-3" /> Local only</>}
+            </span>
+          </div>
           <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto overscroll-contain scrollbar-thin">
             {STRATEGY_TEMPLATES.map(t => (
               <button key={t.name} onClick={() => loadTemplate(t)}
@@ -518,6 +629,7 @@ export default function StrategyBuilderPage() {
             </div>
           )}
         </div>
+
 
         {/* Market & Asset */}
         <div className="space-y-3">
