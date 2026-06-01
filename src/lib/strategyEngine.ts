@@ -175,6 +175,8 @@ export interface StrategyResult {
   drawdownCurve: { time: number; drawdown: number }[];
   trades: StrategyTrade[];
   tearSheet: TearSheetMetrics;
+  /** Phase D: regime detected at backtest start (when regimeVariants present). */
+  detectedRegime?: Regime;
 }
 
 // Compute all indicator values for the strategy
