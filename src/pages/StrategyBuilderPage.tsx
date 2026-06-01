@@ -355,9 +355,29 @@ export default function StrategyBuilderPage() {
   const cryptoIntervalOptions: AppSelectOption[] = useMemo(() => [{ value: '1m', label: '1m' }, { value: '5m', label: '5m' }, { value: '15m', label: '15m' }, { value: '1h', label: '1H' }, { value: '4h', label: '4H' }, { value: '1d', label: '1D' }], []);
   const stockIntervalOptions: AppSelectOption[] = useMemo(() => [{ value: '1m', label: '1m' }, { value: '5m', label: '5m' }, { value: '15m', label: '15m' }, { value: '1h', label: '1H' }, { value: '4h', label: '4H' }, { value: '1d', label: '1D' }, { value: '1w', label: '1W' }], []);
   const [fullscreenChart, setFullscreenChart] = useState<'equity' | 'drawdown' | null>(null);
-  const [savedStrategies, setSavedStrategies] = useState<StrategyDefinition[]>(() => {
-    try { return JSON.parse(localStorage.getItem('saved_strategies') || '[]'); } catch { return []; }
-  });
+  const [savedStrategies, setSavedStrategies] = useState<StrategyDefinition[]>(() => readLocalStrategies());
+  const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [cloudReady, setCloudReady] = useState(false);
+
+  // NL → Strategy state
+  const [nlOpen, setNlOpen] = useState(false);
+  const [nlPrompt, setNlPrompt] = useState('');
+  const [nlBusy, setNlBusy] = useState(false);
+
+  // One-shot cloud merge on mount (local mirror keeps things fast meanwhile)
+  useEffect(() => {
+    (async () => {
+      try {
+        const cloud = await fetchCloudStrategies();
+        if (cloud.length > 0) {
+          const merged = mergeStrategyLists(cloud, readLocalStrategies());
+          setSavedStrategies(merged);
+          writeLocalStrategies(merged);
+        }
+        setCloudReady(true);
+      } catch { setCloudReady(true); }
+    })();
+  }, []);
 
   useEffect(() => {
     if (strategy.market !== 'stocks') return;
@@ -395,16 +415,54 @@ export default function StrategyBuilderPage() {
   const loadTemplate = (template: StrategyDefinition) => {
     setStrategy({ ...template }); setSymbol(template.market === 'crypto' ? 'BTCUSDT' : 'NIFTY 50'); setResult(null);
   };
-  const saveStrategy = () => {
+  const saveStrategy = async () => {
     const updated = [...savedStrategies.filter(s => s.name !== strategy.name), { ...strategy }];
-    setSavedStrategies(updated); localStorage.setItem('saved_strategies', JSON.stringify(updated));
+    setSavedStrategies(updated);
+    writeLocalStrategies(updated);
     awardXP('SAVE_STRATEGY').catch(() => {});
     unlockAchievement('used_strategy').catch(() => {});
+    setCloudSyncing(true);
+    const res = await upsertCloudStrategy(strategy);
+    setCloudSyncing(false);
+    if (res.ok) toast.success('Strategy saved & synced to cloud');
+    else if (res.error === 'not_authenticated') toast.message('Saved locally — sign in to sync across devices');
+    else toast.error('Saved locally — cloud sync failed');
   };
-  const deleteStrategy = (name: string) => {
+  const deleteStrategy = async (name: string) => {
     const updated = savedStrategies.filter(s => s.name !== name);
-    setSavedStrategies(updated); localStorage.setItem('saved_strategies', JSON.stringify(updated));
+    setSavedStrategies(updated);
+    writeLocalStrategies(updated);
+    await deleteCloudStrategy(name);
   };
+
+  const generateFromPrompt = async () => {
+    const trimmed = nlPrompt.trim();
+    if (trimmed.length < 8) { toast.error('Describe your strategy in a bit more detail.'); return; }
+    setNlBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('nl-to-strategy', {
+        body: { prompt: trimmed, market: strategy.market },
+      });
+      if (error) throw error;
+      if (data?.error) {
+        if (data.error === 'INSUFFICIENT_CREDITS') toast.error('Not enough credits for AI generation.');
+        else toast.error(typeof data.error === 'string' ? data.error : 'AI generation failed');
+        return;
+      }
+      const gen = data?.strategy as StrategyDefinition | undefined;
+      if (!gen) { toast.error('AI returned no strategy.'); return; }
+      setStrategy({ ...gen });
+      setResult(null);
+      setNlOpen(false);
+      setNlPrompt('');
+      toast.success(`Generated "${gen.name}" — review and run`);
+    } catch (e: any) {
+      toast.error(e?.message || 'AI generation failed');
+    } finally {
+      setNlBusy(false);
+    }
+  };
+
 
   const runTest = async (): Promise<boolean> => {
     if (isMobile) setSidebarOpen(false);
