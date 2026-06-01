@@ -86,26 +86,41 @@ serve(async (req) => {
     const names = isUS ? US_NAMES : NSE_NAMES;
     const suffix = isUS ? '' : '.NS';
 
-    const symbols = pool.map(s => `${s}${suffix}`).join(",");
-    // Fetch intraday spark data so we can render mini sparkline charts on each card.
-    const url = `${await getYahooBase()}/v8/finance/spark?symbols=${symbols}&range=1d&interval=5m`;
+    // Chunk requests so the URL doesn't blow up for the 250-symbol US pool.
+    const chunkSize = isUS ? US_SPARK_CHUNK : pool.length;
+    const chunks: string[][] = [];
+    for (let i = 0; i < pool.length; i += chunkSize) chunks.push(pool.slice(i, i + chunkSize));
 
-    const response = await fetchWithTimeout(url);
+    const yahooBase = await getYahooBase();
+    const chunkResults = await Promise.allSettled(chunks.map(async (chunk) => {
+      const symbols = chunk.map(s => `${s}${suffix}`).join(",");
+      const url = `${yahooBase}/v8/finance/spark?symbols=${symbols}&range=1d&interval=5m`;
+      const resp = await fetchWithTimeout(url);
+      if (!resp.ok) throw new Error(`spark http ${resp.status}`);
+      return resp.json();
+    }));
 
-    if (!response.ok) {
-      console.log("Spark API failed, using individual chart fallback");
-      const results = await fetchIndividual(pool.slice(0, 20), suffix, names);
+    const allEntries: any[] = [];
+    chunkResults.forEach((r) => {
+      if (r.status === 'fulfilled') {
+        const arr = r.value?.spark?.result || [];
+        allEntries.push(...arr);
+      }
+    });
+
+    if (allEntries.length === 0) {
+      console.log("Spark API empty across chunks, using individual chart fallback");
+      const results = await fetchIndividual(pool.slice(0, 30), suffix, names);
       results.sort((a: any, b: any) => b.change - a.change);
       const losers = [...results].reverse().filter((r: any) => r.change < 0).slice(0, count);
       return jsonResponse({ gainers: results.slice(0, count), losers, fallback: true });
     }
 
-    const data = await response.json();
     const results: any[] = [];
 
     for (const sym of pool) {
       const yahooSym = `${sym}${suffix}`;
-      const sparkData = data?.spark?.result?.find((r: any) => r.symbol === yahooSym);
+      const sparkData = allEntries.find((r: any) => r.symbol === yahooSym);
       if (!sparkData?.response?.[0]) continue;
 
       const meta = sparkData.response[0].meta;
