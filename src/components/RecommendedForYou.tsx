@@ -15,7 +15,9 @@ type RecommendationGridStock = {
   spark?: number[];
 };
 
-const US_RECOMMENDATION_SYMBOLS = new Set(['AAPL', 'TSLA', 'NVDA']);
+import { US_STOCK_SET } from '@/data/usStockUniverse';
+
+const US_RECOMMENDATION_SYMBOLS = US_STOCK_SET;
 
 function downsample(values: number[], maxPoints = 32): number[] {
   if (values.length <= maxPoints) return values;
