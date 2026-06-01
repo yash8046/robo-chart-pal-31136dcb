@@ -994,12 +994,15 @@ export default function BacktestPage() {
     }
   };
 
-  const adoptOptResult = (r: OptimizationRunResult) => {
+  const adoptOptResult = async (r: OptimizationRunResult) => {
     setStrategy(prev => applyParamsToStrategy(prev, r.params));
     setOptimizerOpen(false);
-    const { toast } = require('sonner');
-    toast?.success?.('Parameters applied — re-run backtest to confirm');
+    try {
+      const { toast } = await import('sonner');
+      toast.success('Parameters applied — re-run backtest to confirm');
+    } catch { /* sonner not loaded */ }
   };
+
 
 
   const downloadCSV = async () => {
