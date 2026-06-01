@@ -1414,37 +1414,10 @@ export default function BacktestPage() {
 
           {showExplainer && <BacktestExplainer onClose={() => setShowExplainer(false)} />}
 
-          {/* Asset-Class Pack — calibrates commission / slippage / risk to the market segment */}
-          <div className="glass-card rounded-2xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <SectionHeader icon={<Layers className="w-3.5 h-3.5 text-primary" />} title="Asset Class" color="bg-primary/10" />
-              <span className="text-[10px] text-muted-foreground/60">
-                {(() => {
-                  const meta = stockOptions.find(s => s.symbol === presetSymbol);
-                  const ys = meta?.yahoo_symbol || presetSymbol;
-                  const p = resolveActivePack(assetPack, assetType, assetType === 'crypto' ? undefined : ys);
-                  return `${(p.commissionPct * 100).toFixed(3)}% fee • ${(p.slippagePct * 100).toFixed(3)}% slip`;
-                })()}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {ASSET_PACKS.map(p => (
-                <button
-                  key={p.id}
-                  onClick={() => setAssetPack(p.id)}
-                  className={`pill-chip px-3 py-1.5 text-[10px] sm:text-xs rounded-full active:scale-[0.96] font-medium transition-all ${
-                    assetPack === p.id ? 'pill-chip-active text-primary-foreground font-bold' : 'glass-card text-muted-foreground hover:text-foreground'
-                  }`}
-                  title={p.description}
-                >
-                  {p.name}
-                </button>
-              ))}
-            </div>
-            <p className="text-[10px] text-muted-foreground/50 leading-relaxed">
-              {ASSET_PACKS.find(p => p.id === assetPack)?.description}
-            </p>
-          </div>
+          {/* Asset-Class pack is now resolved silently from the symbol — the
+              UI section was removed to declutter the preset flow. Fees/slip
+              defaults still flow through resolveActivePack() in runPresetTest. */}
+
 
           {/* Entry Filters — gate signals on volume, NSE session window, regime.
               Only applies to v2 (rule-engine) presets; AI Ensemble ignores them. */}

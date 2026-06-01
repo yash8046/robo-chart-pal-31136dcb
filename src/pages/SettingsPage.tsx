@@ -107,36 +107,11 @@ export default function SettingsPage() {
       const newCurrency: 'INR' | 'USD' = next === 'GLOBAL' ? 'USD' : 'INR';
       const rate = await getUsdToInrRate();
 
-      // 1. Pull current portfolio_balance rows so we can convert in place.
-      const { data: rows } = await (supabase as any)
-        .from('portfolio_balance')
-        .select('market, balance, initial_balance, currency')
-        .eq('user_id', user.id);
-
-      // 2. Convert each row to the new currency using the live rate.
-      if (Array.isArray(rows) && rows.length > 0) {
-        const updates = rows
-          .filter((r: any) => r.currency !== newCurrency)
-          .map((r: any) => {
-            const factor = r.currency === 'USD' && newCurrency === 'INR' ? rate
-              : r.currency === 'INR' && newCurrency === 'USD' ? 1 / rate
-              : 1;
-            return {
-              user_id: user.id,
-              market: r.market,
-              balance: Number((r.balance * factor).toFixed(2)),
-              initial_balance: Number((r.initial_balance * factor).toFixed(2)),
-              currency: newCurrency,
-            };
-          });
-        if (updates.length > 0) {
-          await (supabase as any)
-            .from('portfolio_balance')
-            .upsert(updates, { onConflict: 'user_id,market' });
-        }
-      }
-
-      // 3. Persist the new region/currency.
+      // IMPORTANT: do NOT convert the stored balance. The app stores all
+      // portfolio_balance values in INR (the internal unit) and the format
+      // helpers in exchangeRate.ts convert to USD on display. Converting the
+      // DB value here caused a double-conversion bug where ₹10L would show
+      // as $1k after switching to Global. Only the display currency flips.
       await region.update({
         user_region: next,
         display_currency: newCurrency,
@@ -144,8 +119,8 @@ export default function SettingsPage() {
 
       toast.success(
         next === 'GLOBAL'
-          ? `Switched to Global ($). Balance converted at ₹${rate.toFixed(2)}/$`
-          : `Switched to Indian (₹). Balance converted at ₹${rate.toFixed(2)}/$`
+          ? `Switched to Global ($). Balances now shown at ₹${rate.toFixed(2)}/$`
+          : `Switched to Indian (₹). Balances now shown in rupees`
       );
       setConfirmSwitch(null);
     } catch (e) {
