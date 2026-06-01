@@ -525,6 +525,57 @@ export function getActionAdCounter(): { count: number; threshold: number } {
   return { count: actionCounter, threshold: getActionAdThreshold() };
 }
 
+// ─── AI Bot interstitial — fires after every 2–3 (randomized) credit-spending requests ───
+const AI_BOT_COUNTER_KEY = 'algoinsight_ai_bot_ad_counter_v1';
+const AI_BOT_TARGET_KEY = 'algoinsight_ai_bot_ad_target_v1';
+
+function pickAiBotTarget(): number {
+  // Randomized between 2 and 3 (inclusive) to avoid predictable cadence.
+  return 2 + Math.floor(Math.random() * 2);
+}
+
+let aiBotCounter: number = (() => {
+  try { return Number(localStorage.getItem(AI_BOT_COUNTER_KEY) || 0) || 0; } catch { return 0; }
+})();
+let aiBotTarget: number = (() => {
+  try {
+    const n = Number(localStorage.getItem(AI_BOT_TARGET_KEY) || 0);
+    if (n === 2 || n === 3) return n;
+  } catch {}
+  const t = pickAiBotTarget();
+  try { localStorage.setItem(AI_BOT_TARGET_KEY, String(t)); } catch {}
+  return t;
+})();
+
+/**
+ * Call after a successful AI Bot request that consumed credits.
+ * Increments the counter; when it hits a randomized 2–3 target it shows an
+ * interstitial (subject to the decision engine's caps + cooldowns) then resets.
+ * Skipped during critical actions / streaming / ad-free.
+ */
+export function trackAiBotRequestForAd(): void {
+  if (!canUseAds()) return;
+  if (isAnyAdShowing) return;
+  aiBotCounter += 1;
+  try { localStorage.setItem(AI_BOT_COUNTER_KEY, String(aiBotCounter)); } catch {}
+
+  if (aiBotCounter < aiBotTarget) return;
+
+  // Reset counter + pick a new random target BEFORE attempting to show, so the
+  // cadence stays randomized even if the engine declines this attempt.
+  aiBotCounter = 0;
+  aiBotTarget = pickAiBotTarget();
+  try {
+    localStorage.setItem(AI_BOT_COUNTER_KEY, '0');
+    localStorage.setItem(AI_BOT_TARGET_KEY, String(aiBotTarget));
+  } catch {}
+
+  // Small delay so the user sees the response settle before the ad appears.
+  setTimeout(() => {
+    showInterstitialAd('post_trade').catch(() => {});
+  }, 1200);
+}
+
 /** @deprecated — Use showAdAfterAction instead. Kept for backward compat. */
 export async function showAdBeforeAction(): Promise<AdResult> {
   return showAdAfterAction(undefined, 'pre_action');
