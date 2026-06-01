@@ -5,11 +5,14 @@ import { Badge } from '@/components/ui/badge';
 import {
   Users, TrendingUp, IndianRupee, Brain, Activity, CreditCard,
   ArrowUpRight, RefreshCw, Sparkles, Crown, Flame, BarChart3, Trophy, TrendingDown, Clock,
+  ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 type Stats = any;
+
+const PAGE_SIZE = 10;
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
@@ -17,6 +20,14 @@ export default function AdminDashboardPage() {
   const [boards, setBoards] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [pages, setPages] = useState<Record<string, number>>({
+    most_active: 0, top_symbols: 0, top_profit: 0, top_loss: 0, recent_trades: 0,
+  });
+  const setPage = (k: string, n: number) => setPages(p => ({ ...p, [k]: Math.max(0, n) }));
+  const paginate = <T,>(arr: T[], k: string): T[] => {
+    const start = (pages[k] || 0) * PAGE_SIZE;
+    return (arr || []).slice(start, start + PAGE_SIZE);
+  };
 
   const load = async () => {
     setLoading(true); setErr(null);
