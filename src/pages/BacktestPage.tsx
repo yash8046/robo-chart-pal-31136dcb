@@ -1861,6 +1861,208 @@ export default function BacktestPage() {
               </div>
             )}
 
+            {/* Parameter Optimizer (Phase E) — only meaningful after a baseline
+                run; reuses the same candles for fair comparisons. */}
+            {customResult && (
+              <div className="mx-3 mt-3 glass-card rounded-2xl border border-primary/15 overflow-hidden">
+                <button
+                  onClick={() => setOptimizerOpen(o => !o)}
+                  className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-accent/20 transition-colors min-h-[44px]"
+                >
+                  <Zap className="w-3.5 h-3.5 text-primary" />
+                  <span className="text-xs font-bold text-foreground">Parameter Optimizer</span>
+                  <span className="text-[10px] text-muted-foreground/60">
+                    {optSelections.length === 0 ? 'Sweep up to 3 knobs to find robust params' : `${optSelections.length} param${optSelections.length > 1 ? 's' : ''} selected`}
+                  </span>
+                  {optimizerOpen ? <ChevronDown className="w-4 h-4 ml-auto text-muted-foreground/50" /> : <ChevronRight className="w-4 h-4 ml-auto text-muted-foreground/50" />}
+                </button>
+
+                {optimizerOpen && (
+                  <div className="px-3 pb-3 space-y-3 border-t border-border/20 pt-3">
+                    {/* Param selector chips */}
+                    <div>
+                      <p className="text-[10px] text-muted-foreground/60 mb-1.5">Pick parameters to sweep (max 3):</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {availableOptParams.map(p => {
+                          const selected = optSelections.some(s => s.id === p.id);
+                          const disabled = !selected && optSelections.length >= 3;
+                          return (
+                            <button
+                              key={p.id}
+                              onClick={() => toggleOptParam(p.id)}
+                              disabled={disabled}
+                              className={`pill-chip px-2.5 py-1 text-[10px] rounded-full font-medium transition-all ${
+                                selected
+                                  ? 'pill-chip-active text-primary-foreground font-bold'
+                                  : 'glass-card text-muted-foreground hover:text-foreground disabled:opacity-30'
+                              }`}
+                              title={p.hint}
+                            >
+                              {p.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Range editors */}
+                    {optSelections.map(sel => {
+                      const def = OPTIMIZABLE_PARAMS.find(p => p.id === sel.id);
+                      if (!def) return null;
+                      const span = sel.max - sel.min;
+                      const points = sel.step > 0 ? Math.min(32, Math.floor(span / sel.step) + 1) : 1;
+                      return (
+                        <div key={sel.id} className="rounded-xl bg-muted/20 p-2.5 space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-semibold text-foreground">{def.label}</span>
+                            <span className="text-[9px] text-muted-foreground/60 font-mono">{points} values</span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            <label className="flex flex-col gap-0.5">
+                              <span className="text-[9px] text-muted-foreground/50">Min</span>
+                              <input
+                                type="number"
+                                value={sel.min}
+                                onChange={e => updateOptSelection(sel.id, { min: Number(e.target.value) })}
+                                className="glass-input text-foreground text-[10px] font-mono px-2 py-1 rounded-lg"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-0.5">
+                              <span className="text-[9px] text-muted-foreground/50">Max</span>
+                              <input
+                                type="number"
+                                value={sel.max}
+                                onChange={e => updateOptSelection(sel.id, { max: Number(e.target.value) })}
+                                className="glass-input text-foreground text-[10px] font-mono px-2 py-1 rounded-lg"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-0.5">
+                              <span className="text-[9px] text-muted-foreground/50">Step</span>
+                              <input
+                                type="number"
+                                value={sel.step}
+                                onChange={e => updateOptSelection(sel.id, { step: Number(e.target.value) })}
+                                className="glass-input text-foreground text-[10px] font-mono px-2 py-1 rounded-lg"
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {/* Total combo preview + run button */}
+                    {optSelections.length > 0 && (() => {
+                      const total = optSelections.reduce((acc, sel) => {
+                        const points = sel.step > 0 ? Math.min(32, Math.floor((sel.max - sel.min) / sel.step) + 1) : 1;
+                        return acc * Math.max(1, points);
+                      }, 1);
+                      return (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] text-muted-foreground/70">
+                            {total} combo{total !== 1 ? 's' : ''} {total > 200 && <span className="text-warning">• will cap at 200</span>}
+                          </span>
+                          <button
+                            onClick={runOptimizer}
+                            disabled={optRunning}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl btn-gradient-primary text-primary-foreground text-[10px] font-bold disabled:opacity-50 min-h-[32px]"
+                          >
+                            {optRunning ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Play className="w-3 h-3" />}
+                            {optRunning ? 'Running…' : 'Run Grid'}
+                          </button>
+                        </div>
+                      );
+                    })()}
+
+                    {optError && (
+                      <div className="flex items-center gap-2 p-2 rounded-xl bg-loss/5 border border-loss/15">
+                        <AlertTriangle className="w-3 h-3 text-loss flex-shrink-0" />
+                        <span className="text-[10px] text-loss">{optError}</span>
+                      </div>
+                    )}
+
+                    {optRunning && optProgress && optProgress.total > 0 && (
+                      <div className="space-y-1">
+                        <div className="h-1 rounded-full bg-muted/30 overflow-hidden">
+                          <div
+                            className="h-full bg-primary transition-all"
+                            style={{ width: `${(optProgress.done / optProgress.total) * 100}%` }}
+                          />
+                        </div>
+                        <p className="text-[9px] text-muted-foreground/60 font-mono">
+                          {optProgress.done} / {optProgress.total}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Leaderboard */}
+                    {optOutcome && optOutcome.results.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold text-foreground">Top results (by Sharpe)</span>
+                          <span className="text-[9px] text-muted-foreground/50">
+                            {optOutcome.ran}/{optOutcome.totalCombos} runs{optOutcome.capped ? ' (capped)' : ''}
+                          </span>
+                        </div>
+                        {optOutcome.baseline && (
+                          <div className="text-[9px] text-muted-foreground/60 font-mono px-2">
+                            Baseline: Sharpe {optOutcome.baseline.sharpeRatio.toFixed(2)} • {optOutcome.baseline.totalReturnPct.toFixed(1)}% • {optOutcome.baseline.totalTrades} trades
+                          </div>
+                        )}
+                        <div className="overflow-x-auto rounded-xl border border-border/20">
+                          <table className="w-full text-[10px]">
+                            <thead className="bg-muted/30">
+                              <tr>
+                                <th className="text-left py-1.5 px-2 font-semibold text-muted-foreground/70">#</th>
+                                <th className="text-left py-1.5 px-2 font-semibold text-muted-foreground/70">Params</th>
+                                <th className="text-right py-1.5 px-2 font-semibold text-muted-foreground/70">Sharpe</th>
+                                <th className="text-right py-1.5 px-2 font-semibold text-muted-foreground/70">Ret%</th>
+                                <th className="text-right py-1.5 px-2 font-semibold text-muted-foreground/70 hidden sm:table-cell">DD%</th>
+                                <th className="text-right py-1.5 px-2 font-semibold text-muted-foreground/70 hidden sm:table-cell">Trd</th>
+                                <th className="text-right py-1.5 px-2"></th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {optOutcome.results.slice(0, 10).map((r, i) => (
+                                <tr key={i} className="border-t border-border/10 hover:bg-accent/10">
+                                  <td className="py-1.5 px-2 text-muted-foreground/50 font-mono">{i + 1}</td>
+                                  <td className="py-1.5 px-2 font-mono text-foreground/80">
+                                    {Object.entries(r.params).map(([k, v]) => `${k.replace(/_/g, ' ')}=${v}`).join(', ')}
+                                  </td>
+                                  <td className={`py-1.5 px-2 text-right font-mono font-semibold ${r.sharpeRatio > 1 ? 'text-gain' : r.sharpeRatio < 0 ? 'text-loss' : 'text-foreground'}`}>
+                                    {r.sharpeRatio.toFixed(2)}
+                                  </td>
+                                  <td className={`py-1.5 px-2 text-right font-mono ${r.totalReturnPct >= 0 ? 'text-gain' : 'text-loss'}`}>
+                                    {r.totalReturnPct >= 0 ? '+' : ''}{r.totalReturnPct.toFixed(1)}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-right font-mono text-loss hidden sm:table-cell">
+                                    -{r.maxDrawdownPct.toFixed(1)}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-right font-mono text-muted-foreground/60 hidden sm:table-cell">
+                                    {r.totalTrades}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-right">
+                                    <button
+                                      onClick={() => adoptOptResult(r)}
+                                      className="text-[9px] text-primary hover:text-primary/80 font-semibold px-2 py-0.5 rounded-md hover:bg-primary/10"
+                                    >
+                                      Apply
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                        <p className="text-[9px] text-muted-foreground/40 leading-relaxed px-1">
+                          Tip: results with &lt; 5 trades are penalised. Cross-validate the top combo on a different date range before trusting it.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             {customResult ? (
               <div className="p-3 space-y-3 animate-fade-in">
                 {customDataTimestamp && (
