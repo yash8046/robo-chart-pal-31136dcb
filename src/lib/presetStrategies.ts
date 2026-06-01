@@ -105,6 +105,23 @@ export const PRESET_STRATEGIES: Record<PresetStrategyId, StrategyDefinition> = {
     positionSizePct: 12,
     commissionPct: 0.001,
     slippagePct: 0.0008,
+    // Mean reversion is a range-market strategy. In trends/vol it gets run
+    // over — shrink size and tighten exits so losers don't compound.
+    regimeVariants: {
+      ranging: {
+        positionSizePct: 18, // size up when conditions favor reversion
+        takeProfit: { type: 'rr_ratio', value: 2.5 },
+      },
+      trending: {
+        positionSizePct: 5, // tiny bets against the trend
+        stopLoss: { type: 'percentage', value: 1.2 },
+      },
+      volatile: {
+        positionSizePct: 6,
+        stopLoss: { type: 'percentage', value: 1.5 },
+        breakEvenAt: { type: 'rr_ratio', value: 0.8 },
+      },
+    },
   },
 
   // ----- Momentum -----
