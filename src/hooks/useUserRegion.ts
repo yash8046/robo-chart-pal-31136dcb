@@ -77,26 +77,21 @@ export function useUserRegion() {
     setActiveCurrency(display_currency);
 
 
-    // Seed virtual balances based on region. Only seed if there are no trades yet
-    // (handle_new_user already created stock INR row; we overwrite for fresh accounts).
-    if (region === 'GLOBAL') {
-      // Set stock + crypto balances to USD 100k. Use upsert on (user_id, market).
-      const rows = [
-        { user_id: user.id, market: 'stock',  balance: 100000, initial_balance: 100000, currency: 'USD' },
-        { user_id: user.id, market: 'crypto', balance: 100000, initial_balance: 100000, currency: 'USD' },
-      ];
-      await (supabase as any)
-        .from('portfolio_balance')
-        .upsert(rows, { onConflict: 'user_id,market' });
-    } else {
-      // Ensure crypto INR balance row exists (stock is created by trigger)
-      await (supabase as any)
-        .from('portfolio_balance')
-        .upsert(
-          [{ user_id: user.id, market: 'crypto', balance: 10000000, initial_balance: 10000000, currency: 'INR' }],
-          { onConflict: 'user_id,market', ignoreDuplicates: true },
-        );
-    }
+    // Seed virtual balances. The app stores ALL balances in INR (the internal
+    // unit) — format helpers convert to USD on display when the user is in
+    // Global mode. So both India and Global users get ₹1 crore (10,000,000 INR)
+    // which renders as ≈ $120,000 in USD display. This keeps a single source of
+    // truth and avoids the double-conversion bug we hit when seeding in USD.
+    const INR_SEED = 10_000_000;
+    await (supabase as any)
+      .from('portfolio_balance')
+      .upsert(
+        [
+          { user_id: user.id, market: 'stock',  balance: INR_SEED, initial_balance: INR_SEED, currency: 'INR' },
+          { user_id: user.id, market: 'crypto', balance: INR_SEED, initial_balance: INR_SEED, currency: 'INR' },
+        ],
+        { onConflict: 'user_id,market', ignoreDuplicates: true },
+      );
     setState((s) => ({ ...s, ...patch } as UserRegionState));
   }, [user]);
 
