@@ -633,6 +633,7 @@ export default function BacktestPage() {
   const [showExplainer, setShowExplainer] = useState(false);
   const [stockOptions, setStockOptions] = useState<StockOption[]>([]);
   const [selectedPreset, setSelectedPreset] = useState(lastPreset.selectedPreset ?? 'default');
+  const [assetPack, setAssetPack] = useState<AssetPackId>(lastPreset.assetPack ?? 'auto');
   const [customPresets, setCustomPresets] = useState<StrategyPreset[]>(() => loadCustomPresets());
   const [showCreateStrategy, setShowCreateStrategy] = useState(false);
   const [newStrategyName, setNewStrategyName] = useState('');
