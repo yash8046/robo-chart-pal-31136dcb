@@ -52,7 +52,7 @@ export async function upsertCloudStrategy(strategy: StrategyDefinition): Promise
       name: strategy.name,
       description: strategy.description ?? '',
       market: strategy.market,
-      definition: strategy as unknown as Record<string, unknown>,
+      definition: JSON.parse(JSON.stringify(strategy)),
       source: 'manual',
     }], { onConflict: 'user_id,name' });
   if (error) return { ok: false, error: error.message };
