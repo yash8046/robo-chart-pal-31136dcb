@@ -2,6 +2,9 @@
 import { OHLCV, calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands, calcATR } from './technicalIndicators';
 import { calculateCharges, type ChargeMarket } from './tradingCharges';
 import { computeTearSheet, type TearSheetMetrics } from './tearsheet';
+import { buildFilterContext, passesFilters, type StrategyFilters } from './strategyFilters';
+export type { StrategyFilters, TimeWindow } from './strategyFilters';
+export { FILTER_PRESETS } from './strategyFilters';
 
 export type IndicatorType = 'EMA' | 'SMA' | 'RSI' | 'MACD' | 'BollingerBands' | 'ATR';
 
@@ -83,6 +86,9 @@ export interface StrategyDefinition {
    *  when the preset's defaults change in a later release. */
   presetId?: string;
   presetVersion?: number;
+  /** Entry-side gating: volume, time-of-day windows, ADX/BBW regime, max positions.
+   *  Filters block new entries; they do not affect open positions or exits. */
+  entryFilters?: StrategyFilters;
 }
 
 
@@ -277,6 +283,7 @@ function getMaxBarsInTrade(candleCount: number, startIndex: number): number {
 export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition): StrategyResult {
   const indicators = computeStrategyIndicators(candles, strategy.indicators);
   const atr = calcATR(candles);
+  const filterCtx = strategy.entryFilters ? buildFilterContext(candles) : null;
   const commPct = strategy.commissionPct;
   const slipPct = strategy.slippagePct ?? 0.0005; // default 0.05% per side
   const chargeMarket = strategy.chargeMarket;
@@ -451,8 +458,11 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
         }
       } else if (!inPosition && !pendingEntry) {
         if (evaluateSide(i, indicators, strategy.entryTree, strategy.entryConditions, strategy.entryLogic ?? 'AND')) {
-          pendingEntry = true;
-          entrySignals++;
+          // Gate on entry filters (volume / time-of-day / regime). Exits ignore filters.
+          if (!filterCtx || passesFilters(i, candles, strategy.entryFilters, filterCtx)) {
+            pendingEntry = true;
+            entrySignals++;
+          }
         }
       }
     }
