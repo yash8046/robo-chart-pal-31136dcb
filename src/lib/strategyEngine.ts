@@ -257,6 +257,40 @@ function evaluateCondition(cond: RuleCondition, index: number, indicators: Recor
       if (isNaN(prevLeft) || isNaN(prevRight)) return false;
       return prevLeft >= prevRight && left < right;
     }
+    case 'crosses_above_n':
+    case 'crosses_below_n': {
+      // Confirmed cross: a base cross at some prior bar AND price has held
+      // the new relationship for every bar since (no whipsaw).
+      const n = Math.max(1, cond.confirmBars ?? 2);
+      if (index < n) return false;
+      const wantAbove = cond.operator === 'crosses_above_n';
+      // All last n bars must satisfy the post-cross side.
+      for (let k = 0; k < n; k++) {
+        const l = getSourceValue(cond.left, index - k, indicators);
+        const r = getSourceValue(cond.right, index - k, indicators, cond.rightValue);
+        if (isNaN(l) || isNaN(r)) return false;
+        if (wantAbove ? !(l > r) : !(l < r)) return false;
+      }
+      // Bar before the window must be on the other side (the actual cross).
+      const baseL = getSourceValue(cond.left, index - n, indicators);
+      const baseR = getSourceValue(cond.right, index - n, indicators, cond.rightValue);
+      if (isNaN(baseL) || isNaN(baseR)) return false;
+      return wantAbove ? baseL <= baseR : baseL >= baseR;
+    }
+    case 'rises_n':
+    case 'falls_n': {
+      // Monotonic series direction over the last N bars (histogram flip etc.).
+      const n = Math.max(1, cond.confirmBars ?? 2);
+      if (index < n) return false;
+      const wantRise = cond.operator === 'rises_n';
+      for (let k = 0; k < n; k++) {
+        const cur = getSourceValue(cond.left, index - k, indicators);
+        const prev = getSourceValue(cond.left, index - k - 1, indicators);
+        if (isNaN(cur) || isNaN(prev)) return false;
+        if (wantRise ? !(cur > prev) : !(cur < prev)) return false;
+      }
+      return true;
+    }
   }
   return false;
 }
