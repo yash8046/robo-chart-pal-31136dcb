@@ -10,7 +10,7 @@ import type { StrategyDefinition } from './strategyEngine';
 
 /** Current schema version for all built-in preset strategies. Bump when
  *  changing rules or risk parameters. */
-export const PRESET_STRATEGY_VERSION = 1;
+export const PRESET_STRATEGY_VERSION = 2;
 
 /** Stable preset IDs. The AI Ensemble preset is intentionally NOT here —
  *  it stays on the legacy ensemble engine because it blends 4 signals with
@@ -54,6 +54,25 @@ export const PRESET_STRATEGIES: Record<PresetStrategyId, StrategyDefinition> = {
     positionSizePct: 15,
     commissionPct: 0.001,
     slippagePct: 0.0005,
+    // Trend-followers thrive in trending markets, get whipsawed in ranges,
+    // and need wider stops in volatile regimes. Auto-tuned per detected regime.
+    regimeVariants: {
+      trending: {
+        stopLoss: { type: 'atr', value: 3 },
+        takeProfit: { type: 'rr_ratio', value: 5 },
+        trailingStop: { type: 'atr', value: 3 },
+      },
+      ranging: {
+        positionSizePct: 8, // smaller bets — strategy is out of its element
+        stopLoss: { type: 'atr', value: 1.8 },
+        takeProfit: { type: 'rr_ratio', value: 2 },
+      },
+      volatile: {
+        stopLoss: { type: 'atr', value: 3.5 },
+        takeProfit: { type: 'rr_ratio', value: 3 },
+        breakEvenAt: { type: 'rr_ratio', value: 1 }, // lock to BE early
+      },
+    },
   },
 
   // ----- Mean Reversion -----
@@ -86,6 +105,23 @@ export const PRESET_STRATEGIES: Record<PresetStrategyId, StrategyDefinition> = {
     positionSizePct: 12,
     commissionPct: 0.001,
     slippagePct: 0.0008,
+    // Mean reversion is a range-market strategy. In trends/vol it gets run
+    // over — shrink size and tighten exits so losers don't compound.
+    regimeVariants: {
+      ranging: {
+        positionSizePct: 18, // size up when conditions favor reversion
+        takeProfit: { type: 'rr_ratio', value: 2.5 },
+      },
+      trending: {
+        positionSizePct: 5, // tiny bets against the trend
+        stopLoss: { type: 'percentage', value: 1.2 },
+      },
+      volatile: {
+        positionSizePct: 6,
+        stopLoss: { type: 'percentage', value: 1.5 },
+        breakEvenAt: { type: 'rr_ratio', value: 0.8 },
+      },
+    },
   },
 
   // ----- Momentum -----

@@ -3,8 +3,11 @@ import { OHLCV, calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands, calcATR
 import { calculateCharges, type ChargeMarket } from './tradingCharges';
 import { computeTearSheet, type TearSheetMetrics } from './tearsheet';
 import { buildFilterContext, passesFilters, type StrategyFilters } from './strategyFilters';
+import { detectDominantRegime, aggregateToTimeframe, inferBaseMinutes, type Regime, type TimeframeSpec } from './strategyRegime';
 export type { StrategyFilters, TimeWindow } from './strategyFilters';
 export { FILTER_PRESETS } from './strategyFilters';
+export type { Regime, TimeframeSpec } from './strategyRegime';
+export { detectDominantRegime } from './strategyRegime';
 
 export type IndicatorType = 'EMA' | 'SMA' | 'RSI' | 'MACD' | 'BollingerBands' | 'ATR' | 'ADX' | 'VWAP' | 'Supertrend';
 
@@ -49,6 +52,10 @@ export interface RuleCondition {
   rightValue?: number; // used when right === 'value'
   /** Bars of confirmation required for *_n operators. Default 2. */
   confirmBars?: number;
+  /** Optional higher-timeframe context (must match a strategy.mtfTimeframes id).
+   *  When set, both sides resolve against that TF's resampled indicators and
+   *  prior-bar offsets step in HTF bars, not base bars. */
+  timeframe?: string;
 }
 
 export type StopLossType = 'percentage' | 'atr';
@@ -112,6 +119,26 @@ export interface StrategyDefinition {
   /** Entry-side gating: volume, time-of-day windows, ADX/BBW regime, max positions.
    *  Filters block new entries; they do not affect open positions or exits. */
   entryFilters?: StrategyFilters;
+  /** Higher-timeframe contexts to resample at backtest start. Any RuleCondition
+   *  whose .timeframe matches one of these ids resolves against the HTF bars. */
+  mtfTimeframes?: TimeframeSpec[];
+  /** Per-regime overrides applied once, on whichever regime dominates the
+   *  candle window. Lets a single preset behave differently in trending vs
+   *  ranging vs volatile markets without forking the whole definition. */
+  regimeVariants?: Partial<Record<Regime, StrategyVariantOverrides>>;
+}
+
+/** Subset of StrategyDefinition fields that a regime variant may override.
+ *  Indicators, conditions, and the logic tree are intentionally fixed — only
+ *  risk knobs and filters flex with the regime. */
+export interface StrategyVariantOverrides {
+  stopLoss?: { type: StopLossType; value: number };
+  takeProfit?: { type: TakeProfitType; value: number };
+  trailingStop?: { type: 'percentage' | 'atr'; value: number };
+  chandelierExit?: { period: number; atrMultiplier: number };
+  breakEvenAt?: { type: 'rr_ratio' | 'percentage'; value: number };
+  entryFilters?: StrategyFilters;
+  positionSizePct?: number;
 }
 
 
@@ -148,6 +175,8 @@ export interface StrategyResult {
   drawdownCurve: { time: number; drawdown: number }[];
   trades: StrategyTrade[];
   tearSheet: TearSheetMetrics;
+  /** Phase D: regime detected at backtest start (when regimeVariants present). */
+  detectedRegime?: Regime;
 }
 
 // Compute all indicator values for the strategy
@@ -239,63 +268,90 @@ function calcSupertrend(candles: OHLCV[], period = 10, multiplier = 3): number[]
   return out;
 }
 
-function getSourceValue(source: ConditionSource, index: number, indicators: Record<string, number[]>, constValue?: number): number {
-  if (source === 'value') return constValue ?? 0;
-  return indicators[source]?.[index] ?? NaN;
+/** MTF resolution context. Maps each base-bar index → that bar's index inside
+ *  every higher TF, and indicators is the union of base ('source') + HTF
+ *  ('tfId:source') keys. Without a context, the engine runs single-TF. */
+interface TFContext {
+  /** Per-TF mapping baseIndex → HTF index. */
+  maps: Record<string, number[]>;
 }
 
-function evaluateCondition(cond: RuleCondition, index: number, indicators: Record<string, number[]>): boolean {
-  const left = getSourceValue(cond.left, index, indicators);
-  const right = getSourceValue(cond.right, index, indicators, cond.rightValue);
+function tfKey(tf: string | undefined, source: ConditionSource): string {
+  return tf ? `${tf}:${source}` : source;
+}
 
+/** Resolve an indicator value for `source` at `baseIndex` offset by `offsetBars`
+ *  bars in the *condition's* timeframe. offsetBars=0 is the current bar. */
+function resolveAt(
+  source: ConditionSource,
+  baseIndex: number,
+  offsetBars: number,
+  indicators: Record<string, number[]>,
+  tfCtx: TFContext | null,
+  tf: string | undefined,
+  constValue?: number,
+): number {
+  if (source === 'value') return constValue ?? 0;
+  if (!tf || !tfCtx) {
+    const idx = baseIndex - offsetBars;
+    if (idx < 0) return NaN;
+    return indicators[source]?.[idx] ?? NaN;
+  }
+  const map = tfCtx.maps[tf];
+  if (!map) return NaN;
+  const htfIdx = (map[baseIndex] ?? -1) - offsetBars;
+  if (htfIdx < 0) return NaN;
+  return indicators[tfKey(tf, source)]?.[htfIdx] ?? NaN;
+}
+
+function evaluateCondition(
+  cond: RuleCondition,
+  index: number,
+  indicators: Record<string, number[]>,
+  tfCtx: TFContext | null,
+): boolean {
+  const tf = cond.timeframe;
+  const left = resolveAt(cond.left, index, 0, indicators, tfCtx, tf);
+  const right = resolveAt(cond.right, index, 0, indicators, tfCtx, tf, cond.rightValue);
   if (isNaN(left) || isNaN(right)) return false;
 
   switch (cond.operator) {
     case '>': return left > right;
     case '<': return left < right;
     case 'crosses_above': {
-      if (index < 1) return false;
-      const prevLeft = getSourceValue(cond.left, index - 1, indicators);
-      const prevRight = getSourceValue(cond.right, index - 1, indicators, cond.rightValue);
+      const prevLeft = resolveAt(cond.left, index, 1, indicators, tfCtx, tf);
+      const prevRight = resolveAt(cond.right, index, 1, indicators, tfCtx, tf, cond.rightValue);
       if (isNaN(prevLeft) || isNaN(prevRight)) return false;
       return prevLeft <= prevRight && left > right;
     }
     case 'crosses_below': {
-      if (index < 1) return false;
-      const prevLeft = getSourceValue(cond.left, index - 1, indicators);
-      const prevRight = getSourceValue(cond.right, index - 1, indicators, cond.rightValue);
+      const prevLeft = resolveAt(cond.left, index, 1, indicators, tfCtx, tf);
+      const prevRight = resolveAt(cond.right, index, 1, indicators, tfCtx, tf, cond.rightValue);
       if (isNaN(prevLeft) || isNaN(prevRight)) return false;
       return prevLeft >= prevRight && left < right;
     }
     case 'crosses_above_n':
     case 'crosses_below_n': {
-      // Confirmed cross: a base cross at some prior bar AND price has held
-      // the new relationship for every bar since (no whipsaw).
       const n = Math.max(1, cond.confirmBars ?? 2);
-      if (index < n) return false;
       const wantAbove = cond.operator === 'crosses_above_n';
-      // All last n bars must satisfy the post-cross side.
       for (let k = 0; k < n; k++) {
-        const l = getSourceValue(cond.left, index - k, indicators);
-        const r = getSourceValue(cond.right, index - k, indicators, cond.rightValue);
+        const l = resolveAt(cond.left, index, k, indicators, tfCtx, tf);
+        const r = resolveAt(cond.right, index, k, indicators, tfCtx, tf, cond.rightValue);
         if (isNaN(l) || isNaN(r)) return false;
         if (wantAbove ? !(l > r) : !(l < r)) return false;
       }
-      // Bar before the window must be on the other side (the actual cross).
-      const baseL = getSourceValue(cond.left, index - n, indicators);
-      const baseR = getSourceValue(cond.right, index - n, indicators, cond.rightValue);
+      const baseL = resolveAt(cond.left, index, n, indicators, tfCtx, tf);
+      const baseR = resolveAt(cond.right, index, n, indicators, tfCtx, tf, cond.rightValue);
       if (isNaN(baseL) || isNaN(baseR)) return false;
       return wantAbove ? baseL <= baseR : baseL >= baseR;
     }
     case 'rises_n':
     case 'falls_n': {
-      // Monotonic series direction over the last N bars (histogram flip etc.).
       const n = Math.max(1, cond.confirmBars ?? 2);
-      if (index < n) return false;
       const wantRise = cond.operator === 'rises_n';
       for (let k = 0; k < n; k++) {
-        const cur = getSourceValue(cond.left, index - k, indicators);
-        const prev = getSourceValue(cond.left, index - k - 1, indicators);
+        const cur = resolveAt(cond.left, index, k, indicators, tfCtx, tf);
+        const prev = resolveAt(cond.left, index, k + 1, indicators, tfCtx, tf);
         if (isNaN(cur) || isNaN(prev)) return false;
         if (wantRise ? !(cur > prev) : !(cur < prev)) return false;
       }
@@ -305,20 +361,31 @@ function evaluateCondition(cond: RuleCondition, index: number, indicators: Recor
   return false;
 }
 
-function evaluateAllConditions(conditions: RuleCondition[], index: number, indicators: Record<string, number[]>, op: LogicOp = 'AND'): boolean {
+function evaluateAllConditions(
+  conditions: RuleCondition[],
+  index: number,
+  indicators: Record<string, number[]>,
+  tfCtx: TFContext | null,
+  op: LogicOp = 'AND',
+): boolean {
   if (conditions.length === 0) return false;
   return op === 'OR'
-    ? conditions.some(c => evaluateCondition(c, index, indicators))
-    : conditions.every(c => evaluateCondition(c, index, indicators));
+    ? conditions.some(c => evaluateCondition(c, index, indicators, tfCtx))
+    : conditions.every(c => evaluateCondition(c, index, indicators, tfCtx));
 }
 
-function evaluateLogicNode(node: LogicNode, index: number, indicators: Record<string, number[]>): boolean {
-  if (node.kind === 'cond') return evaluateCondition(node.cond, index, indicators);
-  if (node.kind === 'not') return !evaluateLogicNode(node.child, index, indicators);
+function evaluateLogicNode(
+  node: LogicNode,
+  index: number,
+  indicators: Record<string, number[]>,
+  tfCtx: TFContext | null,
+): boolean {
+  if (node.kind === 'cond') return evaluateCondition(node.cond, index, indicators, tfCtx);
+  if (node.kind === 'not') return !evaluateLogicNode(node.child, index, indicators, tfCtx);
   if (node.children.length === 0) return false;
   return node.op === 'OR'
-    ? node.children.some(c => evaluateLogicNode(c, index, indicators))
-    : node.children.every(c => evaluateLogicNode(c, index, indicators));
+    ? node.children.some(c => evaluateLogicNode(c, index, indicators, tfCtx))
+    : node.children.every(c => evaluateLogicNode(c, index, indicators, tfCtx));
 }
 
 /** Collect every RuleCondition reachable in a tree (used for warmup detection). */
@@ -335,9 +402,10 @@ function evaluateSide(
   tree: LogicNode | undefined,
   conditions: RuleCondition[],
   op: LogicOp,
+  tfCtx: TFContext | null,
 ): boolean {
-  if (tree) return evaluateLogicNode(tree, index, indicators);
-  return evaluateAllConditions(conditions, index, indicators, op);
+  if (tree) return evaluateLogicNode(tree, index, indicators, tfCtx);
+  return evaluateAllConditions(conditions, index, indicators, tfCtx, op);
 }
 
 function getStrategyWarmup(strategy: StrategyDefinition): number {
@@ -381,8 +449,56 @@ function getMaxBarsInTrade(candleCount: number, startIndex: number): number {
   return Math.max(8, Math.min(40, Math.floor(activeBars * 0.18)));
 }
 
-export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition): StrategyResult {
+export function runCustomStrategy(candles: OHLCV[], inputStrategy: StrategyDefinition): StrategyResult {
+  // Phase D — pick a regime variant (once, on the whole window) and merge
+  // overrides into the working strategy. Indicators/conditions are fixed; only
+  // risk knobs + filters flex with the regime.
+  let detectedRegime: Regime | undefined;
+  let strategy: StrategyDefinition = inputStrategy;
+  if (inputStrategy.regimeVariants && Object.keys(inputStrategy.regimeVariants).length > 0) {
+    detectedRegime = detectDominantRegime(candles);
+    const variant = inputStrategy.regimeVariants[detectedRegime];
+    if (variant) {
+      strategy = {
+        ...inputStrategy,
+        stopLoss: variant.stopLoss ?? inputStrategy.stopLoss,
+        takeProfit: variant.takeProfit ?? inputStrategy.takeProfit,
+        trailingStop: variant.trailingStop ?? inputStrategy.trailingStop,
+        chandelierExit: variant.chandelierExit ?? inputStrategy.chandelierExit,
+        breakEvenAt: variant.breakEvenAt ?? inputStrategy.breakEvenAt,
+        entryFilters: variant.entryFilters ?? inputStrategy.entryFilters,
+        positionSizePct: variant.positionSizePct ?? inputStrategy.positionSizePct,
+      };
+      console.log(`[Custom Backtest] Regime detected: ${detectedRegime} — variant overrides applied.`);
+    } else {
+      console.log(`[Custom Backtest] Regime detected: ${detectedRegime} — no variant defined, using defaults.`);
+    }
+  }
+
   const indicators = computeStrategyIndicators(candles, strategy.indicators);
+
+  // Phase D — MTF resampling. For each declared HTF, aggregate base candles
+  // and compute the same indicator set against the HTF series. Indicators
+  // are stored under "tfId:source" keys so resolveAt() can look them up.
+  let tfCtx: TFContext | null = null;
+  if (strategy.mtfTimeframes && strategy.mtfTimeframes.length > 0) {
+    const baseMin = inferBaseMinutes(candles);
+    const maps: Record<string, number[]> = {};
+    for (const spec of strategy.mtfTimeframes) {
+      if (spec.minutes <= baseMin) {
+        console.warn(`[MTF] Skipping ${spec.id}: ${spec.minutes}m <= base ${baseMin}m`);
+        continue;
+      }
+      const { htf, baseToHtf } = aggregateToTimeframe(candles, spec.minutes);
+      const htfIndicators = computeStrategyIndicators(htf, strategy.indicators);
+      for (const [source, series] of Object.entries(htfIndicators)) {
+        indicators[`${spec.id}:${source}`] = series;
+      }
+      maps[spec.id] = baseToHtf;
+    }
+    if (Object.keys(maps).length > 0) tfCtx = { maps };
+  }
+
   const atr = calcATR(candles);
   const filterCtx = strategy.entryFilters ? buildFilterContext(candles) : null;
   const commPct = strategy.commissionPct;
@@ -605,12 +721,12 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
     // --- 5. Evaluate signals on CLOSED bar — schedule for next bar's open ---
     if (i < candles.length - 1) {
       if (inPosition && !pendingExit) {
-        if (evaluateSide(i, indicators, strategy.exitTree, strategy.exitConditions, strategy.exitLogic ?? 'AND')) {
+        if (evaluateSide(i, indicators, strategy.exitTree, strategy.exitConditions, strategy.exitLogic ?? 'AND', tfCtx)) {
           pendingExit = true;
           exitSignals++;
         }
       } else if (!inPosition && !pendingEntry) {
-        if (evaluateSide(i, indicators, strategy.entryTree, strategy.entryConditions, strategy.entryLogic ?? 'AND')) {
+        if (evaluateSide(i, indicators, strategy.entryTree, strategy.entryConditions, strategy.entryLogic ?? 'AND', tfCtx)) {
           // Gate on entry filters (volume / time-of-day / regime). Exits ignore filters.
           if (!filterCtx || passesFilters(i, candles, strategy.entryFilters, filterCtx)) {
             pendingEntry = true;
@@ -676,6 +792,7 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
     winningTrades: wins.length, losingTrades: losses.length,
     avgWin, avgLoss, equityCurve, drawdownCurve, trades,
     tearSheet,
+    detectedRegime,
   };
 }
 
