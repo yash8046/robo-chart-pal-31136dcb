@@ -351,7 +351,7 @@ function LeaderCard({ title, icon: Icon, accent, empty, children, page, pageSize
 function LeaderRow({ rank, name, sub, value, valueTone, hint, hintTone }: any) {
   const toneClass = (t?: string) => t === 'pos' ? 'text-emerald-400' : t === 'neg' ? 'text-rose-400' : 'text-foreground';
   return (
-    <div className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-white/[0.03]">
+    <div className="flex items-center gap-2 rounded-md px-1.5 py-2 hover:bg-white/[0.03] sm:gap-3 sm:px-2">
       <div className={cn(
         'grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold',
         rank === 1 ? 'bg-amber-500/20 text-amber-400'
@@ -359,13 +359,13 @@ function LeaderRow({ rank, name, sub, value, valueTone, hint, hintTone }: any) {
         : rank === 3 ? 'bg-orange-700/20 text-orange-400'
         : 'bg-white/5 text-muted-foreground',
       )}>{rank}</div>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 overflow-hidden">
         <div className="truncate text-sm font-medium">{name}</div>
         {sub && <div className="truncate text-xs text-muted-foreground">{sub}</div>}
       </div>
-      <div className="text-right">
-        <div className={cn('text-sm font-semibold tabular-nums', toneClass(valueTone))}>{value}</div>
-        {hint && <div className={cn('text-[10px] tabular-nums', toneClass(hintTone) === 'text-foreground' ? 'text-muted-foreground' : toneClass(hintTone))}>{hint}</div>}
+      <div className="shrink-0 max-w-[40%] text-right">
+        <div className={cn('truncate text-sm font-semibold tabular-nums', toneClass(valueTone))}>{value}</div>
+        {hint && <div className={cn('truncate text-[10px] tabular-nums', toneClass(hintTone) === 'text-foreground' ? 'text-muted-foreground' : toneClass(hintTone))}>{hint}</div>}
       </div>
     </div>
   );
@@ -401,9 +401,9 @@ function Section({ title, icon: Icon, children }: any) {
 
 function Row({ label, value, danger }: { label: string; value: any; danger?: boolean }) {
   return (
-    <div className="flex items-center justify-between border-b border-white/5 py-1.5 text-sm last:border-0">
-      <span className="text-muted-foreground">{label}</span>
-      <span className={cn('font-medium tabular-nums', danger && 'text-destructive')}>{value ?? '—'}</span>
+    <div className="flex items-center justify-between gap-3 border-b border-white/5 py-1.5 text-sm last:border-0">
+      <span className="min-w-0 flex-1 truncate text-muted-foreground">{label}</span>
+      <span className={cn('shrink-0 truncate text-right font-medium tabular-nums max-w-[55%]', danger && 'text-destructive')}>{value ?? '—'}</span>
     </div>
   );
 }
