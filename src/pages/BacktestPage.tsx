@@ -749,27 +749,27 @@ export default function BacktestPage() {
       setPresetCandleCount(candles.length); setPresetDataTimestamp(Date.now());
       setPresetPeriodLabel(formatBacktestPeriod(candles));
       if (candles.length < 80) { setPresetError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); return false; }
-      // Pick realistic broker fees: Indian stocks → INR table, US stocks/crypto → USD via live FX.
+      // Pick realistic broker fees + slippage / risk profile from the active
+      // Asset-Class Pack. 'auto' resolves via symbol heuristics.
       const usdToInr = useCryptoStore.getState().usdToInr;
-      let chargeMarket: ChargeMarket;
-      let usdInrRate = 1;
-      if (assetType === 'crypto') {
-        chargeMarket = 'crypto';
-        usdInrRate = usdToInr;
-      } else {
-        const selectedStock = stockOptions.find(s => s.symbol === presetSymbol);
-        const yahooSymbol = selectedStock?.yahoo_symbol || presetSymbol;
-        if (isIndianYahooSymbol(yahooSymbol)) {
-          chargeMarket = 'in_stock';
-        } else {
-          chargeMarket = 'us_stock';
-          usdInrRate = usdToInr;
-        }
-      }
-      const backtestResult = runBacktest(candles, { ...presetConfig, chargeMarket, usdInrRate });
+      const selectedStockMeta = stockOptions.find(s => s.symbol === presetSymbol);
+      const yahooSymbol = selectedStockMeta?.yahoo_symbol || presetSymbol;
+      const pack = resolveActivePack(assetType, assetType === 'crypto' ? undefined : yahooSymbol);
+      const usdInrRate = pack.chargeMarket === 'in_stock' ? 1 : usdToInr;
+      const chargeMarket: ChargeMarket = pack.chargeMarket;
+      // Effective config = preset values overridden by pack-calibrated
+      // commission/slippage/risk and ATR stop bias for noisier assets.
+      const effectiveConfig: BacktestConfig = {
+        ...presetConfig,
+        commissionPct: pack.commissionPct,
+        slippagePct: pack.slippagePct,
+        maxRiskPerTrade: Math.min(presetConfig.maxRiskPerTrade, pack.maxRiskPerTrade),
+        stopLossATRMultiplier: presetConfig.stopLossATRMultiplier * pack.atrStopMultiplierBias,
+      };
+      const backtestResult = runBacktest(candles, { ...effectiveConfig, chargeMarket, usdInrRate });
       await showAdBeforeAction();
       setPresetResult(backtestResult);
-      saveLastSettings(LAST_PRESET_KEY, { assetType, presetSymbol, presetInterval, selectedPreset, presetDateRange, presetConfig });
+      saveLastSettings(LAST_PRESET_KEY, { assetType, presetSymbol, presetInterval, selectedPreset, assetPack, presetDateRange, presetConfig });
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
       return true;
