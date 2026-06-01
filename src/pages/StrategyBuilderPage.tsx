@@ -211,8 +211,9 @@ const flatToTree = (conds: RuleCondition[], op: LogicOp): LogicNode => ({
 });
 
 const treeToFlat = (node: LogicNode): { conditions: RuleCondition[]; op: LogicOp } => {
-  // Best-effort flatten: only top-level conds are preserved; nested groups are lost.
+  // Best-effort flatten: only top-level conds are preserved; nested groups/NOTs are lost.
   if (node.kind === 'cond') return { conditions: [node.cond], op: 'AND' };
+  if (node.kind === 'not') return treeToFlat(node.child);
   return {
     op: node.op,
     conditions: node.children.filter(c => c.kind === 'cond').map(c => (c as { kind: 'cond'; cond: RuleCondition }).cond),
@@ -237,7 +238,29 @@ function LogicTreeEditor({
       />
     );
   }
+  if (root.kind === 'not') {
+    // NOT wrapper — render the child inverted. Builder doesn't author these
+    // today but presets/NL→strategy may produce them; preserve on edit.
+    return (
+      <div className="rounded-xl border border-muted-foreground/20 p-2 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-[9px] font-bold text-muted-foreground font-mono">NOT</span>
+          <button type="button" onClick={() => onChange(null)} className="text-muted-foreground/60 hover:text-loss p-0.5 rounded">
+            <Trash2 className="w-3 h-3" />
+          </button>
+        </div>
+        <LogicTreeEditor
+          root={root.child}
+          onChange={c => onChange(c ? { ...root, child: c } : null)}
+          accent={accent}
+          depth={depth + 1}
+          path={path}
+        />
+      </div>
+    );
+  }
 
+  // After the cond/not guards above, root is narrowed to the group variant.
   const accentText = accent === 'gain' ? 'text-gain' : 'text-loss';
   const accentBg = accent === 'gain' ? 'bg-gain/10 border-gain/20' : 'bg-loss/10 border-loss/20';
   const updateChild = (idx: number, child: LogicNode | null) => {
