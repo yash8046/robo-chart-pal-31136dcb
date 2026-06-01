@@ -36,7 +36,9 @@ const MAX_RECENTLY_VIEWED = 6;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const RECOMMENDATIONS_CACHE_KEY = 'algoinsight-recommendations-cache';
 
-export const STOCK_CANDIDATES: Omit<RecommendationStock, 'reason' | 'tag' | 'score'>[] = [
+import { US_STOCK_UNIVERSE, US_STOCK_SET } from '@/data/usStockUniverse';
+
+const INDIAN_CANDIDATES: Omit<RecommendationStock, 'reason' | 'tag' | 'score'>[] = [
   { symbol: 'SBIN', name: 'State Bank of India', sector: 'Banking', price: 1100, changePercent: 0.63, volume: 7200000 },
   { symbol: 'HDFCBANK', name: 'HDFC Bank', sector: 'Banking', price: 965, changePercent: 1.84, volume: 9100000 },
   { symbol: 'ICICIBANK', name: 'ICICI Bank', sector: 'Banking', price: 1420, changePercent: 2.48, volume: 6800000 },
@@ -53,10 +55,24 @@ export const STOCK_CANDIDATES: Omit<RecommendationStock, 'reason' | 'tag' | 'sco
   { symbol: 'CIPLA', name: 'Cipla', sector: 'Healthcare', price: 1492, changePercent: 0.95, volume: 1800000 },
   { symbol: 'HINDUNILVR', name: 'Hindustan Unilever', sector: 'Consumer', price: 2478, changePercent: -0.44, volume: 1300000 },
   { symbol: 'ITC', name: 'ITC', sector: 'Consumer', price: 438, changePercent: 2.67, volume: 9800000 },
-  { symbol: 'AAPL', name: 'Apple', sector: 'Technology', price: 17850, changePercent: 1.75, volume: 58400000 },
-  { symbol: 'TSLA', name: 'Tesla', sector: 'Auto', price: 20840, changePercent: 3.45, volume: 102000000 },
-  { symbol: 'NVDA', name: 'NVIDIA', sector: 'Technology', price: 11980, changePercent: 4.16, volume: 212000000 },
 ];
+
+// US candidates derived from the 250-stock universe (placeholder price/volume — live values fetched on render).
+const US_CANDIDATES: Omit<RecommendationStock, 'reason' | 'tag' | 'score'>[] = US_STOCK_UNIVERSE.map((s) => ({
+  symbol: s.symbol,
+  name: s.name,
+  sector: s.sector,
+  price: 0,
+  changePercent: 0,
+  volume: 0,
+}));
+
+export const STOCK_CANDIDATES: Omit<RecommendationStock, 'reason' | 'tag' | 'score'>[] = [
+  ...INDIAN_CANDIDATES,
+  ...US_CANDIDATES,
+];
+
+const isUsCandidate = (symbol: string) => US_STOCK_SET.has(symbol);
 
 function normalizeStock(stock: any): RecentlyViewedStock | null {
   if (!stock?.symbol) return null;
