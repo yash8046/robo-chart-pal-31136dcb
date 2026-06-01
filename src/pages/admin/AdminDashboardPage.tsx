@@ -5,11 +5,14 @@ import { Badge } from '@/components/ui/badge';
 import {
   Users, TrendingUp, IndianRupee, Brain, Activity, CreditCard,
   ArrowUpRight, RefreshCw, Sparkles, Crown, Flame, BarChart3, Trophy, TrendingDown, Clock,
+  ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 type Stats = any;
+
+const PAGE_SIZE = 10;
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
@@ -17,6 +20,14 @@ export default function AdminDashboardPage() {
   const [boards, setBoards] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [pages, setPages] = useState<Record<string, number>>({
+    most_active: 0, top_symbols: 0, top_profit: 0, top_loss: 0, recent_trades: 0,
+  });
+  const setPage = (k: string, n: number) => setPages(p => ({ ...p, [k]: Math.max(0, n) }));
+  const paginate = <T,>(arr: T[], k: string): T[] => {
+    const start = (pages[k] || 0) * PAGE_SIZE;
+    return (arr || []).slice(start, start + PAGE_SIZE);
+  };
 
   const load = async () => {
     setLoading(true); setErr(null);
@@ -134,11 +145,15 @@ export default function AdminDashboardPage() {
 
       {/* Trading leaderboards */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <LeaderCard title="Most Active Users (30d)" icon={Flame} accent="text-orange-400" empty="No trades yet.">
-          {(boards?.most_active || []).map((r: any, i: number) => (
+        <LeaderCard
+          title="Most Active Users (30d)" icon={Flame} accent="text-orange-400" empty="No trades yet."
+          page={pages.most_active} pageSize={PAGE_SIZE} total={(boards?.most_active || []).length}
+          onPageChange={(n) => setPage('most_active', n)}
+        >
+          {paginate(boards?.most_active || [], 'most_active').map((r: any, i: number) => (
             <LeaderRow
               key={r.user_id}
-              rank={i + 1}
+              rank={pages.most_active * PAGE_SIZE + i + 1}
               name={r.full_name || r.email || r.user_id.slice(0, 8)}
               sub={r.email}
               value={`${r.trade_count} trades`}
@@ -148,11 +163,15 @@ export default function AdminDashboardPage() {
           ))}
         </LeaderCard>
 
-        <LeaderCard title="Most Traded Symbols (30d)" icon={BarChart3} accent="text-violet-400" empty="No symbol data.">
-          {(boards?.top_symbols || []).map((r: any, i: number) => (
+        <LeaderCard
+          title="Most Traded Symbols (30d)" icon={BarChart3} accent="text-violet-400" empty="No symbol data."
+          page={pages.top_symbols} pageSize={PAGE_SIZE} total={(boards?.top_symbols || []).length}
+          onPageChange={(n) => setPage('top_symbols', n)}
+        >
+          {paginate(boards?.top_symbols || [], 'top_symbols').map((r: any, i: number) => (
             <LeaderRow
               key={`${r.symbol}-${r.market}`}
-              rank={i + 1}
+              rank={pages.top_symbols * PAGE_SIZE + i + 1}
               name={r.symbol}
               sub={`${r.market || 'mkt'} · ${r.user_count} users`}
               value={`${r.trade_count} trades`}
@@ -161,11 +180,15 @@ export default function AdminDashboardPage() {
           ))}
         </LeaderCard>
 
-        <LeaderCard title="Top Profit Makers" icon={Trophy} accent="text-emerald-400" empty="No profitable users yet.">
-          {(boards?.top_profit || []).map((r: any, i: number) => (
+        <LeaderCard
+          title="Top Profit Makers" icon={Trophy} accent="text-emerald-400" empty="No profitable users yet."
+          page={pages.top_profit} pageSize={PAGE_SIZE} total={(boards?.top_profit || []).length}
+          onPageChange={(n) => setPage('top_profit', n)}
+        >
+          {paginate(boards?.top_profit || [], 'top_profit').map((r: any, i: number) => (
             <LeaderRow
               key={r.user_id}
-              rank={i + 1}
+              rank={pages.top_profit * PAGE_SIZE + i + 1}
               name={r.full_name || r.email || r.user_id.slice(0, 8)}
               sub={r.email}
               value={`+₹${fmtInt(r.total_pnl)}`}
@@ -175,11 +198,15 @@ export default function AdminDashboardPage() {
           ))}
         </LeaderCard>
 
-        <LeaderCard title="Top Loss Makers" icon={TrendingDown} accent="text-rose-400" empty="No losses recorded.">
-          {(boards?.top_loss || []).map((r: any, i: number) => (
+        <LeaderCard
+          title="Top Loss Makers" icon={TrendingDown} accent="text-rose-400" empty="No losses recorded."
+          page={pages.top_loss} pageSize={PAGE_SIZE} total={(boards?.top_loss || []).length}
+          onPageChange={(n) => setPage('top_loss', n)}
+        >
+          {paginate(boards?.top_loss || [], 'top_loss').map((r: any, i: number) => (
             <LeaderRow
               key={r.user_id}
-              rank={i + 1}
+              rank={pages.top_loss * PAGE_SIZE + i + 1}
               name={r.full_name || r.email || r.user_id.slice(0, 8)}
               sub={r.email}
               value={`-₹${fmtInt(Math.abs(Number(r.total_pnl)))}`}
@@ -194,7 +221,7 @@ export default function AdminDashboardPage() {
         <div className="mb-3 flex items-center gap-2">
           <Clock className="h-4 w-4 text-muted-foreground" />
           <h3 className="text-sm font-semibold tracking-tight">Recent Trades</h3>
-          <span className="ml-auto text-xs text-muted-foreground">latest 20</span>
+          <span className="ml-auto text-xs text-muted-foreground">{(boards?.recent_trades || []).length} trades</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -212,7 +239,7 @@ export default function AdminDashboardPage() {
             <tbody>
               {(boards?.recent_trades || []).length === 0 ? (
                 <tr><td colSpan={7} className="px-2 py-6 text-center text-muted-foreground">No trades yet.</td></tr>
-              ) : (boards?.recent_trades || []).map((t: any) => {
+              ) : paginate(boards?.recent_trades || [], 'recent_trades').map((t: any) => {
                 const pnl = t.realized_pnl == null ? null : Number(t.realized_pnl);
                 return (
                   <tr key={t.id} className="border-b border-white/5 last:border-0">
@@ -251,7 +278,34 @@ export default function AdminDashboardPage() {
             </tbody>
           </table>
         </div>
+        <Pager
+          page={pages.recent_trades}
+          pageSize={PAGE_SIZE}
+          total={(boards?.recent_trades || []).length}
+          onPageChange={(n) => setPage('recent_trades', n)}
+        />
       </Card>
+    </div>
+  );
+}
+
+function Pager({ page, pageSize, total, onPageChange }: { page: number; pageSize: number; total: number; onPageChange: (n: number) => void }) {
+  if (!total || total <= pageSize) return null;
+  const totalPages = Math.ceil(total / pageSize);
+  const start = page * pageSize + 1;
+  const end = Math.min(total, (page + 1) * pageSize);
+  return (
+    <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/5 pt-3">
+      <span className="text-xs text-muted-foreground">{start}–{end} of {total}</span>
+      <div className="flex items-center gap-1">
+        <Button variant="outline" size="sm" disabled={page === 0} onClick={() => onPageChange(page - 1)}>
+          <ChevronLeft className="h-3.5 w-3.5" /> Prev
+        </Button>
+        <span className="px-2 text-xs text-muted-foreground tabular-nums">{page + 1} / {totalPages}</span>
+        <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => onPageChange(page + 1)}>
+          Next <ChevronRight className="h-3.5 w-3.5" />
+        </Button>
+      </div>
     </div>
   );
 }
@@ -274,7 +328,7 @@ function timeAgo(iso: string) {
   return `${d}d`;
 }
 
-function LeaderCard({ title, icon: Icon, accent, empty, children }: any) {
+function LeaderCard({ title, icon: Icon, accent, empty, children, page, pageSize, total, onPageChange }: any) {
   const arr = Array.isArray(children) ? children : [children];
   const hasItems = arr.filter(Boolean).length > 0;
   return (
@@ -282,8 +336,14 @@ function LeaderCard({ title, icon: Icon, accent, empty, children }: any) {
       <div className="mb-3 flex items-center gap-2">
         <Icon className={cn('h-4 w-4', accent)} />
         <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
+        {typeof total === 'number' && total > 0 && (
+          <span className="ml-auto text-xs text-muted-foreground">{total} total</span>
+        )}
       </div>
       {hasItems ? <div className="space-y-1">{children}</div> : <div className="py-6 text-center text-xs text-muted-foreground">{empty}</div>}
+      {typeof page === 'number' && typeof pageSize === 'number' && typeof total === 'number' && (
+        <Pager page={page} pageSize={pageSize} total={total} onPageChange={onPageChange} />
+      )}
     </Card>
   );
 }
