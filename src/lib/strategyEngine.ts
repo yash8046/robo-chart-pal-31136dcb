@@ -3,8 +3,11 @@ import { OHLCV, calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands, calcATR
 import { calculateCharges, type ChargeMarket } from './tradingCharges';
 import { computeTearSheet, type TearSheetMetrics } from './tearsheet';
 import { buildFilterContext, passesFilters, type StrategyFilters } from './strategyFilters';
+import { detectDominantRegime, aggregateToTimeframe, inferBaseMinutes, type Regime, type TimeframeSpec } from './strategyRegime';
 export type { StrategyFilters, TimeWindow } from './strategyFilters';
 export { FILTER_PRESETS } from './strategyFilters';
+export type { Regime, TimeframeSpec } from './strategyRegime';
+export { detectDominantRegime } from './strategyRegime';
 
 export type IndicatorType = 'EMA' | 'SMA' | 'RSI' | 'MACD' | 'BollingerBands' | 'ATR' | 'ADX' | 'VWAP' | 'Supertrend';
 
