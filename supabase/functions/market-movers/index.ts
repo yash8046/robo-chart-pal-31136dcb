@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { getYahooBase } from "../_shared/apiSettings.ts";
+import { US_POOL as US_POOL_SHARED, US_NAMES as US_NAMES_SHARED } from "../_shared/usStockUniverse.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -65,27 +66,10 @@ const NSE_NAMES: Record<string, string> = {
   BANKBARODA:"Bank of Baroda",PNB:"PNB",IOC:"IOC",GAIL:"GAIL"
 };
 
-// Popular US stocks
-const US_POOL = [
-  "AAPL","MSFT","GOOGL","AMZN","NVDA","META","TSLA","BRK-B","JPM","V",
-  "UNH","MA","JNJ","PG","HD","XOM","AVGO","LLY","COST","ABBV",
-  "MRK","PEP","KO","ADBE","CRM","WMT","BAC","NFLX","AMD","INTC",
-  "DIS","CSCO","PFE","CMCSA","VZ","T","NKE","MCD","PYPL","QCOM",
-  "AMAT","UBER","SQ","SNAP","COIN","PLTR","SOFI","RIVN","LCID","HOOD"
-];
-
-const US_NAMES: Record<string, string> = {
-  AAPL:"Apple",MSFT:"Microsoft",GOOGL:"Alphabet",AMZN:"Amazon",NVDA:"NVIDIA",
-  META:"Meta",TSLA:"Tesla","BRK-B":"Berkshire",JPM:"JPMorgan",V:"Visa",
-  UNH:"UnitedHealth",MA:"Mastercard",JNJ:"J&J",PG:"P&G",HD:"Home Depot",
-  XOM:"Exxon",AVGO:"Broadcom",LLY:"Eli Lilly",COST:"Costco",ABBV:"AbbVie",
-  MRK:"Merck",PEP:"PepsiCo",KO:"Coca-Cola",ADBE:"Adobe",CRM:"Salesforce",
-  WMT:"Walmart",BAC:"Bank of America",NFLX:"Netflix",AMD:"AMD",INTC:"Intel",
-  DIS:"Disney",CSCO:"Cisco",PFE:"Pfizer",CMCSA:"Comcast",VZ:"Verizon",
-  T:"AT&T",NKE:"Nike",MCD:"McDonald's",PYPL:"PayPal",QCOM:"Qualcomm",
-  AMAT:"Applied Materials",UBER:"Uber",SQ:"Block",SNAP:"Snap",COIN:"Coinbase",
-  PLTR:"Palantir",SOFI:"SoFi",RIVN:"Rivian",LCID:"Lucid",HOOD:"Robinhood"
-};
+// Popular US stocks (~250 names — shared with frontend universe).
+const US_POOL = US_POOL_SHARED;
+const US_NAMES = US_NAMES_SHARED;
+const US_SPARK_CHUNK = 50;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
