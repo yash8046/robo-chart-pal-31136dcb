@@ -47,14 +47,14 @@ export async function upsertCloudStrategy(strategy: StrategyDefinition): Promise
   if (!user) return { ok: false, error: 'not_authenticated' };
   const { error } = await supabase
     .from('strategy_definitions')
-    .upsert({
+    .upsert([{
       user_id: user.id,
       name: strategy.name,
       description: strategy.description ?? '',
       market: strategy.market,
       definition: strategy as unknown as Record<string, unknown>,
       source: 'manual',
-    }, { onConflict: 'user_id,name' });
+    }], { onConflict: 'user_id,name' });
   if (error) return { ok: false, error: error.message };
   return { ok: true };
 }
