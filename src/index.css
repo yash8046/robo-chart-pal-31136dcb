@@ -762,6 +762,22 @@ html.is-native [contenteditable="true"] {
     border: 0 !important;
     min-height: 32px;
   }
+  .admin-shell td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    max-width: 42%;
+    text-align: left;
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: hsl(var(--muted-foreground));
+    overflow-wrap: anywhere;
+  }
+  .admin-shell td:not([data-label])::before,
+  .admin-shell td[data-label=""]::before { content: none; }
+  .admin-shell td > * {
+    min-width: 0;
+    max-width: 100%;
+  }
   /* First cell acts as the "title row" of the card */
   .admin-shell tr > td:first-child {
     justify-content: flex-start;
@@ -771,6 +787,7 @@ html.is-native [contenteditable="true"] {
     border-bottom: 1px solid hsl(var(--border)) !important;
     font-weight: 600;
   }
+  .admin-shell tr > td:first-child::before { content: none; }
   /* Hide outer table scroll wrapper bars (no horizontal scroll needed now) */
   .admin-shell .overflow-x-auto { overflow-x: visible; }
 
@@ -822,11 +839,18 @@ html.is-native [contenteditable="true"] {
   .admin-shell button,
   .admin-shell a {
     max-width: 100%;
+    height: auto;
+    flex-wrap: wrap;
+    line-height: 1.15;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: normal;
     word-break: break-word;
   }
+  .admin-shell button > span,
+  .admin-shell a > span { min-width: 0; }
+  .admin-shell button svg,
+  .admin-shell a svg { flex-shrink: 0; }
   .admin-shell h1,
   .admin-shell h2,
   .admin-shell h3,
