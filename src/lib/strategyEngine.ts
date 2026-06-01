@@ -80,6 +80,16 @@ export interface StrategyDefinition {
   exitTree?: LogicNode;
   stopLoss: { type: StopLossType; value: number };
   takeProfit: { type: TakeProfitType; value: number };
+  /** Trailing stop: ratchets stopLossPrice up as price rises. Never moves down.
+   *  - percentage: stop trails N% below the highest close since entry.
+   *  - atr: stop trails N × ATR(14) below the highest close since entry. */
+  trailingStop?: { type: 'percentage' | 'atr'; value: number };
+  /** Chandelier exit: stop = highestHigh(period) − atr × multiplier. Replaces
+   *  the static stop once active and is recomputed each bar. */
+  chandelierExit?: { period: number; atrMultiplier: number };
+  /** Break-even: when unrealized profit reaches X (R-multiples for 'rr_ratio',
+   *  or % of entry for 'percentage'), move stop to entry price. One-shot. */
+  breakEvenAt?: { type: 'rr_ratio' | 'percentage'; value: number };
   initialCapital: number;
   positionSizePct: number; // % of capital per trade
   commissionPct: number;
