@@ -721,12 +721,12 @@ export function runCustomStrategy(candles: OHLCV[], inputStrategy: StrategyDefin
     // --- 5. Evaluate signals on CLOSED bar — schedule for next bar's open ---
     if (i < candles.length - 1) {
       if (inPosition && !pendingExit) {
-        if (evaluateSide(i, indicators, strategy.exitTree, strategy.exitConditions, strategy.exitLogic ?? 'AND')) {
+        if (evaluateSide(i, indicators, strategy.exitTree, strategy.exitConditions, strategy.exitLogic ?? 'AND', tfCtx)) {
           pendingExit = true;
           exitSignals++;
         }
       } else if (!inPosition && !pendingEntry) {
-        if (evaluateSide(i, indicators, strategy.entryTree, strategy.entryConditions, strategy.entryLogic ?? 'AND')) {
+        if (evaluateSide(i, indicators, strategy.entryTree, strategy.entryConditions, strategy.entryLogic ?? 'AND', tfCtx)) {
           // Gate on entry filters (volume / time-of-day / regime). Exits ignore filters.
           if (!filterCtx || passesFilters(i, candles, strategy.entryFilters, filterCtx)) {
             pendingEntry = true;
