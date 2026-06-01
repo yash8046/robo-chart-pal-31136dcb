@@ -241,13 +241,13 @@ function ExperimentEditor({
           <div className="flex h-40 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div>
         ) : (
           <div className="mt-4 space-y-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Key (immutable id)"><Input value={form.key} disabled={!!form.id} onChange={(e) => setForm({ ...form, key: e.target.value })} placeholder="onboarding_v2" /></Field>
               <Field label="Name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Onboarding v2" /></Field>
             </div>
             <Field label="Description"><Textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
             <Field label="Hypothesis"><Textarea rows={2} value={form.hypothesis} onChange={(e) => setForm({ ...form, hypothesis: e.target.value })} placeholder="If we shorten onboarding to 3 steps, then signup completion will increase 10%." /></Field>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Traffic %"><Input type="number" min={0} max={100} value={form.traffic_percentage} onChange={(e) => setForm({ ...form, traffic_percentage: Number(e.target.value) })} /></Field>
               <Field label="Primary metric"><Input value={form.primary_metric} onChange={(e) => setForm({ ...form, primary_metric: e.target.value })} placeholder="signup_completed" /></Field>
             </div>
@@ -260,15 +260,15 @@ function ExperimentEditor({
               <div className="space-y-2">
                 {variants.map((v, i) => (
                   <Card key={i} className="border-white/5 bg-white/[0.02] p-3">
-                    <div className="grid grid-cols-12 gap-2">
-                      <Input className="col-span-3 h-9 border-white/5 bg-transparent" placeholder="key" value={v.key} onChange={(e) => updateVariant(i, { key: e.target.value })} />
-                      <Input className="col-span-4 h-9 border-white/5 bg-transparent" placeholder="name" value={v.name} onChange={(e) => updateVariant(i, { name: e.target.value })} />
-                      <Input className="col-span-2 h-9 border-white/5 bg-transparent" type="number" placeholder="weight" value={v.weight} onChange={(e) => updateVariant(i, { weight: Number(e.target.value) })} />
-                      <label className="col-span-2 flex items-center gap-1.5 text-xs">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-12">
+                      <Input className="h-9 border-white/5 bg-transparent sm:col-span-3" placeholder="key" value={v.key} onChange={(e) => updateVariant(i, { key: e.target.value })} />
+                      <Input className="h-9 border-white/5 bg-transparent sm:col-span-4" placeholder="name" value={v.name} onChange={(e) => updateVariant(i, { name: e.target.value })} />
+                      <Input className="h-9 border-white/5 bg-transparent sm:col-span-2" type="number" placeholder="weight" value={v.weight} onChange={(e) => updateVariant(i, { weight: Number(e.target.value) })} />
+                      <label className="flex items-center gap-1.5 text-xs sm:col-span-2">
                         <input type="checkbox" checked={v.is_control} onChange={(e) => setVariants((arr) => arr.map((x, idx) => ({ ...x, is_control: idx === i ? e.target.checked : (e.target.checked ? false : x.is_control) })))} />
                         Control
                       </label>
-                      <Button size="icon" variant="ghost" className="col-span-1 h-9 w-9" onClick={() => removeVariant(i)} disabled={!!v.id}><X className="h-4 w-4" /></Button>
+                      <Button size="icon" variant="ghost" className="h-9 w-full sm:col-span-1 sm:w-9" onClick={() => removeVariant(i)} disabled={!!v.id}><X className="h-4 w-4" /></Button>
                     </div>
                     <Textarea
                       rows={2}
