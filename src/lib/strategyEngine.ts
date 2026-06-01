@@ -2,6 +2,9 @@
 import { OHLCV, calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands, calcATR } from './technicalIndicators';
 import { calculateCharges, type ChargeMarket } from './tradingCharges';
 import { computeTearSheet, type TearSheetMetrics } from './tearsheet';
+import { buildFilterContext, passesFilters, type StrategyFilters } from './strategyFilters';
+export type { StrategyFilters, TimeWindow } from './strategyFilters';
+export { FILTER_PRESETS } from './strategyFilters';
 
 export type IndicatorType = 'EMA' | 'SMA' | 'RSI' | 'MACD' | 'BollingerBands' | 'ATR';
 
