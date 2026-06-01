@@ -766,7 +766,25 @@ export default function BacktestPage() {
         maxRiskPerTrade: Math.min(presetConfig.maxRiskPerTrade, pack.maxRiskPerTrade),
         stopLossATRMultiplier: presetConfig.stopLossATRMultiplier * pack.atrStopMultiplierBias,
       };
-      const backtestResult = runBacktest(candles, { ...effectiveConfig, chargeMarket, usdInrRate });
+      // ---- v2 engine route: presets with a full StrategyDefinition run
+      // through the custom rule engine; AI Ensemble keeps the legacy ensemble. ----
+      let backtestResult: BacktestResult;
+      if (hasV2Strategy(selectedPreset)) {
+        const v2 = getPresetStrategy(selectedPreset)!;
+        const v2Strategy: StrategyDefinition = {
+          ...v2,
+          market: assetType === 'crypto' ? 'crypto' : 'stocks',
+          commissionPct: pack.commissionPct,
+          slippagePct: pack.slippagePct,
+          stopLoss: { ...v2.stopLoss, value: v2.stopLoss.value * pack.atrStopMultiplierBias },
+          chargeMarket,
+          usdInrRate,
+        };
+        const stratResult = await runCustomStrategyAsync(candles, v2Strategy);
+        backtestResult = adaptStrategyResultToBacktest(stratResult);
+      } else {
+        backtestResult = runBacktest(candles, { ...effectiveConfig, chargeMarket, usdInrRate });
+      }
       await showAdBeforeAction();
       setPresetResult(backtestResult);
       saveLastSettings(LAST_PRESET_KEY, { assetType, presetSymbol, presetInterval, selectedPreset, assetPack, presetDateRange, presetConfig });
