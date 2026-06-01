@@ -268,63 +268,90 @@ function calcSupertrend(candles: OHLCV[], period = 10, multiplier = 3): number[]
   return out;
 }
 
-function getSourceValue(source: ConditionSource, index: number, indicators: Record<string, number[]>, constValue?: number): number {
-  if (source === 'value') return constValue ?? 0;
-  return indicators[source]?.[index] ?? NaN;
+/** MTF resolution context. Maps each base-bar index → that bar's index inside
+ *  every higher TF, and indicators is the union of base ('source') + HTF
+ *  ('tfId:source') keys. Without a context, the engine runs single-TF. */
+interface TFContext {
+  /** Per-TF mapping baseIndex → HTF index. */
+  maps: Record<string, number[]>;
 }
 
-function evaluateCondition(cond: RuleCondition, index: number, indicators: Record<string, number[]>): boolean {
-  const left = getSourceValue(cond.left, index, indicators);
-  const right = getSourceValue(cond.right, index, indicators, cond.rightValue);
+function tfKey(tf: string | undefined, source: ConditionSource): string {
+  return tf ? `${tf}:${source}` : source;
+}
 
+/** Resolve an indicator value for `source` at `baseIndex` offset by `offsetBars`
+ *  bars in the *condition's* timeframe. offsetBars=0 is the current bar. */
+function resolveAt(
+  source: ConditionSource,
+  baseIndex: number,
+  offsetBars: number,
+  indicators: Record<string, number[]>,
+  tfCtx: TFContext | null,
+  tf: string | undefined,
+  constValue?: number,
+): number {
+  if (source === 'value') return constValue ?? 0;
+  if (!tf || !tfCtx) {
+    const idx = baseIndex - offsetBars;
+    if (idx < 0) return NaN;
+    return indicators[source]?.[idx] ?? NaN;
+  }
+  const map = tfCtx.maps[tf];
+  if (!map) return NaN;
+  const htfIdx = (map[baseIndex] ?? -1) - offsetBars;
+  if (htfIdx < 0) return NaN;
+  return indicators[tfKey(tf, source)]?.[htfIdx] ?? NaN;
+}
+
+function evaluateCondition(
+  cond: RuleCondition,
+  index: number,
+  indicators: Record<string, number[]>,
+  tfCtx: TFContext | null,
+): boolean {
+  const tf = cond.timeframe;
+  const left = resolveAt(cond.left, index, 0, indicators, tfCtx, tf);
+  const right = resolveAt(cond.right, index, 0, indicators, tfCtx, tf, cond.rightValue);
   if (isNaN(left) || isNaN(right)) return false;
 
   switch (cond.operator) {
     case '>': return left > right;
     case '<': return left < right;
     case 'crosses_above': {
-      if (index < 1) return false;
-      const prevLeft = getSourceValue(cond.left, index - 1, indicators);
-      const prevRight = getSourceValue(cond.right, index - 1, indicators, cond.rightValue);
+      const prevLeft = resolveAt(cond.left, index, 1, indicators, tfCtx, tf);
+      const prevRight = resolveAt(cond.right, index, 1, indicators, tfCtx, tf, cond.rightValue);
       if (isNaN(prevLeft) || isNaN(prevRight)) return false;
       return prevLeft <= prevRight && left > right;
     }
     case 'crosses_below': {
-      if (index < 1) return false;
-      const prevLeft = getSourceValue(cond.left, index - 1, indicators);
-      const prevRight = getSourceValue(cond.right, index - 1, indicators, cond.rightValue);
+      const prevLeft = resolveAt(cond.left, index, 1, indicators, tfCtx, tf);
+      const prevRight = resolveAt(cond.right, index, 1, indicators, tfCtx, tf, cond.rightValue);
       if (isNaN(prevLeft) || isNaN(prevRight)) return false;
       return prevLeft >= prevRight && left < right;
     }
     case 'crosses_above_n':
     case 'crosses_below_n': {
-      // Confirmed cross: a base cross at some prior bar AND price has held
-      // the new relationship for every bar since (no whipsaw).
       const n = Math.max(1, cond.confirmBars ?? 2);
-      if (index < n) return false;
       const wantAbove = cond.operator === 'crosses_above_n';
-      // All last n bars must satisfy the post-cross side.
       for (let k = 0; k < n; k++) {
-        const l = getSourceValue(cond.left, index - k, indicators);
-        const r = getSourceValue(cond.right, index - k, indicators, cond.rightValue);
+        const l = resolveAt(cond.left, index, k, indicators, tfCtx, tf);
+        const r = resolveAt(cond.right, index, k, indicators, tfCtx, tf, cond.rightValue);
         if (isNaN(l) || isNaN(r)) return false;
         if (wantAbove ? !(l > r) : !(l < r)) return false;
       }
-      // Bar before the window must be on the other side (the actual cross).
-      const baseL = getSourceValue(cond.left, index - n, indicators);
-      const baseR = getSourceValue(cond.right, index - n, indicators, cond.rightValue);
+      const baseL = resolveAt(cond.left, index, n, indicators, tfCtx, tf);
+      const baseR = resolveAt(cond.right, index, n, indicators, tfCtx, tf, cond.rightValue);
       if (isNaN(baseL) || isNaN(baseR)) return false;
       return wantAbove ? baseL <= baseR : baseL >= baseR;
     }
     case 'rises_n':
     case 'falls_n': {
-      // Monotonic series direction over the last N bars (histogram flip etc.).
       const n = Math.max(1, cond.confirmBars ?? 2);
-      if (index < n) return false;
       const wantRise = cond.operator === 'rises_n';
       for (let k = 0; k < n; k++) {
-        const cur = getSourceValue(cond.left, index - k, indicators);
-        const prev = getSourceValue(cond.left, index - k - 1, indicators);
+        const cur = resolveAt(cond.left, index, k, indicators, tfCtx, tf);
+        const prev = resolveAt(cond.left, index, k + 1, indicators, tfCtx, tf);
         if (isNaN(cur) || isNaN(prev)) return false;
         if (wantRise ? !(cur > prev) : !(cur < prev)) return false;
       }
@@ -334,20 +361,31 @@ function evaluateCondition(cond: RuleCondition, index: number, indicators: Recor
   return false;
 }
 
-function evaluateAllConditions(conditions: RuleCondition[], index: number, indicators: Record<string, number[]>, op: LogicOp = 'AND'): boolean {
+function evaluateAllConditions(
+  conditions: RuleCondition[],
+  index: number,
+  indicators: Record<string, number[]>,
+  tfCtx: TFContext | null,
+  op: LogicOp = 'AND',
+): boolean {
   if (conditions.length === 0) return false;
   return op === 'OR'
-    ? conditions.some(c => evaluateCondition(c, index, indicators))
-    : conditions.every(c => evaluateCondition(c, index, indicators));
+    ? conditions.some(c => evaluateCondition(c, index, indicators, tfCtx))
+    : conditions.every(c => evaluateCondition(c, index, indicators, tfCtx));
 }
 
-function evaluateLogicNode(node: LogicNode, index: number, indicators: Record<string, number[]>): boolean {
-  if (node.kind === 'cond') return evaluateCondition(node.cond, index, indicators);
-  if (node.kind === 'not') return !evaluateLogicNode(node.child, index, indicators);
+function evaluateLogicNode(
+  node: LogicNode,
+  index: number,
+  indicators: Record<string, number[]>,
+  tfCtx: TFContext | null,
+): boolean {
+  if (node.kind === 'cond') return evaluateCondition(node.cond, index, indicators, tfCtx);
+  if (node.kind === 'not') return !evaluateLogicNode(node.child, index, indicators, tfCtx);
   if (node.children.length === 0) return false;
   return node.op === 'OR'
-    ? node.children.some(c => evaluateLogicNode(c, index, indicators))
-    : node.children.every(c => evaluateLogicNode(c, index, indicators));
+    ? node.children.some(c => evaluateLogicNode(c, index, indicators, tfCtx))
+    : node.children.every(c => evaluateLogicNode(c, index, indicators, tfCtx));
 }
 
 /** Collect every RuleCondition reachable in a tree (used for warmup detection). */
