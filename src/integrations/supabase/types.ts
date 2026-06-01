@@ -2065,6 +2065,8 @@ export type Database = {
           is_public: boolean
           market: string
           name: string
+          preset_id: string | null
+          preset_version: number | null
           source: string
           updated_at: string
           user_id: string
@@ -2077,6 +2079,8 @@ export type Database = {
           is_public?: boolean
           market?: string
           name: string
+          preset_id?: string | null
+          preset_version?: number | null
           source?: string
           updated_at?: string
           user_id: string
@@ -2089,6 +2093,8 @@ export type Database = {
           is_public?: boolean
           market?: string
           name?: string
+          preset_id?: string | null
+          preset_version?: number | null
           source?: string
           updated_at?: string
           user_id?: string
