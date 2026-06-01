@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { AppUpdate, AppUpdateAvailability, FlexibleUpdateState } from '@capawesome/capacitor-app-update';
+import { AppUpdate, AppUpdateAvailability, FlexibleUpdateInstallStatus } from '@capawesome/capacitor-app-update';
 import { useFeatureFlag } from '@/lib/featureFlags';
 import { Button } from '@/components/ui/button';
 import { Sparkles, ShieldCheck, Zap, Download } from 'lucide-react';
