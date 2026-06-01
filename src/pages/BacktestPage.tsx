@@ -717,7 +717,7 @@ export default function BacktestPage() {
     const newPreset: StrategyPreset = {
       id: `custom_${Date.now()}`, name: newStrategyName.trim(),
       description: newStrategyDesc.trim() || 'Custom strategy',
-      config: { ...presetConfig }, isCustom: true,
+      config: { ...presetConfig }, version: 1, isCustom: true,
     };
     const updated = [...customPresets, newPreset];
     setCustomPresets(updated); saveCustomPresets(updated);
