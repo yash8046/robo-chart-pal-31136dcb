@@ -225,10 +225,15 @@ export default function AdminDashboardPage() {
                       <div className="text-xs text-muted-foreground">{t.market}</div>
                     </td>
                     <td className="px-2 py-2">
-                      <Badge variant="outline" className={cn(
-                        'uppercase',
-                        t.side === 'buy' ? 'border-emerald-500/30 text-emerald-400' : 'border-rose-500/30 text-rose-400',
-                      )}>{t.side === 'buy' ? 'LONG' : 'SHORT'}</Badge>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <Badge variant="outline" className={cn(
+                          'uppercase',
+                          t.side === 'buy' ? 'border-emerald-500/30 text-emerald-400' : 'border-rose-500/30 text-rose-400',
+                        )}>{t.side === 'buy' ? 'LONG' : 'SHORT'}</Badge>
+                        {t.status === 'queued' && (
+                          <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-[10px] uppercase text-amber-400">Queued</Badge>
+                        )}
+                      </div>
                     </td>
                     <td className="px-2 py-2 text-right tabular-nums">{Number(t.quantity).toLocaleString('en-IN')}</td>
                     <td className="px-2 py-2 text-right tabular-nums">{t.currency === 'INR' ? '₹' : ''}{Number(t.price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
