@@ -552,9 +552,57 @@ export default function StrategyBuilderPage() {
             className="w-full glass-input text-foreground text-xs font-semibold px-3 py-2.5 rounded-xl" />
         </div>
 
+        {/* AI Generator */}
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-[10px] text-muted-foreground/70 tracking-wide uppercase font-medium">Describe your strategy</label>
+            <button
+              onClick={() => setNlOpen(o => !o)}
+              className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg glass-card text-primary hover:bg-primary/10 font-bold transition-colors"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {nlOpen ? 'Close' : 'AI Generate'}
+            </button>
+          </div>
+          {nlOpen && (
+            <div className="glass-card rounded-xl p-3 space-y-2 animate-fade-in">
+              <textarea
+                value={nlPrompt}
+                onChange={e => setNlPrompt(e.target.value.slice(0, 800))}
+                placeholder='e.g. "Go long when RSI crosses above 30 and price is above the 50 EMA. Exit when RSI > 70 or stop-loss at 2%."'
+                rows={3}
+                className="w-full glass-input text-foreground text-[11px] px-2.5 py-2 rounded-lg resize-none"
+              />
+              <div className="flex items-center justify-between text-[9px] text-muted-foreground/60">
+                <span>{nlPrompt.length}/800 · costs 2 credits</span>
+                <button
+                  onClick={generateFromPrompt}
+                  disabled={nlBusy || nlPrompt.trim().length < 8}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg btn-gradient-primary text-primary-foreground text-[10px] font-bold disabled:opacity-50 min-h-[32px]"
+                >
+                  {nlBusy ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                  {nlBusy ? 'Thinking…' : 'Generate'}
+                </button>
+              </div>
+              <p className="text-[9px] text-muted-foreground/50 italic">
+                AI Insight only — non-advisory. Always review the rules before running.
+              </p>
+            </div>
+          )}
+        </div>
+
         {/* Templates */}
         <div>
-          <label className="text-[10px] text-muted-foreground/70 block mb-2 tracking-wide uppercase font-medium">Templates</label>
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-[10px] text-muted-foreground/70 tracking-wide uppercase font-medium">Templates</label>
+            <span className="flex items-center gap-1 text-[9px] text-muted-foreground/60">
+              {cloudSyncing
+                ? <><RefreshCw className="w-3 h-3 animate-spin" /> Syncing…</>
+                : cloudReady
+                  ? <><Cloud className="w-3 h-3 text-gain" /> Cloud synced</>
+                  : <><CloudOff className="w-3 h-3" /> Local only</>}
+            </span>
+          </div>
           <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto overscroll-contain scrollbar-thin">
             {STRATEGY_TEMPLATES.map(t => (
               <button key={t.name} onClick={() => loadTemplate(t)}
@@ -581,6 +629,7 @@ export default function StrategyBuilderPage() {
             </div>
           )}
         </div>
+
 
         {/* Market & Asset */}
         <div className="space-y-3">
