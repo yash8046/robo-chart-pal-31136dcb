@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
   Users, TrendingUp, IndianRupee, Brain, Activity, CreditCard,
-  ArrowUpRight, RefreshCw, Sparkles, Crown,
+  ArrowUpRight, RefreshCw, Sparkles, Crown, Flame, BarChart3, Trophy, TrendingDown, Clock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
