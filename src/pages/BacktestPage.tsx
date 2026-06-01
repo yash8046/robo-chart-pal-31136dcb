@@ -830,8 +830,10 @@ export default function BacktestPage() {
         };
         const stratResult = await runCustomStrategyAsync(candles, v2Strategy);
         backtestResult = adaptStrategyResultToBacktest(stratResult);
+        setPresetRegime(stratResult.detectedRegime ?? null);
       } else {
         backtestResult = runBacktest(candles, { ...effectiveConfig, chargeMarket, usdInrRate });
+        setPresetRegime(null);
       }
       await showAdBeforeAction();
       setPresetResult(backtestResult);
