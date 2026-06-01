@@ -11,6 +11,7 @@ import { type OHLCV, type BacktestResult, type BacktestConfig, runBacktest } fro
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 import type { ChargeMarket } from '@/lib/tradingCharges';
+import { ASSET_PACKS, type AssetPackId, resolveActivePack } from '@/lib/assetClassPacks';
 import { supabase } from '@/integrations/supabase/client';
 import {
   type StrategyDefinition, type StrategyResult, type RuleCondition,
@@ -42,17 +43,20 @@ interface StrategyPreset {
   name: string;
   description: string;
   config: Partial<BacktestConfig>;
+  /** Bumped whenever a preset's defaults change. Lets saved strategies
+   *  warn the user if their saved version differs from the current built-in. */
+  version?: number;
   isCustom?: boolean;
 }
 
 const BUILTIN_PRESETS: StrategyPreset[] = [
-  { id: 'default', name: 'AI Ensemble', description: 'RSI + MACD + Bollinger + ADX combined signals', config: { minConfidence: 0.45 } },
-  { id: 'trend_follow', name: 'Trend Following', description: 'SMA crossover with ADX filter for strong trends', config: { minConfidence: 0.5, stopLossATRMultiplier: 2.5, takeProfitATRMultiplier: 5, maxRiskPerTrade: 0.02 } },
-  { id: 'mean_revert', name: 'Mean Reversion', description: 'RSI oversold/overbought + Bollinger Band bounce', config: { minConfidence: 0.4, stopLossATRMultiplier: 1.5, takeProfitATRMultiplier: 3, maxRiskPerTrade: 0.015 } },
-  { id: 'momentum', name: 'Momentum', description: 'MACD histogram + volume surge breakout', config: { minConfidence: 0.45, stopLossATRMultiplier: 2, takeProfitATRMultiplier: 4.5, maxRiskPerTrade: 0.025 } },
-  { id: 'conservative', name: 'Conservative', description: 'High confidence only, tight stops, 1% risk/trade', config: { minConfidence: 0.6, stopLossATRMultiplier: 1.5, takeProfitATRMultiplier: 3, maxRiskPerTrade: 0.01 } },
-  { id: 'aggressive', name: 'Aggressive', description: 'Lower confidence threshold, wider targets, 3% risk', config: { minConfidence: 0.35, stopLossATRMultiplier: 1.5, takeProfitATRMultiplier: 6, maxRiskPerTrade: 0.03 } },
-  { id: 'scalper', name: 'Scalper', description: 'Tight stops & targets for quick trades, low commission', config: { minConfidence: 0.4, stopLossATRMultiplier: 1, takeProfitATRMultiplier: 2, maxRiskPerTrade: 0.01, commissionPct: 0.0005 } },
+  { id: 'default', name: 'AI Ensemble', version: 1, description: 'RSI + MACD + Bollinger + ADX combined signals', config: { minConfidence: 0.45 } },
+  { id: 'trend_follow', name: 'Trend Following', version: 1, description: 'SMA crossover with ADX filter for strong trends', config: { minConfidence: 0.5, stopLossATRMultiplier: 2.5, takeProfitATRMultiplier: 5, maxRiskPerTrade: 0.02 } },
+  { id: 'mean_revert', name: 'Mean Reversion', version: 1, description: 'RSI oversold/overbought + Bollinger Band bounce', config: { minConfidence: 0.4, stopLossATRMultiplier: 1.5, takeProfitATRMultiplier: 3, maxRiskPerTrade: 0.015 } },
+  { id: 'momentum', name: 'Momentum', version: 1, description: 'MACD histogram + volume surge breakout', config: { minConfidence: 0.45, stopLossATRMultiplier: 2, takeProfitATRMultiplier: 4.5, maxRiskPerTrade: 0.025 } },
+  { id: 'conservative', name: 'Conservative', version: 1, description: 'High confidence only, tight stops, 1% risk/trade', config: { minConfidence: 0.6, stopLossATRMultiplier: 1.5, takeProfitATRMultiplier: 3, maxRiskPerTrade: 0.01 } },
+  { id: 'aggressive', name: 'Aggressive', version: 1, description: 'Lower confidence threshold, wider targets, 3% risk', config: { minConfidence: 0.35, stopLossATRMultiplier: 1.5, takeProfitATRMultiplier: 6, maxRiskPerTrade: 0.03 } },
+  { id: 'scalper', name: 'Scalper', version: 1, description: 'Tight stops & targets for quick trades, low commission', config: { minConfidence: 0.4, stopLossATRMultiplier: 1, takeProfitATRMultiplier: 2, maxRiskPerTrade: 0.01, commissionPct: 0.0005 } },
 ];
 
 const BUILTIN_PRESET_EXPLAINERS: Record<string, { about: string; works: string; bestFor: string }> = {
@@ -629,6 +633,7 @@ export default function BacktestPage() {
   const [showExplainer, setShowExplainer] = useState(false);
   const [stockOptions, setStockOptions] = useState<StockOption[]>([]);
   const [selectedPreset, setSelectedPreset] = useState(lastPreset.selectedPreset ?? 'default');
+  const [assetPack, setAssetPack] = useState<AssetPackId>(lastPreset.assetPack ?? 'auto');
   const [customPresets, setCustomPresets] = useState<StrategyPreset[]>(() => loadCustomPresets());
   const [showCreateStrategy, setShowCreateStrategy] = useState(false);
   const [newStrategyName, setNewStrategyName] = useState('');
@@ -712,7 +717,7 @@ export default function BacktestPage() {
     const newPreset: StrategyPreset = {
       id: `custom_${Date.now()}`, name: newStrategyName.trim(),
       description: newStrategyDesc.trim() || 'Custom strategy',
-      config: { ...presetConfig }, isCustom: true,
+      config: { ...presetConfig }, version: 1, isCustom: true,
     };
     const updated = [...customPresets, newPreset];
     setCustomPresets(updated); saveCustomPresets(updated);
@@ -744,27 +749,27 @@ export default function BacktestPage() {
       setPresetCandleCount(candles.length); setPresetDataTimestamp(Date.now());
       setPresetPeriodLabel(formatBacktestPeriod(candles));
       if (candles.length < 80) { setPresetError(`Only ${candles.length} candles in selected range. Need ≥80. Try a longer date range or shorter interval.`); return false; }
-      // Pick realistic broker fees: Indian stocks → INR table, US stocks/crypto → USD via live FX.
+      // Pick realistic broker fees + slippage / risk profile from the active
+      // Asset-Class Pack. 'auto' resolves via symbol heuristics.
       const usdToInr = useCryptoStore.getState().usdToInr;
-      let chargeMarket: ChargeMarket;
-      let usdInrRate = 1;
-      if (assetType === 'crypto') {
-        chargeMarket = 'crypto';
-        usdInrRate = usdToInr;
-      } else {
-        const selectedStock = stockOptions.find(s => s.symbol === presetSymbol);
-        const yahooSymbol = selectedStock?.yahoo_symbol || presetSymbol;
-        if (isIndianYahooSymbol(yahooSymbol)) {
-          chargeMarket = 'in_stock';
-        } else {
-          chargeMarket = 'us_stock';
-          usdInrRate = usdToInr;
-        }
-      }
-      const backtestResult = runBacktest(candles, { ...presetConfig, chargeMarket, usdInrRate });
+      const selectedStockMeta = stockOptions.find(s => s.symbol === presetSymbol);
+      const yahooSymbol = selectedStockMeta?.yahoo_symbol || presetSymbol;
+      const pack = resolveActivePack(assetPack, assetType, assetType === 'crypto' ? undefined : yahooSymbol);
+      const usdInrRate = pack.chargeMarket === 'in_stock' ? 1 : usdToInr;
+      const chargeMarket: ChargeMarket = pack.chargeMarket;
+      // Effective config = preset values overridden by pack-calibrated
+      // commission/slippage/risk and ATR stop bias for noisier assets.
+      const effectiveConfig: BacktestConfig = {
+        ...presetConfig,
+        commissionPct: pack.commissionPct,
+        slippagePct: pack.slippagePct,
+        maxRiskPerTrade: Math.min(presetConfig.maxRiskPerTrade, pack.maxRiskPerTrade),
+        stopLossATRMultiplier: presetConfig.stopLossATRMultiplier * pack.atrStopMultiplierBias,
+      };
+      const backtestResult = runBacktest(candles, { ...effectiveConfig, chargeMarket, usdInrRate });
       await showAdBeforeAction();
       setPresetResult(backtestResult);
-      saveLastSettings(LAST_PRESET_KEY, { assetType, presetSymbol, presetInterval, selectedPreset, presetDateRange, presetConfig });
+      saveLastSettings(LAST_PRESET_KEY, { assetType, presetSymbol, presetInterval, selectedPreset, assetPack, presetDateRange, presetConfig });
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
       return true;
@@ -1260,6 +1265,38 @@ export default function BacktestPage() {
           </div>
 
           {showExplainer && <BacktestExplainer onClose={() => setShowExplainer(false)} />}
+
+          {/* Asset-Class Pack — calibrates commission / slippage / risk to the market segment */}
+          <div className="glass-card rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <SectionHeader icon={<Layers className="w-3.5 h-3.5 text-primary" />} title="Asset Class" color="bg-primary/10" />
+              <span className="text-[10px] text-muted-foreground/60">
+                {(() => {
+                  const meta = stockOptions.find(s => s.symbol === presetSymbol);
+                  const ys = meta?.yahoo_symbol || presetSymbol;
+                  const p = resolveActivePack(assetPack, assetType, assetType === 'crypto' ? undefined : ys);
+                  return `${(p.commissionPct * 100).toFixed(3)}% fee • ${(p.slippagePct * 100).toFixed(3)}% slip`;
+                })()}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {ASSET_PACKS.map(p => (
+                <button
+                  key={p.id}
+                  onClick={() => setAssetPack(p.id)}
+                  className={`pill-chip px-3 py-1.5 text-[10px] sm:text-xs rounded-full active:scale-[0.96] font-medium transition-all ${
+                    assetPack === p.id ? 'pill-chip-active text-primary-foreground font-bold' : 'glass-card text-muted-foreground hover:text-foreground'
+                  }`}
+                  title={p.description}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+            <p className="text-[10px] text-muted-foreground/50 leading-relaxed">
+              {ASSET_PACKS.find(p => p.id === assetPack)?.description}
+            </p>
+          </div>
 
           {/* Strategy Presets — Card-based layout */}
           <div className="glass-card rounded-2xl p-4 space-y-3">
