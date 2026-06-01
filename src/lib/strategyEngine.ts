@@ -792,6 +792,7 @@ export function runCustomStrategy(candles: OHLCV[], inputStrategy: StrategyDefin
     winningTrades: wins.length, losingTrades: losses.length,
     avgWin, avgLoss, equityCurve, drawdownCurve, trades,
     tearSheet,
+    detectedRegime,
   };
 }
 
