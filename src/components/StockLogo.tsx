@@ -4,6 +4,7 @@ import metalGoldImg from '@/assets/metal-gold.jpg';
 import metalSilverImg from '@/assets/metal-silver.jpg';
 import metalPalladiumImg from '@/assets/metal-palladium.jpg';
 import metalPlatinumImg from '@/assets/metal-platinum.jpg';
+import { US_DOMAIN_MAP } from '@/data/usStockUniverse';
 
 /**
  * Module-level in-memory image cache.
@@ -274,7 +275,10 @@ function cleanSymbol(symbol: string): string {
 }
 
 function getDomain(symbol: string): string | null {
-  return SYMBOL_DOMAIN_MAP[cleanSymbol(symbol)] || null;
+  const clean = cleanSymbol(symbol);
+  // US universe is keyed on raw ticker (e.g. "BRK-B"), so try raw first.
+  const raw = symbol.replace(/\.NS$|\.BO$/, '').toUpperCase();
+  return SYMBOL_DOMAIN_MAP[clean] || US_DOMAIN_MAP[raw] || US_DOMAIN_MAP[clean] || null;
 }
 
 function getInitials(symbol: string, name?: string): string {

@@ -7,17 +7,22 @@ import {
   trackStockView,
   type RecentlyViewedStock,
   type RecommendationStock,
+  type RegionPreference,
   type TrackableStockView,
 } from '@/lib/recentlyViewedStocks';
+import { useUserRegion } from '@/hooks/useUserRegion';
 
 export function usePersonalization() {
+  const { user_region } = useUserRegion();
+  const regionPref: RegionPreference = user_region === 'GLOBAL' ? 'US' : 'IN';
+
   const [recentlyViewed, setRecentlyViewed] = useState<RecentlyViewedStock[]>(() => getRecentlyViewedStocks());
-  const [recommendations, setRecommendations] = useState<RecommendationStock[]>(() => getRecommendations());
+  const [recommendations, setRecommendations] = useState<RecommendationStock[]>(() => getRecommendations(regionPref));
 
   const refresh = useCallback(() => {
     setRecentlyViewed(getRecentlyViewedStocks());
-    setRecommendations(getRecommendations());
-  }, []);
+    setRecommendations(getRecommendations(regionPref));
+  }, [regionPref]);
 
   const trackView = useCallback((stock: TrackableStockView) => {
     trackStockView(stock);
@@ -44,6 +49,6 @@ export function usePersonalization() {
     recommendations,
     trackStockView: trackView,
     getRecentlyViewed: getRecentlyViewedStocks,
-    getRecommendations,
+    getRecommendations: () => getRecommendations(regionPref),
   };
 }

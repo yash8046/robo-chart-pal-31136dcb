@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { getYahooBase } from "../_shared/apiSettings.ts";
+import { US_POOL as US_POOL_SHARED, US_NAMES as US_NAMES_SHARED } from "../_shared/usStockUniverse.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -65,27 +66,10 @@ const NSE_NAMES: Record<string, string> = {
   BANKBARODA:"Bank of Baroda",PNB:"PNB",IOC:"IOC",GAIL:"GAIL"
 };
 
-// Popular US stocks
-const US_POOL = [
-  "AAPL","MSFT","GOOGL","AMZN","NVDA","META","TSLA","BRK-B","JPM","V",
-  "UNH","MA","JNJ","PG","HD","XOM","AVGO","LLY","COST","ABBV",
-  "MRK","PEP","KO","ADBE","CRM","WMT","BAC","NFLX","AMD","INTC",
-  "DIS","CSCO","PFE","CMCSA","VZ","T","NKE","MCD","PYPL","QCOM",
-  "AMAT","UBER","SQ","SNAP","COIN","PLTR","SOFI","RIVN","LCID","HOOD"
-];
-
-const US_NAMES: Record<string, string> = {
-  AAPL:"Apple",MSFT:"Microsoft",GOOGL:"Alphabet",AMZN:"Amazon",NVDA:"NVIDIA",
-  META:"Meta",TSLA:"Tesla","BRK-B":"Berkshire",JPM:"JPMorgan",V:"Visa",
-  UNH:"UnitedHealth",MA:"Mastercard",JNJ:"J&J",PG:"P&G",HD:"Home Depot",
-  XOM:"Exxon",AVGO:"Broadcom",LLY:"Eli Lilly",COST:"Costco",ABBV:"AbbVie",
-  MRK:"Merck",PEP:"PepsiCo",KO:"Coca-Cola",ADBE:"Adobe",CRM:"Salesforce",
-  WMT:"Walmart",BAC:"Bank of America",NFLX:"Netflix",AMD:"AMD",INTC:"Intel",
-  DIS:"Disney",CSCO:"Cisco",PFE:"Pfizer",CMCSA:"Comcast",VZ:"Verizon",
-  T:"AT&T",NKE:"Nike",MCD:"McDonald's",PYPL:"PayPal",QCOM:"Qualcomm",
-  AMAT:"Applied Materials",UBER:"Uber",SQ:"Block",SNAP:"Snap",COIN:"Coinbase",
-  PLTR:"Palantir",SOFI:"SoFi",RIVN:"Rivian",LCID:"Lucid",HOOD:"Robinhood"
-};
+// Popular US stocks (~250 names — shared with frontend universe).
+const US_POOL = US_POOL_SHARED;
+const US_NAMES = US_NAMES_SHARED;
+const US_SPARK_CHUNK = 50;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -102,26 +86,41 @@ serve(async (req) => {
     const names = isUS ? US_NAMES : NSE_NAMES;
     const suffix = isUS ? '' : '.NS';
 
-    const symbols = pool.map(s => `${s}${suffix}`).join(",");
-    // Fetch intraday spark data so we can render mini sparkline charts on each card.
-    const url = `${await getYahooBase()}/v8/finance/spark?symbols=${symbols}&range=1d&interval=5m`;
+    // Chunk requests so the URL doesn't blow up for the 250-symbol US pool.
+    const chunkSize = isUS ? US_SPARK_CHUNK : pool.length;
+    const chunks: string[][] = [];
+    for (let i = 0; i < pool.length; i += chunkSize) chunks.push(pool.slice(i, i + chunkSize));
 
-    const response = await fetchWithTimeout(url);
+    const yahooBase = await getYahooBase();
+    const chunkResults = await Promise.allSettled(chunks.map(async (chunk) => {
+      const symbols = chunk.map(s => `${s}${suffix}`).join(",");
+      const url = `${yahooBase}/v8/finance/spark?symbols=${symbols}&range=1d&interval=5m`;
+      const resp = await fetchWithTimeout(url);
+      if (!resp.ok) throw new Error(`spark http ${resp.status}`);
+      return resp.json();
+    }));
 
-    if (!response.ok) {
-      console.log("Spark API failed, using individual chart fallback");
-      const results = await fetchIndividual(pool.slice(0, 20), suffix, names);
+    const allEntries: any[] = [];
+    chunkResults.forEach((r) => {
+      if (r.status === 'fulfilled') {
+        const arr = r.value?.spark?.result || [];
+        allEntries.push(...arr);
+      }
+    });
+
+    if (allEntries.length === 0) {
+      console.log("Spark API empty across chunks, using individual chart fallback");
+      const results = await fetchIndividual(pool.slice(0, 30), suffix, names);
       results.sort((a: any, b: any) => b.change - a.change);
       const losers = [...results].reverse().filter((r: any) => r.change < 0).slice(0, count);
       return jsonResponse({ gainers: results.slice(0, count), losers, fallback: true });
     }
 
-    const data = await response.json();
     const results: any[] = [];
 
     for (const sym of pool) {
       const yahooSym = `${sym}${suffix}`;
-      const sparkData = data?.spark?.result?.find((r: any) => r.symbol === yahooSym);
+      const sparkData = allEntries.find((r: any) => r.symbol === yahooSym);
       if (!sparkData?.response?.[0]) continue;
 
       const meta = sparkData.response[0].meta;
