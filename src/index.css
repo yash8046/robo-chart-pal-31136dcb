@@ -788,6 +788,18 @@ html.is-native [contenteditable="true"] {
     font-weight: 600;
   }
   .admin-shell tr > td:first-child::before { content: none; }
+  .admin-shell td[colspan] {
+    display: block !important;
+    width: 100%;
+    text-align: center !important;
+    border-bottom: 0 !important;
+    margin-bottom: 0;
+  }
+  .admin-shell td[colspan]::before { content: none !important; }
+  .admin-shell td[colspan] > * {
+    margin-left: auto;
+    margin-right: auto;
+  }
   /* Hide outer table scroll wrapper bars (no horizontal scroll needed now) */
   .admin-shell .overflow-x-auto { overflow-x: visible; }
 
