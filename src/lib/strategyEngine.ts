@@ -418,6 +418,8 @@ export function runCustomStrategy(candles: OHLCV[], strategy: StrategyDefinition
   let barsInTrade = 0;
   let entryRisk = 0;        // |entry − stop| × qty, captured at fill for R-multiples
   let barsInPosition = 0;   // running tally for exposure %
+  let highestSinceEntry = 0; // tracked for trailing stop / chandelier exit
+  let breakEvenArmed = false; // one-shot guard for moveToBreakEven
   // Pending fills are filled at the OPEN of the next bar (eliminates look-ahead bias).
   let pendingEntry = false;
   let pendingExit = false;
