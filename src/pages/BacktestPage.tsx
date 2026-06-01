@@ -178,6 +178,39 @@ function saveLastSettings(key: string, data: unknown) {
   try { localStorage.setItem(key, JSON.stringify(data)); } catch { /* ignore quota */ }
 }
 
+// Adapter: StrategyResult (custom engine) → BacktestResult (legacy UI shape).
+// Lets the existing preset-mode UI render results from v2 preset strategies
+// without duplicating the equity / trade-table components.
+function adaptStrategyResultToBacktest(s: StrategyResult): BacktestResult {
+  const calmar = s.maxDrawdownPct > 0 ? s.totalReturnPct / s.maxDrawdownPct : 0;
+  return {
+    totalReturn: s.totalReturn,
+    totalReturnPct: s.totalReturnPct,
+    sharpeRatio: s.sharpeRatio,
+    maxDrawdown: s.maxDrawdown,
+    maxDrawdownPct: s.maxDrawdownPct,
+    winRate: s.winRate,
+    profitFactor: s.profitFactor,
+    totalTrades: s.totalTrades,
+    winningTrades: s.winningTrades,
+    losingTrades: s.losingTrades,
+    avgWin: s.avgWin,
+    avgLoss: s.avgLoss,
+    calmarRatio: calmar,
+    equityCurve: s.equityCurve,
+    trades: s.trades.map(t => ({
+      entryTime: t.entryTime, exitTime: t.exitTime,
+      entryPrice: t.entryPrice, exitPrice: t.exitPrice,
+      side: t.side, quantity: t.quantity, pnl: t.pnl, pnlPct: t.pnlPct,
+      signal: t.side === 'long' ? 'buy' : 'sell',
+      confidence: 1,
+      initialRisk: t.initialRisk,
+    })),
+    tearSheet: s.tearSheet,
+  };
+}
+
+
 
 // ============ Premium Sub-Components ============
 
