@@ -221,7 +221,7 @@ export default function AdminDashboardPage() {
         <div className="mb-3 flex items-center gap-2">
           <Clock className="h-4 w-4 text-muted-foreground" />
           <h3 className="text-sm font-semibold tracking-tight">Recent Trades</h3>
-          <span className="ml-auto text-xs text-muted-foreground">latest 20</span>
+          <span className="ml-auto text-xs text-muted-foreground">{(boards?.recent_trades || []).length} trades</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -239,7 +239,7 @@ export default function AdminDashboardPage() {
             <tbody>
               {(boards?.recent_trades || []).length === 0 ? (
                 <tr><td colSpan={7} className="px-2 py-6 text-center text-muted-foreground">No trades yet.</td></tr>
-              ) : (boards?.recent_trades || []).map((t: any) => {
+              ) : paginate(boards?.recent_trades || [], 'recent_trades').map((t: any) => {
                 const pnl = t.realized_pnl == null ? null : Number(t.realized_pnl);
                 return (
                   <tr key={t.id} className="border-b border-white/5 last:border-0">
@@ -278,7 +278,34 @@ export default function AdminDashboardPage() {
             </tbody>
           </table>
         </div>
+        <Pager
+          page={pages.recent_trades}
+          pageSize={PAGE_SIZE}
+          total={(boards?.recent_trades || []).length}
+          onPageChange={(n) => setPage('recent_trades', n)}
+        />
       </Card>
+    </div>
+  );
+}
+
+function Pager({ page, pageSize, total, onPageChange }: { page: number; pageSize: number; total: number; onPageChange: (n: number) => void }) {
+  if (!total || total <= pageSize) return null;
+  const totalPages = Math.ceil(total / pageSize);
+  const start = page * pageSize + 1;
+  const end = Math.min(total, (page + 1) * pageSize);
+  return (
+    <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/5 pt-3">
+      <span className="text-xs text-muted-foreground">{start}–{end} of {total}</span>
+      <div className="flex items-center gap-1">
+        <Button variant="outline" size="sm" disabled={page === 0} onClick={() => onPageChange(page - 1)}>
+          <ChevronLeft className="h-3.5 w-3.5" /> Prev
+        </Button>
+        <span className="px-2 text-xs text-muted-foreground tabular-nums">{page + 1} / {totalPages}</span>
+        <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => onPageChange(page + 1)}>
+          Next <ChevronRight className="h-3.5 w-3.5" />
+        </Button>
+      </div>
     </div>
   );
 }
@@ -301,7 +328,7 @@ function timeAgo(iso: string) {
   return `${d}d`;
 }
 
-function LeaderCard({ title, icon: Icon, accent, empty, children }: any) {
+function LeaderCard({ title, icon: Icon, accent, empty, children, page, pageSize, total, onPageChange }: any) {
   const arr = Array.isArray(children) ? children : [children];
   const hasItems = arr.filter(Boolean).length > 0;
   return (
@@ -309,8 +336,14 @@ function LeaderCard({ title, icon: Icon, accent, empty, children }: any) {
       <div className="mb-3 flex items-center gap-2">
         <Icon className={cn('h-4 w-4', accent)} />
         <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
+        {typeof total === 'number' && total > 0 && (
+          <span className="ml-auto text-xs text-muted-foreground">{total} total</span>
+        )}
       </div>
       {hasItems ? <div className="space-y-1">{children}</div> : <div className="py-6 text-center text-xs text-muted-foreground">{empty}</div>}
+      {typeof page === 'number' && typeof pageSize === 'number' && typeof total === 'number' && (
+        <Pager page={page} pageSize={pageSize} total={total} onPageChange={onPageChange} />
+      )}
     </Card>
   );
 }
