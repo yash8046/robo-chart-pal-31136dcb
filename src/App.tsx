@@ -398,6 +398,7 @@ const App = () => {
         <AuthProvider>
           <ConnectivityProvider>
           {Capacitor.isNativePlatform() && <SplashOverlay />}
+          {Capacitor.isNativePlatform() && <ForceUpdateGate />}
           <NativeThemeSync />
           <GamificationProvider>
         
