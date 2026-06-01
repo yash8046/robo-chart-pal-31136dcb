@@ -122,7 +122,7 @@ export const OPTIMIZABLE_PARAMS: OptimizableParam[] = [
   {
     id: 'sl_value',
     label: 'Stop-Loss Value',
-    hint: s => `${s.stopLoss.type === 'atr' ? 'ATR mult' : '%'} from entry`,
+    hint: 'ATR mult or % (matches SL type)',
     defaultMin: 0.5, defaultMax: 5, defaultStep: 0.25,
     isApplicable: () => true,
     get: s => s.stopLoss.value,
