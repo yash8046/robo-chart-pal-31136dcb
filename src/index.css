@@ -727,3 +727,88 @@ html.is-native [contenteditable="true"] {
 .admin-shell table,
 .admin-shell pre,
 .admin-shell code { overflow-wrap: normal; word-break: normal; }
+
+/* ============================================================
+   Android / mobile optimization for admin panel (<768px).
+   Auto-converts every table into stacked cards so no per-page
+   rewrite is needed. Also tightens dense grids and enforces
+   44px touch targets per project Core rule.
+   ============================================================ */
+@media (max-width: 767px) {
+  /* Tighter outer padding so cards reach edge-to-edge */
+  .admin-shell { padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
+
+  /* Table → stacked cards */
+  .admin-shell table { display: block; width: 100%; border-collapse: collapse; }
+  .admin-shell thead { display: none; }
+  .admin-shell tbody { display: block; width: 100%; }
+  .admin-shell tr {
+    display: block;
+    width: 100%;
+    margin-bottom: 0.5rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: 0.625rem;
+    background: hsl(var(--card) / 0.4);
+  }
+  .admin-shell tr:last-child { margin-bottom: 0; }
+  .admin-shell td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.375rem 0 !important;
+    text-align: right !important;
+    border: 0 !important;
+    min-height: 32px;
+  }
+  /* First cell acts as the "title row" of the card */
+  .admin-shell tr > td:first-child {
+    justify-content: flex-start;
+    text-align: left !important;
+    padding-bottom: 0.5rem !important;
+    margin-bottom: 0.25rem;
+    border-bottom: 1px solid hsl(var(--border)) !important;
+    font-weight: 600;
+  }
+  /* Hide outer table scroll wrapper bars (no horizontal scroll needed now) */
+  .admin-shell .overflow-x-auto { overflow-x: visible; }
+
+  /* Dense grids → at most 2 columns on phones */
+  .admin-shell [class*="md:grid-cols-3"],
+  .admin-shell [class*="md:grid-cols-4"],
+  .admin-shell [class*="md:grid-cols-5"],
+  .admin-shell [class*="md:grid-cols-6"],
+  .admin-shell [class*="lg:grid-cols-3"],
+  .admin-shell [class*="lg:grid-cols-4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Tiny KPI cards: keep them compact */
+  .admin-shell .grid > .rounded-lg,
+  .admin-shell .grid > .rounded-xl { padding: 0.625rem !important; }
+
+  /* 44px touch targets on every interactive control */
+  .admin-shell button,
+  .admin-shell [role="button"],
+  .admin-shell a.btn,
+  .admin-shell input:not([type="checkbox"]):not([type="radio"]),
+  .admin-shell select,
+  .admin-shell textarea {
+    min-height: 44px;
+  }
+  /* Allow tiny inline badges/icon buttons that explicitly opt out */
+  .admin-shell button.h-4,
+  .admin-shell button.h-5,
+  .admin-shell button.h-6,
+  .admin-shell button.h-7 { min-height: 0 !important; }
+
+  /* Headings: keep page titles readable but not huge */
+  .admin-shell h1 { font-size: 1.25rem !important; line-height: 1.75rem !important; }
+  .admin-shell h2 { font-size: 1.05rem !important; line-height: 1.5rem !important; }
+
+  /* Modals / dialogs / sheets respect safe-area on Android */
+  .admin-shell [role="dialog"],
+  [data-admin-modal] {
+    padding-bottom: env(safe-area-inset-bottom) !important;
+  }
+}
