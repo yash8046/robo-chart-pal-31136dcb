@@ -1,8 +1,40 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+
+/**
+ * Keep SIP-related caches fresh after the server-side `sip-cron` allocates
+ * units. The global react-query config has `refetchOnMount: false` and a
+ * 3-min staleTime, so without realtime invalidation the UI keeps showing
+ * stale/empty SIP holdings even after units were deducted.
+ */
+function useSipRealtimeSync() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel(`sip-sync-${user.id}`)
+      .on('postgres_changes' as never, { event: '*', schema: 'public', table: 'sip_holdings', filter: `user_id=eq.${user.id}` } as never,
+        () => {
+          qc.invalidateQueries({ queryKey: ['sip-holdings', user.id] });
+          qc.invalidateQueries({ queryKey: ['portfolio-balance'] });
+        })
+      .on('postgres_changes' as never, { event: '*', schema: 'public', table: 'sip_transactions', filter: `user_id=eq.${user.id}` } as never,
+        () => {
+          qc.invalidateQueries({ queryKey: ['sip-transactions', user.id] });
+          qc.invalidateQueries({ queryKey: ['sip-holdings', user.id] });
+          qc.invalidateQueries({ queryKey: ['portfolio-balance'] });
+        })
+      .on('postgres_changes' as never, { event: '*', schema: 'public', table: 'sip_plans', filter: `user_id=eq.${user.id}` } as never,
+        () => qc.invalidateQueries({ queryKey: ['sip-plans', user.id] }))
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user?.id, qc]);
+}
 
 export interface SipPlan {
   id: string;
@@ -47,9 +79,12 @@ export interface SipHolding {
 
 export function useSipPlans() {
   const { user } = useAuth();
+  useSipRealtimeSync();
   return useQuery({
     queryKey: ['sip-plans', user?.id],
     enabled: !!user,
+    staleTime: 0,
+    refetchOnMount: 'always',
     queryFn: async () => {
       const { data, error } = await supabase
         .from('sip_plans')
@@ -63,9 +98,12 @@ export function useSipPlans() {
 
 export function useSipTransactions(sipId?: string) {
   const { user } = useAuth();
+  useSipRealtimeSync();
   return useQuery({
     queryKey: ['sip-transactions', user?.id, sipId],
     enabled: !!user,
+    staleTime: 0,
+    refetchOnMount: 'always',
     queryFn: async () => {
       let q = supabase.from('sip_transactions').select('*').order('executed_at', { ascending: false });
       if (sipId) q = q.eq('sip_id', sipId);
@@ -78,9 +116,12 @@ export function useSipTransactions(sipId?: string) {
 
 export function useSipHoldings() {
   const { user } = useAuth();
+  useSipRealtimeSync();
   return useQuery({
     queryKey: ['sip-holdings', user?.id],
     enabled: !!user,
+    staleTime: 0,
+    refetchOnMount: 'always',
     queryFn: async () => {
       const { data, error } = await supabase.from('sip_holdings').select('*');
       if (error) throw error;
