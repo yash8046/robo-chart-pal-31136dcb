@@ -154,10 +154,8 @@ export default function SettingsPage() {
 
           {/* ─── Notification Categories ─── */}
           <section className="px-4 pt-6">
-            <div className="rounded-2xl p-4 space-y-2.5" style={{
-              background: 'linear-gradient(135deg, rgba(20,30,48,0.9) 0%, rgba(10,15,25,0.95) 100%)',
-              border: '1px solid rgba(255,255,255,0.06)',
-            }}>
+            <div className="rounded-2xl p-4 space-y-2.5 bg-card border border-border">
+
               <p className="text-[11px] font-bold text-foreground mb-1">Notification types</p>
               {CATEGORIES.map(c => (
                 <div key={c.key} className="flex items-center justify-between gap-3 py-1">
