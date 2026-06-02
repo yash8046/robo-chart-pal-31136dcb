@@ -123,6 +123,7 @@ export default function PortfolioPerformanceSection({
   breakdown,
 }: PortfolioPerformanceSectionProps) {
   const [range, setRange] = useState<RangeKey>('1M');
+  useActiveCurrency();
   const profit = currentValue - investedAmount;
   const percentage = investedAmount > 0 ? (profit / investedAmount) * 100 : 0;
   const isProfit = profit >= 0;
