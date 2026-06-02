@@ -165,9 +165,30 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
     if (!canExecute || processing) return;
     setProcessing(true);
     try {
+      if (orderType === 'bracket') {
+        const entryUsd = usdToInr > 0 ? limitPriceValue / usdToInr : 0;
+        const slUsd = usdToInr > 0 ? slValue / usdToInr : 0;
+        const tpUsd = usdToInr > 0 ? tpValue / usdToInr : 0;
+        if (!(entryUsd > 0 && slUsd > 0 && tpUsd > 0)) {
+          toast.error('Enter valid entry / SL / TP prices');
+          setProcessing(false);
+          return;
+        }
+        const placed = await placeBracketOrder(pair, entryUsd, qty, slUsd, tpUsd);
+        if (!placed) {
+          toast.error('Could not queue bracket order');
+          setProcessing(false);
+          return;
+        }
+        setSuccess(true);
+        triggerHaptic();
+        toast.success(`Bracket order queued at ${formatINR(limitPriceValue)} · SL ${formatINR(slValue)} · TP ${formatINR(tpValue)}`);
+        trackActionForAd('order');
+        setTimeout(() => { onClose(); }, 1500);
+        return;
+      }
+
       if (orderType === 'limit') {
-        // Queue a real limit order. Convert INR limit price back to USD
-        // so the watcher can compare with Binance USD ticker.
         const limitPriceUsd = usdToInr > 0 ? limitPriceValue / usdToInr : 0;
         if (!(limitPriceUsd > 0)) {
           toast.error('Enter a valid limit price');
