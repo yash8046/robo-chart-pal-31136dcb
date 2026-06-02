@@ -510,7 +510,8 @@ export default function CryptoAISignals() {
           {result.sentiment && <SentimentPanel sentiment={result.sentiment} />}
 
           {/* Support / Resistance */}
-          <SupportResistancePanel result={result} currencySymbol="₹" />
+          <SupportResistancePanel result={result} />
+
 
           {/* Factors */}
           <FactorsList positive={result.positiveFactors || []} negative={result.negativeFactors || []} />
