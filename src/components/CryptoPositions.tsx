@@ -24,6 +24,12 @@ export default function CryptoPositions() {
   const activeCount = showingSip ? cryptoSipHoldings.length : positions.length;
   const openLimitOrders = limitOrders.filter((o) => o.status === 'pending');
 
+  const sipTotalInvested = cryptoSipHoldings.reduce((s, h) => s + (h.total_invested || 0), 0);
+  const sipTotalValue = cryptoSipHoldings.reduce((s, h) => s + (h.currentValue || 0), 0);
+  const sipTotalPnl = cryptoSipHoldings.reduce((s, h) => s + (h.pnl || 0), 0);
+  const sipTotalPnlPct = sipTotalInvested > 0 ? (sipTotalPnl / sipTotalInvested) * 100 : 0;
+
+
 
   return (
     <div className="space-y-3">
