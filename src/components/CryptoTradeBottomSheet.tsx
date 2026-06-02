@@ -9,6 +9,7 @@ import { useGamificationContext } from '@/contexts/GamificationContext';
 import { formatINR } from '@/lib/exchangeRate';
 import { calculateCharges } from '@/lib/tradingCharges';
 import { trackActionForAd } from '@/lib/adService';
+import { calculateBracketOrder, getBracketErrorMessage } from '@/lib/bracketOrder';
 
 interface Props {
   open: boolean;
