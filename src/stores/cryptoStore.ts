@@ -625,9 +625,10 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     set({ limitOrders: [slChild, tpChild, ...state.limitOrders] });
     setTimeout(() => { get().checkLimitOrders().catch(() => {}); }, 50);
     return tpChild;
-
+  },
 
   cancelLimitOrder: async (id, reason) => {
+
     const order = get().limitOrders.find((o) => o.id === id);
     if (!order || order.status !== 'pending') {
       set((s) => ({
