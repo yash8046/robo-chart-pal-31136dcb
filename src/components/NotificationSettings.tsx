@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { initPushNotifications, getNotificationPermissionStatus } from '@/lib/pushNotifications';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
+import { IS_NATIVE } from '@/lib/isNative';
 
 type Prefs = {
   price_alerts: boolean;
