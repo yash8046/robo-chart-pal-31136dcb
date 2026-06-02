@@ -125,7 +125,7 @@ serve(async (req) => {
     const wordCap = tierCfg.tier === "advanced" ? 350 : tierCfg.tier === "standard" ? 250 : 160;
 
     // --- Build a compact, factual trade brief ---
-    const sideLabel = (trade.side || "long").toLowerCase() === "short" ? "SHORT" : "LONG";
+    const sideLabel = (trade.side || "long").toLowerCase() === "short" ? "Sell" : "Buy";
     const pnl = Number(trade.pnl ?? 0);
     const pnlPct = Number(trade.pnlPct ?? 0);
     const result = pnl > 0 ? "winner" : pnl < 0 ? "loser" : "scratch";
