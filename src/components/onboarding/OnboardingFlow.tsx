@@ -2,17 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTheme } from 'next-themes';
 import {
-  Zap, ArrowRight, Check, User as UserIcon, Globe2, TrendingUp,
-  BellRing, Sun, Moon, Smartphone, Sparkles, Bell, ChevronLeft, BarChart3,
+  Zap, ArrowRight, Check, TrendingUp,
+  BellRing, Sun, Moon, Smartphone, Sparkles, Bell, ChevronLeft, BarChart3, Globe,
 } from 'lucide-react';
-import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useUserRegion, type UserRegion, type NotificationMarket } from '@/hooks/useUserRegion';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import {
   MARKET_LABELS, type MarketId, detectUserTimezone,
-  getStockMarketSlots, getMarketOpenCloseUtc, MARKET_SESSIONS,
+  getMarketOpenCloseUtc, MARKET_SESSIONS,
   COMMON_TIMEZONES, allTimezones,
 } from '@/lib/marketHours';
 import { requestPushPermission } from '@/lib/pushNotifications';
@@ -64,13 +64,19 @@ const DEFAULT_PREFS: NotifPrefs = {
   daily_summary: true,
 };
 
-const TOTAL_STEPS = 7;
+const TOTAL_STEPS = 8; // Welcome, Region, Profile, Markets, NotifConfig, Theme, Permission, Complete
+
+// Map NotificationMarket (region hook) <-> MarketId (notification prefs)
+const toRegionMarkets = (ids: MarketId[]): NotificationMarket[] =>
+  ids.map((m) => (m === 'IN' ? 'IN_STOCKS' : m === 'US' ? 'US_STOCKS' : 'CRYPTO'));
 
 export default function OnboardingFlow({ onComplete }: { onComplete: () => void }) {
   const { user } = useAuth();
   const { setTheme } = useTheme();
+  const userRegion = useUserRegion();
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [region, setRegion] = useState<UserRegion | null>(null);
 
   const [profile, setProfile] = useState<Profile>({
     full_name: '',
@@ -81,7 +87,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
   });
 
   const [prefs, setPrefs] = useState<NotifPrefs>(DEFAULT_PREFS);
-  const [theme, setLocalTheme] = useState<'system' | 'dark' | 'light'>('dark');
+  const [theme, setLocalTheme] = useState<'system' | 'dark' | 'light'>('system');
 
   // Hydrate name from auth metadata if available.
   useEffect(() => {
@@ -90,6 +96,9 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     const initial = meta.full_name || meta.name || user.email?.split('@')[0] || '';
     setProfile(p => ({ ...p, full_name: p.full_name || initial }));
   }, [user]);
+
+  // Apply theme live so the wizard reflects the user's choice immediately.
+  useEffect(() => { setTheme(theme); }, [theme, setTheme]);
 
   const persistProfile = async (patch: Partial<Profile>) => {
     if (!user) return;
@@ -122,10 +131,25 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     }, { onConflict: 'user_id' });
   };
 
+  const persistRegion = async () => {
+    if (!region) return;
+    await userRegion.completeRegionSelection(
+      region,
+      toRegionMarkets(prefs.selected_notification_markets),
+    );
+  };
+
   const finish = async () => {
     if (!user || saving) return;
     setSaving(true);
     try {
+      // Ensure region is persisted even if user back-tracked.
+      if (region && !userRegion.region_chosen_at) {
+        await userRegion.completeRegionSelection(
+          region,
+          toRegionMarkets(prefs.selected_notification_markets),
+        );
+      }
       await supabase.from('profiles').update({
         theme_preference: theme,
         onboarding_completed: true,
@@ -144,38 +168,45 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
   const goNext = () => setStep(s => Math.min(s + 1, TOTAL_STEPS - 1));
   const goBack = () => setStep(s => Math.max(s - 1, 0));
 
+  const phoneDigits = profile.contact_number.replace(/\D/g, '');
   const canAdvance = (() => {
-    if (step === 1) return profile.full_name.trim().length >= 2 && profile.gender !== '';
-    if (step === 2) return prefs.selected_notification_markets.length > 0;
+    if (step === 1) return region !== null;
+    if (step === 2) {
+      return profile.full_name.trim().length >= 2
+        && profile.gender !== ''
+        && phoneDigits.length >= 7;
+    }
+    if (step === 3) return prefs.selected_notification_markets.length > 0;
     return true;
   })();
 
   return (
-    <div className="fixed inset-0 z-[300] flex flex-col bg-[#0B0F1A] overflow-hidden">
-      {/* Ambient gradient background */}
+    <div
+      className="fixed inset-0 z-[300] flex flex-col bg-background text-foreground overflow-hidden"
+    >
+      {/* Ambient gradient background — subtle in both themes */}
       <div
         aria-hidden
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(circle at 20% 0%, rgba(45,212,191,0.18) 0%, transparent 50%),' +
-            'radial-gradient(circle at 80% 100%, rgba(34,211,238,0.14) 0%, transparent 55%),' +
-            '#0B0F1A',
+            'radial-gradient(circle at 20% 0%, rgba(45,212,191,0.14) 0%, transparent 50%),' +
+            'radial-gradient(circle at 80% 100%, rgba(34,211,238,0.10) 0%, transparent 55%)',
         }}
       />
 
       {/* Top bar */}
       <div
-        className="relative flex items-center gap-3 px-4 pt-3 pb-3 border-b border-white/5"
+        className="relative flex items-center gap-3 px-4 pt-3 pb-3 border-b border-border/40"
         style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}
       >
         {step > 0 ? (
           <button
             onClick={goBack}
-            className="grid h-9 w-9 place-items-center rounded-xl bg-white/5 active:scale-95 transition-transform"
+            className="grid h-9 w-9 place-items-center rounded-xl bg-card/80 border border-border/40 active:scale-95 transition-transform"
             aria-label="Back"
           >
-            <ChevronLeft className="h-4 w-4 text-white/70" />
+            <ChevronLeft className="h-4 w-4 text-muted-foreground" />
           </button>
         ) : <div className="w-9" />}
 
@@ -183,7 +214,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
           <ProgressBar step={step} total={TOTAL_STEPS} />
         </div>
 
-        <span className="text-[10px] font-bold text-white/40 tabular-nums tracking-wider">
+        <span className="text-[10px] font-bold text-muted-foreground tabular-nums tracking-wider">
           {step + 1}/{TOTAL_STEPS}
         </span>
       </div>
@@ -201,12 +232,16 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
           >
             {step === 0 && <StepWelcome onContinue={goNext} />}
             {step === 1 && (
+              <StepRegion region={region} onChange={setRegion} />
+            )}
+            {step === 2 && (
               <StepProfile
                 profile={profile}
+                phoneValid={phoneDigits.length >= 7}
                 onChange={(patch) => setProfile(p => ({ ...p, ...patch }))}
               />
             )}
-            {step === 2 && (
+            {step === 3 && (
               <StepMarkets
                 selected={prefs.selected_notification_markets}
                 onToggle={(m) => {
@@ -216,15 +251,15 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
                 }}
               />
             )}
-            {step === 3 && (
+            {step === 4 && (
               <StepNotificationConfig
                 prefs={prefs}
                 timezone={profile.timezone}
                 onPrefs={(patch) => setPrefs(p => ({ ...p, ...patch }))}
               />
             )}
-            {step === 4 && <StepTheme theme={theme} onChange={setLocalTheme} />}
-            {step === 5 && (
+            {step === 5 && <StepTheme theme={theme} onChange={setLocalTheme} />}
+            {step === 6 && (
               <StepNotificationPermission
                 onEnable={async () => {
                   if (!user) return;
@@ -239,23 +274,24 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
                 }}
               />
             )}
-            {step === 6 && <StepComplete name={profile.full_name} />}
+            {step === 7 && <StepComplete name={profile.full_name} />}
           </motion.div>
         </AnimatePresence>
       </div>
 
       {/* Sticky CTA — hidden on steps that have their own */}
-      {step !== 0 && step !== 5 && (
+      {step !== 0 && step !== 6 && (
         <div
-          className="relative px-5 pt-3 pb-5 border-t border-white/5 bg-[#0B0F1A]/85 backdrop-blur-xl"
+          className="relative px-5 pt-3 pb-5 border-t border-border/40 bg-background/85 backdrop-blur-xl"
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}
         >
           <button
             disabled={!canAdvance || saving}
             onClick={async () => {
-              if (step === 1) await persistProfile({});
-              if (step === 2 || step === 3) await persistPrefs({});
-              if (step === 6) { await finish(); return; }
+              if (step === 1) await persistRegion();
+              if (step === 2) await persistProfile({});
+              if (step === 3 || step === 4) await persistPrefs({});
+              if (step === 7) { await finish(); return; }
               goNext();
             }}
             className="w-full h-12 rounded-2xl font-bold text-[14px] text-[#0B0F1A] active:scale-[0.98] transition-all disabled:opacity-50 disabled:active:scale-100 flex items-center justify-center gap-2"
@@ -264,11 +300,13 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
               boxShadow: '0 8px 28px -8px rgba(45,212,191,0.55)',
             }}
           >
-            {step === 6 ? (saving ? 'Finishing…' : 'Enter Algo Insight') : 'Continue'}
+            {step === 7 ? (saving ? 'Finishing…' : 'Enter Algo Insight') : 'Continue'}
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
       )}
+
+      <FieldStyles />
     </div>
   );
 }
@@ -278,7 +316,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
 function ProgressBar({ step, total }: { step: number; total: number }) {
   const pct = ((step + 1) / total) * 100;
   return (
-    <div className="h-1 w-full bg-white/8 rounded-full overflow-hidden">
+    <div className="h-1 w-full bg-muted/40 rounded-full overflow-hidden">
       <motion.div
         className="h-full rounded-full"
         style={{
@@ -300,8 +338,8 @@ function StepHeader({ eyebrow, title, sub }: { eyebrow?: string; title: string; 
           {eyebrow}
         </p>
       )}
-      <h1 className="text-[26px] font-black tracking-tight text-white leading-tight">{title}</h1>
-      {sub && <p className="text-[13px] text-white/55 mt-2 leading-relaxed">{sub}</p>}
+      <h1 className="text-[26px] font-black tracking-tight text-foreground leading-tight">{title}</h1>
+      {sub && <p className="text-[13px] text-muted-foreground mt-2 leading-relaxed">{sub}</p>}
     </div>
   );
 }
@@ -335,7 +373,7 @@ function StepWelcome({ onContinue }: { onContinue: () => void }) {
         initial={{ y: 12, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.15, duration: 0.4 }}
-        className="text-[32px] font-black tracking-tight text-white"
+        className="text-[32px] font-black tracking-tight text-foreground"
       >
         Welcome to <span className="text-[#2DD4BF]">Algo Insight</span>
       </motion.h1>
@@ -344,7 +382,7 @@ function StepWelcome({ onContinue }: { onContinue: () => void }) {
         initial={{ y: 12, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.25, duration: 0.4 }}
-        className="text-[14px] text-white/60 mt-3 leading-relaxed max-w-[320px]"
+        className="text-[14px] text-muted-foreground mt-3 leading-relaxed max-w-[320px]"
       >
         Build smarter strategies, track markets globally, and receive personalized market insights.
       </motion.p>
@@ -361,10 +399,10 @@ function StepWelcome({ onContinue }: { onContinue: () => void }) {
             initial={{ y: 14, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.35 + i * 0.07, duration: 0.35 }}
-            className="rounded-2xl p-3 border border-white/8 bg-white/[0.03] flex flex-col items-center gap-1.5"
+            className="rounded-2xl p-3 border border-border/50 bg-card/60 flex flex-col items-center gap-1.5"
           >
             <f.icon className="w-4 h-4 text-[#2DD4BF]" />
-            <span className="text-[10px] font-semibold text-white/80">{f.label}</span>
+            <span className="text-[10px] font-semibold text-foreground/85">{f.label}</span>
           </motion.div>
         ))}
       </div>
@@ -383,15 +421,70 @@ function StepWelcome({ onContinue }: { onContinue: () => void }) {
   );
 }
 
-/* ── Step 1 — Profile ── */
+/* ── Step 1 — Account Region ── */
+function StepRegion({
+  region, onChange,
+}: { region: UserRegion | null; onChange: (r: UserRegion) => void }) {
+  const opts: Array<{ v: UserRegion; emoji: string; title: string; desc: string }> = [
+    { v: 'INDIA',  emoji: '🇮🇳', title: 'Indian',  desc: 'Built for Indian markets — NSE, BSE & INR pricing.' },
+    { v: 'GLOBAL', emoji: '🌍', title: 'Global',  desc: 'Dollar-based view — US stocks, crypto & INR-converted Indian stocks.' },
+  ];
+
+  return (
+    <div>
+      <StepHeader
+        eyebrow="Step 1"
+        title="Choose your account region"
+        sub="This sets your display currency. You can still trade everything — you can change this later in Settings."
+      />
+
+      <div className="space-y-3">
+        {opts.map(opt => {
+          const active = region === opt.v;
+          return (
+            <button
+              key={opt.v}
+              onClick={() => onChange(opt.v)}
+              className={`w-full text-left p-4 rounded-2xl border-2 transition-all active:scale-[0.98] ${
+                active
+                  ? 'border-[#2DD4BF] bg-[#2DD4BF]/10 shadow-[0_0_24px_rgba(45,212,191,0.18)]'
+                  : 'border-border/50 bg-card/60'
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <span className="text-2xl leading-none">{opt.emoji}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[14px] font-bold text-foreground flex items-center gap-2">
+                      <Globe className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                      {opt.title}
+                    </p>
+                    {active && <Check className="w-4 h-4 text-[#2DD4BF]" strokeWidth={3} />}
+                  </div>
+                  <p className="text-[11.5px] text-muted-foreground mt-1 leading-snug">{opt.desc}</p>
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <p className="text-[10px] text-muted-foreground/70 mt-4 leading-snug">
+        Region affects display currency only — your portfolio, watchlists and trading access remain the same across regions.
+      </p>
+    </div>
+  );
+}
+
+/* ── Step 2 — Profile ── */
 function StepProfile({
-  profile, onChange,
-}: { profile: Profile; onChange: (p: Partial<Profile>) => void }) {
+  profile, phoneValid, onChange,
+}: { profile: Profile; phoneValid: boolean; onChange: (p: Partial<Profile>) => void }) {
   const tzList = useMemo(() => allTimezones(), []);
 
   return (
     <div>
-      <StepHeader eyebrow="Step 1" title="Tell us about you" sub="A few quick details to personalize your experience." />
+      <StepHeader eyebrow="Step 2" title="Tell us about you" sub="A few quick details to personalize your experience." />
 
       <div className="space-y-4">
         <Field label="Full name" required>
@@ -415,8 +508,8 @@ function StepProfile({
                   onClick={() => onChange({ gender: g.value })}
                   className={`h-11 rounded-xl border text-[12px] font-semibold transition-all active:scale-[0.98] ${
                     active
-                      ? 'border-[#2DD4BF] bg-[#2DD4BF]/12 text-white'
-                      : 'border-white/10 bg-white/[0.03] text-white/65'
+                      ? 'border-[#2DD4BF] bg-[#2DD4BF]/12 text-foreground'
+                      : 'border-border/50 bg-card/60 text-muted-foreground'
                   }`}
                 >
                   {g.label}
@@ -426,7 +519,7 @@ function StepProfile({
           </div>
         </Field>
 
-        <Field label="Contact number" hint="Optional">
+        <Field label="Contact number" required hint={phoneValid ? undefined : 'Enter a valid number'}>
           <input
             type="tel"
             inputMode="tel"
@@ -466,8 +559,6 @@ function StepProfile({
           </select>
         </Field>
       </div>
-
-      <FieldStyles />
     </div>
   );
 }
@@ -478,10 +569,10 @@ function Field({
   return (
     <label className="block">
       <span className="flex items-center justify-between mb-1.5">
-        <span className="text-[11px] font-bold text-white/75 uppercase tracking-wider">
+        <span className="text-[11px] font-bold text-foreground/80 uppercase tracking-wider">
           {label}{required && <span className="text-[#2DD4BF] ml-0.5">*</span>}
         </span>
-        {hint && <span className="text-[10px] text-white/35">{hint}</span>}
+        {hint && <span className="text-[10px] text-muted-foreground/70">{hint}</span>}
       </span>
       {children}
     </label>
@@ -496,18 +587,19 @@ function FieldStyles() {
         height: 44px;
         padding: 0 14px;
         border-radius: 12px;
-        background: rgba(255,255,255,0.04);
-        border: 1px solid rgba(255,255,255,0.08);
-        color: #ffffff;
+        background: hsl(var(--card) / 0.7);
+        border: 1px solid hsl(var(--border));
+        color: hsl(var(--foreground));
         font-size: 13px;
         font-weight: 500;
         outline: none;
         transition: border-color .18s, background .18s;
       }
-      .onb-input::placeholder { color: rgba(255,255,255,0.30); }
+      .onb-input::placeholder { color: hsl(var(--muted-foreground) / 0.55); }
       .onb-input:focus {
         border-color: rgba(45,212,191,0.55);
-        background: rgba(45,212,191,0.06);
+        background: hsl(var(--card));
+        box-shadow: 0 0 0 3px rgba(45,212,191,0.10);
       }
       select.onb-input {
         appearance: none;
@@ -516,12 +608,12 @@ function FieldStyles() {
         background-position: right 14px center;
         padding-right: 36px;
       }
-      select.onb-input option { background: #111827; color: #fff; }
+      select.onb-input option { background: hsl(var(--card)); color: hsl(var(--foreground)); }
     `}</style>
   );
 }
 
-/* ── Step 2 — Markets ── */
+/* ── Step 3 — Markets ── */
 function StepMarkets({
   selected, onToggle,
 }: { selected: MarketId[]; onToggle: (m: MarketId) => void }) {
@@ -534,7 +626,7 @@ function StepMarkets({
   return (
     <div>
       <StepHeader
-        eyebrow="Step 2"
+        eyebrow="Step 3"
         title="Which markets interest you?"
         sub="We'll personalize notifications, watchlists and insights. Pick at least one."
       />
@@ -547,22 +639,18 @@ function StepMarkets({
               key={opt.id}
               onClick={() => onToggle(opt.id)}
               className={`w-full text-left flex items-center gap-3 p-4 rounded-2xl border transition-all active:scale-[0.99] ${
-                active ? 'border-[#2DD4BF]/60' : 'border-white/8'
+                active ? 'border-[#2DD4BF]/60 bg-card/80' : 'border-border/50 bg-card/60'
               }`}
-              style={{
-                background: active
-                  ? `linear-gradient(135deg, ${opt.tint}, rgba(255,255,255,0.02))`
-                  : 'rgba(255,255,255,0.025)',
-              }}
+              style={active ? { backgroundImage: `linear-gradient(135deg, ${opt.tint}, transparent)` } : undefined}
             >
               <div className="text-3xl">{opt.emoji}</div>
               <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-bold text-white">{opt.title}</p>
-                <p className="text-[11px] text-white/55 mt-0.5 leading-snug">{opt.desc}</p>
+                <p className="text-[14px] font-bold text-foreground">{opt.title}</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">{opt.desc}</p>
               </div>
               <div
                 className={`shrink-0 grid place-items-center h-6 w-6 rounded-md border transition-all ${
-                  active ? 'border-[#2DD4BF] bg-[#2DD4BF]' : 'border-white/15 bg-transparent'
+                  active ? 'border-[#2DD4BF] bg-[#2DD4BF]' : 'border-border bg-transparent'
                 }`}
               >
                 {active && <Check className="h-4 w-4 text-[#0B0F1A]" strokeWidth={3} />}
@@ -572,14 +660,14 @@ function StepMarkets({
         })}
       </div>
 
-      <p className="text-[10px] text-white/35 mt-4 leading-snug">
+      <p className="text-[10px] text-muted-foreground/70 mt-4 leading-snug">
         These selections are used for notifications and personalization only. Your portfolio balance and trading region stay unchanged.
       </p>
     </div>
   );
 }
 
-/* ── Step 3 — Notification setup ── */
+/* ── Step 4 — Notification setup ── */
 function StepNotificationConfig({
   prefs, timezone, onPrefs,
 }: {
@@ -599,7 +687,7 @@ function StepNotificationConfig({
   return (
     <div>
       <StepHeader
-        eyebrow="Step 3"
+        eyebrow="Step 4"
         title="Notification setup"
         sub="Fine-tune what you want to hear about. Times shown in your local timezone."
       />
@@ -612,10 +700,10 @@ function StepNotificationConfig({
           <StockMarketCard market="US" timezone={timezone} slots={prefs.market_schedule_preferences['US'] || {}} onSlot={(s, v) => setSlot('US', s, v)} />
         )}
         {prefs.selected_notification_markets.includes('CRYPTO') && (
-          <div className="rounded-2xl border border-white/8 p-4 bg-white/[0.025]">
+          <div className="rounded-2xl border border-border/50 p-4 bg-card/60">
             <div className="flex items-center gap-2 mb-3">
               <span className="text-lg">₿</span>
-              <p className="text-[13px] font-bold text-white">Crypto · 24/7 Market</p>
+              <p className="text-[13px] font-bold text-foreground">Crypto · 24/7 Market</p>
             </div>
             <Row label="Daily summary" desc="One end-of-day recap of top movers" checked={prefs.daily_summary} onChange={(v) => onPrefs({ daily_summary: v })} />
             <Row label="Major price movements" desc="Anything moving >5%" checked={prefs.major_price_moves} onChange={(v) => onPrefs({ major_price_moves: v })} />
@@ -636,12 +724,10 @@ function StockMarketCard({
   onSlot: (slot: string, v: boolean) => void;
 }) {
   const meta = MARKET_LABELS[market];
-  const session = MARKET_SESSIONS[market];
+  const _session = MARKET_SESSIONS[market];
   const { open, close } = getMarketOpenCloseUtc(market);
   const fmtLocal = (utcMs: number) =>
     new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(utcMs));
-  const fmtNative = (h: number, m: number) =>
-    `${((h % 12) || 12)}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 
   const ROWS: Array<[string, string, string]> = [
     ['open',         'Market Open Alert',  fmtLocal(open) + ' local'],
@@ -652,14 +738,14 @@ function StockMarketCard({
   ];
 
   return (
-    <div className="rounded-2xl border border-white/8 p-4 bg-white/[0.025]">
+    <div className="rounded-2xl border border-border/50 p-4 bg-card/60">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <span className="text-lg">{meta.emoji}</span>
-          <p className="text-[13px] font-bold text-white">{meta.label.replace(' (NSE/BSE)', '')}</p>
+          <p className="text-[13px] font-bold text-foreground">{meta.label.replace(' (NSE/BSE)', '')}</p>
         </div>
         <div className="text-right">
-          <p className="text-[9.5px] text-white/40 uppercase tracking-wider">Open · Close</p>
+          <p className="text-[9.5px] text-muted-foreground/70 uppercase tracking-wider">Open · Close</p>
           <p className="text-[10.5px] font-mono text-[#2DD4BF]">
             {fmtLocal(open)} – {fmtLocal(close)}
           </p>
@@ -683,17 +769,17 @@ function Row({
   label, desc, checked, onChange, last,
 }: { label: string; desc?: string; checked: boolean; onChange: (v: boolean) => void; last?: boolean }) {
   return (
-    <div className={`flex items-center justify-between gap-3 py-2.5 ${last ? '' : 'border-b border-white/[0.06]'}`}>
+    <div className={`flex items-center justify-between gap-3 py-2.5 ${last ? '' : 'border-b border-border/30'}`}>
       <div className="min-w-0">
-        <p className="text-[12px] font-semibold text-white">{label}</p>
-        {desc && <p className="text-[10px] text-white/45 leading-snug">{desc}</p>}
+        <p className="text-[12px] font-semibold text-foreground">{label}</p>
+        {desc && <p className="text-[10px] text-muted-foreground/70 leading-snug">{desc}</p>}
       </div>
       <Switch checked={checked} onCheckedChange={onChange} />
     </div>
   );
 }
 
-/* ── Step 4 — Theme ── */
+/* ── Step 5 — Theme ── */
 function StepTheme({
   theme, onChange,
 }: { theme: 'system' | 'dark' | 'light'; onChange: (t: 'system' | 'dark' | 'light') => void }) {
@@ -705,7 +791,7 @@ function StepTheme({
 
   return (
     <div>
-      <StepHeader eyebrow="Step 4" title="Choose your experience" sub="You can change this anytime in Settings → Appearance." />
+      <StepHeader eyebrow="Step 5" title="Choose your experience" sub="You can change this anytime in Settings → Appearance." />
 
       <div className="space-y-3">
         {options.map(opt => {
@@ -715,20 +801,20 @@ function StepTheme({
               key={opt.value}
               onClick={() => onChange(opt.value)}
               className={`w-full flex items-center gap-3 p-4 rounded-2xl border transition-all active:scale-[0.99] ${
-                active ? 'border-[#2DD4BF]/60 bg-[#2DD4BF]/8' : 'border-white/8 bg-white/[0.025]'
+                active ? 'border-[#2DD4BF]/60 bg-[#2DD4BF]/8' : 'border-border/50 bg-card/60'
               }`}
             >
               <ThemePreview kind={opt.value} active={active} />
               <div className="min-w-0 flex-1 text-left">
                 <div className="flex items-center gap-1.5">
                   <opt.icon className="h-4 w-4 text-[#2DD4BF]" />
-                  <p className="text-[13px] font-bold text-white">{opt.label}</p>
+                  <p className="text-[13px] font-bold text-foreground">{opt.label}</p>
                 </div>
-                <p className="text-[11px] text-white/55 mt-0.5">{opt.desc}</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">{opt.desc}</p>
               </div>
               <div
                 className={`shrink-0 grid place-items-center h-6 w-6 rounded-full border transition-all ${
-                  active ? 'border-[#2DD4BF] bg-[#2DD4BF]' : 'border-white/15'
+                  active ? 'border-[#2DD4BF] bg-[#2DD4BF]' : 'border-border'
                 }`}
               >
                 {active && <Check className="h-3.5 w-3.5 text-[#0B0F1A]" strokeWidth={3} />}
@@ -742,15 +828,15 @@ function StepTheme({
 }
 
 function ThemePreview({ kind, active }: { kind: 'system' | 'dark' | 'light'; active?: boolean }) {
-  const bg = kind === 'light' ? '#F4F7FB' : '#111827';
+  const bg = kind === 'light' ? '#F4F7FB' : '#000000';
   const fg = kind === 'light' ? '#0F172A' : '#fff';
   const accent = '#2DD4BF';
   return (
     <div
       className="shrink-0 w-12 h-14 rounded-lg overflow-hidden border"
       style={{
-        background: kind === 'system' ? `linear-gradient(135deg, #111827 50%, #F4F7FB 50%)` : bg,
-        borderColor: active ? accent : 'rgba(255,255,255,0.10)',
+        background: kind === 'system' ? `linear-gradient(135deg, #000 50%, #F4F7FB 50%)` : bg,
+        borderColor: active ? accent : 'hsl(var(--border))',
       }}
     >
       <div className="h-2 w-6 mx-auto mt-2 rounded-full" style={{ background: accent, opacity: 0.85 }} />
@@ -760,7 +846,7 @@ function ThemePreview({ kind, active }: { kind: 'system' | 'dark' | 'light'; act
   );
 }
 
-/* ── Step 5 — Permission ── */
+/* ── Step 6 — Permission ── */
 function StepNotificationPermission({
   onEnable, onSkip,
 }: { onEnable: () => void; onSkip: () => void }) {
@@ -793,8 +879,8 @@ function StepNotificationPermission({
         </div>
       </motion.div>
 
-      <h1 className="text-[26px] font-black text-white tracking-tight">Stay ahead of the market</h1>
-      <p className="text-[13px] text-white/55 mt-2 max-w-[300px]">
+      <h1 className="text-[26px] font-black text-foreground tracking-tight">Stay ahead of the market</h1>
+      <p className="text-[13px] text-muted-foreground mt-2 max-w-[300px]">
         Enable notifications to get timely, personalized market intelligence.
       </p>
 
@@ -805,12 +891,12 @@ function StepNotificationPermission({
             initial={{ opacity: 0, x: -10 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: i * 0.06, duration: 0.3 }}
-            className="flex items-center gap-3 px-4 py-3 rounded-xl border border-white/8 bg-white/[0.03] text-left"
+            className="flex items-center gap-3 px-4 py-3 rounded-xl border border-border/50 bg-card/60 text-left"
           >
             <div className="shrink-0 w-8 h-8 rounded-lg grid place-items-center bg-[#2DD4BF]/12">
               <b.icon className="h-4 w-4 text-[#2DD4BF]" />
             </div>
-            <span className="text-[12px] text-white/85 font-medium">{b.text}</span>
+            <span className="text-[12px] text-foreground/85 font-medium">{b.text}</span>
           </motion.div>
         ))}
       </div>
@@ -827,7 +913,7 @@ function StepNotificationPermission({
       </button>
       <button
         onClick={onSkip}
-        className="mt-3 text-[12px] font-semibold text-white/45 active:text-white/70"
+        className="mt-3 text-[12px] font-semibold text-muted-foreground active:text-foreground"
       >
         Maybe Later
       </button>
@@ -835,7 +921,7 @@ function StepNotificationPermission({
   );
 }
 
-/* ── Step 6 — Complete ── */
+/* ── Step 7 — Complete ── */
 function StepComplete({ name }: { name: string }) {
   const first = (name || '').trim().split(/\s+/)[0];
   return (
@@ -861,10 +947,10 @@ function StepComplete({ name }: { name: string }) {
         </div>
       </motion.div>
 
-      <h1 className="text-[28px] font-black text-white tracking-tight">
+      <h1 className="text-[28px] font-black text-foreground tracking-tight">
         {first ? `You're set, ${first}` : 'You\u2019re all set'}
       </h1>
-      <p className="text-[14px] text-white/60 mt-2 max-w-[300px]">
+      <p className="text-[14px] text-muted-foreground mt-2 max-w-[300px]">
         Your trading workspace is ready.
       </p>
     </div>
