@@ -609,7 +609,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       }));
       return;
     }
-    // Refund locked cash for BUY orders.
+    // Refund locked cash for BUY orders (incl. bracket parents).
     if (order.side === 'buy' && (order.lockedAmountInr || 0) > 0) {
       const userId = await getUserId();
       const sharedBalance = useTradingStore.getState().balance;
@@ -624,10 +624,16 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
           .eq('market', 'stock').eq('user_id', userId);
       }
     }
+    // Cancel ALL pending siblings in the same bracket group (OCO).
+    const groupId = order.bracketGroupId;
     set((s) => ({
-      limitOrders: s.limitOrders.map((o) =>
-        o.id === id ? { ...o, status: 'cancelled', cancelReason: reason } : o,
-      ),
+      limitOrders: s.limitOrders.map((o) => {
+        if (o.id === id) return { ...o, status: 'cancelled', cancelReason: reason };
+        if (groupId && o.bracketGroupId === groupId && o.status === 'pending') {
+          return { ...o, status: 'cancelled', cancelReason: reason || 'bracket_sibling_cancelled' };
+        }
+        return o;
+      }),
     }));
   },
 
@@ -675,19 +681,30 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     }
 
     for (const order of active) {
+      // Skip if this order was cancelled by a sibling earlier in the loop.
+      const live = get().limitOrders.find((o) => o.id === order.id);
+      if (!live || live.status !== 'pending') continue;
+
       const ticker = tickers.get(order.pair.toUpperCase());
       const lastPriceUsd = ticker ? Number(ticker.lastPrice) : NaN;
       if (!Number.isFinite(lastPriceUsd) || lastPriceUsd <= 0) continue;
-      // Buy: trigger when market <= limit. Sell: trigger when market >= limit.
-      const triggered = order.side === 'sell'
-        ? lastPriceUsd >= order.limitPriceUsd
-        : lastPriceUsd <= order.limitPriceUsd;
+
+      // Trigger rules:
+      //   BUY limit / bracket parent: market <= entry → fill
+      //   SELL limit (incl. TP child):  market >= limit → fill
+      //   SL child (sell stop):         market <= limit → fill
+      let triggered: boolean;
+      if (order.orderCategory === 'stop_loss') {
+        triggered = lastPriceUsd <= order.limitPriceUsd;
+      } else if (order.side === 'sell') {
+        triggered = lastPriceUsd >= order.limitPriceUsd;
+      } else {
+        triggered = lastPriceUsd <= order.limitPriceUsd;
+      }
       if (!triggered) continue;
 
       try {
         // Refund locked cash BEFORE executeTrade so the buy can debit cleanly.
-        // executeTrade will deduct again from balance — net effect: balance ↓ by trade total,
-        // and we release the locked counter here since the order is now consumed.
         if (order.side === 'buy' && (order.lockedAmountInr || 0) > 0) {
           const userId = await getUserId();
           const sharedBalance = useTradingStore.getState().balance;
@@ -708,8 +725,55 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
               o.id === order.id ? { ...o, status: 'filled', filledAt: Date.now(), filledPriceUsd: lastPriceUsd } : o,
             ),
           }));
+
+          // Bracket parent just filled → spawn SL + TP children.
+          if (order.orderCategory === 'bracket' && order.bracketGroupId && order.stopLossPriceUsd && order.targetPriceUsd) {
+            const ttl = order.expiresAt - order.createdAt;
+            const expiresAt = Date.now() + ttl;
+            const slChild: CryptoLimitOrder = {
+              id: crypto.randomUUID(),
+              pair: order.pair,
+              side: 'sell',
+              limitPriceUsd: order.stopLossPriceUsd,
+              limitPriceInr: order.stopLossPriceUsd * get().usdToInr,
+              quantity: order.quantity,
+              status: 'pending',
+              createdAt: Date.now(),
+              expiresAt,
+              orderCategory: 'stop_loss',
+              bracketGroupId: order.bracketGroupId,
+              parentOrderId: order.id,
+            };
+            const tpChild: CryptoLimitOrder = {
+              id: crypto.randomUUID(),
+              pair: order.pair,
+              side: 'sell',
+              limitPriceUsd: order.targetPriceUsd,
+              limitPriceInr: order.targetPriceUsd * get().usdToInr,
+              quantity: order.quantity,
+              status: 'pending',
+              createdAt: Date.now(),
+              expiresAt,
+              orderCategory: 'target',
+              bracketGroupId: order.bracketGroupId,
+              parentOrderId: order.id,
+            };
+            set((s) => ({ limitOrders: [slChild, tpChild, ...s.limitOrders] }));
+          }
+
+          // OCO: a bracket child just filled → cancel its sibling.
+          if ((order.orderCategory === 'stop_loss' || order.orderCategory === 'target') && order.bracketGroupId) {
+            const groupId = order.bracketGroupId;
+            set((s) => ({
+              limitOrders: s.limitOrders.map((o) =>
+                o.bracketGroupId === groupId && o.id !== order.id && o.status === 'pending'
+                  ? { ...o, status: 'cancelled', cancelReason: 'bracket_sibling_filled' }
+                  : o,
+              ),
+            }));
+          }
         } else if (order.side === 'buy' && (order.lockedAmountInr || 0) > 0) {
-          // Trade failed (e.g. insufficient balance after refund collision) — re-lock.
+          // Trade failed — re-lock.
           const userId = await getUserId();
           const sharedBalance = useTradingStore.getState().balance;
           const reLocked = sharedBalance - (order.lockedAmountInr || 0);
