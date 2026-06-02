@@ -1613,38 +1613,56 @@ export type Database = {
       profiles: {
         Row: {
           avatar_preset: string | null
+          contact_number: string | null
+          country: string | null
           created_at: string
           display_currency: string
           email: string | null
           full_name: string | null
+          gender: string | null
           id: string
           notification_markets: string[]
           notification_timezone: string
+          onboarding_completed: boolean
+          onboarding_completed_at: string | null
           region_chosen_at: string | null
+          theme_preference: string
           user_region: string
         }
         Insert: {
           avatar_preset?: string | null
+          contact_number?: string | null
+          country?: string | null
           created_at?: string
           display_currency?: string
           email?: string | null
           full_name?: string | null
+          gender?: string | null
           id: string
           notification_markets?: string[]
           notification_timezone?: string
+          onboarding_completed?: boolean
+          onboarding_completed_at?: string | null
           region_chosen_at?: string | null
+          theme_preference?: string
           user_region?: string
         }
         Update: {
           avatar_preset?: string | null
+          contact_number?: string | null
+          country?: string | null
           created_at?: string
           display_currency?: string
           email?: string | null
           full_name?: string | null
+          gender?: string | null
           id?: string
           notification_markets?: string[]
           notification_timezone?: string
+          onboarding_completed?: boolean
+          onboarding_completed_at?: string | null
           region_chosen_at?: string | null
+          theme_preference?: string
           user_region?: string
         }
         Relationships: []
