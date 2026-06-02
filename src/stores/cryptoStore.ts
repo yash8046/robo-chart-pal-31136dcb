@@ -197,6 +197,7 @@ interface CryptoState {
   loadExchangeRate: () => Promise<void>;
   loadFromDB: () => Promise<void>;
   placeLimitOrder: (pair: string, limitPriceUsd: number, quantity: number, ttlMs?: number, side?: 'buy' | 'sell') => Promise<CryptoLimitOrder | null>;
+  placeBracketOrder: (pair: string, entryPriceUsd: number, quantity: number, stopLossPriceUsd: number, targetPriceUsd: number, ttlMs?: number) => Promise<CryptoLimitOrder | null>;
   cancelLimitOrder: (id: string, reason?: string) => Promise<void>;
   checkLimitOrders: () => Promise<void>;
 }
