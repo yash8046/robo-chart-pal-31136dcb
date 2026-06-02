@@ -173,7 +173,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
       const newResult: StockAIResult = {
         signal: ensemble.signal as 'buy' | 'sell' | 'hold',
         detailedSignal: ensemble.detailedSignal || ensemble.signal,
-        confidence: ensemble.confidence,
+        confidence: computeOverallConfidence(candles, ruleSignal, ensemble.confidence),
         reasoning: ensemble.reasoning,
         predictedMove: ai.predictedMove,
         riskLevel: ai.riskLevel,
