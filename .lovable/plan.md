@@ -1,86 +1,89 @@
-# Timezone-Aware Market Notifications
+# Crypto bracket orders (SL/TP) + legal docs refresh
 
-Add per-user timezone + per-market notification scheduling so users worldwide get NSE/US/Crypto alerts at the correct local time, with DST auto-handled.
+## 1. Crypto Stop-Loss / Target-Profit (bracket orders)
 
-## 1. Database (single migration)
+Today crypto only supports plain limit BUY/SELL. Stocks already have a full bracket-order flow (`placeBracketOrder` in `tradingStore`, persisted in `limit_orders` with `bracket_group_id`, `stop_loss_price`, `target_price`, `order_category`). We'll mirror that exact pattern for crypto so behavior, UI and copy stay consistent.
 
-Extend `notification_preferences` (keep existing columns for backward compat):
+### Behavior (matches stock spec)
+- User opens **Buy** sheet on a crypto pair → toggles **Bracket order** → enters Entry (limit), SL and TP.
+- Validation: SL < Entry < TP, RR ratio shown, same `calculateBracketOrder` helper reused.
+- On submit:
+  1. A **parent** limit BUY order is created (status `pending`).
+  2. Cash is locked the same way as a regular limit (already wired via `lockedBalance`).
+  3. When the parent fills, two **child** orders auto-spawn:
+     - SL = SELL stop (triggers when live price ≤ SL)
+     - TP = SELL limit (triggers when live price ≥ TP)
+  4. When either child fires, the position is closed and the **other child is auto-cancelled** (OCO).
+- Cancelling the parent (while pending) refunds the lock. Cancelling a filled bracket cancels both children but keeps the position.
+- A `bracket_group_id` ties parent+children together so the UI can show them as one card.
 
-- `user_timezone text` — IANA zone, default `'Asia/Kolkata'`
-- `notifications_enabled boolean default true` — global kill switch
-- `selected_notification_markets text[] default '{IN,US,CRYPTO}'`
-- `market_schedule_preferences jsonb default '{}'` — per-market toggles:
-  ```
-  {
-    "IN": { "pre_open_15": true, "open": true, "post_open_30": false,
-            "hourly": false, "midday": true, "pre_close_60": true,
-            "close": true, "eod_summary": true },
-    "US": { ... }, "CRYPTO": { "daily_summary": true }
-  }
-  ```
-- `top_gainers_frequency text default 'open_close'` — `off | open | 30m | 1h | 2h | eod | open_close`
-- `top_losers_frequency text default 'off'` — same enum
-- New notification-type booleans (default true except where noted): `portfolio_updates`, `take_profit_hit` already exists, `breaking_news` already exists, `ai_insights` already exists. Add any missing.
+### Data model
+Crypto orders today live **only in client state + Zustand persist + a `crypto_limit_orders` JSON snapshot**. To stay aligned with stocks we'll extend `CryptoLimitOrder` with:
+- `orderCategory: 'limit' | 'bracket' | 'stop_loss' | 'target'`
+- `bracketGroupId?: string`
+- `parentOrderId?: string`
+- `stopLossPriceUsd?: number`
+- `targetPriceUsd?: number`
 
-Backfill existing rows with defaults (auto-detected zone falls back to `Asia/Kolkata` server-side; client overrides on next login).
+No new Supabase table required — we persist the extra fields inside the existing JSON snapshot row. (If a dedicated table is needed later we can migrate; staying in JSON keeps this change tight and avoids cross-cutting RLS work.)
 
-## 2. Timezone detection & storage
+### Files
+- `src/stores/cryptoStore.ts`
+  - Extend `CryptoLimitOrder` interface.
+  - Add `placeBracketOrder(pair, entryUsd, qty, slUsd, tpUsd)`.
+  - On parent fill inside `checkLimitOrders`, spawn SL+TP children with shared `bracketGroupId`.
+  - In the watcher tick, evaluate children: SL fills if `price ≤ slUsd`, TP fills if `price ≥ tpUsd`. On fill, cancel sibling, close position via `executeTrade` SELL.
+  - Cancel logic respects bracket groups (cancel parent → no children yet; cancel one child → cancel sibling).
+- `src/components/CryptoTradeBottomSheet.tsx`
+  - Add **Bracket order** toggle next to Market / Limit.
+  - Reuse `calculateBracketOrder` and SL/TP inputs from the stock sheet for visual parity.
+  - Disable bracket mode for SELL side (matches stocks — bracket = entry-to-exit BUY flow).
+- `src/components/CryptoOpenOrders.tsx`
+  - Render bracket groups as one card with Entry / SL / TP rows and a single Cancel button.
+- `src/components/CryptoLimitOrderWatcher.tsx` — already polls every 15s; no change needed beyond what the store does internally.
 
-- On first auth + on Settings mount, call `Intl.DateTimeFormat().resolvedOptions().timeZone` and upsert into `notification_preferences.user_timezone` if currently null/default and differs.
-- Settings page exposes a searchable IANA timezone picker (use `Intl.supportedValuesOf('timeZone')`) for manual override.
+### Out of scope for this round
+- Trailing stops, partial fills, server-side execution. Same as stocks today.
 
-## 3. Market hours utility (`src/lib/marketHours.ts`)
+## 2. Privacy Policy & Terms of Service refresh
 
-Pure client helper, DST-safe via `Intl`:
+User has gathered more detail on what data is collected and how it's stored/deleted. We'll rewrite both pages to reflect current reality.
 
-- `MARKET_SESSIONS = { IN: {open:'09:15', close:'15:30', zone:'Asia/Kolkata'}, US: {open:'09:30', close:'16:00', zone:'America/New_York'} }`
-- `getMarketTimesInUserTZ(market, userTz, date)` → returns `{ openLocal, closeLocal, opensNextDay, opensPrevDay }` strings like `"7:00 PM"` plus day offset label.
-- `getScheduledSlots(market, userTz)` → list of `{ id, label, localTime }` for all 8 slot types.
+### Privacy Policy (`src/pages/PrivacyPolicy.tsx`) — new sections
+- **What we collect**: account (email, name, avatar from Google), device tokens (FCM), region preference, paper-trading data (positions, orders, balances, P&L), watchlists, drawings/indicators, gamification (XP, achievements), AI usage logs, ad-event logs, payment records (Razorpay / Google Play purchase tokens, no card data), crash + analytics (Firebase).
+- **Where it's stored**: Lovable Cloud (Supabase) in EU/US regions; device-local storage for chart drawings + watchlist favorites + cached prices.
+- **How long we keep it**: account data until deletion; AI usage 90 days; ad-event logs 30 days; cached market data ≤ 24 h.
+- **Sharing**: AI providers (Google Gemini / OpenAI) for chart analysis only; Razorpay / Google Play for payments; Firebase Cloud Messaging for push; **never sold**.
+- **Your rights** (DPDP Act / GDPR): access, correction, export, deletion. How to request: Settings → Delete account, or email support.
+- **Account deletion**: in-app delete wipes auth row, profile, positions, orders, watchlists, drawings, notifications, device tokens, gamification within 30 days. AI usage + payment records retained anonymously for audit (per SEBI/RBI rules).
+- **Children**: 18+ only.
+- **Disclaimer reminder**: educational paper-trading, non-advisory, no real money.
+- Last updated date bumped to June 2026.
 
-Reused on Settings preview AND server cron.
+### Terms of Service (`src/pages/TermsOfService.tsx`) — refreshed sections
+- **Nature of service**: paper-trading + observational AI commentary, not investment advice (SEBI/SEC non-advisory).
+- **Account**: one per person, 18+, accurate info, you're responsible for credentials.
+- **Acceptable use**: no scraping, no abuse of free credits, no reverse engineering of AI prompts/responses.
+- **Virtual currency & credits**: have no monetary value, non-refundable, expire per credit-system rules.
+- **Paid plans**: Razorpay (web) / Google Play (Android); refunds per Play policy or Razorpay 7-day window for accidental charges.
+- **Data deletion**: link to Privacy Policy section.
+- **AI output**: best-effort, may be inaccurate, never financial advice; user accepts risk.
+- **Termination**: we can suspend for abuse, fraud, or legal reasons.
+- **Governing law**: India (Mumbai jurisdiction).
+- **Changes**: 30-day notice for material changes via in-app banner + email.
+- Last updated date bumped to June 2026.
 
-## 4. Settings UI (`src/pages/SettingsPage.tsx` → new `NotificationsMarketsSection`)
+Both pages keep the existing layout/typography and the back-button shell — we only swap the body copy.
 
-New collapsible section "Notifications & Markets":
+## Order of operations
+1. Crypto store: extend types + add `placeBracketOrder` + OCO logic in `checkLimitOrders`.
+2. Crypto trade sheet: add Bracket toggle + SL/TP inputs (mirroring stock sheet visuals).
+3. Crypto open-orders card: group bracket children visually.
+4. Rewrite Privacy Policy + Terms.
+5. Quick manual test in preview: place a bracket BUY on BTCUSDT with SL just above and TP just below current price to confirm one-side fills and the sibling auto-cancels.
 
-1. **Global pause** switch (`notifications_enabled`)
-2. **Timezone** — auto-detected badge + override select
-3. **Markets** — chips: Indian Stocks / US Stocks / Crypto (multi-select)
-4. **Market Hours Preview** — card per selected market showing native hours + converted local hours (live updated, DST-aware), Crypto shows "24/7"
-5. **Per-market schedule toggles** — for IN & US: 8 switches (15min pre-open, open, +30, hourly, midday, -1h close, close, EOD summary), each row shows the computed local time
-6. **Top Gainers/Losers frequency** — two segmented selects per market
-7. **Notification types** — existing toggles consolidated (limit filled, SL, TP, watchlist, AI insights, breaking news, portfolio updates)
-
-All writes go through a single `useNotificationPreferences` hook with optimistic update + supabase upsert.
-
-## 5. Server scheduling (`supabase/functions/notify-market-insight`, `notify-top-gainers`, new `notify-market-sessions`)
-
-- New edge function `notify-market-sessions` runs every 5 min via pg_cron.
-- For each market (IN, US), compute current session phase in market-local time using same logic as `tradingCalendar.ts`. For each enabled slot whose target minute matches now (±2 min tolerance), query users where `selected_notification_markets @> ARRAY[market]` AND the slot flag is true AND `notifications_enabled` AND not in quiet hours (computed in user's tz). Send via `send-push`.
-- Extend existing `notify-top-gainers` to honor `top_gainers_frequency` per user/market and skip when market closed.
-- All cron rows already in `cron.schedule`; add one new entry for `notify-market-sessions` via `supabase--insert`.
-
-## 6. Backward compatibility
-
-- Existing `notification_preferences` rows: migration sets sane defaults; no breaking column removals.
-- Existing toggles (`market_open`, `market_close`, `daily_summary`, …) remain as fallbacks; new `market_schedule_preferences` JSON takes precedence when present.
-- Trading, currency, portfolio code untouched.
-
-## Files
-
-**Created**
-- `supabase/migrations/*_notif_markets.sql`
-- `src/lib/marketHours.ts`
-- `src/hooks/useNotificationPreferences.ts`
-- `src/components/settings/NotificationsMarketsSection.tsx`
-- `supabase/functions/notify-market-sessions/index.ts`
-
-**Edited**
-- `src/pages/SettingsPage.tsx` (mount new section)
-- `supabase/functions/notify-top-gainers/index.ts` (frequency-aware)
-- `src/integrations/supabase/types.ts` (auto-regen)
-
-## Out of scope (per request)
-
-- No changes to trading region, currency conversion, portfolio, or balances.
-- No changes to existing SIP / order-execution flows.
+## Technical notes
+- All prices stored in **USD** in the store (existing convention); UI converts to INR via `usdToInr` for display only.
+- Reuse `bracketOrder.ts` helpers (`calculateBracketOrder`, `getBracketErrorMessage`, `formatSignedINR`).
+- Locked balance accounting already lives in `useTradingStore`; bracket parent uses the same path as today's limit BUY, so no balance-math changes.
+- No DB migration required.

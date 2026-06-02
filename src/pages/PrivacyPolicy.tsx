@@ -7,83 +7,122 @@ export default function PrivacyPolicy() {
   return (
     <DesktopLayout>
       <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
-        <div className="md:hidden">
-          <TopBar />
-        </div>
+        <div className="md:hidden"><TopBar /></div>
         <div className="flex-1 overflow-y-auto scrollbar-thin">
-        <div className="max-w-2xl mx-auto p-4 sm:p-6 space-y-6 pb-[calc(6rem+env(safe-area-inset-bottom))]">
-          <div className="flex items-center gap-3">
-            <Link to="/" className="p-1.5 rounded-md hover:bg-accent text-muted-foreground transition-colors">
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-            <Shield className="w-5 h-5 text-primary" />
-            <h1 className="text-xl font-bold text-foreground">Privacy Policy</h1>
+          <div className="max-w-2xl mx-auto p-4 sm:p-6 space-y-6 pb-[calc(6rem+env(safe-area-inset-bottom))]">
+            <div className="flex items-center gap-3">
+              <Link to="/" className="p-1.5 rounded-md hover:bg-accent text-muted-foreground transition-colors">
+                <ArrowLeft className="w-4 h-4" />
+              </Link>
+              <Shield className="w-5 h-5 text-primary" />
+              <h1 className="text-xl font-bold text-foreground">Privacy Policy</h1>
+            </div>
+            <p className="text-xs text-muted-foreground">Last updated: June 2, 2026</p>
+
+            <div className="bg-card rounded-lg border border-border p-5 sm:p-6 space-y-5 text-sm text-muted-foreground leading-relaxed">
+              <Section title="1. Who we are">
+                <p>Algo Insight ("we", "us") is a paper-trading and observational market-analysis app. We do not handle real money, do not execute real trades, and are not a SEBI/SEC registered investment adviser. This policy explains what data we collect, how we store it, who we share it with, and how you can delete it.</p>
+              </Section>
+
+              <Section title="2. Information we collect">
+                <p>When you create an account and use Algo Insight, we collect:</p>
+                <ul className="list-disc list-inside space-y-1 mt-2 text-xs">
+                  <li><strong className="text-foreground">Account data:</strong> email address, display name and (if you sign in with Google) profile photo URL.</li>
+                  <li><strong className="text-foreground">Device & push tokens:</strong> Firebase Cloud Messaging (FCM) token, platform (Android / web), app version, time zone and selected market region.</li>
+                  <li><strong className="text-foreground">Paper-trading data:</strong> simulated positions, orders (market, limit, bracket), trade history, virtual cash balance, SIP plans and any chart drawings, indicators and watchlist favorites you save.</li>
+                  <li><strong className="text-foreground">Gamification data:</strong> XP, level, streaks, achievements, daily missions.</li>
+                  <li><strong className="text-foreground">AI usage:</strong> the symbol/timeframe you ran an AI analysis on, prompt/response token counts, latency and credit deductions. We do <em>not</em> store the raw prompt text or AI response body server-side beyond a short-lived 10-minute cache used to avoid duplicate charges.</li>
+                  <li><strong className="text-foreground">Ad events:</strong> ad impression and reward events from Google AdMob (no advertising identifier is logged on our servers).</li>
+                  <li><strong className="text-foreground">Payment records:</strong> Razorpay (web) or Google Play (Android) order ID, product ID, amount, currency and status. We never see your card, UPI or bank credentials.</li>
+                  <li><strong className="text-foreground">Diagnostics & analytics:</strong> anonymized page views, crash reports and basic device info (OS version, screen size) via Firebase Analytics & Crashlytics.</li>
+                  <li><strong className="text-foreground">Abuse signals:</strong> hashed IP, hashed user-agent and country code stored against rate-limit and fraud-prevention logs.</li>
+                </ul>
+              </Section>
+
+              <Section title="3. Where your data is stored">
+                <ul className="list-disc list-inside space-y-1 text-xs">
+                  <li><strong className="text-foreground">Cloud database & auth:</strong> Lovable Cloud (Supabase, hosted on AWS in the EU / US regions).</li>
+                  <li><strong className="text-foreground">Push delivery:</strong> Google Firebase Cloud Messaging.</li>
+                  <li><strong className="text-foreground">On your device:</strong> chart drawings, watchlist favourites, pinned tools, recently viewed symbols and cached price data live in browser <code>localStorage</code> / app storage and never leave the device.</li>
+                </ul>
+                <p className="mt-2">All server traffic is encrypted in transit (TLS 1.2+) and at rest. Row-Level Security policies ensure one user can never read another user's records.</p>
+              </Section>
+
+              <Section title="4. How long we keep it">
+                <ul className="list-disc list-inside space-y-1 text-xs">
+                  <li>Account, paper-trading and gamification data — until you delete your account.</li>
+                  <li>AI usage logs — 90 days (then auto-purged).</li>
+                  <li>Ad-event logs — 30 days.</li>
+                  <li>Cached market data & AI insights — ≤ 24 hours.</li>
+                  <li>Abuse / rate-limit logs — 30 days.</li>
+                  <li>Payment records — 7 years (retained anonymized after account deletion to meet SEBI/RBI bookkeeping rules).</li>
+                </ul>
+              </Section>
+
+              <Section title="5. Who we share it with">
+                <p>We share the minimum required data with the following processors:</p>
+                <ul className="list-disc list-inside space-y-1 mt-2 text-xs">
+                  <li><strong className="text-foreground">AI providers</strong> (Google Gemini, OpenAI) — only the OHLC/indicator snapshot needed to generate the chart analysis. Requests are sent server-to-server through our edge functions.</li>
+                  <li><strong className="text-foreground">Yahoo Finance & Binance</strong> — market-data lookups (symbol only, no personal data).</li>
+                  <li><strong className="text-foreground">Razorpay / Google Play</strong> — payment processing.</li>
+                  <li><strong className="text-foreground">Firebase</strong> — push delivery, anonymized analytics and crash reporting.</li>
+                  <li><strong className="text-foreground">Google AdMob</strong> — serving rewarded and interstitial ads.</li>
+                </ul>
+                <p className="mt-2"><strong className="text-foreground">We never sell, rent, or trade your personal data.</strong></p>
+              </Section>
+
+              <Section title="6. Your rights (DPDP Act / GDPR)">
+                <p>You can at any time:</p>
+                <ul className="list-disc list-inside space-y-1 mt-2 text-xs">
+                  <li>Access and export the data we hold about you.</li>
+                  <li>Correct inaccurate information from <em>Settings → Profile</em>.</li>
+                  <li>Withdraw consent for non-essential processing (notifications, analytics) from <em>Settings → Notifications</em>.</li>
+                  <li>Delete your account and all associated data — see section 7.</li>
+                </ul>
+                <p className="mt-2">To make a rights request, email <a href="mailto:support@algoinsight.in" className="text-primary underline">support@algoinsight.in</a>. We respond within 30 days.</p>
+              </Section>
+
+              <Section title="7. Account & data deletion">
+                <p>You can delete your account in two ways:</p>
+                <ul className="list-disc list-inside space-y-1 mt-2 text-xs">
+                  <li><strong className="text-foreground">In-app:</strong> <em>Settings → Profile → Delete account</em>.</li>
+                  <li><strong className="text-foreground">By email:</strong> from your registered address to <a href="mailto:support@algoinsight.in" className="text-primary underline">support@algoinsight.in</a>.</li>
+                </ul>
+                <p className="mt-2">When you delete your account we permanently remove, within 30 days:</p>
+                <ul className="list-disc list-inside space-y-1 mt-2 text-xs">
+                  <li>Your authentication record and profile.</li>
+                  <li>Paper positions, orders (incl. open limit & bracket orders), trade history and SIP plans.</li>
+                  <li>Watchlists, chart drawings, pinned indicators and notification preferences.</li>
+                  <li>Device tokens, push subscriptions and gamification progress.</li>
+                </ul>
+                <p className="mt-2">We retain — in anonymised form, with no link back to you — aggregated AI-usage counters and payment records required for audit and tax purposes under SEBI / RBI / GST rules.</p>
+              </Section>
+
+              <Section title="8. No real financial data">
+                <p>Algo Insight never collects bank account numbers, card details, brokerage credentials or any real holdings. All "trading" inside the app is paper-trading with virtual currency. Even our paid plans never grant access to a real brokerage.</p>
+              </Section>
+
+              <Section title="9. Children">
+                <p>Algo Insight is for users 18 and older. We do not knowingly collect data from minors. If you believe a minor has registered, email us and we will delete the account.</p>
+              </Section>
+
+              <Section title="10. Cookies & local storage">
+                <p>On the web build we use a single first-party session cookie for sign-in and browser <code>localStorage</code> for your preferences (theme, watchlist, drawings). We do not use third-party tracking cookies.</p>
+              </Section>
+
+              <Section title="11. International transfers">
+                <p>Your data may be processed in the EU, US, or India depending on the cloud region of the service handling the request. All processors are bound by Standard Contractual Clauses or equivalent.</p>
+              </Section>
+
+              <Section title="12. Changes to this policy">
+                <p>If we materially change this policy we will notify you via an in-app banner and (for opted-in users) an email at least 30 days before the change takes effect. The "Last updated" date at the top of this page reflects the most recent change.</p>
+              </Section>
+
+              <Section title="13. Contact">
+                <p>Questions? Email <a href="mailto:support@algoinsight.in" className="text-primary underline">support@algoinsight.in</a>. Grievance officer: Algo Insight Support, Mumbai, India.</p>
+              </Section>
+            </div>
           </div>
-          <p className="text-xs text-muted-foreground">Last updated: March 20, 2026</p>
-
-          <div className="bg-card rounded-lg border border-border p-5 sm:p-6 space-y-5 text-sm text-muted-foreground leading-relaxed">
-            <Section title="1. Information We Collect">
-              <p>We collect the following information when you use AlgoInsight:</p>
-              <ul className="list-disc list-inside space-y-1 mt-2 text-xs">
-                <li><strong className="text-foreground">Account data:</strong> Email address used to create your account.</li>
-                <li><strong className="text-foreground">Usage data:</strong> Simulated trades, watchlist selections, and analysis preferences stored to provide the service.</li>
-                <li><strong className="text-foreground">Device data:</strong> Browser type, screen size, and general device information for improving the experience.</li>
-              </ul>
-            </Section>
-
-            <Section title="2. How We Use Your Information">
-              <ul className="list-disc list-inside space-y-1 text-xs">
-                <li>To provide and maintain the market analysis service</li>
-                <li>To save your simulation portfolio and watchlist preferences</li>
-                <li>To generate AI-powered market insights tailored to your selected assets</li>
-                <li>To improve app performance and user experience</li>
-              </ul>
-            </Section>
-
-            <Section title="3. Data Storage & Security">
-              <p>Your data is stored securely using industry-standard encryption and cloud infrastructure. We do not sell, rent, or share your personal data with third parties for marketing purposes.</p>
-            </Section>
-
-            <Section title="4. Third-Party Services">
-              <p>AlgoInsight uses the following third-party services to operate:</p>
-              <ul className="list-disc list-inside space-y-1 mt-2 text-xs">
-                <li>Cloud authentication and database services for account management</li>
-                <li>AI language models for generating market insights</li>
-                <li>Market data APIs for real-time pricing information</li>
-              </ul>
-              <p className="mt-2">These services process data according to their own privacy policies.</p>
-            </Section>
-
-            <Section title="5. No Financial Data Collection">
-              <p>AlgoInsight does not collect, store, or process any real financial account information, bank details, brokerage credentials, or payment information. All trading within the app is simulated using virtual currency.</p>
-            </Section>
-
-            <Section title="6. Data Retention">
-              <p>Your account data and simulation history are retained as long as your account is active. You may request deletion of your account and associated data at any time by contacting us.</p>
-            </Section>
-
-            <Section title="7. Children's Privacy">
-              <p>AlgoInsight is not intended for use by individuals under the age of 18. We do not knowingly collect personal information from children.</p>
-            </Section>
-
-            <Section title="8. Your Rights">
-              <ul className="list-disc list-inside space-y-1 text-xs">
-                <li>Access the personal data we hold about you</li>
-                <li>Request correction of inaccurate data</li>
-                <li>Request deletion of your account and data</li>
-                <li>Withdraw consent for data processing</li>
-              </ul>
-            </Section>
-
-            <Section title="9. Changes to This Policy">
-              <p>We may update this Privacy Policy from time to time. Changes will be posted within the app with an updated effective date.</p>
-            </Section>
-
-            <Section title="10. Contact Us">
-              <p>If you have questions about this Privacy Policy, please reach out through the app's support channels.</p>
-            </Section>
-          </div>
-        </div>
         </div>
       </div>
     </DesktopLayout>
