@@ -119,12 +119,6 @@ export default function AdminStatisticsPage() {
         <KpiCard icon={Sparkles}  label="Onboarded"      value={`${onboardingRate}%`} sub={`${fmtInt(data?.overview.onboarded ?? 0)} of ${fmtInt(data?.overview.onboarded_total ?? 0)}`} />
       </section>
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <KpiCard icon={TrendingUp}  label="Trades total"   value={fmtInt(data?.trading.total ?? 0)}    sub={`${fmtInt(data?.trading.last_24h ?? 0)} in 24h`} />
-        <KpiCard icon={BarChart3}   label="Trades · 7d"    value={fmtInt(data?.trading.last_7d ?? 0)} sub="paper trades" />
-        <KpiCard icon={IndianRupee} label="Revenue (life)" value={fmtINR(data?.revenue.lifetime_inr ?? 0)} sub={`${fmtINR(data?.revenue.mtd_inr ?? 0)} this month`} />
-        <KpiCard icon={Sparkles}    label="Avg level"      value={fmtInt(data?.engagement.avg_level ?? 0)} sub={`max ${fmtInt(data?.engagement.max_level ?? 0)} · ${fmtInt(data?.engagement.lvl_10_plus ?? 0)} ≥ L10`} />
-      </section>
 
       {/* ───── Growth ───── */}
       <ChartCard title="Signups · last 30 days" icon={UserPlus}>
