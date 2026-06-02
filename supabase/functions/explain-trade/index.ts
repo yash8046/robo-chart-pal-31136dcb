@@ -125,7 +125,7 @@ serve(async (req) => {
     const wordCap = tierCfg.tier === "advanced" ? 350 : tierCfg.tier === "standard" ? 250 : 160;
 
     // --- Build a compact, factual trade brief ---
-    const sideLabel = (trade.side || "long").toLowerCase() === "short" ? "SHORT" : "LONG";
+    const sideLabel = (trade.side || "long").toLowerCase() === "short" ? "Sell" : "Buy";
     const pnl = Number(trade.pnl ?? 0);
     const pnlPct = Number(trade.pnlPct ?? 0);
     const result = pnl > 0 ? "winner" : pnl < 0 ? "loser" : "scratch";
@@ -156,7 +156,7 @@ FORMAT RULES — follow strictly:
 - Total under ${wordCap} words. No paragraphs.
 
 CONTENT RULES:
-- Use LONG / SHORT language, never "buy/sell".
+- Use Buy / Sell language framed as observational bias.
 - Speak about this single historical backtest trade, not future predictions.
 - Never give price targets, returns forecasts, or guarantees.
 - Always frame as educational, observational — not financial advice.${tierCfg.promptAddendum}`;

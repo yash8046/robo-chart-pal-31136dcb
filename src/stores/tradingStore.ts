@@ -53,7 +53,7 @@ async function notifyLimitPlaced(args: {
   const { symbol, stockName, side, quantity, limitPrice, orderId } = args;
   const name = await getFirstName();
   const ticker = displayStockSymbol(symbol);
-  const sideLabel = side === 'sell' ? 'SHORT (Sell)' : 'LONG (Buy)';
+  const sideLabel = side === 'sell' ? 'Sell' : 'Buy';
   const title = `Hi ${name}, limit ${side === 'sell' ? 'sell' : 'buy'} placed: ${ticker}`;
   const body = `${quantity} ${stockName ? `${stockName} ` : ''}${sideLabel} @ ${formatINR(limitPrice)} — waiting for trigger`;
   await sendPush({
@@ -74,7 +74,7 @@ async function notifyLimitCancelled(args: {
   const { symbol, side, quantity, limitPrice, orderId, reason, toastMsg } = args;
   const name = await getFirstName();
   const ticker = displayStockSymbol(symbol);
-  const sideLabel = side === 'sell' ? 'SHORT' : 'LONG';
+  const sideLabel = side === 'sell' ? 'Sell' : 'Buy';
   const title = `Hi ${name}, limit order cancelled: ${ticker}`;
   const body = `${toastMsg || 'Your limit order was cancelled'} · ${quantity} ${sideLabel} @ ${formatINR(limitPrice)}`;
   await sendPush({
@@ -100,7 +100,7 @@ async function notifyLimitFill(args: {
   const { symbol, stockName, side, quantity, limitPrice, fillPrice, orderId } = args;
   const name = await getFirstName();
   const ticker = displayStockSymbol(symbol);
-  const sideLabel = side === 'sell' ? 'SHORT (Sell)' : 'LONG (Buy)';
+  const sideLabel = side === 'sell' ? 'Sell' : 'Buy';
   const title = `Hi ${name}, limit ${side === 'sell' ? 'sell' : 'buy'} filled: ${ticker}`;
   const body = `${quantity} ${stockName ? `${stockName} ` : ''}${sideLabel} @ ${formatINR(fillPrice)} (target ${formatINR(limitPrice)})`;
   try { toast.success(title, { description: body }); } catch {}
@@ -874,7 +874,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       });
       if (error) throw error;
       if (toastMsg) {
-        try { toast.info(toastMsg, { description: `${displayStockSymbol(order.symbol)} · ${order.side === 'sell' ? 'SHORT' : 'LONG'} ${order.quantity}` }); } catch {}
+        try { toast.info(toastMsg, { description: `${displayStockSymbol(order.symbol)} · ${order.side === 'sell' ? 'Sell' : 'Buy'} ${order.quantity}` }); } catch {}
       }
       // Skip notification for bracket legs (parent fill auto-cancels the other leg).
       if (order.orderCategory !== 'stop_loss' && order.orderCategory !== 'target') {
@@ -905,7 +905,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       }
       try {
         toast.info('Order kept open — market closed today', {
-          description: `${displayStockSymbol(order.symbol)} · ${order.side === 'sell' ? 'SHORT' : 'LONG'} ${order.quantity} — will execute on next trading day (${reason})`,
+          description: `${displayStockSymbol(order.symbol)} · ${order.side === 'sell' ? 'Sell' : 'Buy'} ${order.quantity} — will execute on next trading day (${reason})`,
         });
       } catch {}
       return true;

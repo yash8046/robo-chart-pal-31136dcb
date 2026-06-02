@@ -27,7 +27,7 @@ const MODEL_CHOICES: { value: string; label: string; hint: string }[] = [
 const SLOTS: { key: string; title: string; description: string }[] = [
   {
     key: 'MODEL_AI_ANALYSIS',
-    title: 'AI Analysis (LONG / SHORT insight)',
+    title: 'AI Analysis (Buy / Sell insight)',
     description: 'Powers the main "AI Insight" card on charts (stocks & crypto). Cost: 5 credits per call.',
   },
   {

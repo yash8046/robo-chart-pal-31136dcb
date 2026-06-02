@@ -80,7 +80,7 @@ export default function CryptoOpenOrders() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <p className="truncate text-[13px] font-bold text-foreground">{pair?.label || o.pair}</p>
                         <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${isBuy ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
-                          {isBuy ? 'LONG' : 'SHORT'}
+                          {isBuy ? 'Buy' : 'Sell'}
                         </span>
                         <span className="rounded-md bg-muted/30 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground/80">LIMIT</span>
                       </div>
@@ -155,7 +155,7 @@ export default function CryptoOpenOrders() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="truncate text-[13px] font-bold text-foreground">{pair?.label || g.pair}</p>
-                      <span className="rounded-md bg-gain/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-gain">LONG</span>
+                      <span className="rounded-md bg-gain/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-gain">Buy</span>
                       <span className="rounded-md bg-primary/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary">BRACKET</span>
                     </div>
                     <p className="truncate text-[10px] font-medium text-muted-foreground/50">

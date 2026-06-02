@@ -459,7 +459,7 @@ Deno.serve(async (req) => {
           const title = isBracket ? `${label} Hit: ${order.stock_name || order.symbol}` : `Order Executed: ${order.stock_name || order.symbol}`;
           const body = isBracket
             ? `${label} triggered at ₹${fillPrice.toFixed(2)} for ${order.quantity} units${result?.pnl != null ? ` | P&L: ₹${Number(result.pnl).toFixed(2)}` : ""}`
-            : `Your ${order.side === "sell" ? "SHORT" : "LONG"} order for ${order.quantity} units filled at ₹${fillPrice.toFixed(2)}`;
+            : `Your ${order.side === "sell" ? "Sell" : "Buy"} order for ${order.quantity} units filled at ₹${fillPrice.toFixed(2)}`;
 
           // NOTE: Do NOT insert into `notifications` here — `send-push` writes
           // the in-app center row itself. Inserting twice produced DUPLICATE

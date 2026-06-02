@@ -194,8 +194,8 @@ export default function TradePanel() {
       : !canSell;
 
   const buttonLabel = side === 'buy'
-    ? (orderType === 'bracket' ? 'PLACE BRACKET' : orderType === 'limit' ? 'LIMIT BUY' : 'LONG')
-    : 'EXIT';
+    ? (orderType === 'bracket' ? 'PLACE BRACKET' : orderType === 'limit' ? 'LIMIT BUY' : 'BUY')
+    : 'SELL';
 
   const indexBlocked = isUntradeableIndex(selectedSymbol, resolvedYahooSymbol);
 

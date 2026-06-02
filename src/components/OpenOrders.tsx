@@ -247,7 +247,7 @@ export default function OpenOrders() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="truncate text-[13px] font-bold text-foreground">{displayStockSymbol(order.symbol)}</p>
                       <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${order.side === 'sell' ? 'bg-loss/10 text-loss' : 'bg-profit/10 text-profit'}`}>
-                        {order.side === 'sell' ? 'SHORT' : 'LONG'}
+                        {order.side === 'sell' ? 'Sell' : 'Buy'}
                       </span>
                       <span className="rounded-md bg-muted/30 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground/80">
                         {order.timeInForce}

@@ -283,8 +283,8 @@ const TOOL_EDUCATION: Partial<Record<DrawingMode, { what: string; how: string }>
   text: { what: 'Adds a quick written note on the chart.', how: 'Tap where the note should sit and type your observation.' },
   price_range: { what: 'Measures price movement and percentage change.', how: 'Drag from the start price to the end price to measure the move.' },
   date_range: { what: 'Measures how much time passed between two candles.', how: 'Drag from the first candle to the last candle in the period.' },
-  long_position: { what: 'Plans a LONG setup with entry, target, and risk zones.', how: 'Place it at your planned entry, then adjust target and stop levels.' },
-  short_position: { what: 'Plans a SHORT setup with entry, target, and risk zones.', how: 'Place it at your planned entry, then adjust target and stop levels.' },
+  long_position: { what: 'Plans a Buy setup with entry, target, and risk zones.', how: 'Place it at your planned entry, then adjust target and stop levels.' },
+  short_position: { what: 'Plans a Sell setup with entry, target, and risk zones.', how: 'Place it at your planned entry, then adjust target and stop levels.' },
   risk_reward: { what: 'Compares potential reward versus risk before a trade.', how: 'Place entry first, then align the target and stop with your plan.' },
 };
 
