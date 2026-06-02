@@ -169,7 +169,7 @@ function SentimentPanel({ sentiment }: { sentiment: Partial<SentimentData> }) {
   );
 }
 
-function SupportResistancePanel({ result, currencySymbol, conversionRate = 1 }: { result: any; currencySymbol: string; conversionRate?: number }) {
+function SupportResistancePanel({ result, conversionRate = 1 }: { result: any; conversionRate?: number }) {
   const support = (result.stopLoss || result.riskMetrics?.suggestedStopLoss || 0) * conversionRate;
   const resistance = (result.targetPrice || result.riskMetrics?.suggestedTakeProfit || 0) * conversionRate;
 
@@ -198,7 +198,7 @@ function SupportResistancePanel({ result, currencySymbol, conversionRate = 1 }: 
               <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider">Support</span>
             </div>
             <div className="font-mono text-[14px] font-bold text-loss">
-              {currencySymbol}{support.toFixed(2)}
+              {formatMoneyINR(support, { decimals: 2 })}
             </div>
           </div>
         )}
@@ -215,7 +215,7 @@ function SupportResistancePanel({ result, currencySymbol, conversionRate = 1 }: 
               <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider">Resistance</span>
             </div>
             <div className="font-mono text-[14px] font-bold text-gain">
-              {currencySymbol}{resistance.toFixed(2)}
+              {formatMoneyINR(resistance, { decimals: 2 })}
             </div>
           </div>
         )}
@@ -229,13 +229,14 @@ function SupportResistancePanel({ result, currencySymbol, conversionRate = 1 }: 
         <div className="pt-2 border-t border-foreground/[0.06] flex justify-between items-center">
           <span className="text-[10px] text-muted-foreground/70">Volatility Range</span>
           <span className="font-mono text-[10px] text-foreground/80">
-            {currencySymbol}{(result.priceRange.low * conversionRate).toFixed(2)} – {currencySymbol}{(result.priceRange.high * conversionRate).toFixed(2)}
+            {formatMoneyINR(result.priceRange.low * conversionRate, { decimals: 2 })} – {formatMoneyINR(result.priceRange.high * conversionRate, { decimals: 2 })}
           </span>
         </div>
       )}
     </GlassCard>
   );
 }
+
 
 function FactorsList({ positive, negative }: { positive: string[]; negative: string[] }) {
   if (!positive.length && !negative.length) return null;
