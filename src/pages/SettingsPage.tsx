@@ -50,14 +50,6 @@ export default function SettingsPage() {
       .upsert({ user_id: user.id, [key]: value }, { onConflict: 'user_id' });
   };
 
-
-  const toggleMarket = async (m: NotificationMarket) => {
-    const next = region.notification_markets.includes(m)
-      ? region.notification_markets.filter(x => x !== m)
-      : [...region.notification_markets, m];
-    await region.update({ notification_markets: next });
-  };
-
   const switchRegion = async (next: UserRegion) => {
     if (!user) return;
     setSwitching(true);
