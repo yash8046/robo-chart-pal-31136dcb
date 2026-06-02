@@ -1667,6 +1667,63 @@ export type Database = {
         }
         Relationships: []
       }
+      promo_campaigns: {
+        Row: {
+          badge: string | null
+          body: string
+          created_at: string
+          created_by: string | null
+          cta_label: string | null
+          cta_url: string | null
+          enabled: boolean
+          ends_at: string | null
+          id: string
+          image_url: string | null
+          priority: number
+          starts_at: string | null
+          target_plan: string
+          target_region: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          badge?: string | null
+          body: string
+          created_at?: string
+          created_by?: string | null
+          cta_label?: string | null
+          cta_url?: string | null
+          enabled?: boolean
+          ends_at?: string | null
+          id?: string
+          image_url?: string | null
+          priority?: number
+          starts_at?: string | null
+          target_plan?: string
+          target_region?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          badge?: string | null
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          cta_label?: string | null
+          cta_url?: string | null
+          enabled?: boolean
+          ends_at?: string | null
+          id?: string
+          image_url?: string | null
+          priority?: number
+          starts_at?: string | null
+          target_plan?: string
+          target_region?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       promo_popups: {
         Row: {
           active: boolean
