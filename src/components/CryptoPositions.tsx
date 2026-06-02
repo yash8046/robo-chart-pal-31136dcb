@@ -1,6 +1,6 @@
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2 } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2, Clock, X as XIcon } from 'lucide-react';
 import { formatCompactINR as formatCompact, formatINR, formatMoneyINR } from '@/lib/exchangeRate';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useNavigate } from 'react-router-dom';
@@ -11,7 +11,7 @@ import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
 
 
 export default function CryptoPositions() {
-  const { positions, usdToInr } = useCryptoStore();
+  const { positions, usdToInr, limitOrders, cancelLimitOrder } = useCryptoStore();
   const { holdings: sipHoldings = [] } = useSipHoldingsLive();
   usePositionPriceRefresh({ stocks: false, crypto: true });
   const [view, setView] = useState<'simulated' | 'sip'>('simulated');
@@ -21,6 +21,8 @@ export default function CryptoPositions() {
   const cryptoSipHoldings = sipHoldings.filter((h) => h.asset_type === 'crypto');
   const showingSip = view === 'sip';
   const activeCount = showingSip ? cryptoSipHoldings.length : positions.length;
+  const openLimitOrders = limitOrders.filter((o) => o.status === 'pending');
+
 
   return (
     <div className="space-y-3">
@@ -208,6 +210,47 @@ export default function CryptoPositions() {
           )}
         </div>
       )}
+      {!showingSip && openLimitOrders.length > 0 && (
+        <div className="space-y-2 pt-2">
+          <div className="flex items-center justify-between px-1">
+            <div className="flex items-center gap-1.5">
+              <Clock className="w-3 h-3 text-primary/70" />
+              <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Open Limit Orders</span>
+            </div>
+            <span className="text-[10px] text-muted-foreground/40 font-mono">{openLimitOrders.length} pending</span>
+          </div>
+          {openLimitOrders.map((o) => {
+            const pair = CRYPTO_PAIRS.find((p) => p.symbol === o.pair);
+            const baseAsset = (pair?.baseAsset) || o.pair.replace('USDT', '');
+            const sideColor = o.side === 'buy' ? 'text-gain' : 'text-loss';
+            return (
+              <div key={o.id} className="rounded-2xl bg-card/40 p-3 border border-border/15">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <CryptoLogo baseAsset={baseAsset} size={28} />
+                    <div className="min-w-0">
+                      <p className="font-mono text-[13px] font-bold text-foreground/90 truncate">
+                        <span className={sideColor}>{o.side.toUpperCase()}</span> {pair?.label || o.pair}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground/45 mt-0.5 font-mono">
+                        {o.quantity} @ {formatINR(o.limitPriceInr)}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => cancelLimitOrder(o.id, 'user_cancelled')}
+                    className="px-2 py-1 rounded-lg bg-muted/30 text-[10px] font-semibold text-muted-foreground active:scale-95 transition"
+                    aria-label="Cancel order"
+                  >
+                    <XIcon className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
 
       <CryptoTradeBottomSheet
         open={tradeSheet.open}

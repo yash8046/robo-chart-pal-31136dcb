@@ -106,20 +106,21 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const priceInr = priceUsd * usdToInr;
   const isBuy = side === 'buy';
   const limitPriceValue = Number(limitPrice) || 0;
-  const orderPriceInr = isBuy && orderType === 'limit' ? limitPriceValue : priceInr;
+  const orderPriceInr = orderType === 'limit' ? limitPriceValue : priceInr;
   const total = orderPriceInr * qty;
 
   const canExecute = qty > 0 && priceUsd > 0 && (
-    isBuy ? orderPriceInr > 0 && total <= balance : (heldQty > 0 && qty <= heldQty)
+    isBuy ? orderPriceInr > 0 && total <= balance : (heldQty > 0 && qty <= heldQty && orderPriceInr > 0)
   );
 
   const errorMsg = qty > 0 ? (
-    isBuy && orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price' :
+    orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price' :
     isBuy && total > balance ? 'Insufficient balance' :
     !isBuy && heldQty === 0 ? `No ${baseAsset} to close` :
     !isBuy && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
     null
   ) : null;
+
 
   useEffect(() => {
     if (open) {
@@ -145,7 +146,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
     if (!canExecute || processing) return;
     setProcessing(true);
     try {
-      if (isBuy && orderType === 'limit') {
+      if (orderType === 'limit') {
         // Queue a real limit order. Convert INR limit price back to USD
         // so the watcher can compare with Binance USD ticker.
         const limitPriceUsd = usdToInr > 0 ? limitPriceValue / usdToInr : 0;
@@ -154,7 +155,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
           setProcessing(false);
           return;
         }
-        const order = await placeLimitOrder(pair, limitPriceUsd, qty);
+        const order = await placeLimitOrder(pair, limitPriceUsd, qty, undefined, side);
         if (!order) {
           toast.error('Could not queue limit order');
           setProcessing(false);
@@ -162,15 +163,17 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
         }
         setSuccess(true);
         triggerHaptic();
+        const willFillNow = isBuy ? priceUsd <= limitPriceUsd : priceUsd >= limitPriceUsd;
         toast.success(
-          priceUsd <= limitPriceUsd
+          willFillNow
             ? 'Limit order queued — will fill at next tick'
-            : `Limit order queued at ${formatINR(limitPriceValue)}`,
+            : `Limit ${side} order queued at ${formatINR(limitPriceValue)}`,
         );
         trackActionForAd('order');
         setTimeout(() => { onClose(); }, 1500);
         return;
       }
+
 
       const executed = await executeTrade(pair, side, priceUsd, qty);
       if (!executed) {
@@ -246,24 +249,22 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
             <span className="font-mono text-lg font-bold text-foreground">{priceInr > 0 ? formatINR(priceInr) : '…'}</span>
           </div>
 
-          {isBuy && (
-            <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/10 p-1">
-              {(['market', 'limit'] as const).map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  onClick={() => setOrderType(type)}
-                  className={`rounded-lg py-2 text-[11px] font-bold capitalize transition-all ${
-                    orderType === type ? 'bg-primary/15 text-primary' : 'text-muted-foreground/60 hover:bg-muted/20'
-                  }`}
-                >
-                  {type}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/10 p-1">
+            {(['market', 'limit'] as const).map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => setOrderType(type)}
+                className={`rounded-lg py-2 text-[11px] font-bold capitalize transition-all ${
+                  orderType === type ? 'bg-primary/15 text-primary' : 'text-muted-foreground/60 hover:bg-muted/20'
+                }`}
+              >
+                {type}
+              </button>
+            ))}
+          </div>
 
-          {isBuy && orderType === 'limit' && (
+          {orderType === 'limit' && (
             <div className="space-y-2">
               <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Limit Price</label>
               <input
@@ -272,11 +273,12 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                 step="0.01"
                 value={limitPrice}
                 onChange={e => setLimitPrice(e.target.value)}
-                placeholder="Buy only at or below"
+                placeholder={isBuy ? 'Buy only at or below' : 'Sell only at or above'}
                 className="w-full bg-muted/20 rounded-xl px-4 py-3 font-mono text-lg font-bold text-foreground border border-border/20 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
               />
             </div>
           )}
+
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
@@ -317,7 +319,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
             return (
               <div className="space-y-2 rounded-xl bg-muted/10 p-4">
                 <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground/50">{isBuy && orderType === 'limit' ? 'Locked Amount' : 'Order Value'}</span>
+                  <span className="text-muted-foreground/50">{orderType === 'limit' && isBuy ? 'Locked Amount' : 'Order Value'}</span>
                   <span className="font-mono font-bold text-foreground">{formatINR(total)}</span>
                 </div>
                 {qty > 0 && (
@@ -360,7 +362,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
               isBuy ? 'bg-gain text-primary-foreground shadow-lg shadow-gain/20' : 'bg-loss text-destructive-foreground shadow-lg shadow-loss/20'
             }`}
           >
-            {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : <>{isBuy ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}{isBuy && orderType === 'limit' ? 'Place Limit Order' : `Confirm ${isBuy ? 'Buy' : 'Sell'}`}</>}
+            {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : <>{isBuy ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}{orderType === 'limit' ? `Place Limit ${isBuy ? 'Buy' : 'Sell'}` : `Confirm ${isBuy ? 'Buy' : 'Sell'}`}</>}
           </button>
 
           <p className="text-[9px] text-center text-muted-foreground/30">Virtual trading only · No real money involved</p>

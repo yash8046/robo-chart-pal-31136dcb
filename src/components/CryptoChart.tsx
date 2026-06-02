@@ -143,12 +143,12 @@ export default function CryptoChart({
 
   const chartTheme = useMemo(() => isDarkTheme
     ? {
-        background: 'hsl(222 47% 5%)',
-        text: 'hsl(215 15% 62% / 0.78)',
-        gridVert: 'hsl(215 30% 64% / 0.06)',
-        gridHorz: 'hsl(215 30% 64% / 0.08)',
-        border: 'hsl(215 30% 64% / 0.12)',
-        labelBg: 'hsl(222 35% 12%)',
+        background: 'hsl(0 0% 0%)',
+        text: 'hsl(0 0% 70% / 0.78)',
+        gridVert: 'hsl(0 0% 100% / 0.04)',
+        gridHorz: 'hsl(0 0% 100% / 0.05)',
+        border: 'hsl(0 0% 100% / 0.08)',
+        labelBg: 'hsl(0 0% 6%)',
       }
     : {
         background: 'hsl(210 35% 97%)',
