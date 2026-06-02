@@ -108,6 +108,7 @@ const adminImports = {
   ads: () => import("./pages/admin/AdminAdsPage.tsx"),
   apiKeys: () => import("./pages/admin/AdminApiKeysPage.tsx"),
   notifications: () => import("./pages/admin/AdminNotificationsPage.tsx"),
+  statistics: () => import("./pages/admin/AdminStatisticsPage.tsx"),
 };
 
 let adminPreloaded = false;
