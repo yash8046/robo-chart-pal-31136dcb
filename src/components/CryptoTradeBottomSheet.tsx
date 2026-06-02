@@ -362,7 +362,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
               isBuy ? 'bg-gain text-primary-foreground shadow-lg shadow-gain/20' : 'bg-loss text-destructive-foreground shadow-lg shadow-loss/20'
             }`}
           >
-            {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : <>{isBuy ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}{isBuy && orderType === 'limit' ? 'Place Limit Order' : `Confirm ${isBuy ? 'Buy' : 'Sell'}`}</>}
+            {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : <>{isBuy ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}{orderType === 'limit' ? `Place Limit ${isBuy ? 'Buy' : 'Sell'}` : `Confirm ${isBuy ? 'Buy' : 'Sell'}`}</>}
           </button>
 
           <p className="text-[9px] text-center text-muted-foreground/30">Virtual trading only · No real money involved</p>
