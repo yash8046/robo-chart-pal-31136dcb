@@ -12,49 +12,6 @@ import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
 
-// Fixed cron-driven schedules (UTC hours/minutes). Mirrors supabase cron jobs.
-// Display only — these are not user-configurable.
-const MARKET_SCHEDULES: Record<NotificationMarket, { label: string; utc: [number, number] }[]> = {
-  IN_STOCKS: [
-    { label: 'Opening bell',   utc: [4, 0] },   // 09:30 IST
-    { label: 'Closing bell',   utc: [10, 0] },  // 15:30 IST
-    { label: 'Top movers',     utc: [6, 30] },  // 12:00 IST
-    { label: 'Evening recap',  utc: [15, 30] }, // 21:00 IST
-  ],
-  US_STOCKS: [
-    { label: 'Opening bell',   utc: [13, 30] }, // 09:30 ET
-    { label: 'Closing bell',   utc: [17, 30] }, // 13:30 ET (pre-close)
-  ],
-  CRYPTO: [
-    { label: 'Movers (AM)',    utc: [5, 30] },
-    { label: 'Movers (Mid)',   utc: [11, 30] },
-    { label: 'Movers (PM)',    utc: [13, 30] },
-  ],
-};
-
-function formatUtcInTz(h: number, m: number, tz: string): string {
-  try {
-    const d = new Date(Date.UTC(2025, 0, 6, h, m)); // a Monday
-    return new Intl.DateTimeFormat('en-US', {
-      hour: 'numeric', minute: '2-digit', hour12: true, timeZone: tz,
-    }).format(d);
-  } catch {
-    return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')} UTC`;
-  }
-}
-
-
-const MARKETS: { value: NotificationMarket; label: string; emoji: string }[] = [
-  { value: 'IN_STOCKS', label: 'Indian Stocks', emoji: '🇮🇳' },
-  { value: 'US_STOCKS', label: 'US Stocks',     emoji: '🇺🇸' },
-  { value: 'CRYPTO',    label: 'Crypto',        emoji: '₿' },
-];
-
-const TIMEZONES = [
-  'Asia/Kolkata', 'America/New_York', 'America/Los_Angeles',
-  'Europe/London', 'Asia/Singapore', 'Asia/Dubai', 'Australia/Sydney',
-];
-
 export default function SettingsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
