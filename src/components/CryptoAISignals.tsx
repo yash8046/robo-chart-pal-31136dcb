@@ -370,7 +370,9 @@ function TechnicalSummarySection({ candles }: { candles: OHLCV[] }) {
 }
 
 export default function CryptoAISignals() {
+  useActiveCurrency(); // re-render when display currency toggles
   const { selectedPair, selectedInterval } = useCryptoStore();
+
   const { candles } = useCryptoData(selectedPair, selectedInterval);
   const { analysis, loading, error, analyze } = useAIAnalysis();
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
