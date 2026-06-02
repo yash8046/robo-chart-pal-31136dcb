@@ -71,10 +71,8 @@ export default function ProfileSettingsSection() {
           <UserIcon className="w-4 h-4 text-primary" />
           <h2 className="text-[11px] font-black uppercase tracking-wider text-foreground">Profile</h2>
         </div>
-        <div className="rounded-2xl p-4 space-y-3" style={{
-          background: 'linear-gradient(135deg, rgba(20,30,48,0.9) 0%, rgba(10,15,25,0.95) 100%)',
-          border: '1px solid rgba(255,255,255,0.06)',
-        }}>
+        <div className="rounded-2xl p-4 space-y-3 bg-card border border-border">
+
           <Field label="Full name">
             <input className="ps-input" value={row.full_name || ''} maxLength={80}
               onChange={(e) => setRow(r => ({ ...r, full_name: e.target.value }))}
