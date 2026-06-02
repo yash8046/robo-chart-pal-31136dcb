@@ -1,0 +1,872 @@
+import { useEffect, useMemo, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useTheme } from 'next-themes';
+import {
+  Zap, ArrowRight, Check, User as UserIcon, Globe2, TrendingUp,
+  BellRing, Sun, Moon, Smartphone, Sparkles, Bell, ChevronLeft, BarChart3,
+} from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { Switch } from '@/components/ui/switch';
+import { toast } from 'sonner';
+import {
+  MARKET_LABELS, type MarketId, detectUserTimezone,
+  getStockMarketSlots, getMarketOpenCloseUtc, MARKET_SESSIONS,
+  COMMON_TIMEZONES, allTimezones,
+} from '@/lib/marketHours';
+import { requestPushPermission } from '@/lib/pushNotifications';
+
+const COUNTRIES = [
+  'India', 'United States', 'United Kingdom', 'Canada', 'Australia',
+  'Singapore', 'United Arab Emirates', 'Germany', 'France', 'Japan',
+  'Hong Kong', 'New Zealand', 'Other',
+];
+
+const GENDERS = [
+  { value: 'male', label: 'Male' },
+  { value: 'female', label: 'Female' },
+  { value: 'prefer_not_to_say', label: 'Prefer Not To Say' },
+  { value: 'other', label: 'Other' },
+] as const;
+
+type Profile = {
+  full_name: string;
+  gender: string;
+  contact_number: string;
+  country: string;
+  timezone: string;
+};
+
+type NotifPrefs = {
+  notifications_enabled: boolean;
+  selected_notification_markets: MarketId[];
+  market_schedule_preferences: Record<string, Record<string, boolean>>;
+  top_gainers_frequency: string;
+  top_losers_frequency: string;
+  breaking_news: boolean;
+  major_price_moves: boolean;
+  daily_summary: boolean;
+};
+
+const DEFAULT_PREFS: NotifPrefs = {
+  notifications_enabled: true,
+  selected_notification_markets: ['IN', 'US', 'CRYPTO'],
+  market_schedule_preferences: {
+    IN: { pre_open_15: true, open: true, post_open_30: false, hourly: false, midday: true, pre_close_60: true, close: true, eod_summary: true },
+    US: { pre_open_15: true, open: true, post_open_30: false, hourly: false, midday: false, pre_close_60: true, close: true, eod_summary: true },
+    CRYPTO: { daily_summary: true },
+  },
+  top_gainers_frequency: 'open_close',
+  top_losers_frequency: 'off',
+  breaking_news: false,
+  major_price_moves: true,
+  daily_summary: true,
+};
+
+const TOTAL_STEPS = 7;
+
+export default function OnboardingFlow({ onComplete }: { onComplete: () => void }) {
+  const { user } = useAuth();
+  const { setTheme } = useTheme();
+  const [step, setStep] = useState(0);
+  const [saving, setSaving] = useState(false);
+
+  const [profile, setProfile] = useState<Profile>({
+    full_name: '',
+    gender: '',
+    contact_number: '',
+    country: 'India',
+    timezone: detectUserTimezone(),
+  });
+
+  const [prefs, setPrefs] = useState<NotifPrefs>(DEFAULT_PREFS);
+  const [theme, setLocalTheme] = useState<'system' | 'dark' | 'light'>('dark');
+
+  // Hydrate name from auth metadata if available.
+  useEffect(() => {
+    if (!user) return;
+    const meta = (user.user_metadata as any) || {};
+    const initial = meta.full_name || meta.name || user.email?.split('@')[0] || '';
+    setProfile(p => ({ ...p, full_name: p.full_name || initial }));
+  }, [user]);
+
+  const persistProfile = async (patch: Partial<Profile>) => {
+    if (!user) return;
+    const next = { ...profile, ...patch };
+    setProfile(next);
+    await supabase.from('profiles').update({
+      full_name: next.full_name?.trim() || null,
+      gender: next.gender || null,
+      contact_number: next.contact_number?.trim() || null,
+      country: next.country || null,
+      notification_timezone: next.timezone,
+    } as any).eq('id', user.id);
+  };
+
+  const persistPrefs = async (patch: Partial<NotifPrefs>) => {
+    if (!user) return;
+    const next = { ...prefs, ...patch };
+    setPrefs(next);
+    await (supabase as any).from('notification_preferences').upsert({
+      user_id: user.id,
+      user_timezone: profile.timezone,
+      notifications_enabled: next.notifications_enabled,
+      selected_notification_markets: next.selected_notification_markets,
+      market_schedule_preferences: next.market_schedule_preferences,
+      top_gainers_frequency: next.top_gainers_frequency,
+      top_losers_frequency: next.top_losers_frequency,
+      breaking_news: next.breaking_news,
+      major_price_moves: next.major_price_moves,
+      daily_summary: next.daily_summary,
+    }, { onConflict: 'user_id' });
+  };
+
+  const finish = async () => {
+    if (!user || saving) return;
+    setSaving(true);
+    try {
+      await supabase.from('profiles').update({
+        theme_preference: theme,
+        onboarding_completed: true,
+        onboarding_completed_at: new Date().toISOString(),
+      } as any).eq('id', user.id);
+      setTheme(theme);
+      onComplete();
+    } catch (e) {
+      console.warn('[onboarding] finish failed', e);
+      toast.error('Could not save preferences. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const goNext = () => setStep(s => Math.min(s + 1, TOTAL_STEPS - 1));
+  const goBack = () => setStep(s => Math.max(s - 1, 0));
+
+  const canAdvance = (() => {
+    if (step === 1) return profile.full_name.trim().length >= 2 && profile.gender !== '';
+    if (step === 2) return prefs.selected_notification_markets.length > 0;
+    return true;
+  })();
+
+  return (
+    <div className="fixed inset-0 z-[300] flex flex-col bg-[#0B0F1A] overflow-hidden">
+      {/* Ambient gradient background */}
+      <div
+        aria-hidden
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(circle at 20% 0%, rgba(45,212,191,0.18) 0%, transparent 50%),' +
+            'radial-gradient(circle at 80% 100%, rgba(34,211,238,0.14) 0%, transparent 55%),' +
+            '#0B0F1A',
+        }}
+      />
+
+      {/* Top bar */}
+      <div
+        className="relative flex items-center gap-3 px-4 pt-3 pb-3 border-b border-white/5"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}
+      >
+        {step > 0 ? (
+          <button
+            onClick={goBack}
+            className="grid h-9 w-9 place-items-center rounded-xl bg-white/5 active:scale-95 transition-transform"
+            aria-label="Back"
+          >
+            <ChevronLeft className="h-4 w-4 text-white/70" />
+          </button>
+        ) : <div className="w-9" />}
+
+        <div className="flex-1">
+          <ProgressBar step={step} total={TOTAL_STEPS} />
+        </div>
+
+        <span className="text-[10px] font-bold text-white/40 tabular-nums tracking-wider">
+          {step + 1}/{TOTAL_STEPS}
+        </span>
+      </div>
+
+      {/* Step body */}
+      <div className="relative flex-1 overflow-y-auto">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={step}
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
+            className="px-5 py-6 max-w-md mx-auto w-full"
+          >
+            {step === 0 && <StepWelcome onContinue={goNext} />}
+            {step === 1 && (
+              <StepProfile
+                profile={profile}
+                onChange={(patch) => setProfile(p => ({ ...p, ...patch }))}
+              />
+            )}
+            {step === 2 && (
+              <StepMarkets
+                selected={prefs.selected_notification_markets}
+                onToggle={(m) => {
+                  const set = new Set(prefs.selected_notification_markets);
+                  set.has(m) ? set.delete(m) : set.add(m);
+                  setPrefs(p => ({ ...p, selected_notification_markets: Array.from(set) as MarketId[] }));
+                }}
+              />
+            )}
+            {step === 3 && (
+              <StepNotificationConfig
+                prefs={prefs}
+                timezone={profile.timezone}
+                onPrefs={(patch) => setPrefs(p => ({ ...p, ...patch }))}
+              />
+            )}
+            {step === 4 && <StepTheme theme={theme} onChange={setLocalTheme} />}
+            {step === 5 && (
+              <StepNotificationPermission
+                onEnable={async () => {
+                  if (!user) return;
+                  const ok = await requestPushPermission(user.id);
+                  setPrefs(p => ({ ...p, notifications_enabled: ok }));
+                  if (!ok) toast.message('You can enable notifications anytime from Settings.');
+                  goNext();
+                }}
+                onSkip={() => {
+                  setPrefs(p => ({ ...p, notifications_enabled: false }));
+                  goNext();
+                }}
+              />
+            )}
+            {step === 6 && <StepComplete name={profile.full_name} />}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      {/* Sticky CTA — hidden on steps that have their own */}
+      {step !== 0 && step !== 5 && (
+        <div
+          className="relative px-5 pt-3 pb-5 border-t border-white/5 bg-[#0B0F1A]/85 backdrop-blur-xl"
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}
+        >
+          <button
+            disabled={!canAdvance || saving}
+            onClick={async () => {
+              if (step === 1) await persistProfile({});
+              if (step === 2 || step === 3) await persistPrefs({});
+              if (step === 6) { await finish(); return; }
+              goNext();
+            }}
+            className="w-full h-12 rounded-2xl font-bold text-[14px] text-[#0B0F1A] active:scale-[0.98] transition-all disabled:opacity-50 disabled:active:scale-100 flex items-center justify-center gap-2"
+            style={{
+              background: 'linear-gradient(135deg, #2DD4BF 0%, #22D3EE 100%)',
+              boxShadow: '0 8px 28px -8px rgba(45,212,191,0.55)',
+            }}
+          >
+            {step === 6 ? (saving ? 'Finishing…' : 'Enter Algo Insight') : 'Continue'}
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ───────────────────────── components ───────────────────────── */
+
+function ProgressBar({ step, total }: { step: number; total: number }) {
+  const pct = ((step + 1) / total) * 100;
+  return (
+    <div className="h-1 w-full bg-white/8 rounded-full overflow-hidden">
+      <motion.div
+        className="h-full rounded-full"
+        style={{
+          background: 'linear-gradient(90deg, #2DD4BF, #22D3EE)',
+          boxShadow: '0 0 10px rgba(45,212,191,0.6)',
+        }}
+        animate={{ width: `${pct}%` }}
+        transition={{ duration: 0.4, ease: [0.4, 0, 0.2, 1] }}
+      />
+    </div>
+  );
+}
+
+function StepHeader({ eyebrow, title, sub }: { eyebrow?: string; title: string; sub?: string }) {
+  return (
+    <div className="mb-6">
+      {eyebrow && (
+        <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2DD4BF] mb-2">
+          {eyebrow}
+        </p>
+      )}
+      <h1 className="text-[26px] font-black tracking-tight text-white leading-tight">{title}</h1>
+      {sub && <p className="text-[13px] text-white/55 mt-2 leading-relaxed">{sub}</p>}
+    </div>
+  );
+}
+
+/* ── Step 0 — Welcome ── */
+function StepWelcome({ onContinue }: { onContinue: () => void }) {
+  return (
+    <div className="flex flex-col items-center text-center pt-6 pb-8">
+      <motion.div
+        initial={{ scale: 0.85, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ duration: 0.6, ease: 'easeOut' }}
+        className="relative mb-7"
+      >
+        <div
+          className="absolute inset-0 rounded-[28px] blur-2xl opacity-70"
+          style={{ background: 'radial-gradient(circle, rgba(45,212,191,0.55) 0%, transparent 70%)' }}
+        />
+        <div
+          className="relative p-6 rounded-[28px] border"
+          style={{
+            background: 'linear-gradient(135deg, rgba(45,212,191,0.22), rgba(34,211,238,0.10))',
+            borderColor: 'rgba(45,212,191,0.30)',
+          }}
+        >
+          <Zap className="w-14 h-14 text-[#2DD4BF]" strokeWidth={2.2} />
+        </div>
+      </motion.div>
+
+      <motion.h1
+        initial={{ y: 12, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ delay: 0.15, duration: 0.4 }}
+        className="text-[32px] font-black tracking-tight text-white"
+      >
+        Welcome to <span className="text-[#2DD4BF]">Algo Insight</span>
+      </motion.h1>
+
+      <motion.p
+        initial={{ y: 12, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ delay: 0.25, duration: 0.4 }}
+        className="text-[14px] text-white/60 mt-3 leading-relaxed max-w-[320px]"
+      >
+        Build smarter strategies, track markets globally, and receive personalized market insights.
+      </motion.p>
+
+      {/* Feature pills */}
+      <div className="grid grid-cols-3 gap-2 mt-8 w-full max-w-sm">
+        {[
+          { icon: BarChart3, label: 'Live charts' },
+          { icon: Sparkles, label: 'AI insights' },
+          { icon: Bell, label: 'Smart alerts' },
+        ].map((f, i) => (
+          <motion.div
+            key={f.label}
+            initial={{ y: 14, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ delay: 0.35 + i * 0.07, duration: 0.35 }}
+            className="rounded-2xl p-3 border border-white/8 bg-white/[0.03] flex flex-col items-center gap-1.5"
+          >
+            <f.icon className="w-4 h-4 text-[#2DD4BF]" />
+            <span className="text-[10px] font-semibold text-white/80">{f.label}</span>
+          </motion.div>
+        ))}
+      </div>
+
+      <button
+        onClick={onContinue}
+        className="mt-10 w-full max-w-sm h-12 rounded-2xl font-bold text-[14px] text-[#0B0F1A] active:scale-[0.98] flex items-center justify-center gap-2"
+        style={{
+          background: 'linear-gradient(135deg, #2DD4BF 0%, #22D3EE 100%)',
+          boxShadow: '0 8px 28px -8px rgba(45,212,191,0.55)',
+        }}
+      >
+        Continue <ArrowRight className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+/* ── Step 1 — Profile ── */
+function StepProfile({
+  profile, onChange,
+}: { profile: Profile; onChange: (p: Partial<Profile>) => void }) {
+  const tzList = useMemo(() => allTimezones(), []);
+
+  return (
+    <div>
+      <StepHeader eyebrow="Step 1" title="Tell us about you" sub="A few quick details to personalize your experience." />
+
+      <div className="space-y-4">
+        <Field label="Full name" required>
+          <input
+            type="text"
+            value={profile.full_name}
+            onChange={(e) => onChange({ full_name: e.target.value })}
+            placeholder="Your name"
+            className="onb-input"
+            maxLength={80}
+          />
+        </Field>
+
+        <Field label="Gender" required>
+          <div className="grid grid-cols-2 gap-2">
+            {GENDERS.map(g => {
+              const active = profile.gender === g.value;
+              return (
+                <button
+                  key={g.value}
+                  onClick={() => onChange({ gender: g.value })}
+                  className={`h-11 rounded-xl border text-[12px] font-semibold transition-all active:scale-[0.98] ${
+                    active
+                      ? 'border-[#2DD4BF] bg-[#2DD4BF]/12 text-white'
+                      : 'border-white/10 bg-white/[0.03] text-white/65'
+                  }`}
+                >
+                  {g.label}
+                </button>
+              );
+            })}
+          </div>
+        </Field>
+
+        <Field label="Contact number" hint="Optional">
+          <input
+            type="tel"
+            inputMode="tel"
+            value={profile.contact_number}
+            onChange={(e) => onChange({ contact_number: e.target.value.replace(/[^\d+\s-]/g, '').slice(0, 20) })}
+            placeholder="+91 98765 43210"
+            className="onb-input"
+          />
+        </Field>
+
+        <Field label="Country">
+          <select
+            value={profile.country}
+            onChange={(e) => onChange({ country: e.target.value })}
+            className="onb-input"
+          >
+            {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </Field>
+
+        <Field label="Timezone" hint="Auto-detected, editable">
+          <select
+            value={profile.timezone}
+            onChange={(e) => onChange({ timezone: e.target.value })}
+            className="onb-input font-mono text-[12px]"
+          >
+            <optgroup label="Common">
+              {COMMON_TIMEZONES.map(tz => <option key={tz} value={tz}>{tz}</option>)}
+            </optgroup>
+            {tzList.length > COMMON_TIMEZONES.length && (
+              <optgroup label="All">
+                {tzList.filter(tz => !COMMON_TIMEZONES.includes(tz)).map(tz => (
+                  <option key={tz} value={tz}>{tz}</option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </Field>
+      </div>
+
+      <FieldStyles />
+    </div>
+  );
+}
+
+function Field({
+  label, required, hint, children,
+}: { label: string; required?: boolean; hint?: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="flex items-center justify-between mb-1.5">
+        <span className="text-[11px] font-bold text-white/75 uppercase tracking-wider">
+          {label}{required && <span className="text-[#2DD4BF] ml-0.5">*</span>}
+        </span>
+        {hint && <span className="text-[10px] text-white/35">{hint}</span>}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+function FieldStyles() {
+  return (
+    <style>{`
+      .onb-input {
+        width: 100%;
+        height: 44px;
+        padding: 0 14px;
+        border-radius: 12px;
+        background: rgba(255,255,255,0.04);
+        border: 1px solid rgba(255,255,255,0.08);
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 500;
+        outline: none;
+        transition: border-color .18s, background .18s;
+      }
+      .onb-input::placeholder { color: rgba(255,255,255,0.30); }
+      .onb-input:focus {
+        border-color: rgba(45,212,191,0.55);
+        background: rgba(45,212,191,0.06);
+      }
+      select.onb-input {
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%232DD4BF' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 14px center;
+        padding-right: 36px;
+      }
+      select.onb-input option { background: #111827; color: #fff; }
+    `}</style>
+  );
+}
+
+/* ── Step 2 — Markets ── */
+function StepMarkets({
+  selected, onToggle,
+}: { selected: MarketId[]; onToggle: (m: MarketId) => void }) {
+  const options: Array<{ id: MarketId; title: string; desc: string; emoji: string; tint: string }> = [
+    { id: 'IN', title: 'Indian Stocks', desc: 'NSE & BSE — Nifty, Sensex, top equities', emoji: '🇮🇳', tint: 'rgba(45,212,191,0.10)' },
+    { id: 'US', title: 'US Stocks',     desc: 'NYSE & Nasdaq — Apple, Tesla, SPY and more', emoji: '🇺🇸', tint: 'rgba(34,211,238,0.10)' },
+    { id: 'CRYPTO', title: 'Crypto',    desc: '24/7 — BTC, ETH, top altcoins', emoji: '₿', tint: 'rgba(168,85,247,0.10)' },
+  ];
+
+  return (
+    <div>
+      <StepHeader
+        eyebrow="Step 2"
+        title="Which markets interest you?"
+        sub="We'll personalize notifications, watchlists and insights. Pick at least one."
+      />
+
+      <div className="space-y-3">
+        {options.map(opt => {
+          const active = selected.includes(opt.id);
+          return (
+            <button
+              key={opt.id}
+              onClick={() => onToggle(opt.id)}
+              className={`w-full text-left flex items-center gap-3 p-4 rounded-2xl border transition-all active:scale-[0.99] ${
+                active ? 'border-[#2DD4BF]/60' : 'border-white/8'
+              }`}
+              style={{
+                background: active
+                  ? `linear-gradient(135deg, ${opt.tint}, rgba(255,255,255,0.02))`
+                  : 'rgba(255,255,255,0.025)',
+              }}
+            >
+              <div className="text-3xl">{opt.emoji}</div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] font-bold text-white">{opt.title}</p>
+                <p className="text-[11px] text-white/55 mt-0.5 leading-snug">{opt.desc}</p>
+              </div>
+              <div
+                className={`shrink-0 grid place-items-center h-6 w-6 rounded-md border transition-all ${
+                  active ? 'border-[#2DD4BF] bg-[#2DD4BF]' : 'border-white/15 bg-transparent'
+                }`}
+              >
+                {active && <Check className="h-4 w-4 text-[#0B0F1A]" strokeWidth={3} />}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <p className="text-[10px] text-white/35 mt-4 leading-snug">
+        These selections are used for notifications and personalization only. Your portfolio balance and trading region stay unchanged.
+      </p>
+    </div>
+  );
+}
+
+/* ── Step 3 — Notification setup ── */
+function StepNotificationConfig({
+  prefs, timezone, onPrefs,
+}: {
+  prefs: NotifPrefs;
+  timezone: string;
+  onPrefs: (p: Partial<NotifPrefs>) => void;
+}) {
+  const setSlot = (market: MarketId, slot: string, v: boolean) => {
+    onPrefs({
+      market_schedule_preferences: {
+        ...prefs.market_schedule_preferences,
+        [market]: { ...(prefs.market_schedule_preferences[market] || {}), [slot]: v },
+      },
+    });
+  };
+
+  return (
+    <div>
+      <StepHeader
+        eyebrow="Step 3"
+        title="Notification setup"
+        sub="Fine-tune what you want to hear about. Times shown in your local timezone."
+      />
+
+      <div className="space-y-3">
+        {prefs.selected_notification_markets.includes('IN') && (
+          <StockMarketCard market="IN" timezone={timezone} slots={prefs.market_schedule_preferences['IN'] || {}} onSlot={(s, v) => setSlot('IN', s, v)} />
+        )}
+        {prefs.selected_notification_markets.includes('US') && (
+          <StockMarketCard market="US" timezone={timezone} slots={prefs.market_schedule_preferences['US'] || {}} onSlot={(s, v) => setSlot('US', s, v)} />
+        )}
+        {prefs.selected_notification_markets.includes('CRYPTO') && (
+          <div className="rounded-2xl border border-white/8 p-4 bg-white/[0.025]">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-lg">₿</span>
+              <p className="text-[13px] font-bold text-white">Crypto · 24/7 Market</p>
+            </div>
+            <Row label="Daily summary" desc="One end-of-day recap of top movers" checked={prefs.daily_summary} onChange={(v) => onPrefs({ daily_summary: v })} />
+            <Row label="Major price movements" desc="Anything moving >5%" checked={prefs.major_price_moves} onChange={(v) => onPrefs({ major_price_moves: v })} />
+            <Row label="Breaking news" desc="Market-moving headlines" checked={prefs.breaking_news} onChange={(v) => onPrefs({ breaking_news: v })} last />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StockMarketCard({
+  market, timezone, slots, onSlot,
+}: {
+  market: 'IN' | 'US';
+  timezone: string;
+  slots: Record<string, boolean>;
+  onSlot: (slot: string, v: boolean) => void;
+}) {
+  const meta = MARKET_LABELS[market];
+  const session = MARKET_SESSIONS[market];
+  const { open, close } = getMarketOpenCloseUtc(market);
+  const fmtLocal = (utcMs: number) =>
+    new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(utcMs));
+  const fmtNative = (h: number, m: number) =>
+    `${((h % 12) || 12)}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+
+  const ROWS: Array<[string, string, string]> = [
+    ['open',         'Market Open Alert',  fmtLocal(open) + ' local'],
+    ['close',        'Market Close Alert', fmtLocal(close) + ' local'],
+    ['midday',       'Top Gainers',        'Midway through session'],
+    ['pre_close_60', 'Top Losers',         '1 hour before close'],
+    ['eod_summary',  'Market Summary',     'End-of-day recap'],
+  ];
+
+  return (
+    <div className="rounded-2xl border border-white/8 p-4 bg-white/[0.025]">
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2">
+          <span className="text-lg">{meta.emoji}</span>
+          <p className="text-[13px] font-bold text-white">{meta.label.replace(' (NSE/BSE)', '')}</p>
+        </div>
+        <div className="text-right">
+          <p className="text-[9.5px] text-white/40 uppercase tracking-wider">Open · Close</p>
+          <p className="text-[10.5px] font-mono text-[#2DD4BF]">
+            {fmtLocal(open)} – {fmtLocal(close)}
+          </p>
+        </div>
+      </div>
+      {ROWS.map((r, i) => (
+        <Row
+          key={r[0]}
+          label={r[1]}
+          desc={r[2]}
+          checked={!!slots[r[0]]}
+          onChange={(v) => onSlot(r[0], v)}
+          last={i === ROWS.length - 1}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Row({
+  label, desc, checked, onChange, last,
+}: { label: string; desc?: string; checked: boolean; onChange: (v: boolean) => void; last?: boolean }) {
+  return (
+    <div className={`flex items-center justify-between gap-3 py-2.5 ${last ? '' : 'border-b border-white/[0.06]'}`}>
+      <div className="min-w-0">
+        <p className="text-[12px] font-semibold text-white">{label}</p>
+        {desc && <p className="text-[10px] text-white/45 leading-snug">{desc}</p>}
+      </div>
+      <Switch checked={checked} onCheckedChange={onChange} />
+    </div>
+  );
+}
+
+/* ── Step 4 — Theme ── */
+function StepTheme({
+  theme, onChange,
+}: { theme: 'system' | 'dark' | 'light'; onChange: (t: 'system' | 'dark' | 'light') => void }) {
+  const options = [
+    { value: 'system' as const, icon: Smartphone, label: 'System Default', desc: 'Match your device' },
+    { value: 'dark'   as const, icon: Moon,       label: 'Dark Mode',      desc: 'Easier on the eyes' },
+    { value: 'light'  as const, icon: Sun,        label: 'Light Mode',     desc: 'Bright & airy' },
+  ];
+
+  return (
+    <div>
+      <StepHeader eyebrow="Step 4" title="Choose your experience" sub="You can change this anytime in Settings → Appearance." />
+
+      <div className="space-y-3">
+        {options.map(opt => {
+          const active = theme === opt.value;
+          return (
+            <button
+              key={opt.value}
+              onClick={() => onChange(opt.value)}
+              className={`w-full flex items-center gap-3 p-4 rounded-2xl border transition-all active:scale-[0.99] ${
+                active ? 'border-[#2DD4BF]/60 bg-[#2DD4BF]/8' : 'border-white/8 bg-white/[0.025]'
+              }`}
+            >
+              <ThemePreview kind={opt.value} active={active} />
+              <div className="min-w-0 flex-1 text-left">
+                <div className="flex items-center gap-1.5">
+                  <opt.icon className="h-4 w-4 text-[#2DD4BF]" />
+                  <p className="text-[13px] font-bold text-white">{opt.label}</p>
+                </div>
+                <p className="text-[11px] text-white/55 mt-0.5">{opt.desc}</p>
+              </div>
+              <div
+                className={`shrink-0 grid place-items-center h-6 w-6 rounded-full border transition-all ${
+                  active ? 'border-[#2DD4BF] bg-[#2DD4BF]' : 'border-white/15'
+                }`}
+              >
+                {active && <Check className="h-3.5 w-3.5 text-[#0B0F1A]" strokeWidth={3} />}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ThemePreview({ kind, active }: { kind: 'system' | 'dark' | 'light'; active?: boolean }) {
+  const bg = kind === 'light' ? '#F4F7FB' : '#111827';
+  const fg = kind === 'light' ? '#0F172A' : '#fff';
+  const accent = '#2DD4BF';
+  return (
+    <div
+      className="shrink-0 w-12 h-14 rounded-lg overflow-hidden border"
+      style={{
+        background: kind === 'system' ? `linear-gradient(135deg, #111827 50%, #F4F7FB 50%)` : bg,
+        borderColor: active ? accent : 'rgba(255,255,255,0.10)',
+      }}
+    >
+      <div className="h-2 w-6 mx-auto mt-2 rounded-full" style={{ background: accent, opacity: 0.85 }} />
+      <div className="h-1 w-8 mx-auto mt-1.5 rounded-full" style={{ background: fg, opacity: 0.3 }} />
+      <div className="h-1 w-5 mx-auto mt-1 rounded-full" style={{ background: fg, opacity: 0.2 }} />
+    </div>
+  );
+}
+
+/* ── Step 5 — Permission ── */
+function StepNotificationPermission({
+  onEnable, onSkip,
+}: { onEnable: () => void; onSkip: () => void }) {
+  const benefits = [
+    { icon: TrendingUp, text: 'Get top gainers and losers instantly' },
+    { icon: BellRing,   text: 'Receive market open and close alerts' },
+    { icon: BarChart3,  text: 'Track watchlist movements' },
+    { icon: Sparkles,   text: 'Receive AI-generated market insights' },
+  ];
+
+  return (
+    <div className="flex flex-col items-center text-center pt-4 pb-4">
+      <motion.div
+        animate={{ y: [0, -6, 0] }}
+        transition={{ duration: 2.4, ease: 'easeInOut', repeat: Infinity }}
+        className="relative mb-6"
+      >
+        <div
+          className="absolute inset-0 rounded-full blur-2xl opacity-70"
+          style={{ background: 'radial-gradient(circle, rgba(45,212,191,0.6) 0%, transparent 70%)' }}
+        />
+        <div
+          className="relative w-20 h-20 rounded-3xl grid place-items-center border"
+          style={{
+            background: 'linear-gradient(135deg, rgba(45,212,191,0.22), rgba(34,211,238,0.10))',
+            borderColor: 'rgba(45,212,191,0.35)',
+          }}
+        >
+          <BellRing className="w-10 h-10 text-[#2DD4BF]" strokeWidth={2.2} />
+        </div>
+      </motion.div>
+
+      <h1 className="text-[26px] font-black text-white tracking-tight">Stay ahead of the market</h1>
+      <p className="text-[13px] text-white/55 mt-2 max-w-[300px]">
+        Enable notifications to get timely, personalized market intelligence.
+      </p>
+
+      <div className="w-full max-w-sm mt-7 space-y-2.5">
+        {benefits.map((b, i) => (
+          <motion.div
+            key={b.text}
+            initial={{ opacity: 0, x: -10 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: i * 0.06, duration: 0.3 }}
+            className="flex items-center gap-3 px-4 py-3 rounded-xl border border-white/8 bg-white/[0.03] text-left"
+          >
+            <div className="shrink-0 w-8 h-8 rounded-lg grid place-items-center bg-[#2DD4BF]/12">
+              <b.icon className="h-4 w-4 text-[#2DD4BF]" />
+            </div>
+            <span className="text-[12px] text-white/85 font-medium">{b.text}</span>
+          </motion.div>
+        ))}
+      </div>
+
+      <button
+        onClick={onEnable}
+        className="mt-8 w-full max-w-sm h-12 rounded-2xl font-bold text-[14px] text-[#0B0F1A] active:scale-[0.98] flex items-center justify-center gap-2"
+        style={{
+          background: 'linear-gradient(135deg, #2DD4BF 0%, #22D3EE 100%)',
+          boxShadow: '0 8px 28px -8px rgba(45,212,191,0.55)',
+        }}
+      >
+        <BellRing className="h-4 w-4" /> Enable Notifications
+      </button>
+      <button
+        onClick={onSkip}
+        className="mt-3 text-[12px] font-semibold text-white/45 active:text-white/70"
+      >
+        Maybe Later
+      </button>
+    </div>
+  );
+}
+
+/* ── Step 6 — Complete ── */
+function StepComplete({ name }: { name: string }) {
+  const first = (name || '').trim().split(/\s+/)[0];
+  return (
+    <div className="flex flex-col items-center text-center pt-6 pb-8">
+      <motion.div
+        initial={{ scale: 0.6, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ duration: 0.45, ease: 'backOut' }}
+        className="relative mb-7"
+      >
+        <div
+          className="absolute inset-0 rounded-full blur-2xl opacity-70"
+          style={{ background: 'radial-gradient(circle, rgba(45,212,191,0.55) 0%, transparent 70%)' }}
+        />
+        <div
+          className="relative w-24 h-24 rounded-full grid place-items-center border"
+          style={{
+            background: 'linear-gradient(135deg, rgba(45,212,191,0.22), rgba(34,211,238,0.10))',
+            borderColor: 'rgba(45,212,191,0.35)',
+          }}
+        >
+          <Check className="w-12 h-12 text-[#2DD4BF]" strokeWidth={3} />
+        </div>
+      </motion.div>
+
+      <h1 className="text-[28px] font-black text-white tracking-tight">
+        {first ? `You're set, ${first}` : 'You\u2019re all set'}
+      </h1>
+      <p className="text-[14px] text-white/60 mt-2 max-w-[300px]">
+        Your trading workspace is ready.
+      </p>
+    </div>
+  );
+}
