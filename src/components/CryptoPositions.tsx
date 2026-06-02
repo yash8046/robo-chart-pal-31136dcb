@@ -1,10 +1,11 @@
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2, Clock, X as XIcon } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2, Clock3, Hourglass, XCircle, TrendingUp, TrendingDown } from 'lucide-react';
 import { formatCompactINR as formatCompact, formatINR, formatMoneyINR } from '@/lib/exchangeRate';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
