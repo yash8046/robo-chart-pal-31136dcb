@@ -33,6 +33,8 @@ export interface CryptoTrade {
   mode?: 'regular' | 'sip';
 }
 
+export type CryptoOrderCategory = 'limit' | 'bracket' | 'stop_loss' | 'target';
+
 export interface CryptoLimitOrder {
   id: string;
   pair: string;
@@ -48,6 +50,12 @@ export interface CryptoLimitOrder {
   cancelReason?: string;
   /** INR cash locked from the simulated balance (buy orders only). */
   lockedAmountInr?: number;
+  /** Bracket-order fields (mirror of stock bracket flow). */
+  orderCategory?: CryptoOrderCategory;
+  bracketGroupId?: string;
+  parentOrderId?: string;
+  stopLossPriceUsd?: number;
+  targetPriceUsd?: number;
 }
 
 
