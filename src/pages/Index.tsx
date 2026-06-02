@@ -27,7 +27,7 @@ import MarketIndices from '@/components/MarketIndices';
 import RecentlyViewedStocks from '@/components/RecentlyViewedStocks';
 import RecommendedForYou from '@/components/RecommendedForYou';
 import ProfileSidebar from '@/components/ProfileSidebar';
-import RegionOnboarding from '@/components/onboarding/RegionOnboarding';
+// RegionOnboarding removed — region selection now lives inside OnboardingFlow.
 import RegionInfoCard from '@/components/onboarding/RegionInfoCard';
 import { useUserRegion } from '@/hooks/useUserRegion';
 import NotificationCenter from '@/components/NotificationCenter';
