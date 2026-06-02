@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { initPushNotifications, getNotificationPermissionStatus } from '@/lib/pushNotifications';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
+import { IS_NATIVE } from '@/lib/isNative';
 
 type Prefs = {
   price_alerts: boolean;
@@ -76,6 +77,10 @@ export default function NotificationSettings() {
   };
 
   if (loading) return null;
+  // Push notifications are only delivered on the native Android app. On the web
+  // build the browser permission prompt is a dead-end ("Permission denied — open
+  // settings"), so hide the entire panel there.
+  if (!IS_NATIVE) return null;
 
   return (
     <div className="mx-4 mb-3 rounded-2xl p-4 bg-card border border-border">
