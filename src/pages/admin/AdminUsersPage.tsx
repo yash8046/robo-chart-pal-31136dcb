@@ -1009,9 +1009,50 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
             }}>Reset portfolio</Button>
           </Card>
 
+          {/* Delete user — super-admin only */}
+          {isSuperAdmin && (
+            <Card className="border-destructive/30 bg-destructive/5 p-3">
+              <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-destructive">
+                <XIcon className="h-4 w-4" /> Delete user
+              </div>
+              <p className="mb-3 text-xs text-muted-foreground">
+                Permanently deletes the auth account, profile, portfolio, subscriptions, credits, and
+                all related data. Irreversible — only super admins can perform this.
+              </p>
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={busy}
+                className="w-full"
+                onClick={async () => {
+                  const typed = prompt(`Type DELETE ${user.email} to confirm permanent deletion`);
+                  if (typed !== `DELETE ${user.email}`) {
+                    if (typed != null) toast({ title: 'Confirmation did not match — nothing deleted.' });
+                    return;
+                  }
+                  setBusy(true);
+                  const { error } = await supabase.functions.invoke('admin-user-delete', {
+                    body: { user_id: user.id },
+                  });
+                  setBusy(false);
+                  if (error) {
+                    toast({ title: 'Delete failed', description: error.message, variant: 'destructive' });
+                    return;
+                  }
+                  toast({ title: 'User deleted', description: user.email });
+                  onMutated();
+                  onClose();
+                }}
+              >
+                <XIcon className="h-4 w-4" /> Delete user permanently
+              </Button>
+            </Card>
+          )}
+
           <p className="pt-2 text-center text-[10px] text-muted-foreground">Impersonate user — coming soon</p>
         </div>
       </SheetContent>
+
 
       <AlertDialog open={!!pendingPlan} onOpenChange={(o) => !o && setPendingPlan(null)}>
         <AlertDialogContent>
