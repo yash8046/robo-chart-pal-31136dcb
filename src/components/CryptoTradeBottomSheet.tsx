@@ -146,7 +146,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
     if (!canExecute || processing) return;
     setProcessing(true);
     try {
-      if (isBuy && orderType === 'limit') {
+      if (orderType === 'limit') {
         // Queue a real limit order. Convert INR limit price back to USD
         // so the watcher can compare with Binance USD ticker.
         const limitPriceUsd = usdToInr > 0 ? limitPriceValue / usdToInr : 0;
@@ -155,7 +155,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
           setProcessing(false);
           return;
         }
-        const order = await placeLimitOrder(pair, limitPriceUsd, qty);
+        const order = await placeLimitOrder(pair, limitPriceUsd, qty, undefined, side);
         if (!order) {
           toast.error('Could not queue limit order');
           setProcessing(false);
@@ -163,15 +163,17 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
         }
         setSuccess(true);
         triggerHaptic();
+        const willFillNow = isBuy ? priceUsd <= limitPriceUsd : priceUsd >= limitPriceUsd;
         toast.success(
-          priceUsd <= limitPriceUsd
+          willFillNow
             ? 'Limit order queued — will fill at next tick'
-            : `Limit order queued at ${formatINR(limitPriceValue)}`,
+            : `Limit ${side} order queued at ${formatINR(limitPriceValue)}`,
         );
         trackActionForAd('order');
         setTimeout(() => { onClose(); }, 1500);
         return;
       }
+
 
       const executed = await executeTrade(pair, side, priceUsd, qty);
       if (!executed) {
