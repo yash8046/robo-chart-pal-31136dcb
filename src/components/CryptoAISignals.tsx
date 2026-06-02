@@ -156,7 +156,7 @@ function SentimentPanel({ sentiment }: { sentiment: Partial<SentimentData> }) {
   );
 }
 
-function SupportResistancePanel({ result, currencySymbol }: { result: AIAnalysisResult; currencySymbol: string }) {
+function SupportResistancePanel({ result }: { result: AIAnalysisResult }) {
   const ai = result.aiSignal;
   const support = ai.stopLoss;
   const resistance = ai.targetPrice;
@@ -186,7 +186,7 @@ function SupportResistancePanel({ result, currencySymbol }: { result: AIAnalysis
               <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider">Support</span>
             </div>
             <div className="font-mono text-[14px] font-bold text-loss">
-              {currencySymbol}{support.toFixed(2)}
+              {formatMoneyINR(support, { decimals: 2 })}
             </div>
           </div>
         )}
@@ -203,7 +203,7 @@ function SupportResistancePanel({ result, currencySymbol }: { result: AIAnalysis
               <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider">Resistance</span>
             </div>
             <div className="font-mono text-[14px] font-bold text-gain">
-              {currencySymbol}{resistance.toFixed(2)}
+              {formatMoneyINR(resistance, { decimals: 2 })}
             </div>
           </div>
         )}
@@ -217,13 +217,14 @@ function SupportResistancePanel({ result, currencySymbol }: { result: AIAnalysis
         <div className="pt-2 border-t border-foreground/[0.06] flex justify-between items-center">
           <span className="text-[10px] text-muted-foreground/70">Volatility Range</span>
           <span className="font-mono text-[10px] text-foreground/80">
-            {currencySymbol}{result.priceRange.low.toFixed(2)} – {currencySymbol}{result.priceRange.high.toFixed(2)}
+            {formatMoneyINR(result.priceRange.low, { decimals: 2 })} – {formatMoneyINR(result.priceRange.high, { decimals: 2 })}
           </span>
         </div>
       )}
     </GlassCard>
   );
 }
+
 
 function FactorsList({ positive, negative }: { positive: string[]; negative: string[] }) {
   if (!positive?.length && !negative?.length) return null;
