@@ -6,12 +6,6 @@ import { isFeatureEnabled } from '@/lib/featureFlags';
 
 type Platform = 'android' | 'ios' | 'web';
 
-/**
- * Navigate to an in-app deep link from a notification payload.
- * Accepts either an in-app path ("/credits", "credits", "#/credits")
- * or a full URL on the same origin. Uses HashRouter so we update
- * `window.location.hash` to keep the SPA router in sync.
- */
 function navigateToDeepLink(link: string) {
   if (!link) return;
   try {
@@ -38,9 +32,6 @@ async function saveToken(userId: string, token: string, platform: Platform) {
       _platform: platform,
       _device_info: { app: 'algo-insight' },
     });
-
-    // Ensure user has a notification_preferences row so broadcast notifications
-    // include them. Uses insert-ignore (onConflict) to avoid overwriting existing prefs.
     await supabase
       .from('notification_preferences')
       .upsert(
@@ -54,11 +45,12 @@ async function saveToken(userId: string, token: string, platform: Platform) {
 
 /**
  * Initialize push notifications for the signed-in user.
- * - Native (Capacitor Android/iOS): registers via @capacitor/push-notifications
- * - Web: registers Firebase web SDK + service worker
  *
- * Idempotent: safe to call multiple times. Listeners are only attached once
- * per session to prevent DUPLICATE notifications/toasts.
+ * IMPORTANT: This NEVER prompts the user for permission. It only registers a
+ * device token if the OS-level permission was already granted in a previous
+ * session. Use {@link requestPushPermission} to explicitly trigger the OS
+ * permission dialog — that flow is owned by the onboarding screen so users
+ * see the value of notifications BEFORE the native popup appears.
  */
 let initializedForUser: string | null = null;
 let initInFlight: Promise<void> | null = null;
@@ -74,14 +66,31 @@ export async function initPushNotifications(userId: string) {
   if (initInFlight) return initInFlight;
 
   initInFlight = (async () => {
-    await _initPushNotifications(userId);
+    await _initPushNotifications(userId, /* requestIfMissing */ false);
     initializedForUser = userId;
   })().finally(() => { initInFlight = null; });
 
   return initInFlight;
 }
 
-async function _initPushNotifications(userId: string) {
+/**
+ * Explicitly trigger the native/web notification permission prompt for the
+ * given user. Called from the onboarding flow's "Enable Notifications" CTA
+ * (and any settings re-enable action). Returns true if permission ended up
+ * granted.
+ */
+export async function requestPushPermission(userId: string): Promise<boolean> {
+  if (!userId) return false;
+  // Reset our memo so the registration runs again with the new permission.
+  initializedForUser = null;
+  initInFlight = null;
+  await _initPushNotifications(userId, /* requestIfMissing */ true);
+  initializedForUser = userId;
+  const status = await getNotificationPermissionStatus();
+  return status === 'granted';
+}
+
+async function _initPushNotifications(userId: string, requestIfMissing: boolean) {
   if (!userId) return;
 
   if (Capacitor.isNativePlatform()) {
@@ -93,6 +102,7 @@ async function _initPushNotifications(userId: string) {
 
       const perm = await PushNotifications.checkPermissions();
       if (perm.receive !== 'granted') {
+        if (!requestIfMissing) return; // silent skip — onboarding will prompt
         const req = await PushNotifications.requestPermissions();
         if (req.receive !== 'granted') return;
       }
@@ -107,8 +117,6 @@ async function _initPushNotifications(userId: string) {
         console.warn('[fcm] native registration error', err);
       });
 
-      // Dedup: Android can deliver the same push twice (system tray + foreground listener),
-      // and Capacitor occasionally double-fires this event. Track recent IDs/bodies briefly.
       const recentPushes = new Map<string, number>();
       const DEDUP_WINDOW_MS = 5000;
 
@@ -118,9 +126,8 @@ async function _initPushNotifications(userId: string) {
           `${notification.title || ''}|${notification.body || ''}`;
         const now = Date.now();
         const last = recentPushes.get(key);
-        if (last && now - last < DEDUP_WINDOW_MS) return; // duplicate, skip
+        if (last && now - last < DEDUP_WINDOW_MS) return;
         recentPushes.set(key, now);
-        // Garbage-collect old entries
         for (const [k, t] of recentPushes) {
           if (now - t > DEDUP_WINDOW_MS) recentPushes.delete(k);
         }
@@ -132,7 +139,6 @@ async function _initPushNotifications(userId: string) {
         });
       });
 
-      // Tap on the system-tray notification (app in background or closed)
       PushNotifications.addListener('pushNotificationActionPerformed', (action) => {
         const data = (action.notification as any)?.data || {};
         const link = data.deep_link || data.deepLink;
@@ -148,6 +154,7 @@ async function _initPushNotifications(userId: string) {
   try {
     if (!('Notification' in window)) return;
     if (Notification.permission === 'default') {
+      if (!requestIfMissing) return;
       const p = await Notification.requestPermission();
       if (p !== 'granted') return;
     } else if (Notification.permission !== 'granted') {
