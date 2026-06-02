@@ -1322,7 +1322,7 @@ function RoleMembersPanel({ onOpenUser, refreshKey }: { onOpenUser: (u: UserRow)
   );
 }
 
-function MobileStat({ label, value, small }: { label: string; value: React.ReactNode; small?: boolean }) {
+function MobileStat({ label, value, small }: { label: string; value: ReactNode; small?: boolean }) {
   return (
     <div className="rounded-xl bg-white/[0.03] border border-white/5 px-3 py-2">
       <div className="text-[10px] uppercase tracking-wider text-muted-foreground/80">{label}</div>
