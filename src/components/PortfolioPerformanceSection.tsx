@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ArrowDownRight, ArrowUpRight, BarChart3, IndianRupee, LineChart as LineChartIcon, Target, TrendingDown, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { formatCompactINR } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 type RangeKey = '1W' | '1M' | '3M' | '6M' | '1Y' | 'ALL';
 
