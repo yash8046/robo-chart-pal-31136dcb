@@ -227,8 +227,9 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       if (balData) {
         const sharedBalance = Number(balData.balance);
         const sharedInitialBalance = Number(balData.initial_balance);
+        const sharedLocked = Number((balData as any).locked_balance || 0);
         set({ balance: sharedBalance, initialBalance: sharedInitialBalance });
-        useTradingStore.setState({ balance: sharedBalance, initialBalance: sharedInitialBalance });
+        useTradingStore.setState({ balance: sharedBalance, initialBalance: sharedInitialBalance, lockedBalance: sharedLocked });
       }
 
       const { data: posData } = await supabase
@@ -502,19 +503,21 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     const limitPriceInr = limitPriceUsd * state.usdToInr;
     const lockedAmountInr = side === 'buy' ? limitPriceInr * quantity : 0;
 
-    // Cash-lock for BUY limit orders: deduct from shared trading balance so
-    // the user cannot double-spend across stocks/crypto while the order waits.
+    // Cash-lock for BUY limit orders: deduct from shared trading balance AND
+    // bump the locked-cash counter so the Portfolio "Locked" tile reflects it.
+    // Mirrors the stock RPC `place_limit_buy_order` (balance ↓, locked ↑).
     if (side === 'buy') {
       const userId = await getUserId();
       const sharedBalance = useTradingStore.getState().balance;
       if (lockedAmountInr > sharedBalance) return null;
       const newBalance = sharedBalance - lockedAmountInr;
+      const newLocked = useTradingStore.getState().lockedBalance + lockedAmountInr;
       set({ balance: newBalance });
-      useTradingStore.setState({ balance: newBalance });
-      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
+      useTradingStore.setState({ balance: newBalance, lockedBalance: newLocked });
+      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance, lockedBalance: newLocked } }));
       if (userId) {
         await supabase.from('portfolio_balance')
-          .update({ balance: newBalance, updated_at: new Date().toISOString() })
+          .update({ balance: newBalance, locked_balance: newLocked, updated_at: new Date().toISOString() } as any)
           .eq('market', 'stock').eq('user_id', userId);
       }
     }
@@ -555,12 +558,13 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       const userId = await getUserId();
       const sharedBalance = useTradingStore.getState().balance;
       const newBalance = sharedBalance + (order.lockedAmountInr || 0);
+      const newLocked = Math.max(0, useTradingStore.getState().lockedBalance - (order.lockedAmountInr || 0));
       set({ balance: newBalance });
-      useTradingStore.setState({ balance: newBalance });
-      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
+      useTradingStore.setState({ balance: newBalance, lockedBalance: newLocked });
+      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance, lockedBalance: newLocked } }));
       if (userId) {
         await supabase.from('portfolio_balance')
-          .update({ balance: newBalance, updated_at: new Date().toISOString() })
+          .update({ balance: newBalance, locked_balance: newLocked, updated_at: new Date().toISOString() } as any)
           .eq('market', 'stock').eq('user_id', userId);
       }
     }
@@ -579,18 +583,19 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     const now = Date.now();
     const expired = pending.filter((o) => o.expiresAt <= now);
     if (expired.length > 0) {
-      // Refund cash for expired BUY orders.
+      // Refund cash + decrement locked counter for expired BUY orders.
       for (const o of expired) {
         if (o.side === 'buy' && (o.lockedAmountInr || 0) > 0) {
           const userId = await getUserId();
           const sharedBalance = useTradingStore.getState().balance;
           const newBalance = sharedBalance + (o.lockedAmountInr || 0);
+          const newLocked = Math.max(0, useTradingStore.getState().lockedBalance - (o.lockedAmountInr || 0));
           set({ balance: newBalance });
-          useTradingStore.setState({ balance: newBalance });
-          window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
+          useTradingStore.setState({ balance: newBalance, lockedBalance: newLocked });
+          window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance, lockedBalance: newLocked } }));
           if (userId) {
             await supabase.from('portfolio_balance')
-              .update({ balance: newBalance, updated_at: new Date().toISOString() })
+              .update({ balance: newBalance, locked_balance: newLocked, updated_at: new Date().toISOString() } as any)
               .eq('market', 'stock').eq('user_id', userId);
           }
         }
@@ -625,15 +630,18 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
 
       try {
         // Refund locked cash BEFORE executeTrade so the buy can debit cleanly.
+        // executeTrade will deduct again from balance — net effect: balance ↓ by trade total,
+        // and we release the locked counter here since the order is now consumed.
         if (order.side === 'buy' && (order.lockedAmountInr || 0) > 0) {
           const userId = await getUserId();
           const sharedBalance = useTradingStore.getState().balance;
           const refundedBalance = sharedBalance + (order.lockedAmountInr || 0);
+          const newLocked = Math.max(0, useTradingStore.getState().lockedBalance - (order.lockedAmountInr || 0));
           set({ balance: refundedBalance });
-          useTradingStore.setState({ balance: refundedBalance });
+          useTradingStore.setState({ balance: refundedBalance, lockedBalance: newLocked });
           if (userId) {
             await supabase.from('portfolio_balance')
-              .update({ balance: refundedBalance, updated_at: new Date().toISOString() })
+              .update({ balance: refundedBalance, locked_balance: newLocked, updated_at: new Date().toISOString() } as any)
               .eq('market', 'stock').eq('user_id', userId);
           }
         }
@@ -649,11 +657,12 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
           const userId = await getUserId();
           const sharedBalance = useTradingStore.getState().balance;
           const reLocked = sharedBalance - (order.lockedAmountInr || 0);
+          const newLocked = useTradingStore.getState().lockedBalance + (order.lockedAmountInr || 0);
           set({ balance: reLocked });
-          useTradingStore.setState({ balance: reLocked });
+          useTradingStore.setState({ balance: reLocked, lockedBalance: newLocked });
           if (userId) {
             await supabase.from('portfolio_balance')
-              .update({ balance: reLocked, updated_at: new Date().toISOString() })
+              .update({ balance: reLocked, locked_balance: newLocked, updated_at: new Date().toISOString() } as any)
               .eq('market', 'stock').eq('user_id', userId);
           }
         }
