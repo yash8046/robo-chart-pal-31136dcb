@@ -118,10 +118,11 @@ export function useAIAnalysis() {
 
       if (fnError) throw fnError;
 
+      const overall = computeOverallConfidence(candles, ruleSignal, data.ensembleSignal?.confidence);
       const result: AIAnalysisResult = {
         ruleBasedSignal: ruleSignal,
         aiSignal: data.aiSignal,
-        ensembleSignal: data.ensembleSignal,
+        ensembleSignal: { ...data.ensembleSignal, confidence: overall },
         sentiment: data.sentiment || fallbackSentiment,
         positiveFactors: data.positiveFactors || [],
         negativeFactors: data.negativeFactors || [],
