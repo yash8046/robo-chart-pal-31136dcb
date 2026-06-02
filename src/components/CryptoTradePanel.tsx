@@ -158,12 +158,12 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
             <button onClick={() => { setSide('buy'); handleTrade('buy'); }} disabled={!canTradeSide('buy')}
               className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gain text-primary-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
               <TrendingUp className="w-3.5 h-3.5" />
-              LONG
+              BUY
             </button>
             <button onClick={() => { setSide('sell'); handleTrade('sell'); }} disabled={!canTradeSide('sell')}
               className="flex-1 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-loss text-destructive-foreground hover:brightness-110 transition-all disabled:opacity-20 disabled:cursor-not-allowed">
               <TrendingDown className="w-3.5 h-3.5" />
-              SHORT
+              SELL
             </button>
           </div>
         )}
