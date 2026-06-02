@@ -91,8 +91,8 @@ FORMAT RULES — strict:
 
 CONTENT RULES:
 - Compare both on the SAME timeframe & SAME IST trading day.
-- Use Buy / Sell language framed as observational bias.
-- No predictions, no guarantees. Observational, educational only.${tierCfg.promptAddendum}`;
+- Use only observational bias language: BULLISH BIAS, BEARISH BIAS, NEUTRAL. Never "buy", "sell", "go long", "short", "enter", "exit" as recommendations.
+- No predictions, no targets, no entry/stop prices, no guarantees. Observational, educational only.${tierCfg.promptAddendum}`;
 
     const aLabel = `${a.symbol} (${a.mode === "stocks" ? "Stock" : "Crypto"})`;
     const bLabel = `${b.symbol} (${b.mode === "stocks" ? "Stock" : "Crypto"})`;
