@@ -12,6 +12,7 @@ import { GamificationProvider } from "@/contexts/GamificationContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AppSkeleton from "@/components/AppSkeleton";
 import SplashOverlay from "@/components/SplashOverlay";
+import OnboardingGate from "@/components/onboarding/OnboardingGate";
 import ForceUpdateGate from "@/components/ForceUpdateGate";
 import NativeThemeSync from "@/components/NativeThemeSync";
 import PageTransition from "@/components/PageTransition";
@@ -474,6 +475,7 @@ const App = () => {
           </Suspense>
           <MobileBottomNav />
           <AlgoBotBubble />
+          <OnboardingGate />
         </HashRouter>
         )}
           </GamificationProvider>
