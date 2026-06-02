@@ -2909,6 +2909,7 @@ export type Database = {
         Args: { _is_tester: boolean; _note?: string; _user_id: string }
         Returns: Json
       }
+      admin_statistics_overview: { Args: never; Returns: Json }
       admin_top_credit_users: { Args: { _limit?: number }; Returns: Json }
       admin_trading_leaderboards: { Args: never; Returns: Json }
       admin_unban_user: { Args: { _user_id: string }; Returns: Json }
