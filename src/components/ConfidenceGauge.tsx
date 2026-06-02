@@ -4,6 +4,10 @@ interface ConfidenceGaugeProps {
   value: number; // 0-1
   label?: string;
   size?: number;
+  /** Direction of the AI's read on the market. When supplied, the needle
+   *  swings to the matching half (bearish=left, bullish=right) with the
+   *  confidence magnitude, and the strength label is forced to match. */
+  bias?: 'bullish' | 'bearish' | 'neutral';
 }
 
 /**
@@ -12,8 +16,20 @@ interface ConfidenceGaugeProps {
  * `pct` ourselves with requestAnimationFrame so the needle sweep is
  * buttery-smooth on every platform.
  */
-export default function ConfidenceGauge({ value, label = 'Indicator Agreement', size = 100 }: ConfidenceGaugeProps) {
-  const target = Math.round(Math.max(0, Math.min(1, value)) * 100);
+export default function ConfidenceGauge({ value, label = 'Indicator Agreement', size = 100, bias }: ConfidenceGaugeProps) {
+  const conf = Math.max(0, Math.min(1, value));
+  // When bias is supplied, the gauge becomes directional: needle swings
+  // to the bearish half (left/red) or bullish half (right/green) by the
+  // confidence magnitude. Without bias, falls back to legacy full sweep.
+  const target = Math.round(
+    bias === 'bearish'
+      ? (1 - conf) * 50
+      : bias === 'bullish'
+        ? 50 + conf * 50
+        : bias === 'neutral'
+          ? 50
+          : conf * 100,
+  );
   const [pct, setPct] = useState(target);
   const fromRef = useRef(target);
   const rafRef = useRef(0);
@@ -26,7 +42,7 @@ export default function ConfidenceGauge({ value, label = 'Indicator Agreement', 
     const duration = 700;
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 3); // cubic ease-out
+      const eased = 1 - Math.pow(1 - t, 3);
       const next = from + (to - from) * eased;
       setPct(next);
       if (t < 1) {
@@ -40,11 +56,15 @@ export default function ConfidenceGauge({ value, label = 'Indicator Agreement', 
     return () => cancelAnimationFrame(rafRef.current);
   }, [target]);
 
-  // Trend-based color: green=bullish, yellow=neutral, red=bearish
   const displayPct = Math.round(pct);
-  const needleColor = displayPct >= 70 ? '#22c55e' : displayPct >= 50 ? '#eab308' : '#ef4444';
-  const bgColor = displayPct >= 70 ? 'bg-gain/10' : displayPct >= 50 ? 'bg-warning/10' : 'bg-loss/10';
-  const strengthLabel = displayPct >= 70 ? 'BULLISH' : displayPct >= 50 ? 'NEUTRAL' : 'BEARISH';
+  const resolvedBias: 'bullish' | 'bearish' | 'neutral' =
+    bias ?? (displayPct >= 70 ? 'bullish' : displayPct >= 50 ? 'neutral' : 'bearish');
+  const needleColor = resolvedBias === 'bullish' ? '#22c55e' : resolvedBias === 'neutral' ? '#eab308' : '#ef4444';
+  const bgColor = resolvedBias === 'bullish' ? 'bg-gain/10' : resolvedBias === 'neutral' ? 'bg-warning/10' : 'bg-loss/10';
+  const confPct = Math.round(conf * 100);
+  const strengthLabel = bias
+    ? `${resolvedBias.toUpperCase()} ${confPct}%`
+    : resolvedBias === 'bullish' ? 'BULLISH' : resolvedBias === 'neutral' ? 'NEUTRAL' : 'BEARISH';
 
   const cx = size / 2;
   const cy = size / 2 + 4;
@@ -104,7 +124,7 @@ export default function ConfidenceGauge({ value, label = 'Indicator Agreement', 
         <line x1={cx} y1={cy} x2={needleTip.x} y2={needleTip.y} stroke={needleColor} strokeWidth={1.5} strokeLinecap="round" />
         <circle cx={cx} cy={cy} r={2.5} fill={needleColor} />
 
-        <text x={cx} y={cy - 2} textAnchor="middle" fill={needleColor} style={{ fontSize: size * 0.13, fontFamily: 'monospace', fontWeight: 700 }}>
+        <text x={cx} y={cy - 2} textAnchor="middle" fill={needleColor} style={{ fontSize: size * 0.11, fontFamily: 'monospace', fontWeight: 700 }}>
           {strengthLabel}
         </text>
       </svg>
