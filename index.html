@@ -223,11 +223,13 @@
         root.classList.remove('light', 'dark');
         root.classList.add(resolved);
         root.style.colorScheme = resolved;
-        // Pitch-black UI everywhere: lock theme-color to pure black regardless
-        // of resolved light/dark choice so the system status bar, splash, and
-        // address bar never flash a non-black surface.
-        root.classList.add('bs-dark');
-        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#000000');
+        if (resolved === 'dark') {
+          root.classList.add('bs-dark');
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#000000');
+        } else {
+          root.classList.remove('bs-dark');
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#F4F7FB');
+        }
       } catch (e) {}
     })();
 
