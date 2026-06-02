@@ -1,0 +1,163 @@
+// Per-user, timezone-aware market session reminders.
+// Runs every 5 minutes via pg_cron. For each (user, market, slot), checks if
+// the current time in the market's local zone matches the slot (±2 min) and
+// the user has the slot enabled, then enqueues a push via send-push.
+//
+// Slot ids match src/lib/marketHours.ts. Honors:
+//   - notifications_enabled (global pause)
+//   - selected_notification_markets
+//   - market_schedule_preferences[market][slot]
+//   - quiet_hours_start / quiet_hours_end (in user_timezone)
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+type Market = "IN" | "US";
+const MARKETS: Record<Market, { zone: string; openH: number; openM: number; closeH: number; closeM: number; label: string; emoji: string }> = {
+  IN: { zone: "Asia/Kolkata",       openH: 9, openM: 15, closeH: 15, closeM: 30, label: "NSE/BSE", emoji: "🇮🇳" },
+  US: { zone: "America/New_York",   openH: 9, openM: 30, closeH: 16, closeM: 0,  label: "US Markets", emoji: "🇺🇸" },
+};
+
+function partsInZone(ms: number, zone: string) {
+  const f = new Intl.DateTimeFormat("en-US", {
+    timeZone: zone, hour12: false,
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", weekday: "short",
+  }).formatToParts(new Date(ms));
+  const out: Record<string, string> = {};
+  for (const p of f.parts ?? f) (out as any)[p.type] = p.value;
+  // formatToParts returns array directly; above .parts is a safety, fall back:
+  return out.year ? out : (() => {
+    const o: Record<string, string> = {};
+    for (const p of f as any) o[p.type] = p.value;
+    return o;
+  })();
+}
+
+function getZoneInfo(ms: number, zone: string) {
+  const arr = new Intl.DateTimeFormat("en-US", {
+    timeZone: zone, hour12: false,
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", weekday: "short",
+  }).formatToParts(new Date(ms));
+  const o: Record<string, string> = {};
+  for (const p of arr) o[p.type] = p.value;
+  return {
+    weekday: o.weekday,
+    hour: Number(o.hour) % 24,
+    minute: Number(o.minute),
+    minutesOfDay: (Number(o.hour) % 24) * 60 + Number(o.minute),
+  };
+}
+
+function isWeekend(weekday: string) {
+  return weekday === "Sat" || weekday === "Sun";
+}
+
+interface Slot { id: string; minute: number; title: string; body: string; }
+
+function slotsForMarket(m: Market): Slot[] {
+  const { openH, openM, closeH, closeM, label, emoji } = MARKETS[m];
+  const open = openH * 60 + openM;
+  const close = closeH * 60 + closeM;
+  const midday = Math.floor((open + close) / 2);
+  return [
+    { id: "pre_open_15",  minute: open - 15,    title: `${emoji} ${label} opens soon`,    body: "Market opens in 15 minutes." },
+    { id: "open",         minute: open,         title: `${emoji} ${label} is open`,       body: "Trading session has started." },
+    { id: "post_open_30", minute: open + 30,    title: `${emoji} ${label} • 30 min in`,   body: "First 30 minutes recap available in-app." },
+    { id: "midday",       minute: midday,       title: `${emoji} ${label} midday`,        body: "Halfway through the session." },
+    { id: "pre_close_60", minute: close - 60,   title: `${emoji} ${label} closes in 1h`,  body: "Market closes in 1 hour." },
+    { id: "close",        minute: close,        title: `${emoji} ${label} closed`,        body: "Session has ended." },
+    { id: "eod_summary",  minute: close + 30,   title: `${emoji} ${label} • End-of-day summary`, body: "Tap to see today's recap." },
+  ];
+}
+
+function hourlyShouldFire(market: Market, minutesOfDay: number): boolean {
+  const { openH, openM, closeH, closeM } = MARKETS[market];
+  const open = openH * 60 + openM;
+  const close = closeH * 60 + closeM;
+  if (minutesOfDay <= open || minutesOfDay >= close) return false;
+  // fire on every full hour after open (e.g. 10:30, 11:30, ... for IN)
+  return (minutesOfDay - open) % 60 === 0;
+}
+
+function inQuietHours(localHour: number, qStart: number, qEnd: number): boolean {
+  if (qStart === qEnd) return false;
+  if (qStart < qEnd) return localHour >= qStart && localHour < qEnd;
+  // wraps midnight
+  return localHour >= qStart || localHour < qEnd;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  const supabase = createClient(SUPABASE_URL, SERVICE_ROLE);
+  const now = Date.now();
+  const TOLERANCE = 2; // minutes
+
+  // Pull all users who have notifications enabled & at least one market selected.
+  const { data: users, error } = await supabase
+    .from("notification_preferences")
+    .select("user_id, user_timezone, notifications_enabled, selected_notification_markets, market_schedule_preferences, quiet_hours_start, quiet_hours_end")
+    .eq("notifications_enabled", true);
+
+  if (error) {
+    return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
+
+  let pushed = 0;
+  const skipped: any[] = [];
+
+  for (const u of users || []) {
+    const markets: Market[] = (u.selected_notification_markets || []).filter((m: string) => m === "IN" || m === "US");
+    if (!markets.length) continue;
+    const userTz = u.user_timezone || "Asia/Kolkata";
+    const userLocal = getZoneInfo(now, userTz);
+    if (inQuietHours(userLocal.hour, u.quiet_hours_start ?? 22, u.quiet_hours_end ?? 7)) continue;
+
+    for (const m of markets) {
+      const info = getZoneInfo(now, MARKETS[m].zone);
+      if (isWeekend(info.weekday)) continue;
+
+      const prefs = (u.market_schedule_preferences || {})[m] || {};
+      const slots = slotsForMarket(m);
+
+      // Discrete slots
+      for (const s of slots) {
+        if (!prefs[s.id]) continue;
+        if (Math.abs(info.minutesOfDay - s.minute) > TOLERANCE) continue;
+        try {
+          await supabase.functions.invoke("send-push", {
+            body: { user_id: u.user_id, title: s.title, body: s.body, category: "market_session", data: { market: m, slot: s.id } },
+          });
+          pushed++;
+        } catch (e) {
+          skipped.push({ user: u.user_id, slot: s.id, err: String(e) });
+        }
+      }
+
+      // Hourly during session (separate toggle)
+      if (prefs.hourly && hourlyShouldFire(m, info.minutesOfDay)) {
+        try {
+          await supabase.functions.invoke("send-push", {
+            body: { user_id: u.user_id, title: `${MARKETS[m].emoji} ${MARKETS[m].label} hourly update`, body: "Tap to see the latest movers and your watchlist.", category: "market_session", data: { market: m, slot: "hourly" } },
+          });
+          pushed++;
+        } catch (e) {
+          skipped.push({ user: u.user_id, slot: "hourly", err: String(e) });
+        }
+      }
+    }
+  }
+
+  return new Response(JSON.stringify({ ok: true, users: users?.length ?? 0, pushed, skipped: skipped.length }), {
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+});
