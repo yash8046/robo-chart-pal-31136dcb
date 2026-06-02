@@ -91,13 +91,15 @@ async function triggerHaptic() {
 }
 
 export default function CryptoTradeBottomSheet({ open, onClose, side, pair, priceUsd, cryptoName, baseAsset }: Props) {
-  const { positions, executeTrade, loadFromDB, trades, usdToInr, placeLimitOrder } = useCryptoStore();
+  const { positions, executeTrade, loadFromDB, trades, usdToInr, placeLimitOrder, placeBracketOrder } = useCryptoStore();
   const { balance, trades: stockTrades } = useTradingStore();
   const { data: sipTransactions = [] } = useSipTransactions();
   const { awardXP, unlockAchievement } = useGamificationContext();
   const [quantity, setQuantity] = useState('1');
-  const [orderType, setOrderType] = useState<'market' | 'limit'>('market');
+  const [orderType, setOrderType] = useState<'market' | 'limit' | 'bracket'>('market');
   const [limitPrice, setLimitPrice] = useState('');
+  const [stopLossInr, setStopLossInr] = useState('');
+  const [targetInr, setTargetInr] = useState('');
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
 
@@ -107,15 +109,29 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const priceInr = priceUsd * usdToInr;
   const isBuy = side === 'buy';
   const limitPriceValue = Number(limitPrice) || 0;
-  const orderPriceInr = orderType === 'limit' ? limitPriceValue : priceInr;
+  const slValue = Number(stopLossInr) || 0;
+  const tpValue = Number(targetInr) || 0;
+  const orderPriceInr = orderType === 'market' ? priceInr : limitPriceValue;
   const total = orderPriceInr * qty;
 
+  // Bracket is BUY-only (entry-to-exit long flow, same as stocks).
+  const bracketAllowed = isBuy;
+  const bracket = orderType === 'bracket'
+    ? calculateBracketOrder(orderPriceInr, slValue, tpValue)
+    : null;
+  const bracketError = bracket ? getBracketErrorMessage(bracket.validSL, bracket.validTP) : null;
+
   const canExecute = qty > 0 && priceUsd > 0 && (
-    isBuy ? orderPriceInr > 0 && total <= balance : (heldQty > 0 && qty <= heldQty && orderPriceInr > 0)
+    orderType === 'bracket'
+      ? bracketAllowed && orderPriceInr > 0 && total <= balance && bracket?.validSL && bracket?.validTP
+      : isBuy
+        ? orderPriceInr > 0 && total <= balance
+        : (heldQty > 0 && qty <= heldQty && orderPriceInr > 0)
   );
 
   const errorMsg = qty > 0 ? (
-    orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price' :
+    orderType !== 'market' && limitPriceValue <= 0 ? 'Enter a valid entry/limit price' :
+    orderType === 'bracket' && bracketError ? bracketError :
     isBuy && total > balance ? 'Insufficient balance' :
     !isBuy && heldQty === 0 ? `No ${baseAsset} to close` :
     !isBuy && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
