@@ -1,18 +1,18 @@
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2, Clock3, Hourglass, XCircle, TrendingUp, TrendingDown } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2, TrendingUp, TrendingDown } from 'lucide-react';
 import { formatCompactINR as formatCompact, formatINR, formatMoneyINR } from '@/lib/exchangeRate';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
-import { toast } from 'sonner';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
+import CryptoOpenOrders from '@/components/CryptoOpenOrders';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
 
 
 export default function CryptoPositions() {
-  const { positions, usdToInr, limitOrders, cancelLimitOrder } = useCryptoStore();
+  const { positions, usdToInr } = useCryptoStore();
   const { holdings: sipHoldings = [] } = useSipHoldingsLive();
   usePositionPriceRefresh({ stocks: false, crypto: true });
   const [view, setView] = useState<'simulated' | 'sip'>('simulated');
@@ -22,7 +22,6 @@ export default function CryptoPositions() {
   const cryptoSipHoldings = sipHoldings.filter((h) => h.asset_type === 'crypto');
   const showingSip = view === 'sip';
   const activeCount = showingSip ? cryptoSipHoldings.length : positions.length;
-  const openLimitOrders = limitOrders.filter((o) => o.status === 'pending');
 
   const sipTotalInvested = cryptoSipHoldings.reduce((s, h) => s + (h.total_invested || 0), 0);
   const sipTotalValue = cryptoSipHoldings.reduce((s, h) => s + (h.currentValue || 0), 0);
@@ -33,6 +32,9 @@ export default function CryptoPositions() {
 
   return (
     <div className="space-y-3">
+      {/* Open Limit Orders — shown at the top so users see pending orders first */}
+      {!showingSip && <CryptoOpenOrders />}
+
       {/* Header */}
       <div className="flex items-center justify-between px-1">
         <div className="flex items-center gap-1.5">
