@@ -206,9 +206,7 @@ export default function AdminStatisticsPage() {
         </ChartCard>
       </section>
 
-    </div>
-  );
-}
+
 
       {/* ───── Trading leaderboards ───── */}
       <section className="grid gap-3 md:grid-cols-2">
