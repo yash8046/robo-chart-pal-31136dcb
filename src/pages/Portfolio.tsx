@@ -21,6 +21,7 @@ import CryptoLogo from '@/components/CryptoLogo';
 import TradeBottomSheet from '@/components/TradeBottomSheet';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 import OpenOrders from '@/components/OpenOrders';
+import CryptoOpenOrders from '@/components/CryptoOpenOrders';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { formatINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
