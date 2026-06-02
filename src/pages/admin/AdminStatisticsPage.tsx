@@ -140,21 +140,23 @@ export default function AdminStatisticsPage() {
 
       {/* ───── Growth ───── */}
       <ChartCard title="Signups · last 30 days" icon={UserPlus}>
-        <ResponsiveContainer width="100%" height={240}>
-          <AreaChart data={data?.signups_daily ?? []} margin={{ top: 10, right: 8, left: -16, bottom: 0 }}>
-            <defs>
-              <linearGradient id="signupFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(172 66% 50%)" stopOpacity={0.35} />
-                <stop offset="95%" stopColor="hsl(172 66% 50%)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid stroke="hsl(var(--border))" strokeOpacity={0.3} vertical={false} />
-            <XAxis dataKey="day" tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(d) => d.slice(5)} />
-            <YAxis tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} allowDecimals={false} />
-            <Tooltip contentStyle={tooltipStyle} cursor={{ stroke: 'hsl(var(--border))' }} />
-            <Area type="monotone" dataKey="count" stroke="hsl(172 66% 50%)" strokeWidth={2} fill="url(#signupFill)" />
-          </AreaChart>
-        </ResponsiveContainer>
+        <div className="w-full" style={{ height: 240 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={data?.signups_daily ?? []} margin={{ top: 10, right: 8, left: -16, bottom: 0 }}>
+              <defs>
+                <linearGradient id="signupFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="hsl(172 66% 50%)" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="hsl(172 66% 50%)" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke="hsl(var(--border))" strokeOpacity={0.3} vertical={false} />
+              <XAxis dataKey="day" tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(d) => d.slice(5)} />
+              <YAxis tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} allowDecimals={false} />
+              <Tooltip contentStyle={tooltipStyle} cursor={{ stroke: 'hsl(var(--border))' }} />
+              <Area type="monotone" dataKey="count" stroke="hsl(172 66% 50%)" strokeWidth={2} fill="url(#signupFill)" />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
       </ChartCard>
 
       {/* ───── Demographics row ───── */}
