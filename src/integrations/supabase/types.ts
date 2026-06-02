@@ -1233,15 +1233,22 @@ export type Database = {
           market_close: boolean
           market_insights: boolean
           market_open: boolean
+          market_schedule_preferences: Json
           notification_schedules: Json
+          notifications_enabled: boolean
+          portfolio_updates: boolean
           price_alerts: boolean
           quiet_hours_end: number
           quiet_hours_start: number
+          selected_notification_markets: string[]
           sip_updates: boolean
           stop_loss_hit: boolean
           take_profit_hit: boolean
+          top_gainers_frequency: string
+          top_losers_frequency: string
           updated_at: string
           user_id: string
+          user_timezone: string
           watchlist_alerts: boolean
         }
         Insert: {
@@ -1258,15 +1265,22 @@ export type Database = {
           market_close?: boolean
           market_insights?: boolean
           market_open?: boolean
+          market_schedule_preferences?: Json
           notification_schedules?: Json
+          notifications_enabled?: boolean
+          portfolio_updates?: boolean
           price_alerts?: boolean
           quiet_hours_end?: number
           quiet_hours_start?: number
+          selected_notification_markets?: string[]
           sip_updates?: boolean
           stop_loss_hit?: boolean
           take_profit_hit?: boolean
+          top_gainers_frequency?: string
+          top_losers_frequency?: string
           updated_at?: string
           user_id: string
+          user_timezone?: string
           watchlist_alerts?: boolean
         }
         Update: {
@@ -1283,15 +1297,22 @@ export type Database = {
           market_close?: boolean
           market_insights?: boolean
           market_open?: boolean
+          market_schedule_preferences?: Json
           notification_schedules?: Json
+          notifications_enabled?: boolean
+          portfolio_updates?: boolean
           price_alerts?: boolean
           quiet_hours_end?: number
           quiet_hours_start?: number
+          selected_notification_markets?: string[]
           sip_updates?: boolean
           stop_loss_hit?: boolean
           take_profit_hit?: boolean
+          top_gainers_frequency?: string
+          top_losers_frequency?: string
           updated_at?: string
           user_id?: string
+          user_timezone?: string
           watchlist_alerts?: boolean
         }
         Relationships: []
