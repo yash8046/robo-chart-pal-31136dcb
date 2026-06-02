@@ -293,7 +293,59 @@ export default function AdminStatisticsPage() {
           <h3 className="text-sm font-semibold tracking-tight">Recent Trades</h3>
           <span className="ml-auto text-xs text-muted-foreground">{(boards?.recent_trades || []).length} trades</span>
         </div>
-        <div className="-mx-4 overflow-x-auto px-4">
+        {/* Mobile: premium trade cards */}
+        <div className="md:hidden space-y-2.5">
+          {(boards?.recent_trades || []).length === 0 ? (
+            <div className="py-6 text-center text-sm text-muted-foreground">No trades yet.</div>
+          ) : paginate(boards?.recent_trades || [], 'recent_trades').map((t: any) => {
+            const pnl = t.realized_pnl == null ? null : Number(t.realized_pnl);
+            const isLong = t.side === 'buy';
+            const sideLabel = isLong ? 'LONG' : 'SHORT';
+            return (
+              <div
+                key={t.id}
+                className={cn(
+                  'relative rounded-2xl border border-white/5 bg-[hsl(var(--card))]/60 p-3.5 pl-4 overflow-hidden',
+                )}
+              >
+                <span className={cn('absolute left-0 top-0 bottom-0 w-1', isLong ? 'bg-emerald-500' : 'bg-rose-500')} />
+                {/* Top row: user + market */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13px] font-semibold leading-tight">{t.full_name || t.email || (t.user_id || '').slice(0, 8)}</div>
+                    <div className="truncate text-[11px] text-muted-foreground/80">{t.email}</div>
+                  </div>
+                  <span className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground">{t.market}</span>
+                </div>
+                {/* Symbol + side + qty */}
+                <div className="mt-2.5 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-mono text-[15px] font-bold tracking-tight">{t.symbol}</span>
+                    <Badge variant="outline" className={cn('uppercase text-[10px] px-1.5 py-0', isLong ? 'border-emerald-500/40 text-emerald-400 bg-emerald-500/5' : 'border-rose-500/40 text-rose-400 bg-rose-500/5')}>
+                      {sideLabel}
+                    </Badge>
+                  </div>
+                  <span className="text-[11px] text-muted-foreground tabular-nums">Qty {Number(t.quantity).toLocaleString('en-IN')}</span>
+                </div>
+                {/* PnL prominent */}
+                <div className={cn(
+                  'mt-2 font-mono text-[18px] font-bold tabular-nums',
+                  pnl === null && 'text-muted-foreground',
+                  pnl !== null && pnl > 0 && 'text-emerald-400',
+                  pnl !== null && pnl < 0 && 'text-rose-400',
+                )}>{pnl === null ? '—' : `${pnl >= 0 ? '+' : ''}₹${fmtInt(pnl)}`}</div>
+                {/* Bottom: entry + when */}
+                <div className="mt-2 flex items-center justify-between border-t border-white/5 pt-2 text-[11px]">
+                  <span className="text-muted-foreground">Entry <span className="text-foreground/80 font-medium tabular-nums">{t.currency === 'INR' ? '₹' : ''}{Number(t.price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span></span>
+                  <span className="text-muted-foreground tabular-nums">{timeAgo(t.created_at)}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Desktop: table */}
+        <div className="hidden md:block -mx-4 overflow-x-auto px-4">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="text-xs uppercase tracking-wide text-muted-foreground">
               <tr className="border-b border-white/5">
