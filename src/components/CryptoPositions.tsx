@@ -305,7 +305,7 @@ export default function CryptoPositions() {
                       <p className="font-mono text-[11px] font-bold text-foreground/80">{o.quantity}</p>
                     </div>
                     <div>
-                      <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{isBuy ? 'Cash on Hold' : 'Units on Hold'}</p>
+                      <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{isBuy ? 'Cash on Hold' : 'Crypto on Hold'}</p>
                       <p className="font-mono text-[11px] font-bold text-warning/80">
                         {isBuy ? formatINR(o.lockedAmountInr || (o.limitPriceInr * o.quantity)) : `${o.quantity} ${baseAsset}`}
                       </p>

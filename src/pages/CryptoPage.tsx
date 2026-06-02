@@ -74,7 +74,7 @@ function useIsCompactDesktop() {
 
 function CryptoSummary() {
   const { positions, trades, updatePositionPrice } = useCryptoStore();
-  const { positions: stockPositions, balance, initialBalance, trades: stockTrades } = useTradingStore();
+  const { positions: stockPositions, balance, lockedBalance, initialBalance, trades: stockTrades } = useTradingStore();
 
   const investedAmount = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0);
   const holdingsValue = positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
@@ -106,6 +106,11 @@ function CryptoSummary() {
 
   return (
     <div className="space-y-2">
+      <div className="flex items-center gap-1.5 px-1">
+        <FlaskConical className="w-3 h-3 text-warning/60" />
+        <span className="text-[9px] text-warning/70 font-medium tracking-wide uppercase">Simulation · Virtual Money</span>
+      </div>
+
       <div className="px-1">
         <p className="text-[10px] text-muted-foreground/50 font-medium uppercase tracking-wider mb-0.5">Holdings Value</p>
         <div className="flex items-baseline gap-2">
@@ -119,23 +124,23 @@ function CryptoSummary() {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">P&L</p>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="glass-surface rounded-2xl p-3 space-y-0.5">
+          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">P&L</p>
           <p className={`font-mono text-sm font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
             {totalPnl >= 0 ? '+' : '-'}{formatCompact(Math.abs(totalPnl))}
           </p>
         </div>
-        <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider leading-tight">Cash available</p>
+        <div className="glass-surface rounded-2xl p-3 space-y-0.5">
+          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold leading-tight">Cash available</p>
           <p className="font-mono text-sm font-bold text-foreground/80">
             {formatCompact(availableCash)}
           </p>
         </div>
-        <div className="rounded-2xl bg-card/40 p-3 space-y-0.5">
-          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Invested</p>
-          <p className="font-mono text-sm font-bold text-foreground/80">
-            {formatCompact(investedAmount)}
+        <div className="glass-surface rounded-2xl p-3 space-y-0.5">
+          <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Locked</p>
+          <p className="font-mono text-sm font-bold text-warning/80">
+            {formatCompact(lockedBalance)}
           </p>
         </div>
       </div>
