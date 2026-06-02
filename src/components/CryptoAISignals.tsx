@@ -9,7 +9,9 @@ import { useCryptoData } from '@/hooks/useCryptoData';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import { useState, useEffect, useMemo } from 'react';
-import { getUsdToInrRate } from '@/lib/exchangeRate';
+import { getUsdToInrRate, formatMoneyINR } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
+
 import ConfidenceGauge from '@/components/ConfidenceGauge';
 import { generateTechnicalSummary, type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import type { OHLCV } from '@/lib/technicalIndicators';
@@ -154,7 +156,7 @@ function SentimentPanel({ sentiment }: { sentiment: Partial<SentimentData> }) {
   );
 }
 
-function SupportResistancePanel({ result, currencySymbol }: { result: AIAnalysisResult; currencySymbol: string }) {
+function SupportResistancePanel({ result }: { result: AIAnalysisResult }) {
   const ai = result.aiSignal;
   const support = ai.stopLoss;
   const resistance = ai.targetPrice;
@@ -184,7 +186,7 @@ function SupportResistancePanel({ result, currencySymbol }: { result: AIAnalysis
               <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider">Support</span>
             </div>
             <div className="font-mono text-[14px] font-bold text-loss">
-              {currencySymbol}{support.toFixed(2)}
+              {formatMoneyINR(support, { decimals: 2 })}
             </div>
           </div>
         )}
@@ -201,7 +203,7 @@ function SupportResistancePanel({ result, currencySymbol }: { result: AIAnalysis
               <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider">Resistance</span>
             </div>
             <div className="font-mono text-[14px] font-bold text-gain">
-              {currencySymbol}{resistance.toFixed(2)}
+              {formatMoneyINR(resistance, { decimals: 2 })}
             </div>
           </div>
         )}
@@ -215,13 +217,14 @@ function SupportResistancePanel({ result, currencySymbol }: { result: AIAnalysis
         <div className="pt-2 border-t border-foreground/[0.06] flex justify-between items-center">
           <span className="text-[10px] text-muted-foreground/70">Volatility Range</span>
           <span className="font-mono text-[10px] text-foreground/80">
-            {currencySymbol}{result.priceRange.low.toFixed(2)} – {currencySymbol}{result.priceRange.high.toFixed(2)}
+            {formatMoneyINR(result.priceRange.low, { decimals: 2 })} – {formatMoneyINR(result.priceRange.high, { decimals: 2 })}
           </span>
         </div>
       )}
     </GlassCard>
   );
 }
+
 
 function FactorsList({ positive, negative }: { positive: string[]; negative: string[] }) {
   if (!positive?.length && !negative?.length) return null;
@@ -367,7 +370,9 @@ function TechnicalSummarySection({ candles }: { candles: OHLCV[] }) {
 }
 
 export default function CryptoAISignals() {
+  useActiveCurrency(); // re-render when display currency toggles
   const { selectedPair, selectedInterval } = useCryptoStore();
+
   const { candles } = useCryptoData(selectedPair, selectedInterval);
   const { analysis, loading, error, analyze } = useAIAnalysis();
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
@@ -459,7 +464,13 @@ export default function CryptoAISignals() {
         <div className="space-y-3 animate-in fade-in duration-500">
           {/* HERO: Confidence Gauge */}
           <GlassCard className="p-5 flex flex-col items-center" glow={cfg.glow}>
-            <ConfidenceGauge value={ensemble.confidence} label="Overall Signal Strength" size={130} />
+            <ConfidenceGauge
+              value={ensemble.confidence}
+              label="Overall Signal Strength"
+              size={130}
+              bias={cfg.color === 'text-gain' ? 'bullish' : cfg.color === 'text-loss' ? 'bearish' : 'neutral'}
+            />
+
             <div className="flex items-center gap-1.5 mt-2 text-[9px] text-muted-foreground/70">
               <Info className="w-2.5 h-2.5" />
               <span>Non-predictive · Educational only</span>
@@ -501,7 +512,8 @@ export default function CryptoAISignals() {
           {result.sentiment && <SentimentPanel sentiment={result.sentiment} />}
 
           {/* Support / Resistance */}
-          <SupportResistancePanel result={result} currencySymbol="₹" />
+          <SupportResistancePanel result={result} />
+
 
           {/* Factors */}
           <FactorsList positive={result.positiveFactors || []} negative={result.negativeFactors || []} />

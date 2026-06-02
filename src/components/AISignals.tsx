@@ -169,7 +169,7 @@ function SentimentPanel({ sentiment }: { sentiment: Partial<SentimentData> }) {
   );
 }
 
-function SupportResistancePanel({ result, currencySymbol, conversionRate = 1 }: { result: any; currencySymbol: string; conversionRate?: number }) {
+function SupportResistancePanel({ result, conversionRate = 1 }: { result: any; conversionRate?: number }) {
   const support = (result.stopLoss || result.riskMetrics?.suggestedStopLoss || 0) * conversionRate;
   const resistance = (result.targetPrice || result.riskMetrics?.suggestedTakeProfit || 0) * conversionRate;
 
@@ -198,7 +198,7 @@ function SupportResistancePanel({ result, currencySymbol, conversionRate = 1 }: 
               <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider">Support</span>
             </div>
             <div className="font-mono text-[14px] font-bold text-loss">
-              {currencySymbol}{support.toFixed(2)}
+              {formatMoneyINR(support, { decimals: 2 })}
             </div>
           </div>
         )}
@@ -215,7 +215,7 @@ function SupportResistancePanel({ result, currencySymbol, conversionRate = 1 }: 
               <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wider">Resistance</span>
             </div>
             <div className="font-mono text-[14px] font-bold text-gain">
-              {currencySymbol}{resistance.toFixed(2)}
+              {formatMoneyINR(resistance, { decimals: 2 })}
             </div>
           </div>
         )}
@@ -229,13 +229,14 @@ function SupportResistancePanel({ result, currencySymbol, conversionRate = 1 }: 
         <div className="pt-2 border-t border-foreground/[0.06] flex justify-between items-center">
           <span className="text-[10px] text-muted-foreground/70">Volatility Range</span>
           <span className="font-mono text-[10px] text-foreground/80">
-            {currencySymbol}{(result.priceRange.low * conversionRate).toFixed(2)} – {currencySymbol}{(result.priceRange.high * conversionRate).toFixed(2)}
+            {formatMoneyINR(result.priceRange.low * conversionRate, { decimals: 2 })} – {formatMoneyINR(result.priceRange.high * conversionRate, { decimals: 2 })}
           </span>
         </div>
       )}
     </GlassCard>
   );
 }
+
 
 function FactorsList({ positive, negative }: { positive: string[]; negative: string[] }) {
   if (!positive.length && !negative.length) return null;
@@ -414,11 +415,12 @@ function UpdatedAgo({ timestamp }: { timestamp: number }) {
 
 export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?: string; yahooSymbol?: string } = {}) {
   const { selectedSymbol, selectedTimeframe, marketRegion } = useTradingStore();
+  useActiveCurrency(); // re-render when display currency toggles
   const analysisSymbol = symbolProp || selectedSymbol;
   const effectiveRegion: 'IN' | 'US' = yahooSymbol ? (isIndianYahooSymbol(yahooSymbol) ? 'IN' : 'US') : marketRegion;
   const displaySymbol = displayStockSymbol(analysisSymbol);
-  const currencySymbol = '₹';
   const { result, loading, error, refresh } = useStockAIAnalysis(analysisSymbol, selectedTimeframe, effectiveRegion, yahooSymbol);
+
 
   // For US stocks, AI returns levels in USD but app displays in INR
   const [usdToInr, setUsdToInr] = useState(() => effectiveRegion === 'US' ? 85.5 : 1);
@@ -505,7 +507,13 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
         <div className="space-y-3 animate-in fade-in duration-500">
           {/* HERO: Confidence Gauge */}
           <GlassCard className="p-5 flex flex-col items-center" glow={cfg.glow}>
-            <ConfidenceGauge value={result.confidence} label="Overall Signal Strength" size={130} />
+            <ConfidenceGauge
+              value={result.confidence}
+              label="Overall Signal Strength"
+              size={130}
+              bias={cfg.color === 'text-gain' ? 'bullish' : cfg.color === 'text-loss' ? 'bearish' : 'neutral'}
+            />
+
             <div className="flex items-center gap-1.5 mt-2 text-[9px] text-muted-foreground/70">
               <Info className="w-2.5 h-2.5" />
               <span>Non-predictive · Educational only</span>
@@ -547,7 +555,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
           {result.sentiment && <SentimentPanel sentiment={result.sentiment} />}
 
           {/* Support / Resistance */}
-          <SupportResistancePanel result={result} currencySymbol={currencySymbol} conversionRate={1} />
+          <SupportResistancePanel result={result} conversionRate={1} />
 
           {/* Factors */}
           <FactorsList positive={displayPositiveFactors} negative={displayNegativeFactors} />

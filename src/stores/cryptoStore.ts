@@ -198,8 +198,10 @@ interface CryptoState {
   loadFromDB: () => Promise<void>;
   placeLimitOrder: (pair: string, limitPriceUsd: number, quantity: number, ttlMs?: number, side?: 'buy' | 'sell') => Promise<CryptoLimitOrder | null>;
   placeBracketOrder: (pair: string, entryPriceUsd: number, quantity: number, stopLossPriceUsd: number, targetPriceUsd: number, ttlMs?: number) => Promise<CryptoLimitOrder | null>;
+  placeSellBracketOnHolding: (pair: string, quantity: number, stopLossPriceUsd: number, targetPriceUsd: number, ttlMs?: number) => Promise<CryptoLimitOrder | null>;
   cancelLimitOrder: (id: string, reason?: string) => Promise<void>;
   checkLimitOrders: () => Promise<void>;
+
 }
 
 export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
@@ -597,7 +599,36 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     return order;
   },
 
+  // SL+TP exit on an existing held position. Mirrors the stock sell-bracket:
+  // spawns two pending sell children (stop_loss + target) sharing a bracket
+  // group id. checkLimitOrders already handles OCO between them.
+  placeSellBracketOnHolding: async (pair, quantity, stopLossPriceUsd, targetPriceUsd, ttlMs = 7 * 24 * 60 * 60 * 1000) => {
+    if (!(quantity > 0) || !(stopLossPriceUsd > 0) || !(targetPriceUsd > 0)) return null;
+    const state = get();
+    const pos = state.positions.find((p) => p.pair === pair);
+    if (!pos || pos.quantity < quantity) return null;
+    const bracketGroupId = crypto.randomUUID();
+    const now = Date.now();
+    const expiresAt = now + ttlMs;
+    const slChild: CryptoLimitOrder = {
+      id: crypto.randomUUID(), pair, side: 'sell',
+      limitPriceUsd: stopLossPriceUsd, limitPriceInr: stopLossPriceUsd * state.usdToInr,
+      quantity, status: 'pending', createdAt: now, expiresAt,
+      orderCategory: 'stop_loss', bracketGroupId,
+    };
+    const tpChild: CryptoLimitOrder = {
+      id: crypto.randomUUID(), pair, side: 'sell',
+      limitPriceUsd: targetPriceUsd, limitPriceInr: targetPriceUsd * state.usdToInr,
+      quantity, status: 'pending', createdAt: now, expiresAt,
+      orderCategory: 'target', bracketGroupId,
+    };
+    set({ limitOrders: [slChild, tpChild, ...state.limitOrders] });
+    setTimeout(() => { get().checkLimitOrders().catch(() => {}); }, 50);
+    return tpChild;
+  },
+
   cancelLimitOrder: async (id, reason) => {
+
     const order = get().limitOrders.find((o) => o.id === id);
     if (!order || order.status !== 'pending') {
       set((s) => ({
