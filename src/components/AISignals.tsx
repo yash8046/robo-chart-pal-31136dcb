@@ -415,11 +415,12 @@ function UpdatedAgo({ timestamp }: { timestamp: number }) {
 
 export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?: string; yahooSymbol?: string } = {}) {
   const { selectedSymbol, selectedTimeframe, marketRegion } = useTradingStore();
+  useActiveCurrency(); // re-render when display currency toggles
   const analysisSymbol = symbolProp || selectedSymbol;
   const effectiveRegion: 'IN' | 'US' = yahooSymbol ? (isIndianYahooSymbol(yahooSymbol) ? 'IN' : 'US') : marketRegion;
   const displaySymbol = displayStockSymbol(analysisSymbol);
-  const currencySymbol = '₹';
   const { result, loading, error, refresh } = useStockAIAnalysis(analysisSymbol, selectedTimeframe, effectiveRegion, yahooSymbol);
+
 
   // For US stocks, AI returns levels in USD but app displays in INR
   const [usdToInr, setUsdToInr] = useState(() => effectiveRegion === 'US' ? 85.5 : 1);
