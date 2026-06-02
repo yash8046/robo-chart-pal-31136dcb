@@ -5,7 +5,7 @@ import { preloadAdminChunks } from '@/App';
 import { useTheme } from 'next-themes';
 import {
   LayoutDashboard, Users, Flag, Brain, CreditCard, BarChart3, FlaskConical,
-  Bell, Shield, Activity, Settings, Menu, X, Search, ArrowLeft, LogOut, Sun, Moon, Megaphone, KeyRound, Clock, Cpu,
+  Bell, Shield, Activity, Settings, Menu, X, Search, ArrowLeft, LogOut, Sun, Moon, Megaphone, KeyRound, Clock, Cpu, PieChart,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAdminRole, type AppRole } from '@/hooks/useAdminRole';
@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 
 const NAV: Array<{ to: string; label: string; icon: any; end?: boolean; require?: AppRole | AppRole[] }> = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/admin/statistics', label: 'Statistics', icon: PieChart, require: ['admin', 'analyst'] },
   { to: '/admin/users', label: 'Users', icon: Users, require: ['admin', 'moderator', 'support'] },
   { to: '/admin/flags', label: 'Feature Flags', icon: Flag, require: 'admin' },
   { to: '/admin/ai', label: 'AI Control', icon: Brain, require: ['admin', 'analyst'] },

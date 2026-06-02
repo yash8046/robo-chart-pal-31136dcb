@@ -108,6 +108,7 @@ const adminImports = {
   ads: () => import("./pages/admin/AdminAdsPage.tsx"),
   apiKeys: () => import("./pages/admin/AdminApiKeysPage.tsx"),
   notifications: () => import("./pages/admin/AdminNotificationsPage.tsx"),
+  statistics: () => import("./pages/admin/AdminStatisticsPage.tsx"),
 };
 
 let adminPreloaded = false;
@@ -136,6 +137,7 @@ const AdminHealthPage = lazyWithRetry(adminImports.health);
 const AdminAdsPage = lazyWithRetry(adminImports.ads);
 const AdminApiKeysPage = lazyWithRetry(adminImports.apiKeys);
 const AdminNotificationsPage = lazyWithRetry(adminImports.notifications);
+const AdminStatisticsPage = lazyWithRetry(adminImports.statistics);
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
 const NativeAuthRelay = lazyWithRetry(() => import("./pages/NativeAuthRelay.tsx"));
@@ -444,6 +446,7 @@ const App = () => {
               <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
               <Route path="/admin" element={<AdminGuard><AdminLayout /></AdminGuard>}>
                 <Route index element={<AdminDashboardPage />} />
+                <Route path="statistics" element={<AdminGuard require={["admin", "analyst"]}><AdminStatisticsPage /></AdminGuard>} />
                 <Route path="users" element={<AdminGuard require={["admin", "moderator", "support"]}><AdminUsersPage /></AdminGuard>} />
                 <Route path="flags" element={<AdminGuard require="admin"><AdminFlagsPage /></AdminGuard>} />
                 <Route path="ai" element={<AdminGuard require={["admin", "analyst"]}><AdminAIPage /></AdminGuard>} />
