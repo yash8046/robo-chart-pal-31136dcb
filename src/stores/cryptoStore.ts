@@ -630,15 +630,18 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
 
       try {
         // Refund locked cash BEFORE executeTrade so the buy can debit cleanly.
+        // executeTrade will deduct again from balance — net effect: balance ↓ by trade total,
+        // and we release the locked counter here since the order is now consumed.
         if (order.side === 'buy' && (order.lockedAmountInr || 0) > 0) {
           const userId = await getUserId();
           const sharedBalance = useTradingStore.getState().balance;
           const refundedBalance = sharedBalance + (order.lockedAmountInr || 0);
+          const newLocked = Math.max(0, useTradingStore.getState().lockedBalance - (order.lockedAmountInr || 0));
           set({ balance: refundedBalance });
-          useTradingStore.setState({ balance: refundedBalance });
+          useTradingStore.setState({ balance: refundedBalance, lockedBalance: newLocked });
           if (userId) {
             await supabase.from('portfolio_balance')
-              .update({ balance: refundedBalance, updated_at: new Date().toISOString() })
+              .update({ balance: refundedBalance, locked_balance: newLocked, updated_at: new Date().toISOString() } as any)
               .eq('market', 'stock').eq('user_id', userId);
           }
         }
@@ -654,11 +657,12 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
           const userId = await getUserId();
           const sharedBalance = useTradingStore.getState().balance;
           const reLocked = sharedBalance - (order.lockedAmountInr || 0);
+          const newLocked = useTradingStore.getState().lockedBalance + (order.lockedAmountInr || 0);
           set({ balance: reLocked });
-          useTradingStore.setState({ balance: reLocked });
+          useTradingStore.setState({ balance: reLocked, lockedBalance: newLocked });
           if (userId) {
             await supabase.from('portfolio_balance')
-              .update({ balance: reLocked, updated_at: new Date().toISOString() })
+              .update({ balance: reLocked, locked_balance: newLocked, updated_at: new Date().toISOString() } as any)
               .eq('market', 'stock').eq('user_id', userId);
           }
         }
