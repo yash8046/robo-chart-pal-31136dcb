@@ -70,15 +70,15 @@
 
   .dark {
     color-scheme: dark;
-    --background: 222 47% 6%;
-    --foreground: 210 20% 90%;
+    --background: 0 0% 0%;
+    --foreground: 0 0% 96%;
 
-    --bg-primary: 222 47% 6%;
-    --bg-secondary: 222 30% 14%;
-    --text-primary: 210 20% 90%;
-    --text-secondary: 215 15% 62%;
-    --card-bg: 222 41% 9%;
-    --border-color: 222 30% 18%;
+    --bg-primary: 0 0% 0%;
+    --bg-secondary: 0 0% 6%;
+    --text-primary: 0 0% 96%;
+    --text-secondary: 0 0% 65%;
+    --card-bg: 0 0% 4%;
+    --border-color: 0 0% 14%;
 
     --card: var(--card-bg);
     --card-foreground: var(--text-primary);
@@ -87,19 +87,19 @@
     --popover-foreground: var(--text-primary);
 
     --primary: 172 66% 50%;
-    --primary-foreground: 222 47% 6%;
+    --primary-foreground: 0 0% 0%;
 
-    --secondary: 222 30% 16%;
-    --secondary-foreground: 210 20% 80%;
+    --secondary: 0 0% 8%;
+    --secondary-foreground: 0 0% 90%;
 
     --muted: var(--bg-secondary);
     --muted-foreground: var(--text-secondary);
 
-    --accent: 222 30% 18%;
+    --accent: 0 0% 10%;
     --accent-foreground: var(--text-primary);
 
     --destructive: 0 72% 51%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive-foreground: 0 0% 98%;
 
     --border: var(--border-color);
     --input: var(--border-color);
@@ -110,8 +110,9 @@
     --loss: 0 72% 51%;
     --loss-foreground: 0 72% 80%;
     --warning: 38 92% 50%;
-    --chart-bg: 222 47% 5%;
-    --panel-header: 222 35% 12%;
+    --chart-bg: 0 0% 0%;
+    --panel-header: 0 0% 6%;
+
     --glow-primary: var(--primary);
     --glow-gain: var(--gain);
     --glow-loss: var(--loss);

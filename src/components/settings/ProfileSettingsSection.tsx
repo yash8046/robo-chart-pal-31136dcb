@@ -71,10 +71,8 @@ export default function ProfileSettingsSection() {
           <UserIcon className="w-4 h-4 text-primary" />
           <h2 className="text-[11px] font-black uppercase tracking-wider text-foreground">Profile</h2>
         </div>
-        <div className="rounded-2xl p-4 space-y-3" style={{
-          background: 'linear-gradient(135deg, rgba(20,30,48,0.9) 0%, rgba(10,15,25,0.95) 100%)',
-          border: '1px solid rgba(255,255,255,0.06)',
-        }}>
+        <div className="rounded-2xl p-4 space-y-3 bg-card border border-border">
+
           <Field label="Full name">
             <input className="ps-input" value={row.full_name || ''} maxLength={80}
               onChange={(e) => setRow(r => ({ ...r, full_name: e.target.value }))}
@@ -139,11 +137,12 @@ export default function ProfileSettingsSection() {
       <style>{`
         .ps-input {
           width: 100%; height: 40px; padding: 0 12px; border-radius: 10px;
-          background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+          background: hsl(var(--muted) / 0.5); border: 1px solid hsl(var(--border));
           color: hsl(var(--foreground)); font-size: 12.5px; font-weight: 500; outline: none;
         }
         .ps-input:focus { border-color: hsl(var(--primary) / 0.55); }
-        select.ps-input option { background: #111827; color: #fff; }
+        select.ps-input option { background: hsl(var(--card)); color: hsl(var(--foreground)); }
+
       `}</style>
     </>
   );
