@@ -483,6 +483,7 @@ const App = () => {
           <MobileBottomNav />
           <AlgoBotBubble />
           <OnboardingGate />
+          <PromoPopup />
         </HashRouter>
         )}
           </GamificationProvider>
