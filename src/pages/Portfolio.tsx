@@ -239,38 +239,9 @@ export default function Portfolio() {
             )}
 
             {cryptoLimitOrders.some((o) => o.status === 'pending') && (
-              <div>
-                <div className="flex items-center gap-1.5 mb-2 px-1">
-                  <Bitcoin className="w-3.5 h-3.5 text-primary/60" />
-                  <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Crypto Limit Orders</span>
-                </div>
-                <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/30">
-                  {cryptoLimitOrders.filter((o) => o.status === 'pending').map((o) => (
-                    <div key={o.id} className="flex items-center justify-between px-3 py-2.5 text-[12px]">
-                      <div className="min-w-0">
-                        <div className="font-mono font-semibold text-foreground/85">{o.pair.replace('USDT', '')} · <span className={o.side === 'buy' ? 'text-gain' : 'text-loss'}>{o.side.toUpperCase()}</span></div>
-                        <div className="text-[10px] text-muted-foreground/60 font-mono">
-                          {o.quantity} @ {formatINR(o.limitPriceInr)}
-                        </div>
-                      </div>
-                      <button
-                        onClick={async () => {
-                          try {
-                            await useCryptoStore.getState().cancelLimitOrder(o.id, 'user_cancel');
-                            toast.success(o.side === 'buy' ? 'Order cancelled. Funds released back to your balance.' : 'Order cancelled');
-                          } catch (err: any) {
-                            toast.error(err?.message || 'Could not cancel order');
-                          }
-                        }}
-                        className="px-2.5 py-1 rounded-lg bg-loss/10 text-loss text-[10px] font-semibold active:scale-95"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <CryptoOpenOrders />
             )}
+
 
             {/* Stock Holdings — quantities reserved by open SELL limit orders
                 are subtracted; fully-reserved positions are hidden so the same
