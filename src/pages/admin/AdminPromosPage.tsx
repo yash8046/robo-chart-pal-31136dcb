@@ -1,0 +1,249 @@
+import { useEffect, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select';
+import { Loader2, Plus, Trash2, Megaphone, Image as ImageIcon, ExternalLink } from 'lucide-react';
+import { toast } from '@/hooks/use-toast';
+
+interface Promo {
+  id: string;
+  enabled: boolean;
+  title: string;
+  body: string;
+  image_url: string | null;
+  badge: string | null;
+  cta_label: string | null;
+  cta_url: string | null;
+  target_plan: 'all' | 'free' | 'pro';
+  target_region: 'all' | 'IN' | 'US';
+  priority: number;
+  starts_at: string | null;
+  ends_at: string | null;
+  created_at: string;
+}
+
+const EMPTY: Omit<Promo, 'id' | 'created_at'> = {
+  enabled: false,
+  title: '',
+  body: '',
+  image_url: '',
+  badge: '',
+  cta_label: 'Learn more',
+  cta_url: '',
+  target_plan: 'all',
+  target_region: 'all',
+  priority: 0,
+  starts_at: null,
+  ends_at: null,
+};
+
+export default function AdminPromosPage() {
+  const [list, setList] = useState<Promo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [draft, setDraft] = useState<typeof EMPTY>({ ...EMPTY });
+
+  const load = async () => {
+    setLoading(true);
+    const { data, error } = await (supabase as any)
+      .from('promo_campaigns')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) toast({ title: 'Failed to load promos', description: error.message, variant: 'destructive' });
+    else setList((data as Promo[]) || []);
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const create = async () => {
+    if (!draft.title.trim() || !draft.body.trim()) {
+      toast({ title: 'Title and body are required', variant: 'destructive' });
+      return;
+    }
+    setSaving(true);
+    const { error } = await (supabase as any)
+      .from('promo_campaigns')
+      .insert({
+        ...draft,
+        image_url: draft.image_url || null,
+        badge: draft.badge || null,
+        cta_label: draft.cta_label || null,
+        cta_url: draft.cta_url || null,
+        starts_at: draft.starts_at || null,
+        ends_at: draft.ends_at || null,
+      });
+    setSaving(false);
+    if (error) { toast({ title: 'Create failed', description: error.message, variant: 'destructive' }); return; }
+    toast({ title: 'Promo created' });
+    setDraft({ ...EMPTY });
+    load();
+  };
+
+  const toggle = async (p: Promo) => {
+    const { error } = await (supabase as any)
+      .from('promo_campaigns').update({ enabled: !p.enabled }).eq('id', p.id);
+    if (error) toast({ title: 'Update failed', description: error.message, variant: 'destructive' });
+    else load();
+  };
+
+  const remove = async (id: string) => {
+    if (!confirm('Delete this promo campaign?')) return;
+    const { error } = await (supabase as any).from('promo_campaigns').delete().eq('id', id);
+    if (error) toast({ title: 'Delete failed', description: error.message, variant: 'destructive' });
+    else { toast({ title: 'Deleted' }); load(); }
+  };
+
+  return (
+    <div className="p-4 sm:p-6 space-y-6 max-w-5xl mx-auto">
+      <div className="flex items-center gap-2">
+        <Megaphone className="h-5 w-5 text-primary" />
+        <h1 className="text-xl font-semibold">Promo Popups</h1>
+      </div>
+
+      {/* Create card */}
+      <Card className="p-4 space-y-3">
+        <h2 className="text-sm font-semibold">Create new promo</h2>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <Label>Title *</Label>
+            <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="50% Off Pro for 24h" />
+          </div>
+          <div className="space-y-1">
+            <Label>Badge</Label>
+            <Input value={draft.badge || ''} onChange={(e) => setDraft({ ...draft, badge: e.target.value })} placeholder="LIMITED · 50% OFF" />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <Label>Body *</Label>
+          <Textarea rows={3} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} placeholder="Get full access to Pro features today only." />
+        </div>
+
+        <div className="space-y-1">
+          <Label className="flex items-center gap-1"><ImageIcon className="h-3 w-3" /> Image URL</Label>
+          <Input value={draft.image_url || ''} onChange={(e) => setDraft({ ...draft, image_url: e.target.value })} placeholder="https://..." />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <Label>CTA label</Label>
+            <Input value={draft.cta_label || ''} onChange={(e) => setDraft({ ...draft, cta_label: e.target.value })} placeholder="Upgrade now" />
+          </div>
+          <div className="space-y-1">
+            <Label>CTA URL / route</Label>
+            <Input value={draft.cta_url || ''} onChange={(e) => setDraft({ ...draft, cta_url: e.target.value })} placeholder="/credits or https://..." />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="space-y-1">
+            <Label>Target plan</Label>
+            <Select value={draft.target_plan} onValueChange={(v: any) => setDraft({ ...draft, target_plan: v })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All</SelectItem>
+                <SelectItem value="free">Free only</SelectItem>
+                <SelectItem value="pro">Pro only</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label>Target region</Label>
+            <Select value={draft.target_region} onValueChange={(v: any) => setDraft({ ...draft, target_region: v })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All</SelectItem>
+                <SelectItem value="IN">India</SelectItem>
+                <SelectItem value="US">US</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label>Priority</Label>
+            <Input type="number" value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: Number(e.target.value) || 0 })} />
+          </div>
+          <div className="space-y-1 flex flex-col">
+            <Label>Enabled</Label>
+            <div className="flex items-center gap-2 pt-2">
+              <Switch checked={draft.enabled} onCheckedChange={(c) => setDraft({ ...draft, enabled: c })} />
+              <span className="text-xs text-muted-foreground">{draft.enabled ? 'On' : 'Off'}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <Label>Starts at (optional)</Label>
+            <Input type="datetime-local" value={draft.starts_at || ''} onChange={(e) => setDraft({ ...draft, starts_at: e.target.value || null })} />
+          </div>
+          <div className="space-y-1">
+            <Label>Ends at (optional)</Label>
+            <Input type="datetime-local" value={draft.ends_at || ''} onChange={(e) => setDraft({ ...draft, ends_at: e.target.value || null })} />
+          </div>
+        </div>
+
+        <Button onClick={create} disabled={saving} className="w-full sm:w-auto">
+          {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
+          Create promo
+        </Button>
+      </Card>
+
+      {/* List */}
+      <Card className="p-4">
+        <h2 className="text-sm font-semibold mb-3">All promos</h2>
+        {loading ? (
+          <div className="py-10 text-center text-muted-foreground"><Loader2 className="h-4 w-4 inline animate-spin" /></div>
+        ) : list.length === 0 ? (
+          <div className="py-10 text-center text-sm text-muted-foreground">No promos yet.</div>
+        ) : (
+          <ul className="space-y-3">
+            {list.map((p) => (
+              <li key={p.id} className="rounded-lg border border-border p-3 flex flex-col sm:flex-row sm:items-start gap-3">
+                {p.image_url ? (
+                  <img src={p.image_url} alt="" className="h-20 w-20 rounded object-cover bg-muted shrink-0" />
+                ) : (
+                  <div className="h-20 w-20 rounded bg-muted flex items-center justify-center shrink-0">
+                    <ImageIcon className="h-5 w-5 text-muted-foreground" />
+                  </div>
+                )}
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium truncate">{p.title}</span>
+                    {p.badge && <Badge variant="outline" className="text-[10px]">{p.badge}</Badge>}
+                    <Badge variant={p.enabled ? 'default' : 'secondary'} className="text-[10px]">
+                      {p.enabled ? 'ENABLED' : 'OFF'}
+                    </Badge>
+                    <Badge variant="outline" className="text-[10px]">plan:{p.target_plan}</Badge>
+                    <Badge variant="outline" className="text-[10px]">region:{p.target_region}</Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground line-clamp-2">{p.body}</p>
+                  {p.cta_url && (
+                    <a href={p.cta_url} target="_blank" rel="noreferrer" className="text-[11px] text-primary inline-flex items-center gap-1">
+                      <ExternalLink className="h-3 w-3" /> {p.cta_label || p.cta_url}
+                    </a>
+                  )}
+                </div>
+                <div className="flex sm:flex-col items-center gap-2 shrink-0">
+                  <Switch checked={p.enabled} onCheckedChange={() => toggle(p)} />
+                  <Button size="icon" variant="ghost" onClick={() => remove(p.id)}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  );
+}
