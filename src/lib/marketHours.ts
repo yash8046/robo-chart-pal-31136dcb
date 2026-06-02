@@ -1,0 +1,137 @@
+// Timezone- and DST-aware market hours utility.
+// Used by the Settings UI to render market sessions in the user's local TZ,
+// and (mirrored in the edge function) by the notification cron.
+
+export type MarketId = 'IN' | 'US' | 'CRYPTO';
+
+export const MARKET_SESSIONS: Record<
+  Exclude<MarketId, 'CRYPTO'>,
+  { openH: number; openM: number; closeH: number; closeM: number; zone: string; label: string; emoji: string }
+> = {
+  IN: { openH: 9, openM: 15, closeH: 15, closeM: 30, zone: 'Asia/Kolkata', label: 'Indian Stocks (NSE/BSE)', emoji: '🇮🇳' },
+  US: { openH: 9, openM: 30, closeH: 16, closeM: 0,  zone: 'America/New_York', label: 'US Stocks', emoji: '🇺🇸' },
+};
+
+export const MARKET_LABELS: Record<MarketId, { label: string; emoji: string }> = {
+  IN: { label: 'Indian Stocks (NSE/BSE)', emoji: '🇮🇳' },
+  US: { label: 'US Stocks', emoji: '🇺🇸' },
+  CRYPTO: { label: 'Crypto (24/7)', emoji: '₿' },
+};
+
+export function detectUserTimezone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+  } catch {
+    return 'Asia/Kolkata';
+  }
+}
+
+/**
+ * Given a market & date, return UTC ms for that market's open and close on
+ * the market-local calendar date that "contains" the given UTC timestamp.
+ * DST-safe via Intl.
+ */
+function marketDateOnUtc(refUtcMs: number, marketZone: string, hour: number, minute: number): number {
+  // Compute the YYYY-MM-DD in the market zone, then resolve "that date at hh:mm market-local time" → UTC.
+  const ymd = new Intl.DateTimeFormat('en-CA', {
+    timeZone: marketZone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date(refUtcMs));
+  const [Y, M, D] = ymd.split('-').map(Number);
+  // Probe noon UTC of that date and read back the local hour to discover offset.
+  const probe = Date.UTC(Y, M - 1, D, 12);
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: marketZone, hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(new Date(probe));
+  const get = (t: string) => Number(parts.find(p => p.type === t)?.value || '0');
+  const localHour = get('hour') % 24;
+  const localMin = get('minute');
+  // offset = local - utc (in minutes)
+  let offsetMin = (localHour - 12) * 60 + localMin;
+  if (offsetMin > 14 * 60) offsetMin -= 24 * 60;
+  if (offsetMin < -14 * 60) offsetMin += 24 * 60;
+  // target = local target in UTC: Date.UTC(Y,M-1,D,hour,minute) - offsetMin
+  return Date.UTC(Y, M - 1, D, hour, minute) - offsetMin * 60_000;
+}
+
+export function getMarketOpenCloseUtc(market: 'IN' | 'US', refUtcMs = Date.now()): { open: number; close: number } {
+  const s = MARKET_SESSIONS[market];
+  return {
+    open: marketDateOnUtc(refUtcMs, s.zone, s.openH, s.openM),
+    close: marketDateOnUtc(refUtcMs, s.zone, s.closeH, s.closeM),
+  };
+}
+
+function fmtTime(utcMs: number, userTz: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: userTz, hour: 'numeric', minute: '2-digit', hour12: true,
+  }).format(new Date(utcMs));
+}
+
+function dayOffsetLabel(utcMs: number, userTz: string, refUtcMs: number): string {
+  const ymd = (ms: number) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: userTz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+  const a = ymd(refUtcMs);
+  const b = ymd(utcMs);
+  if (a === b) return '';
+  // Compare as date strings
+  return b < a ? ' (prev day)' : ' (next day)';
+}
+
+export interface ScheduledSlot {
+  id: string;
+  label: string;
+  /** UTC ms for today */
+  utcMs: number;
+  /** Display string in user's TZ, e.g. "7:00 PM (next day)" */
+  localTime: string;
+}
+
+/**
+ * 8 standard notification slots for a stock market, expressed in the user's TZ.
+ */
+export function getStockMarketSlots(market: 'IN' | 'US', userTz: string, refUtcMs = Date.now()): ScheduledSlot[] {
+  const { open, close } = getMarketOpenCloseUtc(market, refUtcMs);
+  const span = close - open;
+  const midday = open + Math.floor(span / 2);
+  const slots: Array<[string, string, number]> = [
+    ['pre_open_15',   '15 min before open',     open - 15 * 60_000],
+    ['open',          'At market open',         open],
+    ['post_open_30',  '30 min after open',      open + 30 * 60_000],
+    ['hourly',        'Every hour during session', open + 60 * 60_000],
+    ['midday',        'Midday summary',         midday],
+    ['pre_close_60',  '1 hour before close',    close - 60 * 60_000],
+    ['close',         'At market close',        close],
+    ['eod_summary',   'End-of-day summary',     close + 30 * 60_000],
+  ];
+  return slots.map(([id, label, utcMs]) => ({
+    id, label, utcMs,
+    localTime: fmtTime(utcMs, userTz) + dayOffsetLabel(utcMs, userTz, refUtcMs),
+  }));
+}
+
+export const TOP_MOVERS_FREQUENCIES: { value: string; label: string }[] = [
+  { value: 'off',        label: 'Off' },
+  { value: 'open',       label: 'At market open' },
+  { value: 'open_close', label: 'At open & close' },
+  { value: '30m',        label: 'Every 30 minutes' },
+  { value: '1h',         label: 'Every hour' },
+  { value: '2h',         label: 'Every 2 hours' },
+  { value: 'eod',        label: 'End of trading day' },
+];
+
+/** Curated set of timezones to show first in pickers. */
+export const COMMON_TIMEZONES = [
+  'Asia/Kolkata', 'Asia/Singapore', 'Asia/Dubai', 'Asia/Tokyo', 'Asia/Hong_Kong',
+  'Europe/London', 'Europe/Paris', 'Europe/Berlin',
+  'America/New_York', 'America/Chicago', 'America/Los_Angeles',
+  'Australia/Sydney', 'Pacific/Auckland', 'UTC',
+];
+
+export function allTimezones(): string[] {
+  try {
+    // @ts-ignore — supportedValuesOf is available in modern runtimes
+    const list: string[] = (Intl as any).supportedValuesOf?.('timeZone') ?? [];
+    if (list.length) return list;
+  } catch { /* noop */ }
+  return COMMON_TIMEZONES;
+}

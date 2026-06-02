@@ -1,58 +1,16 @@
 import { useState, useEffect } from 'react';
-import { ArrowLeft, Globe, Bell, Check, AlertTriangle, Clock } from 'lucide-react';
+import { ArrowLeft, Globe, AlertTriangle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { useUserRegion, type NotificationMarket, type UserRegion } from '@/hooks/useUserRegion';
+import { useUserRegion, type UserRegion } from '@/hooks/useUserRegion';
 import { supabase } from '@/integrations/supabase/client';
 import DesktopLayout from '@/components/DesktopLayout';
 import TopBar from '@/components/TopBar';
 import NotificationSettings from '@/components/NotificationSettings';
+import NotificationsMarketsSection from '@/components/settings/NotificationsMarketsSection';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
-
-// Fixed cron-driven schedules (UTC hours/minutes). Mirrors supabase cron jobs.
-// Display only — these are not user-configurable.
-const MARKET_SCHEDULES: Record<NotificationMarket, { label: string; utc: [number, number] }[]> = {
-  IN_STOCKS: [
-    { label: 'Opening bell',   utc: [4, 0] },   // 09:30 IST
-    { label: 'Closing bell',   utc: [10, 0] },  // 15:30 IST
-    { label: 'Top movers',     utc: [6, 30] },  // 12:00 IST
-    { label: 'Evening recap',  utc: [15, 30] }, // 21:00 IST
-  ],
-  US_STOCKS: [
-    { label: 'Opening bell',   utc: [13, 30] }, // 09:30 ET
-    { label: 'Closing bell',   utc: [17, 30] }, // 13:30 ET (pre-close)
-  ],
-  CRYPTO: [
-    { label: 'Movers (AM)',    utc: [5, 30] },
-    { label: 'Movers (Mid)',   utc: [11, 30] },
-    { label: 'Movers (PM)',    utc: [13, 30] },
-  ],
-};
-
-function formatUtcInTz(h: number, m: number, tz: string): string {
-  try {
-    const d = new Date(Date.UTC(2025, 0, 6, h, m)); // a Monday
-    return new Intl.DateTimeFormat('en-US', {
-      hour: 'numeric', minute: '2-digit', hour12: true, timeZone: tz,
-    }).format(d);
-  } catch {
-    return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')} UTC`;
-  }
-}
-
-
-const MARKETS: { value: NotificationMarket; label: string; emoji: string }[] = [
-  { value: 'IN_STOCKS', label: 'Indian Stocks', emoji: '🇮🇳' },
-  { value: 'US_STOCKS', label: 'US Stocks',     emoji: '🇺🇸' },
-  { value: 'CRYPTO',    label: 'Crypto',        emoji: '₿' },
-];
-
-const TIMEZONES = [
-  'Asia/Kolkata', 'America/New_York', 'America/Los_Angeles',
-  'Europe/London', 'Asia/Singapore', 'Asia/Dubai', 'Australia/Sydney',
-];
 
 export default function SettingsPage() {
   const navigate = useNavigate();
@@ -90,14 +48,6 @@ export default function SettingsPage() {
     await (supabase as any)
       .from('notification_preferences')
       .upsert({ user_id: user.id, [key]: value }, { onConflict: 'user_id' });
-  };
-
-
-  const toggleMarket = async (m: NotificationMarket) => {
-    const next = region.notification_markets.includes(m)
-      ? region.notification_markets.filter(x => x !== m)
-      : [...region.notification_markets, m];
-    await region.update({ notification_markets: next });
   };
 
   const switchRegion = async (next: UserRegion) => {
@@ -194,88 +144,8 @@ export default function SettingsPage() {
             </p>
           </section>
 
-          {/* ─── Notification Markets ─── */}
-          <section className="px-4 pt-6">
-            <div className="flex items-center gap-2 mb-3">
-              <Bell className="w-4 h-4 text-primary" />
-              <h2 className="text-[11px] font-black uppercase tracking-wider text-foreground">Markets & Notifications</h2>
-            </div>
-
-            <div className="rounded-2xl p-4 space-y-3" style={{
-              background: 'linear-gradient(135deg, rgba(20,30,48,0.9) 0%, rgba(10,15,25,0.95) 100%)',
-              border: '1px solid rgba(255,255,255,0.06)',
-            }}>
-              <p className="text-[11px] font-bold text-foreground">Notify me about</p>
-              <div className="space-y-2">
-                {MARKETS.map(m => {
-                  const active = region.notification_markets.includes(m.value);
-                  return (
-                    <button
-                      key={m.value}
-                      onClick={() => toggleMarket(m.value)}
-                      className={`w-full p-3 rounded-xl border flex items-center gap-3 active:scale-[0.98] transition-all ${
-                        active ? 'border-primary/50 bg-primary/10' : 'border-border/30 bg-card/30'
-                      }`}
-                    >
-                      <span className="text-lg">{m.emoji}</span>
-                      <span className="flex-1 text-left text-xs font-bold text-foreground">{m.label}</span>
-                      <div className={`w-5 h-5 rounded-md border-2 grid place-items-center ${
-                        active ? 'bg-primary border-primary' : 'border-border/50'
-                      }`}>
-                        {active && <Check className="w-3.5 h-3.5 text-primary-foreground" />}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Per-market schedule — read-only, driven by server cron */}
-              {region.notification_markets.length > 0 && (
-                <div className="pt-3 mt-1 border-t border-border/15 space-y-3">
-                  <p className="text-[11px] font-bold text-foreground flex items-center gap-1.5">
-                    <Clock className="w-3 h-3" /> Notification schedule
-                  </p>
-                  <p className="text-[9px] text-muted-foreground/60 -mt-1.5">
-                    Sent automatically at these times in your timezone.
-                  </p>
-                  {region.notification_markets.map(m => {
-                    const meta = MARKETS.find(x => x.value === m)!;
-                    const slots = MARKET_SCHEDULES[m] || [];
-                    return (
-                      <div key={m} className="rounded-xl bg-background/40 border border-border/20 p-2.5">
-                        <p className="text-[11px] font-bold text-foreground mb-1.5">
-                          {meta.emoji} {meta.label}
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {slots.map((s, i) => (
-                            <div key={i} className="flex items-center gap-1 px-2 py-1 rounded-md bg-primary/10 border border-primary/20">
-                              <span className="text-[9px] font-semibold text-primary">{s.label}</span>
-                              <span className="text-[9px] font-mono text-foreground/80">
-                                {formatUtcInTz(s.utc[0], s.utc[1], region.notification_timezone || 'Asia/Kolkata')}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-
-              {/* Timezone */}
-              <div className="pt-2 mt-2 border-t border-border/15 flex items-center justify-between">
-                <span className="text-[11px] font-bold text-foreground">Timezone</span>
-                <select
-                  value={region.notification_timezone}
-                  onChange={(e) => region.update({ notification_timezone: e.target.value })}
-                  className="text-[11px] bg-background/60 border border-border/30 rounded-md px-2 py-1 text-foreground"
-                >
-                  {TIMEZONES.map(tz => <option key={tz} value={tz}>{tz}</option>)}
-                </select>
-              </div>
-            </div>
-          </section>
+          {/* ─── Notifications & Markets (timezone-aware) ─── */}
+          <NotificationsMarketsSection />
 
           {/* ─── Notification Categories ─── */}
           <section className="px-4 pt-6">

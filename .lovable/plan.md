@@ -1,73 +1,86 @@
-# Strategy Engine Roadmap — Phased Plan
+# Timezone-Aware Market Notifications
 
-The roadmap touches 7 subsystems. To keep each turn shippable and verifiable, group work into 6 phases. Each phase is ~1–3 turns and lands a coherent slice.
+Add per-user timezone + per-market notification scheduling so users worldwide get NSE/US/Crypto alerts at the correct local time, with DST auto-handled.
 
-## Phase A — Preset overhaul (foundation)
-**Goal:** real, differentiated presets instead of 7 param tweaks.
-- Expand the 7 presets into full `StrategyDefinition` profiles with distinct indicators, condition trees, and SL/TP logic
-- Add **asset-class packs**: NSE Large-cap, NSE Small-cap, Crypto, US Stocks — each pack supplies its own commission, slippage, position size, sensitivity calibration
-- Add **preset versioning**: `preset_id` + `version` stamped into saved strategies so an updated preset never silently mutates an old backtest
+## 1. Database (single migration)
 
-## Phase B — Engine power features
-**Goal:** make the custom engine professional-grade.
-- Wire all extended indicators (Supertrend, Ichimoku, StochRSI, OBV, ADX, Keltner) into `computeStrategyIndicators()` so they're selectable in the builder
-- Add **NOT** node to the existing AND/OR tree (`{ kind: 'not', child }`)
-- New operators: N-bar confirmed cross, histogram flip, simple price↔indicator divergence
-- Dynamic SL/TP: trailing stop, chandelier exit, break-even-on-profit, time-based TP
-- Position scaling: pyramid in, scale out in tranches (TP1/TP2)
+Extend `notification_preferences` (keep existing columns for backward compat):
 
-## Phase C — Filters layer (between signal and fill)
-**Goal:** common-sense gating that prevents bad trades.
-- Volume filter (Nx 20-bar avg)
-- Time-of-day filter (NSE 9:15–9:30 and 3:00–3:30 default-block)
-- Spread/gap filter (body % of range, gap-up threshold)
-- Volatility regime filter (ADX/BBW gate — trend strats need ADX>25, MR strats need ADX<20)
-- Max open positions (global + per-strategy)
-- *Skip event/holiday filter for now — needs a calendar feed*
+- `user_timezone text` — IANA zone, default `'Asia/Kolkata'`
+- `notifications_enabled boolean default true` — global kill switch
+- `selected_notification_markets text[] default '{IN,US,CRYPTO}'`
+- `market_schedule_preferences jsonb default '{}'` — per-market toggles:
+  ```
+  {
+    "IN": { "pre_open_15": true, "open": true, "post_open_30": false,
+            "hourly": false, "midday": true, "pre_close_60": true,
+            "close": true, "eod_summary": true },
+    "US": { ... }, "CRYPTO": { "daily_summary": true }
+  }
+  ```
+- `top_gainers_frequency text default 'open_close'` — `off | open | 30m | 1h | 2h | eod | open_close`
+- `top_losers_frequency text default 'off'` — same enum
+- New notification-type booleans (default true except where noted): `portfolio_updates`, `take_profit_hit` already exists, `breaking_news` already exists, `ai_insights` already exists. Add any missing.
 
-## Phase D — Multi-timeframe + regime awareness
-**Goal:** the single highest-impact accuracy upgrade.
-- MTF: a condition can reference a different TF (e.g. "1H EMA up" while executing on 15m). Engine fetches a parallel OHLCV series and aligns bars by timestamp
-- Market-regime detector (ADX + BBW) → 3 sub-modes per preset (Trending / Ranging / Volatile) auto-selected at runtime
-- Session-aware param overrides for NSE (open / lunch / power hour)
-- Adaptive parameters: ATR-scaled EMA periods (no user config)
+Backfill existing rows with defaults (auto-detected zone falls back to `Asia/Kolkata` server-side; client overrides on next login).
 
-## Phase E — Parameter system + optimizer
-**Goal:** turn strategies into reusable, optimizable assets.
-- Named params (`@rsi_period=14`) referenced throughout the tree
-- Template gallery: Turtle breakout, 3-bar reversal, VWAP fade, ORB, gap-and-go — fully wired `StrategyDefinition` JSON
-- Grid optimizer: param ranges → run all combos → Sharpe heatmap + over-fit cliff highlight
-- Strategy versioning: auto-snapshot on every param change, diff view, rollback
+## 2. Timezone detection & storage
 
-## Phase F — Backtest quality + tearsheet completeness
-**Goal:** make results trustworthy.
-- Walk-forward validation (70/30 with rolling windows; OOS/IS Sharpe ratio warning)
-- Monte Carlo trade-shuffle bands (5th/95th equity curves)
-- Wire `tradingCharges.ts` fully into the backtest path; show "real cost vs flat commission" delta
-- Benchmark vs NIFTY 50 buy-and-hold: alpha, beta, information ratio
-- New tearsheet metrics: Sortino, CAGR, VaR/CVaR 95, Exposure %, Avg holding bars, R-multiple distribution, max consecutive losses, recovery factor, payoff ratio, beta/alpha vs NIFTY, Ulcer index, K-ratio
+- On first auth + on Settings mount, call `Intl.DateTimeFormat().resolvedOptions().timeZone` and upsert into `notification_preferences.user_timezone` if currently null/default and differs.
+- Settings page exposes a searchable IANA timezone picker (use `Intl.supportedValuesOf('timeZone')`) for manual override.
 
-## Phase G (deferred) — AI layer + community
-Best tackled after the engine stabilises:
-- Post-backtest AI review (uses real metrics from Phase F)
-- Auto-param suggestions (regime-aware defaults from Phase D)
-- Per-trade "Why?" signal explanation cards
-- Strategy marketplace + leaderboard (needs versioning from Phase E first)
+## 3. Market hours utility (`src/lib/marketHours.ts`)
 
-NL→Strategy is already shipped.
+Pure client helper, DST-safe via `Intl`:
 
-## Recommended order
-A → C → B → D → F → E → G
+- `MARKET_SESSIONS = { IN: {open:'09:15', close:'15:30', zone:'Asia/Kolkata'}, US: {open:'09:30', close:'16:00', zone:'America/New_York'} }`
+- `getMarketTimesInUserTZ(market, userTz, date)` → returns `{ openLocal, closeLocal, opensNextDay, opensPrevDay }` strings like `"7:00 PM"` plus day offset label.
+- `getScheduledSlots(market, userTz)` → list of `{ id, label, localTime }` for all 8 slot types.
 
-Rationale: presets and filters are low-risk, high-visibility, no new infra. Engine power features build on the tree we already have. MTF (D) needs new data plumbing — do it once the engine is stable. Optimizer (E) depends on the named-param refactor and is the biggest lift, so it goes near the end. AI layer (G) consumes everything below it.
+Reused on Settings preview AND server cron.
 
-## Technical notes
-- Phase A versioning: add `preset_id text`, `preset_version int` columns to `strategy_definitions` migration
-- Phase B NOT node: extend `LogicNode` union; engine eval just negates child result
-- Phase C filters: new `StrategyDefinition.filters` block, evaluated after `evaluateSide` returns true and before order placement
-- Phase D MTF: extend `IndicatorConfig` with optional `timeframe` field; engine pre-builds an indicators map per requested TF and looks up via bar timestamp
-- Phase E params: store as `Record<string, number>` on the definition; condition `rightValue` becomes `number | { ref: string }`
-- Phase F: Monte Carlo and walk-forward are pure functions over the existing trade list — minimal coupling
+## 4. Settings UI (`src/pages/SettingsPage.tsx` → new `NotificationsMarketsSection`)
 
-## What I need from you
-Pick the next phase to ship. My recommendation is **Phase A** (preset overhaul + asset packs + versioning) — it's the most user-visible upgrade, fully self-contained, and unblocks the regime/session work in Phase D.
+New collapsible section "Notifications & Markets":
+
+1. **Global pause** switch (`notifications_enabled`)
+2. **Timezone** — auto-detected badge + override select
+3. **Markets** — chips: Indian Stocks / US Stocks / Crypto (multi-select)
+4. **Market Hours Preview** — card per selected market showing native hours + converted local hours (live updated, DST-aware), Crypto shows "24/7"
+5. **Per-market schedule toggles** — for IN & US: 8 switches (15min pre-open, open, +30, hourly, midday, -1h close, close, EOD summary), each row shows the computed local time
+6. **Top Gainers/Losers frequency** — two segmented selects per market
+7. **Notification types** — existing toggles consolidated (limit filled, SL, TP, watchlist, AI insights, breaking news, portfolio updates)
+
+All writes go through a single `useNotificationPreferences` hook with optimistic update + supabase upsert.
+
+## 5. Server scheduling (`supabase/functions/notify-market-insight`, `notify-top-gainers`, new `notify-market-sessions`)
+
+- New edge function `notify-market-sessions` runs every 5 min via pg_cron.
+- For each market (IN, US), compute current session phase in market-local time using same logic as `tradingCalendar.ts`. For each enabled slot whose target minute matches now (±2 min tolerance), query users where `selected_notification_markets @> ARRAY[market]` AND the slot flag is true AND `notifications_enabled` AND not in quiet hours (computed in user's tz). Send via `send-push`.
+- Extend existing `notify-top-gainers` to honor `top_gainers_frequency` per user/market and skip when market closed.
+- All cron rows already in `cron.schedule`; add one new entry for `notify-market-sessions` via `supabase--insert`.
+
+## 6. Backward compatibility
+
+- Existing `notification_preferences` rows: migration sets sane defaults; no breaking column removals.
+- Existing toggles (`market_open`, `market_close`, `daily_summary`, …) remain as fallbacks; new `market_schedule_preferences` JSON takes precedence when present.
+- Trading, currency, portfolio code untouched.
+
+## Files
+
+**Created**
+- `supabase/migrations/*_notif_markets.sql`
+- `src/lib/marketHours.ts`
+- `src/hooks/useNotificationPreferences.ts`
+- `src/components/settings/NotificationsMarketsSection.tsx`
+- `supabase/functions/notify-market-sessions/index.ts`
+
+**Edited**
+- `src/pages/SettingsPage.tsx` (mount new section)
+- `supabase/functions/notify-top-gainers/index.ts` (frequency-aware)
+- `src/integrations/supabase/types.ts` (auto-regen)
+
+## Out of scope (per request)
+
+- No changes to trading region, currency conversion, portfolio, or balances.
+- No changes to existing SIP / order-execution flows.
