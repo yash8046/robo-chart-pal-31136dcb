@@ -503,19 +503,21 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     const limitPriceInr = limitPriceUsd * state.usdToInr;
     const lockedAmountInr = side === 'buy' ? limitPriceInr * quantity : 0;
 
-    // Cash-lock for BUY limit orders: deduct from shared trading balance so
-    // the user cannot double-spend across stocks/crypto while the order waits.
+    // Cash-lock for BUY limit orders: deduct from shared trading balance AND
+    // bump the locked-cash counter so the Portfolio "Locked" tile reflects it.
+    // Mirrors the stock RPC `place_limit_buy_order` (balance ↓, locked ↑).
     if (side === 'buy') {
       const userId = await getUserId();
       const sharedBalance = useTradingStore.getState().balance;
       if (lockedAmountInr > sharedBalance) return null;
       const newBalance = sharedBalance - lockedAmountInr;
+      const newLocked = useTradingStore.getState().lockedBalance + lockedAmountInr;
       set({ balance: newBalance });
-      useTradingStore.setState({ balance: newBalance });
-      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
+      useTradingStore.setState({ balance: newBalance, lockedBalance: newLocked });
+      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance, lockedBalance: newLocked } }));
       if (userId) {
         await supabase.from('portfolio_balance')
-          .update({ balance: newBalance, updated_at: new Date().toISOString() })
+          .update({ balance: newBalance, locked_balance: newLocked, updated_at: new Date().toISOString() } as any)
           .eq('market', 'stock').eq('user_id', userId);
       }
     }
