@@ -254,7 +254,14 @@ export default function Portfolio() {
                         </div>
                       </div>
                       <button
-                        onClick={() => { useCryptoStore.getState().cancelLimitOrder(o.id, 'user_cancel'); toast.success('Order cancelled'); }}
+                        onClick={async () => {
+                          try {
+                            await useCryptoStore.getState().cancelLimitOrder(o.id, 'user_cancel');
+                            toast.success(o.side === 'buy' ? 'Order cancelled. Funds released back to your balance.' : 'Order cancelled');
+                          } catch (err: any) {
+                            toast.error(err?.message || 'Could not cancel order');
+                          }
+                        }}
                         className="px-2.5 py-1 rounded-lg bg-loss/10 text-loss text-[10px] font-semibold active:scale-95"
                       >
                         Cancel
