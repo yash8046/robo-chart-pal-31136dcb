@@ -27,7 +27,7 @@ import MarketIndices from '@/components/MarketIndices';
 import RecentlyViewedStocks from '@/components/RecentlyViewedStocks';
 import RecommendedForYou from '@/components/RecommendedForYou';
 import ProfileSidebar from '@/components/ProfileSidebar';
-import RegionOnboarding from '@/components/onboarding/RegionOnboarding';
+// RegionOnboarding removed — region selection now lives inside OnboardingFlow.
 import RegionInfoCard from '@/components/onboarding/RegionInfoCard';
 import { useUserRegion } from '@/hooks/useUserRegion';
 import NotificationCenter from '@/components/NotificationCenter';
@@ -176,9 +176,8 @@ const Index = () => {
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
   const avatarPreset = getAvatarPreset(avatarPresetId);
 
-  if (needsOnboarding) {
-    return <RegionOnboarding onDone={() => userRegion.refresh()} />;
-  }
+  // First-time region/profile/notification setup is handled by <OnboardingGate>
+  // mounted in App.tsx, which renders the new OnboardingFlow wizard.
 
   const legacyBanner = showLegacyCard ? (
     <div className="fixed left-0 right-0 z-[150]" style={{ top: 'calc(env(safe-area-inset-top, 0px) + 56px)' }}>
