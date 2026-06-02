@@ -17,31 +17,21 @@ const PAGE_SIZE = 10;
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [plans, setPlans] = useState<any>(null);
-  const [boards, setBoards] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
-  const [pages, setPages] = useState<Record<string, number>>({
-    most_active: 0, top_symbols: 0, top_profit: 0, top_loss: 0, recent_trades: 0,
-  });
-  const setPage = (k: string, n: number) => setPages(p => ({ ...p, [k]: Math.max(0, n) }));
-  const paginate = <T,>(arr: T[], k: string): T[] => {
-    const start = (pages[k] || 0) * PAGE_SIZE;
-    return (arr || []).slice(start, start + PAGE_SIZE);
-  };
 
   const load = async () => {
     setLoading(true); setErr(null);
-    const [{ data, error }, { data: pb }, { data: lb }] = await Promise.all([
+    const [{ data, error }, { data: pb }] = await Promise.all([
       (supabase as any).rpc('get_admin_dashboard_stats'),
       (supabase as any).rpc('admin_plan_breakdown'),
-      (supabase as any).rpc('admin_trading_leaderboards'),
     ]);
     if (error) setErr(error.message); else setStats(data);
     if (pb) setPlans(pb);
-    if (lb) setBoards(lb);
     setLoading(false);
   };
   useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t); }, []);
+
 
   const u = stats?.users || {};
   const t = stats?.trading || {};
