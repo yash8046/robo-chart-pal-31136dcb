@@ -211,7 +211,62 @@ export default function AdminUsersPage() {
       </Card>
 
       <Card className="overflow-hidden border-white/5 bg-white/[0.02]">
-        <div className="overflow-x-auto">
+        {/* Mobile: premium card stack */}
+        <div className="block md:hidden p-3 space-y-3">
+          {loading && pagedUsers.length === 0 ? (
+            <div className="py-12 text-center text-muted-foreground"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></div>
+          ) : pagedUsers.length === 0 ? (
+            <div className="py-12 text-center text-sm text-muted-foreground">No users found.</div>
+          ) : pagedUsers.map((u) => {
+            const exp = ['starter_plus','trader','pro'].includes(normalizePlan(u.plan)) ? formatExpiry(u.plan_expires_at) : null;
+            return (
+              <button
+                key={u.id}
+                onClick={() => setSelected(u)}
+                className="w-full text-left rounded-2xl border border-white/5 bg-[hsl(var(--card))]/60 p-3.5 active:scale-[0.99] transition-transform"
+              >
+                {/* Header row */}
+                <div className="flex items-center gap-3">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/15 text-sm font-semibold text-primary">
+                    {(u.full_name || u.email || '?').charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-[15px] font-semibold leading-tight">{u.full_name || u.email}</span>
+                      {u.is_admin_user && <Badge variant="outline" className="h-4 shrink-0 border-primary/40 px-1 text-[9px] uppercase tracking-wide text-primary">Admin</Badge>}
+                    </div>
+                    <div className="truncate text-[12px] text-muted-foreground/80">{u.email}</div>
+                  </div>
+                  <Badge variant="outline" className="shrink-0 capitalize text-[10px] px-2 py-0.5 border-white/10">{planLabel(u.plan)}</Badge>
+                </div>
+
+                {/* Stats grid */}
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <MobileStat label="Credits" value={u.total_credits} />
+                  <MobileStat label="Trades" value={u.trade_count} />
+                  <MobileStat label="Positions" value={u.open_positions} />
+                  <MobileStat label="Joined" value={new Date(u.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} small />
+                </div>
+
+                {/* Status row */}
+                <div className="mt-3 flex items-center justify-between border-t border-white/5 pt-2.5">
+                  <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Status</span>
+                  <div className="flex items-center gap-2">
+                    {exp && <span className={cn('text-[10px] tabular-nums', exp.tone === 'expired' && 'text-destructive', exp.tone === 'soon' && 'text-amber-400', exp.tone === 'ok' && 'text-muted-foreground')}>{exp.label}</span>}
+                    {u.is_banned ? (
+                      <Badge className="bg-destructive/15 text-destructive text-[10px] px-2 py-0.5">Banned</Badge>
+                    ) : (
+                      <Badge variant="outline" className="border-emerald-500/30 text-emerald-400 text-[10px] px-2 py-0.5">● Active</Badge>
+                    )}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Desktop: table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="border-b border-white/5 bg-white/[0.02] text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
@@ -237,7 +292,7 @@ export default function AdminUsersPage() {
                   onClick={() => setSelected(u)}
                   className="cursor-pointer border-b border-white/5 transition-colors hover:bg-white/[0.03] last:border-0"
                 >
-                  <td className="px-4 py-3" data-label="User">
+                  <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
                         {(u.full_name || u.email || '?').charAt(0).toUpperCase()}
@@ -251,7 +306,7 @@ export default function AdminUsersPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3" data-label="Plan">
+                  <td className="px-4 py-3">
                     <div className="flex flex-col items-start gap-1">
                       <Badge variant="outline" className="capitalize">{planLabel(u.plan)}</Badge>
                       {(() => {
@@ -270,17 +325,17 @@ export default function AdminUsersPage() {
                       })()}
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-right tabular-nums" data-label="Credits">{u.total_credits}</td>
-                  <td className="px-4 py-3 text-right tabular-nums" data-label="Trades">{u.trade_count}</td>
-                  <td className="px-4 py-3 text-right tabular-nums" data-label="Positions">{u.open_positions}</td>
-                  <td className="px-4 py-3" data-label="Status">
+                  <td className="px-4 py-3 text-right tabular-nums">{u.total_credits}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{u.trade_count}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{u.open_positions}</td>
+                  <td className="px-4 py-3">
                     {u.is_banned ? (
                       <Badge className="bg-destructive/15 text-destructive">Banned</Badge>
                     ) : (
                       <Badge variant="outline" className="border-emerald-500/30 text-emerald-400">Active</Badge>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground" data-label="Joined">
+                  <td className="px-4 py-3 text-xs text-muted-foreground">
                     {new Date(u.created_at).toLocaleDateString()}
                   </td>
                 </tr>
