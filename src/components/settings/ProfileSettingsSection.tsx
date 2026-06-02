@@ -137,11 +137,12 @@ export default function ProfileSettingsSection() {
       <style>{`
         .ps-input {
           width: 100%; height: 40px; padding: 0 12px; border-radius: 10px;
-          background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+          background: hsl(var(--muted) / 0.5); border: 1px solid hsl(var(--border));
           color: hsl(var(--foreground)); font-size: 12.5px; font-weight: 500; outline: none;
         }
         .ps-input:focus { border-color: hsl(var(--primary) / 0.55); }
-        select.ps-input option { background: #111827; color: #fff; }
+        select.ps-input option { background: hsl(var(--card)); color: hsl(var(--foreground)); }
+
       `}</style>
     </>
   );
