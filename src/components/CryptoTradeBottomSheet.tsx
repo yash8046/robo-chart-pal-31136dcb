@@ -249,24 +249,22 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
             <span className="font-mono text-lg font-bold text-foreground">{priceInr > 0 ? formatINR(priceInr) : '…'}</span>
           </div>
 
-          {isBuy && (
-            <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/10 p-1">
-              {(['market', 'limit'] as const).map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  onClick={() => setOrderType(type)}
-                  className={`rounded-lg py-2 text-[11px] font-bold capitalize transition-all ${
-                    orderType === type ? 'bg-primary/15 text-primary' : 'text-muted-foreground/60 hover:bg-muted/20'
-                  }`}
-                >
-                  {type}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/10 p-1">
+            {(['market', 'limit'] as const).map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => setOrderType(type)}
+                className={`rounded-lg py-2 text-[11px] font-bold capitalize transition-all ${
+                  orderType === type ? 'bg-primary/15 text-primary' : 'text-muted-foreground/60 hover:bg-muted/20'
+                }`}
+              >
+                {type}
+              </button>
+            ))}
+          </div>
 
-          {isBuy && orderType === 'limit' && (
+          {orderType === 'limit' && (
             <div className="space-y-2">
               <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Limit Price</label>
               <input
@@ -275,11 +273,12 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                 step="0.01"
                 value={limitPrice}
                 onChange={e => setLimitPrice(e.target.value)}
-                placeholder="Buy only at or below"
+                placeholder={isBuy ? 'Buy only at or below' : 'Sell only at or above'}
                 className="w-full bg-muted/20 rounded-xl px-4 py-3 font-mono text-lg font-bold text-foreground border border-border/20 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
               />
             </div>
           )}
+
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
