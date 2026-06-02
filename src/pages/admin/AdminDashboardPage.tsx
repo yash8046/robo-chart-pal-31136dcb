@@ -17,31 +17,21 @@ const PAGE_SIZE = 10;
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [plans, setPlans] = useState<any>(null);
-  const [boards, setBoards] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
-  const [pages, setPages] = useState<Record<string, number>>({
-    most_active: 0, top_symbols: 0, top_profit: 0, top_loss: 0, recent_trades: 0,
-  });
-  const setPage = (k: string, n: number) => setPages(p => ({ ...p, [k]: Math.max(0, n) }));
-  const paginate = <T,>(arr: T[], k: string): T[] => {
-    const start = (pages[k] || 0) * PAGE_SIZE;
-    return (arr || []).slice(start, start + PAGE_SIZE);
-  };
 
   const load = async () => {
     setLoading(true); setErr(null);
-    const [{ data, error }, { data: pb }, { data: lb }] = await Promise.all([
+    const [{ data, error }, { data: pb }] = await Promise.all([
       (supabase as any).rpc('get_admin_dashboard_stats'),
       (supabase as any).rpc('admin_plan_breakdown'),
-      (supabase as any).rpc('admin_trading_leaderboards'),
     ]);
     if (error) setErr(error.message); else setStats(data);
     if (pb) setPlans(pb);
-    if (lb) setBoards(lb);
     setLoading(false);
   };
   useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t); }, []);
+
 
   const u = stats?.users || {};
   const t = stats?.trading || {};
@@ -143,151 +133,14 @@ export default function AdminDashboardPage() {
         </div>
       </Card>
 
-      {/* Trading leaderboards */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <LeaderCard
-          title="Most Active Users (30d)" icon={Flame} accent="text-orange-400" empty="No trades yet."
-          page={pages.most_active} pageSize={PAGE_SIZE} total={(boards?.most_active || []).length}
-          onPageChange={(n) => setPage('most_active', n)}
-        >
-          {paginate(boards?.most_active || [], 'most_active').map((r: any, i: number) => (
-            <LeaderRow
-              key={r.user_id}
-              rank={pages.most_active * PAGE_SIZE + i + 1}
-              name={r.full_name || r.email || r.user_id.slice(0, 8)}
-              sub={r.email}
-              value={`${r.trade_count} trades`}
-              hint={`PnL ₹${fmtInt(r.pnl_30d)}`}
-              hintTone={Number(r.pnl_30d) >= 0 ? 'pos' : 'neg'}
-            />
-          ))}
-        </LeaderCard>
-
-        <LeaderCard
-          title="Most Traded Symbols (30d)" icon={BarChart3} accent="text-violet-400" empty="No symbol data."
-          page={pages.top_symbols} pageSize={PAGE_SIZE} total={(boards?.top_symbols || []).length}
-          onPageChange={(n) => setPage('top_symbols', n)}
-        >
-          {paginate(boards?.top_symbols || [], 'top_symbols').map((r: any, i: number) => (
-            <LeaderRow
-              key={`${r.symbol}-${r.market}`}
-              rank={pages.top_symbols * PAGE_SIZE + i + 1}
-              name={r.symbol}
-              sub={`${r.market || 'mkt'} · ${r.user_count} users`}
-              value={`${r.trade_count} trades`}
-              hint={`Vol ₹${fmtInt(r.volume_inr)}`}
-            />
-          ))}
-        </LeaderCard>
-
-        <LeaderCard
-          title="Top Profit Makers" icon={Trophy} accent="text-emerald-400" empty="No profitable users yet."
-          page={pages.top_profit} pageSize={PAGE_SIZE} total={(boards?.top_profit || []).length}
-          onPageChange={(n) => setPage('top_profit', n)}
-        >
-          {paginate(boards?.top_profit || [], 'top_profit').map((r: any, i: number) => (
-            <LeaderRow
-              key={r.user_id}
-              rank={pages.top_profit * PAGE_SIZE + i + 1}
-              name={r.full_name || r.email || r.user_id.slice(0, 8)}
-              sub={r.email}
-              value={`+₹${fmtInt(r.total_pnl)}`}
-              valueTone="pos"
-              hint={`${r.closed_trades} closed`}
-            />
-          ))}
-        </LeaderCard>
-
-        <LeaderCard
-          title="Top Loss Makers" icon={TrendingDown} accent="text-rose-400" empty="No losses recorded."
-          page={pages.top_loss} pageSize={PAGE_SIZE} total={(boards?.top_loss || []).length}
-          onPageChange={(n) => setPage('top_loss', n)}
-        >
-          {paginate(boards?.top_loss || [], 'top_loss').map((r: any, i: number) => (
-            <LeaderRow
-              key={r.user_id}
-              rank={pages.top_loss * PAGE_SIZE + i + 1}
-              name={r.full_name || r.email || r.user_id.slice(0, 8)}
-              sub={r.email}
-              value={`-₹${fmtInt(Math.abs(Number(r.total_pnl)))}`}
-              valueTone="neg"
-              hint={`${r.closed_trades} closed`}
-            />
-          ))}
-        </LeaderCard>
-      </div>
-
-      <Card className="border-white/5 bg-white/[0.02] p-4">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <Clock className="h-4 w-4 text-muted-foreground" />
-          <h3 className="text-sm font-semibold tracking-tight">Recent Trades</h3>
-          <span className="ml-auto text-xs text-muted-foreground">{(boards?.recent_trades || []).length} trades</span>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-xs uppercase tracking-wide text-muted-foreground">
-              <tr className="border-b border-white/5">
-                <th className="px-2 py-2 text-left font-medium">User</th>
-                <th className="px-2 py-2 text-left font-medium">Symbol</th>
-                <th className="px-2 py-2 text-left font-medium">Side</th>
-                <th className="px-2 py-2 text-right font-medium">Qty</th>
-                <th className="px-2 py-2 text-right font-medium">Price</th>
-                <th className="px-2 py-2 text-right font-medium">P&amp;L</th>
-                <th className="px-2 py-2 text-right font-medium">When</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(boards?.recent_trades || []).length === 0 ? (
-                <tr><td colSpan={7} className="px-2 py-6 text-center text-muted-foreground">No trades yet.</td></tr>
-              ) : paginate(boards?.recent_trades || [], 'recent_trades').map((t: any) => {
-                const pnl = t.realized_pnl == null ? null : Number(t.realized_pnl);
-                return (
-                  <tr key={t.id} className="border-b border-white/5 last:border-0">
-                    <td className="px-2 py-2" data-label="User">
-                      <div className="truncate font-medium">{t.full_name || t.email || (t.user_id || '').slice(0, 8)}</div>
-                      <div className="truncate text-xs text-muted-foreground">{t.email}</div>
-                    </td>
-                    <td className="px-2 py-2" data-label="Symbol">
-                      <div className="font-medium">{t.symbol}</div>
-                      <div className="text-xs text-muted-foreground">{t.market}</div>
-                    </td>
-                    <td className="px-2 py-2" data-label="Side">
-                      <div className="flex flex-wrap items-center gap-1">
-                        <Badge variant="outline" className={cn(
-                          'uppercase',
-                          t.side === 'buy' ? 'border-emerald-500/30 text-emerald-400' : 'border-rose-500/30 text-rose-400',
-                        )}>{t.side === 'buy' ? 'LONG' : 'SHORT'}</Badge>
-                        {t.status === 'queued' && (
-                          <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-[10px] uppercase text-amber-400">Queued</Badge>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-2 py-2 text-right tabular-nums" data-label="Qty">{Number(t.quantity).toLocaleString('en-IN')}</td>
-                    <td className="px-2 py-2 text-right tabular-nums" data-label="Price">{t.currency === 'INR' ? '₹' : ''}{Number(t.price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
-                    <td className={cn(
-                      'px-2 py-2 text-right tabular-nums',
-                      pnl === null && 'text-muted-foreground',
-                      pnl !== null && pnl > 0 && 'text-emerald-400',
-                      pnl !== null && pnl < 0 && 'text-rose-400',
-                      pnl === 0 && 'text-muted-foreground',
-                    )} data-label="P&L">{pnl === null ? '—' : `${pnl >= 0 ? '+' : ''}₹${fmtInt(pnl)}`}</td>
-                    <td className="px-2 py-2 text-right text-xs text-muted-foreground" data-label="When">{timeAgo(t.created_at)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <Pager
-          page={pages.recent_trades}
-          pageSize={PAGE_SIZE}
-          total={(boards?.recent_trades || []).length}
-          onPageChange={(n) => setPage('recent_trades', n)}
-        />
+      <Card className="border-white/5 bg-white/[0.02] p-4 text-xs text-muted-foreground">
+        Detailed leaderboards (most active, top symbols, profit/loss makers) and recent trades have moved to{' '}
+        <a href="#/admin/statistics" className="text-primary underline">Statistics</a>.
       </Card>
     </div>
   );
 }
+
 
 function Pager({ page, pageSize, total, onPageChange }: { page: number; pageSize: number; total: number; onPageChange: (n: number) => void }) {
   if (!total || total <= pageSize) return null;
