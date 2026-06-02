@@ -9,7 +9,9 @@ import { useCryptoData } from '@/hooks/useCryptoData';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import { useState, useEffect, useMemo } from 'react';
-import { getUsdToInrRate } from '@/lib/exchangeRate';
+import { getUsdToInrRate, formatMoneyINR } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
+
 import ConfidenceGauge from '@/components/ConfidenceGauge';
 import { generateTechnicalSummary, type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import type { OHLCV } from '@/lib/technicalIndicators';
