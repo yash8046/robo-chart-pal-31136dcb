@@ -215,7 +215,7 @@ export default function CryptoPositions() {
                       </div>
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-3 mt-2.5 pt-2.5 border-t border-border/15">
+                  <div className="grid grid-cols-2 gap-3 mt-2.5 pt-2.5 border-t border-border/15">
                     <div>
                       <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Qty</p>
                       <p className="font-mono text-[11px] text-foreground/70 font-medium">{pos.quantity}</p>
@@ -223,10 +223,6 @@ export default function CryptoPositions() {
                     <div>
                       <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">Entry</p>
                       <p className="font-mono text-[11px] text-muted-foreground/60 font-medium">{formatINR(pos.entryPrice)}</p>
-                    </div>
-                    <div>
-                      <p className="text-[9px] text-muted-foreground/35 uppercase tracking-wider">P&L / Unit</p>
-                      <p className={`font-mono text-[11px] font-medium ${pnlPerUnit >= 0 ? 'text-gain' : 'text-loss'}`}>{pnlPerUnit >= 0 ? '+' : ''}{formatINR(pnlPerUnit)}</p>
                     </div>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2">

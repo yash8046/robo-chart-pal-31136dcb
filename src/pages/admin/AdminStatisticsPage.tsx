@@ -140,21 +140,23 @@ export default function AdminStatisticsPage() {
 
       {/* ───── Growth ───── */}
       <ChartCard title="Signups · last 30 days" icon={UserPlus}>
-        <ResponsiveContainer width="100%" height={240}>
-          <AreaChart data={data?.signups_daily ?? []} margin={{ top: 10, right: 8, left: -16, bottom: 0 }}>
-            <defs>
-              <linearGradient id="signupFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(172 66% 50%)" stopOpacity={0.35} />
-                <stop offset="95%" stopColor="hsl(172 66% 50%)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid stroke="hsl(var(--border))" strokeOpacity={0.3} vertical={false} />
-            <XAxis dataKey="day" tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(d) => d.slice(5)} />
-            <YAxis tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} allowDecimals={false} />
-            <Tooltip contentStyle={tooltipStyle} cursor={{ stroke: 'hsl(var(--border))' }} />
-            <Area type="monotone" dataKey="count" stroke="hsl(172 66% 50%)" strokeWidth={2} fill="url(#signupFill)" />
-          </AreaChart>
-        </ResponsiveContainer>
+        <div className="w-full" style={{ height: 240 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={data?.signups_daily ?? []} margin={{ top: 10, right: 8, left: -16, bottom: 0 }}>
+              <defs>
+                <linearGradient id="signupFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="hsl(172 66% 50%)" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="hsl(172 66% 50%)" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke="hsl(var(--border))" strokeOpacity={0.3} vertical={false} />
+              <XAxis dataKey="day" tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(d) => d.slice(5)} />
+              <YAxis tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} allowDecimals={false} />
+              <Tooltip contentStyle={tooltipStyle} cursor={{ stroke: 'hsl(var(--border))' }} />
+              <Area type="monotone" dataKey="count" stroke="hsl(172 66% 50%)" strokeWidth={2} fill="url(#signupFill)" />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
       </ChartCard>
 
       {/* ───── Demographics row ───── */}
@@ -163,19 +165,21 @@ export default function AdminStatisticsPage() {
           {(data?.by_country?.length ?? 0) === 0 ? (
             <Empty>No country data yet</Empty>
           ) : (
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={data!.by_country} layout="vertical" margin={{ top: 4, right: 12, left: 8, bottom: 0 }}>
-                <CartesianGrid stroke="hsl(var(--border))" strokeOpacity={0.3} horizontal={false} />
-                <XAxis type="number" tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} allowDecimals={false} />
-                <YAxis dataKey="label" type="category" width={110} tick={{ fontSize: 11, fill: 'hsl(var(--foreground))' }} />
-                <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'hsl(var(--muted) / 0.4)' }} />
-                <Bar dataKey="count" radius={[0, 6, 6, 0]}>
-                  {data!.by_country.map((_, i) => (
-                    <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="w-full" style={{ height: 260 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data!.by_country} layout="vertical" margin={{ top: 4, right: 12, left: 0, bottom: 0 }}>
+                  <CartesianGrid stroke="hsl(var(--border))" strokeOpacity={0.3} horizontal={false} />
+                  <XAxis type="number" tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} allowDecimals={false} />
+                  <YAxis dataKey="label" type="category" width={80} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
+                  <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'hsl(var(--muted) / 0.4)' }} />
+                  <Bar dataKey="count" radius={[0, 6, 6, 0]}>
+                    {data!.by_country.map((_, i) => (
+                      <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           )}
         </ChartCard>
 
@@ -460,12 +464,12 @@ function ChartCard({
   title, icon: Icon, children,
 }: { title: string; icon: any; children: React.ReactNode }) {
   return (
-    <Card className="p-4">
+    <Card className="min-w-0 overflow-hidden p-3 sm:p-4">
       <div className="mb-3 flex items-center gap-2">
         <Icon className="h-4 w-4 text-primary" />
         <h3 className="text-sm font-semibold">{title}</h3>
       </div>
-      {children}
+      <div className="min-w-0 w-full">{children}</div>
     </Card>
   );
 }
@@ -483,16 +487,18 @@ function DonutChart({ slices }: { slices: Slice[] }) {
   if (data.length === 0) return <Empty>No data yet</Empty>;
   const total = data.reduce((a, b) => a + b.count, 0);
   return (
-    <div className="flex items-center gap-3">
-      <ResponsiveContainer width="55%" height={200}>
-        <PieChart>
-          <Pie data={data} dataKey="count" nameKey="label" innerRadius={45} outerRadius={75} paddingAngle={2}>
-            {data.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} stroke="hsl(var(--background))" strokeWidth={2} />)}
-          </Pie>
-          <Tooltip contentStyle={tooltipStyle} />
-        </PieChart>
-      </ResponsiveContainer>
-      <ul className="flex-1 space-y-1.5 text-xs">
+    <div className="flex flex-col items-center gap-3 sm:flex-row">
+      <div className="w-full sm:w-[55%]" style={{ height: 200 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie data={data} dataKey="count" nameKey="label" innerRadius={45} outerRadius={75} paddingAngle={2}>
+              {data.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} stroke="hsl(var(--background))" strokeWidth={2} />)}
+            </Pie>
+            <Tooltip contentStyle={tooltipStyle} />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
+      <ul className="w-full flex-1 space-y-1.5 text-xs sm:w-auto">
         {data.map((s, i) => (
           <li key={s.label} className="flex items-center gap-2">
             <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: PALETTE[i % PALETTE.length] }} />
