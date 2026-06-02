@@ -188,36 +188,6 @@ export default function AdminStatisticsPage() {
         </ChartCard>
       </section>
 
-      {/* ───── Trading ───── */}
-      <ChartCard title="Trades · last 30 days" icon={TrendingUp}>
-        <ResponsiveContainer width="100%" height={220}>
-          <BarChart data={data?.trading.daily ?? []} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-            <CartesianGrid stroke="hsl(var(--border))" strokeOpacity={0.3} vertical={false} />
-            <XAxis dataKey="day" tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(d) => d.slice(5)} />
-            <YAxis tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} allowDecimals={false} />
-            <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'hsl(var(--muted) / 0.4)' }} />
-            <Bar dataKey="count" fill="hsl(189 94% 55%)" radius={[4, 4, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      </ChartCard>
-
-      <section className="grid gap-3 md:grid-cols-2">
-        <ChartCard title="Trades by market" icon={BarChart3}>
-          <DonutChart slices={data?.trading.by_market ?? []} />
-        </ChartCard>
-        <ChartCard title="Top traded symbols · 30d" icon={TrendingUp}>
-          <SimpleBars slices={data?.trading.top_symbols ?? []} valueLabel="trades" max={10} />
-        </ChartCard>
-      </section>
-
-      {/* ───── Subscriptions ───── */}
-      <ChartCard title="Active subscriptions by plan" icon={IndianRupee}>
-        {(data?.revenue.active_subs?.length ?? 0) === 0 ? (
-          <Empty>No active subscriptions</Empty>
-        ) : (
-          <SimpleBars slices={data!.revenue.active_subs} valueLabel="subs" />
-        )}
-      </ChartCard>
     </div>
   );
 }
