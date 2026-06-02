@@ -22,6 +22,7 @@ import LimitOrderWatcher from "@/components/LimitOrderWatcher";
 import CryptoLimitOrderWatcher from "@/components/CryptoLimitOrderWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
 import AlgoBotBubble from "./components/AlgoBot/AlgoBotBubble";
+import PromoPopup from "./components/PromoPopup";
 import GlobalPullToRefresh from "./components/GlobalPullToRefresh";
 import { DailyRewardPopup } from "@/components/DailyRewardSystem";
 
@@ -109,6 +110,7 @@ const adminImports = {
   apiKeys: () => import("./pages/admin/AdminApiKeysPage.tsx"),
   notifications: () => import("./pages/admin/AdminNotificationsPage.tsx"),
   statistics: () => import("./pages/admin/AdminStatisticsPage.tsx"),
+  promos: () => import("./pages/admin/AdminPromosPage.tsx"),
 };
 
 let adminPreloaded = false;
@@ -138,6 +140,7 @@ const AdminAdsPage = lazyWithRetry(adminImports.ads);
 const AdminApiKeysPage = lazyWithRetry(adminImports.apiKeys);
 const AdminNotificationsPage = lazyWithRetry(adminImports.notifications);
 const AdminStatisticsPage = lazyWithRetry(adminImports.statistics);
+const AdminPromosPage = lazyWithRetry(adminImports.promos);
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
 const NativeAuthRelay = lazyWithRetry(() => import("./pages/NativeAuthRelay.tsx"));
@@ -457,6 +460,7 @@ const App = () => {
                 <Route path="security" element={<AdminGuard require={["admin", "moderator"]}><AdminSecurityPage /></AdminGuard>} />
                 <Route path="health" element={<AdminGuard require={["admin", "analyst"]}><AdminHealthPage /></AdminGuard>} />
                 <Route path="ads" element={<AdminGuard require="admin"><AdminAdsPage /></AdminGuard>} />
+                <Route path="promos" element={<AdminGuard require="admin"><AdminPromosPage /></AdminGuard>} />
                 <Route path="api-keys" element={<AdminGuard require="super_admin"><AdminApiKeysPage /></AdminGuard>} />
                 <Route path="notification-schedules" element={<AdminGuard require="super_admin"><AdminNotificationsPage /></AdminGuard>} />
                 <Route path="ai-models" element={<AdminGuard require="super_admin"><AdminAIModelsPage /></AdminGuard>} />
@@ -479,6 +483,7 @@ const App = () => {
           <MobileBottomNav />
           <AlgoBotBubble />
           <OnboardingGate />
+          <PromoPopup />
         </HashRouter>
         )}
           </GamificationProvider>
