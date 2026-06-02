@@ -289,8 +289,8 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
             <span className="font-mono text-lg font-bold text-foreground">{priceInr > 0 ? formatINR(priceInr) : '…'}</span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/10 p-1">
-            {(['market', 'limit'] as const).map((type) => (
+          <div className={`grid gap-2 rounded-xl bg-muted/10 p-1 ${bracketAllowed ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            {(bracketAllowed ? ['market', 'limit', 'bracket'] as const : ['market', 'limit'] as const).map((type) => (
               <button
                 key={type}
                 type="button"
@@ -304,10 +304,12 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
             ))}
           </div>
 
-          {orderType === 'limit' && (
+          {(orderType === 'limit' || orderType === 'bracket') && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Limit Price (₹ INR)</label>
+                <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">
+                  {orderType === 'bracket' ? 'Entry Price (₹ INR)' : 'Limit Price (₹ INR)'}
+                </label>
                 <span className="text-[10px] text-muted-foreground/40 font-mono">Mkt {priceInr > 0 ? formatINR(priceInr) : '…'}</span>
               </div>
               <input
@@ -326,6 +328,53 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
               )}
             </div>
           )}
+
+          {orderType === 'bracket' && (
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1.5">
+                <label className="text-[10px] text-loss/80 uppercase tracking-wider font-semibold">Stop Loss (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={stopLossInr}
+                  onChange={e => setStopLossInr(e.target.value)}
+                  placeholder={limitPriceValue > 0 ? String(Math.round(limitPriceValue * 0.97)) : 'Below entry'}
+                  className="w-full bg-muted/20 rounded-xl px-3 py-2.5 font-mono text-sm font-bold text-foreground border border-loss/15 focus:outline-none focus:ring-2 focus:ring-loss/25 transition-all"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-[10px] text-gain/80 uppercase tracking-wider font-semibold">Target Profit (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={targetInr}
+                  onChange={e => setTargetInr(e.target.value)}
+                  placeholder={limitPriceValue > 0 ? String(Math.round(limitPriceValue * 1.05)) : 'Above entry'}
+                  className="w-full bg-muted/20 rounded-xl px-3 py-2.5 font-mono text-sm font-bold text-foreground border border-gain/15 focus:outline-none focus:ring-2 focus:ring-gain/25 transition-all"
+                />
+              </div>
+              {bracket && bracket.validSL && bracket.validTP && (
+                <div className="col-span-2 grid grid-cols-3 gap-2 rounded-xl bg-muted/10 px-3 py-2 text-[10px] font-mono">
+                  <div>
+                    <p className="text-muted-foreground/45 uppercase tracking-wider">Risk</p>
+                    <p className="text-loss font-bold">−{formatINR(bracket.risk * qty)}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground/45 uppercase tracking-wider">Reward</p>
+                    <p className="text-gain font-bold">+{formatINR(bracket.reward * qty)}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground/45 uppercase tracking-wider">R:R</p>
+                    <p className="text-primary font-bold">{bracket.riskReward}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+
 
 
           <div className="space-y-2">
