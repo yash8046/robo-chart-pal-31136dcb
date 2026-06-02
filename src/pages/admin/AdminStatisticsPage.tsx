@@ -163,19 +163,21 @@ export default function AdminStatisticsPage() {
           {(data?.by_country?.length ?? 0) === 0 ? (
             <Empty>No country data yet</Empty>
           ) : (
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={data!.by_country} layout="vertical" margin={{ top: 4, right: 12, left: 8, bottom: 0 }}>
-                <CartesianGrid stroke="hsl(var(--border))" strokeOpacity={0.3} horizontal={false} />
-                <XAxis type="number" tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} allowDecimals={false} />
-                <YAxis dataKey="label" type="category" width={110} tick={{ fontSize: 11, fill: 'hsl(var(--foreground))' }} />
-                <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'hsl(var(--muted) / 0.4)' }} />
-                <Bar dataKey="count" radius={[0, 6, 6, 0]}>
-                  {data!.by_country.map((_, i) => (
-                    <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="w-full" style={{ height: 260 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data!.by_country} layout="vertical" margin={{ top: 4, right: 12, left: 0, bottom: 0 }}>
+                  <CartesianGrid stroke="hsl(var(--border))" strokeOpacity={0.3} horizontal={false} />
+                  <XAxis type="number" tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} allowDecimals={false} />
+                  <YAxis dataKey="label" type="category" width={80} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
+                  <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'hsl(var(--muted) / 0.4)' }} />
+                  <Bar dataKey="count" radius={[0, 6, 6, 0]}>
+                    {data!.by_country.map((_, i) => (
+                      <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           )}
         </ChartCard>
 
