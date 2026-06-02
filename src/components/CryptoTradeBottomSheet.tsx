@@ -144,6 +144,8 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
       setQuantity('1');
       setOrderType('market');
       setLimitPrice('');
+      setStopLossInr('');
+      setTargetInr('');
       setProcessing(false);
       setSuccess(false);
       loadFromDB();
