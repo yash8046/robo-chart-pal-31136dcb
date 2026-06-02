@@ -123,7 +123,7 @@ Use these sections in order, each as bullet points (key phrase — short explana
 **Educational Takeaway**
 - 1-2 bullets on what a beginner can learn from watching both side-by-side.
 
-Frame any directional language as observational Buy/Sell bias — education, not advice.`;
+Frame any directional language as observational bullish/bearish bias only — education, never advice. Do not tell the user to buy, sell, enter, or exit.`;
 
     let response: Response;
     try {
