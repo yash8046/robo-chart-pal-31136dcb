@@ -73,8 +73,9 @@ function useIsCompactDesktop() {
 }
 
 function CryptoSummary() {
-  const { positions, trades, updatePositionPrice } = useCryptoStore();
-  const { positions: stockPositions, balance, lockedBalance, initialBalance, trades: stockTrades } = useTradingStore();
+  useActiveCurrency();
+  const { positions, trades, updatePositionPrice, limitOrders } = useCryptoStore();
+  const { positions: stockPositions, balance, initialBalance, trades: stockTrades } = useTradingStore();
 
   const investedAmount = positions.reduce((sum, p) => sum + p.entryPrice * p.quantity, 0);
   const holdingsValue = positions.reduce((sum, p) => sum + p.currentPrice * p.quantity, 0);
@@ -83,6 +84,10 @@ function CryptoSummary() {
   const stockInvested = stockPositions.reduce((s, p) => s + p.entryPrice * p.quantity, 0);
   const totalInvestedAll = investedAmount + stockInvested;
   const availableCash = calculateAvailableCash(initialBalance, balance, [...stockTrades, ...trades], totalInvestedAll);
+  // Crypto-specific locked cash: only pending buy limit orders for crypto.
+  const cryptoLocked = limitOrders
+    .filter((o) => o.status === 'pending' && o.side === 'buy')
+    .reduce((sum, o) => sum + (o.lockedAmountInr || 0), 0);
 
   useEffect(() => {
     if (positions.length === 0) return;
