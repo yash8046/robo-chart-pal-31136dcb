@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
-import { ArrowLeft, Globe, Bell, Check, AlertTriangle, Clock } from 'lucide-react';
+import { ArrowLeft, Globe, AlertTriangle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { useUserRegion, type NotificationMarket, type UserRegion } from '@/hooks/useUserRegion';
+import { useUserRegion, type UserRegion } from '@/hooks/useUserRegion';
 import { supabase } from '@/integrations/supabase/client';
 import DesktopLayout from '@/components/DesktopLayout';
 import TopBar from '@/components/TopBar';
 import NotificationSettings from '@/components/NotificationSettings';
+import NotificationsMarketsSection from '@/components/settings/NotificationsMarketsSection';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
