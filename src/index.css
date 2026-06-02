@@ -8,18 +8,18 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
-    /* Pitch-black unified theme — applied to BOTH :root and .dark so there is
-       never a flash of light surface, even before next-themes resolves. */
-    --background: 0 0% 0%;
-    --foreground: 0 0% 96%;
+    color-scheme: light;
+    /* Light theme — restored. Pitch-black surface lives ONLY under .dark
+       so the toggle actually switches themes. */
+    --background: 210 40% 98%;
+    --foreground: 222 35% 12%;
 
-    --bg-primary: 0 0% 0%;
-    --bg-secondary: 0 0% 6%;
-    --text-primary: 0 0% 96%;
-    --text-secondary: 0 0% 65%;
-    --card-bg: 0 0% 4%;
-    --border-color: 0 0% 14%;
+    --bg-primary: 210 40% 98%;
+    --bg-secondary: 210 30% 94%;
+    --text-primary: 222 35% 12%;
+    --text-secondary: 222 16% 38%;
+    --card-bg: 0 0% 100%;
+    --border-color: 220 16% 88%;
 
     --card: var(--card-bg);
     --card-foreground: var(--text-primary);
