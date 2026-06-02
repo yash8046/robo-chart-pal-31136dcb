@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ArrowDownRight, ArrowUpRight, BarChart3, IndianRupee, LineChart as LineChartIcon, Target, TrendingDown, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { formatCompactINR } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 type RangeKey = '1W' | '1M' | '3M' | '6M' | '1Y' | 'ALL';
 
@@ -46,16 +48,9 @@ function seededNoise(seed: string, index: number) {
   return ((h >>> 0) % 1000) / 1000;
 }
 
-function formatMoney(value: number, currency: 'INR' | 'USD' = 'INR') {
-  const prefix = currency === 'INR' ? '₹' : '$';
-  const abs = Math.abs(value);
-  const sign = value < 0 ? '-' : '';
-  if (currency === 'INR') {
-    if (abs >= 10000000) return `${sign}${prefix}${(abs / 10000000).toFixed(2)}Cr`;
-    if (abs >= 100000) return `${sign}${prefix}${(abs / 100000).toFixed(2)}L`;
-  }
-  if (abs >= 1000) return `${sign}${prefix}${(abs / 1000).toFixed(1)}K`;
-  return `${sign}${prefix}${abs.toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US', { maximumFractionDigits: 2 })}`;
+function formatMoney(value: number, _currency?: 'INR' | 'USD') {
+  // Respects the user's active display currency (INR/USD) via exchangeRate helper.
+  return formatCompactINR(value);
 }
 
 function buildSeries(range: RangeKey, currentValue: number, investedAmount: number, seed: string): PerformancePoint[] {
@@ -128,6 +123,7 @@ export default function PortfolioPerformanceSection({
   breakdown,
 }: PortfolioPerformanceSectionProps) {
   const [range, setRange] = useState<RangeKey>('1M');
+  useActiveCurrency();
   const profit = currentValue - investedAmount;
   const percentage = investedAmount > 0 ? (profit / investedAmount) * 100 : 0;
   const isProfit = profit >= 0;
