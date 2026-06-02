@@ -483,16 +483,18 @@ function DonutChart({ slices }: { slices: Slice[] }) {
   if (data.length === 0) return <Empty>No data yet</Empty>;
   const total = data.reduce((a, b) => a + b.count, 0);
   return (
-    <div className="flex items-center gap-3">
-      <ResponsiveContainer width="55%" height={200}>
-        <PieChart>
-          <Pie data={data} dataKey="count" nameKey="label" innerRadius={45} outerRadius={75} paddingAngle={2}>
-            {data.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} stroke="hsl(var(--background))" strokeWidth={2} />)}
-          </Pie>
-          <Tooltip contentStyle={tooltipStyle} />
-        </PieChart>
-      </ResponsiveContainer>
-      <ul className="flex-1 space-y-1.5 text-xs">
+    <div className="flex flex-col items-center gap-3 sm:flex-row">
+      <div className="w-full sm:w-[55%]" style={{ height: 200 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie data={data} dataKey="count" nameKey="label" innerRadius={45} outerRadius={75} paddingAngle={2}>
+              {data.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} stroke="hsl(var(--background))" strokeWidth={2} />)}
+            </Pie>
+            <Tooltip contentStyle={tooltipStyle} />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
+      <ul className="w-full flex-1 space-y-1.5 text-xs sm:w-auto">
         {data.map((s, i) => (
           <li key={s.label} className="flex items-center gap-2">
             <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: PALETTE[i % PALETTE.length] }} />
