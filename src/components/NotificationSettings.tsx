@@ -78,10 +78,8 @@ export default function NotificationSettings() {
   if (loading) return null;
 
   return (
-    <div className="mx-4 mb-3 rounded-2xl p-4" style={{
-      background: 'linear-gradient(135deg, rgba(20,30,48,0.9) 0%, rgba(10,15,25,0.95) 100%)',
-      border: '1px solid rgba(255,255,255,0.06)',
-    }}>
+    <div className="mx-4 mb-3 rounded-2xl p-4 bg-card border border-border">
+
       <div className="flex items-center gap-2 mb-3">
         {permission === 'granted' ? <Bell className="w-4 h-4 text-primary" /> : <BellOff className="w-4 h-4 text-muted-foreground" />}
         <p className="text-xs font-bold text-foreground">Push notifications</p>
