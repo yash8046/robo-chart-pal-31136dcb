@@ -46,6 +46,8 @@ export interface CryptoLimitOrder {
   filledAt?: number;
   filledPriceUsd?: number;
   cancelReason?: string;
+  /** INR cash locked from the simulated balance (buy orders only). */
+  lockedAmountInr?: number;
 }
 
 
@@ -187,7 +189,7 @@ interface CryptoState {
   loadExchangeRate: () => Promise<void>;
   loadFromDB: () => Promise<void>;
   placeLimitOrder: (pair: string, limitPriceUsd: number, quantity: number, ttlMs?: number, side?: 'buy' | 'sell') => Promise<CryptoLimitOrder | null>;
-  cancelLimitOrder: (id: string, reason?: string) => void;
+  cancelLimitOrder: (id: string, reason?: string) => Promise<void>;
   checkLimitOrders: () => Promise<void>;
 }
 
@@ -497,30 +499,74 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   placeLimitOrder: async (pair, limitPriceUsd, quantity, ttlMs = 7 * 24 * 60 * 60 * 1000, side = 'buy') => {
     if (!(limitPriceUsd > 0) || !(quantity > 0)) return null;
     const state = get();
+    const limitPriceInr = limitPriceUsd * state.usdToInr;
+    const lockedAmountInr = side === 'buy' ? limitPriceInr * quantity : 0;
+
+    // Cash-lock for BUY limit orders: deduct from shared trading balance so
+    // the user cannot double-spend across stocks/crypto while the order waits.
+    if (side === 'buy') {
+      const userId = await getUserId();
+      const sharedBalance = useTradingStore.getState().balance;
+      if (lockedAmountInr > sharedBalance) return null;
+      const newBalance = sharedBalance - lockedAmountInr;
+      set({ balance: newBalance });
+      useTradingStore.setState({ balance: newBalance });
+      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
+      if (userId) {
+        await supabase.from('portfolio_balance')
+          .update({ balance: newBalance, updated_at: new Date().toISOString() })
+          .eq('market', 'stock').eq('user_id', userId);
+      }
+    }
+
     const order: CryptoLimitOrder = {
       id: crypto.randomUUID(),
       pair,
       side,
       limitPriceUsd,
-      limitPriceInr: limitPriceUsd * state.usdToInr,
+      limitPriceInr,
       quantity,
       status: 'pending',
       createdAt: Date.now(),
       expiresAt: Date.now() + ttlMs,
+      lockedAmountInr: lockedAmountInr || undefined,
     };
-    set({ limitOrders: [order, ...state.limitOrders] });
+    set({ limitOrders: [order, ...get().limitOrders] });
     // Kick off an immediate check so orders fire instantly if the limit
     // is already satisfied at placement time.
     setTimeout(() => { get().checkLimitOrders().catch(() => {}); }, 50);
     return order;
   },
 
-  cancelLimitOrder: (id, reason) => {
+  cancelLimitOrder: async (id, reason) => {
+    const order = get().limitOrders.find((o) => o.id === id);
+    if (!order || order.status !== 'pending') {
+      set((s) => ({
+        limitOrders: s.limitOrders.map((o) =>
+          o.id === id && o.status === 'pending'
+            ? { ...o, status: 'cancelled', cancelReason: reason }
+            : o,
+        ),
+      }));
+      return;
+    }
+    // Refund locked cash for BUY orders.
+    if (order.side === 'buy' && (order.lockedAmountInr || 0) > 0) {
+      const userId = await getUserId();
+      const sharedBalance = useTradingStore.getState().balance;
+      const newBalance = sharedBalance + (order.lockedAmountInr || 0);
+      set({ balance: newBalance });
+      useTradingStore.setState({ balance: newBalance });
+      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
+      if (userId) {
+        await supabase.from('portfolio_balance')
+          .update({ balance: newBalance, updated_at: new Date().toISOString() })
+          .eq('market', 'stock').eq('user_id', userId);
+      }
+    }
     set((s) => ({
       limitOrders: s.limitOrders.map((o) =>
-        o.id === id && o.status === 'pending'
-          ? { ...o, status: 'cancelled', cancelReason: reason }
-          : o,
+        o.id === id ? { ...o, status: 'cancelled', cancelReason: reason } : o,
       ),
     }));
   },
@@ -531,11 +577,28 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     if (pending.length === 0) return;
 
     const now = Date.now();
-    const expired = pending.filter((o) => o.expiresAt <= now).map((o) => o.id);
+    const expired = pending.filter((o) => o.expiresAt <= now);
     if (expired.length > 0) {
+      // Refund cash for expired BUY orders.
+      for (const o of expired) {
+        if (o.side === 'buy' && (o.lockedAmountInr || 0) > 0) {
+          const userId = await getUserId();
+          const sharedBalance = useTradingStore.getState().balance;
+          const newBalance = sharedBalance + (o.lockedAmountInr || 0);
+          set({ balance: newBalance });
+          useTradingStore.setState({ balance: newBalance });
+          window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
+          if (userId) {
+            await supabase.from('portfolio_balance')
+              .update({ balance: newBalance, updated_at: new Date().toISOString() })
+              .eq('market', 'stock').eq('user_id', userId);
+          }
+        }
+      }
+      const expiredIds = expired.map((o) => o.id);
       set((s) => ({
         limitOrders: s.limitOrders.map((o) =>
-          expired.includes(o.id) ? { ...o, status: 'expired' } : o,
+          expiredIds.includes(o.id) ? { ...o, status: 'expired' } : o,
         ),
       }));
     }
@@ -561,6 +624,19 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       if (!triggered) continue;
 
       try {
+        // Refund locked cash BEFORE executeTrade so the buy can debit cleanly.
+        if (order.side === 'buy' && (order.lockedAmountInr || 0) > 0) {
+          const userId = await getUserId();
+          const sharedBalance = useTradingStore.getState().balance;
+          const refundedBalance = sharedBalance + (order.lockedAmountInr || 0);
+          set({ balance: refundedBalance });
+          useTradingStore.setState({ balance: refundedBalance });
+          if (userId) {
+            await supabase.from('portfolio_balance')
+              .update({ balance: refundedBalance, updated_at: new Date().toISOString() })
+              .eq('market', 'stock').eq('user_id', userId);
+          }
+        }
         const ok = await get().executeTrade(order.pair, order.side, lastPriceUsd, order.quantity);
         if (ok) {
           set((s) => ({
@@ -568,6 +644,18 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
               o.id === order.id ? { ...o, status: 'filled', filledAt: Date.now(), filledPriceUsd: lastPriceUsd } : o,
             ),
           }));
+        } else if (order.side === 'buy' && (order.lockedAmountInr || 0) > 0) {
+          // Trade failed (e.g. insufficient balance after refund collision) — re-lock.
+          const userId = await getUserId();
+          const sharedBalance = useTradingStore.getState().balance;
+          const reLocked = sharedBalance - (order.lockedAmountInr || 0);
+          set({ balance: reLocked });
+          useTradingStore.setState({ balance: reLocked });
+          if (userId) {
+            await supabase.from('portfolio_balance')
+              .update({ balance: reLocked, updated_at: new Date().toISOString() })
+              .eq('market', 'stock').eq('user_id', userId);
+          }
         }
       } catch (e) {
         // Skip; will retry on next tick.

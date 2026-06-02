@@ -83,6 +83,35 @@ export default function Positions() {
           </div>
         ) : (
           <div className="space-y-2">
+            {(() => {
+              const sipTotalInvested = stockSipHoldings.reduce((s, h) => s + (h.total_invested || 0), 0);
+              const sipTotalValue = stockSipHoldings.reduce((s, h) => s + (h.currentValue || 0), 0);
+              const sipTotalPnl = stockSipHoldings.reduce((s, h) => s + (h.pnl || 0), 0);
+              const sipTotalPnlPct = sipTotalInvested > 0 ? (sipTotalPnl / sipTotalInvested) * 100 : 0;
+              return (
+                <div className="rounded-2xl bg-gradient-to-br from-primary/10 to-card/40 border border-primary/15 p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-[10px] text-muted-foreground/60 uppercase tracking-wider font-semibold">Total SIP Value</p>
+                      <p className="font-mono text-[20px] font-bold text-foreground mt-0.5">{formatCompact(sipTotalValue)}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className={`font-mono text-[14px] font-bold flex items-center justify-end gap-0.5 ${sipTotalPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                        {sipTotalPnl >= 0 ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
+                        {sipTotalPnl >= 0 ? '+' : ''}{formatCompact(sipTotalPnl)}
+                      </p>
+                      <p className={`text-[11px] font-mono ${sipTotalPnl >= 0 ? 'text-gain/70' : 'text-loss/70'}`}>
+                        {sipTotalPnlPct >= 0 ? '+' : ''}{sipTotalPnlPct.toFixed(2)}%
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-2 pt-2 border-t border-border/15 flex items-center justify-between text-[10px] font-mono text-muted-foreground/55">
+                    <span>Invested {formatCompact(sipTotalInvested)}</span>
+                    <span>{stockSipHoldings.length} holdings</span>
+                  </div>
+                </div>
+              );
+            })()}
             {stockSipHoldings.map((holding) => (
               (() => {
                 const pnlPerUnit = holding.total_qty > 0 ? holding.pnl / holding.total_qty : 0;

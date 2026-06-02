@@ -248,13 +248,20 @@ export default function Portfolio() {
                   {cryptoLimitOrders.filter((o) => o.status === 'pending').map((o) => (
                     <div key={o.id} className="flex items-center justify-between px-3 py-2.5 text-[12px]">
                       <div className="min-w-0">
-                        <div className="font-mono font-semibold text-foreground/85">{o.pair.replace('USDT', '')} · BUY</div>
+                        <div className="font-mono font-semibold text-foreground/85">{o.pair.replace('USDT', '')} · <span className={o.side === 'buy' ? 'text-gain' : 'text-loss'}>{o.side.toUpperCase()}</span></div>
                         <div className="text-[10px] text-muted-foreground/60 font-mono">
                           {o.quantity} @ {formatINR(o.limitPriceInr)}
                         </div>
                       </div>
                       <button
-                        onClick={() => { useCryptoStore.getState().cancelLimitOrder(o.id, 'user_cancel'); toast.success('Order cancelled'); }}
+                        onClick={async () => {
+                          try {
+                            await useCryptoStore.getState().cancelLimitOrder(o.id, 'user_cancel');
+                            toast.success(o.side === 'buy' ? 'Order cancelled. Funds released back to your balance.' : 'Order cancelled');
+                          } catch (err: any) {
+                            toast.error(err?.message || 'Could not cancel order');
+                          }
+                        }}
                         className="px-2.5 py-1 rounded-lg bg-loss/10 text-loss text-[10px] font-semibold active:scale-95"
                       >
                         Cancel

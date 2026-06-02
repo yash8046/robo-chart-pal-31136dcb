@@ -266,16 +266,24 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
 
           {orderType === 'limit' && (
             <div className="space-y-2">
-              <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Limit Price</label>
+              <div className="flex items-center justify-between">
+                <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Limit Price (₹ INR)</label>
+                <span className="text-[10px] text-muted-foreground/40 font-mono">Mkt {priceInr > 0 ? formatINR(priceInr) : '…'}</span>
+              </div>
               <input
                 type="number"
                 min="0"
                 step="0.01"
                 value={limitPrice}
                 onChange={e => setLimitPrice(e.target.value)}
-                placeholder={isBuy ? 'Buy only at or below' : 'Sell only at or above'}
+                placeholder={isBuy ? `e.g. ${Math.round(priceInr * 0.95).toLocaleString('en-IN')} (buy at or below)` : `e.g. ${Math.round(priceInr * 1.05).toLocaleString('en-IN')} (sell at or above)`}
                 className="w-full bg-muted/20 rounded-xl px-4 py-3 font-mono text-lg font-bold text-foreground border border-border/20 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
               />
+              {limitPriceValue > 0 && usdToInr > 0 && (
+                <p className="text-[10px] text-muted-foreground/55 font-mono">
+                  Trigger: {formatINR(limitPriceValue)} · ≈ ${(limitPriceValue / usdToInr).toFixed(2)} USD
+                </p>
+              )}
             </div>
           )}
 

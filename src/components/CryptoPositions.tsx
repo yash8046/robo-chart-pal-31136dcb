@@ -1,10 +1,11 @@
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2, Clock, X as XIcon } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2, Clock3, Hourglass, XCircle, TrendingUp, TrendingDown } from 'lucide-react';
 import { formatCompactINR as formatCompact, formatINR, formatMoneyINR } from '@/lib/exchangeRate';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
@@ -22,6 +23,12 @@ export default function CryptoPositions() {
   const showingSip = view === 'sip';
   const activeCount = showingSip ? cryptoSipHoldings.length : positions.length;
   const openLimitOrders = limitOrders.filter((o) => o.status === 'pending');
+
+  const sipTotalInvested = cryptoSipHoldings.reduce((s, h) => s + (h.total_invested || 0), 0);
+  const sipTotalValue = cryptoSipHoldings.reduce((s, h) => s + (h.currentValue || 0), 0);
+  const sipTotalPnl = cryptoSipHoldings.reduce((s, h) => s + (h.pnl || 0), 0);
+  const sipTotalPnlPct = sipTotalInvested > 0 ? (sipTotalPnl / sipTotalInvested) * 100 : 0;
+
 
 
   return (
@@ -71,6 +78,28 @@ export default function CryptoPositions() {
           </div>
         ) : (
           <div className="space-y-2">
+            {/* SIP Portfolio Summary */}
+            <div className="rounded-2xl bg-gradient-to-br from-primary/10 to-card/40 border border-primary/15 p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[10px] text-muted-foreground/60 uppercase tracking-wider font-semibold">Total SIP Value</p>
+                  <p className="font-mono text-[20px] font-bold text-foreground mt-0.5">{formatCompact(sipTotalValue)}</p>
+                </div>
+                <div className="text-right">
+                  <p className={`font-mono text-[14px] font-bold flex items-center justify-end gap-0.5 ${sipTotalPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
+                    {sipTotalPnl >= 0 ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
+                    {sipTotalPnl >= 0 ? '+' : ''}{formatCompact(sipTotalPnl)}
+                  </p>
+                  <p className={`text-[11px] font-mono ${sipTotalPnl >= 0 ? 'text-gain/70' : 'text-loss/70'}`}>
+                    {sipTotalPnlPct >= 0 ? '+' : ''}{sipTotalPnlPct.toFixed(2)}%
+                  </p>
+                </div>
+              </div>
+              <div className="mt-2 pt-2 border-t border-border/15 flex items-center justify-between text-[10px] font-mono text-muted-foreground/55">
+                <span>Invested {formatCompact(sipTotalInvested)}</span>
+                <span>{cryptoSipHoldings.length} holdings</span>
+              </div>
+            </div>
             {cryptoSipHoldings.map((holding) => {
               const pnlPerUnit = holding.total_qty > 0 ? holding.pnl / holding.total_qty : 0;
               const baseAsset = holding.symbol.replace('USDT', '');
@@ -211,43 +240,85 @@ export default function CryptoPositions() {
         </div>
       )}
       {!showingSip && openLimitOrders.length > 0 && (
-        <div className="space-y-2 pt-2">
+        <div className="space-y-2 pt-3">
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-1.5">
-              <Clock className="w-3 h-3 text-primary/70" />
-              <span className="text-[11px] text-muted-foreground/70 font-semibold uppercase tracking-wider">Open Limit Orders</span>
+              <Clock3 className="h-3 w-3 text-warning/70" />
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">Open Limit Orders</h2>
             </div>
-            <span className="text-[10px] text-muted-foreground/40 font-mono">{openLimitOrders.length} pending</span>
+            <span className="font-mono text-[10px] text-muted-foreground/40">{openLimitOrders.length} active</span>
           </div>
-          {openLimitOrders.map((o) => {
-            const pair = CRYPTO_PAIRS.find((p) => p.symbol === o.pair);
-            const baseAsset = (pair?.baseAsset) || o.pair.replace('USDT', '');
-            const sideColor = o.side === 'buy' ? 'text-gain' : 'text-loss';
-            return (
-              <div key={o.id} className="rounded-2xl bg-card/40 p-3 border border-border/15">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <CryptoLogo baseAsset={baseAsset} size={28} />
-                    <div className="min-w-0">
-                      <p className="font-mono text-[13px] font-bold text-foreground/90 truncate">
-                        <span className={sideColor}>{o.side.toUpperCase()}</span> {pair?.label || o.pair}
-                      </p>
-                      <p className="text-[10px] text-muted-foreground/45 mt-0.5 font-mono">
-                        {o.quantity} @ {formatINR(o.limitPriceInr)}
+          <div className="space-y-2">
+            {openLimitOrders.map((o) => {
+              const pair = CRYPTO_PAIRS.find((p) => p.symbol === o.pair);
+              const baseAsset = (pair?.baseAsset) || o.pair.replace('USDT', '');
+              const isBuy = o.side === 'buy';
+              const handleCancel = async () => {
+                try {
+                  await cancelLimitOrder(o.id, 'user_cancelled');
+                  toast.success(isBuy ? 'Limit order cancelled. Funds released back to your balance.' : 'Limit order cancelled.');
+                } catch (err: any) {
+                  toast.error(err?.message || 'Could not cancel order');
+                }
+              };
+              return (
+                <div key={o.id} className="glass-surface rounded-2xl p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div
+                      className="flex min-w-0 items-center gap-2.5 cursor-pointer active:opacity-70"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => navigate(`/crypto/${encodeURIComponent(o.pair)}`)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/crypto/${encodeURIComponent(o.pair)}`); }}
+                    >
+                      <CryptoLogo baseAsset={baseAsset} size={32} />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="truncate text-[13px] font-bold text-foreground">{pair?.label || o.pair}</p>
+                          <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${isBuy ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>
+                            {isBuy ? 'LONG' : 'SHORT'}
+                          </span>
+                          <span className="rounded-md bg-muted/30 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground/80">LIMIT</span>
+                        </div>
+                        <p className="truncate text-[10px] font-medium text-muted-foreground/50">{baseAsset}</p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                      <span className="flex items-center gap-1 rounded-md bg-muted/30 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground/80">
+                        <Hourglass className="h-2.5 w-2.5" />
+                        Waiting to hit target
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCancel}
+                        className="flex h-8 w-8 items-center justify-center rounded-xl bg-loss/10 text-loss/80 active:scale-95"
+                        aria-label="Cancel limit order"
+                      >
+                        <XCircle className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/15 pt-3">
+                    <div>
+                      <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{isBuy ? 'Limit' : 'Target'}</p>
+                      <p className="font-mono text-[11px] font-bold text-foreground/80">{formatINR(o.limitPriceInr)}</p>
+                    </div>
+                    <div>
+                      <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Qty</p>
+                      <p className="font-mono text-[11px] font-bold text-foreground/80">{o.quantity}</p>
+                    </div>
+                    <div>
+                      <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{isBuy ? 'Cash on Hold' : 'Units on Hold'}</p>
+                      <p className="font-mono text-[11px] font-bold text-warning/80">
+                        {isBuy ? formatINR(o.lockedAmountInr || (o.limitPriceInr * o.quantity)) : `${o.quantity} ${baseAsset}`}
                       </p>
                     </div>
                   </div>
-                  <button
-                    onClick={() => cancelLimitOrder(o.id, 'user_cancelled')}
-                    className="px-2 py-1 rounded-lg bg-muted/30 text-[10px] font-semibold text-muted-foreground active:scale-95 transition"
-                    aria-label="Cancel order"
-                  >
-                    <XIcon className="w-3 h-3" />
-                  </button>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
 
