@@ -1,6 +1,6 @@
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2 } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2, Clock, X as XIcon } from 'lucide-react';
 import { formatCompactINR as formatCompact, formatINR, formatMoneyINR } from '@/lib/exchangeRate';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useNavigate } from 'react-router-dom';
@@ -11,7 +11,7 @@ import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
 
 
 export default function CryptoPositions() {
-  const { positions, usdToInr } = useCryptoStore();
+  const { positions, usdToInr, limitOrders, cancelLimitOrder } = useCryptoStore();
   const { holdings: sipHoldings = [] } = useSipHoldingsLive();
   usePositionPriceRefresh({ stocks: false, crypto: true });
   const [view, setView] = useState<'simulated' | 'sip'>('simulated');
@@ -21,6 +21,8 @@ export default function CryptoPositions() {
   const cryptoSipHoldings = sipHoldings.filter((h) => h.asset_type === 'crypto');
   const showingSip = view === 'sip';
   const activeCount = showingSip ? cryptoSipHoldings.length : positions.length;
+  const openLimitOrders = limitOrders.filter((o) => o.status === 'pending');
+
 
   return (
     <div className="space-y-3">
