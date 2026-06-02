@@ -120,7 +120,7 @@ export default function NotificationsMarketsSection() {
 
       {/* Global pause */}
       <div
-        className="rounded-2xl p-4 flex items-center justify-between gap-3"
+        className="rounded-2xl p-4 bg-card border border-border flex items-center justify-between gap-3"
       >
         <div className="min-w-0">
           <p className="text-[12px] font-bold text-foreground flex items-center gap-1.5">
@@ -136,7 +136,7 @@ export default function NotificationsMarketsSection() {
 
       {/* Timezone */}
       <div
-        className="rounded-2xl p-4 space-y-2"
+        className="rounded-2xl p-4 bg-card border border-border space-y-2"
       >
         <div className="flex items-center gap-2">
           <Globe2 className="w-3.5 h-3.5 text-primary" />
@@ -161,7 +161,7 @@ export default function NotificationsMarketsSection() {
 
       {/* Market selection */}
       <div
-        className="rounded-2xl p-4 space-y-3"
+        className="rounded-2xl p-4 bg-card border border-border space-y-3"
       >
         <p className="text-[11px] font-bold text-foreground">Notify me about</p>
         <p className="text-[9px] text-muted-foreground/60 -mt-2">Choose any combination. This does not change your trading region.</p>
@@ -220,7 +220,7 @@ function MarketScheduleCard({
 
   if (market === 'CRYPTO') {
     return (
-      <div className="rounded-2xl p-4 space-y-2">
+      <div className="rounded-2xl p-4 bg-card border border-border space-y-2">
         <p className="text-[12px] font-bold text-foreground">{meta.emoji} {meta.label}</p>
         <p className="text-[10px] text-muted-foreground/70">Crypto trades 24/7. You'll get top-movers alerts based on your frequency below.</p>
         <FrequencyRow label="Top gainers" value={gainers} onChange={onGainers} />
@@ -239,7 +239,7 @@ function MarketScheduleCard({
 
   return (
     <div
-      className="rounded-2xl p-4 space-y-3"
+      className="rounded-2xl p-4 bg-card border border-border space-y-3"
     >
       <p className="text-[12px] font-bold text-foreground">{meta.emoji} {meta.label}</p>
 
