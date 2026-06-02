@@ -106,20 +106,21 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const priceInr = priceUsd * usdToInr;
   const isBuy = side === 'buy';
   const limitPriceValue = Number(limitPrice) || 0;
-  const orderPriceInr = isBuy && orderType === 'limit' ? limitPriceValue : priceInr;
+  const orderPriceInr = orderType === 'limit' ? limitPriceValue : priceInr;
   const total = orderPriceInr * qty;
 
   const canExecute = qty > 0 && priceUsd > 0 && (
-    isBuy ? orderPriceInr > 0 && total <= balance : (heldQty > 0 && qty <= heldQty)
+    isBuy ? orderPriceInr > 0 && total <= balance : (heldQty > 0 && qty <= heldQty && orderPriceInr > 0)
   );
 
   const errorMsg = qty > 0 ? (
-    isBuy && orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price' :
+    orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price' :
     isBuy && total > balance ? 'Insufficient balance' :
     !isBuy && heldQty === 0 ? `No ${baseAsset} to close` :
     !isBuy && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
     null
   ) : null;
+
 
   useEffect(() => {
     if (open) {
