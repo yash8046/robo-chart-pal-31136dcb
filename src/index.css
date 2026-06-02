@@ -213,14 +213,11 @@
     background-image: none;
   }
   /* Hard-paint the dark surface during resume so the WebView never reveals
-     its default white clear-color between frames on Android. Matches the
-     native window background set in MainActivity (pitch black). */
+     its default white clear-color between frames on Android. Only applied
+     when the user is actually in dark mode. */
   html.is-native.dark,
   html.is-native.dark body,
-  html.is-native.dark #root,
-  html.is-native:not(.dark),
-  html.is-native:not(.dark) body,
-  html.is-native:not(.dark) #root {
+  html.is-native.dark #root {
     background-color: #000000 !important;
   }
 
