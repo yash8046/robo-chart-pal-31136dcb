@@ -24,7 +24,7 @@ const STEPS: Step[] = [
   {
     selector: '[data-tour="watchlist"]',
     title: 'Tap a stock to trade',
-    body: 'Open any stock to see its chart and place a LONG (buy) or SHORT (sell) paper trade.',
+    body: 'Open any stock to see its chart and place a Buy or Sell paper trade.',
     placement: 'auto',
   },
   {

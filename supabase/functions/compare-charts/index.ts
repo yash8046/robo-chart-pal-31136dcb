@@ -91,7 +91,7 @@ FORMAT RULES — strict:
 
 CONTENT RULES:
 - Compare both on the SAME timeframe & SAME IST trading day.
-- Use LONG / SHORT bias language (never "buy/sell").
+- Use Buy / Sell language framed as observational bias.
 - No predictions, no guarantees. Observational, educational only.${tierCfg.promptAddendum}`;
 
     const aLabel = `${a.symbol} (${a.mode === "stocks" ? "Stock" : "Crypto"})`;
@@ -123,7 +123,7 @@ Use these sections in order, each as bullet points (key phrase — short explana
 **Educational Takeaway**
 - 1-2 bullets on what a beginner can learn from watching both side-by-side.
 
-Frame any directional language as observational LONG/SHORT bias — education, not advice.`;
+Frame any directional language as observational Buy/Sell bias — education, not advice.`;
 
     let response: Response;
     try {

@@ -291,7 +291,7 @@ export default function LandingPage() {
             {[
               { n: '01', icon: Wallet, title: 'Create an account', desc: 'Get a virtual capital balance instantly. No payment required.' },
               { n: '02', icon: LineChart, title: 'Explore the market', desc: 'Scan charts, indicators and AI observations across stocks & crypto.' },
-              { n: '03', icon: Target, title: 'Simulate a trade', desc: 'Place LONG or SHORT positions and learn how P&L moves in real time.' },
+              { n: '03', icon: Target, title: 'Simulate a trade', desc: 'Place Buy or Sell positions and learn how P&L moves in real time.' },
             ].map(({ n, icon: Icon, title, desc }) => (
               <div key={n} className="relative p-5 rounded-2xl border border-border bg-card/70 backdrop-blur">
                 <div className="absolute -top-3 left-5 px-2 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold tracking-wider">

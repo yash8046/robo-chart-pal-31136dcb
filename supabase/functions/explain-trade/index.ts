@@ -156,7 +156,7 @@ FORMAT RULES — follow strictly:
 - Total under ${wordCap} words. No paragraphs.
 
 CONTENT RULES:
-- Use LONG / SHORT language, never "buy/sell".
+- Use Buy / Sell language framed as observational bias.
 - Speak about this single historical backtest trade, not future predictions.
 - Never give price targets, returns forecasts, or guarantees.
 - Always frame as educational, observational — not financial advice.${tierCfg.promptAddendum}`;
