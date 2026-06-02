@@ -36,7 +36,7 @@ export interface CryptoTrade {
 export interface CryptoLimitOrder {
   id: string;
   pair: string;
-  side: 'buy';
+  side: 'buy' | 'sell';
   limitPriceUsd: number;
   limitPriceInr: number;
   quantity: number;
@@ -44,8 +44,10 @@ export interface CryptoLimitOrder {
   createdAt: number;
   expiresAt: number;
   filledAt?: number;
+  filledPriceUsd?: number;
   cancelReason?: string;
 }
+
 
 export interface CryptoPair {
   symbol: string;
