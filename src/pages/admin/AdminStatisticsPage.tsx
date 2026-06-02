@@ -300,7 +300,7 @@ export default function AdminStatisticsPage() {
           ) : paginate(boards?.recent_trades || [], 'recent_trades').map((t: any) => {
             const pnl = t.realized_pnl == null ? null : Number(t.realized_pnl);
             const isLong = t.side === 'buy';
-            const sideLabel = isLong ? 'LONG' : 'SHORT';
+            const sideLabel = isLong ? 'Buy' : 'Sell';
             return (
               <div
                 key={t.id}
@@ -375,7 +375,7 @@ export default function AdminStatisticsPage() {
                     </td>
                     <td className="px-2 py-2">
                       <Badge variant="outline" className={cn('uppercase', t.side === 'buy' ? 'border-emerald-500/30 text-emerald-400' : 'border-rose-500/30 text-rose-400')}>
-                        {t.side === 'buy' ? 'LONG' : 'SHORT'}
+                        {t.side === 'buy' ? 'Buy' : 'Sell'}
                       </Badge>
                     </td>
                     <td className="px-2 py-2 text-right tabular-nums">{Number(t.quantity).toLocaleString('en-IN')}</td>

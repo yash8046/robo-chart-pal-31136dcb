@@ -151,7 +151,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
             }`}
           >
             {side === 'buy' ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
-            {side === 'buy' ? 'LONG' : 'SHORT'}
+            {side === 'buy' ? 'BUY' : 'SELL'}
           </button>
         ) : (
           <div className="flex gap-2">

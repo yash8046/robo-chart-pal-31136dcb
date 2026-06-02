@@ -28,10 +28,12 @@
   <meta property="og:description" content="AlgoInsight - AI-powered market research and analysis dashboard. Simulation trading only.">
   <meta name="twitter:description" content="AlgoInsight - AI-powered market research and analysis dashboard. Simulation trading only.">
   <link rel="canonical" href="https://algoinsight.in/" />
-  <meta name="theme-color" content="#111827" />
+  <meta name="theme-color" content="#000000" />
   <style>
-    html, body { background: #F4F7FB; margin: 0; }
-    html.bs-dark, html.bs-dark body { background: #111827; }
+    /* Pitch-black surface — applied unconditionally so the first WebView /
+       browser paint is solid black, with no flash of light or navy. */
+    html, body { background: #000000; margin: 0; }
+    html.bs-dark, html.bs-dark body { background: #000000; }
 
     /* ============================================================
        Inline boot splash — paints on the FIRST WebView frame so the
@@ -48,11 +50,11 @@
       overflow: hidden;
       padding-top: env(safe-area-inset-top);
       padding-bottom: env(safe-area-inset-bottom);
-      /* Light defaults */
+      /* Pitch-black surface in every mode */
       background:
-        radial-gradient(circle at 50% 35%, rgba(20,184,166,0.20) 0%, rgba(20,184,166,0) 55%),
-        radial-gradient(circle at 50% 78%, rgba(45,212,191,0.10) 0%, rgba(45,212,191,0) 60%),
-        #F4F7FB;
+        radial-gradient(circle at 50% 35%, rgba(45,212,191,0.18) 0%, rgba(45,212,191,0) 55%),
+        radial-gradient(circle at 50% 78%, rgba(20,184,166,0.08) 0%, rgba(20,184,166,0) 60%),
+        #000000;
       transition: opacity 380ms ease-out;
       will-change: opacity;
       contain: layout paint;
@@ -61,7 +63,7 @@
       background:
         radial-gradient(circle at 50% 35%, rgba(45,212,191,0.22) 0%, rgba(45,212,191,0) 55%),
         radial-gradient(circle at 50% 78%, rgba(20,184,166,0.10) 0%, rgba(20,184,166,0) 60%),
-        #111827;
+        #000000;
     }
     #boot-splash.hide { opacity: 0; pointer-events: none; }
 
@@ -220,12 +222,11 @@
         root.classList.remove('light', 'dark');
         root.classList.add(resolved);
         root.style.colorScheme = resolved;
-        if (resolved === 'dark') {
-          root.classList.add('bs-dark');
-          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#111827');
-        } else {
-          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#F4F7FB');
-        }
+        // Pitch-black UI everywhere: lock theme-color to pure black regardless
+        // of resolved light/dark choice so the system status bar, splash, and
+        // address bar never flash a non-black surface.
+        root.classList.add('bs-dark');
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#000000');
       } catch (e) {}
     })();
 
@@ -255,14 +256,14 @@
       padding: 32px 20px;
       box-sizing: border-box;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: #F4F7FB;
-      color: #0F172A;
+      background: #000000;
+      color: #FFFFFF;
     }
 
-    #crawler-home a { color: #0D9488; }
+    #crawler-home a { color: #2DD4BF; }
 
     html.bs-dark #crawler-home {
-      background: #111827;
+      background: #000000;
       color: #FFFFFF;
     }
 
