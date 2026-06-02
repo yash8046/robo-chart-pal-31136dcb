@@ -558,12 +558,13 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       const userId = await getUserId();
       const sharedBalance = useTradingStore.getState().balance;
       const newBalance = sharedBalance + (order.lockedAmountInr || 0);
+      const newLocked = Math.max(0, useTradingStore.getState().lockedBalance - (order.lockedAmountInr || 0));
       set({ balance: newBalance });
-      useTradingStore.setState({ balance: newBalance });
-      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
+      useTradingStore.setState({ balance: newBalance, lockedBalance: newLocked });
+      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance, lockedBalance: newLocked } }));
       if (userId) {
         await supabase.from('portfolio_balance')
-          .update({ balance: newBalance, updated_at: new Date().toISOString() })
+          .update({ balance: newBalance, locked_balance: newLocked, updated_at: new Date().toISOString() } as any)
           .eq('market', 'stock').eq('user_id', userId);
       }
     }
