@@ -460,12 +460,12 @@ function ChartCard({
   title, icon: Icon, children,
 }: { title: string; icon: any; children: React.ReactNode }) {
   return (
-    <Card className="p-4">
+    <Card className="min-w-0 overflow-hidden p-3 sm:p-4">
       <div className="mb-3 flex items-center gap-2">
         <Icon className="h-4 w-4 text-primary" />
         <h3 className="text-sm font-semibold">{title}</h3>
       </div>
-      {children}
+      <div className="min-w-0 w-full">{children}</div>
     </Card>
   );
 }
