@@ -176,9 +176,8 @@ const Index = () => {
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
   const avatarPreset = getAvatarPreset(avatarPresetId);
 
-  if (needsOnboarding) {
-    return <RegionOnboarding onDone={() => userRegion.refresh()} />;
-  }
+  // First-time region/profile/notification setup is handled by <OnboardingGate>
+  // mounted in App.tsx, which renders the new OnboardingFlow wizard.
 
   const legacyBanner = showLegacyCard ? (
     <div className="fixed left-0 right-0 z-[150]" style={{ top: 'calc(env(safe-area-inset-top, 0px) + 56px)' }}>
