@@ -494,13 +494,13 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     return true;
   },
 
-  placeLimitOrder: async (pair, limitPriceUsd, quantity, ttlMs = 7 * 24 * 60 * 60 * 1000) => {
+  placeLimitOrder: async (pair, limitPriceUsd, quantity, ttlMs = 7 * 24 * 60 * 60 * 1000, side = 'buy') => {
     if (!(limitPriceUsd > 0) || !(quantity > 0)) return null;
     const state = get();
     const order: CryptoLimitOrder = {
       id: crypto.randomUUID(),
       pair,
-      side: 'buy',
+      side,
       limitPriceUsd,
       limitPriceInr: limitPriceUsd * state.usdToInr,
       quantity,
@@ -509,6 +509,9 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       expiresAt: Date.now() + ttlMs,
     };
     set({ limitOrders: [order, ...state.limitOrders] });
+    // Kick off an immediate check so orders fire instantly if the limit
+    // is already satisfied at placement time.
+    setTimeout(() => { get().checkLimitOrders().catch(() => {}); }, 50);
     return order;
   },
 
@@ -528,7 +531,6 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     if (pending.length === 0) return;
 
     const now = Date.now();
-    // expire stale orders first
     const expired = pending.filter((o) => o.expiresAt <= now).map((o) => o.id);
     if (expired.length > 0) {
       set((s) => ({
@@ -552,23 +554,27 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       const ticker = tickers.get(order.pair.toUpperCase());
       const lastPriceUsd = ticker ? Number(ticker.lastPrice) : NaN;
       if (!Number.isFinite(lastPriceUsd) || lastPriceUsd <= 0) continue;
-      // Buy limit triggers when market <= limit
-      if (lastPriceUsd > order.limitPriceUsd) continue;
+      // Buy: trigger when market <= limit. Sell: trigger when market >= limit.
+      const triggered = order.side === 'sell'
+        ? lastPriceUsd >= order.limitPriceUsd
+        : lastPriceUsd <= order.limitPriceUsd;
+      if (!triggered) continue;
 
       try {
-        const ok = await get().executeTrade(order.pair, 'buy', lastPriceUsd, order.quantity);
+        const ok = await get().executeTrade(order.pair, order.side, lastPriceUsd, order.quantity);
         if (ok) {
           set((s) => ({
             limitOrders: s.limitOrders.map((o) =>
-              o.id === order.id ? { ...o, status: 'filled', filledAt: Date.now() } : o,
+              o.id === order.id ? { ...o, status: 'filled', filledAt: Date.now(), filledPriceUsd: lastPriceUsd } : o,
             ),
           }));
         }
       } catch (e) {
-        // Skip; will retry on next tick. If balance insufficient, leave pending.
+        // Skip; will retry on next tick.
       }
     }
   },
+
 }), {
   name: 'crypto-store',
   version: 3,
