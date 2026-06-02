@@ -5,12 +5,15 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   Users, UserPlus, Globe, IndianRupee, Activity, Sparkles,
-  RefreshCw, PieChart as PieIcon, MapPin,
+  RefreshCw, PieChart as PieIcon, MapPin, Flame, BarChart3, Trophy, TrendingDown, Clock,
+  ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip,
-  CartesianGrid, BarChart, Bar, PieChart, Pie, Cell, Legend,
+  CartesianGrid, BarChart, Bar, PieChart, Pie, Cell,
 } from 'recharts';
+import { cn } from '@/lib/utils';
+
 
 /* ──────────────────────────────── types ──────────────────────────────── */
 
