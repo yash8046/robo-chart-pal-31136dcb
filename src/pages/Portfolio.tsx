@@ -248,7 +248,7 @@ export default function Portfolio() {
                   {cryptoLimitOrders.filter((o) => o.status === 'pending').map((o) => (
                     <div key={o.id} className="flex items-center justify-between px-3 py-2.5 text-[12px]">
                       <div className="min-w-0">
-                        <div className="font-mono font-semibold text-foreground/85">{o.pair.replace('USDT', '')} · BUY</div>
+                        <div className="font-mono font-semibold text-foreground/85">{o.pair.replace('USDT', '')} · <span className={o.side === 'buy' ? 'text-gain' : 'text-loss'}>{o.side.toUpperCase()}</span></div>
                         <div className="text-[10px] text-muted-foreground/60 font-mono">
                           {o.quantity} @ {formatINR(o.limitPriceInr)}
                         </div>
