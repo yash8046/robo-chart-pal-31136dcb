@@ -143,22 +143,19 @@ export default function AlgoBotFace({ size = 28 }: { size?: number }) {
         <ellipse cx="42" cy="30" rx="5.2" ry="6" fill="currentColor" />
       </motion.g>
 
-      {/* Pupils — follow tap; idle wander when no tap yet */}
+      {/* Eyes track tap subtly via group offset — no inner pupil dots
+          (they read as creepy at small sizes). */}
       <motion.g
         animate={look
-          ? { x: pupilX, y: pupilY }
-          : { x: [0, -2.2, 0, 2.2, 0, 0], y: 0 }
+          ? { x: look.x * 0.35, y: look.y * 0.35 }
+          : { x: 0, y: 0 }
         }
         transition={look
           ? { type: 'spring', stiffness: 220, damping: 18 }
-          : { duration: 5.5, repeat: Infinity, times: [0, 0.18, 0.36, 0.54, 0.72, 1], ease: 'easeInOut' }
+          : { duration: 0.4 }
         }
-      >
-        <circle cx="22" cy="30.5" r="1.9" fill="hsl(var(--background))" />
-        <circle cx="42" cy="30.5" r="1.9" fill="hsl(var(--background))" />
-        <circle cx="23" cy="29.4" r="0.7" fill="currentColor" opacity="0.9" />
-        <circle cx="43" cy="29.4" r="0.7" fill="currentColor" opacity="0.9" />
-      </motion.g>
+      />
+
 
       {/* Mouth — morphs with reaction */}
       <motion.path
