@@ -227,8 +227,9 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       if (balData) {
         const sharedBalance = Number(balData.balance);
         const sharedInitialBalance = Number(balData.initial_balance);
+        const sharedLocked = Number((balData as any).locked_balance || 0);
         set({ balance: sharedBalance, initialBalance: sharedInitialBalance });
-        useTradingStore.setState({ balance: sharedBalance, initialBalance: sharedInitialBalance });
+        useTradingStore.setState({ balance: sharedBalance, initialBalance: sharedInitialBalance, lockedBalance: sharedLocked });
       }
 
       const { data: posData } = await supabase
