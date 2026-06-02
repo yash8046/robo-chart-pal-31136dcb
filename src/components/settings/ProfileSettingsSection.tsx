@@ -1,0 +1,162 @@
+import { useEffect, useMemo, useState } from 'react';
+import { UserIcon, Sun, Moon, Smartphone, Check } from 'lucide-react';
+import { useTheme } from 'next-themes';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { detectUserTimezone, COMMON_TIMEZONES, allTimezones } from '@/lib/marketHours';
+import { toast } from 'sonner';
+
+const COUNTRIES = [
+  'India', 'United States', 'United Kingdom', 'Canada', 'Australia',
+  'Singapore', 'United Arab Emirates', 'Germany', 'France', 'Japan',
+  'Hong Kong', 'New Zealand', 'Other',
+];
+
+const GENDERS = [
+  { value: 'male', label: 'Male' },
+  { value: 'female', label: 'Female' },
+  { value: 'prefer_not_to_say', label: 'Prefer Not To Say' },
+  { value: 'other', label: 'Other' },
+];
+
+type ProfileRow = {
+  full_name: string | null;
+  gender: string | null;
+  contact_number: string | null;
+  country: string | null;
+  notification_timezone: string | null;
+  theme_preference: string | null;
+};
+
+export default function ProfileSettingsSection() {
+  const { user } = useAuth();
+  const { theme: currentTheme, setTheme } = useTheme();
+  const tzList = useMemo(() => allTimezones(), []);
+  const [row, setRow] = useState<ProfileRow>({
+    full_name: '', gender: '', contact_number: '', country: 'India',
+    notification_timezone: detectUserTimezone(), theme_preference: 'system',
+  });
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      const { data } = await (supabase as any)
+        .from('profiles')
+        .select('full_name,gender,contact_number,country,notification_timezone,theme_preference')
+        .eq('id', user.id).maybeSingle();
+      if (data) setRow(prev => ({ ...prev, ...data }));
+    })();
+  }, [user]);
+
+  const patch = async (p: Partial<ProfileRow>) => {
+    if (!user) return;
+    const next = { ...row, ...p };
+    setRow(next);
+    setSaving(true);
+    const { error } = await (supabase as any).from('profiles').update(p).eq('id', user.id);
+    setSaving(false);
+    if (error) toast.error('Could not save changes');
+  };
+
+  const setThemePref = async (t: 'system' | 'dark' | 'light') => {
+    setTheme(t);
+    await patch({ theme_preference: t });
+  };
+
+  return (
+    <>
+      <section className="px-4 pt-6">
+        <div className="flex items-center gap-2 mb-3">
+          <UserIcon className="w-4 h-4 text-primary" />
+          <h2 className="text-[11px] font-black uppercase tracking-wider text-foreground">Profile</h2>
+        </div>
+        <div className="rounded-2xl p-4 space-y-3" style={{
+          background: 'linear-gradient(135deg, rgba(20,30,48,0.9) 0%, rgba(10,15,25,0.95) 100%)',
+          border: '1px solid rgba(255,255,255,0.06)',
+        }}>
+          <Field label="Full name">
+            <input className="ps-input" value={row.full_name || ''} maxLength={80}
+              onChange={(e) => setRow(r => ({ ...r, full_name: e.target.value }))}
+              onBlur={() => patch({ full_name: row.full_name?.trim() || null })} />
+          </Field>
+          <Field label="Gender">
+            <select className="ps-input" value={row.gender || ''} onChange={(e) => patch({ gender: e.target.value || null })}>
+              <option value="">—</option>
+              {GENDERS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
+            </select>
+          </Field>
+          <Field label="Contact number" hint="Optional">
+            <input className="ps-input" type="tel" inputMode="tel" value={row.contact_number || ''}
+              onChange={(e) => setRow(r => ({ ...r, contact_number: e.target.value.replace(/[^\d+\s-]/g, '').slice(0, 20) }))}
+              onBlur={() => patch({ contact_number: row.contact_number?.trim() || null })} />
+          </Field>
+          <Field label="Country">
+            <select className="ps-input" value={row.country || 'India'} onChange={(e) => patch({ country: e.target.value })}>
+              {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </Field>
+          <Field label="Timezone">
+            <select className="ps-input font-mono text-[12px]" value={row.notification_timezone || detectUserTimezone()} onChange={(e) => patch({ notification_timezone: e.target.value })}>
+              <optgroup label="Common">{COMMON_TIMEZONES.map(tz => <option key={tz} value={tz}>{tz}</option>)}</optgroup>
+              {tzList.length > COMMON_TIMEZONES.length && (
+                <optgroup label="All">
+                  {tzList.filter(tz => !COMMON_TIMEZONES.includes(tz)).map(tz => <option key={tz} value={tz}>{tz}</option>)}
+                </optgroup>
+              )}
+            </select>
+          </Field>
+          {saving && <p className="text-[10px] text-muted-foreground/60">Saving…</p>}
+        </div>
+      </section>
+
+      <section className="px-4 pt-6">
+        <div className="flex items-center gap-2 mb-3">
+          <Sun className="w-4 h-4 text-primary" />
+          <h2 className="text-[11px] font-black uppercase tracking-wider text-foreground">Appearance</h2>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { v: 'system' as const, icon: Smartphone, label: 'System' },
+            { v: 'dark'   as const, icon: Moon, label: 'Dark' },
+            { v: 'light'  as const, icon: Sun, label: 'Light' },
+          ].map(opt => {
+            const active = (row.theme_preference || currentTheme) === opt.v;
+            return (
+              <button key={opt.v} onClick={() => setThemePref(opt.v)}
+                className={`p-3 rounded-2xl border-2 flex flex-col items-center gap-1.5 active:scale-[0.98] transition-all ${
+                  active ? 'border-primary bg-primary/10' : 'border-border/30 bg-card/40'
+                }`}>
+                <opt.icon className="w-5 h-5 text-foreground" />
+                <span className="text-[11px] font-bold text-foreground">{opt.label}</span>
+                {active && <Check className="w-3 h-3 text-primary" strokeWidth={3} />}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <style>{`
+        .ps-input {
+          width: 100%; height: 40px; padding: 0 12px; border-radius: 10px;
+          background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+          color: hsl(var(--foreground)); font-size: 12.5px; font-weight: 500; outline: none;
+        }
+        .ps-input:focus { border-color: hsl(var(--primary) / 0.55); }
+        select.ps-input option { background: #111827; color: #fff; }
+      `}</style>
+    </>
+  );
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="flex items-center justify-between mb-1">
+        <span className="text-[10.5px] font-bold uppercase tracking-wider text-foreground/75">{label}</span>
+        {hint && <span className="text-[10px] text-muted-foreground/50">{hint}</span>}
+      </span>
+      {children}
+    </label>
+  );
+}
