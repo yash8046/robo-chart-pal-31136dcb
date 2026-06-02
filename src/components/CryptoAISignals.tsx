@@ -459,7 +459,7 @@ export default function CryptoAISignals() {
         <div className="space-y-3 animate-in fade-in duration-500">
           {/* HERO: Confidence Gauge */}
           <GlassCard className="p-5 flex flex-col items-center" glow={cfg.glow}>
-            <ConfidenceGauge value={ensemble.confidence} label="Indicator Agreement" size={130} />
+            <ConfidenceGauge value={ensemble.confidence} label="Overall Signal Strength" size={130} />
             <div className="flex items-center gap-1.5 mt-2 text-[9px] text-muted-foreground/70">
               <Info className="w-2.5 h-2.5" />
               <span>Non-predictive · Educational only</span>

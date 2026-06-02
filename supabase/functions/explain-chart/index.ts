@@ -112,9 +112,9 @@ FORMAT RULES — follow strictly:
 - Total under ${wordCap} words.
 
 CONTENT RULES:
-- Use Buy / Sell language framed as observational bias.
-- Never give price predictions or guarantees.
-- Always frame as educational, observational — not financial advice.${tierCfg.promptAddendum}`;
+- Use only observational bias language: BULLISH BIAS, BEARISH BIAS, NEUTRAL — never "buy", "sell", "go long", "short", "enter", "exit" as recommendations.
+- Never give price predictions, targets, stop losses, entry prices, or any guarantees.
+- Never tell the user what to do. Always frame as educational, observational — not financial advice.${tierCfg.promptAddendum}`;
 
     const tfLabel = safeTimeframe ?? "current";
     const dateLabel = safeDate ?? new Date().toISOString().slice(0, 10);

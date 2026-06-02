@@ -478,6 +478,64 @@ export function generateRuleBasedSignal(candles: OHLCV[]): TradeSignal {
   };
 }
 
+// ============ Holistic / Overall Signal Strength ============
+// Blends pure technical agreement with *non-technical* market context so the
+// gauge reflects an OVERALL conviction, not just indicator agreement.
+export function computeOverallConfidence(
+  candles: OHLCV[],
+  ruleSignal: TradeSignal,
+  aiConfidence?: number,
+): number {
+  if (candles.length < 20) return aiConfidence ?? ruleSignal.confidence;
+
+  const base = Math.max(0, Math.min(1, aiConfidence ?? ruleSignal.confidence));
+  const dir = ruleSignal.signal;
+  const last = candles.length - 1;
+  const ind = ruleSignal.indicators;
+  const price = ind.price || candles[last].close;
+
+  const adx = ind.adx || 0;
+  let regimeBoost = 0;
+  if (ruleSignal.regime.regime === 'trending_up' || ruleSignal.regime.regime === 'trending_down') {
+    regimeBoost = Math.min(0.15, (adx - 20) / 100);
+  } else if (ruleSignal.regime.regime === 'volatile') {
+    regimeBoost = -0.07;
+  } else if (ruleSignal.regime.regime === 'ranging') {
+    regimeBoost = -0.04;
+  }
+
+  const avgVol = candles.slice(-20).reduce((s, c) => s + c.volume, 0) / 20 || 1;
+  const volRatio = candles[last].volume / avgVol;
+  const volBoost = volRatio >= 1.5 ? 0.08 : volRatio >= 1.0 ? 0.03 : volRatio >= 0.5 ? -0.02 : -0.08;
+
+  const atrPct = (ind.atr / Math.max(price, 1)) * 100;
+  const volAdj = atrPct > 5 ? -0.1 : atrPct > 3 ? -0.05 : atrPct < 0.4 ? -0.03 : 0.03;
+
+  let trendAlign = 0;
+  const trendUp = ind.sma20 > ind.sma50;
+  if (dir === 'buy') trendAlign = trendUp ? 0.05 : -0.05;
+  else if (dir === 'sell') trendAlign = !trendUp ? 0.05 : -0.05;
+
+  let patternBoost = 0;
+  const recent = candles.slice(-3);
+  for (const c of recent) {
+    const body = Math.abs(c.close - c.open);
+    const range = c.high - c.low;
+    if (range <= 0) continue;
+    const upperWick = c.high - Math.max(c.open, c.close);
+    const lowerWick = Math.min(c.open, c.close) - c.low;
+    const bullishHammer = lowerWick > body * 2.5 && upperWick < body * 0.3 && c.close > c.open;
+    const bearishShooter = upperWick > body * 2.5 && lowerWick < body * 0.3 && c.close < c.open;
+    if (bullishHammer) patternBoost += dir === 'buy' ? 0.04 : dir === 'sell' ? -0.04 : 0;
+    if (bearishShooter) patternBoost += dir === 'sell' ? 0.04 : dir === 'buy' ? -0.04 : 0;
+  }
+  patternBoost = Math.max(-0.1, Math.min(0.1, patternBoost));
+
+  const overall = base * 0.5 + 0.45 + regimeBoost * 0.5 + volBoost + volAdj + trendAlign + patternBoost;
+  const blended = overall * 0.6 + base * 0.4;
+  return Math.max(0.05, Math.min(0.95, blended));
+}
+
 // ============ Price Prediction ============
 
 export function predictNextPrice(candles: OHLCV[]): { predicted: number; direction: 'up' | 'down' | 'neutral'; strength: number } {

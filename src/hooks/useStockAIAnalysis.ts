@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { type OHLCV, generateRuleBasedSignal, predictNextPrice } from '@/lib/technicalIndicators';
+import { type OHLCV, generateRuleBasedSignal, predictNextPrice, computeOverallConfidence } from '@/lib/technicalIndicators';
 import { supabase } from '@/integrations/supabase/client';
 import type { SentimentData, PriceRange, TimeHorizon } from './useAIAnalysis';
 import { getSmartTTL, isOnCooldown, setCooldown } from '@/lib/cacheUtils';
@@ -173,7 +173,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
       const newResult: StockAIResult = {
         signal: ensemble.signal as 'buy' | 'sell' | 'hold',
         detailedSignal: ensemble.detailedSignal || ensemble.signal,
-        confidence: ensemble.confidence,
+        confidence: computeOverallConfidence(candles, ruleSignal, ensemble.confidence),
         reasoning: ensemble.reasoning,
         predictedMove: ai.predictedMove,
         riskLevel: ai.riskLevel,
@@ -214,7 +214,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         const fallbackResult: StockAIResult = {
           signal: ruleSignal.signal,
           detailedSignal: ruleSignal.signal,
-          confidence: ruleSignal.confidence,
+          confidence: computeOverallConfidence(candles, ruleSignal),
           reasoning: ruleSignal.reasons.join('. '),
           predictedMove: prediction.direction === 'up' ? 'up' : prediction.direction === 'down' ? 'down' : 'sideways',
           riskLevel: 'medium',

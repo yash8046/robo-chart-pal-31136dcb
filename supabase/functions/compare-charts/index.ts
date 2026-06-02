@@ -91,8 +91,8 @@ FORMAT RULES — strict:
 
 CONTENT RULES:
 - Compare both on the SAME timeframe & SAME IST trading day.
-- Use Buy / Sell language framed as observational bias.
-- No predictions, no guarantees. Observational, educational only.${tierCfg.promptAddendum}`;
+- Use only observational bias language: BULLISH BIAS, BEARISH BIAS, NEUTRAL. Never "buy", "sell", "go long", "short", "enter", "exit" as recommendations.
+- No predictions, no targets, no entry/stop prices, no guarantees. Observational, educational only.${tierCfg.promptAddendum}`;
 
     const aLabel = `${a.symbol} (${a.mode === "stocks" ? "Stock" : "Crypto"})`;
     const bLabel = `${b.symbol} (${b.mode === "stocks" ? "Stock" : "Crypto"})`;
@@ -123,7 +123,7 @@ Use these sections in order, each as bullet points (key phrase — short explana
 **Educational Takeaway**
 - 1-2 bullets on what a beginner can learn from watching both side-by-side.
 
-Frame any directional language as observational Buy/Sell bias — education, not advice.`;
+Frame any directional language as observational bullish/bearish bias only — education, never advice. Do not tell the user to buy, sell, enter, or exit.`;
 
     let response: Response;
     try {

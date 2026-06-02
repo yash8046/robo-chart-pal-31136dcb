@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { type OHLCV, generateRuleBasedSignal, predictNextPrice, type TradeSignal } from '@/lib/technicalIndicators';
+import { type OHLCV, generateRuleBasedSignal, predictNextPrice, computeOverallConfidence, type TradeSignal } from '@/lib/technicalIndicators';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 
 export interface SentimentData {
@@ -118,10 +118,11 @@ export function useAIAnalysis() {
 
       if (fnError) throw fnError;
 
+      const overall = computeOverallConfidence(candles, ruleSignal, data.ensembleSignal?.confidence);
       const result: AIAnalysisResult = {
         ruleBasedSignal: ruleSignal,
         aiSignal: data.aiSignal,
-        ensembleSignal: data.ensembleSignal,
+        ensembleSignal: { ...data.ensembleSignal, confidence: overall },
         sentiment: data.sentiment || fallbackSentiment,
         positiveFactors: data.positiveFactors || [],
         negativeFactors: data.negativeFactors || [],
