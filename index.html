@@ -51,11 +51,11 @@
       overflow: hidden;
       padding-top: env(safe-area-inset-top);
       padding-bottom: env(safe-area-inset-bottom);
-      /* Pitch-black surface in every mode */
+      /* Light surface by default; .bs-dark switches to pitch-black */
       background:
-        radial-gradient(circle at 50% 35%, rgba(45,212,191,0.18) 0%, rgba(45,212,191,0) 55%),
-        radial-gradient(circle at 50% 78%, rgba(20,184,166,0.08) 0%, rgba(20,184,166,0) 60%),
-        #000000;
+        radial-gradient(circle at 50% 35%, rgba(20,184,166,0.10) 0%, rgba(20,184,166,0) 55%),
+        radial-gradient(circle at 50% 78%, rgba(20,184,166,0.06) 0%, rgba(20,184,166,0) 60%),
+        #F4F7FB;
       transition: opacity 380ms ease-out;
       will-change: opacity;
       contain: layout paint;
