@@ -4,8 +4,8 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
-  Users, UserPlus, Globe, TrendingUp, IndianRupee, Activity, Sparkles,
-  RefreshCw, BarChart3, PieChart as PieIcon, MapPin,
+  Users, UserPlus, Globe, IndianRupee, Activity, Sparkles,
+  RefreshCw, PieChart as PieIcon, MapPin,
 } from 'lucide-react';
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip,
@@ -119,12 +119,6 @@ export default function AdminStatisticsPage() {
         <KpiCard icon={Sparkles}  label="Onboarded"      value={`${onboardingRate}%`} sub={`${fmtInt(data?.overview.onboarded ?? 0)} of ${fmtInt(data?.overview.onboarded_total ?? 0)}`} />
       </section>
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <KpiCard icon={TrendingUp}  label="Trades total"   value={fmtInt(data?.trading.total ?? 0)}    sub={`${fmtInt(data?.trading.last_24h ?? 0)} in 24h`} />
-        <KpiCard icon={BarChart3}   label="Trades · 7d"    value={fmtInt(data?.trading.last_7d ?? 0)} sub="paper trades" />
-        <KpiCard icon={IndianRupee} label="Revenue (life)" value={fmtINR(data?.revenue.lifetime_inr ?? 0)} sub={`${fmtINR(data?.revenue.mtd_inr ?? 0)} this month`} />
-        <KpiCard icon={Sparkles}    label="Avg level"      value={fmtInt(data?.engagement.avg_level ?? 0)} sub={`max ${fmtInt(data?.engagement.max_level ?? 0)} · ${fmtInt(data?.engagement.lvl_10_plus ?? 0)} ≥ L10`} />
-      </section>
 
       {/* ───── Growth ───── */}
       <ChartCard title="Signups · last 30 days" icon={UserPlus}>
@@ -194,36 +188,6 @@ export default function AdminStatisticsPage() {
         </ChartCard>
       </section>
 
-      {/* ───── Trading ───── */}
-      <ChartCard title="Trades · last 30 days" icon={TrendingUp}>
-        <ResponsiveContainer width="100%" height={220}>
-          <BarChart data={data?.trading.daily ?? []} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-            <CartesianGrid stroke="hsl(var(--border))" strokeOpacity={0.3} vertical={false} />
-            <XAxis dataKey="day" tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(d) => d.slice(5)} />
-            <YAxis tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} allowDecimals={false} />
-            <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'hsl(var(--muted) / 0.4)' }} />
-            <Bar dataKey="count" fill="hsl(189 94% 55%)" radius={[4, 4, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      </ChartCard>
-
-      <section className="grid gap-3 md:grid-cols-2">
-        <ChartCard title="Trades by market" icon={BarChart3}>
-          <DonutChart slices={data?.trading.by_market ?? []} />
-        </ChartCard>
-        <ChartCard title="Top traded symbols · 30d" icon={TrendingUp}>
-          <SimpleBars slices={data?.trading.top_symbols ?? []} valueLabel="trades" max={10} />
-        </ChartCard>
-      </section>
-
-      {/* ───── Subscriptions ───── */}
-      <ChartCard title="Active subscriptions by plan" icon={IndianRupee}>
-        {(data?.revenue.active_subs?.length ?? 0) === 0 ? (
-          <Empty>No active subscriptions</Empty>
-        ) : (
-          <SimpleBars slices={data!.revenue.active_subs} valueLabel="subs" />
-        )}
-      </ChartCard>
     </div>
   );
 }
