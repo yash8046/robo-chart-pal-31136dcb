@@ -542,10 +542,57 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       createdAt: Date.now(),
       expiresAt: Date.now() + ttlMs,
       lockedAmountInr: lockedAmountInr || undefined,
+      orderCategory: 'limit',
     };
     set({ limitOrders: [order, ...get().limitOrders] });
     // Kick off an immediate check so orders fire instantly if the limit
     // is already satisfied at placement time.
+    setTimeout(() => { get().checkLimitOrders().catch(() => {}); }, 50);
+    return order;
+  },
+
+  placeBracketOrder: async (pair, entryPriceUsd, quantity, stopLossPriceUsd, targetPriceUsd, ttlMs = 7 * 24 * 60 * 60 * 1000) => {
+    if (!(entryPriceUsd > 0) || !(quantity > 0)) return null;
+    if (!(stopLossPriceUsd > 0) || !(targetPriceUsd > 0)) return null;
+    // Bracket invariants (BUY entry only): SL < entry < TP.
+    if (!(stopLossPriceUsd < entryPriceUsd && entryPriceUsd < targetPriceUsd)) return null;
+
+    const state = get();
+    const limitPriceInr = entryPriceUsd * state.usdToInr;
+    const lockedAmountInr = limitPriceInr * quantity;
+
+    const userId = await getUserId();
+    const sharedBalance = useTradingStore.getState().balance;
+    if (lockedAmountInr > sharedBalance) return null;
+    const newBalance = sharedBalance - lockedAmountInr;
+    const newLocked = useTradingStore.getState().lockedBalance + lockedAmountInr;
+    set({ balance: newBalance });
+    useTradingStore.setState({ balance: newBalance, lockedBalance: newLocked });
+    window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance, lockedBalance: newLocked } }));
+    if (userId) {
+      await supabase.from('portfolio_balance')
+        .update({ balance: newBalance, locked_balance: newLocked, updated_at: new Date().toISOString() } as any)
+        .eq('market', 'stock').eq('user_id', userId);
+    }
+
+    const bracketGroupId = crypto.randomUUID();
+    const order: CryptoLimitOrder = {
+      id: crypto.randomUUID(),
+      pair,
+      side: 'buy',
+      limitPriceUsd: entryPriceUsd,
+      limitPriceInr,
+      quantity,
+      status: 'pending',
+      createdAt: Date.now(),
+      expiresAt: Date.now() + ttlMs,
+      lockedAmountInr,
+      orderCategory: 'bracket',
+      bracketGroupId,
+      stopLossPriceUsd,
+      targetPriceUsd,
+    };
+    set({ limitOrders: [order, ...get().limitOrders] });
     setTimeout(() => { get().checkLimitOrders().catch(() => {}); }, 50);
     return order;
   },
