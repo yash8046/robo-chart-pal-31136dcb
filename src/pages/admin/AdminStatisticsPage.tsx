@@ -4,8 +4,8 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
-  Users, UserPlus, Globe, TrendingUp, IndianRupee, Activity, Sparkles,
-  RefreshCw, BarChart3, PieChart as PieIcon, MapPin,
+  Users, UserPlus, Globe, IndianRupee, Activity, Sparkles,
+  RefreshCw, PieChart as PieIcon, MapPin,
 } from 'lucide-react';
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip,
