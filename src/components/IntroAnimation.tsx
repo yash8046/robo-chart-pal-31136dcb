@@ -33,11 +33,7 @@ export default function IntroAnimation() {
           transition={{ duration: 0.5, ease: 'easeOut' }}
           className="fixed inset-0 z-[300] flex items-center justify-center pointer-events-none"
         >
-          <img
-            src="/splash-screen.png"
-            alt="Algo Insight splash"
-            className="absolute inset-0 h-full w-full object-cover"
-          />
+          {/* Splash background image removed */}
           {/* Ambient glow */}
           <motion.div
             initial={{ opacity: 0, scale: 0.6 }}
