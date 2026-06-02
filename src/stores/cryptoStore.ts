@@ -46,6 +46,8 @@ export interface CryptoLimitOrder {
   filledAt?: number;
   filledPriceUsd?: number;
   cancelReason?: string;
+  /** INR cash locked from the simulated balance (buy orders only). */
+  lockedAmountInr?: number;
 }
 
 
