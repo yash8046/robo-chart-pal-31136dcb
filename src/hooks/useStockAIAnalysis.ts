@@ -214,7 +214,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         const fallbackResult: StockAIResult = {
           signal: ruleSignal.signal,
           detailedSignal: ruleSignal.signal,
-          confidence: ruleSignal.confidence,
+          confidence: computeOverallConfidence(candles, ruleSignal),
           reasoning: ruleSignal.reasons.join('. '),
           predictedMove: prediction.direction === 'up' ? 'up' : prediction.direction === 'down' ? 'down' : 'sideways',
           riskLevel: 'medium',
