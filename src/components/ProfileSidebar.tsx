@@ -232,7 +232,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                           active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                         }`}
                       >
-                        <Icon className="w-3 h-3" />
+                        <Icon className="w-3 h-3 shrink-0" />
                         {label}
                       </button>
                     );
