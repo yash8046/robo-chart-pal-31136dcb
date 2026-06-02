@@ -139,6 +139,7 @@ const AdminAdsPage = lazyWithRetry(adminImports.ads);
 const AdminApiKeysPage = lazyWithRetry(adminImports.apiKeys);
 const AdminNotificationsPage = lazyWithRetry(adminImports.notifications);
 const AdminStatisticsPage = lazyWithRetry(adminImports.statistics);
+const AdminPromosPage = lazyWithRetry(adminImports.promos);
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
 const NativeAuthRelay = lazyWithRetry(() => import("./pages/NativeAuthRelay.tsx"));
