@@ -86,13 +86,9 @@ export default function SettingsPage() {
     { key: 'market_open',       label: 'Market open reminder',     desc: 'Heads-up at session start' },
     { key: 'market_close',      label: 'Market close reminder',    desc: 'Heads-up before session ends' },
     { key: 'daily_summary',     label: 'Daily market summary',     desc: 'End-of-day recap' },
-    { key: 'watchlist_alerts',  label: 'Watchlist alerts',         desc: 'Big moves in your watchlist' },
     { key: 'limit_filled',      label: 'Limit order filled',       desc: 'When your limit order executes' },
     { key: 'stop_loss_hit',     label: 'Stop loss triggered',      desc: 'When SL is hit' },
     { key: 'take_profit_hit',   label: 'Take profit triggered',    desc: 'When TP is hit' },
-    { key: 'ai_insights',       label: 'AI Insights',              desc: 'New AI insights for your watchlist' },
-    { key: 'breaking_news',     label: 'Breaking news',            desc: 'Major market-moving headlines' },
-    { key: 'major_price_moves', label: 'Major price movement',     desc: 'Anything moving >5% in your markets' },
   ];
 
   return (
