@@ -61,10 +61,7 @@ export default function ConfidenceGauge({ value, label = 'Indicator Agreement', 
     bias ?? (displayPct >= 70 ? 'bullish' : displayPct >= 50 ? 'neutral' : 'bearish');
   const needleColor = resolvedBias === 'bullish' ? '#22c55e' : resolvedBias === 'neutral' ? '#eab308' : '#ef4444';
   const bgColor = resolvedBias === 'bullish' ? 'bg-gain/10' : resolvedBias === 'neutral' ? 'bg-warning/10' : 'bg-loss/10';
-  const confPct = Math.round(conf * 100);
-  const strengthLabel = bias
-    ? `${resolvedBias.toUpperCase()} ${confPct}%`
-    : resolvedBias === 'bullish' ? 'BULLISH' : resolvedBias === 'neutral' ? 'NEUTRAL' : 'BEARISH';
+  const strengthLabel = resolvedBias === 'bullish' ? 'BULLISH' : resolvedBias === 'neutral' ? 'NEUTRAL' : 'BEARISH';
 
   const cx = size / 2;
   const cy = size / 2 + 4;
