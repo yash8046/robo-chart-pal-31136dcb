@@ -114,8 +114,9 @@ export default function PromoPopup() {
         </button>
 
         {promo.image_url && (
-          <div className="relative w-full aspect-[16/9] bg-muted">
-            <img src={promo.image_url} alt="" className="w-full h-full object-cover" />
+          <div className="relative w-full bg-muted flex items-center justify-center">
+            <img src={promo.image_url} alt="" className="w-full h-auto max-h-[60vh] object-contain" />
+
             {promo.badge && (
               <Badge className="absolute left-3 top-3 bg-primary text-primary-foreground">
                 {promo.badge}
