@@ -44,9 +44,13 @@ export default function PromoPopup() {
     let cancelled = false;
     const run = async () => {
       const userPlan: 'free' | 'pro' = plan === 'pro' ? 'pro' : 'free';
+      const nowIso = new Date().toISOString();
       const { data, error } = await (supabase as any)
         .from('promo_campaigns')
-        .select('id,title,body,image_url,badge,cta_label,cta_url,target_plan,target_region,priority')
+        .select('id,title,body,image_url,badge,cta_label,cta_url,target_plan,target_region,priority,enabled,starts_at,ends_at')
+        .eq('enabled', true)
+        .or(`starts_at.is.null,starts_at.lte.${nowIso}`)
+        .or(`ends_at.is.null,ends_at.gte.${nowIso}`)
         .order('priority', { ascending: false })
         .order('created_at', { ascending: false })
         .limit(20);
@@ -54,7 +58,11 @@ export default function PromoPopup() {
 
       const dismissed = loadDismissed();
       const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
-      const match = (data as Promo[]).find((p) => {
+      const now = Date.now();
+      const match = (data as Promo[]).find((p: any) => {
+        if (p.enabled === false) return false;
+        if (p.starts_at && new Date(p.starts_at).getTime() > now) return false;
+        if (p.ends_at && new Date(p.ends_at).getTime() < now) return false;
         if (p.target_plan !== 'all' && p.target_plan !== userPlan) return false;
         if (p.target_region !== 'all' && p.target_region !== region) return false;
         const last = dismissed[p.id] || 0;
@@ -106,8 +114,9 @@ export default function PromoPopup() {
         </button>
 
         {promo.image_url && (
-          <div className="relative w-full aspect-[16/9] bg-muted">
-            <img src={promo.image_url} alt="" className="w-full h-full object-cover" />
+          <div className="relative w-full bg-muted flex items-center justify-center">
+            <img src={promo.image_url} alt="" className="w-full h-auto max-h-[60vh] object-contain" />
+
             {promo.badge && (
               <Badge className="absolute left-3 top-3 bg-primary text-primary-foreground">
                 {promo.badge}
