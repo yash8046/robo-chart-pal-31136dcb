@@ -58,7 +58,11 @@ export default function PromoPopup() {
 
       const dismissed = loadDismissed();
       const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
-      const match = (data as Promo[]).find((p) => {
+      const now = Date.now();
+      const match = (data as Promo[]).find((p: any) => {
+        if (p.enabled === false) return false;
+        if (p.starts_at && new Date(p.starts_at).getTime() > now) return false;
+        if (p.ends_at && new Date(p.ends_at).getTime() < now) return false;
         if (p.target_plan !== 'all' && p.target_plan !== userPlan) return false;
         if (p.target_region !== 'all' && p.target_region !== region) return false;
         const last = dismissed[p.id] || 0;
