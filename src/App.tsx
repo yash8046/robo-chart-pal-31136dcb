@@ -110,6 +110,7 @@ const adminImports = {
   apiKeys: () => import("./pages/admin/AdminApiKeysPage.tsx"),
   notifications: () => import("./pages/admin/AdminNotificationsPage.tsx"),
   statistics: () => import("./pages/admin/AdminStatisticsPage.tsx"),
+  analytics: () => import("./pages/admin/AdminAnalyticsPage.tsx"),
   promos: () => import("./pages/admin/AdminPromosPage.tsx"),
 };
 
