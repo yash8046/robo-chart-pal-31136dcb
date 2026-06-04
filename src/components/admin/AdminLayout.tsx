@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 
 const NAV: Array<{ to: string; label: string; icon: any; end?: boolean; require?: AppRole | AppRole[] }> = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/admin/analytics', label: 'Product Analytics', icon: BarChart3, require: ['admin', 'analyst'] },
   { to: '/admin/statistics', label: 'Statistics', icon: PieChart, require: ['admin', 'analyst'] },
   { to: '/admin/users', label: 'Users', icon: Users, require: ['admin', 'moderator', 'support'] },
   { to: '/admin/flags', label: 'Feature Flags', icon: Flag, require: 'admin' },
