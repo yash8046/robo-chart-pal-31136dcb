@@ -308,6 +308,51 @@ export type Database = {
         }
         Relationships: []
       }
+      analytics_events: {
+        Row: {
+          app_version: string | null
+          created_at: string
+          duration_ms: number | null
+          event_name: string
+          id: number
+          occurred_at: string
+          path: string | null
+          platform: string | null
+          properties: Json
+          referrer: string | null
+          session_id: string
+          user_id: string | null
+        }
+        Insert: {
+          app_version?: string | null
+          created_at?: string
+          duration_ms?: number | null
+          event_name: string
+          id?: number
+          occurred_at?: string
+          path?: string | null
+          platform?: string | null
+          properties?: Json
+          referrer?: string | null
+          session_id: string
+          user_id?: string | null
+        }
+        Update: {
+          app_version?: string | null
+          created_at?: string
+          duration_ms?: number | null
+          event_name?: string
+          id?: number
+          occurred_at?: string
+          path?: string | null
+          platform?: string | null
+          properties?: Json
+          referrer?: string | null
+          session_id?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       api_settings: {
         Row: {
           category: string
@@ -2801,6 +2846,7 @@ export type Database = {
         Returns: Json
       }
       admin_ai_usage_summary: { Args: { _days?: number }; Returns: Json }
+      admin_analytics_kpis: { Args: { p_days?: number }; Returns: Json }
       admin_assign_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
