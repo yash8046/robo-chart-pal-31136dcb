@@ -32,7 +32,7 @@ export function useRewardedAd(featureName: string = 'AI Insight', creditCost: nu
 
     pendingCallbackRef.current = callback;
     setShowConfirmPopup(true);
-  }, [creditCost, hasEnoughCredits]);
+  }, [creditCost, featureName, hasEnoughCredits]);
 
   const handleConfirm = useCallback(async () => {
     setShowConfirmPopup(false);
