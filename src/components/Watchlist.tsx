@@ -195,7 +195,7 @@ export default function Watchlist() {
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[9px] text-muted-foreground/45 font-mono hidden xs:inline">
-            $1 = ₹{usdToInr.toFixed(2)}
+            {activeCurrency === 'USD' ? `₹1 = $${(1 / usdToInr).toFixed(4)}` : `$1 = ₹${usdToInr.toFixed(2)}`}
           </span>
           {watchlist.length > 1 && (
             <button
