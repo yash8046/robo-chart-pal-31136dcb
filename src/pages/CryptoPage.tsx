@@ -524,10 +524,8 @@ export default function CryptoPage() {
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
               </button>
               <UpcomingSips market="crypto" />
-              <div className="grid grid-cols-2 gap-4">
-                <CryptoPositions />
-                <CryptoTradeHistory />
-              </div>
+              <CryptoPositions />
+              <CryptoTradeHistory />
             </div>
           )}
           {isCompactDesktop && activeTab === 'watchlist' && (
