@@ -3,11 +3,14 @@ import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
+import { isGuestMode, setGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 
 interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  isGuest: boolean;
+  enterGuestMode: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -15,6 +18,8 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   session: null,
   loading: true,
+  isGuest: false,
+  enterGuestMode: () => {},
   signOut: async () => {},
 });
 
