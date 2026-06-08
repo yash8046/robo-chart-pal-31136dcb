@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import {
   Trophy, Wallet, AlertTriangle, Shield, FileText, LogOut, Settings,
-  ChevronRight, TrendingUp, BarChart3, Flame, Moon, Sun, Crown, Monitor
+  ChevronRight, TrendingUp, TrendingDown, BarChart3, Flame, Moon, Sun, Crown, Monitor
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdminRole } from '@/hooks/useAdminRole';
