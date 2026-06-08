@@ -14,6 +14,13 @@ export default function DailyMissionsPopup({ open, onOpenChange, missions }: Pro
   const totalXp = missions.reduce((s, m) => s + (m.completed ? m.xpReward : 0), 0);
   const possibleXp = missions.reduce((s, m) => s + m.xpReward, 0);
 
+  // Hide the bottom nav while the missions drawer is open (matches sheet-open contract).
+  useEffect(() => {
+    if (!open) return;
+    document.body.classList.add('sheet-open');
+    return () => document.body.classList.remove('sheet-open');
+  }, [open]);
+
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="max-h-[88dvh] rounded-t-3xl border-border/40 px-0 z-[200]">
