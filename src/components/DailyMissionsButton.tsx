@@ -36,7 +36,10 @@ export default function DailyMissionsButton() {
       >
         <DartboardIcon className="w-4 h-4 text-primary" />
         {pendingMissions > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-1 rounded-full bg-warning text-[8px] font-bold text-warning-foreground flex items-center justify-center border border-background">
+          <span
+            className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-[3px] rounded-full text-[9px] font-extrabold text-white flex items-center justify-center leading-none ring-2 ring-background shadow-sm"
+            style={{ background: 'linear-gradient(135deg, hsl(var(--warning)), hsl(var(--warning) / 0.75))' }}
+          >
             {pendingMissions}
           </span>
         )}

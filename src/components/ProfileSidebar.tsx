@@ -5,8 +5,9 @@ import { useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import {
   Trophy, Wallet, AlertTriangle, Shield, FileText, LogOut, Settings,
-  ChevronRight, TrendingUp, TrendingDown, BarChart3, Flame, Moon, Sun, Crown, Monitor
+  ChevronRight, TrendingUp, TrendingDown, BarChart3, Flame, Moon, Sun, Crown, Monitor, Smartphone
 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdminRole } from '@/hooks/useAdminRole';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -64,6 +65,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
   const avatarPreset = getAvatarPreset(avatarPresetId);
   const isLight = resolvedTheme === 'light';
+  const SystemIcon = Capacitor.isNativePlatform() ? Smartphone : Monitor;
   const planLabel = PLAN_LIMITS[plan]?.label || 'Free';
   const planBadgeClass = getPlanBadgeClass(plan);
   const isPaidPlan = plan !== 'starter';
@@ -213,7 +215,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                 aria-expanded={themeOpen}
                 className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl hover:bg-muted/40 transition-colors active:scale-[0.99]"
               >
-                {theme === 'light' ? <Sun className="w-4 h-4 shrink-0 text-warning" strokeWidth={2.5} /> : theme === 'dark' ? <Moon className="w-4 h-4 shrink-0 text-primary" strokeWidth={2.5} /> : <Monitor className="w-4 h-4 shrink-0 text-muted-foreground" strokeWidth={2.5} />}
+                {theme === 'light' ? <Sun className="w-4 h-4 shrink-0 text-warning" strokeWidth={2.5} /> : theme === 'dark' ? <Moon className="w-4 h-4 shrink-0 text-primary" strokeWidth={2.5} /> : <SystemIcon className="w-4 h-4 shrink-0 text-muted-foreground" strokeWidth={2.5} />}
                 <span className="text-[11px] font-semibold text-foreground flex-1 text-left">Theme</span>
                 <span className="text-[10px] font-semibold text-muted-foreground capitalize">{theme === 'system' ? 'Auto' : theme}</span>
                 <ChevronRight className={`w-3.5 h-3.5 text-muted-foreground transition-transform ${themeOpen ? 'rotate-90' : ''}`} />
@@ -223,7 +225,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                   {([
                     { key: 'light', label: 'Light', Icon: Sun },
                     { key: 'dark', label: 'Dark', Icon: Moon },
-                    { key: 'system', label: 'Auto', Icon: Monitor },
+                    { key: 'system', label: 'Auto', Icon: SystemIcon },
                   ] as const).map(({ key, label, Icon }) => {
                     const active = (theme ?? 'system') === key;
                     return (
