@@ -25,6 +25,7 @@ import AlgoBotBubble from "./components/AlgoBot/AlgoBotBubble";
 import PromoPopup from "./components/PromoPopup";
 import GlobalPullToRefresh from "./components/GlobalPullToRefresh";
 import { DailyRewardPopup } from "@/components/DailyRewardSystem";
+import AuthGatePrompt from "@/components/AuthGatePrompt";
 
 import { useAndroidStatusBar } from "@/hooks/useAndroidStatusBar";
 import { setupDeepLinkListener, initNativeGoogleAuth } from "@/lib/capacitorAuth";
@@ -473,6 +474,7 @@ const App = () => {
               <Route path="/privacy" element={<PrivacyPolicy />} />
               <Route path="/terms" element={<TermsOfService />} />
               <Route path="/login" element={<AuthRoute />} />
+              <Route path="/auth" element={<AuthRoute />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/auth/callback" element={<AuthCallbackPage />} />
               <Route path="/banned" element={<BannedPage />} />
@@ -487,6 +489,7 @@ const App = () => {
           <AlgoBotBubble />
           <OnboardingGate />
           <PromoPopup />
+          <AuthGatePrompt />
         </HashRouter>
         )}
           </GamificationProvider>
