@@ -179,8 +179,7 @@ export default function Watchlist() {
 
   const formatPrice = (item: { price: number; yahooSymbol?: string }) => {
     const isUS = !isIndianSymbol(item.yahooSymbol);
-    const price = isUS ? item.price * usdToInr : item.price;
-    return '₹' + price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return formatActivePrice(item.price, isUS ? 'USD' : 'INR');
   };
 
   return (
