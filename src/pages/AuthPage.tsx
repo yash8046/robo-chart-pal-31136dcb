@@ -252,6 +252,18 @@ export default function AuthPage() {
           </div>
         </div>
 
+        <button
+          onClick={handleContinueAsGuest}
+          className="mt-4 w-full py-2.5 bg-secondary/60 border border-border rounded-lg text-sm text-foreground hover:bg-accent transition-colors flex items-center justify-center gap-2"
+        >
+          <UserCircle2 className="w-4 h-4" />
+          Continue as guest
+        </button>
+        <p className="text-[10px] text-muted-foreground text-center mt-1.5">
+          You'll need to sign in to trade, run backtests, or use AI features.
+        </p>
+
+
 
         <p className="text-[11px] text-muted-foreground text-center mt-4">Paper trading platform · No real money involved · v4.9</p>
         <p className="text-[11px] text-muted-foreground text-center mt-2">
