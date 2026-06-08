@@ -439,13 +439,18 @@ export default function CryptoChart({
 
   // On landscape phones the pinned tools render INSIDE the bottom toolbar
   // (not as a left rail), so don't reserve left space for them.
+  // On large viewports (desktop), the pinned tools also move into the bottom
+  // dock — and the DesktopSidebar already covers the left edge, so reserving
+  // the 56px rail just creates a blank strip between sidebar and chart.
   const [isLandscapeSmall, setIsLandscapeSmall] = useState(false);
+  const [isLargeViewport, setIsLargeViewport] = useState(false);
   useEffect(() => {
     const update = () => {
       const vp = window.visualViewport;
       const w = vp?.width ?? window.innerWidth;
       const h = vp?.height ?? window.innerHeight;
       setIsLandscapeSmall(w > h && h <= 560);
+      setIsLargeViewport(w >= 700);
     };
     update();
     window.addEventListener('resize', update);
@@ -455,7 +460,7 @@ export default function CryptoChart({
       window.visualViewport?.removeEventListener('resize', update);
     };
   }, []);
-  const reserveLeftRail = !minimal && toolbarLeft && !isLandscapeSmall;
+  const reserveLeftRail = !minimal && toolbarLeft && !isLandscapeSmall && !isLargeViewport;
 
   // Landscape fullscreen: ONLY chart + compact toolbar, nothing else
   if (landscapeFullscreen) {
