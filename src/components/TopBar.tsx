@@ -1,13 +1,15 @@
-import { useState } from 'react';
-import { Activity, Zap, BarChart3, Bitcoin, FlaskConical, Blocks } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Activity, Zap, BarChart3, Bitcoin, FlaskConical, Blocks, Target } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useCredits } from '@/hooks/useCredits';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import AchievementIcon from '@/components/AchievementIcon';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import NotificationCenter from '@/components/NotificationCenter';
+import DailyMissionsPopup from '@/components/DailyMissionsPopup';
 
 export default function TopBar() {
   const location = useLocation();
