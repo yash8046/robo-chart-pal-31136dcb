@@ -33,7 +33,7 @@ export default function ProfilePage() {
   const { user } = useAuth();
   const {
     xp, level, tag, progress, xpToNext, xpInLevel,
-    unlockedAchievements, streak, missions, trackFeatureUse, trackingVersion,
+    unlockedAchievements, streak, trackFeatureUse, trackingVersion,
   } = useGamificationContext();
   const { trades, positions, watchlist } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
