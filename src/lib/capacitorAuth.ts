@@ -21,14 +21,15 @@ const GoogleAuth = registerPlugin<GoogleAuthPlugin>('GoogleAuth');
  * The native plugin handles the full cascade internally:
  *   Credential Manager → (cancel/no-cred) → Legacy GoogleSignInClient
  *
- * If the native plugin isn't available at all (e.g. iOS, missing plugin),
- * we fall back to Firebase Authentication plugin as a safety net.
+ * If the native plugin fails, we fall back to Firebase Authentication plugin
+ * as the older/backup SDK before asking the user to use email/password.
  *
  * NO web OAuth redirect ever happens on native — everything stays native.
  */
 export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
   // ── Attempt 1: Custom native plugin (CM → Legacy cascade handled in Java) ──
-  let nativePluginMissing = false;
+  let shouldTryFirebaseFallback = false;
+  let firstErrorMessage = '';
   try {
     console.log('[CapacitorAuth] Trying GoogleAuth native plugin...');
     const result = await GoogleAuth.signIn();
@@ -48,6 +49,7 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
     const msg = e?.message || String(e);
     const code = e?.code || '';
     console.warn('[CapacitorAuth] Native plugin error:', code, msg);
+    firstErrorMessage = msg;
 
     if (/CANCELLED|cancelled/i.test(msg) || code === 'CANCELLED') {
       return { error: new Error('Sign-in cancelled') };
@@ -61,29 +63,18 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
     if (/PLAY_SERVICES/i.test(code) || /play.?services/i.test(msg)) {
       return { error: new Error('Google Play Services is unavailable. Please update it and try again.') };
     }
-    // Developer / configuration error (statusCode 10 — SHA-1 / package mismatch).
-    // Common on sideloaded APKs whose signing key isn't registered with the
-    // Google OAuth client. Firebase fallback won't fix this — surface it.
-    if (/configuration|developer.?error|sha-?1|package/i.test(msg)) {
-      return { error: new Error('Google Sign-In configuration error (likely SHA-1 / signing key mismatch for this APK build). Please use email/password, or install the official Play Store build.') };
-    }
-    // Plugin genuinely not registered (iOS / web / missing native code) — only
-    // then try Firebase as a safety net.
-    if (/not.?implemented|UNIMPLEMENTED|plugin.+not.+available|is not implemented/i.test(msg)) {
-      nativePluginMissing = true;
-    } else {
-      // Surface the real error instead of masking it as "not available".
-      return { error: new Error(msg || 'Google Sign-In failed. Please try again.') };
-    }
+    // Try the older Firebase SDK as backup for all non-user/device hard stops,
+    // including config/developer errors. This restores the two-SDK cascade.
+    shouldTryFirebaseFallback = true;
   }
 
-  if (!nativePluginMissing) {
+  if (!shouldTryFirebaseFallback) {
     return { error: new Error('Google Sign-In failed. Please try again or use email/password.') };
   }
 
-  // ── Attempt 2: Firebase Authentication plugin (only when native plugin is missing) ──
+  // ── Attempt 2: Firebase Authentication plugin (older backup SDK) ──
   try {
-    console.log('[CapacitorAuth] Native plugin missing — trying Firebase Authentication plugin...');
+    console.log('[CapacitorAuth] Trying Firebase Authentication fallback SDK...');
     const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
     const result = await FirebaseAuthentication.signInWithGoogle();
     const idToken = result.credential?.idToken;
@@ -99,7 +90,8 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
     const msg = e?.message || String(e);
     if (/cancelled|CANCELLED/i.test(msg)) return { error: new Error('Sign-in cancelled') };
     console.error('[CapacitorAuth] Firebase fallback failed:', msg);
-    return { error: new Error(msg || 'Google Sign-In is not available. Please use email/password instead.') };
+    const usefulMsg = msg && !/not available|not implemented|unavailable/i.test(msg) ? msg : firstErrorMessage;
+    return { error: new Error(usefulMsg || 'Google Sign-In is not available. Please use email/password instead.') };
   }
 }
 
