@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { UserIcon, Sun, Moon, Smartphone, Check } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { supabase } from '@/integrations/supabase/client';
+import type { Database } from '@/integrations/supabase/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { detectUserTimezone, COMMON_TIMEZONES, allTimezones } from '@/lib/marketHours';
 import { toast } from 'sonner';
@@ -28,6 +29,8 @@ type ProfileRow = {
   theme_preference: string | null;
 };
 
+type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
+
 const EMPTY: ProfileRow = {
   full_name: '', gender: '', contact_number: '', country: 'India',
   notification_timezone: detectUserTimezone(), theme_preference: 'system',
@@ -49,7 +52,7 @@ export default function ProfileSettingsSection() {
   useEffect(() => {
     if (!user) return;
     (async () => {
-      const { data } = await (supabase as any)
+      const { data } = await supabase
         .from('profiles')
         .select('full_name,gender,contact_number,country,notification_timezone,theme_preference')
         .eq('id', user.id).maybeSingle();
@@ -66,14 +69,14 @@ export default function ProfileSettingsSection() {
   const handleSave = async () => {
     if (!user || !dirty) return;
     setSaving(true);
-    const payload = {
+    const payload: ProfileUpdate = {
       full_name: row.full_name?.trim() || null,
       gender: row.gender || null,
       contact_number: row.contact_number?.trim() || null,
       country: row.country || null,
       notification_timezone: row.notification_timezone || null,
     };
-    const { error } = await (supabase as any).from('profiles').update(payload).eq('id', user.id);
+    const { error } = await supabase.from('profiles').update(payload).eq('id', user.id);
     setSaving(false);
     if (error) {
       toast.error('Could not save changes');
@@ -90,7 +93,7 @@ export default function ProfileSettingsSection() {
   const setThemePref = async (t: 'system' | 'dark' | 'light') => {
     setTheme(t);
     if (!user) return;
-    await (supabase as any).from('profiles').update({ theme_preference: t }).eq('id', user.id);
+    await supabase.from('profiles').update({ theme_preference: t }).eq('id', user.id);
     setSaved(s => ({ ...s, theme_preference: t }));
     setRow(r => ({ ...r, theme_preference: t }));
   };
@@ -115,7 +118,7 @@ export default function ProfileSettingsSection() {
               {GENDERS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
             </select>
           </Field>
-          <Field label="Contact number" hint="Optional">
+          <Field label="Contact number">
             <input className="ps-input" type="tel" inputMode="tel" value={row.contact_number || ''}
               onChange={(e) => setRow(r => ({ ...r, contact_number: e.target.value.replace(/[^\d+\s-]/g, '').slice(0, 20) }))} />
           </Field>
@@ -137,24 +140,26 @@ export default function ProfileSettingsSection() {
             </select>
           </Field>
 
-          <div className="flex gap-2 pt-2">
-            <button
-              type="button"
-              onClick={handleDiscard}
-              disabled={!dirty || saving}
-              className="flex-1 py-2.5 rounded-xl bg-card/60 border border-border/40 text-xs font-bold text-foreground active:scale-[0.98] disabled:opacity-40"
-            >
-              Discard
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={!dirty || saving}
-              className="flex-[2] py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold active:scale-[0.98] disabled:opacity-50"
-            >
-              {saving ? 'Saving…' : dirty ? 'Save changes' : 'Saved'}
-            </button>
-          </div>
+          {dirty && (
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={handleDiscard}
+                disabled={saving}
+                className="flex-1 py-2.5 rounded-xl bg-card/60 border border-border/40 text-xs font-bold text-foreground active:scale-[0.98] disabled:opacity-40"
+              >
+                Discard
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="flex-[2] py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold active:scale-[0.98] disabled:opacity-50"
+              >
+                {saving ? 'Saving…' : 'Save changes'}
+              </button>
+            </div>
+          )}
         </div>
       </section>
 

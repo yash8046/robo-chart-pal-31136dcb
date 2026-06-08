@@ -4,7 +4,6 @@ import { Capacitor } from '@capacitor/core';
 import { Link, useNavigate } from 'react-router-dom';
 import { Star, Briefcase, Compass, Search, Zap, X, Bitcoin, BarChart3, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
-import TopBar from '@/components/TopBar';
 import CryptoPositions from '@/components/CryptoPositions';
 import UpcomingSips from '@/components/UpcomingSips';
 import CryptoTradeHistory from '@/components/CryptoTradeHistory';
@@ -22,6 +21,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import NotificationCenter from '@/components/NotificationCenter';
+import DailyMissionsButton from '@/components/DailyMissionsButton';
 import AchievementIcon from '@/components/AchievementIcon';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
@@ -266,6 +266,7 @@ export default function CryptoPage() {
                   <Zap className="w-3 h-3" />
                   <span className="text-[11px] font-mono font-bold">{credits === null ? '…' : credits}</span>
                 </Link>
+                <DailyMissionsButton />
                 <NotificationCenter />
                 <button
                   type="button"
