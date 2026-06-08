@@ -115,7 +115,7 @@ export default function ProfileSettingsSection() {
               {GENDERS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
             </select>
           </Field>
-          <Field label="Contact number" hint="Optional">
+          <Field label="Contact number">
             <input className="ps-input" type="tel" inputMode="tel" value={row.contact_number || ''}
               onChange={(e) => setRow(r => ({ ...r, contact_number: e.target.value.replace(/[^\d+\s-]/g, '').slice(0, 20) }))} />
           </Field>
@@ -137,24 +137,26 @@ export default function ProfileSettingsSection() {
             </select>
           </Field>
 
-          <div className="flex gap-2 pt-2">
-            <button
-              type="button"
-              onClick={handleDiscard}
-              disabled={!dirty || saving}
-              className="flex-1 py-2.5 rounded-xl bg-card/60 border border-border/40 text-xs font-bold text-foreground active:scale-[0.98] disabled:opacity-40"
-            >
-              Discard
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={!dirty || saving}
-              className="flex-[2] py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold active:scale-[0.98] disabled:opacity-50"
-            >
-              {saving ? 'Saving…' : dirty ? 'Save changes' : 'Saved'}
-            </button>
-          </div>
+          {dirty && (
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={handleDiscard}
+                disabled={saving}
+                className="flex-1 py-2.5 rounded-xl bg-card/60 border border-border/40 text-xs font-bold text-foreground active:scale-[0.98] disabled:opacity-40"
+              >
+                Discard
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="flex-[2] py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold active:scale-[0.98] disabled:opacity-50"
+              >
+                {saving ? 'Saving…' : 'Save changes'}
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
