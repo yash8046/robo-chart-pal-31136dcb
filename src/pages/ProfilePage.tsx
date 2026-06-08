@@ -208,11 +208,11 @@ export default function ProfilePage() {
           <SummaryPill icon={<Flame className="w-3 h-3 text-orange-400" />} label="Streak" value={`${streak.currentStreak}d`} />
         </div>
 
+        {/* ─── Profile Details (editable) ─── */}
+        <ProfileSettingsSection showAppearance={false} />
+
         {/* ─── Daily Missions ─── */}
         <DailyMissionsCard missions={missions} />
-
-        {/* ─── Profile Details (editable) ─── */}
-        <ProfileSettingsSection />
 
         {/* ─── Overall Achievement Progress ─── */}
         <div className="mx-4 mt-4 mb-3 rounded-2xl p-4" style={{

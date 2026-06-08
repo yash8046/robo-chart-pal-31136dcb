@@ -74,16 +74,16 @@ export default function TopBar() {
           <DailyMissionsButton />
 
           {/* Credit pill */}
-          <Link to="/credits" className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full transition-all duration-200 ${
+          <Link to="/credits" className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full transition-all duration-200 ${
             isLowCredits
               ? 'bg-warning/10 text-warning shadow-[0_0_8px_hsl(38_92%_50%/0.15)]'
               : 'bg-primary/10 text-primary hover:bg-primary/15 hover:shadow-[0_0_8px_hsl(172_66%_50%/0.1)]'
           }`}>
             {isLowCredits && (
-              <span className="w-1.5 h-1.5 rounded-full bg-warning animate-pulse" />
+              <span className="shrink-0 w-1.5 h-1.5 rounded-full bg-warning animate-pulse" />
             )}
-            <Zap className={`w-3 h-3 ${isLowCredits ? 'text-warning' : 'text-primary'}`} />
-            <span className="text-[11px] font-mono font-bold">
+            <Zap className={`shrink-0 w-3 h-3 ${isLowCredits ? 'text-warning' : 'text-primary'}`} />
+            <span className="text-[11px] font-mono font-bold leading-none">
               {credits === null ? '…' : credits}
             </span>
           </Link>
