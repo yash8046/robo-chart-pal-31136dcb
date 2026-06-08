@@ -551,6 +551,7 @@ export default function CryptoPage() {
           </div>
         </div>
       </div>
+      <ProfileSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
     </DesktopLayout>
   );
 }
