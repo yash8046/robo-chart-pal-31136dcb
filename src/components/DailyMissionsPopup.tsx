@@ -1,4 +1,6 @@
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
+import { useEffect } from 'react';
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerOverlay, DrawerPortal } from '@/components/ui/drawer';
+import { DrawerPrimitive } from '@/components/ui/drawer';
 import type { DailyMission } from '@/hooks/useDailyMissions';
 import { Target, Zap, Check } from 'lucide-react';
 
