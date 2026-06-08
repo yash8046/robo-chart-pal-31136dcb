@@ -424,10 +424,9 @@ export default function CryptoPage() {
   return (
     <DesktopLayout>
       <div className="flex-1 flex flex-col gap-4 p-4 overflow-hidden">
-        {/* Top: Summary + search + tabs */}
+        {/* Top: search + tabs + right cluster (matches stocks layout) */}
         <div className={`flex items-center gap-4 flex-shrink-0 ${isCompactDesktop ? 'flex-wrap' : ''}`}>
-          <div className={isCompactDesktop ? 'basis-full' : 'flex-1'}><CryptoSummary /></div>
-          <div className={`relative ${isCompactDesktop ? 'flex-1 min-w-[420px]' : 'w-64'}`}>
+          <div className={`relative ${isCompactDesktop ? 'flex-1 min-w-[420px]' : 'flex-1 max-w-xl'}`}>
             <div className="flex items-center gap-2.5 glass-surface rounded-xl px-3 py-2.5">
               <Search className="w-4 h-4 text-muted-foreground/40 flex-shrink-0" />
               <input type="text" placeholder="Search pairs…" value={searchQuery}
@@ -482,6 +481,16 @@ export default function CryptoPage() {
                 </button>
               );
             })}
+          </div>
+          <div className="flex items-center gap-3 flex-shrink-0 ml-auto">
+            <Link to="/credits" className={`flex items-center gap-1.5 px-3 py-2 rounded-full transition-all ${
+              isLowCredits ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'
+            }`}>
+              <Zap className="w-3.5 h-3.5" />
+              <span className="text-xs font-mono font-bold">{credits === null ? '…' : credits}</span>
+            </Link>
+            <DailyMissionsButton />
+            <NotificationCenter />
           </div>
         </div>
 
