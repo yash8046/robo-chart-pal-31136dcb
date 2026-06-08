@@ -88,6 +88,23 @@ export default function TopBar() {
             </div>
           )}
 
+          {/* Daily Missions button */}
+          {user && missions.length > 0 && (
+            <button
+              onClick={() => setMissionsOpen(true)}
+              className="relative flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 hover:bg-primary/15 transition-all active:scale-90"
+              aria-label="Daily missions"
+              title="Daily missions"
+            >
+              <Target className="w-3.5 h-3.5 text-primary" />
+              {pendingMissions > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-1 rounded-full bg-warning text-[8px] font-bold text-warning-foreground flex items-center justify-center border border-background">
+                  {pendingMissions}
+                </span>
+              )}
+            </button>
+          )}
+
           {/* Credit pill */}
           <Link to="/credits" className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full transition-all duration-200 ${
             isLowCredits
