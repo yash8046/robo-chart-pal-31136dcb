@@ -89,7 +89,7 @@ export default function TopBar() {
           )}
 
           {/* Daily Missions button */}
-          {user && missions.length > 0 && (
+          {user && (
             <button
               onClick={() => setMissionsOpen(true)}
               className="relative flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 hover:bg-primary/15 transition-all active:scale-90"

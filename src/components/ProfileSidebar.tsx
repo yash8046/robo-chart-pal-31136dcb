@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import {
   Trophy, Wallet, AlertTriangle, Shield, FileText, LogOut, Settings,
-  ChevronRight, TrendingUp, BarChart3, Flame, Moon, Sun, Crown, Monitor
+  ChevronRight, TrendingUp, TrendingDown, BarChart3, Flame, Moon, Sun, Crown, Monitor
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdminRole } from '@/hooks/useAdminRole';
@@ -189,9 +189,11 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
               highlight={isLowCredits}
             />
             <QuickStat
-              icon={<TrendingUp className={`w-3 h-3 ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`} />}
+              icon={totalPnl >= 0
+                ? <TrendingUp className="w-3 h-3 text-gain" />
+                : <TrendingDown className="w-3 h-3 text-loss" />}
               label="P&L"
-              value={`${totalPnl >= 0 ? '+' : ''}${formatMoneyINR(Math.abs(totalPnl), { decimals: 0 })}`}
+              value={`${totalPnl >= 0 ? '+' : '-'}${formatMoneyINR(Math.abs(totalPnl), { decimals: 0 })}`}
               valueColor={totalPnl >= 0 ? 'text-gain' : 'text-loss'}
             />
             <QuickStat
