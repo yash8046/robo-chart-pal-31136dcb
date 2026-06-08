@@ -34,11 +34,11 @@ export default function DailyMissionsButton() {
         aria-label="Daily missions"
         title="Daily missions"
       >
-        <DartboardIcon className="w-4 h-4 text-primary" />
+        <Zap className="w-4 h-4 text-primary" fill="currentColor" strokeWidth={1.5} />
         {pendingMissions > 0 && (
           <span
             className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-[3px] rounded-full text-[9px] font-extrabold text-white flex items-center justify-center leading-none ring-2 ring-background shadow-sm"
-            style={{ background: 'linear-gradient(135deg, hsl(var(--warning)), hsl(var(--warning) / 0.75))' }}
+            style={{ background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary) / 0.7))' }}
           >
             {pendingMissions}
           </span>
