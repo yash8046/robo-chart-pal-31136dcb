@@ -28,6 +28,7 @@ const GoogleAuth = registerPlugin<GoogleAuthPlugin>('GoogleAuth');
  */
 export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
   // ── Attempt 1: Custom native plugin (CM → Legacy cascade handled in Java) ──
+  let nativePluginMissing = false;
   try {
     console.log('[CapacitorAuth] Trying GoogleAuth native plugin...');
     const result = await GoogleAuth.signIn();
@@ -40,75 +41,66 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
         token: idToken,
       });
       if (error) throw error;
-      console.log('[CapacitorAuth] Supabase session created (' + result.method + ')');
       return {};
     }
+    return { error: new Error('Google Sign-In returned no token. Please try again.') };
   } catch (e: any) {
     const msg = e?.message || String(e);
     const code = e?.code || '';
+    console.warn('[CapacitorAuth] Native plugin error:', code, msg);
 
-    // User cancelled both pickers — genuine cancellation
     if (/CANCELLED|cancelled/i.test(msg) || code === 'CANCELLED') {
-      console.log('[CapacitorAuth] User cancelled sign-in');
       return { error: new Error('Sign-in cancelled') };
     }
-
-    // Network error — tell the user
     if (/NETWORK_ERROR/i.test(code) || /network/i.test(msg)) {
-      console.warn('[CapacitorAuth] Network error during sign-in');
       return { error: new Error('Network error. Please check your connection and try again.') };
     }
-
-    // No Google accounts on device
     if (/NO_ACCOUNTS/i.test(code)) {
-      console.warn('[CapacitorAuth] No Google accounts on device');
       return { error: new Error('No Google account found. Please add one in Settings.') };
     }
-
-    // Play Services unavailable
     if (/PLAY_SERVICES/i.test(code) || /play.?services/i.test(msg)) {
-      console.warn('[CapacitorAuth] Play Services unavailable');
       return { error: new Error('Google Play Services is unavailable. Please update it and try again.') };
     }
-
-    // Plugin not available (e.g. iOS) — cascade to Firebase plugin
-    if (/not.?implemented|not.?available|plugin/i.test(msg)) {
-      console.log('[CapacitorAuth] Native plugin not available, cascading to Firebase plugin...');
+    // Developer / configuration error (statusCode 10 — SHA-1 / package mismatch).
+    // Common on sideloaded APKs whose signing key isn't registered with the
+    // Google OAuth client. Firebase fallback won't fix this — surface it.
+    if (/configuration|developer.?error|sha-?1|package/i.test(msg)) {
+      return { error: new Error('Google Sign-In configuration error (likely SHA-1 / signing key mismatch for this APK build). Please use email/password, or install the official Play Store build.') };
+    }
+    // Plugin genuinely not registered (iOS / web / missing native code) — only
+    // then try Firebase as a safety net.
+    if (/not.?implemented|UNIMPLEMENTED|plugin.+not.+available|is not implemented/i.test(msg)) {
+      nativePluginMissing = true;
     } else {
-      console.warn('[CapacitorAuth] Native plugin error, cascading to Firebase:', msg);
+      // Surface the real error instead of masking it as "not available".
+      return { error: new Error(msg || 'Google Sign-In failed. Please try again.') };
     }
   }
 
-  // ── Attempt 2: Firebase Authentication plugin (safety net) ──
+  if (!nativePluginMissing) {
+    return { error: new Error('Google Sign-In failed. Please try again or use email/password.') };
+  }
+
+  // ── Attempt 2: Firebase Authentication plugin (only when native plugin is missing) ──
   try {
-    console.log('[CapacitorAuth] Trying Firebase Authentication plugin...');
+    console.log('[CapacitorAuth] Native plugin missing — trying Firebase Authentication plugin...');
     const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
     const result = await FirebaseAuthentication.signInWithGoogle();
     const idToken = result.credential?.idToken;
-
-    if (!idToken) {
-      throw new Error('No ID token from Firebase plugin');
-    }
+    if (!idToken) throw new Error('No ID token from Firebase plugin');
 
     const { error } = await supabase.auth.signInWithIdToken({
       provider: 'google',
       token: idToken,
     });
     if (error) throw error;
-    console.log('[CapacitorAuth] Supabase session created via Firebase plugin');
     return {};
   } catch (e: any) {
     const msg = e?.message || String(e);
-    if (/cancelled|CANCELLED/i.test(msg)) {
-      console.log('[CapacitorAuth] User cancelled Firebase sign-in');
-      return { error: new Error('Sign-in cancelled') };
-    }
-    console.warn('[CapacitorAuth] Firebase plugin also failed:', msg);
+    if (/cancelled|CANCELLED/i.test(msg)) return { error: new Error('Sign-in cancelled') };
+    console.error('[CapacitorAuth] Firebase fallback failed:', msg);
+    return { error: new Error(msg || 'Google Sign-In is not available. Please use email/password instead.') };
   }
-
-  // ── All native methods exhausted — no web redirect, show clear error ──
-  console.error('[CapacitorAuth] All native sign-in methods failed');
-  return { error: new Error('Google Sign-In is not available on this device. Please use email/password instead.') };
 }
 
 /**
