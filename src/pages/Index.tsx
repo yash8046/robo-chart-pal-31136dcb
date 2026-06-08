@@ -26,7 +26,7 @@ import MarketIndices from '@/components/MarketIndices';
 import RecentlyViewedStocks from '@/components/RecentlyViewedStocks';
 import RecommendedForYou from '@/components/RecommendedForYou';
 import ProfileSidebar from '@/components/ProfileSidebar';
-import DailyMissionsButton from '@/components/DailyMissionsButton';
+
 // RegionOnboarding removed — region selection now lives inside OnboardingFlow.
 import RegionInfoCard from '@/components/onboarding/RegionInfoCard';
 import { useUserRegion } from '@/hooks/useUserRegion';
@@ -389,7 +389,6 @@ const Index = () => {
                 <Zap className="w-3 h-3" />
                 <span className="text-[11px] font-mono font-bold">{credits === null ? '…' : credits}</span>
               </Link>
-              <DailyMissionsButton />
               <NotificationCenter />
               <button
                 type="button"

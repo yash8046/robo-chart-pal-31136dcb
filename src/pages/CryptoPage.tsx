@@ -21,7 +21,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import NotificationCenter from '@/components/NotificationCenter';
-import DailyMissionsButton from '@/components/DailyMissionsButton';
+
 import AchievementIcon from '@/components/AchievementIcon';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
@@ -266,7 +266,6 @@ export default function CryptoPage() {
                   <Zap className="w-3 h-3" />
                   <span className="text-[11px] font-mono font-bold">{credits === null ? '…' : credits}</span>
                 </Link>
-                <DailyMissionsButton />
                 <NotificationCenter />
                 <button
                   type="button"
