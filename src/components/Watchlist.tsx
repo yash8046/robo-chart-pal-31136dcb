@@ -34,6 +34,7 @@ const REGION_TABS: { key: RegionFilter; label: string; flag?: string }[] = [
 
 export default function Watchlist() {
   const { watchlist, updatePrice, loadUserWatchlist, watchlistLoaded } = useTradingStore();
+  const activeCurrency = useActiveCurrency();
   const navigate = useNavigate();
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [masterStocks, setMasterStocks] = useState<MasterStock[]>([]);
