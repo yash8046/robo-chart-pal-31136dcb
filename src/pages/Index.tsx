@@ -31,6 +31,7 @@ import ProfileSidebar from '@/components/ProfileSidebar';
 import RegionInfoCard from '@/components/onboarding/RegionInfoCard';
 import { useUserRegion } from '@/hooks/useUserRegion';
 import NotificationCenter from '@/components/NotificationCenter';
+import DailyMissionsButton from '@/components/DailyMissionsButton';
 import AchievementIcon from '@/components/AchievementIcon';
 import DesktopLayout from '@/components/DesktopLayout';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
