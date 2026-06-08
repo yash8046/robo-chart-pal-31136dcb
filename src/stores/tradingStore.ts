@@ -8,6 +8,7 @@ import { assertFreshStockQuote, isStockMarketOpen, isLikelyMarketHoliday, lastKn
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { calculateCharges, calculateRealizedPnL, setExitChargeUsdInr, type ChargeMarket } from '@/lib/tradingCharges';
+import { requireAuth } from '@/lib/guestMode';
 
 const formatINR = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -587,6 +588,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   executeTrade: async (symbol, side, price, quantity, yahooSymbol) => {
     // Reset outcome tracker so UI can read the result of THIS attempt.
     set({ lastTradeOutcome: null });
+    if (!requireAuth('Paper Trading', 'Sign in to place paper trades and track your portfolio.')) return false;
     if (isFeatureEnabled('paper_trading_kill', false)) throw new Error('Paper trading is temporarily disabled');
     const userId = await getUserId();
     if (!userId) return false;
@@ -753,6 +755,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   },
 
   placeLimitBuyOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity, options) => {
+    if (!requireAuth('Limit Orders', 'Sign in to place limit orders.')) return false;
     if (isFeatureEnabled('paper_trading_kill', false)) throw new Error('Paper trading is temporarily disabled');
     const userId = await getUserId();
     if (!userId) return false;
@@ -795,6 +798,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
 
   placeLimitSellOrder: async (symbol, yahooSymbol, stockName, limitPrice, quantity, options) => {
+    if (!requireAuth('Limit Orders', 'Sign in to place limit orders.')) return false;
     if (isFeatureEnabled('paper_trading_kill', false)) throw new Error('Paper trading is temporarily disabled');
     const userId = await getUserId();
     if (!userId) return false;
@@ -1146,6 +1150,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   },
 
   placeBracketOrder: async (symbol, yahooSymbol, stockName, entryPrice, quantity, stopLossPrice, targetPrice) => {
+    if (!requireAuth('Bracket Orders', 'Sign in to place bracket orders.')) return false;
     const userId = await getUserId();
     if (!userId) return false;
 

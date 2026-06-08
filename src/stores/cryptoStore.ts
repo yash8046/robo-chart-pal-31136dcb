@@ -7,6 +7,7 @@ import { fetchLiveTicker, fetchAllTickers } from '@/lib/binanceApi';
 import { assertFreshCryptoTicker, logTradePrice } from '@/lib/tradePriceSafety';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { calculateCharges, calculateRealizedPnL } from '@/lib/tradingCharges';
+import { requireAuth } from '@/lib/guestMode';
 
 export interface CryptoPosition {
   id: string;
@@ -346,6 +347,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   },
 
   executeTrade: async (pair, side, price, quantity) => {
+    if (!requireAuth('Crypto Trading', 'Sign in to place crypto paper trades.')) return false;
     if (!isFeatureEnabled('crypto_enabled', true) || isFeatureEnabled('paper_trading_kill', false)) return false;
     const userId = await getUserId();
     if (!userId) return false;
@@ -509,6 +511,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   },
 
   placeLimitOrder: async (pair, limitPriceUsd, quantity, ttlMs = 7 * 24 * 60 * 60 * 1000, side = 'buy') => {
+    if (!requireAuth('Limit Orders', 'Sign in to place crypto limit orders.')) return null;
     if (!(limitPriceUsd > 0) || !(quantity > 0)) return null;
     const state = get();
     const limitPriceInr = limitPriceUsd * state.usdToInr;
@@ -554,6 +557,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   },
 
   placeBracketOrder: async (pair, entryPriceUsd, quantity, stopLossPriceUsd, targetPriceUsd, ttlMs = 7 * 24 * 60 * 60 * 1000) => {
+    if (!requireAuth('Bracket Orders', 'Sign in to place crypto bracket orders.')) return null;
     if (!(entryPriceUsd > 0) || !(quantity > 0)) return null;
     if (!(stopLossPriceUsd > 0) || !(targetPriceUsd > 0)) return null;
     // Bracket invariants (BUY entry only): SL < entry < TP.
@@ -603,6 +607,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   // spawns two pending sell children (stop_loss + target) sharing a bracket
   // group id. checkLimitOrders already handles OCO between them.
   placeSellBracketOnHolding: async (pair, quantity, stopLossPriceUsd, targetPriceUsd, ttlMs = 7 * 24 * 60 * 60 * 1000) => {
+    if (!requireAuth('Bracket Orders', 'Sign in to place crypto bracket orders.')) return null;
     if (!(quantity > 0) || !(stopLossPriceUsd > 0) || !(targetPriceUsd > 0)) return null;
     const state = get();
     const pos = state.positions.find((p) => p.pair === pair);
