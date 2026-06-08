@@ -1,7 +1,6 @@
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import DailyMissionsCard from '@/components/DailyMissionsCard';
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import type { DailyMission } from '@/hooks/useDailyMissions';
-import { Target } from 'lucide-react';
+import { Target, Zap, Check } from 'lucide-react';
 
 interface Props {
   open: boolean;
@@ -11,35 +10,97 @@ interface Props {
 
 export default function DailyMissionsPopup({ open, onOpenChange, missions }: Props) {
   const completed = missions.filter(m => m.completed).length;
+  const totalXp = missions.reduce((s, m) => s + (m.completed ? m.xpReward : 0), 0);
+  const possibleXp = missions.reduce((s, m) => s + m.xpReward, 0);
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md rounded-3xl p-0 overflow-hidden border-border/40">
-        <DialogHeader className="px-5 pt-5 pb-2">
-          <DialogTitle className="flex items-center gap-2 text-base">
-            <div className="p-1.5 rounded-xl bg-primary/10">
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <DrawerContent className="max-h-[88dvh] rounded-t-3xl border-border/40 px-0">
+        <DrawerHeader className="px-5 pt-3 pb-2">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-primary/10">
               <Target className="w-4 h-4 text-primary" />
             </div>
-            <span>Today's Missions</span>
-            <span className="ml-auto text-[11px] font-mono text-primary/70">
-              {completed}/{missions.length}
-            </span>
-          </DialogTitle>
-        </DialogHeader>
-        <div className="pb-4 -mx-4">
-          {missions.length > 0 ? (
-            <DailyMissionsCard missions={missions} />
-          ) : (
-            <div className="px-6 py-8 text-center text-sm text-muted-foreground/60">
+            <div className="flex-1 min-w-0 text-left">
+              <DrawerTitle className="text-[15px] leading-tight">Today's Missions</DrawerTitle>
+              <p className="text-[11px] text-muted-foreground/70 mt-0.5">
+                {completed}/{missions.length} done · +{totalXp}/{possibleXp} XP
+              </p>
+            </div>
+          </div>
+        </DrawerHeader>
+
+        <div className="px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] overflow-y-auto -mt-1">
+          {missions.length === 0 ? (
+            <div className="py-12 text-center text-sm text-muted-foreground/60">
               No missions yet — check back soon.
             </div>
+          ) : (
+            <div className="space-y-2">
+              {missions.map(m => (
+                <div
+                  key={m.id}
+                  className={`flex items-center gap-3 rounded-2xl p-3 transition-all ${m.completed ? 'opacity-70' : ''}`}
+                  style={{
+                    background: m.completed
+                      ? 'hsl(172 66% 50% / 0.06)'
+                      : 'hsl(var(--card) / 0.7)',
+                    border: m.completed
+                      ? '1px solid hsl(172 66% 50% / 0.18)'
+                      : '1px solid hsl(var(--border) / 0.45)',
+                  }}
+                >
+                  <div className="shrink-0">
+                    {m.completed ? (
+                      <div
+                        className="w-9 h-9 rounded-full flex items-center justify-center"
+                        style={{ background: 'hsl(172 66% 50% / 0.18)' }}
+                      >
+                        <Check className="w-4 h-4 text-primary" />
+                      </div>
+                    ) : (
+                      <div className="w-9 h-9 rounded-full border border-muted-foreground/25 flex items-center justify-center">
+                        <span className="text-[10px] font-bold text-muted-foreground/70">
+                          {m.progress}/{m.target}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex-1 min-w-0">
+                    <p className={`text-[13px] font-semibold leading-tight ${m.completed ? 'text-muted-foreground line-through' : 'text-foreground'}`}>
+                      {m.title}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground/60 mt-0.5 leading-snug">
+                      {m.description}
+                    </p>
+                    {!m.completed && (
+                      <div className="mt-2 h-1.5 rounded-full overflow-hidden" style={{ background: 'hsl(var(--muted) / 0.4)' }}>
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{
+                            width: `${Math.max(3, (m.progress / m.target) * 100)}%`,
+                            background: 'linear-gradient(90deg, hsl(var(--primary)), hsl(var(--primary) / 0.55))',
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="shrink-0 flex items-center gap-0.5 px-2 py-1 rounded-full bg-primary/10">
+                    <Zap className="w-3 h-3 text-primary" />
+                    <span className="text-[10px] font-bold text-primary">+{m.xpReward}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
-        </div>
-        <div className="px-5 pb-5 -mt-1">
-          <p className="text-[10px] text-muted-foreground/55 text-center leading-relaxed">
+
+          <p className="mt-4 text-[10px] text-muted-foreground/50 text-center leading-relaxed px-4">
             Complete missions to earn XP, level up, and unlock achievements.
           </p>
         </div>
-      </DialogContent>
-    </Dialog>
+      </DrawerContent>
+    </Drawer>
   );
 }
