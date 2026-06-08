@@ -1,7 +1,19 @@
 import { useEffect } from 'react';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import type { DailyMission } from '@/hooks/useDailyMissions';
-import { Target, Zap, Check } from 'lucide-react';
+import { Target, Zap, Check, TrendingUp, Eye, Bot, LineChart, BookOpen, Flame, Trophy, Sparkles } from 'lucide-react';
+
+function pickMissionIcon(m: DailyMission) {
+  const s = `${m.id} ${m.title} ${m.description}`.toLowerCase();
+  if (/trade|buy|sell|position|order/.test(s)) return TrendingUp;
+  if (/ai|bot|insight|analy/.test(s)) return Bot;
+  if (/chart|draw|indicator/.test(s)) return LineChart;
+  if (/watch|view|explore|browse/.test(s)) return Eye;
+  if (/learn|read|tutorial|lesson/.test(s)) return BookOpen;
+  if (/streak|daily|login/.test(s)) return Flame;
+  if (/achiev|level|xp|reward/.test(s)) return Trophy;
+  return Sparkles;
+}
 
 interface Props {
   open: boolean;
