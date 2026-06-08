@@ -258,7 +258,6 @@ export default function CryptoPage() {
                 <span className="text-base font-bold text-foreground tracking-tight">AlgoInsight</span>
               </div>
               <div className="flex items-center gap-2">
-                <DailyMissionsButton />
                 <Link
                   to="/credits"
                   className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full transition-all ${
@@ -268,6 +267,7 @@ export default function CryptoPage() {
                   <Zap className="w-3 h-3" />
                   <span className="text-[11px] font-mono font-bold">{credits === null ? '…' : credits}</span>
                 </Link>
+                <DailyMissionsButton />
                 <NotificationCenter />
                 <button
                   type="button"
