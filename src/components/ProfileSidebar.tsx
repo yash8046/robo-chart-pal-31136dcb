@@ -215,7 +215,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                 aria-expanded={themeOpen}
                 className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl hover:bg-muted/40 transition-colors active:scale-[0.99]"
               >
-                {theme === 'light' ? <Sun className="w-4 h-4 shrink-0 text-warning" strokeWidth={2.5} /> : theme === 'dark' ? <Moon className="w-4 h-4 shrink-0 text-primary" strokeWidth={2.5} /> : <Monitor className="w-4 h-4 shrink-0 text-muted-foreground" strokeWidth={2.5} />}
+                {theme === 'light' ? <Sun className="w-4 h-4 shrink-0 text-warning" strokeWidth={2.5} /> : theme === 'dark' ? <Moon className="w-4 h-4 shrink-0 text-primary" strokeWidth={2.5} /> : <SystemIcon className="w-4 h-4 shrink-0 text-muted-foreground" strokeWidth={2.5} />}
                 <span className="text-[11px] font-semibold text-foreground flex-1 text-left">Theme</span>
                 <span className="text-[10px] font-semibold text-muted-foreground capitalize">{theme === 'system' ? 'Auto' : theme}</span>
                 <ChevronRight className={`w-3.5 h-3.5 text-muted-foreground transition-transform ${themeOpen ? 'rotate-90' : ''}`} />
