@@ -21,7 +21,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import NotificationCenter from '@/components/NotificationCenter';
-import DailyMissionsButton from '@/components/DailyMissionsButton';
+
 import AchievementIcon from '@/components/AchievementIcon';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
