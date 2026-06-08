@@ -41,7 +41,10 @@ function isEqual(a: ProfileRow, b: ProfileRow) {
     .every(k => (a[k] || '') === (b[k] || ''));
 }
 
-export default function ProfileSettingsSection() {
+export default function ProfileSettingsSection({
+  showProfile = true,
+  showAppearance = true,
+}: { showProfile?: boolean; showAppearance?: boolean } = {}) {
   const { user } = useAuth();
   const { theme: currentTheme, setTheme } = useTheme();
   const tzList = useMemo(() => allTimezones(), []);
@@ -100,6 +103,7 @@ export default function ProfileSettingsSection() {
 
   return (
     <>
+      {showProfile && (
       <section className="px-4 pt-6">
         <div className="flex items-center gap-2 mb-3">
           <UserIcon className="w-4 h-4 text-primary" />
@@ -162,7 +166,9 @@ export default function ProfileSettingsSection() {
           )}
         </div>
       </section>
+      )}
 
+      {showAppearance && (
       <section className="px-4 pt-6">
         <div className="flex items-center gap-2 mb-3">
           <Sun className="w-4 h-4 text-primary" />
@@ -188,6 +194,7 @@ export default function ProfileSettingsSection() {
           })}
         </div>
       </section>
+      )}
 
       <style>{`
         .ps-input {
