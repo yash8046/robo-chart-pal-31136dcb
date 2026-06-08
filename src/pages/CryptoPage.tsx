@@ -491,6 +491,17 @@ export default function CryptoPage() {
             </Link>
             <DailyMissionsButton />
             <NotificationCenter />
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="relative flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-transform"
+              style={{ background: 'hsl(var(--primary) / 0.15)' }}
+            >
+              <div className={`w-full h-full rounded-full bg-gradient-to-br ${avatarPreset.gradient} flex items-center justify-center`}>
+                <AchievementIcon name={avatarPreset.icon} className="w-4 h-4 text-primary" />
+              </div>
+              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-gain border-2 border-background shadow-[0_0_6px_hsl(142_71%_45%/0.4)]" />
+            </button>
           </div>
         </div>
 
