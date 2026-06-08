@@ -183,7 +183,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
           {/* Quick stats */}
           <div className="grid grid-cols-3 gap-2">
             <QuickStat
-              icon={<Wallet className={`w-3 h-3 ${isLowCredits ? 'text-warning' : 'text-primary'}`} fill="currentColor" />}
+              icon={<Wallet className={`w-3 h-3 ${isLowCredits ? 'text-warning' : 'text-primary'}`} strokeWidth={2.5} />}
               label="Credits"
               value={credits === null ? '…' : String(credits)}
               highlight={isLowCredits}
