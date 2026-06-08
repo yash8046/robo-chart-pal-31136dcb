@@ -506,6 +506,7 @@ export default function CryptoPage() {
           )}
           {activeTab === 'holdings' && (
             <div className="flex-1 overflow-y-auto scrollbar-thin space-y-4">
+              <CryptoSummary />
               <button
                 type="button"
                 onClick={() => navigate('/portfolio/crypto/performance')}
