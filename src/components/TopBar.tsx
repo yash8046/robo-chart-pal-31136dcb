@@ -1,21 +1,40 @@
-import { useState } from 'react';
-import { Activity, Zap, BarChart3, Bitcoin, FlaskConical, Blocks } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Activity, Zap, BarChart3, Bitcoin, FlaskConical, Blocks, Target } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useCredits } from '@/hooks/useCredits';
+import { useGamificationContext } from '@/contexts/GamificationContext';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
 import AchievementIcon from '@/components/AchievementIcon';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import NotificationCenter from '@/components/NotificationCenter';
+import DailyMissionsPopup from '@/components/DailyMissionsPopup';
 
 export default function TopBar() {
   const location = useLocation();
   const { user, signOut } = useAuth();
   const isMobile = useIsMobile();
   const { credits } = useCredits();
+  const { missions } = useGamificationContext();
   const isLowCredits = credits !== null && credits <= 4;
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [missionsOpen, setMissionsOpen] = useState(false);
+
+  // Auto-show daily missions popup once per local day
+  useEffect(() => {
+    if (!user || missions.length === 0) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const key = `missions_popup_shown:${user.id}:${today}`;
+    if (localStorage.getItem(key)) return;
+    const t = setTimeout(() => {
+      setMissionsOpen(true);
+      localStorage.setItem(key, '1');
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [user, missions.length]);
+
+  const pendingMissions = missions.filter(m => !m.completed).length;
 
   const mainNavLinks = [
     { to: '/', label: 'Stock', icon: Activity },
@@ -69,6 +88,23 @@ export default function TopBar() {
             </div>
           )}
 
+          {/* Daily Missions button */}
+          {user && missions.length > 0 && (
+            <button
+              onClick={() => setMissionsOpen(true)}
+              className="relative flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 hover:bg-primary/15 transition-all active:scale-90"
+              aria-label="Daily missions"
+              title="Daily missions"
+            >
+              <Target className="w-3.5 h-3.5 text-primary" />
+              {pendingMissions > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-1 rounded-full bg-warning text-[8px] font-bold text-warning-foreground flex items-center justify-center border border-background">
+                  {pendingMissions}
+                </span>
+              )}
+            </button>
+          )}
+
           {/* Credit pill */}
           <Link to="/credits" className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full transition-all duration-200 ${
             isLowCredits
@@ -104,6 +140,7 @@ export default function TopBar() {
       </header>
 
       <ProfileSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <DailyMissionsPopup open={missionsOpen} onOpenChange={setMissionsOpen} missions={missions} />
     </>
   );
 }

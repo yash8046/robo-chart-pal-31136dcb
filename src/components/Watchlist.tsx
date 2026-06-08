@@ -68,6 +68,22 @@ export default function Watchlist() {
     return () => clearInterval(id);
   }, []);
 
+  // Hydrate from localStorage cache so values don't flash to ₹0/$0 while loading.
+  useEffect(() => {
+    if (watchlist.length === 0) return;
+    try {
+      const raw = localStorage.getItem('watchlist_price_cache');
+      if (!raw) return;
+      const cache = JSON.parse(raw) as Record<string, { price: number; prevClose: number }>;
+      watchlist.forEach(item => {
+        if (item.price === 0 && cache[item.symbol]?.price) {
+          updatePrice(item.symbol, cache[item.symbol].price, cache[item.symbol].prevClose);
+        }
+      });
+    } catch {}
+    // intentionally only on mount + when watchlist symbols list changes
+  }, [watchlist.length]);
+
   useEffect(() => {
     if (watchlist.length === 0) return;
     const fetchAll = async () => {
@@ -78,7 +94,14 @@ export default function Watchlist() {
             try {
               const data = await fetchYahooFinanceData(item.symbol, '1D');
               if (data.regularMarketPrice) {
-                updatePrice(item.symbol, data.regularMarketPrice, data.previousClose || data.regularMarketPrice);
+                const prev = data.previousClose || data.regularMarketPrice;
+                updatePrice(item.symbol, data.regularMarketPrice, prev);
+                try {
+                  const raw = localStorage.getItem('watchlist_price_cache');
+                  const cache = raw ? JSON.parse(raw) : {};
+                  cache[item.symbol] = { price: data.regularMarketPrice, prevClose: prev };
+                  localStorage.setItem('watchlist_price_cache', JSON.stringify(cache));
+                } catch {}
               }
             } catch (e) {
               console.warn(`Failed to fetch ${item.symbol}:`, e);
