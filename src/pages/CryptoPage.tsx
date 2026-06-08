@@ -21,6 +21,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import NotificationCenter from '@/components/NotificationCenter';
+import DailyMissionsButton from '@/components/DailyMissionsButton';
 
 import AchievementIcon from '@/components/AchievementIcon';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
@@ -257,6 +258,7 @@ export default function CryptoPage() {
                 <span className="text-base font-bold text-foreground tracking-tight">AlgoInsight</span>
               </div>
               <div className="flex items-center gap-2">
+                <DailyMissionsButton />
                 <Link
                   to="/credits"
                   className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full transition-all ${

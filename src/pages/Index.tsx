@@ -31,6 +31,7 @@ import ProfileSidebar from '@/components/ProfileSidebar';
 import RegionInfoCard from '@/components/onboarding/RegionInfoCard';
 import { useUserRegion } from '@/hooks/useUserRegion';
 import NotificationCenter from '@/components/NotificationCenter';
+import DailyMissionsButton from '@/components/DailyMissionsButton';
 import AchievementIcon from '@/components/AchievementIcon';
 import DesktopLayout from '@/components/DesktopLayout';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
@@ -383,6 +384,7 @@ const Index = () => {
               <span className="text-base font-bold text-foreground tracking-tight">AlgoInsight</span>
             </div>
             <div className="flex items-center gap-2">
+              <DailyMissionsButton />
               <Link data-tour="credits" to="/credits" className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full transition-all ${
                 isLowCredits ? 'bg-warning/10 text-warning' : 'bg-primary/10 text-primary'
               }`}>
