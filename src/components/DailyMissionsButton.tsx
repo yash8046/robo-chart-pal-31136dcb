@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Zap } from 'lucide-react';
+import DartboardIcon from '@/components/DartboardIcon';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import DailyMissionsPopup from '@/components/DailyMissionsPopup';
