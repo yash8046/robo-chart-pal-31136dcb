@@ -225,7 +225,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                   {([
                     { key: 'light', label: 'Light', Icon: Sun },
                     { key: 'dark', label: 'Dark', Icon: Moon },
-                    { key: 'system', label: 'Auto', Icon: Monitor },
+                    { key: 'system', label: 'Auto', Icon: SystemIcon },
                   ] as const).map(({ key, label, Icon }) => {
                     const active = (theme ?? 'system') === key;
                     return (
