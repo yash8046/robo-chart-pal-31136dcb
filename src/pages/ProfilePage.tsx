@@ -211,8 +211,6 @@ export default function ProfilePage() {
         {/* ─── Profile Details (editable) ─── */}
         <ProfileSettingsSection showAppearance={false} />
 
-        {/* ─── Daily Missions ─── */}
-        <DailyMissionsCard missions={missions} />
 
         {/* ─── Overall Achievement Progress ─── */}
         <div className="mx-4 mt-4 mb-3 rounded-2xl p-4" style={{
