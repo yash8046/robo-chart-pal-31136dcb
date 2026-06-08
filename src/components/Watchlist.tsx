@@ -2,7 +2,8 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { getUsdToInrRate } from '@/lib/exchangeRate';
+import { getUsdToInrRate, formatPrice as formatActivePrice } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { Search, X, Star, BookmarkPlus, ArrowUpRight, ArrowDownRight, Plus, GripVertical } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -33,6 +34,7 @@ const REGION_TABS: { key: RegionFilter; label: string; flag?: string }[] = [
 
 export default function Watchlist() {
   const { watchlist, updatePrice, loadUserWatchlist, watchlistLoaded } = useTradingStore();
+  const activeCurrency = useActiveCurrency();
   const navigate = useNavigate();
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [masterStocks, setMasterStocks] = useState<MasterStock[]>([]);
@@ -177,8 +179,7 @@ export default function Watchlist() {
 
   const formatPrice = (item: { price: number; yahooSymbol?: string }) => {
     const isUS = !isIndianSymbol(item.yahooSymbol);
-    const price = isUS ? item.price * usdToInr : item.price;
-    return '₹' + price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return formatActivePrice(item.price, isUS ? 'USD' : 'INR');
   };
 
   return (
@@ -194,7 +195,7 @@ export default function Watchlist() {
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[9px] text-muted-foreground/45 font-mono hidden xs:inline">
-            $1 = ₹{usdToInr.toFixed(2)}
+            {activeCurrency === 'USD' ? `₹1 = $${(1 / usdToInr).toFixed(4)}` : `$1 = ₹${usdToInr.toFixed(2)}`}
           </span>
           {watchlist.length > 1 && (
             <button
