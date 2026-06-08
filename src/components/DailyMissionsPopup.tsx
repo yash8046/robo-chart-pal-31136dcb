@@ -15,7 +15,7 @@ export default function DailyMissionsPopup({ open, onOpenChange, missions }: Pro
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-h-[88dvh] rounded-t-3xl border-border/40 px-0">
+      <DrawerContent className="max-h-[88dvh] rounded-t-3xl border-border/40 px-0 z-[200]">
         <DrawerHeader className="px-5 pt-3 pb-2">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-primary/10">
