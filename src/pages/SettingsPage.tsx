@@ -8,7 +8,7 @@ import DesktopLayout from '@/components/DesktopLayout';
 import TopBar from '@/components/TopBar';
 import NotificationSettings from '@/components/NotificationSettings';
 import NotificationsMarketsSection from '@/components/settings/NotificationsMarketsSection';
-import ProfileSettingsSection from '@/components/settings/ProfileSettingsSection';
+
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
@@ -104,8 +104,6 @@ export default function SettingsPage() {
 
         <main className="flex-1 overflow-y-auto pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]">
 
-          {/* ─── Profile + Appearance ─── */}
-          <ProfileSettingsSection />
 
 
           {/* ─── Account Region ─── */}

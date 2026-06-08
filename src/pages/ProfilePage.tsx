@@ -16,6 +16,7 @@ import { buildLearningStats, buildExtendedTrackingStats } from '@/lib/achievemen
 import AchievementIcon from '@/components/AchievementIcon';
 import DailyMissionsCard from '@/components/DailyMissionsCard';
 import AvatarPicker from '@/components/AvatarPicker';
+import ProfileSettingsSection from '@/components/settings/ProfileSettingsSection';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useSipTransactions } from '@/hooks/useSipData';
@@ -209,6 +210,9 @@ export default function ProfilePage() {
 
         {/* ─── Daily Missions ─── */}
         <DailyMissionsCard missions={missions} />
+
+        {/* ─── Profile Details (editable) ─── */}
+        <ProfileSettingsSection />
 
         {/* ─── Overall Achievement Progress ─── */}
         <div className="mx-4 mt-4 mb-3 rounded-2xl p-4" style={{
