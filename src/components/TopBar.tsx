@@ -16,8 +16,25 @@ export default function TopBar() {
   const { user, signOut } = useAuth();
   const isMobile = useIsMobile();
   const { credits } = useCredits();
+  const { missions } = useGamificationContext();
   const isLowCredits = credits !== null && credits <= 4;
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [missionsOpen, setMissionsOpen] = useState(false);
+
+  // Auto-show daily missions popup once per local day
+  useEffect(() => {
+    if (!user || missions.length === 0) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const key = `missions_popup_shown:${user.id}:${today}`;
+    if (localStorage.getItem(key)) return;
+    const t = setTimeout(() => {
+      setMissionsOpen(true);
+      localStorage.setItem(key, '1');
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [user, missions.length]);
+
+  const pendingMissions = missions.filter(m => !m.completed).length;
 
   const mainNavLinks = [
     { to: '/', label: 'Stock', icon: Activity },
