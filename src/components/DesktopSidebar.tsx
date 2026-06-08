@@ -30,7 +30,7 @@ export default function DesktopSidebar() {
 
   return (
     <>
-      <aside className="group/sidebar w-20 hover:w-[280px] focus-within:w-[280px] flex-shrink-0 h-full flex flex-col border-r border-sidebar-border/40 bg-sidebar/95 backdrop-blur-xl transition-[width] duration-300 ease-out overflow-hidden shadow-[8px_0_32px_hsl(var(--background)/0.35)]">
+      <aside className="group/sidebar w-20 hover:w-[280px] focus-within:w-[280px] flex-shrink-0 h-full flex flex-col bg-sidebar/95 backdrop-blur-xl transition-[width] duration-300 ease-out overflow-hidden">
         {/* Logo */}
         <div className="h-[76px] flex items-center px-5 border-b border-sidebar-border/30">
           <div className="w-10 h-10 rounded-xl bg-primary/10 shadow-[0_0_18px_hsl(var(--primary)/0.18)] flex items-center justify-center flex-shrink-0">
