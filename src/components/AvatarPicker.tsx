@@ -29,13 +29,17 @@ export default function AvatarPicker({ onClose }: Props) {
     }
     setSaving(true);
     await supabase.auth.updateUser({ data: { avatar_preset: selected } });
-    // Also update profiles table
-    await supabase.from('profiles').update({ avatar_preset: selected }).eq('id', user.id);
+    // Update profiles table (best effort; ignore if RLS blocks)
+    try { await supabase.from('profiles').update({ avatar_preset: selected }).eq('id', user.id); } catch {}
+    // Force the supabase client to refresh the locally-cached session so
+    // user_metadata.avatar_preset is up-to-date before we close the picker.
+    try { await supabase.auth.refreshSession(); } catch {}
     trackFeatureUse('avatar_changed').catch(() => {});
     setSaving(false);
     onClose();
-    // Refresh to pick up new metadata
-    window.location.reload();
+    // Hard reload guarantees every consumer (TopBar, ProfileSidebar, DesktopSidebar)
+    // picks up the new metadata in one frame without stale-closure issues.
+    setTimeout(() => window.location.reload(), 50);
   };
 
   return (
