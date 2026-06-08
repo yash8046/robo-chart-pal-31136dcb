@@ -99,6 +99,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isGuest, setIsGuest] = useState<boolean>(() => isGuestMode());
+
+  // Keep React state in sync with the guestMode flag (changed from other modules).
+  useEffect(() => subscribeGuestMode((on) => setIsGuest(on)), []);
+
+  // A real authenticated session always wins over guest mode.
+  useEffect(() => {
+    if (user && isGuestMode()) setGuestMode(false);
+  }, [user]);
+
+  const enterGuestMode = useCallback(() => {
+    setGuestMode(true);
+    setIsGuest(true);
+  }, []);
 
   /**
    * If the signed-in user is banned, sign them out and route to /banned.
@@ -232,11 +246,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await import('@/lib/pushNotifications').then(m => m.detachPushNotifications(currentUserId)).catch(() => {});
     supabase.removeAllChannels();
     resetUserScopedState();
+    setGuestMode(false);
     await supabase.auth.signOut();
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, signOut }}>
+    <AuthContext.Provider value={{ user, session, loading, isGuest, enterGuestMode, signOut }}>
       {children}
     </AuthContext.Provider>
   );
