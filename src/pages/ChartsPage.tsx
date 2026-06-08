@@ -292,7 +292,7 @@ export default function ChartsPage() {
   const safeLeftInset = 'var(--app-safe-area-inset-left, env(safe-area-inset-left, 0px))';
 
   return (
-    <DesktopLayout hideSidebar>
+    <DesktopLayout>
     <div
       className="chart-safe-boundary-debug flex flex-col h-[100dvh] overflow-hidden"
       style={{
