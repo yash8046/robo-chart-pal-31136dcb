@@ -140,6 +140,7 @@ export default function TopBar() {
       </header>
 
       <ProfileSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <DailyMissionsPopup open={missionsOpen} onOpenChange={setMissionsOpen} missions={missions} />
     </>
   );
 }
