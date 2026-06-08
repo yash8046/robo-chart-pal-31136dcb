@@ -73,18 +73,27 @@ export default function DailyMissionsPopup({ open, onOpenChange, missions }: Pro
                   <div className="shrink-0">
                     {m.completed ? (
                       <div
-                        className="w-9 h-9 rounded-full flex items-center justify-center"
+                        className="w-10 h-10 rounded-full flex items-center justify-center"
                         style={{ background: 'hsl(172 66% 50% / 0.18)' }}
                       >
-                        <Check className="w-4 h-4 text-primary" />
+                        <Check className="w-4 h-4 text-primary" strokeWidth={3} />
                       </div>
-                    ) : (
-                      <div className="w-9 h-9 rounded-full border border-muted-foreground/25 flex items-center justify-center">
-                        <span className="text-[10px] font-bold text-muted-foreground/70">
-                          {m.progress}/{m.target}
-                        </span>
-                      </div>
-                    )}
+                    ) : (() => {
+                      const Icon = pickMissionIcon(m);
+                      const pct = Math.min(100, Math.max(0, (m.progress / m.target) * 100));
+                      return (
+                        <div
+                          className="relative w-10 h-10 rounded-full flex items-center justify-center"
+                          style={{
+                            background: `conic-gradient(hsl(var(--primary)) ${pct}%, hsl(var(--muted) / 0.35) ${pct}%)`,
+                          }}
+                        >
+                          <div className="absolute inset-[2px] rounded-full bg-card flex items-center justify-center">
+                            <Icon className="w-[15px] h-[15px] text-primary" strokeWidth={2.25} />
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="flex-1 min-w-0">
