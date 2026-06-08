@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Target } from 'lucide-react';
+import DartboardIcon from '@/components/DartboardIcon';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import DailyMissionsPopup from '@/components/DailyMissionsPopup';
@@ -34,7 +34,7 @@ export default function DailyMissionsButton() {
         aria-label="Daily missions"
         title="Daily missions"
       >
-        <Target className="w-3.5 h-3.5 text-primary" />
+        <DartboardIcon className="w-4 h-4 text-primary" />
         {pendingMissions > 0 && (
           <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-1 rounded-full bg-warning text-[8px] font-bold text-warning-foreground flex items-center justify-center border border-background">
             {pendingMissions}
