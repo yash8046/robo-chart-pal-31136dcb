@@ -183,7 +183,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
           {/* Quick stats */}
           <div className="grid grid-cols-3 gap-2">
             <QuickStat
-              icon={<Wallet className={`w-3 h-3 ${isLowCredits ? 'text-warning' : 'text-primary'}`} />}
+              icon={<Wallet className={`w-3 h-3 ${isLowCredits ? 'text-warning' : 'text-primary'}`} fill="currentColor" />}
               label="Credits"
               value={credits === null ? '…' : String(credits)}
               highlight={isLowCredits}
@@ -213,7 +213,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                 aria-expanded={themeOpen}
                 className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl hover:bg-muted/40 transition-colors active:scale-[0.99]"
               >
-                {theme === 'light' ? <Sun className="w-4 h-4 shrink-0 text-warning" /> : theme === 'dark' ? <Moon className="w-4 h-4 shrink-0 text-primary" /> : <Monitor className="w-4 h-4 shrink-0 text-muted-foreground" />}
+                {theme === 'light' ? <Sun className="w-4 h-4 shrink-0 text-warning" fill="currentColor" /> : theme === 'dark' ? <Moon className="w-4 h-4 shrink-0 text-primary" fill="currentColor" /> : <Monitor className="w-4 h-4 shrink-0 text-muted-foreground" fill="currentColor" />}
                 <span className="text-[11px] font-semibold text-foreground flex-1 text-left">Theme</span>
                 <span className="text-[10px] font-semibold text-muted-foreground capitalize">{theme === 'system' ? 'Auto' : theme}</span>
                 <ChevronRight className={`w-3.5 h-3.5 text-muted-foreground transition-transform ${themeOpen ? 'rotate-90' : ''}`} />
@@ -234,7 +234,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                           active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                         }`}
                       >
-                        <Icon className="w-3 h-3 shrink-0" />
+                        <Icon className="w-3 h-3 shrink-0" fill="currentColor" />
                         {label}
                       </button>
                     );
@@ -247,7 +247,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
             )}
             <MenuItem icon={Trophy} label="Achievements" color="text-warning" onClick={() => go('/profile')} badge={totalTrades > 0 ? '🔥' : ''} />
             <MenuItem icon={Settings} label="Settings" color="text-primary" onClick={() => go('/settings')} />
-            <MenuItem icon={Wallet} label="Credits" color={isLowCredits ? 'text-warning' : 'text-primary'} onClick={() => go('/credits')} />
+            <MenuItem icon={Wallet} label="Credits" color={isLowCredits ? 'text-warning' : 'text-primary'} onClick={() => go('/credits')} filled />
             <MenuItem icon={AlertTriangle} label="Disclaimer" color="text-warning" onClick={() => go('/disclaimer')} />
             <MenuItem icon={Shield} label="Privacy Policy" color="text-primary" onClick={() => go('/privacy')} />
             <MenuItem icon={FileText} label="Terms of Service" color="text-gain" onClick={() => go('/terms')} />
@@ -289,15 +289,15 @@ function QuickStat({ icon, label, value, highlight, valueColor }: {
   );
 }
 
-function MenuItem({ icon: Icon, label, color, onClick, badge }: {
-  icon: React.ElementType; label: string; color: string; onClick: () => void; badge?: string;
+function MenuItem({ icon: Icon, label, color, onClick, badge, filled }: {
+  icon: React.ElementType; label: string; color: string; onClick: () => void; badge?: string; filled?: boolean;
 }) {
   return (
     <button
       onClick={onClick}
       className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-xl hover:bg-accent/20 transition-all active:scale-[0.97]"
     >
-      <Icon className={`w-4 h-4 ${color}`} />
+      <Icon className={`w-4 h-4 ${color}`} fill={filled ? "currentColor" : undefined} />
       <span className="text-[11px] font-semibold text-foreground flex-1 text-left">{label}</span>
       {badge && <span className="text-xs">{badge}</span>}
       <ChevronRight className="w-3 h-3 text-muted-foreground/30" />
