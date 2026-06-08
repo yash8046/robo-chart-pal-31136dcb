@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { Zap, Mail, Lock, User, ArrowRight } from 'lucide-react';
+import { Zap, Mail, Lock, User, ArrowRight, UserCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { isNative, nativeGoogleSignIn } from '@/lib/capacitorAuth';
 import { lovable } from '@/integrations/lovable/index';
 import { suppressAdsFor } from '@/lib/adService';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -20,6 +21,16 @@ export default function AuthPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const signupEnabled = useFeatureEnabled('signup_enabled');
   const emailVerificationEnabled = useFeatureEnabled('email_verification_enabled');
+  const { enterGuestMode } = useAuth();
+
+  const handleContinueAsGuest = () => {
+    enterGuestMode();
+    try {
+      window.location.hash = '#/';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    } catch {}
+  };
+
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
