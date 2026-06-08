@@ -289,15 +289,15 @@ function QuickStat({ icon, label, value, highlight, valueColor }: {
   );
 }
 
-function MenuItem({ icon: Icon, label, color, onClick, badge }: {
-  icon: React.ElementType; label: string; color: string; onClick: () => void; badge?: string;
+function MenuItem({ icon: Icon, label, color, onClick, badge, filled }: {
+  icon: React.ElementType; label: string; color: string; onClick: () => void; badge?: string; filled?: boolean;
 }) {
   return (
     <button
       onClick={onClick}
       className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-xl hover:bg-accent/20 transition-all active:scale-[0.97]"
     >
-      <Icon className={`w-4 h-4 ${color}`} />
+      <Icon className={`w-4 h-4 ${color}`} fill={filled ? "currentColor" : undefined} />
       <span className="text-[11px] font-semibold text-foreground flex-1 text-left">{label}</span>
       {badge && <span className="text-xs">{badge}</span>}
       <ChevronRight className="w-3 h-3 text-muted-foreground/30" />
