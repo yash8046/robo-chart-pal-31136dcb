@@ -266,7 +266,6 @@ export default function CryptoPage() {
                   <Zap className="w-3 h-3" />
                   <span className="text-[11px] font-mono font-bold">{credits === null ? '…' : credits}</span>
                 </Link>
-                <DailyMissionsButton />
                 <NotificationCenter />
                 <button
                   type="button"
