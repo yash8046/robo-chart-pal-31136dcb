@@ -5,8 +5,9 @@ import { useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import {
   Trophy, Wallet, AlertTriangle, Shield, FileText, LogOut, Settings,
-  ChevronRight, TrendingUp, TrendingDown, BarChart3, Flame, Moon, Sun, Crown, Monitor
+  ChevronRight, TrendingUp, TrendingDown, BarChart3, Flame, Moon, Sun, Crown, Monitor, Smartphone
 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdminRole } from '@/hooks/useAdminRole';
 import { useGamificationContext } from '@/contexts/GamificationContext';
