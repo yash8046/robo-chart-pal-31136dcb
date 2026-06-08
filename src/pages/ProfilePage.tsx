@@ -14,7 +14,7 @@ import { getUserCounter } from '@/lib/userLocalStorage';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
 import { buildLearningStats, buildExtendedTrackingStats } from '@/lib/achievementStatsBuilder';
 import AchievementIcon from '@/components/AchievementIcon';
-import DailyMissionsCard from '@/components/DailyMissionsCard';
+
 import AvatarPicker from '@/components/AvatarPicker';
 import ProfileSettingsSection from '@/components/settings/ProfileSettingsSection';
 
@@ -33,7 +33,7 @@ export default function ProfilePage() {
   const { user } = useAuth();
   const {
     xp, level, tag, progress, xpToNext, xpInLevel,
-    unlockedAchievements, streak, missions, trackFeatureUse, trackingVersion,
+    unlockedAchievements, streak, trackFeatureUse, trackingVersion,
   } = useGamificationContext();
   const { trades, positions, watchlist } = useTradingStore();
   const { trades: cryptoTrades, positions: cryptoPositions } = useCryptoStore();
@@ -211,8 +211,6 @@ export default function ProfilePage() {
         {/* ─── Profile Details (editable) ─── */}
         <ProfileSettingsSection showAppearance={false} />
 
-        {/* ─── Daily Missions ─── */}
-        <DailyMissionsCard missions={missions} />
 
         {/* ─── Overall Achievement Progress ─── */}
         <div className="mx-4 mt-4 mb-3 rounded-2xl p-4" style={{
