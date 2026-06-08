@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { Zap, Mail, Lock, User, ArrowRight } from 'lucide-react';
+import { Zap, Mail, Lock, User, ArrowRight, UserCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { isNative, nativeGoogleSignIn } from '@/lib/capacitorAuth';
 import { lovable } from '@/integrations/lovable/index';
 import { suppressAdsFor } from '@/lib/adService';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -20,6 +21,16 @@ export default function AuthPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const signupEnabled = useFeatureEnabled('signup_enabled');
   const emailVerificationEnabled = useFeatureEnabled('email_verification_enabled');
+  const { enterGuestMode } = useAuth();
+
+  const handleContinueAsGuest = () => {
+    enterGuestMode();
+    try {
+      window.location.hash = '#/';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    } catch {}
+  };
+
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -240,6 +251,18 @@ export default function AuthPage() {
             </button>
           </div>
         </div>
+
+        <button
+          onClick={handleContinueAsGuest}
+          className="mt-4 w-full py-2.5 bg-secondary/60 border border-border rounded-lg text-sm text-foreground hover:bg-accent transition-colors flex items-center justify-center gap-2"
+        >
+          <UserCircle2 className="w-4 h-4" />
+          Continue as guest
+        </button>
+        <p className="text-[10px] text-muted-foreground text-center mt-1.5">
+          You'll need to sign in to trade, run backtests, or use AI features.
+        </p>
+
 
 
         <p className="text-[11px] text-muted-foreground text-center mt-4">Paper trading platform · No real money involved · v4.9</p>

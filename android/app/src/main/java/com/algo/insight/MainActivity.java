@@ -23,7 +23,7 @@ public class MainActivity extends BridgeActivity {
     //      Android system setting.
     //   3. Apply the matching explicit launch theme BEFORE super.onCreate so
     //      Capacitor and the native splash handoff use the same brand surface.
-    private static final int BRAND_BG_DARK  = Color.parseColor("#111827");
+    private static final int BRAND_BG_DARK  = Color.parseColor("#000000");
     private static final int BRAND_BG_LIGHT = Color.parseColor("#F4F7FB");
 
     private boolean shouldUseDarkTheme() {

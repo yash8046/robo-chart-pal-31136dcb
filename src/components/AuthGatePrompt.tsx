@@ -1,0 +1,77 @@
+import { useEffect, useState } from 'react';
+import { Zap, LogIn } from 'lucide-react';
+import { subscribeRequireAuth, setGuestMode, type RequireAuthDetail } from '@/lib/guestMode';
+
+/**
+ * Global modal that appears when a guest tries to perform a gated action
+ * (trades, AI, backtests, watchlist writes, etc.). It dispatches the user
+ * to the auth screen on confirm.
+ */
+export default function AuthGatePrompt() {
+  const [open, setOpen] = useState(false);
+  const [detail, setDetail] = useState<RequireAuthDetail>({});
+
+  useEffect(() => {
+    return subscribeRequireAuth((d) => {
+      setDetail(d);
+      setOpen(true);
+    });
+  }, []);
+
+  if (!open) return null;
+
+  const goAuth = () => {
+    setGuestMode(false);
+    setOpen(false);
+    try {
+      if (!window.location.hash.startsWith('#/auth')) {
+        window.location.hash = '#/auth';
+      }
+      // Force a re-render of route tree by triggering hashchange.
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    } catch {}
+  };
+
+  const title = detail.feature ? `Sign in to use ${detail.feature}` : 'Sign in required';
+  const desc =
+    detail.description ||
+    'This feature needs an account. Sign in to save data, run trades, and use AI insights.';
+
+  return (
+    <div
+      className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+      onClick={() => setOpen(false)}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className="w-full max-w-sm bg-card border border-border rounded-2xl p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-center gap-2 mb-4">
+          <div className="p-2 rounded-lg bg-primary/20">
+            <Zap className="w-5 h-5 text-primary" />
+          </div>
+          <span className="text-lg font-bold text-foreground">AlgoInsight</span>
+        </div>
+        <h3 className="text-base font-semibold text-foreground text-center mb-2">{title}</h3>
+        <p className="text-sm text-muted-foreground text-center mb-6">{desc}</p>
+        <div className="flex flex-col gap-2">
+          <button
+            onClick={goAuth}
+            className="w-full py-3 bg-primary text-primary-foreground font-semibold rounded-lg hover:opacity-90 transition-opacity flex items-center justify-center gap-2 text-sm"
+          >
+            <LogIn className="w-4 h-4" />
+            Sign in / Create account
+          </button>
+          <button
+            onClick={() => setOpen(false)}
+            className="w-full py-2.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          >
+            Keep browsing as guest
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
