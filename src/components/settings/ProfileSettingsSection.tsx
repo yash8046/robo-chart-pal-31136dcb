@@ -28,14 +28,22 @@ type ProfileRow = {
   theme_preference: string | null;
 };
 
+const EMPTY: ProfileRow = {
+  full_name: '', gender: '', contact_number: '', country: 'India',
+  notification_timezone: detectUserTimezone(), theme_preference: 'system',
+};
+
+function isEqual(a: ProfileRow, b: ProfileRow) {
+  return (['full_name','gender','contact_number','country','notification_timezone'] as const)
+    .every(k => (a[k] || '') === (b[k] || ''));
+}
+
 export default function ProfileSettingsSection() {
   const { user } = useAuth();
   const { theme: currentTheme, setTheme } = useTheme();
   const tzList = useMemo(() => allTimezones(), []);
-  const [row, setRow] = useState<ProfileRow>({
-    full_name: '', gender: '', contact_number: '', country: 'India',
-    notification_timezone: detectUserTimezone(), theme_preference: 'system',
-  });
+  const [saved, setSaved] = useState<ProfileRow>(EMPTY);
+  const [row, setRow] = useState<ProfileRow>(EMPTY);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -45,23 +53,46 @@ export default function ProfileSettingsSection() {
         .from('profiles')
         .select('full_name,gender,contact_number,country,notification_timezone,theme_preference')
         .eq('id', user.id).maybeSingle();
-      if (data) setRow(prev => ({ ...prev, ...data }));
+      if (data) {
+        const merged = { ...EMPTY, ...data };
+        setSaved(merged);
+        setRow(merged);
+      }
     })();
   }, [user]);
 
-  const patch = async (p: Partial<ProfileRow>) => {
-    if (!user) return;
-    const next = { ...row, ...p };
-    setRow(next);
+  const dirty = !isEqual(row, saved);
+
+  const handleSave = async () => {
+    if (!user || !dirty) return;
     setSaving(true);
-    const { error } = await (supabase as any).from('profiles').update(p).eq('id', user.id);
+    const payload = {
+      full_name: row.full_name?.trim() || null,
+      gender: row.gender || null,
+      contact_number: row.contact_number?.trim() || null,
+      country: row.country || null,
+      notification_timezone: row.notification_timezone || null,
+    };
+    const { error } = await (supabase as any).from('profiles').update(payload).eq('id', user.id);
     setSaving(false);
-    if (error) toast.error('Could not save changes');
+    if (error) {
+      toast.error('Could not save changes');
+      return;
+    }
+    setSaved({ ...row, ...payload });
+    setRow(r => ({ ...r, ...payload }));
+    toast.success('Profile updated');
   };
 
+  const handleDiscard = () => setRow(saved);
+
+  // Theme is an instant preference — kept separate from the Save flow.
   const setThemePref = async (t: 'system' | 'dark' | 'light') => {
     setTheme(t);
-    await patch({ theme_preference: t });
+    if (!user) return;
+    await (supabase as any).from('profiles').update({ theme_preference: t }).eq('id', user.id);
+    setSaved(s => ({ ...s, theme_preference: t }));
+    setRow(r => ({ ...r, theme_preference: t }));
   };
 
   return (
@@ -75,27 +106,28 @@ export default function ProfileSettingsSection() {
 
           <Field label="Full name">
             <input className="ps-input" value={row.full_name || ''} maxLength={80}
-              onChange={(e) => setRow(r => ({ ...r, full_name: e.target.value }))}
-              onBlur={() => patch({ full_name: row.full_name?.trim() || null })} />
+              onChange={(e) => setRow(r => ({ ...r, full_name: e.target.value }))} />
           </Field>
           <Field label="Gender">
-            <select className="ps-input" value={row.gender || ''} onChange={(e) => patch({ gender: e.target.value || null })}>
+            <select className="ps-input" value={row.gender || ''}
+              onChange={(e) => setRow(r => ({ ...r, gender: e.target.value }))}>
               <option value="">—</option>
               {GENDERS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
             </select>
           </Field>
           <Field label="Contact number" hint="Optional">
             <input className="ps-input" type="tel" inputMode="tel" value={row.contact_number || ''}
-              onChange={(e) => setRow(r => ({ ...r, contact_number: e.target.value.replace(/[^\d+\s-]/g, '').slice(0, 20) }))}
-              onBlur={() => patch({ contact_number: row.contact_number?.trim() || null })} />
+              onChange={(e) => setRow(r => ({ ...r, contact_number: e.target.value.replace(/[^\d+\s-]/g, '').slice(0, 20) }))} />
           </Field>
           <Field label="Country">
-            <select className="ps-input" value={row.country || 'India'} onChange={(e) => patch({ country: e.target.value })}>
+            <select className="ps-input" value={row.country || 'India'}
+              onChange={(e) => setRow(r => ({ ...r, country: e.target.value }))}>
               {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
           </Field>
           <Field label="Timezone">
-            <select className="ps-input font-mono text-[12px]" value={row.notification_timezone || detectUserTimezone()} onChange={(e) => patch({ notification_timezone: e.target.value })}>
+            <select className="ps-input font-mono text-[12px]" value={row.notification_timezone || detectUserTimezone()}
+              onChange={(e) => setRow(r => ({ ...r, notification_timezone: e.target.value }))}>
               <optgroup label="Common">{COMMON_TIMEZONES.map(tz => <option key={tz} value={tz}>{tz}</option>)}</optgroup>
               {tzList.length > COMMON_TIMEZONES.length && (
                 <optgroup label="All">
@@ -104,7 +136,25 @@ export default function ProfileSettingsSection() {
               )}
             </select>
           </Field>
-          {saving && <p className="text-[10px] text-muted-foreground/60">Saving…</p>}
+
+          <div className="flex gap-2 pt-2">
+            <button
+              type="button"
+              onClick={handleDiscard}
+              disabled={!dirty || saving}
+              className="flex-1 py-2.5 rounded-xl bg-card/60 border border-border/40 text-xs font-bold text-foreground active:scale-[0.98] disabled:opacity-40"
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={!dirty || saving}
+              className="flex-[2] py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold active:scale-[0.98] disabled:opacity-50"
+            >
+              {saving ? 'Saving…' : dirty ? 'Save changes' : 'Saved'}
+            </button>
+          </div>
         </div>
       </section>
 
@@ -119,7 +169,7 @@ export default function ProfileSettingsSection() {
             { v: 'dark'   as const, icon: Moon, label: 'Dark' },
             { v: 'light'  as const, icon: Sun, label: 'Light' },
           ].map(opt => {
-            const active = (row.theme_preference || currentTheme) === opt.v;
+            const active = (saved.theme_preference || currentTheme) === opt.v;
             return (
               <button key={opt.v} onClick={() => setThemePref(opt.v)}
                 className={`p-3 rounded-2xl border-2 flex flex-col items-center gap-1.5 active:scale-[0.98] transition-all ${
@@ -142,7 +192,6 @@ export default function ProfileSettingsSection() {
         }
         .ps-input:focus { border-color: hsl(var(--primary) / 0.55); }
         select.ps-input option { background: hsl(var(--card)); color: hsl(var(--foreground)); }
-
       `}</style>
     </>
   );
