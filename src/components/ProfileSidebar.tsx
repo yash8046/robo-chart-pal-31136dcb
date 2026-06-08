@@ -247,7 +247,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
             )}
             <MenuItem icon={Trophy} label="Achievements" color="text-warning" onClick={() => go('/profile')} badge={totalTrades > 0 ? '🔥' : ''} />
             <MenuItem icon={Settings} label="Settings" color="text-primary" onClick={() => go('/settings')} />
-            <MenuItem icon={Wallet} label="Credits" color={isLowCredits ? 'text-warning' : 'text-primary'} onClick={() => go('/credits')} filled />
+            <MenuItem icon={Wallet} label="Credits" color={isLowCredits ? 'text-warning' : 'text-primary'} onClick={() => go('/credits')} />
             <MenuItem icon={AlertTriangle} label="Disclaimer" color="text-warning" onClick={() => go('/disclaimer')} />
             <MenuItem icon={Shield} label="Privacy Policy" color="text-primary" onClick={() => go('/privacy')} />
             <MenuItem icon={FileText} label="Terms of Service" color="text-gain" onClick={() => go('/terms')} />
