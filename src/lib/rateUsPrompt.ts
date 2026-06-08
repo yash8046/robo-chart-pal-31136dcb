@@ -31,24 +31,24 @@ export function maybePromptRateUs() {
   if (s.rated) return;
 
   const now = Date.now();
+  // First prompt: show right after the user's very first qualifying action (1st trade),
+  // with a tiny delay so it doesn't fight the trade-success toast.
   if (!s.firstSeenAt) {
-    // First successful action ever — record but don't prompt yet,
-    // give the user a moment before the first ask.
-    write({ ...s, firstSeenAt: now });
+    write({ ...s, firstSeenAt: now, lastShownAt: now });
+    setTimeout(() => showRateToast(), 2500);
     return;
   }
 
-  // Wait at least ~1 day after the very first action before first prompt
-  if (now - s.firstSeenAt < 1 * DAY) return;
-
-  const gapDays = 2 + Math.floor(Math.random() * 2); // 2 or 3 days
-  if (s.lastShownAt && now - s.lastShownAt < gapDays * DAY) return;
-
-  // Stop nagging after a few dismissals
-  if ((s.dismissedCount || 0) >= 5) return;
+  // Subsequent prompts: 3 day gap, only if user hasn't already dismissed it.
+  // Once dismissed even once, stop nagging — the user clearly isn't interested right now.
+  if ((s.dismissedCount || 0) >= 1) return;
+  if (s.lastShownAt && now - s.lastShownAt < 3 * DAY) return;
 
   write({ ...s, lastShownAt: now });
+  showRateToast();
+}
 
+function showRateToast() {
   const openStore = () => {
     write({ ...read(), rated: true });
     const url = Capacitor.isNativePlatform() ? PLAY_URL : WEB_URL;
