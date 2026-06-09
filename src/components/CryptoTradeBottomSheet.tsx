@@ -14,6 +14,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateRuleBasedSignal, type OHLCV } from '@/lib/technicalIndicators';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
+import LowCreditsPopup from '@/components/LowCreditsPopup';
+import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 
 interface AiSlTpSuggestion {
