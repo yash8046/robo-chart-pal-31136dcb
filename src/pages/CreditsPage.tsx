@@ -595,6 +595,28 @@ export default function CreditsPage() {
                   <h2 className="text-sm font-bold text-foreground">Subscription Plans</h2>
                   <p className="text-[10px] text-muted-foreground">Three plans, no sideways scrolling.</p>
                 </div>
+                <div className="flex rounded-2xl border p-0.5" style={{ borderColor: 'hsl(var(--border) / 0.55)', background: 'hsl(var(--background) / 0.36)' }}>
+                  <button
+                    onClick={() => setBillingCycle('monthly')}
+                    className={cn(
+                      'rounded-xl px-2.5 py-1 text-[10px] font-extrabold transition-all',
+                      billingCycle === 'monthly' ? 'text-primary-foreground shadow-sm' : 'text-muted-foreground'
+                    )}
+                    style={billingCycle === 'monthly' ? { background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--gain)))' } : undefined}
+                  >
+                    Monthly
+                  </button>
+                  <button
+                    onClick={() => setBillingCycle('yearly')}
+                    className={cn(
+                      'rounded-xl px-2.5 py-1 text-[10px] font-extrabold transition-all',
+                      billingCycle === 'yearly' ? 'text-primary-foreground shadow-sm' : 'text-muted-foreground'
+                    )}
+                    style={billingCycle === 'yearly' ? { background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--gain)))' } : undefined}
+                  >
+                    Yearly
+                  </button>
+                </div>
               </div>
 
               <div className="grid min-w-0 grid-cols-3 gap-2 overflow-visible">
