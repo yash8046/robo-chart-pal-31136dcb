@@ -17,75 +17,32 @@ import { useGamificationContext } from '@/contexts/GamificationContext';
 import GlassPopup from '@/components/ui/glass-popup';
 import { haptics } from '@/lib/haptics';
 
+const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', string[]> = {
+  starter_plus: ['20 Monthly Credits', '5 Daily Credits', 'Basic AI Reports', 'Trade History', '10 SIP Limit', 'Ads Supported'],
+  trader: ['100 Monthly Credits', '5 Daily Credits', 'Detailed AI Reports', 'Priority Analysis', 'Unlimited SIPs', 'Ad-Free'],
+  pro: ['250 Monthly Credits', '5 Daily Credits', 'Advanced AI Reports', 'Priority Analysis', 'Unlimited SIPs', 'Ad-Free'],
+};
+
 const PLAN_CARDS: {
   id: PlanType;
   name: string;
   price: string;
+  originalPrice?: string;
   period: string;
   icon: typeof Zap;
-  tag?: string;
   tone: 'starter' | 'trader' | 'pro';
   features: string[];
+  ctaLabel: string;
 }[] = [
-  {
-    id: 'starter_plus',
-    name: 'Starter',
-    price: '₹99',
-    period: '/mo',
-    icon: Zap,
-    tone: 'starter',
-    features: ['20 Monthly Credits', '5 Daily Credits', 'Trade History Unlocked', '10 SIP Limit'],
-  },
-  {
-    id: 'trader',
-    name: 'Trader',
-    price: '₹299',
-    period: '/mo',
-    icon: Star,
-    tag: 'Best Value',
-    tone: 'trader',
-    features: ['100 Monthly Credits', 'Daily Credits Included', 'Detailed AI Reports', 'Priority Analysis', 'Unlimited SIP', 'Ad-Free Experience', 'All Starter benefits'],
-  },
-  {
-    id: 'pro',
-    name: 'Pro',
-    price: '₹499',
-    period: '/mo',
-    icon: Crown,
-    tone: 'pro',
-    features: ['250 Monthly Credits', '5 Daily Credits', 'All benefits of Trader plan', 'Ad-Free Experience', 'Priority Access'],
-  },
+  { id: 'starter_plus', name: 'Starter', price: '₹99', period: '/month', icon: Zap, tone: 'starter', features: COMPACT_FEATURES.starter_plus, ctaLabel: 'Get Started' },
+  { id: 'trader', name: 'Trader', price: '₹299', period: '/month', icon: Star, tone: 'trader', features: COMPACT_FEATURES.trader, ctaLabel: 'Choose Plan' },
+  { id: 'pro', name: 'Pro', price: '₹499', period: '/month', icon: Crown, tone: 'pro', features: COMPACT_FEATURES.pro, ctaLabel: 'Go Pro' },
 ];
 
 const YEARLY_PLAN_CARDS: typeof PLAN_CARDS = [
-  {
-    id: 'starter_plus',
-    name: 'Starter',
-    price: '₹999',
-    period: '/yr',
-    icon: Zap,
-    tone: 'starter',
-    features: ['20 Monthly Credits', '5 Daily Credits', 'Trade History Unlocked', '10 SIP Limit'],
-  },
-  {
-    id: 'trader',
-    name: 'Trader',
-    price: '₹2999',
-    period: '/yr',
-    icon: Star,
-    tag: 'Best Value',
-    tone: 'trader',
-    features: ['100 Monthly Credits', 'Daily Credits Included', 'Detailed AI Reports', 'Priority Analysis', 'Unlimited SIP', 'Ad-Free Experience', 'All Starter benefits'],
-  },
-  {
-    id: 'pro',
-    name: 'Pro',
-    price: '₹4999',
-    period: '/yr',
-    icon: Crown,
-    tone: 'pro',
-    features: ['250 Monthly Credits', '5 Daily Credits', 'All benefits of Trader plan', 'Ad-Free Experience', 'Priority Access'],
-  },
+  { id: 'starter_plus', name: 'Starter', price: '₹999', originalPrice: '₹1188', period: '/year', icon: Zap, tone: 'starter', features: COMPACT_FEATURES.starter_plus, ctaLabel: 'Get Started' },
+  { id: 'trader', name: 'Trader', price: '₹2999', originalPrice: '₹3588', period: '/year', icon: Star, tone: 'trader', features: COMPACT_FEATURES.trader, ctaLabel: 'Choose Plan' },
+  { id: 'pro', name: 'Pro', price: '₹4999', originalPrice: '₹5988', period: '/year', icon: Crown, tone: 'pro', features: COMPACT_FEATURES.pro, ctaLabel: 'Go Pro' },
 ];
 
 const CREDIT_PACKS = [
@@ -643,137 +600,115 @@ export default function CreditsPage() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-3 gap-2 items-stretch sm:gap-3">
                 {(billingCycle === 'monthly' ? PLAN_CARDS : YEARLY_PLAN_CARDS).map((p) => {
                   const isCurrent = p.id === plan;
                   const isPopular = p.id === 'trader';
-                  const isPro = p.tone === 'pro';
                   const Icon = p.icon;
                   const productId = billingCycle === 'yearly'
                     ? PLAY_PRODUCT_IDS.yearly[p.id as keyof typeof PLAY_PRODUCT_IDS.yearly]
                     : PLAY_PRODUCT_IDS.subscriptions[p.id as keyof typeof PLAY_PRODUCT_IDS.subscriptions];
                   const loadingThis = billingLoading === productId;
-                  const planBadge = isPopular ? 'Most Popular' : isPro ? 'For Professionals' : 'For Beginners';
-                  const tagline = isPopular ? 'For serious traders' : isPro ? 'Unlimited access' : 'Get started';
 
                   return (
                     <article
                       key={p.id}
                       className={cn(
-                        'relative rounded-3xl border backdrop-blur-xl transition-all duration-300 ease-material',
-                        isPopular && 'scale-[1.02]'
+                        'relative flex flex-col rounded-2xl border backdrop-blur-xl transition-all duration-300 ease-material',
+                        isPopular ? 'border-2' : 'border'
                       )}
                       style={{
                         background: isPopular
-                          ? 'linear-gradient(160deg, hsl(var(--card) / 0.85), hsl(var(--primary) / 0.14) 55%, hsl(190 90% 55% / 0.10))'
-                          : isPro
-                            ? 'linear-gradient(160deg, hsl(var(--card) / 0.82), hsl(268 88% 66% / 0.09))'
-                            : 'linear-gradient(160deg, hsl(var(--card) / 0.78), hsl(var(--background) / 0.42))',
-                        borderColor: isPopular
-                          ? 'hsl(var(--primary) / 0.45)'
-                          : isPro
-                            ? 'hsl(268 88% 66% / 0.30)'
-                            : 'hsl(var(--border) / 0.6)',
-                        boxShadow: isPopular
-                          ? '0 14px 44px -10px hsl(var(--primary) / 0.40), 0 0 0 1px hsl(var(--primary) / 0.18) inset'
-                          : '0 6px 20px -12px hsl(var(--background) / 0.9)',
+                          ? 'linear-gradient(160deg, hsl(var(--card) / 0.9), hsl(var(--primary) / 0.10))'
+                          : 'hsl(var(--card) / 0.6)',
+                        borderColor: isPopular ? 'hsl(var(--primary) / 0.65)' : 'hsl(var(--border) / 0.6)',
+                        boxShadow: isPopular ? '0 0 18px -2px hsl(var(--primary) / 0.35)' : 'none',
                       }}
                     >
-                      {/* Top badge */}
-                      <div className="absolute -top-2.5 left-5">
-                        <span
-                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[9px] font-black uppercase tracking-wider"
-                          style={{
-                            background: isPopular
-                              ? 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 90% 55%))'
-                              : isPro
-                                ? 'linear-gradient(135deg, hsl(268 88% 66%), hsl(290 80% 60%))'
-                                : 'hsl(var(--background) / 0.95)',
-                            color: (isPopular || isPro) ? 'hsl(var(--primary-foreground))' : 'hsl(var(--muted-foreground))',
-                            border: (isPopular || isPro) ? 'none' : '1px solid hsl(var(--border) / 0.6)',
-                            boxShadow: isPopular ? '0 4px 14px hsl(var(--primary) / 0.4)' : undefined,
-                          }}
-                        >
-                          {isPopular && <Star className="h-2.5 w-2.5" fill="currentColor" />}
-                          {planBadge}
-                        </span>
-                      </div>
-
-                      {isCurrent && (
-                        <div className="absolute -top-2.5 right-5">
+                      {isPopular && (
+                        <div className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap">
                           <span
-                            className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[9px] font-black uppercase tracking-wider"
-                            style={{ background: 'hsl(var(--gain) / 0.15)', borderColor: 'hsl(var(--gain) / 0.35)', color: 'hsl(var(--gain))' }}
+                            className="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-primary-foreground"
+                            style={{
+                              background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 90% 55%))',
+                              boxShadow: '0 2px 8px hsl(var(--primary) / 0.4)',
+                            }}
                           >
-                            <Check className="h-2.5 w-2.5" strokeWidth={3} /> Active
+                            <Star className="h-2 w-2" fill="currentColor" /> Popular
                           </span>
                         </div>
                       )}
 
-                      <div className="p-5">
-                        {/* Header row: icon + name on left, price on right */}
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-3">
-                            <div
-                              className="grid h-11 w-11 place-items-center rounded-2xl"
-                              style={{
-                                background: isPopular
-                                  ? 'linear-gradient(135deg, hsl(var(--primary) / 0.25), hsl(190 90% 55% / 0.18))'
-                                  : isPro
-                                    ? 'linear-gradient(135deg, hsl(268 88% 66% / 0.22), hsl(290 80% 60% / 0.14))'
-                                    : 'hsl(var(--background) / 0.55)',
-                                boxShadow: isPopular ? '0 0 24px hsl(var(--primary) / 0.25)' : undefined,
-                              }}
-                            >
-                              <Icon className={cn('h-5 w-5', isPopular ? 'text-primary' : isPro ? 'text-[hsl(280_85%_70%)]' : 'text-muted-foreground')} />
-                            </div>
-                            <div>
-                              <h3 className="text-base font-bold leading-tight text-foreground">{p.name}</h3>
-                              <p className="mt-0.5 text-[10px] font-medium text-muted-foreground">{tagline}</p>
-                            </div>
+                      <div className="flex flex-1 flex-col p-2.5 pt-3.5">
+                        {/* Header: icon + name */}
+                        <div className="flex flex-col items-center text-center">
+                          <div
+                            className="mb-1.5 grid h-8 w-8 place-items-center rounded-xl"
+                            style={{
+                              background: isPopular
+                                ? 'linear-gradient(135deg, hsl(var(--primary) / 0.25), hsl(190 90% 55% / 0.18))'
+                                : 'hsl(var(--background) / 0.55)',
+                            }}
+                          >
+                            <Icon className={cn('h-4 w-4', isPopular ? 'text-primary' : 'text-muted-foreground')} />
                           </div>
-                          <div className="text-right">
-                            <div className="text-2xl font-black tracking-tight text-foreground leading-none">{p.price}</div>
-                            <span className="mt-1 block text-[10px] font-semibold text-muted-foreground">
-                              {p.period === '/mo' ? '/month' : '/year'}
+                          <h3 className="text-[12px] font-bold leading-none text-foreground">{p.name}</h3>
+                        </div>
+
+                        {/* Price block */}
+                        <div className="mt-2 flex flex-col items-center text-center">
+                          {p.originalPrice && (
+                            <span className="text-[10px] font-medium text-muted-foreground line-through leading-none">
+                              {p.originalPrice}
+                            </span>
+                          )}
+                          <div className="mt-0.5 flex items-baseline justify-center gap-0.5">
+                            <span className="text-lg font-black leading-none tracking-tight text-foreground">
+                              {p.price}
                             </span>
                           </div>
+                          <span className="mt-0.5 text-[9px] font-semibold text-muted-foreground leading-none">
+                            {p.period}
+                          </span>
+                          {p.originalPrice && (
+                            <span
+                              className="mt-1.5 inline-flex items-center rounded-full px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider"
+                              style={{ background: 'hsl(var(--gain) / 0.16)', color: 'hsl(var(--gain))' }}
+                            >
+                              Save 16%
+                            </span>
+                          )}
                         </div>
 
                         {/* Divider */}
-                        <div
-                          className="my-4 h-px"
-                          style={{ background: 'linear-gradient(90deg, transparent, hsl(var(--border) / 0.6), transparent)' }}
-                        />
+                        <div className="my-2.5 h-px w-full" style={{ background: 'hsl(var(--border) / 0.5)' }} />
 
-                        {/* Features */}
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {/* Features — vertical list */}
+                        <ul className="flex flex-1 flex-col gap-1.5">
                           {p.features.map((feature) => (
-                            <div key={feature} className="flex items-center gap-2">
-                              <span
-                                className="grid h-4 w-4 shrink-0 place-items-center rounded-full"
-                                style={{ background: isPopular ? 'hsl(var(--primary) / 0.18)' : 'hsl(var(--gain) / 0.14)' }}
-                              >
-                                <Check className={cn('h-2.5 w-2.5', isPopular ? 'text-primary' : 'text-gain')} strokeWidth={3} />
-                              </span>
-                              <span className="text-[11px] font-medium leading-tight text-foreground/85">{feature}</span>
-                            </div>
+                            <li key={feature} className="flex items-start gap-1">
+                              <Check
+                                className={cn('h-2.5 w-2.5 mt-0.5 shrink-0', isPopular ? 'text-primary' : 'text-gain')}
+                                strokeWidth={3}
+                              />
+                              <span className="text-[9px] font-medium leading-tight text-foreground/85">{feature}</span>
+                            </li>
                           ))}
-                        </div>
+                        </ul>
 
                         {/* CTA */}
                         <button
                           onClick={() => handleUpgrade(p.id)}
                           disabled={isCurrent || loadingThis}
                           className={cn(
-                            'mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl text-[13px] font-extrabold transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60',
+                            'mt-3 flex h-9 w-full items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold tracking-wide transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60',
                             isPopular ? 'text-primary-foreground' : isCurrent ? 'text-muted-foreground' : 'border text-foreground'
                           )}
                           style={
                             isPopular
                               ? {
                                   background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 90% 55%))',
-                                  boxShadow: '0 8px 24px -6px hsl(var(--primary) / 0.55)',
+                                  boxShadow: '0 4px 14px -4px hsl(var(--primary) / 0.55)',
                                 }
                               : isCurrent
                                 ? { background: 'hsl(var(--muted) / 0.4)' }
@@ -781,13 +716,11 @@ export default function CreditsPage() {
                           }
                         >
                           {loadingThis ? (
-                            <>
-                              <Loader2 className="h-4 w-4 animate-spin" /> Opening…
-                            </>
+                            <Loader2 className="h-3 w-3 animate-spin" />
                           ) : isCurrent ? (
-                            'Current Plan'
+                            'Active'
                           ) : (
-                            'Choose Plan'
+                            p.ctaLabel
                           )}
                         </button>
                       </div>
