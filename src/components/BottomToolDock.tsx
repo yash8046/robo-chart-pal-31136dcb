@@ -264,6 +264,7 @@ export default function BottomToolDock({
     switch (id) {
       case 'draw':       setDrawSheetOpen(true); break;
       case 'candles':    onChartTypeChange?.('candles'); break;
+      case 'split':      window.dispatchEvent(new CustomEvent('chart:toggle-compare')); break;
       case 'indicators': onOpenIndicators();     break;
       case 'alerts':     onOpenAlerts();         break;
       case 'magnet':     onToggleMagnet();       break;
