@@ -169,15 +169,15 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
     setProcessing(true);
     try {
       if (orderType === 'bracket') {
-        const entryUsd = usdToInr > 0 ? limitPriceValue / usdToInr : 0;
+        // Sell-side bracket: SL+TP exit on existing holding (no entry/debit).
         const slUsd = usdToInr > 0 ? slValue / usdToInr : 0;
         const tpUsd = usdToInr > 0 ? tpValue / usdToInr : 0;
-        if (!(entryUsd > 0 && slUsd > 0 && tpUsd > 0)) {
-          toast.error('Enter valid entry / SL / TP prices');
+        if (!(slUsd > 0 && tpUsd > 0)) {
+          toast.error('Enter valid SL / TP prices');
           setProcessing(false);
           return;
         }
-        const placed = await placeBracketOrder(pair, entryUsd, qty, slUsd, tpUsd);
+        const placed = await placeSellBracketOnHolding(pair, qty, slUsd, tpUsd);
         if (!placed) {
           toast.error('Could not queue bracket order');
           setProcessing(false);
@@ -185,7 +185,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
         }
         setSuccess(true);
         triggerHaptic();
-        toast.success(`Bracket order queued at ${formatINR(limitPriceValue)} · SL ${formatINR(slValue)} · TP ${formatINR(tpValue)}`);
+        toast.success(`Bracket sell queued · SL ${formatINR(slValue)} · TP ${formatINR(tpValue)}`);
         trackActionForAd('order');
         setTimeout(() => { onClose(); }, 1500);
         return;
