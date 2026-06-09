@@ -66,6 +66,10 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
       const { error } = await supabase.auth.signInWithIdToken({
         provider: 'google',
         token: idToken,
+        // Credential Manager hashes the nonce we provide and embeds the hash in the
+        // ID token; Supabase requires the raw nonce here to verify the match.
+        // Legacy GoogleSignInClient does not use a nonce, so this is undefined.
+        nonce: result?.rawNonce,
       });
       if (error) throw error;
       return {};
