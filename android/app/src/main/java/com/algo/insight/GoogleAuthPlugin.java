@@ -339,7 +339,11 @@ public class GoogleAuthPlugin extends Plugin {
         }
         Log.e(TAG, "Rejecting Google Sign-In: code=" + code + ", message=" + message
                 + ", cmFailure=" + safe(credentialManagerFailure), throwable);
-        call.reject(message, code, throwable, details);
+        if (throwable instanceof Exception) {
+            call.reject(message, code, (Exception) throwable, details);
+        } else {
+            call.reject(message, code, details);
+        }
     }
 
     private void logConfig(Activity activity, PluginCall call) {
