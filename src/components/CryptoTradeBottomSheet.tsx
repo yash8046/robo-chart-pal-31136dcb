@@ -391,7 +391,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">
-                  Limit Price (₹ INR)
+                  Limit Price ({currentCurrencySymbol()} {activeCcy})
                 </label>
                 <span className="text-[10px] text-muted-foreground/40 font-mono">Mkt {priceInr > 0 ? formatINR(priceInr) : '…'}</span>
               </div>
@@ -401,7 +401,13 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                 step="0.01"
                 value={limitPrice}
                 onChange={e => setLimitPrice(e.target.value)}
-                placeholder={isBuy ? `e.g. ${Math.round(priceInr * 0.95).toLocaleString('en-IN')} (buy at or below)` : `e.g. ${Math.round(priceInr * 1.05).toLocaleString('en-IN')} (sell at or above)`}
+                placeholder={(() => {
+                  const refInr = isBuy ? priceInr * 0.95 : priceInr * 1.05;
+                  const ref = activeCcy === 'USD' && usdToInr > 0 ? refInr / usdToInr : refInr;
+                  const locale = activeCcy === 'USD' ? 'en-US' : 'en-IN';
+                  const num = activeCcy === 'USD' ? ref.toFixed(2) : Math.round(ref).toLocaleString(locale);
+                  return isBuy ? `e.g. ${num} (buy at or below)` : `e.g. ${num} (sell at or above)`;
+                })()}
                 className="w-full bg-muted/20 rounded-xl px-4 py-3 font-mono text-lg font-bold text-foreground border border-border/20 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
               />
               {limitPriceValue > 0 && usdToInr > 0 && (
