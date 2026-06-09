@@ -7,11 +7,11 @@ import android.util.Log;
 
 import androidx.activity.result.ActivityResult;
 import androidx.annotation.NonNull;
+import androidx.credentials.Credential;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
 import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.GetCredentialResponse;
-import androidx.credentials.Credential;
 import androidx.credentials.exceptions.GetCredentialCancellationException;
 import androidx.credentials.exceptions.GetCredentialException;
 import androidx.credentials.exceptions.NoCredentialException;
@@ -31,151 +31,95 @@ import com.google.android.gms.common.ConnectionResult;
 import com.google.android.gms.common.GoogleApiAvailability;
 import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.tasks.Task;
-
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 
-import java.util.concurrent.Executors;
+import java.security.SecureRandom;
+import java.util.concurrent.Executor;
 
-/**
- * Robust Capacitor Google Auth plugin with automatic Credential Manager → Legacy fallback.
- *
- * Cascade logic:
- *   1. Check device compatibility (SDK ≥28, Play Services OK, CM instantiable)
- *   2. If supported → try Credential Manager
- *      - On success → return idToken
- *      - On user cancel → silently show Legacy picker (no error to user)
- *      - On NoCredentialException (no accounts) → silently show Legacy picker
- *      - On any other error → permanently mark CM unsupported, show Legacy picker
- *   3. If not supported or CM failed → Legacy GoogleSignInClient
- *      - On success → return idToken
- *      - On user cancel (statusCode 12501) → return CANCELLED
- *      - On network error (statusCode 7) → return NETWORK_ERROR
- *      - On no accounts (statusCode 5) → return NO_ACCOUNTS
- *      - On other error → return generic error
- *
- * The user NEVER sees "device not supported" — every failure silently cascades.
- * Only genuine user cancellation or unrecoverable errors (no Play Services) are reported.
- */
 @CapacitorPlugin(name = "GoogleAuth")
 public class GoogleAuthPlugin extends Plugin {
 
     private static final String TAG = "GoogleAuthPlugin";
 
+    /**
+     * This MUST be the OAuth Web client ID. Android client IDs do not mint the
+     * ID token needed by the backend and produce account-picker-success/token-null
+     * failures on newer Android / Play Services builds.
+     */
     private static final String WEB_CLIENT_ID =
             "824601819203-tjv0qh87k7np2s1ad93kgddgn6co8smp.apps.googleusercontent.com";
 
-    /**
-     * Cached result of the one-time HARD support probe (SDK / Play Services / class load).
-     * Once true, stays true for the process lifetime — we still re-attempt CM on every call.
-     * Once false, it means the device fundamentally cannot run CM (SDK<28, no Play Services,
-     * or the class itself can't load) — never retried within the same process.
-     */
-    private static Boolean credentialManagerSupported = null;
-
-    // Track whether we already fell through from CM for this call,
-    // so we know a legacy cancel is a true user cancel.
-    private boolean fellThroughFromCM = false;
-
-    // ─── Entry point ─────────────────────────────────────────────────────
+    private boolean fellThroughFromCredentialManager = false;
+    private String credentialManagerFailure = "";
 
     @PluginMethod
     public void signIn(PluginCall call) {
-        fellThroughFromCM = false;
-        boolean supported = isCredentialManagerSupported();
-        Log.d(TAG, "signIn — credentialManagerSupported=" + supported
-                + "  SDK=" + Build.VERSION.SDK_INT
-                + "  minSdk=24  targetSdk=35");
+        fellThroughFromCredentialManager = false;
+        credentialManagerFailure = "";
 
-        if (supported) {
-            Log.d(TAG, "FLOW A → Credential Manager (modern picker)");
-            signInWithCredentialManager(call);
+        Activity activity = getActivity();
+        if (activity == null) {
+            reject(call, "NO_ACTIVITY", "Google Sign-In cannot start because the Android activity is unavailable.", null);
+            return;
+        }
+
+        logConfig(activity, call);
+
+        int playStatus = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(activity);
+        if (playStatus != ConnectionResult.SUCCESS) {
+            if (GoogleApiAvailability.getInstance().isUserResolvableError(playStatus)) {
+                try {
+                    GoogleApiAvailability.getInstance().getErrorDialog(activity, playStatus, 9000).show();
+                } catch (Exception ignored) {}
+            }
+            reject(call, "PLAY_SERVICES_UNAVAILABLE",
+                    "Google Play Services is unavailable or outdated (status " + playStatus + "). Update Google Play Services and try again.", null);
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= 28) {
+            Log.d(TAG, "FLOW A: Credential Manager first");
+            signInWithCredentialManager(call, false);
         } else {
-            Log.d(TAG, "FLOW B → Legacy GoogleSignInClient (CM hard-unsupported on this device)");
+            credentialManagerFailure = "Credential Manager requires Android 9+; SDK=" + Build.VERSION.SDK_INT;
+            Log.d(TAG, "FLOW B: Legacy Google Sign-In because " + credentialManagerFailure);
             signInWithLegacyGoogle(call);
         }
     }
 
-
-    // ─── Device support check (strict, cached, never crashes) ───────────
-
-    private boolean isCredentialManagerSupported() {
-        if (credentialManagerSupported != null) {
-            return credentialManagerSupported;
-        }
-
-        // Hard gate: Credential Manager requires Android 9+ (API 28)
-        if (Build.VERSION.SDK_INT < 28) {
-            Log.d(TAG, "Device check: SDK " + Build.VERSION.SDK_INT + " < 28 → NOT supported");
-            credentialManagerSupported = false;
-            return false;
-        }
-
-        // Check Google Play Services availability
+    private void signInWithCredentialManager(PluginCall call, boolean authorizedAccountsOnly) {
         Activity activity = getActivity();
         if (activity == null) {
-            Log.w(TAG, "Device check: Activity null → NOT supported");
-            credentialManagerSupported = false;
-            return false;
-        }
-
-        GoogleApiAvailability apiAvail = GoogleApiAvailability.getInstance();
-        int gpsStatus = apiAvail.isGooglePlayServicesAvailable(activity);
-        if (gpsStatus != ConnectionResult.SUCCESS) {
-            Log.d(TAG, "Device check: Play Services unavailable (status=" + gpsStatus + ") → NOT supported");
-            credentialManagerSupported = false;
-            return false;
-        }
-
-        // Safe probe: try to instantiate CredentialManager without crashing
-        try {
-            CredentialManager.create(activity);
-            Log.d(TAG, "Device check: CredentialManager.create() OK → supported");
-            credentialManagerSupported = true;
-        } catch (Exception e) {
-            Log.w(TAG, "Device check: CredentialManager.create() threw → NOT supported: " + e.getMessage());
-            credentialManagerSupported = false;
-        } catch (Error e) {
-            // Catch NoClassDefFoundError etc. on very old devices
-            Log.w(TAG, "Device check: CredentialManager class error → NOT supported: " + e.getMessage());
-            credentialManagerSupported = false;
-        }
-
-        return credentialManagerSupported;
-    }
-
-    // ═══════════════════════════════════════════════════════════════════
-    // FLOW A — Credential Manager (modern devices, API 28+)
-    // ═══════════════════════════════════════════════════════════════════
-
-    private void signInWithCredentialManager(PluginCall call) {
-        Activity activity = getActivity();
-        if (activity == null) {
-            Log.w(TAG, "CM: Activity null → one-time fallback to legacy");
+            credentialManagerFailure = "Activity became null before Credential Manager request.";
             signInWithLegacyGoogle(call);
             return;
         }
 
         try {
+            String nonce = generateNonce();
             CredentialManager credentialManager = CredentialManager.create(activity);
-
             GetGoogleIdOption googleIdOption = new GetGoogleIdOption.Builder()
-                    .setFilterByAuthorizedAccounts(false)  // Show ALL accounts, not just previously authorized
                     .setServerClientId(WEB_CLIENT_ID)
-                    .setAutoSelectEnabled(false)           // Always show picker, don't auto-select
+                    .setFilterByAuthorizedAccounts(authorizedAccountsOnly)
+                    .setAutoSelectEnabled(false)
+                    .setNonce(nonce)
                     .build();
 
             GetCredentialRequest request = new GetCredentialRequest.Builder()
                     .addCredentialOption(googleIdOption)
                     .build();
 
-            Log.d(TAG, "CM: Launching getCredentialAsync...");
+            Log.d(TAG, "CM request: filterAuthorized=" + authorizedAccountsOnly
+                    + ", nonceLength=" + nonce.length()
+                    + ", clientId=" + mask(WEB_CLIENT_ID));
 
+            Executor mainExecutor = activity.getMainExecutor();
             credentialManager.getCredentialAsync(
                     activity,
                     request,
-                    null,  // CancellationSignal — null means no programmatic cancel
-                    Executors.newSingleThreadExecutor(),
+                    null,
+                    mainExecutor,
                     new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
                         @Override
                         public void onResult(GetCredentialResponse response) {
@@ -184,23 +128,14 @@ public class GoogleAuthPlugin extends Plugin {
 
                         @Override
                         public void onError(@NonNull GetCredentialException e) {
-                            handleCredentialManagerError(e, call);
+                            handleCredentialManagerError(e, call, authorizedAccountsOnly);
                         }
                     }
             );
-        } catch (UnsupportedOperationException e) {
-            // Hard device incompatibility — mark permanently and fall back
-            Log.w(TAG, "CM: UnsupportedOperationException → permanent fallback: " + e.getMessage());
-            credentialManagerSupported = false;
-            signInWithLegacyGoogle(call);
-        } catch (Exception e) {
-            // Transient init error — try legacy this time but DO NOT permanently disable CM
-            Log.w(TAG, "CM: Init exception → one-time fallback: " + e.getMessage());
-            signInWithLegacyGoogle(call);
-        } catch (Error e) {
-            // NoClassDefFoundError, LinkageError → hard, permanent
-            Log.w(TAG, "CM: Init error → permanent fallback: " + e.getMessage());
-            credentialManagerSupported = false;
+        } catch (Throwable t) {
+            credentialManagerFailure = "Credential Manager init/request failed: " + diagnostic(t);
+            Log.w(TAG, credentialManagerFailure, t);
+            fellThroughFromCredentialManager = true;
             signInWithLegacyGoogle(call);
         }
     }
@@ -208,116 +143,91 @@ public class GoogleAuthPlugin extends Plugin {
     private void handleCredentialManagerSuccess(GetCredentialResponse response, PluginCall call) {
         try {
             Credential credential = response.getCredential();
+            String type = credential != null ? credential.getType() : "null";
+            Log.d(TAG, "CM response: credentialType=" + type);
 
-            if (credential.getType().equals(GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)) {
-                GoogleIdTokenCredential googleCred =
-                        GoogleIdTokenCredential.createFrom(credential.getData());
-                String idToken = googleCred.getIdToken();
-
-                if (idToken == null || idToken.isEmpty()) {
-                    Log.w(TAG, "CM: Success but empty idToken → one-time fallback to legacy");
-                    fellThroughFromCM = true;
-                    signInWithLegacyGoogle(call);
-                    return;
-                }
-
-                Log.d(TAG, "CM: ✅ Success — got idToken");
-                JSObject result = new JSObject();
-                result.put("idToken", idToken);
-                result.put("method", "credential_manager");
-                call.resolve(result);
-            } else {
-                Log.w(TAG, "CM: Unexpected credential type: " + credential.getType() + " → one-time fallback");
-                fellThroughFromCM = true;
+            if (credential == null) {
+                credentialManagerFailure = "Credential Manager returned a null credential.";
+                fellThroughFromCredentialManager = true;
                 signInWithLegacyGoogle(call);
+                return;
             }
-        } catch (Exception e) {
-            Log.w(TAG, "CM: Parse error → one-time fallback: " + e.getMessage());
-            fellThroughFromCM = true;
+
+            if (!GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(type)) {
+                credentialManagerFailure = "Credential Manager returned unsupported credential type: " + type;
+                fellThroughFromCredentialManager = true;
+                signInWithLegacyGoogle(call);
+                return;
+            }
+
+            GoogleIdTokenCredential googleCredential = GoogleIdTokenCredential.createFrom(credential.getData());
+            String idToken = googleCredential.getIdToken();
+            String email = googleCredential.getId();
+            Log.d(TAG, "CM Google credential: email=" + safe(email) + ", tokenPresent=" + hasText(idToken)
+                    + ", tokenLength=" + (idToken == null ? 0 : idToken.length()));
+
+            if (!hasText(idToken)) {
+                credentialManagerFailure = "Credential Manager selected an account but returned no ID token. This usually means the Web OAuth client ID, package name, or SHA fingerprints are misconfigured.";
+                fellThroughFromCredentialManager = true;
+                signInWithLegacyGoogle(call);
+                return;
+            }
+
+            resolveSuccess(call, "credential_manager", idToken, email, null);
+        } catch (Throwable t) {
+            credentialManagerFailure = "Credential Manager response parsing failed: " + diagnostic(t);
+            Log.w(TAG, credentialManagerFailure, t);
+            fellThroughFromCredentialManager = true;
             signInWithLegacyGoogle(call);
         }
     }
 
-
-    private void handleCredentialManagerError(GetCredentialException e, PluginCall call) {
-        String errorType = e.getClass().getSimpleName();
-        String errorMsg = e.getMessage() != null ? e.getMessage() : "unknown";
-        Log.w(TAG, "CM: Error [" + errorType + "]: " + errorMsg);
+    private void handleCredentialManagerError(GetCredentialException e, PluginCall call, boolean authorizedAccountsOnly) {
+        String type = e.getClass().getSimpleName();
+        String message = e.getMessage() != null ? e.getMessage() : "";
+        credentialManagerFailure = "Credential Manager error " + type + ": " + message;
+        Log.w(TAG, credentialManagerFailure, e);
 
         if (e instanceof GetCredentialCancellationException) {
-            // User dismissed the picker — STOP. No fallback. Clean exit.
-            Log.d(TAG, "CM: User cancelled sign-in → flow ends (no fallback)");
-            call.reject("Sign-in cancelled", "CANCELLED");
+            reject(call, "CANCELLED", "Sign-in cancelled", e);
             return;
         }
 
-        if (e instanceof NoCredentialException) {
-            // No accounts / no matching credentials — technical failure → fallback
-            Log.d(TAG, "CM: NoCredentialException → fallback to legacy picker");
-            fellThroughFromCM = true;
-            signInWithLegacyGoogle(call);
+        if (e instanceof NoCredentialException && authorizedAccountsOnly) {
+            Log.d(TAG, "CM had no authorized account; retrying with all Google accounts.");
+            signInWithCredentialManager(call, false);
             return;
         }
 
-        // Any other CM error (network, configuration, unknown) — fall back THIS TIME only.
-        // Do NOT permanently disable CM, so the next sign-in attempt re-tries the modern picker.
-        String lowerMsg = errorMsg.toLowerCase();
-        if (lowerMsg.contains("network") || lowerMsg.contains("timeout") || lowerMsg.contains("connect")) {
-            Log.d(TAG, "CM: Network-related error → one-time legacy fallback (CM will be retried next call)");
-        } else {
-            Log.d(TAG, "CM: Recoverable error → one-time legacy fallback (CM will be retried next call)");
-        }
-
-        fellThroughFromCM = true;
+        fellThroughFromCredentialManager = true;
         signInWithLegacyGoogle(call);
     }
-
-
-    // ═══════════════════════════════════════════════════════════════════
-    // FLOW B — Legacy GoogleSignInClient (works on API 21+)
-    // ═══════════════════════════════════════════════════════════════════
 
     private void signInWithLegacyGoogle(PluginCall call) {
         Activity activity = getActivity();
         if (activity == null) {
-            Log.e(TAG, "Legacy: Activity null — cannot sign in");
-            call.reject("Sign-in unavailable", "NO_ACTIVITY");
+            reject(call, "NO_ACTIVITY", "Legacy Google Sign-In cannot start because the Android activity is unavailable.", null);
             return;
         }
 
-        // Check Play Services — required for legacy flow too
-        GoogleApiAvailability apiAvail = GoogleApiAvailability.getInstance();
-        int status = apiAvail.isGooglePlayServicesAvailable(activity);
-        if (status != ConnectionResult.SUCCESS) {
-            Log.e(TAG, "Legacy: Play Services unavailable (status=" + status + ")");
-            // Try to let Google prompt the user to update Play Services
-            if (apiAvail.isUserResolvableError(status)) {
-                Log.d(TAG, "Legacy: Showing Play Services update dialog");
-                apiAvail.getErrorDialog(activity, status, 9000);
-            }
-            call.reject("Google Play Services unavailable. Please update Google Play Services.",
-                    "PLAY_SERVICES_UNAVAILABLE");
-            return;
-        }
-
-        Log.d(TAG, "Legacy: Starting GoogleSignInClient flow"
-                + (fellThroughFromCM ? " (fallback from CM)" : " (direct)"));
+        Log.d(TAG, "Legacy request: clientId=" + mask(WEB_CLIENT_ID)
+                + ", requestEmail=true, requestProfile=true, requestIdToken=true, requestServerAuthCode=false"
+                + ", afterCredentialManager=" + fellThroughFromCredentialManager
+                + ", cmFailure=" + safe(credentialManagerFailure));
 
         GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-                .requestIdToken(WEB_CLIENT_ID)
                 .requestEmail()
+                .requestProfile()
+                .requestIdToken(WEB_CLIENT_ID)
                 .build();
 
         GoogleSignInClient client = GoogleSignIn.getClient(activity, gso);
-
-        // Sign out first so account picker always shows
         client.signOut().addOnCompleteListener(task -> {
             try {
                 Intent signInIntent = client.getSignInIntent();
                 startActivityForResult(call, signInIntent, "handleLegacySignInResult");
-            } catch (Exception e) {
-                Log.e(TAG, "Legacy: Failed to start sign-in intent: " + e.getMessage());
-                call.reject("Google Sign-In failed to start. Please try again.");
+            } catch (Throwable t) {
+                reject(call, "LEGACY_START_FAILED", "Legacy Google Sign-In failed to start: " + diagnostic(t), t);
             }
         });
     }
@@ -325,80 +235,151 @@ public class GoogleAuthPlugin extends Plugin {
     @ActivityCallback
     private void handleLegacySignInResult(PluginCall call, ActivityResult activityResult) {
         if (call == null) {
-            Log.w(TAG, "Legacy: PluginCall is null in callback — ignoring");
+            Log.w(TAG, "Legacy callback lost PluginCall; activity result cannot be delivered.");
             return;
         }
 
-        if (activityResult.getData() == null) {
-            Log.w(TAG, "Legacy: ActivityResult data is null — user likely backed out");
-            call.reject("Sign-in cancelled", "CANCELLED");
+        Intent data = activityResult.getData();
+        Log.d(TAG, "Legacy result: resultCode=" + activityResult.getResultCode()
+                + ", hasData=" + (data != null)
+                + ", afterCredentialManager=" + fellThroughFromCredentialManager);
+
+        if (data == null) {
+            reject(call, "CANCELLED", "Sign-in cancelled before Google returned account data.", null);
             return;
         }
 
         try {
-            Task<GoogleSignInAccount> task =
-                    GoogleSignIn.getSignedInAccountFromIntent(activityResult.getData());
+            Task<GoogleSignInAccount> task = GoogleSignIn.getSignedInAccountFromIntent(data);
             GoogleSignInAccount account = task.getResult(ApiException.class);
 
+            String email = account.getEmail();
             String idToken = account.getIdToken();
-            if (idToken == null || idToken.isEmpty()) {
-                Log.e(TAG, "Legacy: Success but no idToken — misconfigured OAuth client?");
-                call.reject("Google Sign-In succeeded but no token was returned. Please try again.");
+            String serverAuthCode = account.getServerAuthCode();
+            Log.d(TAG, "Legacy account: email=" + safe(email)
+                    + ", id=" + safe(account.getId())
+                    + ", tokenPresent=" + hasText(idToken)
+                    + ", tokenLength=" + (idToken == null ? 0 : idToken.length())
+                    + ", serverAuthCodePresent=" + hasText(serverAuthCode)
+                    + ", displayNamePresent=" + hasText(account.getDisplayName()));
+
+            if (!hasText(idToken)) {
+                reject(call, "GOOGLE_TOKEN_MISSING",
+                        "Google account was selected, but no ID token was returned. Check that the Web OAuth client ID is used and that package com.algo.insight has matching SHA-1 and SHA-256 fingerprints in Firebase/Google Cloud.", null);
                 return;
             }
 
-            Log.d(TAG, "Legacy: ✅ Success — got idToken"
-                    + (fellThroughFromCM ? " (after CM fallback)" : ""));
-            JSObject result = new JSObject();
-            result.put("idToken", idToken);
-            result.put("method", fellThroughFromCM ? "legacy_after_cm_fallback" : "legacy_google_sign_in");
-            call.resolve(result);
-
+            resolveSuccess(call,
+                    fellThroughFromCredentialManager ? "legacy_after_credential_manager" : "legacy_google_sign_in",
+                    idToken,
+                    email,
+                    null);
         } catch (ApiException e) {
             int statusCode = e.getStatusCode();
-            Log.e(TAG, "Legacy: ApiException statusCode=" + statusCode + " message=" + e.getMessage());
-
-            switch (statusCode) {
-                case 12501:
-                    // User pressed back / cancelled the account picker
-                    Log.d(TAG, "Legacy: User cancelled (12501)");
-                    call.reject("Sign-in cancelled", "CANCELLED");
-                    break;
-
-                case 7:
-                    // Network error
-                    Log.d(TAG, "Legacy: Network error (7)");
-                    call.reject("Network error. Please check your connection and try again.",
-                            "NETWORK_ERROR");
-                    break;
-
-                case 5:
-                    // INVALID_ACCOUNT — no valid accounts on device
-                    Log.d(TAG, "Legacy: No valid Google account on device (5)");
-                    call.reject("No Google account found on this device. Please add a Google account in Settings.",
-                            "NO_ACCOUNTS");
-                    break;
-
-                case 10:
-                    // DEVELOPER_ERROR — SHA1/package mismatch
-                    Log.e(TAG, "Legacy: Developer error (10) — check SHA1 fingerprint and package name");
-                    call.reject("Google Sign-In configuration error. Please contact support.");
-                    break;
-
-                case 12500:
-                    // SIGN_IN_FAILED — generic failure
-                    Log.e(TAG, "Legacy: Sign-in failed (12500)");
-                    call.reject("Google Sign-In failed. Please try again.");
-                    break;
-
-                default:
-                    Log.e(TAG, "Legacy: Unhandled statusCode=" + statusCode);
-                    call.reject("Google Sign-In failed (code " + statusCode + "). Please try again.");
-                    break;
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Legacy: Unexpected exception: " + e.getMessage(), e);
-            call.reject("Google Sign-In failed unexpectedly. Please try again.");
+            Log.e(TAG, "Legacy ApiException: statusCode=" + statusCode
+                    + ", status=" + e.getStatus()
+                    + ", message=" + e.getMessage()
+                    + ", cmFailure=" + safe(credentialManagerFailure), e);
+            rejectLegacyApiException(call, e);
+        } catch (Throwable t) {
+            reject(call, "LEGACY_UNEXPECTED_ERROR", "Legacy Google Sign-In failed unexpectedly: " + diagnostic(t), t);
         }
+    }
+
+    private void rejectLegacyApiException(PluginCall call, ApiException e) {
+        int statusCode = e.getStatusCode();
+        switch (statusCode) {
+            case 12501:
+                reject(call, "CANCELLED", "Sign-in cancelled", e);
+                break;
+            case 7:
+                reject(call, "NETWORK_ERROR", "Google Sign-In network error. Check the connection and try again.", e);
+                break;
+            case 5:
+                reject(call, "NO_GOOGLE_ACCOUNT", "No valid Google account is available on this device. Add or re-sync a Google account in Android Settings.", e);
+                break;
+            case 10:
+                reject(call, "OAUTH_CONFIGURATION_MISMATCH",
+                        "Google Sign-In developer error 10. The package name, SHA-1/SHA-256 fingerprints, or OAuth client configuration do not match this APK.", e);
+                break;
+            case 12500:
+                reject(call, "GOOGLE_SIGN_IN_FAILED",
+                        "Google Sign-In failed. Update Google Play Services and verify Firebase/Google OAuth configuration.", e);
+                break;
+            default:
+                reject(call, "GOOGLE_SIGN_IN_STATUS_" + statusCode,
+                        "Google Sign-In failed with status " + statusCode + ". " + safe(e.getMessage()), e);
+                break;
+        }
+    }
+
+    private void resolveSuccess(PluginCall call, String method, String idToken, String email, String serverAuthCode) {
+        JSObject result = new JSObject();
+        result.put("idToken", idToken);
+        result.put("method", method);
+        result.put("email", email);
+        result.put("serverAuthCodePresent", hasText(serverAuthCode));
+        result.put("credentialManagerFailure", credentialManagerFailure);
+        result.put("tokenLength", idToken != null ? idToken.length() : 0);
+        Log.d(TAG, "Google Sign-In success: method=" + method + ", email=" + safe(email)
+                + ", tokenLength=" + (idToken == null ? 0 : idToken.length()));
+        call.resolve(result);
+    }
+
+    private void reject(PluginCall call, String code, String message, Throwable throwable) {
+        JSObject details = new JSObject();
+        details.put("code", code);
+        details.put("message", message);
+        details.put("androidSdk", Build.VERSION.SDK_INT);
+        details.put("webClientId", mask(WEB_CLIENT_ID));
+        details.put("credentialManagerFailure", credentialManagerFailure);
+        if (throwable != null) {
+            details.put("exception", throwable.getClass().getName());
+            details.put("exceptionMessage", throwable.getMessage());
+        }
+        Log.e(TAG, "Rejecting Google Sign-In: code=" + code + ", message=" + message
+                + ", cmFailure=" + safe(credentialManagerFailure), throwable);
+        if (throwable instanceof Exception) {
+            call.reject(message, code, (Exception) throwable, details);
+        } else {
+            call.reject(message, code, details);
+        }
+    }
+
+    private void logConfig(Activity activity, PluginCall call) {
+        int playStatus = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(activity);
+        JSObject config = new JSObject();
+        config.put("packageName", activity.getPackageName());
+        config.put("androidSdk", Build.VERSION.SDK_INT);
+        config.put("targetSdk", activity.getApplicationInfo().targetSdkVersion);
+        config.put("webClientId", mask(WEB_CLIENT_ID));
+        config.put("usesAndroidClientId", !WEB_CLIENT_ID.endsWith(".apps.googleusercontent.com") || WEB_CLIENT_ID.contains("-android"));
+        config.put("playServicesStatus", playStatus);
+        Log.d(TAG, "Google auth config: " + config.toString());
+    }
+
+    private static String generateNonce() {
+        byte[] bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        return android.util.Base64.encodeToString(bytes,
+                android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.trim().isEmpty();
+    }
+
+    private static String safe(String value) {
+        return value == null ? "null" : value;
+    }
+
+    private static String diagnostic(Throwable throwable) {
+        if (throwable == null) return "unknown";
+        return throwable.getClass().getSimpleName() + ": " + safe(throwable.getMessage());
+    }
+
+    private static String mask(String value) {
+        if (value == null || value.length() < 16) return "invalid";
+        return value.substring(0, 12) + "…" + value.substring(value.length() - 24);
     }
 }

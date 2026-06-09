@@ -3,7 +3,7 @@ apply plugin: 'com.google.gms.google-services'
 
 android {
     namespace "com.algo.insight"
-    compileSdk project.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 35
+    compileSdk project.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 36
 
     def releaseStoreFilePath = project.findProperty('ALGO_UPLOAD_STORE_FILE') ?: System.getenv('ALGO_UPLOAD_STORE_FILE') ?: project.findProperty('RELEASE_STORE_FILE') ?: System.getenv('RELEASE_STORE_FILE')
     def releaseStorePassword = project.findProperty('ALGO_UPLOAD_STORE_PASSWORD') ?: System.getenv('ALGO_UPLOAD_STORE_PASSWORD') ?: project.findProperty('RELEASE_STORE_PASSWORD') ?: System.getenv('RELEASE_STORE_PASSWORD')
@@ -24,7 +24,7 @@ android {
     defaultConfig {
         applicationId "com.algo.insight"
         minSdkVersion project.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 24
-        targetSdkVersion project.hasProperty('targetSdkVersion') ? rootProject.ext.targetSdkVersion : 35
+        targetSdkVersion project.hasProperty('targetSdkVersion') ? rootProject.ext.targetSdkVersion : 36
        versionCode 50
        versionName "5.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -82,12 +82,12 @@ dependencies {
     implementation 'com.android.billingclient:billing:7.1.1'
 
     // Credential Manager for modern Google Sign-In
-    implementation 'androidx.credentials:credentials:1.3.0'
-    implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
-    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+    implementation 'androidx.credentials:credentials:1.6.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.2.0'
 
     // Legacy Google Sign-In (fallback)
-    implementation 'com.google.android.gms:play-services-auth:21.3.0'
+    implementation 'com.google.android.gms:play-services-auth:21.6.0'
 
     // Google Mobile Ads SDK (for App Open Ads + mediation)
     implementation 'com.google.android.gms:play-services-ads:23.6.0'
