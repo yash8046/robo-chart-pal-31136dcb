@@ -302,9 +302,16 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
   setSelectedSymbol: (symbol) => set({ selectedSymbol: symbol, currentChartPrice: 0, currentChartPriceUpdatedAt: 0 }),
   setSelectedTimeframe: (tf) => set({ selectedTimeframe: tf }),
-  setMarketRegion: (region) => {
+  setMarketRegion: (region, opts) => {
     const prev = get().marketRegion;
     if (prev === region) return;
+    if (!opts?.convertBalance) {
+      set({ marketRegion: region });
+      return;
+    }
+    // User-initiated region toggle: convert Cash Available at a fixed
+    // rate of 1 USD = 100 INR. Only "cash available" is converted —
+    // positions and other state are untouched.
     // Convert cash available between regions at a fixed rate of 1 USD = 100 INR.
     // IN → US: divide by 100 (so 10,00,000₹ becomes $10,000).
     // US → IN: multiply by 100.
