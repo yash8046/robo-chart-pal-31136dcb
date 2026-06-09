@@ -106,7 +106,10 @@ export async function payWithRazorpay(productId: string): Promise<RazorpayChecko
 }
 
 // ── Recurring subscriptions (UPI AutoPay / e-mandate) ────────────────────
-const SUBSCRIPTION_PRODUCTS = new Set(['algo_99', 'algo_299', 'algo_499']);
+const SUBSCRIPTION_PRODUCTS = new Set([
+  'algo_99', 'algo_299', 'algo_499',
+  'algo_99_yearly', 'algo_299_yearly', 'algo_499_yearly',
+]);
 export function isSubscriptionProduct(productId: string) {
   return SUBSCRIPTION_PRODUCTS.has(productId);
 }
