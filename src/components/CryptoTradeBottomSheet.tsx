@@ -605,6 +605,25 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
         </div>
       </div>
 
+      {/* Credit confirm popup */}
+      <CreditConfirmPopup
+        open={showConfirmPopup}
+        onClose={dismissConfirm}
+        onConfirm={handleCreditConfirm}
+        credits={credits}
+        cost={creditCost}
+        featureName="AI SL/TP Suggest"
+      />
+
+      {/* Low credits popup */}
+      <LowCreditsPopup
+        open={showLowCreditsPopup}
+        onClose={dismissPopup}
+        onWatchAd={handleWatchAd}
+        credits={credits}
+        needed={creditCost}
+      />
+
       {/* AI Suggestion Preview Popup */}
       {aiSuggestion && (
         <div
