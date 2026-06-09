@@ -10,6 +10,9 @@ const PLAN_MAP: Record<string, { plan: string; envKey: string; monthly: number; 
   algo_99: { plan: "starter_plus", envKey: "RAZORPAY_PLAN_99", monthly: 20, daily: 5, amount: 99 },
   algo_299: { plan: "trader", envKey: "RAZORPAY_PLAN_299", monthly: 100, daily: 5, amount: 299 },
   algo_499: { plan: "pro", envKey: "RAZORPAY_PLAN_499", monthly: 250, daily: 5, amount: 499 },
+  algo_99_yearly: { plan: "starter_plus", envKey: "RAZORPAY_PLAN_99_YEARLY", monthly: 20, daily: 5, amount: 999 },
+  algo_299_yearly: { plan: "trader", envKey: "RAZORPAY_PLAN_299_YEARLY", monthly: 100, daily: 5, amount: 2999 },
+  algo_499_yearly: { plan: "pro", envKey: "RAZORPAY_PLAN_499_YEARLY", monthly: 250, daily: 5, amount: 4999 },
 };
 
 function json(body: unknown, status = 200) {

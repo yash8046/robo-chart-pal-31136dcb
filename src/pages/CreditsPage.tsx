@@ -21,6 +21,7 @@ const PLAN_CARDS: {
   id: PlanType;
   name: string;
   price: string;
+  period: string;
   icon: typeof Zap;
   tag?: string;
   tone: 'starter' | 'trader' | 'pro';
@@ -30,6 +31,7 @@ const PLAN_CARDS: {
     id: 'starter_plus',
     name: 'Starter',
     price: '₹99',
+    period: '/mo',
     icon: Zap,
     tone: 'starter',
     features: ['20 Monthly Credits', '5 Daily Credits', 'Trade History Unlocked', '10 SIP Limit'],
@@ -38,6 +40,7 @@ const PLAN_CARDS: {
     id: 'trader',
     name: 'Trader',
     price: '₹299',
+    period: '/mo',
     icon: Star,
     tag: 'Best Value',
     tone: 'trader',
@@ -47,6 +50,38 @@ const PLAN_CARDS: {
     id: 'pro',
     name: 'Pro',
     price: '₹499',
+    period: '/mo',
+    icon: Crown,
+    tone: 'pro',
+    features: ['250 Monthly Credits', '5 Daily Credits', 'All benefits of Trader plan', 'Ad-Free Experience', 'Priority Access'],
+  },
+];
+
+const YEARLY_PLAN_CARDS: typeof PLAN_CARDS = [
+  {
+    id: 'starter_plus',
+    name: 'Starter',
+    price: '₹999',
+    period: '/yr',
+    icon: Zap,
+    tone: 'starter',
+    features: ['20 Monthly Credits', '5 Daily Credits', 'Trade History Unlocked', '10 SIP Limit'],
+  },
+  {
+    id: 'trader',
+    name: 'Trader',
+    price: '₹2999',
+    period: '/yr',
+    icon: Star,
+    tag: 'Best Value',
+    tone: 'trader',
+    features: ['100 Monthly Credits', 'Daily Credits Included', 'Detailed AI Reports', 'Priority Analysis', 'Unlimited SIP', 'Ad-Free Experience', 'All Starter benefits'],
+  },
+  {
+    id: 'pro',
+    name: 'Pro',
+    price: '₹4999',
+    period: '/yr',
     icon: Crown,
     tone: 'pro',
     features: ['250 Monthly Credits', '5 Daily Credits', 'All benefits of Trader plan', 'Ad-Free Experience', 'Priority Access'],
@@ -153,6 +188,7 @@ export default function CreditsPage() {
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
   const [forceUpdate, setForceUpdate] = useState(false);
   const [purchaseCelebration, setPurchaseCelebration] = useState<{ title: string; subtitle: string; creditsAdded?: number } | null>(null);
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
 
   const { streak: gamificationStreak } = useGamificationContext();
   const effectiveStreak = Math.max(
@@ -248,7 +284,9 @@ export default function CreditsPage() {
 
   const handleUpgrade = async (planId: PlanType) => {
     if (planId === 'starter' || planId === plan || billingLoading) return;
-    const productId = PLAY_PRODUCT_IDS.subscriptions[planId as keyof typeof PLAY_PRODUCT_IDS.subscriptions];
+    const productId = billingCycle === 'yearly'
+      ? PLAY_PRODUCT_IDS.yearly[planId as keyof typeof PLAY_PRODUCT_IDS.yearly]
+      : PLAY_PRODUCT_IDS.subscriptions[planId as keyof typeof PLAY_PRODUCT_IDS.subscriptions];
     if (!productId) return;
     setBillingLoading(productId);
     try {
@@ -557,10 +595,32 @@ export default function CreditsPage() {
                   <h2 className="text-sm font-bold text-foreground">Subscription Plans</h2>
                   <p className="text-[10px] text-muted-foreground">Three plans, no sideways scrolling.</p>
                 </div>
+                <div className="flex rounded-2xl border p-0.5" style={{ borderColor: 'hsl(var(--border) / 0.55)', background: 'hsl(var(--background) / 0.36)' }}>
+                  <button
+                    onClick={() => setBillingCycle('monthly')}
+                    className={cn(
+                      'rounded-xl px-2.5 py-1 text-[10px] font-extrabold transition-all',
+                      billingCycle === 'monthly' ? 'text-primary-foreground shadow-sm' : 'text-muted-foreground'
+                    )}
+                    style={billingCycle === 'monthly' ? { background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--gain)))' } : undefined}
+                  >
+                    Monthly
+                  </button>
+                  <button
+                    onClick={() => setBillingCycle('yearly')}
+                    className={cn(
+                      'rounded-xl px-2.5 py-1 text-[10px] font-extrabold transition-all',
+                      billingCycle === 'yearly' ? 'text-primary-foreground shadow-sm' : 'text-muted-foreground'
+                    )}
+                    style={billingCycle === 'yearly' ? { background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--gain)))' } : undefined}
+                  >
+                    Yearly
+                  </button>
+                </div>
               </div>
 
               <div className="grid min-w-0 grid-cols-3 gap-2 overflow-visible">
-                {PLAN_CARDS.map((p) => {
+                {(billingCycle === 'monthly' ? PLAN_CARDS : YEARLY_PLAN_CARDS).map((p) => {
                   const isCurrent = p.id === plan;
                   const isPopular = p.id === 'trader';
                   const Icon = p.icon;
@@ -596,7 +656,7 @@ export default function CreditsPage() {
                         </div>
                         <h3 className="truncate text-[11px] font-extrabold text-foreground">{p.name}</h3>
                         <div className="mt-1 text-lg font-black tracking-tight text-foreground">
-                          {p.price}<span className="text-[8px] font-semibold text-muted-foreground">/mo</span>
+                          {p.price}<span className="text-[8px] font-semibold text-muted-foreground">{p.period}</span>
                         </div>
                       </div>
 
@@ -618,7 +678,9 @@ export default function CreditsPage() {
                         )}
                         style={!isPopular ? { background: 'hsl(var(--background) / 0.45)', borderColor: 'hsl(var(--border) / 0.55)' } : undefined}
                       >
-                        {billingLoading === PLAY_PRODUCT_IDS.subscriptions[p.id as keyof typeof PLAY_PRODUCT_IDS.subscriptions] ? 'Opening…' : isCurrent ? 'Current' : 'Upgrade'}
+                        {billingLoading === (billingCycle === 'yearly'
+                          ? PLAY_PRODUCT_IDS.yearly[p.id as keyof typeof PLAY_PRODUCT_IDS.yearly]
+                          : PLAY_PRODUCT_IDS.subscriptions[p.id as keyof typeof PLAY_PRODUCT_IDS.subscriptions]) ? 'Opening…' : isCurrent ? 'Current' : 'Upgrade'}
                       </button>
                     </article>
                   );

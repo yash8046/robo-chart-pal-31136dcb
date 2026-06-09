@@ -17,6 +17,9 @@ const SUB_PLANS: Record<string, { plan: string; monthly: number; daily: number }
   algo_99: { plan: "starter_plus", monthly: 20, daily: 5 },
   algo_299: { plan: "trader", monthly: 100, daily: 5 },
   algo_499: { plan: "pro", monthly: 250, daily: 5 },
+  algo_99_yearly: { plan: "starter_plus", monthly: 20, daily: 5 },
+  algo_299_yearly: { plan: "trader", monthly: 100, daily: 5 },
+  algo_499_yearly: { plan: "pro", monthly: 250, daily: 5 },
 };
 
 function json(body: unknown, status = 200) {
@@ -101,8 +104,9 @@ Deno.serve(async (req) => {
     const credits = isTopup ? TOPUP_CREDITS[productId] : sub!.monthly;
 
     // Use service role to invoke ledger / process functions
+    const isYearly = productId.endsWith("_yearly");
     const expiresAt = sub
-      ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+      ? new Date(Date.now() + (isYearly ? 365 : 30) * 24 * 60 * 60 * 1000).toISOString()
       : null;
 
     const { data, error } = await admin.rpc("process_google_play_payment", {

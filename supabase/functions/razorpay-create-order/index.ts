@@ -17,6 +17,9 @@ const SUB_PRICES_INR: Record<string, { plan: string; amount: number; monthly: nu
   algo_99: { plan: "starter_plus", amount: 99, monthly: 20, daily: 5 },
   algo_299: { plan: "trader", amount: 299, monthly: 100, daily: 5 },
   algo_499: { plan: "pro", amount: 499, monthly: 250, daily: 5 },
+  algo_99_yearly: { plan: "starter_plus", amount: 999, monthly: 20, daily: 5 },
+  algo_299_yearly: { plan: "trader", amount: 2999, monthly: 100, daily: 5 },
+  algo_499_yearly: { plan: "pro", amount: 4999, monthly: 250, daily: 5 },
 };
 
 function json(body: unknown, status = 200) {

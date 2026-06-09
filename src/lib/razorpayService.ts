@@ -106,7 +106,10 @@ export async function payWithRazorpay(productId: string): Promise<RazorpayChecko
 }
 
 // ── Recurring subscriptions (UPI AutoPay / e-mandate) ────────────────────
-const SUBSCRIPTION_PRODUCTS = new Set(['algo_99', 'algo_299', 'algo_499']);
+const SUBSCRIPTION_PRODUCTS = new Set([
+  'algo_99', 'algo_299', 'algo_499',
+  'algo_99_yearly', 'algo_299_yearly', 'algo_499_yearly',
+]);
 export function isSubscriptionProduct(productId: string) {
   return SUBSCRIPTION_PRODUCTS.has(productId);
 }
@@ -114,8 +117,9 @@ export function isSubscriptionProduct(productId: string) {
 export async function subscribeWithRazorpay(productId: string): Promise<RazorpayCheckoutResult> {
   await loadRazorpayScript();
 
+  const totalCount = productId.endsWith('_yearly') ? 1 : 12;
   const { data, error } = await supabase.functions.invoke('razorpay-create-subscription', {
-    body: { productId, totalCount: 12 },
+    body: { productId, totalCount },
   });
   if (error || !data || data.error) {
     throw new Error(data?.error || error?.message || 'Could not create subscription');
