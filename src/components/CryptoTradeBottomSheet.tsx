@@ -344,7 +344,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                   step="0.01"
                   value={stopLossInr}
                   onChange={e => setStopLossInr(e.target.value)}
-                  placeholder={limitPriceValue > 0 ? String(Math.round(limitPriceValue * 0.97)) : 'Below entry'}
+                  placeholder={priceInr > 0 ? String(Math.round(priceInr * 0.97)) : 'Below market'}
                   className="w-full bg-muted/20 rounded-xl px-3 py-2.5 font-mono text-sm font-bold text-foreground border border-loss/15 focus:outline-none focus:ring-2 focus:ring-loss/25 transition-all"
                 />
               </div>
