@@ -325,9 +325,30 @@ public class GoogleAuthPlugin extends Plugin {
         result.put("serverAuthCodePresent", hasText(serverAuthCode));
         result.put("credentialManagerFailure", credentialManagerFailure);
         result.put("tokenLength", idToken != null ? idToken.length() : 0);
+        // Only Credential Manager flow includes a nonce; legacy flow does not.
+        if ("credential_manager".equals(method) && hasText(currentRawNonce)) {
+            result.put("rawNonce", currentRawNonce);
+        }
         Log.d(TAG, "Google Sign-In success: method=" + method + ", email=" + safe(email)
-                + ", tokenLength=" + (idToken == null ? 0 : idToken.length()));
+                + ", tokenLength=" + (idToken == null ? 0 : idToken.length())
+                + ", rawNoncePresent=" + ("credential_manager".equals(method) && hasText(currentRawNonce)));
         call.resolve(result);
+    }
+
+    private static String sha256Hex(String input) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(input.getBytes("UTF-8"));
+            StringBuilder sb = new StringBuilder(hash.length * 2);
+            for (byte b : hash) {
+                String hex = Integer.toHexString(0xff & b);
+                if (hex.length() == 1) sb.append('0');
+                sb.append(hex);
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            throw new RuntimeException("SHA-256 unavailable", e);
+        }
     }
 
     private void reject(PluginCall call, String code, String message, Throwable throwable) {
