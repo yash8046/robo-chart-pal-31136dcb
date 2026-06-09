@@ -19,6 +19,9 @@ const PLAN_BY_ENV: Record<string, { product: string; plan: string; monthly: numb
   RAZORPAY_PLAN_99: { product: "algo_99", plan: "starter_plus", monthly: 20, daily: 5 },
   RAZORPAY_PLAN_299: { product: "algo_299", plan: "trader", monthly: 100, daily: 5 },
   RAZORPAY_PLAN_499: { product: "algo_499", plan: "pro", monthly: 250, daily: 5 },
+  RAZORPAY_PLAN_99_YEARLY: { product: "algo_99_yearly", plan: "starter_plus", monthly: 20, daily: 5 },
+  RAZORPAY_PLAN_299_YEARLY: { product: "algo_299_yearly", plan: "trader", monthly: 100, daily: 5 },
+  RAZORPAY_PLAN_499_YEARLY: { product: "algo_499_yearly", plan: "pro", monthly: 250, daily: 5 },
 };
 
 function json(body: unknown, status = 200) {
