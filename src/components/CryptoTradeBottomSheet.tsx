@@ -115,6 +115,67 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const [targetInr, setTargetInr] = useState('');
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [aiSuggesting, setAiSuggesting] = useState(false);
+  const [aiSuggestion, setAiSuggestion] = useState<AiSlTpSuggestion | null>(null);
+  const { gateWithAd } = useRewardedAd('AI SL/TP Suggest', 1);
+  const aiKillSwitchOn = useFeatureEnabled('ai_global_kill');
+  const aiEnabled = !aiKillSwitchOn;
+
+  const fetchAiSuggestion = useCallback(async () => {
+    if (!aiEnabled) { toast.error('AI features are temporarily disabled.'); return false; }
+    if (aiSuggesting || !priceInr) return;
+    setAiSuggesting(true);
+    try {
+      // Map crypto pair (e.g. BTCUSDT) → Yahoo crypto symbol (BTC-USD) for the indicator pipeline.
+      const yahooCrypto = `${baseAsset.toUpperCase()}-USD`;
+      const data = await fetchYahooFinanceData(yahooCrypto, '1d', false, 'US');
+      if (!data.candles || data.candles.length < 30) throw new Error('Insufficient data');
+      const candles: OHLCV[] = data.candles.map(c => ({
+        time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
+      }));
+      const ruleSignal = generateRuleBasedSignal(candles);
+      const { data: aiData, error: fnError } = await supabase.functions.invoke('ai-analysis', {
+        body: {
+          indicators: ruleSignal.indicators,
+          pair: yahooCrypto,
+          timeframe: '1d',
+          ruleSignal: { signal: ruleSignal.signal, confidence: ruleSignal.confidence, reasons: ruleSignal.reasons },
+        },
+      });
+      if (fnError) throw fnError;
+      const aiSupport = aiData?.aiSignal?.stopLoss;
+      const aiResistance = aiData?.aiSignal?.targetPrice;
+      const riskMetrics = ruleSignal.riskMetrics;
+      let slUsd = aiSupport || riskMetrics?.suggestedStopLoss || 0;
+      let tpUsd = aiResistance || riskMetrics?.suggestedTakeProfit || 0;
+      if (slUsd <= 0 && tpUsd <= 0) throw new Error('No levels found');
+      if (slUsd <= 0) slUsd = priceUsd * 0.97;
+      if (tpUsd <= 0) tpUsd = priceUsd * 1.05;
+      const liveRate = await getUsdToInrRate();
+      setAiSuggestion({
+        sl: slUsd * liveRate,
+        tp: tpUsd * liveRate,
+        reasoning: aiData?.ensembleSignal?.reasoning || aiData?.aiSignal?.reasoning || 'Based on technical indicator analysis',
+        signal: aiData?.ensembleSignal?.detailedSignal || aiData?.aiSignal?.signal || 'mixed_indicators',
+        confidence: aiData?.ensembleSignal?.confidence || aiData?.aiSignal?.confidence || 0.5,
+      });
+    } catch (e: any) {
+      console.error('AI SL/TP suggestion error:', e);
+      toast.error('Could not get AI suggestion. Try again.');
+    } finally {
+      setAiSuggesting(false);
+    }
+  }, [aiEnabled, aiSuggesting, priceInr, priceUsd, baseAsset]);
+
+  const handleAiSuggest = useCallback(() => { gateWithAd(fetchAiSuggestion); }, [gateWithAd, fetchAiSuggestion]);
+  const applyAiSuggestion = useCallback(() => {
+    if (!aiSuggestion) return;
+    setStopLossInr(aiSuggestion.sl.toFixed(2));
+    setTargetInr(aiSuggestion.tp.toFixed(2));
+    setAiSuggestion(null);
+    toast.success('AI levels applied');
+  }, [aiSuggestion]);
+  const dismissAiSuggestion = useCallback(() => setAiSuggestion(null), []);
 
   const position = positions.find(p => p.pair === pair);
   const heldQty = position?.quantity || 0;
