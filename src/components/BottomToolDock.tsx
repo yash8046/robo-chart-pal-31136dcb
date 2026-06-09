@@ -97,6 +97,17 @@ export default function BottomToolDock({
     return () => mo.disconnect();
   }, []);
 
+  // Split-screen state mirror — ChartsPage broadcasts `chart:compare-state`.
+  const [splitActive, setSplitActive] = useState(false);
+  useEffect(() => {
+    const onState = (e: Event) => {
+      const detail = (e as CustomEvent).detail as { active?: boolean } | undefined;
+      setSplitActive(!!detail?.active);
+    };
+    window.addEventListener('chart:compare-state', onState as EventListener);
+    return () => window.removeEventListener('chart:compare-state', onState as EventListener);
+  }, []);
+
   // Landscape-on-phone detection (height-constrained)
   const [isLandscapeSmall, setIsLandscapeSmall] = useState(false);
   const [isLargeViewport, setIsLargeViewport] = useState(false);
