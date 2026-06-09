@@ -57,7 +57,7 @@ export default function MarketRegionToggle() {
           {MARKETS.filter((m) => (m.value === 'US' ? usEnabled : inEnabled)).map(m => (
             <button
               key={m.value}
-              onClick={() => { setMarketRegion(m.value); if (m.value === 'US') setOpen(false); }}
+              onClick={() => { setMarketRegion(m.value, { convertBalance: true }); if (m.value === 'US') setOpen(false); }}
               className={`w-full flex items-center gap-2.5 px-4 py-3 text-left transition-colors active:scale-[0.98] ${
                 marketRegion === m.value ? 'bg-primary/10 text-primary' : 'text-foreground hover:bg-muted/20'
               }`}
