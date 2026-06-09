@@ -30,11 +30,6 @@ const config: CapacitorConfig = {
       splashImmersive: true,
       useDialog: false,
     },
-    FirebaseAuthentication: {
-      skipNativeAuth: false,
-      providers: ['google.com'],
-      googleClientId: GOOGLE_WEB_CLIENT_ID,
-    },
     // Stop the Android keyboard from physically resizing the WebView, which
     // would trigger full layout recalculations on every focus/blur. We handle
     // input visibility ourselves via scrollIntoView + safe-area padding.

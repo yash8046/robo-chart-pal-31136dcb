@@ -10,10 +10,29 @@ export const isNative = () => Capacitor.isNativePlatform();
 
 // ── Custom native plugin interface ──────────────────────────────────────
 interface GoogleAuthPlugin {
-  signIn(): Promise<{ idToken: string; method: string }>;
+  signIn(options?: { debug?: boolean }): Promise<{
+    idToken: string;
+    method: string;
+    email?: string;
+    tokenLength?: number;
+    credentialManagerFailure?: string;
+  }>;
 }
 
 const GoogleAuth = registerPlugin<GoogleAuthPlugin>('GoogleAuth');
+
+declare global {
+  interface Window {
+    __GOOGLE_AUTH_DEBUG__?: boolean;
+  }
+}
+
+const isGoogleAuthDebug = () => typeof window !== 'undefined' && window.__GOOGLE_AUTH_DEBUG__ === true;
+
+const logGoogleAuthDebug = (label: string, payload: unknown) => {
+  if (!isGoogleAuthDebug()) return;
+  console.log(`[GoogleAuthDebug] ${label}`, payload);
+};
 
 /**
  * Initiate Google Sign-In on native Android.
@@ -27,13 +46,19 @@ const GoogleAuth = registerPlugin<GoogleAuthPlugin>('GoogleAuth');
  * NO web OAuth redirect ever happens on native — everything stays native.
  */
 export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
-  // ── Attempt 1: Custom native plugin (CM → Legacy cascade handled in Java) ──
-  let shouldTryFirebaseFallback = false;
-  let firstErrorMessage = '';
   try {
     console.log('[CapacitorAuth] Trying GoogleAuth native plugin...');
-    const result = await GoogleAuth.signIn();
+    logGoogleAuthDebug('start', { native: true, method: 'credential_manager_first' });
+    const result = await GoogleAuth.signIn({ debug: isGoogleAuthDebug() });
     const idToken = result?.idToken;
+
+    logGoogleAuthDebug('native-response', {
+      method: result?.method,
+      email: result?.email,
+      idToken,
+      tokenLength: result?.tokenLength ?? idToken?.length ?? 0,
+      credentialManagerFailure: result?.credentialManagerFailure,
+    });
 
     if (idToken) {
       console.log('[CapacitorAuth] Native plugin success via:', result.method);
@@ -44,12 +69,18 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
       if (error) throw error;
       return {};
     }
-    return { error: new Error('Google Sign-In returned no token. Please try again.') };
+    return { error: new Error('Google token missing. Check Web OAuth client ID, package name, and SHA fingerprints.') };
   } catch (e: any) {
     const msg = e?.message || String(e);
     const code = e?.code || '';
-    console.warn('[CapacitorAuth] Native plugin error:', code, msg);
-    firstErrorMessage = msg;
+    const details = e?.data || e;
+    console.warn('[CapacitorAuth] Native plugin error:', code, msg, details);
+    logGoogleAuthDebug('native-error', {
+      code,
+      message: msg,
+      details,
+      stack: e?.stack,
+    });
 
     if (/CANCELLED|cancelled/i.test(msg) || code === 'CANCELLED') {
       return { error: new Error('Sign-in cancelled') };
@@ -63,35 +94,7 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
     if (/PLAY_SERVICES/i.test(code) || /play.?services/i.test(msg)) {
       return { error: new Error('Google Play Services is unavailable. Please update it and try again.') };
     }
-    // Try the older Firebase SDK as backup for all non-user/device hard stops,
-    // including config/developer errors. This restores the two-SDK cascade.
-    shouldTryFirebaseFallback = true;
-  }
-
-  if (!shouldTryFirebaseFallback) {
-    return { error: new Error('Google Sign-In failed. Please try again or use email/password.') };
-  }
-
-  // ── Attempt 2: Firebase Authentication plugin (older backup SDK) ──
-  try {
-    console.log('[CapacitorAuth] Trying Firebase Authentication fallback SDK...');
-    const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
-    const result = await FirebaseAuthentication.signInWithGoogle();
-    const idToken = result.credential?.idToken;
-    if (!idToken) throw new Error('No ID token from Firebase plugin');
-
-    const { error } = await supabase.auth.signInWithIdToken({
-      provider: 'google',
-      token: idToken,
-    });
-    if (error) throw error;
-    return {};
-  } catch (e: any) {
-    const msg = e?.message || String(e);
-    if (/cancelled|CANCELLED/i.test(msg)) return { error: new Error('Sign-in cancelled') };
-    console.error('[CapacitorAuth] Firebase fallback failed:', msg);
-    const usefulMsg = msg && !/not available|not implemented|unavailable/i.test(msg) ? msg : firstErrorMessage;
-    return { error: new Error(usefulMsg || 'Google Sign-In is not available. Please use email/password instead.') };
+    return { error: new Error(msg || 'Google Sign-In failed. Please use email/password or try again after updating Google Play Services.') };
   }
 }
 
@@ -101,13 +104,7 @@ export async function nativeGoogleSignIn(): Promise<{ error?: Error }> {
  */
 export async function initNativeGoogleAuth() {
   if (!isNative()) return;
-
-  try {
-    const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
-    console.log('[CapacitorAuth] FirebaseAuthentication ready');
-  } catch (e) {
-    console.warn('[CapacitorAuth] FirebaseAuthentication init failed (expected on web):', e);
-  }
+  console.log('[CapacitorAuth] Native GoogleAuth plugin ready');
 }
 
 /**
