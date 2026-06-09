@@ -421,7 +421,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
             return (
               <div className="space-y-2 rounded-xl bg-muted/10 p-4">
                 <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground/50">{(orderType === 'limit' || orderType === 'bracket') && isBuy ? 'Locked Amount' : 'Order Value'}</span>
+                  <span className="text-muted-foreground/50">{orderType === 'limit' && isBuy ? 'Locked Amount' : 'Order Value'}</span>
                   <span className="font-mono font-bold text-foreground">{formatINR(total)}</span>
                 </div>
                 {qty > 0 && (
