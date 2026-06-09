@@ -83,7 +83,7 @@ export const PLAN_LIMITS = {
     exportReports: false,
     smartAlerts: false,
     strategyComparison: false,
-    noAds: false,
+    noAds: true,
     fullHistory: true,
     insightDepth: 'standard' as const,
   },
@@ -187,7 +187,7 @@ export function useSubscription() {
         } else {
           setSubscription(activeData as unknown as Subscription);
         }
-        setBackendAdFreeCached(activeData.plan === 'pro', user.id);
+        setBackendAdFreeCached(activeData.plan === 'pro' || activeData.plan === 'trader', user.id);
       } else if (!data) {
         const { data: created } = await supabase
           .from('user_subscriptions')
@@ -196,7 +196,7 @@ export function useSubscription() {
           .single();
         if (created) {
           setSubscription(created as unknown as Subscription);
-          setBackendAdFreeCached(created.plan === 'pro', user.id);
+          setBackendAdFreeCached(created.plan === 'pro' || created.plan === 'trader', user.id);
         }
       }
     } catch {

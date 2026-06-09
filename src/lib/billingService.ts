@@ -78,8 +78,8 @@ const VERIFICATION_RETRY_ATTEMPTS = 10;
 const VERIFICATION_RETRY_DELAY_MS = 3000;
 
 // Product IDs that grant ad-free experience
-const AD_FREE_PRODUCT_IDS = ['algo_499'];
-const AD_FREE_PLANS = ['pro'];
+const AD_FREE_PRODUCT_IDS = ['algo_299', 'algo_499'];
+const AD_FREE_PLANS = ['trader', 'pro'];
 
 // ============ API ============
 

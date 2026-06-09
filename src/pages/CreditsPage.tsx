@@ -41,7 +41,7 @@ const PLAN_CARDS: {
     icon: Star,
     tag: 'Best Value',
     tone: 'trader',
-    features: ['100 Monthly Credits', 'Daily Credits Included', 'Detailed AI Reports', 'Priority Analysis', 'Unlimited SIP', 'All Starter benefits'],
+    features: ['100 Monthly Credits', 'Daily Credits Included', 'Detailed AI Reports', 'Priority Analysis', 'Unlimited SIP', 'Ad-Free Experience', 'All Starter benefits'],
   },
   {
     id: 'pro',
