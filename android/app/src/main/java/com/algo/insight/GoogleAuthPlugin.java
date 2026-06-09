@@ -66,8 +66,10 @@ public class GoogleAuthPlugin extends Plugin {
             "824601819203-tjv0qh87k7np2s1ad93kgddgn6co8smp.apps.googleusercontent.com";
 
     /**
-     * Cached result of the one-time support probe so we never re-check.
-     * null = not yet checked, true = supported, false = not supported.
+     * Cached result of the one-time HARD support probe (SDK / Play Services / class load).
+     * Once true, stays true for the process lifetime — we still re-attempt CM on every call.
+     * Once false, it means the device fundamentally cannot run CM (SDK<28, no Play Services,
+     * or the class itself can't load) — never retried within the same process.
      */
     private static Boolean credentialManagerSupported = null;
 
@@ -86,13 +88,14 @@ public class GoogleAuthPlugin extends Plugin {
                 + "  minSdk=24  targetSdk=35");
 
         if (supported) {
-            Log.d(TAG, "FLOW A → Credential Manager");
+            Log.d(TAG, "FLOW A → Credential Manager (modern picker)");
             signInWithCredentialManager(call);
         } else {
-            Log.d(TAG, "FLOW B → Legacy GoogleSignInClient (CM not supported)");
+            Log.d(TAG, "FLOW B → Legacy GoogleSignInClient (CM hard-unsupported on this device)");
             signInWithLegacyGoogle(call);
         }
     }
+
 
     // ─── Device support check (strict, cached, never crashes) ───────────
 
@@ -148,8 +151,7 @@ public class GoogleAuthPlugin extends Plugin {
     private void signInWithCredentialManager(PluginCall call) {
         Activity activity = getActivity();
         if (activity == null) {
-            Log.w(TAG, "CM: Activity null → fallback to legacy");
-            credentialManagerSupported = false;
+            Log.w(TAG, "CM: Activity null → one-time fallback to legacy");
             signInWithLegacyGoogle(call);
             return;
         }
@@ -187,16 +189,16 @@ public class GoogleAuthPlugin extends Plugin {
                     }
             );
         } catch (UnsupportedOperationException e) {
-            // Device claims support but the operation isn't actually available
+            // Hard device incompatibility — mark permanently and fall back
             Log.w(TAG, "CM: UnsupportedOperationException → permanent fallback: " + e.getMessage());
             credentialManagerSupported = false;
             signInWithLegacyGoogle(call);
         } catch (Exception e) {
-            Log.w(TAG, "CM: Init exception → permanent fallback: " + e.getMessage());
-            credentialManagerSupported = false;
+            // Transient init error — try legacy this time but DO NOT permanently disable CM
+            Log.w(TAG, "CM: Init exception → one-time fallback: " + e.getMessage());
             signInWithLegacyGoogle(call);
         } catch (Error e) {
-            // NoClassDefFoundError, LinkageError etc.
+            // NoClassDefFoundError, LinkageError → hard, permanent
             Log.w(TAG, "CM: Init error → permanent fallback: " + e.getMessage());
             credentialManagerSupported = false;
             signInWithLegacyGoogle(call);
@@ -213,8 +215,8 @@ public class GoogleAuthPlugin extends Plugin {
                 String idToken = googleCred.getIdToken();
 
                 if (idToken == null || idToken.isEmpty()) {
-                    Log.w(TAG, "CM: Success but empty idToken → fallback to legacy");
-                    credentialManagerSupported = false;
+                    Log.w(TAG, "CM: Success but empty idToken → one-time fallback to legacy");
+                    fellThroughFromCM = true;
                     signInWithLegacyGoogle(call);
                     return;
                 }
@@ -225,16 +227,17 @@ public class GoogleAuthPlugin extends Plugin {
                 result.put("method", "credential_manager");
                 call.resolve(result);
             } else {
-                Log.w(TAG, "CM: Unexpected credential type: " + credential.getType() + " → fallback");
-                credentialManagerSupported = false;
+                Log.w(TAG, "CM: Unexpected credential type: " + credential.getType() + " → one-time fallback");
+                fellThroughFromCM = true;
                 signInWithLegacyGoogle(call);
             }
         } catch (Exception e) {
-            Log.w(TAG, "CM: Parse error → fallback: " + e.getMessage());
-            credentialManagerSupported = false;
+            Log.w(TAG, "CM: Parse error → one-time fallback: " + e.getMessage());
+            fellThroughFromCM = true;
             signInWithLegacyGoogle(call);
         }
     }
+
 
     private void handleCredentialManagerError(GetCredentialException e, PluginCall call) {
         String errorType = e.getClass().getSimpleName();
@@ -256,19 +259,19 @@ public class GoogleAuthPlugin extends Plugin {
             return;
         }
 
-        // Any other CM error — network, configuration, unknown:
-        // Permanently mark CM as unsupported and use legacy from now on
+        // Any other CM error (network, configuration, unknown) — fall back THIS TIME only.
+        // Do NOT permanently disable CM, so the next sign-in attempt re-tries the modern picker.
         String lowerMsg = errorMsg.toLowerCase();
         if (lowerMsg.contains("network") || lowerMsg.contains("timeout") || lowerMsg.contains("connect")) {
-            Log.d(TAG, "CM: Network-related error → trying legacy (may also fail)");
+            Log.d(TAG, "CM: Network-related error → one-time legacy fallback (CM will be retried next call)");
         } else {
-            Log.d(TAG, "CM: Non-recoverable error → permanently switching to legacy");
-            credentialManagerSupported = false;
+            Log.d(TAG, "CM: Recoverable error → one-time legacy fallback (CM will be retried next call)");
         }
 
         fellThroughFromCM = true;
         signInWithLegacyGoogle(call);
     }
+
 
     // ═══════════════════════════════════════════════════════════════════
     // FLOW B — Legacy GoogleSignInClient (works on API 21+)
