@@ -678,7 +678,9 @@ export default function CreditsPage() {
                         )}
                         style={!isPopular ? { background: 'hsl(var(--background) / 0.45)', borderColor: 'hsl(var(--border) / 0.55)' } : undefined}
                       >
-                        {billingLoading === PLAY_PRODUCT_IDS.subscriptions[p.id as keyof typeof PLAY_PRODUCT_IDS.subscriptions] ? 'Opening…' : isCurrent ? 'Current' : 'Upgrade'}
+                        {billingLoading === (billingCycle === 'yearly'
+                          ? PLAY_PRODUCT_IDS.yearly[p.id as keyof typeof PLAY_PRODUCT_IDS.yearly]
+                          : PLAY_PRODUCT_IDS.subscriptions[p.id as keyof typeof PLAY_PRODUCT_IDS.subscriptions]) ? 'Opening…' : isCurrent ? 'Current' : 'Upgrade'}
                       </button>
                     </article>
                   );
