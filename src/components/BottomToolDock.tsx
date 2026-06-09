@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pencil, CandlestickChart, BarChart3, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin, Wrench, X, Sparkles } from 'lucide-react';
+import { Pencil, CandlestickChart, BarChart3, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin, Wrench, X, Sparkles, Columns2 } from 'lucide-react';
 import { useDockOrder, type DockItemId } from '@/hooks/useDockOrder';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
 import ToolBottomSheet from '@/components/ToolBottomSheet';
@@ -57,6 +57,7 @@ const LONG_PRESS_MS = 500;
 const ITEM_META: Record<DockItemId, { icon: any; label: string }> = {
   draw:       { icon: Pencil,          label: 'Draw' },
   candles:    { icon: CandlestickChart, label: 'Candles' },
+  split:      { icon: Columns2,         label: 'Split' },
   indicators: { icon: BarChart3,        label: 'Indicators' },
   alerts:     { icon: Bell,             label: 'Alerts' },
   magnet:     { icon: Magnet,           label: 'Magnet' },
@@ -94,6 +95,17 @@ export default function BottomToolDock({
     mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     update();
     return () => mo.disconnect();
+  }, []);
+
+  // Split-screen state mirror — ChartsPage broadcasts `chart:compare-state`.
+  const [splitActive, setSplitActive] = useState(false);
+  useEffect(() => {
+    const onState = (e: Event) => {
+      const detail = (e as CustomEvent).detail as { active?: boolean } | undefined;
+      setSplitActive(!!detail?.active);
+    };
+    window.addEventListener('chart:compare-state', onState as EventListener);
+    return () => window.removeEventListener('chart:compare-state', onState as EventListener);
   }, []);
 
   // Landscape-on-phone detection (height-constrained)
@@ -252,6 +264,7 @@ export default function BottomToolDock({
     switch (id) {
       case 'draw':       setDrawSheetOpen(true); break;
       case 'candles':    onChartTypeChange?.('candles'); break;
+      case 'split':      window.dispatchEvent(new CustomEvent('chart:toggle-compare')); break;
       case 'indicators': onOpenIndicators();     break;
       case 'alerts':     onOpenAlerts();         break;
       case 'magnet':     onToggleMagnet();       break;
@@ -264,6 +277,7 @@ export default function BottomToolDock({
     switch (id) {
       case 'draw':       return drawingMode !== 'none';
       case 'candles':    return chartType === 'candles';
+      case 'split':      return splitActive;
       case 'indicators': return indicatorsCount > 0;
       case 'alerts':     return alertsCount > 0;
       case 'magnet':     return magnetMode;

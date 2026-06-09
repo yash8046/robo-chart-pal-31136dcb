@@ -102,6 +102,18 @@ export default function ChartsPage() {
     };
   }, []);
 
+  // Bridge: BottomToolDock dispatches `chart:toggle-compare` to flip split-screen.
+  // We mirror current state back via `chart:compare-state` so the dock can
+  // highlight the active button.
+  useEffect(() => {
+    const onToggle = () => setCompareOn((v) => !v);
+    window.addEventListener('chart:toggle-compare', onToggle as EventListener);
+    return () => window.removeEventListener('chart:toggle-compare', onToggle as EventListener);
+  }, []);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('chart:compare-state', { detail: { active: compareOn } }));
+  }, [compareOn]);
+
   // Load full master stock list (NSE + US) when search opens
   useEffect(() => {
     if (!searchOpen || masterStocks.length > 0) return;
@@ -486,19 +498,7 @@ export default function ChartsPage() {
             >
               {fullscreen ? <Minimize2 className="w-4 h-4" strokeWidth={2.2} /> : <Maximize2 className="w-4 h-4" strokeWidth={2.2} />}
             </button>
-            <button
-              onClick={() => setCompareOn((v) => !v)}
-              className="w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-90"
-              style={{
-                background: compareOn ? 'hsl(var(--primary) / 0.18)' : 'rgba(255,255,255,0.04)',
-                border: `1px solid ${compareOn ? 'hsl(var(--primary) / 0.45)' : 'rgba(255,255,255,0.08)'}`,
-                color: compareOn ? 'hsl(var(--primary))' : 'hsl(var(--foreground))',
-              }}
-              title={compareOn ? 'Exit split screen' : 'Split screen'}
-              aria-label="Toggle split screen"
-            >
-              <Columns2 className="w-4 h-4 rotate-90" strokeWidth={2.2} />
-            </button>
+            {/* Split-screen toggle moved to bottom toolbar dock. */}
             {isAndroid && (
               <button
                 onClick={toggleLandscape}
