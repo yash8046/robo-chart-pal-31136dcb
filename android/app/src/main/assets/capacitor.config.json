@@ -2,9 +2,9 @@
 	"appId": "com.algo.insight",
 	"appName": "Algo Insight",
 	"webDir": "dist",
-	"backgroundColor": "#111827",
+	"backgroundColor": "#000000",
 	"android": {
-		"backgroundColor": "#111827"
+		"backgroundColor": "#000000"
 	},
 	"server": {
 		"androidScheme": "https"
@@ -14,7 +14,7 @@
 			"launchShowDuration": 3000,
 			"launchAutoHide": false,
 			"launchFadeOutDuration": 250,
-			"backgroundColor": "#111827",
+			"backgroundColor": "#000000",
 			"androidSplashResourceName": "splash",
 			"androidScaleType": "CENTER_CROP",
 			"showSpinner": false,
