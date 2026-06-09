@@ -352,7 +352,6 @@ public class GoogleAuthPlugin extends Plugin {
         config.put("webClientId", mask(WEB_CLIENT_ID));
         config.put("usesAndroidClientId", !WEB_CLIENT_ID.endsWith(".apps.googleusercontent.com") || WEB_CLIENT_ID.contains("-android"));
         config.put("playServicesStatus", playStatus);
-        call.setKeepAlive(false);
         Log.d(TAG, "Google auth config: " + config.toString());
     }
 
