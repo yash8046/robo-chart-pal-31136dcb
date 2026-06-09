@@ -102,6 +102,18 @@ export default function ChartsPage() {
     };
   }, []);
 
+  // Bridge: BottomToolDock dispatches `chart:toggle-compare` to flip split-screen.
+  // We mirror current state back via `chart:compare-state` so the dock can
+  // highlight the active button.
+  useEffect(() => {
+    const onToggle = () => setCompareOn((v) => !v);
+    window.addEventListener('chart:toggle-compare', onToggle as EventListener);
+    return () => window.removeEventListener('chart:toggle-compare', onToggle as EventListener);
+  }, []);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('chart:compare-state', { detail: { active: compareOn } }));
+  }, [compareOn]);
+
   // Load full master stock list (NSE + US) when search opens
   useEffect(() => {
     if (!searchOpen || masterStocks.length > 0) return;
