@@ -17,75 +17,32 @@ import { useGamificationContext } from '@/contexts/GamificationContext';
 import GlassPopup from '@/components/ui/glass-popup';
 import { haptics } from '@/lib/haptics';
 
+const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', string[]> = {
+  starter_plus: ['20 Monthly Credits', '5 Daily Credits', 'Basic AI Reports', 'Trade History', '10 SIP Limit', 'Ads Supported'],
+  trader: ['100 Monthly Credits', '5 Daily Credits', 'Detailed AI Reports', 'Priority Analysis', 'Unlimited SIPs', 'Ad-Free'],
+  pro: ['250 Monthly Credits', '5 Daily Credits', 'Advanced AI Reports', 'Priority Analysis', 'Unlimited SIPs', 'Ad-Free'],
+};
+
 const PLAN_CARDS: {
   id: PlanType;
   name: string;
   price: string;
+  originalPrice?: string;
   period: string;
   icon: typeof Zap;
-  tag?: string;
   tone: 'starter' | 'trader' | 'pro';
   features: string[];
+  ctaLabel: string;
 }[] = [
-  {
-    id: 'starter_plus',
-    name: 'Starter',
-    price: '₹99',
-    period: '/mo',
-    icon: Zap,
-    tone: 'starter',
-    features: ['20 Monthly Credits', '5 Daily Credits', 'Trade History Unlocked', '10 SIP Limit'],
-  },
-  {
-    id: 'trader',
-    name: 'Trader',
-    price: '₹299',
-    period: '/mo',
-    icon: Star,
-    tag: 'Best Value',
-    tone: 'trader',
-    features: ['100 Monthly Credits', 'Daily Credits Included', 'Detailed AI Reports', 'Priority Analysis', 'Unlimited SIP', 'Ad-Free Experience', 'All Starter benefits'],
-  },
-  {
-    id: 'pro',
-    name: 'Pro',
-    price: '₹499',
-    period: '/mo',
-    icon: Crown,
-    tone: 'pro',
-    features: ['250 Monthly Credits', '5 Daily Credits', 'All benefits of Trader plan', 'Ad-Free Experience', 'Priority Access'],
-  },
+  { id: 'starter_plus', name: 'Starter', price: '₹99', period: '/month', icon: Zap, tone: 'starter', features: COMPACT_FEATURES.starter_plus, ctaLabel: 'Get Started' },
+  { id: 'trader', name: 'Trader', price: '₹299', period: '/month', icon: Star, tone: 'trader', features: COMPACT_FEATURES.trader, ctaLabel: 'Choose Plan' },
+  { id: 'pro', name: 'Pro', price: '₹499', period: '/month', icon: Crown, tone: 'pro', features: COMPACT_FEATURES.pro, ctaLabel: 'Go Pro' },
 ];
 
 const YEARLY_PLAN_CARDS: typeof PLAN_CARDS = [
-  {
-    id: 'starter_plus',
-    name: 'Starter',
-    price: '₹999',
-    period: '/yr',
-    icon: Zap,
-    tone: 'starter',
-    features: ['20 Monthly Credits', '5 Daily Credits', 'Trade History Unlocked', '10 SIP Limit'],
-  },
-  {
-    id: 'trader',
-    name: 'Trader',
-    price: '₹2999',
-    period: '/yr',
-    icon: Star,
-    tag: 'Best Value',
-    tone: 'trader',
-    features: ['100 Monthly Credits', 'Daily Credits Included', 'Detailed AI Reports', 'Priority Analysis', 'Unlimited SIP', 'Ad-Free Experience', 'All Starter benefits'],
-  },
-  {
-    id: 'pro',
-    name: 'Pro',
-    price: '₹4999',
-    period: '/yr',
-    icon: Crown,
-    tone: 'pro',
-    features: ['250 Monthly Credits', '5 Daily Credits', 'All benefits of Trader plan', 'Ad-Free Experience', 'Priority Access'],
-  },
+  { id: 'starter_plus', name: 'Starter', price: '₹999', originalPrice: '₹1188', period: '/year', icon: Zap, tone: 'starter', features: COMPACT_FEATURES.starter_plus, ctaLabel: 'Get Started' },
+  { id: 'trader', name: 'Trader', price: '₹2999', originalPrice: '₹3588', period: '/year', icon: Star, tone: 'trader', features: COMPACT_FEATURES.trader, ctaLabel: 'Choose Plan' },
+  { id: 'pro', name: 'Pro', price: '₹4999', originalPrice: '₹5988', period: '/year', icon: Crown, tone: 'pro', features: COMPACT_FEATURES.pro, ctaLabel: 'Go Pro' },
 ];
 
 const CREDIT_PACKS = [
