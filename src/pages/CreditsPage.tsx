@@ -188,6 +188,7 @@ export default function CreditsPage() {
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
   const [forceUpdate, setForceUpdate] = useState(false);
   const [purchaseCelebration, setPurchaseCelebration] = useState<{ title: string; subtitle: string; creditsAdded?: number } | null>(null);
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
 
   const { streak: gamificationStreak } = useGamificationContext();
   const effectiveStreak = Math.max(
