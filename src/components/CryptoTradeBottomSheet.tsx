@@ -356,7 +356,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                   step="0.01"
                   value={targetInr}
                   onChange={e => setTargetInr(e.target.value)}
-                  placeholder={limitPriceValue > 0 ? String(Math.round(limitPriceValue * 1.05)) : 'Above entry'}
+                  placeholder={priceInr > 0 ? String(Math.round(priceInr * 1.05)) : 'Above market'}
                   className="w-full bg-muted/20 rounded-xl px-3 py-2.5 font-mono text-sm font-bold text-foreground border border-gain/15 focus:outline-none focus:ring-2 focus:ring-gain/25 transition-all"
                 />
               </div>
