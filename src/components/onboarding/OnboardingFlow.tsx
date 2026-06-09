@@ -16,12 +16,9 @@ import {
   COMMON_TIMEZONES, allTimezones,
 } from '@/lib/marketHours';
 import { requestPushPermission } from '@/lib/pushNotifications';
+import { COUNTRIES_193 } from '@/lib/countries';
 
-const COUNTRIES = [
-  'India', 'United States', 'United Kingdom', 'Canada', 'Australia',
-  'Singapore', 'United Arab Emirates', 'Germany', 'France', 'Japan',
-  'Hong Kong', 'New Zealand', 'Other',
-];
+const COUNTRIES = COUNTRIES_193;
 
 const GENDERS = [
   { value: 'male', label: 'Male' },

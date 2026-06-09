@@ -59,11 +59,42 @@ export default function SettingsPage() {
       const newCurrency: 'INR' | 'USD' = next === 'GLOBAL' ? 'USD' : 'INR';
       const rate = await getUsdToInrRate();
 
-      // IMPORTANT: do NOT convert the stored balance. The app stores all
-      // portfolio_balance values in INR (the internal unit) and the format
-      // helpers in exchangeRate.ts convert to USD on display. Converting the
-      // DB value here caused a double-conversion bug where ₹10L would show
-      // as $1k after switching to Global. Only the display currency flips.
+      // CASH-ONLY FIXED CONVERSION: per product rule, when the user switches
+      // account region, only the available cash balance is converted at the
+      // fixed reference rate 1 USD = 100 INR. Everything else (positions,
+      // trade history, prices) keeps using the live FX rate via formatters.
+      //
+      // All balances are stored in INR internally and formatters divide by
+      // the live rate to render USD. To make the displayed cash reflect the
+      // fixed 100:1 ratio, we must rewrite the stored INR value:
+      //   INDIA  -> GLOBAL : displayed_usd = stored_inr / 100
+      //                      new_stored_inr = (stored_inr / 100) * live_rate
+      //   GLOBAL -> INDIA : displayed_usd_before = stored_inr / live_rate
+      //                      displayed_inr_after  = displayed_usd_before * 100
+      //                      new_stored_inr = stored_inr * 100 / live_rate
+      const prev = region.user_region;
+      const { data: balances } = await (supabase as any)
+        .from('portfolio_balance')
+        .select('market, balance')
+        .eq('user_id', user.id);
+
+      if (Array.isArray(balances) && prev !== next) {
+        for (const row of balances) {
+          const cur = Number(row.balance) || 0;
+          let nextInr = cur;
+          if (prev === 'INDIA' && next === 'GLOBAL') {
+            nextInr = (cur / 100) * rate;
+          } else if (prev === 'GLOBAL' && next === 'INDIA') {
+            nextInr = (cur * 100) / rate;
+          }
+          await (supabase as any)
+            .from('portfolio_balance')
+            .update({ balance: nextInr })
+            .eq('user_id', user.id)
+            .eq('market', row.market);
+        }
+      }
+
       await region.update({
         user_region: next,
         display_currency: newCurrency,
@@ -71,8 +102,8 @@ export default function SettingsPage() {
 
       toast.success(
         next === 'GLOBAL'
-          ? `Switched to Global ($). Balances now shown at ₹${rate.toFixed(2)}/$`
-          : `Switched to Indian (₹). Balances now shown in rupees`
+          ? `Switched to Global ($). Cash converted at fixed 1$ = ₹100.`
+          : `Switched to India (₹). Cash converted at fixed 1$ = ₹100.`
       );
       setConfirmSwitch(null);
     } catch (e) {
@@ -82,6 +113,7 @@ export default function SettingsPage() {
       setSwitching(false);
     }
   };
+
 
   const CATEGORIES: { key: string; label: string; desc: string }[] = [
     { key: 'market_open',       label: 'Market open reminder',     desc: 'Heads-up at session start' },
