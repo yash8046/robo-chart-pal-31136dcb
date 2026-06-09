@@ -1,8 +1,5 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
-const nodeEnv = (globalThis as typeof globalThis & { process?: { env?: Record<string, string | undefined> } }).process?.env;
-const GOOGLE_WEB_CLIENT_ID = nodeEnv?.VITE_GOOGLE_WEB_CLIENT_ID || '824601819203-tjv0qh87k7np2s1ad93kgddgn6co8smp.apps.googleusercontent.com';
-
 const config: CapacitorConfig = {
   appId: 'com.algo.insight',
   appName: 'Algo Insight',

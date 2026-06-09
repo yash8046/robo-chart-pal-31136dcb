@@ -35,7 +35,6 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 
 import java.security.SecureRandom;
-import java.util.Base64;
 import java.util.concurrent.Executor;
 
 @CapacitorPlugin(name = "GoogleAuth")
@@ -358,9 +357,6 @@ public class GoogleAuthPlugin extends Plugin {
     private static String generateNonce() {
         byte[] bytes = new byte[32];
         new SecureRandom().nextBytes(bytes);
-        if (Build.VERSION.SDK_INT >= 26) {
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        }
         return android.util.Base64.encodeToString(bytes,
                 android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
     }
