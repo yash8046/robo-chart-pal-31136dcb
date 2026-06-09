@@ -1,15 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
-import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles, Brain, Shield, Target, Info } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import { formatINR } from '@/lib/exchangeRate';
+import { formatINR, formatMoneyINR, getUsdToInrRate } from '@/lib/exchangeRate';
 import { calculateCharges } from '@/lib/tradingCharges';
 import { trackActionForAd } from '@/lib/adService';
-import { calculateBracketOrder, getBracketErrorMessage } from '@/lib/bracketOrder';
+import { calculateBracketOrder, getBracketErrorMessage, formatSignedINR } from '@/lib/bracketOrder';
+import { supabase } from '@/integrations/supabase/client';
+import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { generateRuleBasedSignal, type OHLCV } from '@/lib/technicalIndicators';
+import { useRewardedAd } from '@/hooks/useRewardedAd';
+import { useFeatureEnabled } from '@/lib/featureFlags';
+
+interface AiSlTpSuggestion {
+  sl: number;
+  tp: number;
+  reasoning: string;
+  signal: string;
+  confidence: number;
+}
 
 interface Props {
   open: boolean;
@@ -102,6 +115,11 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const [targetInr, setTargetInr] = useState('');
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [aiSuggesting, setAiSuggesting] = useState(false);
+  const [aiSuggestion, setAiSuggestion] = useState<AiSlTpSuggestion | null>(null);
+  const { gateWithAd } = useRewardedAd('AI SL/TP Suggest', 1);
+  const aiKillSwitchOn = useFeatureEnabled('ai_global_kill');
+  const aiEnabled = !aiKillSwitchOn;
 
   const position = positions.find(p => p.pair === pair);
   const heldQty = position?.quantity || 0;
@@ -117,14 +135,14 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   // Mirror stock UI: Buy = [market, limit]; Sell = [market, bracket] (SL+TP exit on holding).
   const availableOrderTypes: Array<'market' | 'limit' | 'bracket'> = isBuy ? ['market', 'limit'] : ['market', 'bracket'];
   // Sell-side bracket evaluates SL/TP against current market price (no entry input).
-  const bracket = orderType === 'bracket'
-    ? calculateBracketOrder(priceInr, slValue, tpValue)
-    : null;
-  const bracketError = bracket ? getBracketErrorMessage(bracket.validSL, bracket.validTP) : null;
+  const bracketCalc = useMemo(() => calculateBracketOrder(priceInr, slValue, tpValue), [priceInr, slValue, tpValue]);
+  const bracketValid = orderType !== 'bracket' || (bracketCalc.validSL && bracketCalc.validTP);
+  const slPnl = orderType === 'bracket' && slValue > 0 && priceInr > 0 ? bracketCalc.slPnL * qty : 0;
+  const tpPnl = orderType === 'bracket' && tpValue > 0 && priceInr > 0 ? bracketCalc.tpPnL * qty : 0;
 
   const canExecute = qty > 0 && priceUsd > 0 && (
     orderType === 'bracket'
-      ? !isBuy && heldQty > 0 && qty <= heldQty && !!bracket?.validSL && !!bracket?.validTP
+      ? !isBuy && heldQty > 0 && qty <= heldQty && bracketValid
       : isBuy
         ? orderPriceInr > 0 && total <= balance
         : (heldQty > 0 && qty <= heldQty && orderPriceInr > 0)
@@ -134,12 +152,68 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
     orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price' :
     orderType === 'bracket' && heldQty === 0 ? `No ${baseAsset} to close` :
     orderType === 'bracket' && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
-    orderType === 'bracket' && bracketError ? bracketError :
+    orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0 ? getBracketErrorMessage(bracketCalc.validSL, bracketCalc.validTP) :
     isBuy && total > balance ? 'Insufficient balance' :
     !isBuy && orderType !== 'bracket' && heldQty === 0 ? `No ${baseAsset} to close` :
     !isBuy && orderType !== 'bracket' && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
     null
   ) : null;
+
+  const fetchAiSuggestion = useCallback(async () => {
+    if (!aiEnabled) { toast.error('AI features are temporarily disabled.'); return false; }
+    if (aiSuggesting || !priceInr) return;
+    setAiSuggesting(true);
+    try {
+      // Map crypto pair (e.g. BTCUSDT) → Yahoo crypto symbol (BTC-USD) for the indicator pipeline.
+      const yahooCrypto = `${baseAsset.toUpperCase()}-USD`;
+      const data = await fetchYahooFinanceData(yahooCrypto, '1d', false, 'US');
+      if (!data.candles || data.candles.length < 30) throw new Error('Insufficient data');
+      const candles: OHLCV[] = data.candles.map(c => ({
+        time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
+      }));
+      const ruleSignal = generateRuleBasedSignal(candles);
+      const { data: aiData, error: fnError } = await supabase.functions.invoke('ai-analysis', {
+        body: {
+          indicators: ruleSignal.indicators,
+          pair: yahooCrypto,
+          timeframe: '1d',
+          ruleSignal: { signal: ruleSignal.signal, confidence: ruleSignal.confidence, reasons: ruleSignal.reasons },
+        },
+      });
+      if (fnError) throw fnError;
+      const aiSupport = aiData?.aiSignal?.stopLoss;
+      const aiResistance = aiData?.aiSignal?.targetPrice;
+      const riskMetrics = ruleSignal.riskMetrics;
+      let slUsd = aiSupport || riskMetrics?.suggestedStopLoss || 0;
+      let tpUsd = aiResistance || riskMetrics?.suggestedTakeProfit || 0;
+      if (slUsd <= 0 && tpUsd <= 0) throw new Error('No levels found');
+      if (slUsd <= 0) slUsd = priceUsd * 0.97;
+      if (tpUsd <= 0) tpUsd = priceUsd * 1.05;
+      const liveRate = await getUsdToInrRate();
+      setAiSuggestion({
+        sl: slUsd * liveRate,
+        tp: tpUsd * liveRate,
+        reasoning: aiData?.ensembleSignal?.reasoning || aiData?.aiSignal?.reasoning || 'Based on technical indicator analysis',
+        signal: aiData?.ensembleSignal?.detailedSignal || aiData?.aiSignal?.signal || 'mixed_indicators',
+        confidence: aiData?.ensembleSignal?.confidence || aiData?.aiSignal?.confidence || 0.5,
+      });
+    } catch (e: any) {
+      console.error('AI SL/TP suggestion error:', e);
+      toast.error('Could not get AI suggestion. Try again.');
+    } finally {
+      setAiSuggesting(false);
+    }
+  }, [aiEnabled, aiSuggesting, priceInr, priceUsd, baseAsset]);
+
+  const handleAiSuggest = useCallback(() => { gateWithAd(fetchAiSuggestion); }, [gateWithAd, fetchAiSuggestion]);
+  const applyAiSuggestion = useCallback(() => {
+    if (!aiSuggestion) return;
+    setStopLossInr(aiSuggestion.sl.toFixed(2));
+    setTargetInr(aiSuggestion.tp.toFixed(2));
+    setAiSuggestion(null);
+    toast.success('AI levels applied');
+  }, [aiSuggestion]);
+  const dismissAiSuggestion = useCallback(() => setAiSuggestion(null), []);
 
 
   useEffect(() => {
@@ -335,45 +409,93 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
           )}
 
           {orderType === 'bracket' && (
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1.5">
-                <label className="text-[10px] text-loss/80 uppercase tracking-wider font-semibold">Stop Loss (₹)</label>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">
+                  Stop Loss & Target Profit
+                </span>
+              </div>
+
+              {/* AI Suggest CTA */}
+              <button
+                type="button"
+                onClick={handleAiSuggest}
+                disabled={aiSuggesting || !aiEnabled}
+                className="group relative w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-[12px] overflow-hidden transition-all active:scale-[0.97] disabled:opacity-50"
+                style={{
+                  background: 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(199 89% 55%) 50%, hsl(263 70% 60%) 100%)',
+                  border: '1px solid hsl(0 0% 100% / 0.18)',
+                  boxShadow: '0 8px 24px -6px hsl(var(--primary) / 0.5), inset 0 1px 0 0 hsl(0 0% 100% / 0.2)',
+                }}
+              >
+                <span
+                  className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-out"
+                  style={{ background: 'linear-gradient(110deg, transparent 30%, hsl(0 0% 100% / 0.3) 50%, transparent 70%)' }}
+                />
+                {!aiEnabled ? (
+                  <><Brain className="relative w-4 h-4 text-white/80" /> <span className="relative text-white">AI Disabled</span></>
+                ) : aiSuggesting ? (
+                  <><Loader2 className="relative w-4 h-4 animate-spin text-white" /> <span className="relative text-white">Analyzing...</span></>
+                ) : (
+                  <><Brain className="relative w-4 h-4 text-white drop-shadow-[0_0_6px_hsl(0_0%_100%/0.5)]" /> <span className="relative text-white tracking-tight">AI Suggest SL & TP</span></>
+                )}
+              </button>
+
+              {/* Stop Loss */}
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <Shield className="w-3.5 h-3.5 text-loss/70" />
+                  <label className="text-[10px] text-loss/70 uppercase tracking-wider font-semibold">Stop Loss</label>
+                </div>
                 <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={stopLossInr}
+                  type="number" min="0" step="0.01" value={stopLossInr}
                   onChange={e => setStopLossInr(e.target.value)}
-                  placeholder={priceInr > 0 ? String(Math.round(priceInr * 0.97)) : 'Below market'}
-                  className="w-full bg-muted/20 rounded-xl px-3 py-2.5 font-mono text-sm font-bold text-foreground border border-loss/15 focus:outline-none focus:ring-2 focus:ring-loss/25 transition-all"
+                  placeholder="Exit if price falls to..."
+                  className="w-full bg-loss/5 rounded-xl px-4 py-3 font-mono text-base font-bold text-foreground border border-loss/15 focus:outline-none focus:ring-2 focus:ring-loss/20 transition-all"
                 />
+                {slValue > 0 && priceInr > 0 && (
+                  <div className="flex items-center justify-between px-1">
+                    <span className={`text-[9px] ${bracketValid ? 'text-muted-foreground/40' : 'text-loss/60'}`}>
+                      {bracketCalc.slLabel}
+                    </span>
+                    <span className={`text-[9px] font-mono font-bold ${slPnl < 0 ? 'text-loss' : 'text-gain'}`}>
+                      {formatSignedINR(slPnl)}
+                    </span>
+                  </div>
+                )}
               </div>
-              <div className="space-y-1.5">
-                <label className="text-[10px] text-gain/80 uppercase tracking-wider font-semibold">Target Profit (₹)</label>
+
+              {/* Target Profit */}
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <Target className="w-3.5 h-3.5 text-gain/70" />
+                  <label className="text-[10px] text-gain/70 uppercase tracking-wider font-semibold">Target Profit</label>
+                </div>
                 <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={targetInr}
+                  type="number" min="0" step="0.01" value={targetInr}
                   onChange={e => setTargetInr(e.target.value)}
-                  placeholder={priceInr > 0 ? String(Math.round(priceInr * 1.05)) : 'Above market'}
-                  className="w-full bg-muted/20 rounded-xl px-3 py-2.5 font-mono text-sm font-bold text-foreground border border-gain/15 focus:outline-none focus:ring-2 focus:ring-gain/25 transition-all"
+                  placeholder="Exit if price rises to..."
+                  className="w-full bg-gain/5 rounded-xl px-4 py-3 font-mono text-base font-bold text-foreground border border-gain/15 focus:outline-none focus:ring-2 focus:ring-gain/20 transition-all"
                 />
+                {tpValue > 0 && priceInr > 0 && (
+                  <div className="flex items-center justify-between px-1">
+                    <span className={`text-[9px] ${bracketValid ? 'text-muted-foreground/40' : 'text-loss/60'}`}>
+                      {bracketCalc.tpLabel}
+                    </span>
+                    <span className={`text-[9px] font-mono font-bold ${tpPnl > 0 ? 'text-gain' : 'text-loss'}`}>
+                      {formatSignedINR(tpPnl)}
+                    </span>
+                  </div>
+                )}
               </div>
-              {bracket && bracket.validSL && bracket.validTP && (
-                <div className="col-span-2 grid grid-cols-3 gap-2 rounded-xl bg-muted/10 px-3 py-2 text-[10px] font-mono">
-                  <div>
-                    <p className="text-muted-foreground/45 uppercase tracking-wider">Risk</p>
-                    <p className="text-loss font-bold">−{formatINR(bracket.risk * qty)}</p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground/45 uppercase tracking-wider">Reward</p>
-                    <p className="text-gain font-bold">+{formatINR(bracket.reward * qty)}</p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground/45 uppercase tracking-wider">R:R</p>
-                    <p className="text-primary font-bold">{bracket.riskReward}</p>
-                  </div>
+
+              {/* Risk:Reward */}
+              {bracketCalc.risk > 0 && (
+                <div className="flex items-center justify-between rounded-xl bg-muted/10 px-4 py-2.5">
+                  <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Risk : Reward</span>
+                  <span className={`text-sm font-mono font-bold ${bracketCalc.reward / bracketCalc.risk >= 2 ? 'text-gain' : bracketCalc.reward / bracketCalc.risk >= 1 ? 'text-warning' : 'text-loss'}`}>
+                    {bracketCalc.riskReward}
+                  </span>
                 </div>
               )}
             </div>
@@ -470,6 +592,84 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
           <p className="text-[9px] text-center text-muted-foreground/30">Virtual trading only · No real money involved</p>
         </div>
       </div>
+
+      {/* AI Suggestion Preview Popup */}
+      {aiSuggestion && (
+        <div
+          className="fixed inset-0 z-[10001] flex items-end sm:items-center justify-center p-4 bg-background/70 backdrop-blur-sm animate-in fade-in duration-150"
+          onClick={dismissAiSuggestion}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-primary/20 bg-card p-5 shadow-2xl animate-in slide-in-from-bottom-4 duration-300 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+            style={{ boxShadow: '0 8px 40px -12px hsl(var(--primary) / 0.25)' }}
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
+                <Brain className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-foreground">AI Suggested Levels</h3>
+                <p className="text-[10px] text-muted-foreground/60">
+                  {Math.round(aiSuggestion.confidence * 100)}% confidence · {aiSuggestion.signal.replace(/_/g, ' ')}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="p-3 rounded-xl border border-loss/15 bg-loss/5 space-y-1">
+                <div className="flex items-center gap-1">
+                  <Shield className="w-3 h-3 text-loss" />
+                  <span className="text-[9px] text-loss/70 font-semibold uppercase">Stop Loss</span>
+                </div>
+                <div className="font-mono text-[15px] font-bold text-loss">
+                  {formatMoneyINR(aiSuggestion.sl, { decimals: 2 })}
+                </div>
+                <span className="text-[9px] text-muted-foreground/50">
+                  {priceInr > 0 ? Math.abs((1 - aiSuggestion.sl / priceInr) * 100).toFixed(1) : '0.0'}% from market
+                </span>
+              </div>
+              <div className="p-3 rounded-xl border border-gain/15 bg-gain/5 space-y-1">
+                <div className="flex items-center gap-1">
+                  <Target className="w-3 h-3 text-gain" />
+                  <span className="text-[9px] text-gain/70 font-semibold uppercase">Target Profit</span>
+                </div>
+                <div className="font-mono text-[15px] font-bold text-gain">
+                  {formatMoneyINR(aiSuggestion.tp, { decimals: 2 })}
+                </div>
+                <span className="text-[9px] text-muted-foreground/50">
+                  {priceInr > 0 ? Math.abs((aiSuggestion.tp / priceInr - 1) * 100).toFixed(1) : '0.0'}% from market
+                </span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-muted-foreground/70 leading-relaxed line-clamp-3">
+              {aiSuggestion.reasoning}
+            </p>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={dismissAiSuggestion}
+                className="flex-1 py-3 rounded-xl border border-border/30 text-muted-foreground text-sm font-bold hover:bg-muted/10 transition-colors"
+              >
+                Dismiss
+              </button>
+              <button
+                type="button"
+                onClick={applyAiSuggestion}
+                className="flex-1 py-3 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 active:scale-[0.97] transition-all"
+              >
+                Apply Levels
+              </button>
+            </div>
+
+            <p className="text-[8px] text-center text-muted-foreground/40">
+              AI Insight · Not financial advice · Observational only
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
