@@ -34,6 +34,7 @@ import com.google.android.gms.tasks.Task;
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.concurrent.Executor;
 
