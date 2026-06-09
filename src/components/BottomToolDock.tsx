@@ -251,6 +251,7 @@ export default function BottomToolDock({
     if (editMode) return; // taps disabled in edit mode
     switch (id) {
       case 'draw':       setDrawSheetOpen(true); break;
+      case 'candles':    onChartTypeChange?.('candles'); break;
       case 'indicators': onOpenIndicators();     break;
       case 'alerts':     onOpenAlerts();         break;
       case 'magnet':     onToggleMagnet();       break;
