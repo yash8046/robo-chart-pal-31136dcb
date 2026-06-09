@@ -656,7 +656,7 @@ export default function CreditsPage() {
                         </div>
                         <h3 className="truncate text-[11px] font-extrabold text-foreground">{p.name}</h3>
                         <div className="mt-1 text-lg font-black tracking-tight text-foreground">
-                          {p.price}<span className="text-[8px] font-semibold text-muted-foreground">/mo</span>
+                          {p.price}<span className="text-[8px] font-semibold text-muted-foreground">{p.period}</span>
                         </div>
                       </div>
 
