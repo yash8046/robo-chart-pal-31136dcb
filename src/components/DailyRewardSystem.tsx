@@ -183,7 +183,7 @@ export function DailyRewardPopup() {
   }, [seenKey, today]);
 
   const handleClaim = useCallback(async () => {
-    if (claiming || !canClaimDaily) return;
+    if (claiming) return;
     setClaiming(true);
 
     // Optimistic UI: show celebration immediately so the modal feels instant.
