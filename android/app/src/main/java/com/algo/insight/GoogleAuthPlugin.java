@@ -34,6 +34,7 @@ import com.google.android.gms.tasks.Task;
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.concurrent.Executor;
 
@@ -52,6 +53,7 @@ public class GoogleAuthPlugin extends Plugin {
 
     private boolean fellThroughFromCredentialManager = false;
     private String credentialManagerFailure = "";
+    private String currentRawNonce = "";
 
     @PluginMethod
     public void signIn(PluginCall call) {
@@ -97,13 +99,15 @@ public class GoogleAuthPlugin extends Plugin {
         }
 
         try {
-            String nonce = generateNonce();
+            String rawNonce = generateNonce();
+            String hashedNonce = sha256Hex(rawNonce);
+            currentRawNonce = rawNonce;
             CredentialManager credentialManager = CredentialManager.create(activity);
             GetGoogleIdOption googleIdOption = new GetGoogleIdOption.Builder()
                     .setServerClientId(WEB_CLIENT_ID)
                     .setFilterByAuthorizedAccounts(authorizedAccountsOnly)
                     .setAutoSelectEnabled(false)
-                    .setNonce(nonce)
+                    .setNonce(hashedNonce)
                     .build();
 
             GetCredentialRequest request = new GetCredentialRequest.Builder()
@@ -111,7 +115,7 @@ public class GoogleAuthPlugin extends Plugin {
                     .build();
 
             Log.d(TAG, "CM request: filterAuthorized=" + authorizedAccountsOnly
-                    + ", nonceLength=" + nonce.length()
+                    + ", hashedNonceLength=" + hashedNonce.length()
                     + ", clientId=" + mask(WEB_CLIENT_ID));
 
             Executor mainExecutor = activity.getMainExecutor();
@@ -321,9 +325,30 @@ public class GoogleAuthPlugin extends Plugin {
         result.put("serverAuthCodePresent", hasText(serverAuthCode));
         result.put("credentialManagerFailure", credentialManagerFailure);
         result.put("tokenLength", idToken != null ? idToken.length() : 0);
+        // Only Credential Manager flow includes a nonce; legacy flow does not.
+        if ("credential_manager".equals(method) && hasText(currentRawNonce)) {
+            result.put("rawNonce", currentRawNonce);
+        }
         Log.d(TAG, "Google Sign-In success: method=" + method + ", email=" + safe(email)
-                + ", tokenLength=" + (idToken == null ? 0 : idToken.length()));
+                + ", tokenLength=" + (idToken == null ? 0 : idToken.length())
+                + ", rawNoncePresent=" + ("credential_manager".equals(method) && hasText(currentRawNonce)));
         call.resolve(result);
+    }
+
+    private static String sha256Hex(String input) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(input.getBytes("UTF-8"));
+            StringBuilder sb = new StringBuilder(hash.length * 2);
+            for (byte b : hash) {
+                String hex = Integer.toHexString(0xff & b);
+                if (hex.length() == 1) sb.append('0');
+                sb.append(hex);
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            throw new RuntimeException("SHA-256 unavailable", e);
+        }
     }
 
     private void reject(PluginCall call, String code, String message, Throwable throwable) {
