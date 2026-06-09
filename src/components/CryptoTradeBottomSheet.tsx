@@ -1,15 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
-import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles, Brain, Shield, Target, Info } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import { formatINR } from '@/lib/exchangeRate';
+import { formatINR, formatMoneyINR, getUsdToInrRate } from '@/lib/exchangeRate';
 import { calculateCharges } from '@/lib/tradingCharges';
 import { trackActionForAd } from '@/lib/adService';
-import { calculateBracketOrder, getBracketErrorMessage } from '@/lib/bracketOrder';
+import { calculateBracketOrder, getBracketErrorMessage, formatSignedINR } from '@/lib/bracketOrder';
+import { supabase } from '@/integrations/supabase/client';
+import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { generateRuleBasedSignal, type OHLCV } from '@/lib/technicalIndicators';
+import { useRewardedAd } from '@/hooks/useRewardedAd';
+import { useFeatureEnabled } from '@/lib/featureFlags';
+
+interface AiSlTpSuggestion {
+  sl: number;
+  tp: number;
+  reasoning: string;
+  signal: string;
+  confidence: number;
+}
 
 interface Props {
   open: boolean;
