@@ -554,7 +554,7 @@ export default function CreditsPage() {
                 </div>
                 {/* Pill segmented toggle with sliding indicator */}
                 <div
-                  className="relative inline-flex h-10 items-center rounded-full border p-1"
+                  className="relative flex h-10 w-[260px] items-center rounded-full border p-1"
                   style={{
                     background: 'hsl(var(--background) / 0.55)',
                     borderColor: 'hsl(var(--border) / 0.6)',
@@ -573,7 +573,7 @@ export default function CreditsPage() {
                   <button
                     onClick={() => setBillingCycle('monthly')}
                     className={cn(
-                      'relative z-10 min-w-[96px] rounded-full px-4 py-1.5 text-[11px] font-extrabold transition-colors',
+                      'relative z-10 flex-1 h-full rounded-full text-[11px] font-extrabold transition-colors',
                       billingCycle === 'monthly' ? 'text-primary-foreground' : 'text-muted-foreground'
                     )}
                   >
@@ -582,7 +582,7 @@ export default function CreditsPage() {
                   <button
                     onClick={() => setBillingCycle('yearly')}
                     className={cn(
-                      'relative z-10 inline-flex min-w-[96px] items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[11px] font-extrabold transition-colors',
+                      'relative z-10 flex-1 h-full inline-flex items-center justify-center gap-1.5 rounded-full text-[11px] font-extrabold transition-colors',
                       billingCycle === 'yearly' ? 'text-primary-foreground' : 'text-muted-foreground'
                     )}
                   >
