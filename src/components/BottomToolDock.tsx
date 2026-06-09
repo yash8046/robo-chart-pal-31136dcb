@@ -277,6 +277,7 @@ export default function BottomToolDock({
     switch (id) {
       case 'draw':       return drawingMode !== 'none';
       case 'candles':    return chartType === 'candles';
+      case 'split':      return splitActive;
       case 'indicators': return indicatorsCount > 0;
       case 'alerts':     return alertsCount > 0;
       case 'magnet':     return magnetMode;
