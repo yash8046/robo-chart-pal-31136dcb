@@ -284,7 +284,9 @@ export default function CreditsPage() {
 
   const handleUpgrade = async (planId: PlanType) => {
     if (planId === 'starter' || planId === plan || billingLoading) return;
-    const productId = PLAY_PRODUCT_IDS.subscriptions[planId as keyof typeof PLAY_PRODUCT_IDS.subscriptions];
+    const productId = billingCycle === 'yearly'
+      ? PLAY_PRODUCT_IDS.yearly[planId as keyof typeof PLAY_PRODUCT_IDS.yearly]
+      : PLAY_PRODUCT_IDS.subscriptions[planId as keyof typeof PLAY_PRODUCT_IDS.subscriptions];
     if (!productId) return;
     setBillingLoading(productId);
     try {
