@@ -518,6 +518,20 @@ export default function BottomToolDock({
         <div className={`flex-1 flex items-center px-2 min-w-0 ${isLandscapeSmall ? 'h-11' : 'h-14'} ${isLandscapeSmall && !editMode && !bottomPinnedLayout ? 'justify-evenly gap-0.5' : 'gap-1'}`}>
           <div className={`flex items-center gap-1 overflow-x-auto scrollbar-thin ${bottomPinnedLayout ? 'flex-shrink-0' : 'min-w-0 flex-1'}`}>
           {visibleOrder.map((id, idx) => {
+            // Render Candles as an inline ChartTypeMenu trigger so tapping it
+            // opens the full chart-type picker (Candles / Hollow / Bars / Line / Area / Heikin Ashi…).
+            if (id === 'candles' && !editMode && chartType && onChartTypeChange) {
+              return (
+                <div
+                  key={id}
+                  className="flex items-center justify-center flex-shrink-0"
+                  style={{ height: isLandscapeSmall ? 40 : 48 }}
+                >
+                  <ChartTypeMenu chartType={chartType} onChange={onChartTypeChange} variant="dock" />
+                </div>
+              );
+            }
+
             const meta = ITEM_META[id];
             const Icon = meta.icon;
             const active = isItemActive(id);
