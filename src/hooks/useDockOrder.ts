@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 export type DockItemId =
   | 'draw'
+  | 'candles'
   | 'indicators'
   | 'alerts'
   | 'magnet'
@@ -10,6 +11,7 @@ export type DockItemId =
 
 export const DEFAULT_DOCK_ORDER: DockItemId[] = [
   'draw',
+  'candles',
   'indicators',
   'alerts',
   'magnet',

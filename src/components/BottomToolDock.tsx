@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pencil, BarChart3, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin, Wrench, X, Sparkles } from 'lucide-react';
+import { Pencil, CandlestickChart, BarChart3, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin, Wrench, X, Sparkles } from 'lucide-react';
 import { useDockOrder, type DockItemId } from '@/hooks/useDockOrder';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
 import ToolBottomSheet from '@/components/ToolBottomSheet';
@@ -55,12 +55,13 @@ interface BottomToolDockProps {
 const LONG_PRESS_MS = 500;
 
 const ITEM_META: Record<DockItemId, { icon: any; label: string }> = {
-  draw:       { icon: Pencil,    label: 'Draw' },
-  indicators: { icon: BarChart3, label: 'Indicators' },
-  alerts:     { icon: Bell,      label: 'Alerts' },
-  magnet:     { icon: Magnet,    label: 'Magnet' },
-  patterns:   { icon: Activity,  label: 'Patterns' },
-  clear:      { icon: Trash2,    label: 'Clear' },
+  draw:       { icon: Pencil,          label: 'Draw' },
+  candles:    { icon: CandlestickChart, label: 'Candles' },
+  indicators: { icon: BarChart3,        label: 'Indicators' },
+  alerts:     { icon: Bell,             label: 'Alerts' },
+  magnet:     { icon: Magnet,           label: 'Magnet' },
+  patterns:   { icon: Activity,        label: 'Patterns' },
+  clear:      { icon: Trash2,           label: 'Clear' },
 };
 
 export default function BottomToolDock({
@@ -250,6 +251,7 @@ export default function BottomToolDock({
     if (editMode) return; // taps disabled in edit mode
     switch (id) {
       case 'draw':       setDrawSheetOpen(true); break;
+      case 'candles':    onChartTypeChange?.('candles'); break;
       case 'indicators': onOpenIndicators();     break;
       case 'alerts':     onOpenAlerts();         break;
       case 'magnet':     onToggleMagnet();       break;
@@ -261,6 +263,7 @@ export default function BottomToolDock({
   const isItemActive = (id: DockItemId): boolean => {
     switch (id) {
       case 'draw':       return drawingMode !== 'none';
+      case 'candles':    return chartType === 'candles';
       case 'indicators': return indicatorsCount > 0;
       case 'alerts':     return alertsCount > 0;
       case 'magnet':     return magnetMode;
