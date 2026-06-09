@@ -104,8 +104,9 @@ Deno.serve(async (req) => {
     const credits = isTopup ? TOPUP_CREDITS[productId] : sub!.monthly;
 
     // Use service role to invoke ledger / process functions
+    const isYearly = productId.endsWith("_yearly");
     const expiresAt = sub
-      ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+      ? new Date(Date.now() + (isYearly ? 365 : 30) * 24 * 60 * 60 * 1000).toISOString()
       : null;
 
     const { data, error } = await admin.rpc("process_google_play_payment", {
