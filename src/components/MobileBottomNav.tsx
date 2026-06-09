@@ -3,7 +3,6 @@ import { Link, useLocation } from 'react-router-dom';
 import { Activity, Bitcoin, CandlestickChart, Briefcase, FlaskConical } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
-import { isGuestMode } from '@/lib/guestMode';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { Capacitor } from '@capacitor/core';
 
