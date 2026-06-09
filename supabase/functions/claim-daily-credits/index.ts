@@ -86,9 +86,10 @@ Deno.serve(async (req) => {
     const fallbackStreak =
       sub?.last_daily_claim === yesterdayIstDate && previousStreak > 0
         ? previousStreak + 1
-        : 1;
-    // Prefer the gamification streak (real consecutive logins).
-    const nextStreak = gamificationStreak > 0 ? gamificationStreak : fallbackStreak;
+        : (previousStreak > 0 ? previousStreak : 1);
+    // Never reset a real streak down — take the highest signal across
+    // gamification (login streak) and the user_subscriptions reward streak.
+    const nextStreak = Math.max(gamificationStreak, fallbackStreak, 1);
     const DAILY_REWARD_AMOUNTS = [1, 1, 2, 2, 2, 3, 5] as const;
     const DAILY_REWARD = DAILY_REWARD_AMOUNTS[(nextStreak - 1) % DAILY_REWARD_AMOUNTS.length];
 
