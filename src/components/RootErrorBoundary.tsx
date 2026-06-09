@@ -52,6 +52,24 @@ export default class RootErrorBoundary extends React.Component<
   render() {
     if (!this.state.hasError) return this.props.children;
 
+    // Resolve the user's theme so we never flash a dark screen in light mode
+    // (or vice-versa). next-themes persists to localStorage under 'theme';
+    // fallback to the OS preference, then light.
+    let isDark = false;
+    try {
+      const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('theme') : null;
+      if (stored === 'dark') isDark = true;
+      else if (stored === 'light') isDark = false;
+      else if (typeof window !== 'undefined' && window.matchMedia) {
+        isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      }
+    } catch { /* noop */ }
+
+    const bg = isDark ? '#000000' : '#FFFFFF';
+    const fg = isDark ? '#E5E7EB' : '#0F172A';
+    const muted = isDark ? 'rgba(229,231,235,0.65)' : 'rgba(15,23,42,0.65)';
+    const dim = isDark ? 'rgba(229,231,235,0.35)' : 'rgba(15,23,42,0.45)';
+
     return (
       <div
         style={{
@@ -63,8 +81,8 @@ export default class RootErrorBoundary extends React.Component<
           padding: '24px',
           paddingTop: 'max(24px, env(safe-area-inset-top))',
           paddingBottom: 'max(24px, env(safe-area-inset-bottom))',
-          background: '#0B0F1A',
-          color: '#E5E7EB',
+          background: bg,
+          color: fg,
           fontFamily:
             '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           textAlign: 'center',
@@ -93,7 +111,7 @@ export default class RootErrorBoundary extends React.Component<
         <p
           style={{
             fontSize: 14,
-            color: 'rgba(229,231,235,0.65)',
+            color: muted,
             maxWidth: 320,
             lineHeight: 1.5,
             margin: '0 0 24px',
@@ -124,7 +142,7 @@ export default class RootErrorBoundary extends React.Component<
               marginTop: 24,
               fontSize: 11,
               fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-              color: 'rgba(229,231,235,0.35)',
+              color: dim,
               maxWidth: 340,
               wordBreak: 'break-word',
             }}
