@@ -292,26 +292,28 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
             <span className="font-mono text-lg font-bold text-foreground">{priceInr > 0 ? formatINR(priceInr) : '…'}</span>
           </div>
 
-          <div className={`grid gap-2 rounded-xl bg-muted/10 p-1 ${bracketAllowed ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            {(bracketAllowed ? ['market', 'limit', 'bracket'] as const : ['market', 'limit'] as const).map((type) => (
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/10 p-1">
+            {availableOrderTypes.map((type) => (
               <button
                 key={type}
                 type="button"
                 onClick={() => setOrderType(type)}
                 className={`rounded-lg py-2 text-[11px] font-bold capitalize transition-all ${
-                  orderType === type ? 'bg-primary/15 text-primary' : 'text-muted-foreground/60 hover:bg-muted/20'
+                  orderType === type
+                    ? (type === 'bracket' ? 'bg-accent/20 text-accent-foreground' : 'bg-primary/15 text-primary')
+                    : 'text-muted-foreground/60 hover:bg-muted/20'
                 }`}
               >
-                {type}
+                {type === 'bracket' ? 'Stop Loss + Target Profit' : type}
               </button>
             ))}
           </div>
 
-          {(orderType === 'limit' || orderType === 'bracket') && (
+          {orderType === 'limit' && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">
-                  {orderType === 'bracket' ? 'Entry Price (₹ INR)' : 'Limit Price (₹ INR)'}
+                  Limit Price (₹ INR)
                 </label>
                 <span className="text-[10px] text-muted-foreground/40 font-mono">Mkt {priceInr > 0 ? formatINR(priceInr) : '…'}</span>
               </div>
