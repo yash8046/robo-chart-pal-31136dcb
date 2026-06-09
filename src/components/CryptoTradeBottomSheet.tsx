@@ -6,7 +6,7 @@ import { useCryptoStore } from '@/stores/cryptoStore';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import { formatINR, formatMoneyINR, getUsdToInrRate } from '@/lib/exchangeRate';
+import { formatINR, formatMoneyINR, getUsdToInrRate, getActiveCurrency, currentCurrencySymbol } from '@/lib/exchangeRate';
 import { calculateCharges } from '@/lib/tradingCharges';
 import { trackActionForAd } from '@/lib/adService';
 import { calculateBracketOrder, getBracketErrorMessage, formatSignedINR } from '@/lib/bracketOrder';
@@ -126,7 +126,11 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const qty = Number(quantity) || 0;
   const priceInr = priceUsd * usdToInr;
   const isBuy = side === 'buy';
-  const limitPriceValue = Number(limitPrice) || 0;
+  const activeCcy = getActiveCurrency();
+  const rawLimit = Number(limitPrice) || 0;
+  // User types the limit price in whatever currency the app is displaying.
+  // Internally we always work in INR.
+  const limitPriceValue = activeCcy === 'USD' && usdToInr > 0 ? rawLimit * usdToInr : rawLimit;
   const slValue = Number(stopLossInr) || 0;
   const tpValue = Number(targetInr) || 0;
   const orderPriceInr = orderType === 'limit' ? limitPriceValue : priceInr;
@@ -387,7 +391,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">
-                  Limit Price (₹ INR)
+                  Limit Price ({currentCurrencySymbol()} {activeCcy})
                 </label>
                 <span className="text-[10px] text-muted-foreground/40 font-mono">Mkt {priceInr > 0 ? formatINR(priceInr) : '…'}</span>
               </div>
@@ -397,7 +401,13 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                 step="0.01"
                 value={limitPrice}
                 onChange={e => setLimitPrice(e.target.value)}
-                placeholder={isBuy ? `e.g. ${Math.round(priceInr * 0.95).toLocaleString('en-IN')} (buy at or below)` : `e.g. ${Math.round(priceInr * 1.05).toLocaleString('en-IN')} (sell at or above)`}
+                placeholder={(() => {
+                  const refInr = isBuy ? priceInr * 0.95 : priceInr * 1.05;
+                  const ref = activeCcy === 'USD' && usdToInr > 0 ? refInr / usdToInr : refInr;
+                  const locale = activeCcy === 'USD' ? 'en-US' : 'en-IN';
+                  const num = activeCcy === 'USD' ? ref.toFixed(2) : Math.round(ref).toLocaleString(locale);
+                  return isBuy ? `e.g. ${num} (buy at or below)` : `e.g. ${num} (sell at or above)`;
+                })()}
                 className="w-full bg-muted/20 rounded-xl px-4 py-3 font-mono text-lg font-bold text-foreground border border-border/20 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
               />
               {limitPriceValue > 0 && usdToInr > 0 && (
