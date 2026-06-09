@@ -498,19 +498,7 @@ export default function ChartsPage() {
             >
               {fullscreen ? <Minimize2 className="w-4 h-4" strokeWidth={2.2} /> : <Maximize2 className="w-4 h-4" strokeWidth={2.2} />}
             </button>
-            <button
-              onClick={() => setCompareOn((v) => !v)}
-              className="w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-90"
-              style={{
-                background: compareOn ? 'hsl(var(--primary) / 0.18)' : 'rgba(255,255,255,0.04)',
-                border: `1px solid ${compareOn ? 'hsl(var(--primary) / 0.45)' : 'rgba(255,255,255,0.08)'}`,
-                color: compareOn ? 'hsl(var(--primary))' : 'hsl(var(--foreground))',
-              }}
-              title={compareOn ? 'Exit split screen' : 'Split screen'}
-              aria-label="Toggle split screen"
-            >
-              <Columns2 className="w-4 h-4 rotate-90" strokeWidth={2.2} />
-            </button>
+            {/* Split-screen toggle moved to bottom toolbar dock. */}
             {isAndroid && (
               <button
                 onClick={toggleLandscape}
