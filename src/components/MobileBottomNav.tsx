@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Activity, Bitcoin, CandlestickChart, Briefcase, FlaskConical } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
+import { isGuestMode } from '@/lib/guestMode';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { Capacitor } from '@capacitor/core';
 
@@ -20,13 +21,13 @@ const tabs = [
 export default function MobileBottomNav() {
   const isMobile = useIsMobile();
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const cryptoEnabled = useFeatureEnabled('crypto_enabled');
   const visibleTabs = cryptoEnabled ? tabs : tabs.filter((tab) => tab.to !== '/crypto');
 
   const hiddenRoutes = ['/reset-password'];
   const isHidden =
-    !user ||
+    (!user && !isGuest) ||
     hiddenRoutes.includes(location.pathname) ||
     location.pathname.startsWith('/admin') ||
     location.pathname.startsWith('/stock/') ||
