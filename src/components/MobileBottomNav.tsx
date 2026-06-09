@@ -20,13 +20,13 @@ const tabs = [
 export default function MobileBottomNav() {
   const isMobile = useIsMobile();
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const cryptoEnabled = useFeatureEnabled('crypto_enabled');
   const visibleTabs = cryptoEnabled ? tabs : tabs.filter((tab) => tab.to !== '/crypto');
 
   const hiddenRoutes = ['/reset-password'];
   const isHidden =
-    !user ||
+    (!user && !isGuest) ||
     hiddenRoutes.includes(location.pathname) ||
     location.pathname.startsWith('/admin') ||
     location.pathname.startsWith('/stock/') ||
