@@ -14,6 +14,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateRuleBasedSignal, type OHLCV } from '@/lib/technicalIndicators';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
+import LowCreditsPopup from '@/components/LowCreditsPopup';
+import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 
 interface AiSlTpSuggestion {
@@ -117,7 +119,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const [success, setSuccess] = useState(false);
   const [aiSuggesting, setAiSuggesting] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<AiSlTpSuggestion | null>(null);
-  const { gateWithAd } = useRewardedAd('AI SL/TP Suggest', 1);
+  const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm: handleCreditConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI SL/TP Suggest', 1);
   const aiKillSwitchOn = useFeatureEnabled('ai_global_kill');
   const aiEnabled = !aiKillSwitchOn;
 
@@ -602,6 +604,25 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
           <p className="text-[9px] text-center text-muted-foreground/30">Virtual trading only · No real money involved</p>
         </div>
       </div>
+
+      {/* Credit confirm popup */}
+      <CreditConfirmPopup
+        open={showConfirmPopup}
+        onClose={dismissConfirm}
+        onConfirm={handleCreditConfirm}
+        credits={credits}
+        cost={creditCost}
+        featureName="AI SL/TP Suggest"
+      />
+
+      {/* Low credits popup */}
+      <LowCreditsPopup
+        open={showLowCreditsPopup}
+        onClose={dismissPopup}
+        onWatchAd={handleWatchAd}
+        credits={credits}
+        needed={creditCost}
+      />
 
       {/* AI Suggestion Preview Popup */}
       {aiSuggestion && (
