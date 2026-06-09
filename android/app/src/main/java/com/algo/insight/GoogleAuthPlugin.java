@@ -115,7 +115,7 @@ public class GoogleAuthPlugin extends Plugin {
                     .build();
 
             Log.d(TAG, "CM request: filterAuthorized=" + authorizedAccountsOnly
-                    + ", nonceLength=" + nonce.length()
+                    + ", hashedNonceLength=" + hashedNonce.length()
                     + ", clientId=" + mask(WEB_CLIENT_ID));
 
             Executor mainExecutor = activity.getMainExecutor();
