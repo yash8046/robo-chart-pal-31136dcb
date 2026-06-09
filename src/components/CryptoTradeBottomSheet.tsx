@@ -126,7 +126,11 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const qty = Number(quantity) || 0;
   const priceInr = priceUsd * usdToInr;
   const isBuy = side === 'buy';
-  const limitPriceValue = Number(limitPrice) || 0;
+  const activeCcy = getActiveCurrency();
+  const rawLimit = Number(limitPrice) || 0;
+  // User types the limit price in whatever currency the app is displaying.
+  // Internally we always work in INR.
+  const limitPriceValue = activeCcy === 'USD' && usdToInr > 0 ? rawLimit * usdToInr : rawLimit;
   const slValue = Number(stopLossInr) || 0;
   const tpValue = Number(targetInr) || 0;
   const orderPriceInr = orderType === 'limit' ? limitPriceValue : priceInr;
