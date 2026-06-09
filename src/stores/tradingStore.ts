@@ -302,7 +302,38 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
 
   setSelectedSymbol: (symbol) => set({ selectedSymbol: symbol, currentChartPrice: 0, currentChartPriceUpdatedAt: 0 }),
   setSelectedTimeframe: (tf) => set({ selectedTimeframe: tf }),
-  setMarketRegion: (region) => set({ marketRegion: region }),
+  setMarketRegion: (region) => {
+    const prev = get().marketRegion;
+    if (prev === region) return;
+    // Convert cash available between regions at a fixed rate of 1 USD = 100 INR.
+    // IN → US: divide by 100 (so 10,00,000₹ becomes $10,000).
+    // US → IN: multiply by 100.
+    const factor = region === 'US' ? (1 / 100) : 100;
+    const prevBalance = Number(get().balance) || 0;
+    const newBalance = prevBalance * factor;
+    set({ marketRegion: region, balance: newBalance });
+
+    // Persist new cash balance to portfolio_balance (stock market).
+    (async () => {
+      try {
+        const userId = await getUserId();
+        if (userId) {
+          await supabase
+            .from('portfolio_balance')
+            .update({ balance: newBalance, updated_at: new Date().toISOString() } as any)
+            .eq('market', 'stock')
+            .eq('user_id', userId);
+        }
+      } catch {}
+      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
+    })();
+
+    // User-facing toast — shows ONLY the updated cash available (no exchange rate).
+    const formatted = region === 'US'
+      ? `$${newBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      : formatINR(newBalance);
+    try { toast.success('Cash available updated', { description: formatted }); } catch {}
+  },
 
   loadWatchlistFromDB: async () => {
     try {
