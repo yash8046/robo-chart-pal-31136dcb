@@ -259,19 +259,19 @@ public class GoogleAuthPlugin extends Plugin {
             return;
         }
 
-        // Any other CM error — network, configuration, unknown:
-        // Permanently mark CM as unsupported and use legacy from now on
+        // Any other CM error (network, configuration, unknown) — fall back THIS TIME only.
+        // Do NOT permanently disable CM, so the next sign-in attempt re-tries the modern picker.
         String lowerMsg = errorMsg.toLowerCase();
         if (lowerMsg.contains("network") || lowerMsg.contains("timeout") || lowerMsg.contains("connect")) {
-            Log.d(TAG, "CM: Network-related error → trying legacy (may also fail)");
+            Log.d(TAG, "CM: Network-related error → one-time legacy fallback (CM will be retried next call)");
         } else {
-            Log.d(TAG, "CM: Non-recoverable error → permanently switching to legacy");
-            credentialManagerSupported = false;
+            Log.d(TAG, "CM: Recoverable error → one-time legacy fallback (CM will be retried next call)");
         }
 
         fellThroughFromCM = true;
         signInWithLegacyGoogle(call);
     }
+
 
     // ═══════════════════════════════════════════════════════════════════
     // FLOW B — Legacy GoogleSignInClient (works on API 21+)
