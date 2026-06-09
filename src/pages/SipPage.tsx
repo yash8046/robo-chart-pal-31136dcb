@@ -57,10 +57,18 @@ function SipCard({ plan, onToggle, onDelete }: { plan: SipPlan; onToggle: () => 
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <div>
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Budget/mo</p>
           <p className="font-mono text-xs font-bold text-foreground">{formatCompact(plan.monthly_budget)}</p>
+        </div>
+        <div>
+          <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Next execution</p>
+          <p className={`text-xs font-semibold font-mono ${isActive ? 'text-primary' : 'text-muted-foreground'}`}>
+            {isActive && plan.next_run_at
+              ? new Date(plan.next_run_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+              : isActive ? 'Scheduling…' : '—'}
+          </p>
         </div>
         <div>
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Status</p>
@@ -71,10 +79,11 @@ function SipCard({ plan, onToggle, onDelete }: { plan: SipPlan; onToggle: () => 
         <div>
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Started</p>
           <p className="text-xs text-muted-foreground font-mono">
-            {new Date(plan.start_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
+            {new Date(plan.start_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
           </p>
         </div>
       </div>
+
     </div>
   );
 }
