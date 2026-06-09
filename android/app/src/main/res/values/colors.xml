@@ -5,5 +5,5 @@
          Dark = pitch-black (#000000) per the project Mobile UI spec. -->
     <color name="algo_splash_light">#F4F7FB</color>
     <color name="algo_splash_dark">#000000</color>
-    <color name="splash_background">#F4F7FB</color>
+    <color name="splash_background">#000000</color>
 </resources>
