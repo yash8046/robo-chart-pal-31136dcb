@@ -66,8 +66,10 @@ public class GoogleAuthPlugin extends Plugin {
             "824601819203-tjv0qh87k7np2s1ad93kgddgn6co8smp.apps.googleusercontent.com";
 
     /**
-     * Cached result of the one-time support probe so we never re-check.
-     * null = not yet checked, true = supported, false = not supported.
+     * Cached result of the one-time HARD support probe (SDK / Play Services / class load).
+     * Once true, stays true for the process lifetime — we still re-attempt CM on every call.
+     * Once false, it means the device fundamentally cannot run CM (SDK<28, no Play Services,
+     * or the class itself can't load) — never retried within the same process.
      */
     private static Boolean credentialManagerSupported = null;
 
@@ -86,13 +88,14 @@ public class GoogleAuthPlugin extends Plugin {
                 + "  minSdk=24  targetSdk=35");
 
         if (supported) {
-            Log.d(TAG, "FLOW A → Credential Manager");
+            Log.d(TAG, "FLOW A → Credential Manager (modern picker)");
             signInWithCredentialManager(call);
         } else {
-            Log.d(TAG, "FLOW B → Legacy GoogleSignInClient (CM not supported)");
+            Log.d(TAG, "FLOW B → Legacy GoogleSignInClient (CM hard-unsupported on this device)");
             signInWithLegacyGoogle(call);
         }
     }
+
 
     // ─── Device support check (strict, cached, never crashes) ───────────
 
