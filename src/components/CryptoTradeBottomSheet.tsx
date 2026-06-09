@@ -409,45 +409,93 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
           )}
 
           {orderType === 'bracket' && (
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1.5">
-                <label className="text-[10px] text-loss/80 uppercase tracking-wider font-semibold">Stop Loss (₹)</label>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">
+                  Stop Loss & Target Profit
+                </span>
+              </div>
+
+              {/* AI Suggest CTA */}
+              <button
+                type="button"
+                onClick={handleAiSuggest}
+                disabled={aiSuggesting || !aiEnabled}
+                className="group relative w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-[12px] overflow-hidden transition-all active:scale-[0.97] disabled:opacity-50"
+                style={{
+                  background: 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(199 89% 55%) 50%, hsl(263 70% 60%) 100%)',
+                  border: '1px solid hsl(0 0% 100% / 0.18)',
+                  boxShadow: '0 8px 24px -6px hsl(var(--primary) / 0.5), inset 0 1px 0 0 hsl(0 0% 100% / 0.2)',
+                }}
+              >
+                <span
+                  className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-out"
+                  style={{ background: 'linear-gradient(110deg, transparent 30%, hsl(0 0% 100% / 0.3) 50%, transparent 70%)' }}
+                />
+                {!aiEnabled ? (
+                  <><Brain className="relative w-4 h-4 text-white/80" /> <span className="relative text-white">AI Disabled</span></>
+                ) : aiSuggesting ? (
+                  <><Loader2 className="relative w-4 h-4 animate-spin text-white" /> <span className="relative text-white">Analyzing...</span></>
+                ) : (
+                  <><Brain className="relative w-4 h-4 text-white drop-shadow-[0_0_6px_hsl(0_0%_100%/0.5)]" /> <span className="relative text-white tracking-tight">AI Suggest SL & TP</span></>
+                )}
+              </button>
+
+              {/* Stop Loss */}
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <Shield className="w-3.5 h-3.5 text-loss/70" />
+                  <label className="text-[10px] text-loss/70 uppercase tracking-wider font-semibold">Stop Loss</label>
+                </div>
                 <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={stopLossInr}
+                  type="number" min="0" step="0.01" value={stopLossInr}
                   onChange={e => setStopLossInr(e.target.value)}
-                  placeholder={priceInr > 0 ? String(Math.round(priceInr * 0.97)) : 'Below market'}
-                  className="w-full bg-muted/20 rounded-xl px-3 py-2.5 font-mono text-sm font-bold text-foreground border border-loss/15 focus:outline-none focus:ring-2 focus:ring-loss/25 transition-all"
+                  placeholder="Exit if price falls to..."
+                  className="w-full bg-loss/5 rounded-xl px-4 py-3 font-mono text-base font-bold text-foreground border border-loss/15 focus:outline-none focus:ring-2 focus:ring-loss/20 transition-all"
                 />
+                {slValue > 0 && priceInr > 0 && (
+                  <div className="flex items-center justify-between px-1">
+                    <span className={`text-[9px] ${bracketValid ? 'text-muted-foreground/40' : 'text-loss/60'}`}>
+                      {bracketCalc.slLabel}
+                    </span>
+                    <span className={`text-[9px] font-mono font-bold ${slPnl < 0 ? 'text-loss' : 'text-gain'}`}>
+                      {formatSignedINR(slPnl)}
+                    </span>
+                  </div>
+                )}
               </div>
-              <div className="space-y-1.5">
-                <label className="text-[10px] text-gain/80 uppercase tracking-wider font-semibold">Target Profit (₹)</label>
+
+              {/* Target Profit */}
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <Target className="w-3.5 h-3.5 text-gain/70" />
+                  <label className="text-[10px] text-gain/70 uppercase tracking-wider font-semibold">Target Profit</label>
+                </div>
                 <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={targetInr}
+                  type="number" min="0" step="0.01" value={targetInr}
                   onChange={e => setTargetInr(e.target.value)}
-                  placeholder={priceInr > 0 ? String(Math.round(priceInr * 1.05)) : 'Above market'}
-                  className="w-full bg-muted/20 rounded-xl px-3 py-2.5 font-mono text-sm font-bold text-foreground border border-gain/15 focus:outline-none focus:ring-2 focus:ring-gain/25 transition-all"
+                  placeholder="Exit if price rises to..."
+                  className="w-full bg-gain/5 rounded-xl px-4 py-3 font-mono text-base font-bold text-foreground border border-gain/15 focus:outline-none focus:ring-2 focus:ring-gain/20 transition-all"
                 />
+                {tpValue > 0 && priceInr > 0 && (
+                  <div className="flex items-center justify-between px-1">
+                    <span className={`text-[9px] ${bracketValid ? 'text-muted-foreground/40' : 'text-loss/60'}`}>
+                      {bracketCalc.tpLabel}
+                    </span>
+                    <span className={`text-[9px] font-mono font-bold ${tpPnl > 0 ? 'text-gain' : 'text-loss'}`}>
+                      {formatSignedINR(tpPnl)}
+                    </span>
+                  </div>
+                )}
               </div>
-              {bracket && bracket.validSL && bracket.validTP && (
-                <div className="col-span-2 grid grid-cols-3 gap-2 rounded-xl bg-muted/10 px-3 py-2 text-[10px] font-mono">
-                  <div>
-                    <p className="text-muted-foreground/45 uppercase tracking-wider">Risk</p>
-                    <p className="text-loss font-bold">−{formatINR(bracket.risk * qty)}</p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground/45 uppercase tracking-wider">Reward</p>
-                    <p className="text-gain font-bold">+{formatINR(bracket.reward * qty)}</p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground/45 uppercase tracking-wider">R:R</p>
-                    <p className="text-primary font-bold">{bracket.riskReward}</p>
-                  </div>
+
+              {/* Risk:Reward */}
+              {bracketCalc.risk > 0 && (
+                <div className="flex items-center justify-between rounded-xl bg-muted/10 px-4 py-2.5">
+                  <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Risk : Reward</span>
+                  <span className={`text-sm font-mono font-bold ${bracketCalc.reward / bracketCalc.risk >= 2 ? 'text-gain' : bracketCalc.reward / bracketCalc.risk >= 1 ? 'text-warning' : 'text-loss'}`}>
+                    {bracketCalc.riskReward}
+                  </span>
                 </div>
               )}
             </div>
