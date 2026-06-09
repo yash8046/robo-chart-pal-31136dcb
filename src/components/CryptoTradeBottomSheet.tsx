@@ -121,6 +121,44 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const aiKillSwitchOn = useFeatureEnabled('ai_global_kill');
   const aiEnabled = !aiKillSwitchOn;
 
+  const position = positions.find(p => p.pair === pair);
+  const heldQty = position?.quantity || 0;
+  const qty = Number(quantity) || 0;
+  const priceInr = priceUsd * usdToInr;
+  const isBuy = side === 'buy';
+  const limitPriceValue = Number(limitPrice) || 0;
+  const slValue = Number(stopLossInr) || 0;
+  const tpValue = Number(targetInr) || 0;
+  const orderPriceInr = orderType === 'limit' ? limitPriceValue : priceInr;
+  const total = orderPriceInr * qty;
+
+  // Mirror stock UI: Buy = [market, limit]; Sell = [market, bracket] (SL+TP exit on holding).
+  const availableOrderTypes: Array<'market' | 'limit' | 'bracket'> = isBuy ? ['market', 'limit'] : ['market', 'bracket'];
+  // Sell-side bracket evaluates SL/TP against current market price (no entry input).
+  const bracketCalc = useMemo(() => calculateBracketOrder(priceInr, slValue, tpValue), [priceInr, slValue, tpValue]);
+  const bracketValid = orderType !== 'bracket' || (bracketCalc.validSL && bracketCalc.validTP);
+  const slPnl = orderType === 'bracket' && slValue > 0 && priceInr > 0 ? bracketCalc.slPnL * qty : 0;
+  const tpPnl = orderType === 'bracket' && tpValue > 0 && priceInr > 0 ? bracketCalc.tpPnL * qty : 0;
+
+  const canExecute = qty > 0 && priceUsd > 0 && (
+    orderType === 'bracket'
+      ? !isBuy && heldQty > 0 && qty <= heldQty && bracketValid
+      : isBuy
+        ? orderPriceInr > 0 && total <= balance
+        : (heldQty > 0 && qty <= heldQty && orderPriceInr > 0)
+  );
+
+  const errorMsg = qty > 0 ? (
+    orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price' :
+    orderType === 'bracket' && heldQty === 0 ? `No ${baseAsset} to close` :
+    orderType === 'bracket' && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
+    orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0 ? getBracketErrorMessage(bracketCalc.validSL, bracketCalc.validTP) :
+    isBuy && total > balance ? 'Insufficient balance' :
+    !isBuy && orderType !== 'bracket' && heldQty === 0 ? `No ${baseAsset} to close` :
+    !isBuy && orderType !== 'bracket' && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
+    null
+  ) : null;
+
   const fetchAiSuggestion = useCallback(async () => {
     if (!aiEnabled) { toast.error('AI features are temporarily disabled.'); return false; }
     if (aiSuggesting || !priceInr) return;
@@ -176,44 +214,6 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
     toast.success('AI levels applied');
   }, [aiSuggestion]);
   const dismissAiSuggestion = useCallback(() => setAiSuggestion(null), []);
-
-  const position = positions.find(p => p.pair === pair);
-  const heldQty = position?.quantity || 0;
-  const qty = Number(quantity) || 0;
-  const priceInr = priceUsd * usdToInr;
-  const isBuy = side === 'buy';
-  const limitPriceValue = Number(limitPrice) || 0;
-  const slValue = Number(stopLossInr) || 0;
-  const tpValue = Number(targetInr) || 0;
-  const orderPriceInr = orderType === 'limit' ? limitPriceValue : priceInr;
-  const total = orderPriceInr * qty;
-
-  // Mirror stock UI: Buy = [market, limit]; Sell = [market, bracket] (SL+TP exit on holding).
-  const availableOrderTypes: Array<'market' | 'limit' | 'bracket'> = isBuy ? ['market', 'limit'] : ['market', 'bracket'];
-  // Sell-side bracket evaluates SL/TP against current market price (no entry input).
-  const bracket = orderType === 'bracket'
-    ? calculateBracketOrder(priceInr, slValue, tpValue)
-    : null;
-  const bracketError = bracket ? getBracketErrorMessage(bracket.validSL, bracket.validTP) : null;
-
-  const canExecute = qty > 0 && priceUsd > 0 && (
-    orderType === 'bracket'
-      ? !isBuy && heldQty > 0 && qty <= heldQty && !!bracket?.validSL && !!bracket?.validTP
-      : isBuy
-        ? orderPriceInr > 0 && total <= balance
-        : (heldQty > 0 && qty <= heldQty && orderPriceInr > 0)
-  );
-
-  const errorMsg = qty > 0 ? (
-    orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price' :
-    orderType === 'bracket' && heldQty === 0 ? `No ${baseAsset} to close` :
-    orderType === 'bracket' && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
-    orderType === 'bracket' && bracketError ? bracketError :
-    isBuy && total > balance ? 'Insufficient balance' :
-    !isBuy && orderType !== 'bracket' && heldQty === 0 ? `No ${baseAsset} to close` :
-    !isBuy && orderType !== 'bracket' && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
-    null
-  ) : null;
 
 
   useEffect(() => {
