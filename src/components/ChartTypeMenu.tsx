@@ -112,10 +112,11 @@ export default function ChartTypeMenu({
     ? {
         width: 56, height: 48,
         background: open
-          ? 'linear-gradient(135deg, hsl(var(--primary) / 0.18), hsl(205 78% 47% / 0.18))'
+          ? 'hsl(var(--primary) / 0.10)'
           : 'transparent',
-        border: '1px solid hsl(var(--border-color) / 0.6)',
-        color: open ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
+        border: '1px solid transparent',
+        borderRadius: 10,
+        color: open ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.82)',
       } as React.CSSProperties
     : {
         background: 'hsl(var(--card-bg))',
