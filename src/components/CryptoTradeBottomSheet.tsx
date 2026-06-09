@@ -91,7 +91,7 @@ async function triggerHaptic() {
 }
 
 export default function CryptoTradeBottomSheet({ open, onClose, side, pair, priceUsd, cryptoName, baseAsset }: Props) {
-  const { positions, executeTrade, loadFromDB, trades, usdToInr, placeLimitOrder, placeBracketOrder } = useCryptoStore();
+  const { positions, executeTrade, loadFromDB, trades, usdToInr, placeLimitOrder, placeSellBracketOnHolding } = useCryptoStore();
   const { balance, trades: stockTrades } = useTradingStore();
   const { data: sipTransactions = [] } = useSipTransactions();
   const { awardXP, unlockAchievement } = useGamificationContext();
@@ -111,30 +111,33 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const limitPriceValue = Number(limitPrice) || 0;
   const slValue = Number(stopLossInr) || 0;
   const tpValue = Number(targetInr) || 0;
-  const orderPriceInr = orderType === 'market' ? priceInr : limitPriceValue;
+  const orderPriceInr = orderType === 'limit' ? limitPriceValue : priceInr;
   const total = orderPriceInr * qty;
 
-  // Bracket is BUY-only (entry-to-exit long flow, same as stocks).
-  const bracketAllowed = isBuy;
+  // Mirror stock UI: Buy = [market, limit]; Sell = [market, bracket] (SL+TP exit on holding).
+  const availableOrderTypes: Array<'market' | 'limit' | 'bracket'> = isBuy ? ['market', 'limit'] : ['market', 'bracket'];
+  // Sell-side bracket evaluates SL/TP against current market price (no entry input).
   const bracket = orderType === 'bracket'
-    ? calculateBracketOrder(orderPriceInr, slValue, tpValue)
+    ? calculateBracketOrder(priceInr, slValue, tpValue)
     : null;
   const bracketError = bracket ? getBracketErrorMessage(bracket.validSL, bracket.validTP) : null;
 
   const canExecute = qty > 0 && priceUsd > 0 && (
     orderType === 'bracket'
-      ? bracketAllowed && orderPriceInr > 0 && total <= balance && bracket?.validSL && bracket?.validTP
+      ? !isBuy && heldQty > 0 && qty <= heldQty && !!bracket?.validSL && !!bracket?.validTP
       : isBuy
         ? orderPriceInr > 0 && total <= balance
         : (heldQty > 0 && qty <= heldQty && orderPriceInr > 0)
   );
 
   const errorMsg = qty > 0 ? (
-    orderType !== 'market' && limitPriceValue <= 0 ? 'Enter a valid entry/limit price' :
+    orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price' :
+    orderType === 'bracket' && heldQty === 0 ? `No ${baseAsset} to close` :
+    orderType === 'bracket' && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
     orderType === 'bracket' && bracketError ? bracketError :
     isBuy && total > balance ? 'Insufficient balance' :
-    !isBuy && heldQty === 0 ? `No ${baseAsset} to close` :
-    !isBuy && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
+    !isBuy && orderType !== 'bracket' && heldQty === 0 ? `No ${baseAsset} to close` :
+    !isBuy && orderType !== 'bracket' && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
     null
   ) : null;
 
@@ -166,15 +169,15 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
     setProcessing(true);
     try {
       if (orderType === 'bracket') {
-        const entryUsd = usdToInr > 0 ? limitPriceValue / usdToInr : 0;
+        // Sell-side bracket: SL+TP exit on existing holding (no entry/debit).
         const slUsd = usdToInr > 0 ? slValue / usdToInr : 0;
         const tpUsd = usdToInr > 0 ? tpValue / usdToInr : 0;
-        if (!(entryUsd > 0 && slUsd > 0 && tpUsd > 0)) {
-          toast.error('Enter valid entry / SL / TP prices');
+        if (!(slUsd > 0 && tpUsd > 0)) {
+          toast.error('Enter valid SL / TP prices');
           setProcessing(false);
           return;
         }
-        const placed = await placeBracketOrder(pair, entryUsd, qty, slUsd, tpUsd);
+        const placed = await placeSellBracketOnHolding(pair, qty, slUsd, tpUsd);
         if (!placed) {
           toast.error('Could not queue bracket order');
           setProcessing(false);
@@ -182,7 +185,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
         }
         setSuccess(true);
         triggerHaptic();
-        toast.success(`Bracket order queued at ${formatINR(limitPriceValue)} · SL ${formatINR(slValue)} · TP ${formatINR(tpValue)}`);
+        toast.success(`Bracket sell queued · SL ${formatINR(slValue)} · TP ${formatINR(tpValue)}`);
         trackActionForAd('order');
         setTimeout(() => { onClose(); }, 1500);
         return;
@@ -289,26 +292,28 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
             <span className="font-mono text-lg font-bold text-foreground">{priceInr > 0 ? formatINR(priceInr) : '…'}</span>
           </div>
 
-          <div className={`grid gap-2 rounded-xl bg-muted/10 p-1 ${bracketAllowed ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            {(bracketAllowed ? ['market', 'limit', 'bracket'] as const : ['market', 'limit'] as const).map((type) => (
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/10 p-1">
+            {availableOrderTypes.map((type) => (
               <button
                 key={type}
                 type="button"
                 onClick={() => setOrderType(type)}
                 className={`rounded-lg py-2 text-[11px] font-bold capitalize transition-all ${
-                  orderType === type ? 'bg-primary/15 text-primary' : 'text-muted-foreground/60 hover:bg-muted/20'
+                  orderType === type
+                    ? (type === 'bracket' ? 'bg-accent/20 text-accent-foreground' : 'bg-primary/15 text-primary')
+                    : 'text-muted-foreground/60 hover:bg-muted/20'
                 }`}
               >
-                {type}
+                {type === 'bracket' ? 'Stop Loss + Target Profit' : type}
               </button>
             ))}
           </div>
 
-          {(orderType === 'limit' || orderType === 'bracket') && (
+          {orderType === 'limit' && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">
-                  {orderType === 'bracket' ? 'Entry Price (₹ INR)' : 'Limit Price (₹ INR)'}
+                  Limit Price (₹ INR)
                 </label>
                 <span className="text-[10px] text-muted-foreground/40 font-mono">Mkt {priceInr > 0 ? formatINR(priceInr) : '…'}</span>
               </div>
@@ -339,7 +344,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                   step="0.01"
                   value={stopLossInr}
                   onChange={e => setStopLossInr(e.target.value)}
-                  placeholder={limitPriceValue > 0 ? String(Math.round(limitPriceValue * 0.97)) : 'Below entry'}
+                  placeholder={priceInr > 0 ? String(Math.round(priceInr * 0.97)) : 'Below market'}
                   className="w-full bg-muted/20 rounded-xl px-3 py-2.5 font-mono text-sm font-bold text-foreground border border-loss/15 focus:outline-none focus:ring-2 focus:ring-loss/25 transition-all"
                 />
               </div>
@@ -351,7 +356,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                   step="0.01"
                   value={targetInr}
                   onChange={e => setTargetInr(e.target.value)}
-                  placeholder={limitPriceValue > 0 ? String(Math.round(limitPriceValue * 1.05)) : 'Above entry'}
+                  placeholder={priceInr > 0 ? String(Math.round(priceInr * 1.05)) : 'Above market'}
                   className="w-full bg-muted/20 rounded-xl px-3 py-2.5 font-mono text-sm font-bold text-foreground border border-gain/15 focus:outline-none focus:ring-2 focus:ring-gain/25 transition-all"
                 />
               </div>
@@ -416,7 +421,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
             return (
               <div className="space-y-2 rounded-xl bg-muted/10 p-4">
                 <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground/50">{(orderType === 'limit' || orderType === 'bracket') && isBuy ? 'Locked Amount' : 'Order Value'}</span>
+                  <span className="text-muted-foreground/50">{orderType === 'limit' && isBuy ? 'Locked Amount' : 'Order Value'}</span>
                   <span className="font-mono font-bold text-foreground">{formatINR(total)}</span>
                 </div>
                 {qty > 0 && (
@@ -459,7 +464,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
               isBuy ? 'bg-gain text-primary-foreground shadow-lg shadow-gain/20' : 'bg-loss text-destructive-foreground shadow-lg shadow-loss/20'
             }`}
           >
-            {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : <>{isBuy ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}{orderType === 'bracket' ? 'Place Bracket Buy' : orderType === 'limit' ? `Place Limit ${isBuy ? 'Buy' : 'Sell'}` : `Confirm ${isBuy ? 'Buy' : 'Sell'}`}</>}
+            {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : <>{isBuy ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}{orderType === 'bracket' ? 'Place Bracket Sell' : orderType === 'limit' ? `Place Limit ${isBuy ? 'Buy' : 'Sell'}` : `Confirm ${isBuy ? 'Buy' : 'Sell'}`}</>}
           </button>
 
           <p className="text-[9px] text-center text-muted-foreground/30">Virtual trading only · No real money involved</p>
