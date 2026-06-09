@@ -53,6 +53,7 @@ public class GoogleAuthPlugin extends Plugin {
 
     private boolean fellThroughFromCredentialManager = false;
     private String credentialManagerFailure = "";
+    private String currentRawNonce = "";
 
     @PluginMethod
     public void signIn(PluginCall call) {
