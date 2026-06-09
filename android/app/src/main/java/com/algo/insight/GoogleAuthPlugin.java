@@ -151,8 +151,7 @@ public class GoogleAuthPlugin extends Plugin {
     private void signInWithCredentialManager(PluginCall call) {
         Activity activity = getActivity();
         if (activity == null) {
-            Log.w(TAG, "CM: Activity null → fallback to legacy");
-            credentialManagerSupported = false;
+            Log.w(TAG, "CM: Activity null → one-time fallback to legacy");
             signInWithLegacyGoogle(call);
             return;
         }
@@ -190,16 +189,16 @@ public class GoogleAuthPlugin extends Plugin {
                     }
             );
         } catch (UnsupportedOperationException e) {
-            // Device claims support but the operation isn't actually available
+            // Hard device incompatibility — mark permanently and fall back
             Log.w(TAG, "CM: UnsupportedOperationException → permanent fallback: " + e.getMessage());
             credentialManagerSupported = false;
             signInWithLegacyGoogle(call);
         } catch (Exception e) {
-            Log.w(TAG, "CM: Init exception → permanent fallback: " + e.getMessage());
-            credentialManagerSupported = false;
+            // Transient init error — try legacy this time but DO NOT permanently disable CM
+            Log.w(TAG, "CM: Init exception → one-time fallback: " + e.getMessage());
             signInWithLegacyGoogle(call);
         } catch (Error e) {
-            // NoClassDefFoundError, LinkageError etc.
+            // NoClassDefFoundError, LinkageError → hard, permanent
             Log.w(TAG, "CM: Init error → permanent fallback: " + e.getMessage());
             credentialManagerSupported = false;
             signInWithLegacyGoogle(call);
@@ -216,8 +215,8 @@ public class GoogleAuthPlugin extends Plugin {
                 String idToken = googleCred.getIdToken();
 
                 if (idToken == null || idToken.isEmpty()) {
-                    Log.w(TAG, "CM: Success but empty idToken → fallback to legacy");
-                    credentialManagerSupported = false;
+                    Log.w(TAG, "CM: Success but empty idToken → one-time fallback to legacy");
+                    fellThroughFromCM = true;
                     signInWithLegacyGoogle(call);
                     return;
                 }
@@ -228,16 +227,17 @@ public class GoogleAuthPlugin extends Plugin {
                 result.put("method", "credential_manager");
                 call.resolve(result);
             } else {
-                Log.w(TAG, "CM: Unexpected credential type: " + credential.getType() + " → fallback");
-                credentialManagerSupported = false;
+                Log.w(TAG, "CM: Unexpected credential type: " + credential.getType() + " → one-time fallback");
+                fellThroughFromCM = true;
                 signInWithLegacyGoogle(call);
             }
         } catch (Exception e) {
-            Log.w(TAG, "CM: Parse error → fallback: " + e.getMessage());
-            credentialManagerSupported = false;
+            Log.w(TAG, "CM: Parse error → one-time fallback: " + e.getMessage());
+            fellThroughFromCM = true;
             signInWithLegacyGoogle(call);
         }
     }
+
 
     private void handleCredentialManagerError(GetCredentialException e, PluginCall call) {
         String errorType = e.getClass().getSimpleName();
