@@ -99,13 +99,15 @@ public class GoogleAuthPlugin extends Plugin {
         }
 
         try {
-            String nonce = generateNonce();
+            String rawNonce = generateNonce();
+            String hashedNonce = sha256Hex(rawNonce);
+            currentRawNonce = rawNonce;
             CredentialManager credentialManager = CredentialManager.create(activity);
             GetGoogleIdOption googleIdOption = new GetGoogleIdOption.Builder()
                     .setServerClientId(WEB_CLIENT_ID)
                     .setFilterByAuthorizedAccounts(authorizedAccountsOnly)
                     .setAutoSelectEnabled(false)
-                    .setNonce(nonce)
+                    .setNonce(hashedNonce)
                     .build();
 
             GetCredentialRequest request = new GetCredentialRequest.Builder()
