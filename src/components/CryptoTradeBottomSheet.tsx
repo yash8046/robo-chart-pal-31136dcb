@@ -119,7 +119,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const [success, setSuccess] = useState(false);
   const [aiSuggesting, setAiSuggesting] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<AiSlTpSuggestion | null>(null);
-  const { gateWithAd } = useRewardedAd('AI SL/TP Suggest', 1);
+  const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm: handleCreditConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI SL/TP Suggest', 1);
   const aiKillSwitchOn = useFeatureEnabled('ai_global_kill');
   const aiEnabled = !aiKillSwitchOn;
 
