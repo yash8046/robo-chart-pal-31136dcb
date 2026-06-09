@@ -620,7 +620,7 @@ export default function CreditsPage() {
               </div>
 
               <div className="grid min-w-0 grid-cols-3 gap-2 overflow-visible">
-                {PLAN_CARDS.map((p) => {
+                {(billingCycle === 'monthly' ? PLAN_CARDS : YEARLY_PLAN_CARDS).map((p) => {
                   const isCurrent = p.id === plan;
                   const isPopular = p.id === 'trader';
                   const Icon = p.icon;
