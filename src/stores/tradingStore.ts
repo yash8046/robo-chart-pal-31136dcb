@@ -262,7 +262,7 @@ interface TradingState {
   lastTradeOutcome: null | { ok: boolean; queued: boolean; reason?: 'closed' | 'holiday' | 'weekend' };
   setSelectedSymbol: (symbol: string) => void;
   setSelectedTimeframe: (tf: string) => void;
-  setMarketRegion: (region: 'IN' | 'US') => void;
+  setMarketRegion: (region: 'IN' | 'US', opts?: { convertBalance?: boolean }) => void;
   executeTrade: (symbol: string, side: 'buy' | 'sell', price: number, quantity: number, yahooSymbol?: string) => Promise<boolean>;
   placeLimitBuyOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean; expiresAtOverride?: string | null; timeoutAtOverride?: string | null }) => Promise<boolean>;
   placeLimitSellOrder: (symbol: string, yahooSymbol: string | undefined, stockName: string, limitPrice: number, quantity: number, options?: { timeInForce?: 'DAY' | 'IOC'; allowMarketFallback?: boolean; expiresAtOverride?: string | null; timeoutAtOverride?: string | null }) => Promise<boolean>;
