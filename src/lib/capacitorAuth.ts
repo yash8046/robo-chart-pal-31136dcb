@@ -16,6 +16,7 @@ interface GoogleAuthPlugin {
     email?: string;
     tokenLength?: number;
     credentialManagerFailure?: string;
+    rawNonce?: string;
   }>;
 }
 
