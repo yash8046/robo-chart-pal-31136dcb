@@ -592,6 +592,84 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
           <p className="text-[9px] text-center text-muted-foreground/30">Virtual trading only · No real money involved</p>
         </div>
       </div>
+
+      {/* AI Suggestion Preview Popup */}
+      {aiSuggestion && (
+        <div
+          className="fixed inset-0 z-[10001] flex items-end sm:items-center justify-center p-4 bg-background/70 backdrop-blur-sm animate-in fade-in duration-150"
+          onClick={dismissAiSuggestion}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-primary/20 bg-card p-5 shadow-2xl animate-in slide-in-from-bottom-4 duration-300 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+            style={{ boxShadow: '0 8px 40px -12px hsl(var(--primary) / 0.25)' }}
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
+                <Brain className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-foreground">AI Suggested Levels</h3>
+                <p className="text-[10px] text-muted-foreground/60">
+                  {Math.round(aiSuggestion.confidence * 100)}% confidence · {aiSuggestion.signal.replace(/_/g, ' ')}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="p-3 rounded-xl border border-loss/15 bg-loss/5 space-y-1">
+                <div className="flex items-center gap-1">
+                  <Shield className="w-3 h-3 text-loss" />
+                  <span className="text-[9px] text-loss/70 font-semibold uppercase">Stop Loss</span>
+                </div>
+                <div className="font-mono text-[15px] font-bold text-loss">
+                  {formatMoneyINR(aiSuggestion.sl, { decimals: 2 })}
+                </div>
+                <span className="text-[9px] text-muted-foreground/50">
+                  {priceInr > 0 ? Math.abs((1 - aiSuggestion.sl / priceInr) * 100).toFixed(1) : '0.0'}% from market
+                </span>
+              </div>
+              <div className="p-3 rounded-xl border border-gain/15 bg-gain/5 space-y-1">
+                <div className="flex items-center gap-1">
+                  <Target className="w-3 h-3 text-gain" />
+                  <span className="text-[9px] text-gain/70 font-semibold uppercase">Target Profit</span>
+                </div>
+                <div className="font-mono text-[15px] font-bold text-gain">
+                  {formatMoneyINR(aiSuggestion.tp, { decimals: 2 })}
+                </div>
+                <span className="text-[9px] text-muted-foreground/50">
+                  {priceInr > 0 ? Math.abs((aiSuggestion.tp / priceInr - 1) * 100).toFixed(1) : '0.0'}% from market
+                </span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-muted-foreground/70 leading-relaxed line-clamp-3">
+              {aiSuggestion.reasoning}
+            </p>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={dismissAiSuggestion}
+                className="flex-1 py-3 rounded-xl border border-border/30 text-muted-foreground text-sm font-bold hover:bg-muted/10 transition-colors"
+              >
+                Dismiss
+              </button>
+              <button
+                type="button"
+                onClick={applyAiSuggestion}
+                className="flex-1 py-3 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 active:scale-[0.97] transition-all"
+              >
+                Apply Levels
+              </button>
+            </div>
+
+            <p className="text-[8px] text-center text-muted-foreground/40">
+              AI Insight · Not financial advice · Observational only
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
