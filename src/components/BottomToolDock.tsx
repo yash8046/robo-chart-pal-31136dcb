@@ -57,6 +57,7 @@ const LONG_PRESS_MS = 500;
 const ITEM_META: Record<DockItemId, { icon: any; label: string }> = {
   draw:       { icon: Pencil,          label: 'Draw' },
   candles:    { icon: CandlestickChart, label: 'Candles' },
+  split:      { icon: Columns2,         label: 'Split' },
   indicators: { icon: BarChart3,        label: 'Indicators' },
   alerts:     { icon: Bell,             label: 'Alerts' },
   magnet:     { icon: Magnet,           label: 'Magnet' },
