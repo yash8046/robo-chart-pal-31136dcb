@@ -17,6 +17,9 @@ const SUB_PLANS: Record<string, { plan: string; monthly: number; daily: number }
   algo_99: { plan: "starter_plus", monthly: 20, daily: 5 },
   algo_299: { plan: "trader", monthly: 100, daily: 5 },
   algo_499: { plan: "pro", monthly: 250, daily: 5 },
+  algo_99_yearly: { plan: "starter_plus", monthly: 20, daily: 5 },
+  algo_299_yearly: { plan: "trader", monthly: 100, daily: 5 },
+  algo_499_yearly: { plan: "pro", monthly: 250, daily: 5 },
 };
 
 function json(body: unknown, status = 200) {
