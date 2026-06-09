@@ -11,6 +11,7 @@ export type DockItemId =
   | 'clear';
 
 export const DEFAULT_DOCK_ORDER: DockItemId[] = [
+  'draw',
   'candles',
   'split',
   'indicators',
@@ -18,13 +19,12 @@ export const DEFAULT_DOCK_ORDER: DockItemId[] = [
   'magnet',
   'patterns',
   'clear',
-  'draw',
 ];
 export const DEFAULT_DOCK_HIDDEN: DockItemId[] = [];
 
-// v3 — promotes Candles to first position and treats it as the chart-type menu trigger.
-const ORDER_KEY = 'chart-dock-order-v3';
-const HIDDEN_KEY = 'chart-dock-hidden-v3';
+// v4 — Draw promoted to first position so the dock order matches across web + native.
+const ORDER_KEY = 'chart-dock-order-v4';
+const HIDDEN_KEY = 'chart-dock-hidden-v4';
 
 function readOrder(): DockItemId[] {
   try {
