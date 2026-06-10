@@ -145,7 +145,7 @@ export default function OpenOrders() {
     return () => clearInterval(id);
   }, [openOrders.length, bracketGroups.length]);
 
-  if (openOrders.length === 0 && bracketGroups.length === 0) return null;
+  if (isGuest || (openOrders.length === 0 && bracketGroups.length === 0)) return null;
 
   const handleCancel = async (orderId: string) => {
     const order = openOrders.find((o) => o.id === orderId);
