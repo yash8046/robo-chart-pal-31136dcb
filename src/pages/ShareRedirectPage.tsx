@@ -61,7 +61,7 @@ export default function ShareRedirectPage() {
     );
   }
 
-  const prettyId = decodeURIComponent(id);
+  const prettyId = id;
   const label = kind === 'crypto' ? 'crypto pair' : 'stock';
 
   return (
