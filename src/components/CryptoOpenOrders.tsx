@@ -35,10 +35,11 @@ function groupOrders(orders: CryptoLimitOrder[]): Group[] {
 
 export default function CryptoOpenOrders() {
   const { limitOrders, cancelLimitOrder } = useCryptoStore();
+  const { isGuest } = useAuth();
   const navigate = useNavigate();
   const openLimitOrders = limitOrders.filter((o) => o.status === 'pending');
 
-  if (openLimitOrders.length === 0) return null;
+  if (isGuest || openLimitOrders.length === 0) return null;
 
   const groups = groupOrders(openLimitOrders);
 
