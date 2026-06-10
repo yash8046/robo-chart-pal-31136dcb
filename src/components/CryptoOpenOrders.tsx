@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import CryptoLogo from '@/components/CryptoLogo';
 import { CRYPTO_PAIRS, useCryptoStore, type CryptoLimitOrder } from '@/stores/cryptoStore';
 import { formatINR } from '@/lib/exchangeRate';
+import { useAuth } from '@/contexts/AuthContext';
 
 type Group =
   | { kind: 'single'; order: CryptoLimitOrder }
