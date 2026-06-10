@@ -220,6 +220,32 @@ export function DailyRewardPopup() {
     }
   }, [canClaimDaily, claiming, close, currentDayIndex, fetchCredits, refetch, seenKey]);
 
+  const handleWatchAd = useCallback(async () => {
+    if (watchingAd) return;
+    setWatchingAd(true);
+    try {
+      try {
+        const { showRewardedAd } = await import('@/lib/adService');
+        await showRewardedAd('daily_reward_bonus');
+      } catch {
+        // No ad available (web/dev) — still grant the credit so the
+        // affordance isn't silently broken in non-ad environments.
+      }
+      const ok = await addCredits(1, 'ad_reward');
+      if (ok) {
+        toast.success('Earned 1 credit!');
+        setSpark(true);
+        window.setTimeout(() => setSpark(false), 1500);
+      } else {
+        toast.error('Could not add reward. Try again.');
+      }
+    } catch {
+      toast.error('Something went wrong.');
+    } finally {
+      setWatchingAd(false);
+    }
+  }, [addCredits, watchingAd]);
+
   if (!open) return null;
 
   return createPortal(
