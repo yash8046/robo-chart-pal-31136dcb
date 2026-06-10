@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown, Repeat, Bookmark, BookmarkCheck, Maximize2 } from 'lucide-react';
+import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, DollarSign, Activity, Building2, Target, ArrowUpRight, ArrowDownRight, CandlestickChart, Layers, ChevronDown, Repeat, Bookmark, BookmarkCheck, Maximize2, Share2 } from 'lucide-react';
+import { shareAsset } from '@/lib/shareAsset';
 import { useIsMobile } from '@/hooks/use-mobile';
 import DesktopLayout from '@/components/DesktopLayout';
 import { toast } from 'sonner';
@@ -982,6 +983,26 @@ export default function StockDetailPage() {
           <h1 className="text-base font-bold text-foreground truncate">{data.name}</h1>
           <p className="text-[10px] text-muted-foreground/50 font-mono">{displayStockSymbol(data.yahooSymbol, data.symbol)} · {data.exchange}</p>
         </div>
+        <button
+          onClick={() =>
+            shareAsset({
+              kind: 'stock',
+              id: data.yahooSymbol || data.symbol,
+              name: data.name,
+              priceText: formatMoneyINR(data.price),
+            })
+          }
+          className="w-10 h-10 rounded-xl flex items-center justify-center active:scale-90 transition-all"
+          style={{
+            background: 'hsl(0 0% 100% / 0.04)',
+            border: '1px solid hsl(0 0% 100% / 0.08)',
+            backdropFilter: 'blur(12px)',
+          }}
+          title="Share"
+          aria-label="Share"
+        >
+          <Share2 className="w-4 h-4 text-muted-foreground" />
+        </button>
         <button
           onClick={toggleWatchlist}
           disabled={watchlistBusy}

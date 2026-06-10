@@ -87,6 +87,7 @@ const SipPage = lazyWithRetry(() => import("./pages/SipPage.tsx"));
 const StockDetailPage = lazyWithRetry(() => import("./pages/StockDetailPage.tsx"));
 const CryptoDetailPage = lazyWithRetry(() => import("./pages/CryptoDetailPage.tsx"));
 const CreditsPage = lazyWithRetry(() => import("./pages/CreditsPage.tsx"));
+const ShareRedirectPage = lazyWithRetry(() => import("./pages/ShareRedirectPage.tsx"));
 const ProfilePage = lazyWithRetry(() => import("./pages/ProfilePage.tsx"));
 const SettingsPage = lazyWithRetry(() => import("./pages/SettingsPage.tsx"));
 // Admin chunks: bundled together via webpackChunkName-style magic comment
@@ -478,6 +479,8 @@ const App = () => {
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/auth/callback" element={<AuthCallbackPage />} />
               <Route path="/banned" element={<BannedPage />} />
+              {/* Public share redirect — tries app deep link, falls back to web */}
+              <Route path="/r/:kind/:id" element={<ShareRedirectPage />} />
               {/* OAuth relay page for native Capacitor → opens here in system browser, handles OAuth, redirects back via deep link */}
               <Route path="/native-auth" element={<NativeAuthRelay />} />
               {/* Catch-all: redirect unknown routes to home */}

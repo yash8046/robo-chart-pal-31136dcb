@@ -122,6 +122,23 @@ export function setupDeepLinkListener(onAuthenticated?: () => void) {
   App.addListener('appUrlOpen', async ({ url }) => {
     console.log('[CapacitorAuth] appUrlOpen:', url);
 
+    // ── Asset deep links: com.algo.insight://stock/SYMBOL or crypto/PAIR ──
+    const assetMatch = url.match(
+      new RegExp(`^${CUSTOM_SCHEME}://(stock|crypto)/([^?#]+)`, 'i'),
+    );
+    if (assetMatch) {
+      const [, kind, rawId] = assetMatch;
+      const id = decodeURIComponent(rawId);
+      const path = kind.toLowerCase() === 'crypto' ? `/crypto/${id}` : `/stock/${id}`;
+      try {
+        // HashRouter — navigation is via the URL hash.
+        window.location.hash = `#${path}`;
+      } catch (e) {
+        console.warn('[CapacitorAuth] asset deep link nav failed', e);
+      }
+      return;
+    }
+
     if (!url.startsWith(`${CUSTOM_SCHEME}://${CALLBACK_PATH}`)) return;
 
     let accessToken: string | null = null;
