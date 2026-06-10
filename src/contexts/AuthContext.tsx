@@ -110,6 +110,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const enterGuestMode = useCallback(() => {
+    // Wipe any leftover data from a previous account so guests start clean
+    // (no stale crypto limit orders, paper positions, watchlist, etc.).
+    resetUserScopedState();
     setGuestMode(true);
     setIsGuest(true);
   }, []);
