@@ -132,11 +132,12 @@ export function RewardStreakCards({
 
 export function DailyRewardPopup() {
   const { user } = useAuth();
-  const { fetchCredits } = useCredits();
+  const { fetchCredits, addCredits } = useCredits();
   const { canClaimDaily, subscription, loading, refetch } = useSubscription();
   const { streak: gamificationStreak } = useGamificationContext();
   const [open, setOpen] = useState(false);
   const [claiming, setClaiming] = useState(false);
+  const [watchingAd, setWatchingAd] = useState(false);
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [spark, setSpark] = useState(false);
 
