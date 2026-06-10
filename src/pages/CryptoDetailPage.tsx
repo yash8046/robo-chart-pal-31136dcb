@@ -391,6 +391,28 @@ export default function CryptoDetailPage() {
           <p className="text-[10px] text-muted-foreground/50 font-mono">{pairInfo?.baseAsset || pair} · Binance</p>
         </div>
         <button
+          onClick={toggleFav}
+          className="w-10 h-10 rounded-xl flex items-center justify-center active:scale-90 transition-all"
+          style={{
+            background: isFav
+              ? 'linear-gradient(135deg, hsl(var(--primary) / 0.2) 0%, hsl(var(--primary) / 0.08) 100%)'
+              : 'hsl(0 0% 100% / 0.04)',
+            border: isFav
+              ? '1px solid hsl(var(--primary) / 0.4)'
+              : '1px solid hsl(0 0% 100% / 0.08)',
+            backdropFilter: 'blur(12px)',
+            boxShadow: isFav ? '0 0 16px -4px hsl(var(--primary) / 0.5)' : 'none',
+          }}
+          title={isFav ? 'Remove from watchlist' : 'Add to watchlist'}
+          aria-label={isFav ? 'Remove from watchlist' : 'Add to watchlist'}
+        >
+          {isFav ? (
+            <BookmarkCheck className="w-4.5 h-4.5 text-primary" style={{ filter: 'drop-shadow(0 0 6px hsl(var(--primary) / 0.6))' }} />
+          ) : (
+            <Bookmark className="w-4.5 h-4.5 text-muted-foreground" />
+          )}
+        </button>
+        <button
           onClick={() =>
             shareAsset({
               kind: 'crypto',
@@ -409,28 +431,6 @@ export default function CryptoDetailPage() {
           aria-label="Share"
         >
           <Share2 className="w-4 h-4 text-muted-foreground" />
-        </button>
-        <button
-          onClick={toggleFav}
-          className="w-10 h-10 rounded-xl flex items-center justify-center active:scale-90 transition-all"
-          style={{
-            background: isFav
-              ? 'linear-gradient(135deg, hsl(var(--primary) / 0.2) 0%, hsl(var(--primary) / 0.08) 100%)'
-              : 'hsl(0 0% 100% / 0.04)',
-            border: isFav
-              ? '1px solid hsl(var(--primary) / 0.4)'
-              : '1px solid hsl(0 0% 100% / 0.08)',
-            backdropFilter: 'blur(12px)',
-            boxShadow: isFav ? '0 0 16px -4px hsl(var(--primary) / 0.5)' : 'none',
-          }}
-          title={isFav ? 'Remove from watchlist' : 'Add to watchlist'}
-          aria-label={isFav ? 'Remove from watchlist' : 'Add to watchlist'}
-        >
-          <Star
-            className={`w-4.5 h-4.5 ${isFav ? 'text-primary' : 'text-muted-foreground'}`}
-            fill={isFav ? 'currentColor' : 'none'}
-            style={isFav ? { filter: 'drop-shadow(0 0 6px hsl(var(--primary) / 0.6))' } : undefined}
-          />
         </button>
       </div>
 
