@@ -109,6 +109,7 @@ const TONE_CLASSES: Record<BadgeSpec['tone'], string> = {
 export default function OpenOrders() {
   const navigate = useNavigate();
   const { limitOrders, cancelLimitOrder, modifySlTp } = useTradingStore();
+  const { isGuest } = useAuth();
   const goToStock = (symbol: string) => {
     if (!symbol) return;
     navigate(`/stock/${encodeURIComponent(symbol)}`);
