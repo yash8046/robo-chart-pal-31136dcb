@@ -8,6 +8,7 @@ import StockLogo from '@/components/StockLogo';
 import { useTradingStore } from '@/stores/tradingStore';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { isStockMarketOpen } from '@/lib/tradePriceSafety';
+import { useAuth } from '@/contexts/AuthContext';
 
 
 
