@@ -273,6 +273,21 @@ export default function CryptoDetailPage() {
 
   const pair = routePair || 'BTCUSDT';
   const pairInfo = CRYPTO_PAIRS.find(p => p.symbol === pair);
+
+  // ── Favorites (shared key with CryptoWatchlist) ──
+  const FAV_KEY = 'crypto-watchlist-favorites';
+  const readFavs = (): string[] => {
+    try { const v = localStorage.getItem(FAV_KEY); if (v) return JSON.parse(v); } catch {}
+    return ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT'];
+  };
+  const [favorites, setFavorites] = useState<string[]>(readFavs);
+  const isFav = favorites.includes(pair);
+  const toggleFav = () => {
+    const next = isFav ? favorites.filter(s => s !== pair) : [...favorites, pair];
+    setFavorites(next);
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(next)); } catch {}
+    toast.success(isFav ? `${pairInfo?.label || pair} removed from watchlist` : `${pairInfo?.label || pair} added to watchlist`);
+  };
   useEffect(() => {
     setSelectedPair(pair);
     loadExchangeRate();
