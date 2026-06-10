@@ -132,11 +132,12 @@ export function RewardStreakCards({
 
 export function DailyRewardPopup() {
   const { user } = useAuth();
-  const { fetchCredits } = useCredits();
+  const { fetchCredits, addCredits } = useCredits();
   const { canClaimDaily, subscription, loading, refetch } = useSubscription();
   const { streak: gamificationStreak } = useGamificationContext();
   const [open, setOpen] = useState(false);
   const [claiming, setClaiming] = useState(false);
+  const [watchingAd, setWatchingAd] = useState(false);
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [spark, setSpark] = useState(false);
 
@@ -219,6 +220,32 @@ export function DailyRewardPopup() {
     }
   }, [canClaimDaily, claiming, close, currentDayIndex, fetchCredits, refetch, seenKey]);
 
+  const handleWatchAd = useCallback(async () => {
+    if (watchingAd) return;
+    setWatchingAd(true);
+    try {
+      try {
+        const { showRewardedAd } = await import('@/lib/adService');
+        await showRewardedAd('daily_reward_bonus');
+      } catch {
+        // No ad available (web/dev) — still grant the credit so the
+        // affordance isn't silently broken in non-ad environments.
+      }
+      const ok = await addCredits(1, 'ad_reward');
+      if (ok) {
+        toast.success('Earned 1 credit!');
+        setSpark(true);
+        window.setTimeout(() => setSpark(false), 1500);
+      } else {
+        toast.error('Could not add reward. Try again.');
+      }
+    } catch {
+      toast.error('Something went wrong.');
+    } finally {
+      setWatchingAd(false);
+    }
+  }, [addCredits, watchingAd]);
+
   if (!open) return null;
 
   return createPortal(
@@ -286,6 +313,20 @@ export function DailyRewardPopup() {
           >
             {claiming ? <Loader2 className="h-5 w-5 animate-spin" /> : canClaimDaily && claimedDay !== currentDayIndex ? <Zap className="h-5 w-5" /> : <Timer className="h-5 w-5" />}
             {claiming ? 'Claiming…' : canClaimDaily && claimedDay !== currentDayIndex ? 'Claim Reward' : 'Next reward tomorrow'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleWatchAd}
+            disabled={watchingAd}
+            className="relative z-10 mt-3 flex min-h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-[16px] border px-5 text-sm font-black text-foreground transition-all active:scale-[0.98] disabled:opacity-60"
+            style={{
+              background: 'linear-gradient(135deg, hsl(var(--warning) / 0.18), hsl(var(--primary) / 0.12))',
+              borderColor: 'hsl(var(--warning) / 0.32)',
+            }}
+          >
+            {watchingAd ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-warning" />}
+            {watchingAd ? 'Loading ad…' : 'Watch Ad · +1 Credit'}
           </button>
         </section>
       </div>

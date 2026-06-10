@@ -28,7 +28,7 @@ export default function AlgoBotBubble() {
   const [showGreeting, setShowGreeting] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const botFlagEnabled = useFeatureEnabled('algo_bot_enabled');
   const aiKillSwitchOn = useFeatureEnabled('ai_global_kill');
   const botEnabled = botFlagEnabled && !aiKillSwitchOn;
@@ -70,7 +70,7 @@ export default function AlgoBotBubble() {
     }
   }, [user]);
 
-  const hidden = !user || !botEnabled || sheetOpen || HIDDEN_ROUTES.some((r) => location.pathname.startsWith(r));
+  const hidden = (!user && !isGuest) || !botEnabled || sheetOpen || HIDDEN_ROUTES.some((r) => location.pathname.startsWith(r));
   if (hidden) return null;
 
   const onChartsPage = CHARTS_ROUTES.some((r) => location.pathname.startsWith(r));

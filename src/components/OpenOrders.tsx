@@ -8,6 +8,7 @@ import StockLogo from '@/components/StockLogo';
 import { useTradingStore } from '@/stores/tradingStore';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { isStockMarketOpen } from '@/lib/tradePriceSafety';
+import { useAuth } from '@/contexts/AuthContext';
 
 
 
@@ -109,6 +110,7 @@ const TONE_CLASSES: Record<BadgeSpec['tone'], string> = {
 export default function OpenOrders() {
   const navigate = useNavigate();
   const { limitOrders, cancelLimitOrder, modifySlTp } = useTradingStore();
+  const { isGuest } = useAuth();
   const goToStock = (symbol: string) => {
     if (!symbol) return;
     navigate(`/stock/${encodeURIComponent(symbol)}`);
@@ -143,7 +145,7 @@ export default function OpenOrders() {
     return () => clearInterval(id);
   }, [openOrders.length, bracketGroups.length]);
 
-  if (openOrders.length === 0 && bracketGroups.length === 0) return null;
+  if (isGuest || (openOrders.length === 0 && bracketGroups.length === 0)) return null;
 
   const handleCancel = async (orderId: string) => {
     const order = openOrders.find((o) => o.id === orderId);
