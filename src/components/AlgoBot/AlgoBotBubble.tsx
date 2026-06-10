@@ -28,7 +28,7 @@ export default function AlgoBotBubble() {
   const [showGreeting, setShowGreeting] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const botFlagEnabled = useFeatureEnabled('algo_bot_enabled');
   const aiKillSwitchOn = useFeatureEnabled('ai_global_kill');
   const botEnabled = botFlagEnabled && !aiKillSwitchOn;
