@@ -984,26 +984,6 @@ export default function StockDetailPage() {
           <p className="text-[10px] text-muted-foreground/50 font-mono">{displayStockSymbol(data.yahooSymbol, data.symbol)} · {data.exchange}</p>
         </div>
         <button
-          onClick={() =>
-            shareAsset({
-              kind: 'stock',
-              id: data.yahooSymbol || data.symbol,
-              name: data.name,
-              priceText: formatMoneyINR(data.price),
-            })
-          }
-          className="w-10 h-10 rounded-xl flex items-center justify-center active:scale-90 transition-all"
-          style={{
-            background: 'hsl(0 0% 100% / 0.04)',
-            border: '1px solid hsl(0 0% 100% / 0.08)',
-            backdropFilter: 'blur(12px)',
-          }}
-          title="Share"
-          aria-label="Share"
-        >
-          <Share2 className="w-4 h-4 text-muted-foreground" />
-        </button>
-        <button
           onClick={toggleWatchlist}
           disabled={watchlistBusy}
           className="relative w-10 h-10 rounded-xl flex items-center justify-center active:scale-90 transition-all disabled:opacity-50"
@@ -1024,6 +1004,26 @@ export default function StockDetailPage() {
           ) : (
             <Bookmark className="w-4.5 h-4.5 text-muted-foreground" />
           )}
+        </button>
+        <button
+          onClick={() =>
+            shareAsset({
+              kind: 'stock',
+              id: data.yahooSymbol || data.symbol,
+              name: data.name,
+              priceText: formatMoneyINR(data.price),
+            })
+          }
+          className="w-10 h-10 rounded-xl flex items-center justify-center active:scale-90 transition-all"
+          style={{
+            background: 'hsl(0 0% 100% / 0.04)',
+            border: '1px solid hsl(0 0% 100% / 0.08)',
+            backdropFilter: 'blur(12px)',
+          }}
+          title="Share"
+          aria-label="Share"
+        >
+          <Share2 className="w-4 h-4 text-muted-foreground" />
         </button>
       </div>
 
