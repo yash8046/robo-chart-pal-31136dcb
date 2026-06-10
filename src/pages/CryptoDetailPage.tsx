@@ -2,7 +2,7 @@ import { useEffect, useState, useRef, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useIsMobile } from '@/hooks/use-mobile';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, Activity, ArrowUpRight, ArrowDownRight, Repeat, DollarSign, Layers, Maximize2, CandlestickChart, Share2, Star } from 'lucide-react';
+import { ArrowLeft, TrendingUp, TrendingDown, BarChart3, Activity, ArrowUpRight, ArrowDownRight, Repeat, DollarSign, Layers, Maximize2, CandlestickChart, Share2, Bookmark, BookmarkCheck } from 'lucide-react';
 import { shareAsset } from '@/lib/shareAsset';
 import { toast } from 'sonner';
 import { createChart, ColorType, IChartApi, CandlestickSeries, HistogramSeries, LineSeries, AreaSeries } from 'lightweight-charts';
