@@ -280,3 +280,52 @@ export default function SettingsPage() {
     </DesktopLayout>
   );
 }
+
+/* ─── Language section (collapsible bottom-sheet picker) ─── */
+function LanguageSection() {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const current = SUPPORTED_LANGUAGES.find(l => l.code === getCurrentLang()) || SUPPORTED_LANGUAGES[0];
+
+  return (
+    <section className="px-4 pt-5">
+      <div className="flex items-center gap-2 mb-3">
+        <Languages className="w-4 h-4 text-primary" />
+        <h2 className="text-[11px] font-black uppercase tracking-wider text-foreground">
+          {t('language.section_settings')}
+        </h2>
+      </div>
+
+      <button
+        onClick={() => setOpen(true)}
+        className="w-full p-3.5 rounded-2xl border-2 border-border/30 bg-card/40 flex items-center gap-3 active:scale-[0.98] transition-transform text-left"
+      >
+        <span className="text-xl leading-none">{current.flag}</span>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-bold text-foreground truncate">{current.native}</p>
+          <p className="text-[10px] text-muted-foreground/70 truncate">
+            {t('language.section_settings_desc')}
+          </p>
+        </div>
+        <ArrowLeft className="w-4 h-4 text-muted-foreground rotate-180" />
+      </button>
+
+      {open && (
+        <div
+          className="fixed inset-0 z-[400] bg-black/60 backdrop-blur-sm flex items-end justify-center"
+          onClick={() => setOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-background rounded-t-3xl p-5 max-h-[85dvh] overflow-y-auto"
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 bg-border rounded-full mx-auto mb-4" />
+            <LanguagePicker onSelected={() => setOpen(false)} />
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
