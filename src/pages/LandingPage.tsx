@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import { Helmet } from 'react-helmet-async';
 import {
@@ -7,6 +7,7 @@ import {
   Sun, Moon, Monitor, Sparkles, TrendingUp, Brain, LineChart, Target,
   Wallet, Bell, BookOpen, Trophy, Check, Star,
 } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 
 const SITE_URL = 'https://algoinsight.in';
 
