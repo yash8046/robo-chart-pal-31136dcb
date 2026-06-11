@@ -1670,6 +1670,7 @@ export type Database = {
           notification_timezone: string
           onboarding_completed: boolean
           onboarding_completed_at: string | null
+          preferred_language: string
           region_chosen_at: string | null
           theme_preference: string
           user_region: string
@@ -1688,6 +1689,7 @@ export type Database = {
           notification_timezone?: string
           onboarding_completed?: boolean
           onboarding_completed_at?: string | null
+          preferred_language?: string
           region_chosen_at?: string | null
           theme_preference?: string
           user_region?: string
@@ -1706,6 +1708,7 @@ export type Database = {
           notification_timezone?: string
           onboarding_completed?: boolean
           onboarding_completed_at?: string | null
+          preferred_language?: string
           region_chosen_at?: string | null
           theme_preference?: string
           user_region?: string
