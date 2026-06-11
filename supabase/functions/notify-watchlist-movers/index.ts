@@ -81,13 +81,13 @@ async function sendPush(admin: any, userId: string, title: string, body: string,
   try {
     await admin.functions.invoke("send-push", {
       body: {
-        user_id: userId,
+        user_ids: [userId],
         category: "price_alert",
         topic: "watchlist_movers",
         topic_key: dedupeKey,
         title,
         body,
-        data: { deep_link: deepLink },
+        data: { deep_link: deepLink, dedupe_key: dedupeKey },
       },
     });
   } catch (e) {
