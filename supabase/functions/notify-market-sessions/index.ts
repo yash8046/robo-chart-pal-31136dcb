@@ -147,7 +147,7 @@ Deno.serve(async (req) => {
       if (prefs.hourly && hourlyShouldFire(m, info.minutesOfDay)) {
         try {
           await supabase.functions.invoke("send-push", {
-            body: { user_id: u.user_id, title: `${MARKETS[m].emoji} ${MARKETS[m].label} hourly update`, body: "Tap to see the latest movers and your watchlist.", category: "market_session", data: { market: m, slot: "hourly" } },
+            body: { user_ids: [u.user_id], title: `${MARKETS[m].emoji} ${MARKETS[m].label} hourly update`, body: "Tap to see the latest movers and your watchlist.", category: "market_session", data: { market: m, slot: "hourly", dedupe_key: `${m}_hourly_${info.minutesOfDay}` } },
           });
           pushed++;
         } catch (e) {
