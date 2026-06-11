@@ -70,11 +70,20 @@ serve(async (req) => {
       recordAbuse({ ...fpToAbuse(fp), userId, eventType: "invalid_payload", functionName: FN });
       return jsonResponse({ error: "Invalid body" }, 400);
     }
-    const { indicators, pair, timeframe, ruleSignal, displayCurrencyLabel, displayCurrencySymbol } = body as any;
+    const { indicators, pair, timeframe, ruleSignal, displayCurrencyLabel, displayCurrencySymbol, lang } = body as any;
     if (!pair || typeof pair !== "string" || pair.length > 32) return jsonResponse({ error: "Invalid pair" }, 400);
     if (!timeframe || typeof timeframe !== "string") return jsonResponse({ error: "Invalid timeframe" }, 400);
     if (!ruleSignal || !indicators) return jsonResponse({ error: "Missing indicators/ruleSignal" }, 400);
     const supabase = getSupabaseClient();
+
+    // Resolve target language for the response. Defaults to English.
+    const LANG_NAMES: Record<string, string> = {
+      en: 'English', hi: 'Hindi', ta: 'Tamil', te: 'Telugu', mr: 'Marathi',
+      bn: 'Bengali', gu: 'Gujarati', kn: 'Kannada', ml: 'Malayalam', pa: 'Punjabi',
+      de: 'German', es: 'Spanish', pt: 'Portuguese',
+    };
+    const langCode = typeof lang === 'string' && LANG_NAMES[lang] ? lang : 'en';
+    const langName = LANG_NAMES[langCode];
 
     const isIndian = pair.endsWith('.NS');
     const isCrypto = !isIndian && !pair.includes('/');
@@ -85,9 +94,8 @@ serve(async (req) => {
     // Resolve user's plan tier — picks model + prompt depth. Free users keep current defaults.
     const tierCfg = await getAiTierForUser(userId);
 
-    // Check cache first. Currency AND tier are part of the key so paid users don't read
-    // back a free-tier cached blob (and vice-versa).
-    const cacheKey = `${pair}-${timeframe}-${currencySymbol}-${tierCfg.tier}`;
+    // Cache key includes language so French/Hindi/etc. don't collide with English.
+    const cacheKey = `${pair}-${timeframe}-${currencySymbol}-${tierCfg.tier}-${langCode}`;
     const { data: cached } = await supabase
       .from('ai_insights_cache')
       .select('result')
@@ -234,7 +242,12 @@ Provide your observational analysis as JSON.`;
 
     const baseModel = (await getApiSetting("MODEL_AI_ANALYSIS")) || "google/gemini-3-flash-preview";
     const aiModel = tierCfg.model || baseModel;
-    const finalSystemPrompt = systemPrompt + tierCfg.promptAddendum;
+    // Multilingual override: keep JSON keys, headlines basis strings in English (parsers depend on them),
+    // but translate all *human-readable* free text fields into the user's chosen language.
+    const langInstruction = langCode === 'en'
+      ? ''
+      : `\n\nLANGUAGE: All free-text fields ("reasoning", "topHeadlines" items, "buzz", "keyFactors", "positiveFactors", "negativeFactors", "supportBasis", "resistanceBasis", "manipulation_warning", any "reasoning" sub-field, and any "catalyst" string) MUST be written entirely in ${langName}. Keep JSON keys, enum values (signal/observedTrend/riskLevel/volatilityCategory/label), numeric values, currency symbols, ticker symbols, and indicator names (RSI, MACD, EMA, etc.) in English/unchanged. Do not mix English with ${langName} in the same sentence except for those untranslated tokens.`;
+    const finalSystemPrompt = systemPrompt + tierCfg.promptAddendum + langInstruction;
     let response: Response;
     try {
       const isOpenAi = aiModel.startsWith("openai/");

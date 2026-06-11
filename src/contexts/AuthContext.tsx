@@ -209,6 +209,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
       }
+
+      // First-launch: drop never-signed-in users straight into guest mode so
+      // they can explore the app immediately. Once they sign in (or explicitly
+      // sign out), the `algoinsight_seen_before` marker is set and we never
+      // auto-enter guest again on cold starts.
+      try {
+        const seen = localStorage.getItem('algoinsight_seen_before');
+        if (!session?.user && !seen && !isGuestMode()) {
+          setGuestMode(true);
+          setIsGuest(true);
+          localStorage.setItem('algoinsight_seen_before', '1');
+        } else if (session?.user && !seen) {
+          localStorage.setItem('algoinsight_seen_before', '1');
+        }
+      } catch {}
+
       import('@/lib/adService').then(m => m.setAuthenticatedForAds(!!session?.user)).catch(() => {});
       setSession(session);
       setUser(session?.user ?? null);

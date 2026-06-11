@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
+import "./i18n"; // Initialise translations (auto-detects from localStorage / navigator).
 import { initAdMob, showResumeInterstitialAd, suppressAdsFor, recordAppBackgrounded } from "./lib/adService";
 import { initBilling, recoverPendingPurchases } from "./lib/billingService";
 import { initAdConfigRemote } from "./services/adConfigRemote";

@@ -1,89 +1,77 @@
-# Crypto bracket orders (SL/TP) + legal docs refresh
+# Plan: First-launch guest, multi-language support, share-link fix
 
-## 1. Crypto Stop-Loss / Target-Profit (bracket orders)
+## 1. First-launch → guest mode automatically
 
-Today crypto only supports plain limit BUY/SELL. Stocks already have a full bracket-order flow (`placeBracketOrder` in `tradingStore`, persisted in `limit_orders` with `bracket_group_id`, `stop_loss_price`, `target_price`, `order_category`). We'll mirror that exact pattern for crypto so behavior, UI and copy stay consistent.
+**Where:** `src/contexts/AuthContext.tsx`
 
-### Behavior (matches stock spec)
-- User opens **Buy** sheet on a crypto pair → toggles **Bracket order** → enters Entry (limit), SL and TP.
-- Validation: SL < Entry < TP, RR ratio shown, same `calculateBracketOrder` helper reused.
-- On submit:
-  1. A **parent** limit BUY order is created (status `pending`).
-  2. Cash is locked the same way as a regular limit (already wired via `lockedBalance`).
-  3. When the parent fills, two **child** orders auto-spawn:
-     - SL = SELL stop (triggers when live price ≤ SL)
-     - TP = SELL limit (triggers when live price ≥ TP)
-  4. When either child fires, the position is closed and the **other child is auto-cancelled** (OCO).
-- Cancelling the parent (while pending) refunds the lock. Cancelling a filled bracket cancels both children but keeps the position.
-- A `bracket_group_id` ties parent+children together so the UI can show them as one card.
+On cold start, after `getSession()` resolves: if there is **no** session **and** no `algoinsight_guest_mode` flag **and** no prior sign-in marker (`localStorage.algoinsight_seen_before`), call `enterGuestMode()` automatically and set the `seen_before` marker. Users who actively signed out before still go to the auth screen (we set `seen_before` on first sign-in too).
 
-### Data model
-Crypto orders today live **only in client state + Zustand persist + a `crypto_limit_orders` JSON snapshot**. To stay aligned with stocks we'll extend `CryptoLimitOrder` with:
-- `orderCategory: 'limit' | 'bracket' | 'stop_loss' | 'target'`
-- `bracketGroupId?: string`
-- `parentOrderId?: string`
-- `stopLossPriceUsd?: number`
-- `targetPriceUsd?: number`
+Result: brand-new installs land directly in the app as a guest. Sign-in is reached via gated actions or the profile menu.
 
-No new Supabase table required — we persist the extra fields inside the existing JSON snapshot row. (If a dedicated table is needed later we can migrate; staying in JSON keeps this change tight and avoids cross-cutting RLS work.)
+## 2. Multi-language support (11 languages)
 
-### Files
-- `src/stores/cryptoStore.ts`
-  - Extend `CryptoLimitOrder` interface.
-  - Add `placeBracketOrder(pair, entryUsd, qty, slUsd, tpUsd)`.
-  - On parent fill inside `checkLimitOrders`, spawn SL+TP children with shared `bracketGroupId`.
-  - In the watcher tick, evaluate children: SL fills if `price ≤ slUsd`, TP fills if `price ≥ tpUsd`. On fill, cancel sibling, close position via `executeTrade` SELL.
-  - Cancel logic respects bracket groups (cancel parent → no children yet; cancel one child → cancel sibling).
-- `src/components/CryptoTradeBottomSheet.tsx`
-  - Add **Bracket order** toggle next to Market / Limit.
-  - Reuse `calculateBracketOrder` and SL/TP inputs from the stock sheet for visual parity.
-  - Disable bracket mode for SELL side (matches stocks — bracket = entry-to-exit BUY flow).
-- `src/components/CryptoOpenOrders.tsx`
-  - Render bracket groups as one card with Entry / SL / TP rows and a single Cancel button.
-- `src/components/CryptoLimitOrderWatcher.tsx` — already polls every 15s; no change needed beyond what the store does internally.
+Languages: **English, Hindi, Tamil, Telugu, Marathi, Bengali, Gujarati, Kannada, Malayalam, Punjabi, German, Spanish, Portuguese.**
+Scope: **UI shell + AI insights.**
 
-### Out of scope for this round
-- Trailing stops, partial fills, server-side execution. Same as stocks today.
+### 2a. Library & wiring
+- Add `i18next`, `react-i18next`, `i18next-browser-languagedetector`.
+- New `src/i18n/index.ts` initialises i18next with all 13 locales, English as fallback, detector order: `localStorage('algoinsight_lang') → navigator → 'en'`.
+- Import once from `src/main.tsx`.
 
-## 2. Privacy Policy & Terms of Service refresh
+### 2b. Translation files
+- `src/i18n/locales/{en,hi,ta,te,mr,bn,gu,kn,ml,pa,de,es,pt}.json`.
+- Single namespace, flat keys grouped by area: `common.*`, `nav.*`, `auth.*`, `onboarding.*`, `dashboard.*`, `watchlist.*`, `trade.*`, `ai.*`, `settings.*`, `share.*`, `errors.*`.
+- v1 ships **~250 high-traffic keys** covering: bottom nav, top bar, onboarding, auth screen, settings, profile, watchlist empty states, buy/sell sheet labels, AI Insight headings, error toasts, share UI, daily reward modal. Long-tail screens fall back to English until later passes.
+- Translations authored by me using standard product wording for each language (reviewed strings, not machine MT).
 
-User has gathered more detail on what data is collected and how it's stored/deleted. We'll rewrite both pages to reflect current reality.
+### 2c. Language picker in onboarding
+- Add a **new first step** to `src/components/onboarding/OnboardingFlow.tsx` titled "Choose your language" — flag + native name list, scrollable. Selection writes to `localStorage.algoinsight_lang` and to `profiles.preferred_language` (new column).
+- Also expose the same picker in **Settings → Language** for later changes.
 
-### Privacy Policy (`src/pages/PrivacyPolicy.tsx`) — new sections
-- **What we collect**: account (email, name, avatar from Google), device tokens (FCM), region preference, paper-trading data (positions, orders, balances, P&L), watchlists, drawings/indicators, gamification (XP, achievements), AI usage logs, ad-event logs, payment records (Razorpay / Google Play purchase tokens, no card data), crash + analytics (Firebase).
-- **Where it's stored**: Lovable Cloud (Supabase) in EU/US regions; device-local storage for chart drawings + watchlist favorites + cached prices.
-- **How long we keep it**: account data until deletion; AI usage 90 days; ad-event logs 30 days; cached market data ≤ 24 h.
-- **Sharing**: AI providers (Google Gemini / OpenAI) for chart analysis only; Razorpay / Google Play for payments; Firebase Cloud Messaging for push; **never sold**.
-- **Your rights** (DPDP Act / GDPR): access, correction, export, deletion. How to request: Settings → Delete account, or email support.
-- **Account deletion**: in-app delete wipes auth row, profile, positions, orders, watchlists, drawings, notifications, device tokens, gamification within 30 days. AI usage + payment records retained anonymously for audit (per SEBI/RBI rules).
-- **Children**: 18+ only.
-- **Disclaimer reminder**: educational paper-trading, non-advisory, no real money.
-- Last updated date bumped to June 2026.
+### 2d. Persist on the profile
+- Migration: `alter table public.profiles add column preferred_language text default 'en';` (no policy change — existing self-update policy covers it).
+- Onboarding + settings write to both `localStorage` and the profile row.
 
-### Terms of Service (`src/pages/TermsOfService.tsx`) — refreshed sections
-- **Nature of service**: paper-trading + observational AI commentary, not investment advice (SEBI/SEC non-advisory).
-- **Account**: one per person, 18+, accurate info, you're responsible for credentials.
-- **Acceptable use**: no scraping, no abuse of free credits, no reverse engineering of AI prompts/responses.
-- **Virtual currency & credits**: have no monetary value, non-refundable, expire per credit-system rules.
-- **Paid plans**: Razorpay (web) / Google Play (Android); refunds per Play policy or Razorpay 7-day window for accidental charges.
-- **Data deletion**: link to Privacy Policy section.
-- **AI output**: best-effort, may be inaccurate, never financial advice; user accepts risk.
-- **Termination**: we can suspend for abuse, fraud, or legal reasons.
-- **Governing law**: India (Mumbai jurisdiction).
-- **Changes**: 30-day notice for material changes via in-app banner + email.
-- Last updated date bumped to June 2026.
+### 2e. AI insights in user's language
+- Pass `lang` through to edge functions: `ai-analysis`, `explain-chart`, `compare-charts`, `algo-bot`, `explain-trade`.
+- Each function appends a system instruction: *"Respond entirely in {languageName}. Keep ticker symbols, numbers and the disclaimer in English."* — keeps compliance disclaimer wording intact.
+- AI cache key (`ai_insights_cache`) gains a `lang` suffix so different languages don't collide.
 
-Both pages keep the existing layout/typography and the back-button shell — we only swap the body copy.
+## 3. Share-link 404 fix
 
-## Order of operations
-1. Crypto store: extend types + add `placeBracketOrder` + OCO logic in `checkLimitOrders`.
-2. Crypto trade sheet: add Bracket toggle + SL/TP inputs (mirroring stock sheet visuals).
-3. Crypto open-orders card: group bracket children visually.
-4. Rewrite Privacy Policy + Terms.
-5. Quick manual test in preview: place a bracket BUY on BTCUSDT with SL just above and TP just below current price to confirm one-side fills and the sibling auto-cancels.
+The route `/r/:kind/:id` already exists in `src/App.tsx` and `ShareRedirectPage.tsx` is correct. The 404 on `algoinsight.in` is because **the live deployment is older than this code** — the route hasn't been published yet.
 
-## Technical notes
-- All prices stored in **USD** in the store (existing convention); UI converts to INR via `usdToInr` for display only.
-- Reuse `bracketOrder.ts` helpers (`calculateBracketOrder`, `getBracketErrorMessage`, `formatSignedINR`).
-- Locked balance accounting already lives in `useTradingStore`; bracket parent uses the same path as today's limit BUY, so no balance-math changes.
-- No DB migration required.
+Action:
+- Verify no leftover crash in `ShareRedirectPage` (quick read).
+- Add `<meta>` Open Graph tags so WhatsApp/Twitter previews don't look broken.
+- After the changes above are merged, **republish** so `algoinsight.in` picks up the new route. (You click Publish — I'll prompt you when ready.)
+
+## Files touched
+
+**New**
+- `src/i18n/index.ts`
+- `src/i18n/locales/*.json` (13 files)
+- `src/components/LanguagePicker.tsx`
+- `supabase/migrations/<ts>_add_preferred_language.sql`
+
+**Edited**
+- `src/main.tsx` (import i18n)
+- `src/contexts/AuthContext.tsx` (first-launch guest)
+- `src/components/onboarding/OnboardingFlow.tsx` (language step)
+- `src/pages/SettingsPage.tsx` (language entry)
+- `src/pages/ShareRedirectPage.tsx` (i18n + tighten)
+- Top-traffic UI components: TopBar, BottomNav, AuthPage, DailyRewardSystem, WatchlistSheet headings, AI Insight modal, error toasts (≈15 files migrated to `t('…')`).
+- `supabase/functions/{ai-analysis,explain-chart,compare-charts,algo-bot,explain-trade}/index.ts` (accept `lang`, inject instruction, cache by lang).
+- Client hooks that call those functions (`useAIAnalysis`, `useStockAIAnalysis`, etc.) pass current language.
+
+## Out of scope for v1 (call out)
+- Translating every long-tail screen (admin pages, deep settings sub-screens) — they stay English with a fallback. I'll migrate them in a follow-up pass.
+- Translating user-generated content (strategy names, custom alerts).
+- RTL languages (none selected — none of the chosen languages are RTL).
+
+## Notes
+- All chosen languages are LTR, so no layout flipping needed.
+- AI tokens-per-response will rise modestly in Indian-script languages (≈1.3×). Acceptable on flash model.
+- Disclaimer + "AI Insight" label stay English to keep SEBI wording exact — compliance memory respected.
+
+Approve and I'll implement in this order: i18n scaffolding → onboarding step + settings → migrate top-traffic UI → AI edge function lang plumbing → first-launch guest → share-page polish → ask you to publish.

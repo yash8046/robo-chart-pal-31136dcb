@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTheme } from 'next-themes';
+import { useTranslation } from 'react-i18next';
 import {
   Zap, ArrowRight, Check, TrendingUp,
-  BellRing, Sun, Moon, Smartphone, Sparkles, Bell, ChevronLeft, BarChart3, Globe,
+  BellRing, Sun, Moon, Smartphone, Sparkles, Bell, ChevronLeft, BarChart3, Globe, Languages,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -17,6 +18,7 @@ import {
 } from '@/lib/marketHours';
 import { requestPushPermission } from '@/lib/pushNotifications';
 import { COUNTRIES_193 } from '@/lib/countries';
+import LanguagePicker from '@/components/LanguagePicker';
 
 const COUNTRIES = COUNTRIES_193;
 
@@ -61,7 +63,7 @@ const DEFAULT_PREFS: NotifPrefs = {
   daily_summary: true,
 };
 
-const TOTAL_STEPS = 8; // Welcome, Region, Profile, Markets, NotifConfig, Theme, Permission, Complete
+const TOTAL_STEPS = 9; // Language, Welcome, Region, Profile, Markets, NotifConfig, Theme, Permission, Complete
 
 // Map NotificationMarket (region hook) <-> MarketId (notification prefs)
 const toRegionMarkets = (ids: MarketId[]): NotificationMarket[] =>
@@ -167,13 +169,13 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
 
   const phoneDigits = profile.contact_number.replace(/\D/g, '');
   const canAdvance = (() => {
-    if (step === 1) return region !== null;
-    if (step === 2) {
+    if (step === 2) return region !== null;
+    if (step === 3) {
       return profile.full_name.trim().length >= 2
         && profile.gender !== ''
         && phoneDigits.length >= 7;
     }
-    if (step === 3) return prefs.selected_notification_markets.length > 0;
+    if (step === 4) return prefs.selected_notification_markets.length > 0;
     return true;
   })();
 
@@ -227,18 +229,19 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
             transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
             className="px-5 py-6 max-w-md mx-auto w-full"
           >
-            {step === 0 && <StepWelcome onContinue={goNext} />}
-            {step === 1 && (
+            {step === 0 && <StepLanguage onContinue={goNext} />}
+            {step === 1 && <StepWelcome onContinue={goNext} />}
+            {step === 2 && (
               <StepRegion region={region} onChange={setRegion} />
             )}
-            {step === 2 && (
+            {step === 3 && (
               <StepProfile
                 profile={profile}
                 phoneValid={phoneDigits.length >= 7}
                 onChange={(patch) => setProfile(p => ({ ...p, ...patch }))}
               />
             )}
-            {step === 3 && (
+            {step === 4 && (
               <StepMarkets
                 selected={prefs.selected_notification_markets}
                 onToggle={(m) => {
@@ -248,15 +251,15 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
                 }}
               />
             )}
-            {step === 4 && (
+            {step === 5 && (
               <StepNotificationConfig
                 prefs={prefs}
                 timezone={profile.timezone}
                 onPrefs={(patch) => setPrefs(p => ({ ...p, ...patch }))}
               />
             )}
-            {step === 5 && <StepTheme theme={theme} onChange={setLocalTheme} />}
-            {step === 6 && (
+            {step === 6 && <StepTheme theme={theme} onChange={setLocalTheme} />}
+            {step === 7 && (
               <StepNotificationPermission
                 onEnable={async () => {
                   if (!user) return;
@@ -271,13 +274,13 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
                 }}
               />
             )}
-            {step === 7 && <StepComplete name={profile.full_name} />}
+            {step === 8 && <StepComplete name={profile.full_name} />}
           </motion.div>
         </AnimatePresence>
       </div>
 
       {/* Sticky CTA — hidden on steps that have their own */}
-      {step !== 0 && step !== 6 && (
+      {step !== 0 && step !== 1 && step !== 7 && (
         <div
           className="relative px-5 pt-3 pb-5 border-t border-border/40 bg-background/85 backdrop-blur-xl"
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}
@@ -285,10 +288,10 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
           <button
             disabled={!canAdvance || saving}
             onClick={async () => {
-              if (step === 1) await persistRegion();
-              if (step === 2) await persistProfile({});
-              if (step === 3 || step === 4) await persistPrefs({});
-              if (step === 7) { await finish(); return; }
+              if (step === 2) await persistRegion();
+              if (step === 3) await persistProfile({});
+              if (step === 4 || step === 5) await persistPrefs({});
+              if (step === 8) { await finish(); return; }
               goNext();
             }}
             className="w-full h-12 rounded-2xl font-bold text-[14px] text-[#0B0F1A] active:scale-[0.98] transition-all disabled:opacity-50 disabled:active:scale-100 flex items-center justify-center gap-2"
@@ -297,7 +300,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
               boxShadow: '0 8px 28px -8px rgba(45,212,191,0.55)',
             }}
           >
-            {step === 7 ? (saving ? 'Finishing…' : 'Enter Algo Insight') : 'Continue'}
+            {step === 8 ? (saving ? 'Finishing…' : 'Enter Algo Insight') : 'Continue'}
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
@@ -341,7 +344,41 @@ function StepHeader({ eyebrow, title, sub }: { eyebrow?: string; title: string; 
   );
 }
 
-/* ── Step 0 — Welcome ── */
+/* ── Step 0 — Language ── */
+function StepLanguage({ onContinue }: { onContinue: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div>
+      <div className="flex items-center gap-2 mb-1">
+        <Languages className="w-4 h-4 text-[#2DD4BF]" />
+        <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2DD4BF]">
+          {t('language.eyebrow')}
+        </p>
+      </div>
+      <h1 className="text-[26px] font-black tracking-tight text-foreground leading-tight">
+        {t('language.title')}
+      </h1>
+      <p className="text-[13px] text-muted-foreground mt-2 leading-relaxed mb-5">
+        {t('language.subtitle')}
+      </p>
+
+      <LanguagePicker compact onSelected={() => { /* selection persisted; user taps continue */ }} />
+
+      <button
+        onClick={onContinue}
+        className="mt-6 w-full h-12 rounded-2xl font-bold text-[14px] text-[#0B0F1A] active:scale-[0.98] flex items-center justify-center gap-2"
+        style={{
+          background: 'linear-gradient(135deg, #2DD4BF 0%, #22D3EE 100%)',
+          boxShadow: '0 8px 28px -8px rgba(45,212,191,0.55)',
+        }}
+      >
+        {t('common.continue')} <ArrowRight className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+/* ── Step 1 — Welcome ── */
 function StepWelcome({ onContinue }: { onContinue: () => void }) {
   return (
     <div className="flex flex-col items-center text-center pt-6 pb-8">

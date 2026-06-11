@@ -2,6 +2,7 @@ import { useState, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { type OHLCV, generateRuleBasedSignal, predictNextPrice, computeOverallConfidence, type TradeSignal } from '@/lib/technicalIndicators';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import { getCurrentLang } from '@/i18n';
 
 export interface SentimentData {
   news: { score: number; label: string; topHeadlines: string[] };
@@ -83,8 +84,9 @@ export function useAIAnalysis() {
       return;
     }
 
-    // Check cache
-    const cacheKey = `${pair}-${timeframe}`;
+    // Check cache (language-scoped so different langs don't collide)
+    const lang = getCurrentLang();
+    const cacheKey = `${pair}-${timeframe}-${lang}`;
     const cached = cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       setAnalysis(cached.result);
@@ -108,6 +110,7 @@ export function useAIAnalysis() {
           indicators: ruleSignal.indicators,
           pair,
           timeframe,
+          lang,
           ruleSignal: {
             signal: ruleSignal.signal,
             confidence: ruleSignal.confidence,
