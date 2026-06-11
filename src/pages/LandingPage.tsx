@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import { Helmet } from 'react-helmet-async';
 import {
@@ -7,6 +7,7 @@ import {
   Sun, Moon, Monitor, Sparkles, TrendingUp, Brain, LineChart, Target,
   Wallet, Bell, BookOpen, Trophy, Check, Star,
 } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 
 const SITE_URL = 'https://algoinsight.in';
 
@@ -86,6 +87,13 @@ function ThemeSwitcher() {
 
 // -------- Page --------
 export default function LandingPage() {
+  const { enterGuestMode } = useAuth();
+  const navigate = useNavigate();
+  const handleGetStarted = () => {
+    try { enterGuestMode(); } catch {}
+    try { localStorage.setItem('algoinsight_seen_before', '1'); } catch {}
+    navigate('/', { replace: true });
+  };
   const faqSchema = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -195,12 +203,13 @@ export default function LandingPage() {
             market observations — all without risking real money.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              to="/login"
+            <button
+              type="button"
+              onClick={handleGetStarted}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity shadow-[0_8px_24px_-6px_hsl(var(--primary)/0.6)]"
             >
               Get Started Free <ArrowRight className="w-4 h-4" />
-            </Link>
+            </button>
             <a
               href="https://play.google.com/store/apps/details?id=com.algo.insight"
               target="_blank"

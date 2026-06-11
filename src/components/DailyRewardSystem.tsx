@@ -193,27 +193,36 @@ export function DailyRewardPopup() {
 
     try {
       const { data, error } = await supabase.functions.invoke('claim-daily-credits');
-      if (data?.claimed || error?.context?.status === 429) {
+      // Edge function returns { error, claimed: true } on duplicate claims (status 200).
+      if (data?.claimed) {
         toast.info('Already claimed today. Come back tomorrow.');
         close();
       } else if (error || data?.error) {
-        // Roll back optimistic state on real failure
+        // Roll back optimistic state on real failure and surface the real reason
         setClaimedDay(null);
         setSpark(false);
-        toast.error(data?.error || 'Could not claim credits. Try again later.');
+        const reason =
+          (data?.error as string | undefined) ||
+          (error as any)?.message ||
+          'Could not claim credits. Check your connection and try again.';
+        // eslint-disable-next-line no-console
+        console.error('[daily-reward] claim failed', { error, data });
+        toast.error(reason);
         return;
       } else {
-        toast.success(`Claimed ${data.added ?? DAILY_REWARD_AMOUNTS[currentDayIndex]} credits!`);
+        toast.success(`Claimed ${data?.added ?? DAILY_REWARD_AMOUNTS[currentDayIndex]} credits!`);
         // Close immediately — refetches run in the background
         window.setTimeout(close, 600);
       }
       if (seenKey) localStorage.setItem(seenKey, '1');
       // Background refresh — don't block the UI
       Promise.all([fetchCredits(), refetch()]).catch(() => {});
-    } catch {
+    } catch (err) {
       setClaimedDay(null);
       setSpark(false);
-      toast.error('Something went wrong.');
+      // eslint-disable-next-line no-console
+      console.error('[daily-reward] claim threw', err);
+      toast.error((err as Error)?.message || 'Network error. Try again in a moment.');
     } finally {
       setClaiming(false);
       window.setTimeout(() => setSpark(false), 1800);

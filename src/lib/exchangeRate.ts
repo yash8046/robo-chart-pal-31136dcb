@@ -99,10 +99,16 @@ export function subscribeToCurrency(cb: (c: ActiveCurrency) => void): () => void
   return () => { currencyListeners.delete(cb); };
 }
 
+// Virtual paper-trading accounts are denominated at a FIXED 1 USD = 100 INR
+// peg so a fresh global account always shows exactly $100,000 (= ₹1 Cr) and
+// the cash balance never drifts with the live FX rate. The live `cachedRate`
+// is still used for `formatPrice` (real market quotes) but balances/PnL stored
+// in INR convert through this fixed peg.
+const VIRTUAL_USD_INR_RATE = 100;
+
 function inrToActive(val: number): { v: number; sym: string; locale: string } {
   if (_activeCurrency === 'USD') {
-    const rate = cachedRate ?? 85.5;
-    return { v: val / rate, sym: '$', locale: 'en-US' };
+    return { v: val / VIRTUAL_USD_INR_RATE, sym: '$', locale: 'en-US' };
   }
   return { v: val, sym: '₹', locale: 'en-IN' };
 }

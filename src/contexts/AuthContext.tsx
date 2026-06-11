@@ -210,13 +210,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      // First-launch: drop never-signed-in users straight into guest mode so
-      // they can explore the app immediately. Once they sign in (or explicitly
-      // sign out), the `algoinsight_seen_before` marker is set and we never
-      // auto-enter guest again on cold starts.
+      // First-launch: only auto-enter guest mode on NATIVE apps (Android/iOS)
+      // so users can jump straight into the experience. On WEB we keep them on
+      // the public landing page until they click "Get Started" — Amazon-style
+      // flow where browsing is free but sign-in is prompted only when a gated
+      // feature is used.
       try {
         const seen = localStorage.getItem('algoinsight_seen_before');
-        if (!session?.user && !seen && !isGuestMode()) {
+        const { Capacitor } = await import('@capacitor/core');
+        const isNative = Capacitor.isNativePlatform();
+        if (!session?.user && !seen && !isGuestMode() && isNative) {
           setGuestMode(true);
           setIsGuest(true);
           localStorage.setItem('algoinsight_seen_before', '1');
