@@ -344,7 +344,41 @@ function StepHeader({ eyebrow, title, sub }: { eyebrow?: string; title: string; 
   );
 }
 
-/* ── Step 0 — Welcome ── */
+/* ── Step 0 — Language ── */
+function StepLanguage({ onContinue }: { onContinue: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div>
+      <div className="flex items-center gap-2 mb-1">
+        <Languages className="w-4 h-4 text-[#2DD4BF]" />
+        <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#2DD4BF]">
+          {t('language.eyebrow')}
+        </p>
+      </div>
+      <h1 className="text-[26px] font-black tracking-tight text-foreground leading-tight">
+        {t('language.title')}
+      </h1>
+      <p className="text-[13px] text-muted-foreground mt-2 leading-relaxed mb-5">
+        {t('language.subtitle')}
+      </p>
+
+      <LanguagePicker compact onSelected={() => { /* selection persisted; user taps continue */ }} />
+
+      <button
+        onClick={onContinue}
+        className="mt-6 w-full h-12 rounded-2xl font-bold text-[14px] text-[#0B0F1A] active:scale-[0.98] flex items-center justify-center gap-2"
+        style={{
+          background: 'linear-gradient(135deg, #2DD4BF 0%, #22D3EE 100%)',
+          boxShadow: '0 8px 28px -8px rgba(45,212,191,0.55)',
+        }}
+      >
+        {t('common.continue')} <ArrowRight className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+/* ── Step 1 — Welcome ── */
 function StepWelcome({ onContinue }: { onContinue: () => void }) {
   return (
     <div className="flex flex-col items-center text-center pt-6 pb-8">
