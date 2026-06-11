@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
-import { ArrowLeft, Globe, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Globe, AlertTriangle, Languages } from 'lucide-react';
+import LanguagePicker from '@/components/LanguagePicker';
+import { useTranslation } from 'react-i18next';
+import { SUPPORTED_LANGUAGES, getCurrentLang } from '@/i18n';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserRegion, type UserRegion } from '@/hooks/useUserRegion';
@@ -139,6 +142,11 @@ export default function SettingsPage() {
 
           {/* ─── Appearance ─── */}
           <ProfileSettingsSection showProfile={false} />
+
+          {/* ─── Language ─── */}
+          <LanguageSection />
+
+
 
 
 
