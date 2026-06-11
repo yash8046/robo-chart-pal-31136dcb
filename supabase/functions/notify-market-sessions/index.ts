@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
         if (Math.abs(info.minutesOfDay - s.minute) > TOLERANCE) continue;
         try {
           await supabase.functions.invoke("send-push", {
-            body: { user_id: u.user_id, title: s.title, body: s.body, category: "market_session", data: { market: m, slot: s.id } },
+            body: { user_ids: [u.user_id], title: s.title, body: s.body, category: "market_session", data: { market: m, slot: s.id, dedupe_key: `${m}_${s.id}` } },
           });
           pushed++;
         } catch (e) {
