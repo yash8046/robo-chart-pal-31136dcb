@@ -87,6 +87,13 @@ function ThemeSwitcher() {
 
 // -------- Page --------
 export default function LandingPage() {
+  const { enterGuestMode } = useAuth();
+  const navigate = useNavigate();
+  const handleGetStarted = () => {
+    try { enterGuestMode(); } catch {}
+    try { localStorage.setItem('algoinsight_seen_before', '1'); } catch {}
+    navigate('/', { replace: true });
+  };
   const faqSchema = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
