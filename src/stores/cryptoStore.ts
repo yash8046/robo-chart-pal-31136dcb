@@ -277,6 +277,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
             currentPrice: Number(p.current_price) || Number(p.entry_price),
             timestamp: new Date(p.created_at).getTime(),
             totalBuyCharges: Number(p.total_buy_charges ?? 0),
+            displayCurrency: p.currency === 'USD' ? 'USD' : 'INR',
           })),
         });
       }
@@ -355,10 +356,11 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
 
   updatePositionPrice: (pair, price) => {
     const { usdToInr } = get();
-    const inrPrice = price * usdToInr;
     set((s) => ({
       positions: s.positions.map((p) =>
-        p.pair === pair ? { ...p, currentPrice: inrPrice, timestamp: Date.now() } : p
+        p.pair === pair
+          ? { ...p, currentPrice: cryptoAccountPriceInr(price, inferCryptoPositionCurrency(p), usdToInr), timestamp: Date.now() }
+          : p
       ),
     }));
   },
