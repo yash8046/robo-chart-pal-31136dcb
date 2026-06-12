@@ -799,10 +799,6 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
               .eq('market', 'stock').eq('user_id', userId);
           }
         }
-        const fillAccountPriceInr = order.accountPriceInr
-          || (order.side === 'buy' && order.lockedAmountInr && order.quantity > 0 ? order.lockedAmountInr / order.quantity : 0)
-          || order.limitPriceInr
-          || order.limitPriceUsd * get().usdToInr;
         const fillPriceUsd = lastPriceUsd;
         const fillAccountPriceInr = order.side === 'buy'
           ? cryptoAccountPriceInr(fillPriceUsd, order.displayCurrency === 'USD' ? 'USD' : 'INR', get().usdToInr)
