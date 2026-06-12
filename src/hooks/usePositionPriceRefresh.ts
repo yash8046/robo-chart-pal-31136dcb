@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
-import { useCryptoStore } from '@/stores/cryptoStore';
+import { cryptoStoredPriceToUsd, useCryptoStore } from '@/stores/cryptoStore';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { fetchAllTickers } from '@/lib/binanceApi';
 import { supabase } from '@/integrations/supabase/client';
@@ -85,11 +85,10 @@ export function usePositionPriceRefresh(options?: RefreshOptions) {
             const lastUsd = Number(tickers.get(symbol)?.lastPrice);
             if (!Number.isFinite(lastUsd) || lastUsd <= 0) return;
             updateCryptoPrice(symbol, lastUsd);
-            const priceInr = lastUsd * usdToInr;
             const matching = useCryptoStore.getState().positions.filter((p) => p.pair === symbol);
             await Promise.allSettled(
               matching.map((p) =>
-                supabase.from('paper_positions').update({ current_price: priceInr }).eq('id', p.id)
+                supabase.from('paper_positions').update({ current_price: p.currentPrice }).eq('id', p.id)
               )
             );
           })

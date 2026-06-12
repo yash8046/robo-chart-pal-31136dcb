@@ -1,5 +1,5 @@
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
-import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
+import { cryptoStoredPriceToUsd, useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { ArrowUpRight, ArrowDownRight, FlaskConical, PiggyBank, Settings2, TrendingUp, TrendingDown } from 'lucide-react';
 import { formatCompactINR as formatCompact, formatINR, formatMoneyINR } from '@/lib/exchangeRate';
 import CryptoLogo from '@/components/CryptoLogo';
@@ -228,8 +228,8 @@ export default function CryptoPositions() {
                     </div>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setTradeSheet({ open: true, side: 'buy', pair: pos.pair, priceUsd: usdToInr > 0 ? pos.currentPrice / usdToInr : 0, cryptoName: pair?.label || pos.pair, baseAsset: pos.pair.replace('USDT', '') }); }} className="min-h-11 rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">Buy more</button>
-                    <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setTradeSheet({ open: true, side: 'sell', pair: pos.pair, priceUsd: usdToInr > 0 ? pos.currentPrice / usdToInr : 0, cryptoName: pair?.label || pos.pair, baseAsset: pos.pair.replace('USDT', '') }); }} className="min-h-11 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>
+                    <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setTradeSheet({ open: true, side: 'buy', pair: pos.pair, priceUsd: cryptoStoredPriceToUsd(pos.currentPrice, pos.displayCurrency, usdToInr), cryptoName: pair?.label || pos.pair, baseAsset: pos.pair.replace('USDT', '') }); }} className="min-h-11 rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">Buy more</button>
+                    <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setTradeSheet({ open: true, side: 'sell', pair: pos.pair, priceUsd: cryptoStoredPriceToUsd(pos.currentPrice, pos.displayCurrency, usdToInr), cryptoName: pair?.label || pos.pair, baseAsset: pos.pair.replace('USDT', '') }); }} className="min-h-11 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>
                   </div>
                 </div>
               );
