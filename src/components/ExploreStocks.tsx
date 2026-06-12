@@ -161,8 +161,9 @@ export default function ExploreStocks() {
           <p className="text-[13px] font-semibold text-foreground/85">{label} Movers</p>
           <p className="text-[10px] font-mono text-muted-foreground/40">
             Live · {exchange}
-            {market === 'US' && <span className="ml-1">· 7:00 PM – 1:30 AM IST</span>}
-            {market === 'IN' && <span className="ml-1">· 9:15 AM – 3:30 PM IST</span>}
+            {(market === 'US' || market === 'IN') && (
+              <span className="ml-1">· {formatLocalSessionHours(market)}</span>
+            )}
           </p>
         </div>
       </div>
