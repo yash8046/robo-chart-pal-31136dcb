@@ -249,9 +249,12 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
 };
 
 const STORAGE_KEY = 'stock-logo-resolved-v22';
-const STORAGE_ASSET_VERSION = '20260612-mm-official-svg';
+const STORAGE_ASSET_VERSION = '20260612-mm-manual-svg-first';
 const BUCKET = 'stock-logos';
 const ROOT_STORAGE_PRIORITY_SYMBOLS = new Set(['SBIN', 'BAJFINANCE', 'BAJAJ_AUTO', 'SUNPHARMA']);
+const LOCAL_MANUAL_LOGOS: Record<string, string> = {
+  M_M: '/stock-logos/M_M.svg',
+};
 
 // In-memory + persisted resolution map: symbol → final working URL (or "fallback")
 const resolved: Record<string, string> = (() => {
@@ -296,19 +299,22 @@ function versionStorageUrl(url: string, sym: string): string {
 }
 
 function storageUrlsFor(sym: string): string[] {
+  const localManualLogo = LOCAL_MANUAL_LOGOS[sym];
+  const localUrls = localManualLogo ? [versionStorageUrl(localManualLogo, sym)] : [];
+
   if (sym === 'BAJFINANCE') {
-    return [`${sym}.svg`, `${sym}.png`, `logos/${sym}.svg`, `logos/${sym}.png`, `${sym}.jpg`, `${sym}.webp`, `logos/${sym}.jpg`, `logos/${sym}.webp`].map(
+    return [...localUrls, ...[`${sym}.svg`, `${sym}.png`, `logos/${sym}.svg`, `logos/${sym}.png`, `${sym}.jpg`, `${sym}.webp`, `logos/${sym}.jpg`, `logos/${sym}.webp`].map(
       path => versionStorageUrl(supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, sym)
-    );
+    )];
   }
 
-  const rootPaths = [`${sym}.png`, `${sym}.svg`, `${sym}.jpg`, `${sym}.webp`];
-  const logoPaths = [`logos/${sym}.png`, `logos/${sym}.svg`, `logos/${sym}.jpg`, `logos/${sym}.webp`];
+  const rootPaths = [`${sym}.svg`, `${sym}.png`, `${sym}.jpg`, `${sym}.webp`];
+  const logoPaths = [`logos/${sym}.svg`, `logos/${sym}.png`, `logos/${sym}.jpg`, `logos/${sym}.webp`];
   const paths = ROOT_STORAGE_PRIORITY_SYMBOLS.has(sym) ? [...rootPaths, ...logoPaths] : [...logoPaths, ...rootPaths];
 
-  return paths.map(
+  return [...localUrls, ...paths.map(
     path => versionStorageUrl(supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, sym)
-  );
+  )];
 }
 function legacyStorageUrlsFor(sym: string): string[] {
   return ['svg', 'png', 'jpg', 'webp'].map(
