@@ -64,6 +64,15 @@ export default function AdminPromosPage() {
 
   useEffect(() => { load(); }, []);
 
+  const localDateTimeToIso = (v: string | null): string | null => {
+    if (!v) return null;
+    // <input type="datetime-local"> emits "YYYY-MM-DDTHH:mm" with NO timezone.
+    // Treat it as local time, convert to a real ISO timestamp so the DB doesn't
+    // store it as UTC (which made campaigns linger 5h30m past their cutoff in IST).
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? null : d.toISOString();
+  };
+
   const create = async () => {
     if (!draft.title.trim() || !draft.body.trim()) {
       toast({ title: 'Title and body are required', variant: 'destructive' });
@@ -78,8 +87,8 @@ export default function AdminPromosPage() {
         badge: draft.badge || null,
         cta_label: draft.cta_label || null,
         cta_url: draft.cta_url || null,
-        starts_at: draft.starts_at || null,
-        ends_at: draft.ends_at || null,
+        starts_at: localDateTimeToIso(draft.starts_at),
+        ends_at: localDateTimeToIso(draft.ends_at),
       });
     setSaving(false);
     if (error) { toast({ title: 'Create failed', description: error.message, variant: 'destructive' }); return; }
