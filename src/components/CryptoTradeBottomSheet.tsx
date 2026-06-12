@@ -146,6 +146,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const orderPriceInr = orderPriceUsd * usdToInr;
   const accountPriceInr = activeCcy === 'USD' ? orderPriceUsd * VIRTUAL_USD_INR_RATE : orderPriceInr;
   const total = accountPriceInr * qty;
+  const marketPriceText = formatPrice(priceUsd, 'USD');
 
   // Mirror stock UI: Buy = [market, limit]; Sell = [market, bracket] (SL+TP exit on holding).
   const availableOrderTypes: Array<'market' | 'limit' | 'bracket'> = isBuy ? ['market', 'limit'] : ['market', 'bracket'];
@@ -276,7 +277,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
         }
         setSuccess(true);
         triggerHaptic();
-        toast.success(`Bracket sell queued · SL ${formatINR(slValue)} · TP ${formatINR(tpValue)}`);
+        toast.success(`Bracket sell queued · SL ${formatPrice(slPriceUsd, 'USD')} · TP ${formatPrice(tpPriceUsd, 'USD')}`);
         trackActionForAd('order');
         setTimeout(() => { onClose(); }, 1500);
         return;
@@ -352,7 +353,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
             </div>
             <p className="text-xl font-bold text-foreground animate-in fade-in slide-in-from-bottom-2 duration-500">Order Executed!</p>
             <p className="text-sm text-muted-foreground mt-1.5 animate-in fade-in slide-in-from-bottom-2 duration-700">
-              {qty} {baseAsset} {isBuy ? 'opened long' : 'closed'} at {formatINR(priceInr)}
+              {qty} {baseAsset} {isBuy ? 'opened long' : 'closed'} at {marketPriceText}
             </p>
             <div className="flex items-center gap-1 mt-3 text-xs text-muted-foreground/40 animate-in fade-in duration-1000">
               <Sparkles className="w-3 h-3" />
@@ -379,7 +380,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
         <div className="px-5 pb-5 space-y-4">
           <div className="flex items-center justify-between rounded-xl bg-muted/20 px-4 py-3">
             <span className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Market Price</span>
-            <span className="font-mono text-lg font-bold text-foreground">{priceInr > 0 ? formatINR(priceInr) : '…'}</span>
+            <span className="font-mono text-lg font-bold text-foreground">{priceUsd > 0 ? marketPriceText : '…'}</span>
           </div>
 
           <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/10 p-1">
@@ -405,7 +406,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                 <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">
                   Limit Price ({inputSymbol} {activeCcy})
                 </label>
-                <span className="text-[10px] text-muted-foreground/40 font-mono">Mkt {priceInr > 0 ? formatINR(priceInr) : '…'}</span>
+                <span className="text-[10px] text-muted-foreground/40 font-mono">Mkt {priceUsd > 0 ? marketPriceText : '…'}</span>
               </div>
               <input
                 type="number"

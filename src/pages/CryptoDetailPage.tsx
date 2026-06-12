@@ -10,7 +10,7 @@ import CryptoLogo from '@/components/CryptoLogo';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useCryptoData } from '@/hooks/useCryptoData';
 import { fetchAllTickers, fetchKlines } from '@/lib/binanceApi';
-import { formatINR, formatCompactINR as formatCompactINR_central } from '@/lib/exchangeRate';
+import { formatPrice, formatCompactINR as formatCompactINR_central } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import CryptoAISignals from '@/components/CryptoAISignals';
@@ -315,18 +315,18 @@ export default function CryptoDetailPage() {
         const t = map.get(pair.toUpperCase());
         if (!t || !mounted) return;
         setStats({
-          lastPrice: parseFloat(t.lastPrice) * usdToInr,
+          lastPrice: parseFloat(t.lastPrice),
           changePct: parseFloat(t.priceChangePercent),
-          high: parseFloat(t.highPrice) * usdToInr,
-          low: parseFloat(t.lowPrice) * usdToInr,
+          high: parseFloat(t.highPrice),
+          low: parseFloat(t.lowPrice),
           volume: parseFloat(t.volume),
-          quoteVolume: parseFloat(t.quoteVolume) * usdToInr,
+          quoteVolume: parseFloat(t.quoteVolume),
         });
         updateRecentlyViewedCrypto({
           symbol: pair,
           name: pairInfo?.label || pair,
           baseAsset: pairInfo?.baseAsset || pair.replace(/USDT$/, ''),
-          price: parseFloat(t.lastPrice) * usdToInr,
+          price: parseFloat(t.lastPrice),
           changePercent: parseFloat(t.priceChangePercent),
         });
       } catch (e) {
@@ -345,8 +345,8 @@ export default function CryptoDetailPage() {
       try {
         const weekly = await fetchKlines(pair, '1w', 52);
         if (!mounted || !weekly.length) return;
-        const high = Math.max(...weekly.map((c) => c.high)) * usdToInr;
-        const low = Math.min(...weekly.map((c) => c.low)) * usdToInr;
+        const high = Math.max(...weekly.map((c) => c.high));
+        const low = Math.min(...weekly.map((c) => c.low));
         setRange52w({ high, low });
       } catch (e) {
         console.warn('52w range fetch error:', e);
@@ -370,8 +370,8 @@ export default function CryptoDetailPage() {
       { icon: TrendingUp, label: '24h High', value: formatCompactINR(stats.high) },
       { icon: TrendingDown, label: '24h Low', value: formatCompactINR(stats.low) },
       { icon: Activity, label: 'Volume', value: `${stats.volume.toLocaleString('en-IN', { maximumFractionDigits: 0 })} ${pairInfo?.baseAsset || ''}` },
-      { icon: Layers, label: 'Quote Vol', value: formatCompactINR(stats.quoteVolume) },
-      { icon: DollarSign, label: 'Last Price', value: formatINR(stats.lastPrice) },
+      { icon: Layers, label: 'Quote Vol', value: formatPrice(stats.quoteVolume, 'USD') },
+      { icon: DollarSign, label: 'Last Price', value: formatPrice(stats.lastPrice, 'USD') },
       { icon: BarChart3, label: '24h Change', value: `${stats.changePct >= 0 ? '+' : ''}${stats.changePct.toFixed(2)}%` },
     ];
   }, [stats, pairInfo]);
@@ -418,7 +418,7 @@ export default function CryptoDetailPage() {
               kind: 'crypto',
               id: pair,
               name: pairInfo?.label || pair,
-              priceText: stats ? formatINR(stats.lastPrice) : undefined,
+              priceText: stats ? formatPrice(stats.lastPrice, 'USD') : undefined,
             })
           }
           className="w-10 h-10 rounded-xl flex items-center justify-center active:scale-90 transition-all"
@@ -440,7 +440,7 @@ export default function CryptoDetailPage() {
           <div className="flex items-baseline gap-3">
             <AnimatedNumber
               value={stats?.lastPrice || 0}
-              format={v => formatINR(v)}
+              format={v => formatPrice(v, 'USD')}
               className="font-mono text-[32px] font-bold tracking-tight text-foreground"
             />
           </div>
@@ -475,8 +475,8 @@ export default function CryptoDetailPage() {
               </div>
               <div className="space-y-1.5">
                 <div className="flex justify-between text-[10px] font-mono">
-                  <span className="text-loss">{formatINR(stats.low)}</span>
-                  <span className="text-gain">{formatINR(stats.high)}</span>
+                  <span className="text-loss">{formatPrice(stats.low, 'USD')}</span>
+                  <span className="text-gain">{formatPrice(stats.high, 'USD')}</span>
                 </div>
                 <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
                   <div
@@ -500,8 +500,8 @@ export default function CryptoDetailPage() {
               <p className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">52-Week Range</p>
               <div className="space-y-1.5">
                 <div className="flex justify-between text-[10px] font-mono text-muted-foreground/60">
-                  <span>{formatINR(range52w.low)}</span>
-                  <span>{formatINR(range52w.high)}</span>
+                  <span>{formatPrice(range52w.low, 'USD')}</span>
+                  <span>{formatPrice(range52w.high, 'USD')}</span>
                 </div>
                 <div className="relative h-2 rounded-full bg-muted/30 overflow-hidden">
                   <div
@@ -580,7 +580,7 @@ export default function CryptoDetailPage() {
         onClose={() => setTradeSheet(s => ({ ...s, open: false }))}
         side={tradeSheet.side}
         pair={pair}
-        priceUsd={stats ? stats.lastPrice / usdToInr : 0}
+        priceUsd={stats ? stats.lastPrice : 0}
         cryptoName={pairInfo?.label || pair}
         baseAsset={pairInfo?.baseAsset || pair.replace(/USDT$/, '')}
       />
