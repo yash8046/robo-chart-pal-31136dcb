@@ -145,6 +145,35 @@ export default function CreditsPage() {
   const [forceUpdate, setForceUpdate] = useState(false);
   const [purchaseCelebration, setPurchaseCelebration] = useState<{ title: string; subtitle: string; creditsAdded?: number } | null>(null);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
+  const { payload: pricingPayload, priceOf: priceOfPlan } = usePricing();
+
+  const buildCards = useCallback((period: 'monthly' | 'yearly'): PlanCard[] => {
+    return PLAN_ORDER.map((code) => {
+      const meta = PLAN_META[code];
+      const row = priceOfPlan(code, period);
+      const monthlyRow = period === 'yearly' ? priceOfPlan(code, 'monthly') : null;
+      const symbol = pricingPayload?.country.currency_symbol || '₹';
+      const currency = pricingPayload?.country.currency_code || 'INR';
+      const priceLabel = row ? formatLocalPrice(row.amount, symbol, currency) : '—';
+      const original = period === 'yearly' && monthlyRow
+        ? formatLocalPrice(monthlyRow.amount * 12, symbol, currency)
+        : undefined;
+      return {
+        id: PLAN_CODE_TO_SUBSCRIPTION[code] as PlanType,
+        name: meta.name,
+        price: priceLabel,
+        originalPrice: original,
+        period: period === 'yearly' ? '/year' : '/month',
+        icon: meta.icon,
+        tone: meta.tone,
+        features: COMPACT_FEATURES[meta.featuresKey],
+        ctaLabel: meta.ctaLabel,
+      };
+    });
+  }, [pricingPayload, priceOfPlan]);
+
+  const PLAN_CARDS = useMemo(() => buildCards('monthly'), [buildCards]);
+  const YEARLY_PLAN_CARDS = useMemo(() => buildCards('yearly'), [buildCards]);
 
   const { streak: gamificationStreak } = useGamificationContext();
   const effectiveStreak = Math.max(
