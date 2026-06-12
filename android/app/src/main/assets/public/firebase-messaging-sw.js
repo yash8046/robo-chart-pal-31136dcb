@@ -40,6 +40,7 @@ self.addEventListener('notificationclick', (event) => {
     }
     url = String(url).replace(/^\/?#\/?/, '/').replace(/^\/stocks\//i, '/stock/');
     if (!url.startsWith('/')) url = `/${url}`;
+    url = `/#${url}`;
   } catch { url = '/'; }
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
