@@ -164,11 +164,14 @@ export function DailyRewardPopup() {
       return sessionStorage.getItem('daily_reward_open_requested') === '1' || /dailyReward=1|daily_reward|claimDaily/i.test(hash);
     };
 
+    const handleHashChange = () => { if (hasRewardIntent()) openRequestedReward(); };
+
     if (hasRewardIntent()) openRequestedReward();
     window.addEventListener('algo:open-daily-reward', openRequestedReward);
-    window.addEventListener('hashchange', () => { if (hasRewardIntent()) openRequestedReward(); });
+    window.addEventListener('hashchange', handleHashChange);
     return () => {
       window.removeEventListener('algo:open-daily-reward', openRequestedReward);
+      window.removeEventListener('hashchange', handleHashChange);
     };
   }, [loading, seenKey, user]);
 
