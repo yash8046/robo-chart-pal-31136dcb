@@ -88,13 +88,26 @@ async function fetchCreditsGlobal() {
       const { data, error } = await supabase.functions.invoke('manage-credits', {
         body: { action: 'get' },
       });
-      if (!error && data) applyCreditResponse(data);
+      if (error) {
+        // Stale/corrupt JWT (e.g. missing sub claim). Try refresh once, else sign out so the app
+        // recovers instead of looping on 401s and rendering a blank screen.
+        const msg = (error as any)?.message || '';
+        if (msg.includes('401') || /invalid token/i.test(msg)) {
+          const { data: refreshed, error: refreshErr } = await supabase.auth.refreshSession();
+          if (refreshErr || !refreshed?.session) {
+            await supabase.auth.signOut().catch(() => {});
+          }
+        }
+        return;
+      }
+      if (data) applyCreditResponse(data);
     } catch {} finally {
       fetchInFlight = null;
     }
   })();
   return fetchInFlight;
 }
+
 
 // ---------- Cross-tab sync via storage events ----------
 if (typeof window !== 'undefined') {
