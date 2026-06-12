@@ -10,6 +10,8 @@ import {
   detectUserTimezone,
   getStockMarketSlots,
   getMarketOpenCloseUtc,
+  getCryptoScheduledSlots,
+  CRYPTO_EVENT_SLOTS,
   TOP_MOVERS_FREQUENCIES,
   allTimezones,
   COMMON_TIMEZONES,
@@ -31,7 +33,10 @@ const DEFAULTS: Prefs = {
   market_schedule_preferences: {
     IN: { pre_open_15: true, open: true, post_open_30: false, hourly: false, midday: true, pre_close_60: true, close: true, eod_summary: true },
     US: { pre_open_15: true, open: true, post_open_30: false, hourly: false, midday: false, pre_close_60: true, close: true, eod_summary: true },
-    CRYPTO: { daily_summary: true },
+    CRYPTO: {
+      morning_brief: true, midday: true, eod_summary: true,
+      limit_executed: true, stop_loss_hit: true, take_profit_hit: true,
+    },
   },
   top_gainers_frequency: 'open_close',
   top_losers_frequency: 'off',
@@ -219,12 +224,54 @@ function MarketScheduleCard({
   const meta = MARKET_LABELS[market];
 
   if (market === 'CRYPTO') {
+    const slots = getCryptoScheduledSlots(userTz);
     return (
-      <div className="rounded-2xl p-4 bg-card border border-border space-y-2">
+      <div className="rounded-2xl p-4 bg-card border border-border space-y-3">
         <p className="text-[12px] font-bold text-foreground">{meta.emoji} {meta.label}</p>
-        <p className="text-[10px] text-muted-foreground/70">Crypto trades 24/7. You'll get top-movers alerts based on your frequency below.</p>
-        <FrequencyRow label="Top gainers" value={gainers} onChange={onGainers} />
-        <FrequencyRow label="Top losers"  value={losers}  onChange={onLosers} />
+        <p className="text-[10px] text-muted-foreground/70 -mt-1">
+          Crypto trades 24/7. Daily summaries fire at your local time below.
+        </p>
+
+        {/* Scheduled daily slots */}
+        <div className="space-y-1.5">
+          <p className="text-[10px] font-bold text-foreground/80 flex items-center gap-1">
+            <Clock className="w-3 h-3" /> Daily summaries
+          </p>
+          {slots.map((s) => (
+            <div key={s.id} className="flex items-center justify-between gap-3 py-1.5 border-b border-border/10 last:border-0">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-foreground truncate">{s.label}</p>
+                <p className="text-[9.5px] font-mono text-muted-foreground/80">{s.localTime} · {userTz}</p>
+              </div>
+              <Switch
+                checked={slotPrefs[s.id] !== false}
+                onCheckedChange={(v) => onToggleSlot(s.id, v)}
+              />
+            </div>
+          ))}
+        </div>
+
+        {/* Event-driven toggles */}
+        <div className="space-y-1.5 pt-2 border-t border-border/15">
+          <p className="text-[10px] font-bold text-foreground/80">Order events <span className="text-muted-foreground/60 font-normal">— instant</span></p>
+          {CRYPTO_EVENT_SLOTS.map((s) => (
+            <div key={s.id} className="flex items-center justify-between gap-3 py-1.5 border-b border-border/10 last:border-0">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-foreground truncate">{s.label}</p>
+                <p className="text-[9.5px] text-muted-foreground/70">{s.desc}</p>
+              </div>
+              <Switch
+                checked={slotPrefs[s.id] !== false}
+                onCheckedChange={(v) => onToggleSlot(s.id, v)}
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className="pt-2 mt-1 border-t border-border/15 space-y-2">
+          <FrequencyRow label="Top gainers" value={gainers} onChange={onGainers} />
+          <FrequencyRow label="Top losers"  value={losers}  onChange={onLosers} />
+        </div>
       </div>
     );
   }
