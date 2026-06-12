@@ -156,7 +156,7 @@ export function DailyRewardPopup() {
   const seenKey = user ? `daily_reward_popup_seen:${user.id}:${today}` : '';
 
   useEffect(() => {
-    if (!user || loading) return;
+    if (!user || loading || onboardingLoading || needsOnboarding) return;
     const openRequestedReward = () => {
       try { sessionStorage.removeItem('daily_reward_open_requested'); } catch {}
       if (seenKey) localStorage.removeItem(seenKey);
@@ -178,10 +178,10 @@ export function DailyRewardPopup() {
       window.removeEventListener('algo:open-daily-reward', openRequestedReward);
       window.removeEventListener('hashchange', handleHashChange);
     };
-  }, [loading, seenKey, user]);
+  }, [loading, seenKey, user, onboardingLoading, needsOnboarding]);
 
   useEffect(() => {
-    if (!user || loading) return;
+    if (!user || loading || onboardingLoading || needsOnboarding) return;
     if (!canClaimDaily) return;
 
     // Always show the popup on every app launch when the user can still
@@ -200,12 +200,15 @@ export function DailyRewardPopup() {
       window.setTimeout(() => window.clearInterval(interval), 5 * 60_000);
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [canClaimDaily, loading, user]);
+  }, [canClaimDaily, loading, user, onboardingLoading, needsOnboarding]);
+
+  // Block dismissing the popup while today's reward is still unclaimed.
+  const canDismiss = !canClaimDaily || claimedDay === currentDayIndex;
 
   const close = useCallback(() => {
-    // Don't persist "seen" — we want it to reappear next launch if still unclaimed.
+    if (!canDismiss) return;
     setOpen(false);
-  }, []);
+  }, [canDismiss]);
 
   const handleClaim = useCallback(async () => {
     if (claiming) return;
