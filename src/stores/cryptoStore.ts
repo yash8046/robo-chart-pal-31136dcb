@@ -373,6 +373,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
 
     const state = get();
     const sharedBalance = useTradingStore.getState().balance;
+    const displayCurrency = options?.executionAccountPriceInr ? (getActiveCurrency() as 'INR' | 'USD') : inferCryptoPositionCurrency(state.positions.find((p) => p.pair === pair));
     const forcedPrice = Number(options?.executionPriceUsd);
     const fresh = Number.isFinite(forcedPrice) && forcedPrice > 0
       ? { price: forcedPrice, timestamp: Date.now(), source: 'live-api' as const }
@@ -386,7 +387,9 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
           throw err;
         });
     const accountPrice = Number(options?.executionAccountPriceInr);
-    const inrPrice = Number.isFinite(accountPrice) && accountPrice > 0 ? accountPrice : fresh.price * state.usdToInr;
+    const inrPrice = Number.isFinite(accountPrice) && accountPrice > 0
+      ? accountPrice
+      : cryptoAccountPriceInr(fresh.price, displayCurrency, state.usdToInr);
     logTradePrice({ market: 'crypto', symbol: pair, side, price: inrPrice, timestamp: fresh.timestamp, source: fresh.source });
     const total = inrPrice * quantity;
     const charges = calculateCharges({ market: 'crypto', notional: total, mode: 'regular' });
@@ -413,6 +416,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
         pair, side: 'long', entryPrice: inrPrice, quantity, currentPrice: inrPrice,
         timestamp: Date.now(),
         totalBuyCharges: charges.total,
+        displayCurrency,
       };
       const newBalance = sharedBalance - (total + charges.total);
       set({
@@ -422,8 +426,8 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       });
 
       const results = await Promise.all([
-        supabase.from('paper_trades').insert({ id: trade.id, symbol: pair, side, price: inrPrice, quantity, total, net_amount: trade.netAmount, market: 'crypto', currency: 'INR', user_id: userId, ...chargeCols } as any),
-        supabase.from('paper_positions').insert({ id: pos.id, symbol: pair, side: 'long', entry_price: inrPrice, quantity, current_price: inrPrice, total_buy_charges: charges.total, market: 'crypto', currency: 'INR', user_id: userId } as any),
+        supabase.from('paper_trades').insert({ id: trade.id, symbol: pair, side, price: inrPrice, quantity, total, net_amount: trade.netAmount, market: 'crypto', currency: displayCurrency, user_id: userId, ...chargeCols } as any),
+        supabase.from('paper_positions').insert({ id: pos.id, symbol: pair, side: 'long', entry_price: inrPrice, quantity, current_price: inrPrice, total_buy_charges: charges.total, market: 'crypto', currency: displayCurrency, user_id: userId } as any),
         supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
       ]);
       const failed = results.find(r => r.error);
@@ -449,7 +453,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       const remainingQty = pos.quantity - quantity;
       const remainingBuyCharges = pos.totalBuyCharges ? pos.totalBuyCharges - proRataBuyCharges : 0;
       const newBalance = sharedBalance + netCredit;
-      const tradeRow = { id: trade.id, symbol: pair, side, price: inrPrice, quantity, total: sellTotal, pnl, net_amount: netCredit, market: 'crypto', currency: 'INR', user_id: userId, ...chargeCols } as any;
+      const tradeRow = { id: trade.id, symbol: pair, side, price: inrPrice, quantity, total: sellTotal, pnl, net_amount: netCredit, market: 'crypto', currency: displayCurrency, user_id: userId, ...chargeCols } as any;
 
       if (remainingQty <= 0) {
         set({
