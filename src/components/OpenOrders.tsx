@@ -100,7 +100,7 @@ function badgeFor(state: OrderUiState): BadgeSpec {
   }
 }
 
-const formatOrderMoney = (amountInr: number, order: { yahooSymbol?: string }) =>
+const formatOrderMoney = (amountInr: number) =>
   formatINR(amountInr);
 
 const TONE_CLASSES: Record<BadgeSpec['tone'], string> = {
@@ -289,7 +289,7 @@ export default function OpenOrders() {
               <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/15 pt-3">
                 <div>
                   <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{order.side === 'sell' ? 'Target' : 'Limit'}</p>
-                  <p className="font-mono text-[11px] font-bold text-foreground/80">{formatOrderMoney(order.limitPrice, order)}</p>
+                  <p className="font-mono text-[11px] font-bold text-foreground/80">{formatOrderMoney(order.limitPrice)}</p>
                 </div>
                 <div>
                   <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Qty</p>
@@ -298,7 +298,7 @@ export default function OpenOrders() {
                 <div>
                   <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{order.side === 'sell' ? 'Shares on Hold' : 'Cash on Hold'}</p>
                   <p className="font-mono text-[11px] font-bold text-warning/80">
-                    {order.side === 'sell' ? `${order.quantity} shares` : formatOrderMoney(order.lockedAmount, order)}
+                    {order.side === 'sell' ? `${order.quantity} shares` : formatOrderMoney(order.lockedAmount)}
                   </p>
 
                 </div>
