@@ -290,7 +290,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
         toast.success(
           willFillNow
             ? 'Limit order queued — will fill at next tick'
-            : `Limit ${side} order queued at ${formatINR(limitPriceValue)}`,
+            : `Limit ${side} order queued at ${formatPrice(limitPriceUsd, 'USD')}`,
         );
         trackActionForAd('order');
         setTimeout(() => { onClose(); }, 1500);
