@@ -56,7 +56,7 @@ const TABS = [
   { key: 'holdings', label: 'Holdings', icon: Briefcase },
 ] as const;
 
-const DESKTOP_TABS = TABS.filter(tab => tab.key !== 'watchlist');
+const DESKTOP_TABS = TABS;
 
 const isUSStockRow = (stock: MasterStock) => !stock.yahoo_symbol.endsWith('.NS') && !stock.yahoo_symbol.endsWith('.BO') && !stock.yahoo_symbol.startsWith('^');
 
@@ -341,17 +341,19 @@ const Index = () => {
 
                 </div>
               )}
-              {isCompactDesktop && activeTab === 'watchlist' && <Watchlist />}
+              {activeTab === 'watchlist' && <Watchlist />}
             </div>
 
-            {/* Right: Watchlist sticky panel */}
-            <div className="hidden xl:block w-[320px] 2xl:w-[360px] flex-shrink-0 overflow-hidden transition-[width] duration-300 ease-out">
-              <div className="sticky top-0 h-full">
-                <div className="w-[320px] 2xl:w-[360px] overflow-y-auto scrollbar-thin">
-                  <div data-tour="watchlist"><Watchlist /></div>
+            {/* Right: Watchlist sticky panel (hidden when watchlist tab is active) */}
+            {activeTab !== 'watchlist' && (
+              <div className="hidden xl:block w-[320px] 2xl:w-[360px] flex-shrink-0 overflow-hidden transition-[width] duration-300 ease-out">
+                <div className="sticky top-0 h-full">
+                  <div className="w-[320px] 2xl:w-[360px] overflow-y-auto scrollbar-thin">
+                    <div data-tour="watchlist"><Watchlist /></div>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
 

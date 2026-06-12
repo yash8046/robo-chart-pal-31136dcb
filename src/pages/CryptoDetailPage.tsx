@@ -594,6 +594,6 @@ export default function CryptoDetailPage() {
     </div>
   );
 
-  if (!isMobile) return <DesktopLayout hideSidebar>{content}</DesktopLayout>;
+  if (!isMobile) return <DesktopLayout hideSidebar hideBackButton>{content}</DesktopLayout>;
   return content;
 }
