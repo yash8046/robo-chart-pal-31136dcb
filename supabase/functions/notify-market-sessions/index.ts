@@ -84,9 +84,12 @@ function hourlyShouldFire(market: Market, minutesOfDay: number): boolean {
   const open = openH * 60 + openM;
   const close = closeH * 60 + closeM;
   if (minutesOfDay <= open || minutesOfDay >= close) return false;
-  // fire on every full hour after open (e.g. 10:30, 11:30, ... for IN)
-  return (minutesOfDay - open) % 60 === 0;
+  // Cron runs every 30 min. Fire when within the 30-min window around each
+  // hour mark since open (e.g. open=9:15 → fires once per 9:15-10:15, 10:15-11:15...).
+  const diff = (minutesOfDay - open) % 60;
+  return diff < 30;
 }
+
 
 function inQuietHours(localHour: number, qStart: number, qEnd: number): boolean {
   if (qStart === qEnd) return false;
