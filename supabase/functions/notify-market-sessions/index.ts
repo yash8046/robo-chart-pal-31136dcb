@@ -161,14 +161,20 @@ Deno.serve(async (req) => {
     { id: "eod_summary",   minute: 21 * 60, title: "₿ Crypto end-of-day summary", body: "Tap to see today's biggest moves." },
   ];
 
+  const DEBUG_USER = "d78c74f7-67f0-4707-ae52-a85bae581dc4";
+  const dlog = (...a: any[]) => console.log("[nms]", ...a);
+
   for (const u of users || []) {
+    const isDbg = u.user_id === DEBUG_USER;
     const selected: string[] = u.selected_notification_markets || [];
     const stockMarkets: Market[] = selected.filter((m: string) => m === "IN" || m === "US") as Market[];
     const wantsCrypto = selected.includes("CRYPTO");
-    if (!stockMarkets.length && !wantsCrypto) continue;
+    if (!stockMarkets.length && !wantsCrypto) { if (isDbg) dlog("dbg: no markets selected"); continue; }
     const userTz = u.user_timezone || "Asia/Kolkata";
     const userLocal = getZoneInfo(now, userTz);
-    if (inQuietHours(userLocal.hour, u.quiet_hours_start ?? 22, u.quiet_hours_end ?? 7)) continue;
+    if (inQuietHours(userLocal.hour, u.quiet_hours_start ?? 22, u.quiet_hours_end ?? 7)) { if (isDbg) dlog("dbg: quiet hours"); continue; }
+    if (isDbg) dlog("dbg: user reached loop", { stockMarkets, wantsCrypto, userLocal });
+
 
     for (const m of stockMarkets) {
       const info = getZoneInfo(now, MARKETS[m].zone);
