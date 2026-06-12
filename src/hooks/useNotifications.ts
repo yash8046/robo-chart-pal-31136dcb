@@ -112,8 +112,12 @@ export function useNotifications() {
       ...broadcastItems.map(personalize),
     ];
     return all.sort((a, b) => {
-      const important = (b.data?.importance ?? 0) - (a.data?.importance ?? 0);
-      if (important !== 0 && !a.read && !b.read) return important;
+      // Unread first, then newest first. We intentionally do NOT rank by
+      // `data.importance` here — broadcasts often carry high importance and
+      // would otherwise bury personal notifications (limit-order queued,
+      // target fills, price alerts) below the visible 8-row cutoff until
+      // the user taps "Mark all read".
+      if (a.read !== b.read) return a.read ? 1 : -1;
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
   }, [personalItems, broadcastItems, displayName]);
