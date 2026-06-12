@@ -162,11 +162,11 @@ serve(async (req) => {
     const ttl = ttlFor(intv);
     const now = Date.now();
 
-    // 1) Serve from in-memory cache when still fresh.
+    // 1) L1 — in-memory cache (instant, per-worker).
     const hit = responseCache.get(cacheKey);
     if (hit && hit.expires > now) {
       return new Response(hit.payload, {
-        headers: { ...corsHeaders, "Content-Type": "application/json", "X-Cache": "HIT" },
+        headers: { ...corsHeaders, "Content-Type": "application/json", "X-Cache": "L1-HIT" },
       });
     }
 
@@ -178,6 +178,17 @@ serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json", "X-Cache": "COALESCED" },
       });
     }
+
+    // 3) L2 — shared DB cache. Hits here mean another edge instance already paid
+    //    the Yahoo cost recently; we reuse its payload for free.
+    const dbHit = await readDbCache(cacheKey);
+    if (dbHit) {
+      responseCache.set(cacheKey, { payload: dbHit, expires: now + Math.min(ttl, 60_000) });
+      return new Response(dbHit, {
+        headers: { ...corsHeaders, "Content-Type": "application/json", "X-Cache": "L2-HIT" },
+      });
+    }
+
 
     const promise = (async () => {
       const yahooBase = await getYahooBase();
