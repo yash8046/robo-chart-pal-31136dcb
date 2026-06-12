@@ -351,19 +351,21 @@ export function DailyRewardPopup() {
             {claiming ? 'Claiming…' : canClaimDaily && claimedDay !== currentDayIndex ? 'Claim Reward' : 'Next reward tomorrow'}
           </button>
 
-          <button
-            type="button"
-            onClick={handleWatchAd}
-            disabled={watchingAd}
-            className="relative z-10 mt-3 flex min-h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-[16px] border px-5 text-sm font-black text-foreground transition-all active:scale-[0.98] disabled:opacity-60"
-            style={{
-              background: 'linear-gradient(135deg, hsl(var(--warning) / 0.18), hsl(var(--primary) / 0.12))',
-              borderColor: 'hsl(var(--warning) / 0.32)',
-            }}
-          >
-            {watchingAd ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-warning" />}
-            {watchingAd ? 'Loading ad…' : 'Watch Ad · +1 Credit'}
-          </button>
+          {IS_NATIVE_APP && (
+            <button
+              type="button"
+              onClick={handleWatchAd}
+              disabled={watchingAd}
+              className="relative z-10 mt-3 flex min-h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-[16px] border px-5 text-sm font-black text-foreground transition-all active:scale-[0.98] disabled:opacity-60"
+              style={{
+                background: 'linear-gradient(135deg, hsl(var(--warning) / 0.18), hsl(var(--primary) / 0.12))',
+                borderColor: 'hsl(var(--warning) / 0.32)',
+              }}
+            >
+              {watchingAd ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-warning" />}
+              {watchingAd ? 'Loading ad…' : 'Watch Ad · +1 Credit'}
+            </button>
+          )}
         </section>
       </div>
     </div>,
