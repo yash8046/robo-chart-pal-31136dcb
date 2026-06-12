@@ -51,12 +51,20 @@ export interface CryptoLimitOrder {
   cancelReason?: string;
   /** INR cash locked from the simulated balance (buy orders only). */
   lockedAmountInr?: number;
+  /** Account-currency value used for fills, separate from live FX market quotes. */
+  accountPriceInr?: number;
+  displayCurrency?: 'INR' | 'USD';
   /** Bracket-order fields (mirror of stock bracket flow). */
   orderCategory?: CryptoOrderCategory;
   bracketGroupId?: string;
   parentOrderId?: string;
   stopLossPriceUsd?: number;
   targetPriceUsd?: number;
+}
+
+interface CryptoExecutionOptions {
+  executionPriceUsd?: number;
+  executionAccountPriceInr?: number;
 }
 
 
@@ -192,7 +200,7 @@ interface CryptoState {
   usdToInr: number;
   setSelectedPair: (pair: string) => void;
   setSelectedInterval: (interval: string) => void;
-  executeTrade: (pair: string, side: 'buy' | 'sell', price: number, quantity: number) => Promise<boolean>;
+  executeTrade: (pair: string, side: 'buy' | 'sell', price: number, quantity: number, options?: CryptoExecutionOptions) => Promise<boolean>;
   closePosition: (id: string) => Promise<boolean>;
   updatePositionPrice: (pair: string, price: number) => void;
   loadExchangeRate: () => Promise<void>;
