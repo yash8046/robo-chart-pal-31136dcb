@@ -762,6 +762,42 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
             ),
           }));
 
+          // Fire an event-driven push notification (limit / SL / TP fill).
+          // Gated server-side by user preferences in send-push.
+          try {
+            const userId = await getUserId();
+            if (userId) {
+              const cat = order.orderCategory;
+              const eventId = cat === 'stop_loss' ? 'stop_loss_hit'
+                : cat === 'target' ? 'take_profit_hit'
+                : 'limit_executed';
+              const label = cat === 'stop_loss' ? 'Stop loss hit'
+                : cat === 'target' ? 'Take profit hit'
+                : 'Limit order executed';
+              const fillInr = lastPriceUsd * get().usdToInr;
+              supabase.functions.invoke('send-push', {
+                body: {
+                  user_ids: [userId],
+                  title: `${label}: ${order.pair}`,
+                  body: `${order.side === 'buy' ? 'Bought' : 'Sold'} ${order.quantity} @ $${lastPriceUsd.toFixed(2)} (≈ ₹${fillInr.toFixed(2)})`,
+                  category: 'price_alert',
+                  ignore_quiet_hours: true,
+                  ignore_daily_cap: true,
+                  data: {
+                    type: 'crypto_order_filled',
+                    crypto_event: eventId,
+                    pair: order.pair,
+                    orderId: order.id,
+                    dedupe_key: `crypto_fill:${order.id}`,
+                    url: `/crypto/${encodeURIComponent(order.pair)}`,
+                  },
+                },
+              }).catch(() => {});
+            }
+          } catch { /* best-effort */ }
+
+
+
           // Bracket parent just filled → spawn SL + TP children.
           if (order.orderCategory === 'bracket' && order.bracketGroupId && order.stopLossPriceUsd && order.targetPriceUsd) {
             const ttl = order.expiresAt - order.createdAt;
