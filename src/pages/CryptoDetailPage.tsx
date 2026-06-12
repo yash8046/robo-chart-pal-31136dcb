@@ -326,7 +326,7 @@ export default function CryptoDetailPage() {
           symbol: pair,
           name: pairInfo?.label || pair,
           baseAsset: pairInfo?.baseAsset || pair.replace(/USDT$/, ''),
-          price: parseFloat(t.lastPrice) * usdToInr,
+          price: parseFloat(t.lastPrice),
           changePercent: parseFloat(t.priceChangePercent),
         });
       } catch (e) {
@@ -345,8 +345,8 @@ export default function CryptoDetailPage() {
       try {
         const weekly = await fetchKlines(pair, '1w', 52);
         if (!mounted || !weekly.length) return;
-        const high = Math.max(...weekly.map((c) => c.high)) * usdToInr;
-        const low = Math.min(...weekly.map((c) => c.low)) * usdToInr;
+        const high = Math.max(...weekly.map((c) => c.high));
+        const low = Math.min(...weekly.map((c) => c.low));
         setRange52w({ high, low });
       } catch (e) {
         console.warn('52w range fetch error:', e);
