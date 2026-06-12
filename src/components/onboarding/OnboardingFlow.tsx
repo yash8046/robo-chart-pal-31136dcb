@@ -167,13 +167,13 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
 
   const phoneDigits = profile.contact_number.replace(/\D/g, '');
   const canAdvance = (() => {
-    if (step === 2) return region !== null;
-    if (step === 3) {
+    if (step === 1) return region !== null;
+    if (step === 2) {
       return profile.full_name.trim().length >= 2
         && profile.gender !== ''
         && phoneDigits.length >= 7;
     }
-    if (step === 4) return prefs.selected_notification_markets.length > 0;
+    if (step === 3) return prefs.selected_notification_markets.length > 0;
     return true;
   })();
 
