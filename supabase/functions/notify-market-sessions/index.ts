@@ -261,15 +261,3 @@ Deno.serve(async (req) => {
   }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
 });
 
-          pushed++;
-        } catch (e) {
-          skipped.push({ user: u.user_id, slot: `CRYPTO_${s.id}`, err: String(e) });
-        }
-      }
-    }
-  }
-
-  return new Response(JSON.stringify({ ok: true, users: users?.length ?? 0, pushed, skipped: skipped.length }), {
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-});
