@@ -73,6 +73,12 @@ function cryptoAccountPriceInr(usdPrice: number, currency: 'INR' | 'USD', usdToI
   return currency === 'USD' ? usdPrice * VIRTUAL_USD_INR_RATE : usdPrice * usdToInr;
 }
 
+export function cryptoStoredPriceToUsd(accountPriceInr: number, currency: 'INR' | 'USD' | undefined, usdToInr: number): number {
+  return currency === 'USD'
+    ? accountPriceInr / VIRTUAL_USD_INR_RATE
+    : usdToInr > 0 ? accountPriceInr / usdToInr : 0;
+}
+
 function inferCryptoPositionCurrency(position: Pick<CryptoPosition, 'displayCurrency'> | undefined): 'INR' | 'USD' {
   return position?.displayCurrency === 'USD' ? 'USD' : getActiveCurrency();
 }
@@ -797,14 +803,19 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
           || (order.side === 'buy' && order.lockedAmountInr && order.quantity > 0 ? order.lockedAmountInr / order.quantity : 0)
           || order.limitPriceInr
           || order.limitPriceUsd * get().usdToInr;
-        const ok = await get().executeTrade(order.pair, order.side, order.limitPriceUsd, order.quantity, {
-          executionPriceUsd: order.limitPriceUsd,
+        const fillPriceUsd = lastPriceUsd;
+        const fillAccountPriceInr = order.side === 'buy'
+          ? cryptoAccountPriceInr(fillPriceUsd, order.displayCurrency === 'USD' ? 'USD' : 'INR', get().usdToInr)
+          : cryptoAccountPriceInr(fillPriceUsd, inferCryptoPositionCurrency(get().positions.find((p) => p.pair === order.pair)), get().usdToInr);
+        const ok = await get().executeTrade(order.pair, order.side, fillPriceUsd, order.quantity, {
+          executionPriceUsd: fillPriceUsd,
           executionAccountPriceInr: fillAccountPriceInr,
+          executionDisplayCurrency: order.side === 'buy' ? order.displayCurrency : undefined,
         });
         if (ok) {
           set((s) => ({
             limitOrders: s.limitOrders.map((o) =>
-              o.id === order.id ? { ...o, status: 'filled', filledAt: Date.now(), filledPriceUsd: order.limitPriceUsd } : o,
+              o.id === order.id ? { ...o, status: 'filled', filledAt: Date.now(), filledPriceUsd: fillPriceUsd } : o,
             ),
           }));
 
@@ -825,7 +836,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
                 body: {
                   user_ids: [userId],
                   title: `${label}: ${order.pair}`,
-                  body: `${order.side === 'buy' ? 'Bought' : 'Sold'} ${order.quantity} @ $${order.limitPriceUsd.toFixed(2)} (≈ ₹${fillInr.toFixed(2)})`,
+                  body: `${order.side === 'buy' ? 'Bought' : 'Sold'} ${order.quantity} @ $${fillPriceUsd.toFixed(2)} (≈ ₹${fillInr.toFixed(2)})`,
                   category: 'price_alert',
                   ignore_quiet_hours: true,
                   ignore_daily_cap: true,
