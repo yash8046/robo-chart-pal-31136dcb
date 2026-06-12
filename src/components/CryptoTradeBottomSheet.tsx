@@ -6,7 +6,8 @@ import { useCryptoStore } from '@/stores/cryptoStore';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import { formatINR, formatMoneyINR, formatPrice, getUsdToInrRate, getActiveCurrency, currentCurrencySymbol } from '@/lib/exchangeRate';
+import { formatINR, formatMoneyINR, formatPrice, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { calculateCharges } from '@/lib/tradingCharges';
 import { trackActionForAd } from '@/lib/adService';
 import { calculateBracketOrder, getBracketErrorMessage, formatSignedINR } from '@/lib/bracketOrder';
@@ -128,15 +129,23 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const qty = Number(quantity) || 0;
   const priceInr = priceUsd * usdToInr;
   const isBuy = side === 'buy';
-  const activeCcy = getActiveCurrency();
+  const activeCcy = useActiveCurrency();
+  const inputSymbol = activeCcy === 'USD' ? '$' : '₹';
   const rawLimit = Number(limitPrice) || 0;
-  // User types the limit price in whatever currency the app is displaying.
-  // Internally we always work in INR.
-  const limitPriceValue = activeCcy === 'USD' && usdToInr > 0 ? rawLimit * usdToInr : rawLimit;
-  const slValue = Number(stopLossInr) || 0;
-  const tpValue = Number(targetInr) || 0;
-  const orderPriceInr = orderType === 'limit' ? limitPriceValue : priceInr;
-  const total = orderPriceInr * qty;
+  const rawSL = Number(stopLossInr) || 0;
+  const rawTP = Number(targetInr) || 0;
+  // User inputs crypto levels in the active display currency. Crypto market
+  // triggers are USD-native, while balance math is INR-internal.
+  const limitPriceUsd = activeCcy === 'USD' ? rawLimit : (usdToInr > 0 ? rawLimit / usdToInr : 0);
+  const limitPriceValue = limitPriceUsd * usdToInr;
+  const slPriceUsd = activeCcy === 'USD' ? rawSL : (usdToInr > 0 ? rawSL / usdToInr : 0);
+  const tpPriceUsd = activeCcy === 'USD' ? rawTP : (usdToInr > 0 ? rawTP / usdToInr : 0);
+  const slValue = slPriceUsd * usdToInr;
+  const tpValue = tpPriceUsd * usdToInr;
+  const orderPriceUsd = orderType === 'limit' ? limitPriceUsd : priceUsd;
+  const orderPriceInr = orderPriceUsd * usdToInr;
+  const accountPriceInr = activeCcy === 'USD' ? orderPriceUsd * VIRTUAL_USD_INR_RATE : orderPriceInr;
+  const total = accountPriceInr * qty;
 
   // Mirror stock UI: Buy = [market, limit]; Sell = [market, bracket] (SL+TP exit on holding).
   const availableOrderTypes: Array<'market' | 'limit' | 'bracket'> = isBuy ? ['market', 'limit'] : ['market', 'bracket'];
@@ -214,11 +223,13 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const handleAiSuggest = useCallback(() => { gateWithAd(fetchAiSuggestion); }, [gateWithAd, fetchAiSuggestion]);
   const applyAiSuggestion = useCallback(() => {
     if (!aiSuggestion) return;
-    setStopLossInr(aiSuggestion.sl.toFixed(2));
-    setTargetInr(aiSuggestion.tp.toFixed(2));
+    const displaySl = activeCcy === 'USD' && usdToInr > 0 ? aiSuggestion.sl / usdToInr : aiSuggestion.sl;
+    const displayTp = activeCcy === 'USD' && usdToInr > 0 ? aiSuggestion.tp / usdToInr : aiSuggestion.tp;
+    setStopLossInr(displaySl.toFixed(2));
+    setTargetInr(displayTp.toFixed(2));
     setAiSuggestion(null);
     toast.success('AI levels applied');
-  }, [aiSuggestion]);
+  }, [activeCcy, aiSuggestion, usdToInr]);
   const dismissAiSuggestion = useCallback(() => setAiSuggestion(null), []);
 
 
@@ -272,7 +283,6 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
       }
 
       if (orderType === 'limit') {
-        const limitPriceUsd = usdToInr > 0 ? limitPriceValue / usdToInr : 0;
         if (!(limitPriceUsd > 0)) {
           toast.error('Enter a valid limit price');
           setProcessing(false);
@@ -393,7 +403,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-[10px] text-muted-foreground/50 uppercase tracking-wider font-semibold">
-                  Limit Price ({currentCurrencySymbol()} {activeCcy})
+                  Limit Price ({inputSymbol} {activeCcy})
                 </label>
                 <span className="text-[10px] text-muted-foreground/40 font-mono">Mkt {priceInr > 0 ? formatINR(priceInr) : '…'}</span>
               </div>
@@ -416,7 +426,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                 <p className="text-[10px] text-muted-foreground/55 font-mono">
                   {/* Use the USD-anchored value via live FX so the preview matches exactly
                       what the user typed (no fixed-peg drift). */}
-                  Trigger: {formatPrice(limitPriceValue / usdToInr, 'USD')} · ≈ ${(limitPriceValue / usdToInr).toFixed(2)} USD
+                  Trigger: {formatPrice(limitPriceUsd, 'USD')} · ≈ ${limitPriceUsd.toFixed(2)} USD
                 </p>
               )}
             </div>

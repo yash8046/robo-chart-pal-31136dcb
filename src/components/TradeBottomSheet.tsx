@@ -12,7 +12,7 @@ import { haptics } from '@/lib/haptics';
 import { supabase } from '@/integrations/supabase/client';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateRuleBasedSignal, type OHLCV } from '@/lib/technicalIndicators';
-import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, getUsdToInrRate } from '@/lib/exchangeRate';
+import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
 import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
@@ -133,6 +133,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const tradingKillSwitchOn = useFeatureEnabled('paper_trading_kill');
   const aiEnabled = !aiKillSwitchOn;
   const tradingEnabled = !tradingKillSwitchOn;
+  const activeCurrency = useActiveCurrency();
+  const [usdToInr, setUsdToInr] = useState(85.5);
 
   const position = positions.find(p => p.symbol === symbol);
   // Subtract shares already reserved by pending/open SELL limit orders (incl. SL/TP legs)
@@ -144,6 +146,16 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
     return acc + (o.quantity || 0);
   }, 0);
   const heldQty = Math.max(0, (position?.quantity || 0) - reservedSellQty);
+  const inputYahooSymbol = yahooSymbol || watchlist.find(w => w.symbol === symbol)?.yahooSymbol || position?.yahooSymbol;
+  const isUsStockInput = inputYahooSymbol ? !isIndianYahooSymbol(inputYahooSymbol) : marketRegion === 'US';
+  const toInternalPrice = useCallback((value: number) => (
+    activeCurrency === 'USD' && isUsStockInput ? value * usdToInr : value
+  ), [activeCurrency, isUsStockInput, usdToInr]);
+
+  useEffect(() => {
+    getUsdToInrRate().then(setUsdToInr).catch(() => {});
+    return subscribeToRate(setUsdToInr);
+  }, []);
 
   // Hide bottom nav while the sheet is open so the Confirm button isn't covered.
   useEffect(() => {
@@ -236,9 +248,12 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   }, []);
   const qty = Number(quantity) || 0;
   const isBuy = side === 'buy';
-  const limitPriceValue = Number(limitPrice) || 0;
-  const slValue = Number(stopLossPrice) || 0;
-  const tpValue = Number(targetPrice) || 0;
+  const limitInputValue = Number(limitPrice) || 0;
+  const slInputValue = Number(stopLossPrice) || 0;
+  const tpInputValue = Number(targetPrice) || 0;
+  const limitPriceValue = toInternalPrice(limitInputValue);
+  const slValue = toInternalPrice(slInputValue);
+  const tpValue = toInternalPrice(tpInputValue);
   const orderPrice = orderType === 'limit' ? limitPriceValue || price : price;
   const total = orderPrice * qty;
 

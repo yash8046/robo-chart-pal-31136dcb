@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { supabase } from '@/integrations/supabase/client';
-import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
+import { getActiveCurrency, getUsdToInrRate, subscribeToRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { useTradingStore } from '@/stores/tradingStore';
 import { fetchLiveTicker, fetchAllTickers } from '@/lib/binanceApi';
 import { assertFreshCryptoTicker, logTradePrice } from '@/lib/tradePriceSafety';
@@ -515,7 +515,8 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     if (!(limitPriceUsd > 0) || !(quantity > 0)) return null;
     const state = get();
     const limitPriceInr = limitPriceUsd * state.usdToInr;
-    const lockedAmountInr = side === 'buy' ? limitPriceInr * quantity : 0;
+    const accountPriceInr = getActiveCurrency() === 'USD' ? limitPriceUsd * VIRTUAL_USD_INR_RATE : limitPriceInr;
+    const lockedAmountInr = side === 'buy' ? accountPriceInr * quantity : 0;
 
     // Cash-lock for BUY limit orders: deduct from shared trading balance AND
     // bump the locked-cash counter so the Portfolio "Locked" tile reflects it.
@@ -565,7 +566,8 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
 
     const state = get();
     const limitPriceInr = entryPriceUsd * state.usdToInr;
-    const lockedAmountInr = limitPriceInr * quantity;
+    const accountPriceInr = getActiveCurrency() === 'USD' ? entryPriceUsd * VIRTUAL_USD_INR_RATE : limitPriceInr;
+    const lockedAmountInr = accountPriceInr * quantity;
 
     const userId = await getUserId();
     const sharedBalance = useTradingStore.getState().balance;

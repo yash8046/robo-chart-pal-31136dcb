@@ -104,7 +104,7 @@ export function subscribeToCurrency(cb: (c: ActiveCurrency) => void): () => void
 // the cash balance never drifts with the live FX rate. The live `cachedRate`
 // is still used for `formatPrice` (real market quotes) but balances/PnL stored
 // in INR convert through this fixed peg.
-const VIRTUAL_USD_INR_RATE = 100;
+export const VIRTUAL_USD_INR_RATE = 100;
 
 function inrToActive(val: number): { v: number; sym: string; locale: string } {
   if (_activeCurrency === 'USD') {

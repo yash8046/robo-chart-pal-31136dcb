@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { BookmarkPlus, BookmarkCheck, FlaskConical, TrendingUp, TrendingDown, Zap, Shield, Target, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { trackActionForAd } from '@/lib/adService';
@@ -40,6 +41,7 @@ export default function TradePanel() {
   const [targetPrice, setTargetPrice] = useState('');
   const [addingToWatchlist, setAddingToWatchlist] = useState(false);
   const [usdToInr, setUsdToInr] = useState(85.5);
+  const activeCurrency = useActiveCurrency();
 
   useEffect(() => {
     getUsdToInrRate().then(setUsdToInr);
@@ -60,9 +62,10 @@ export default function TradePanel() {
   const rawPrice = currentAsset?.price || currentChartPrice || 0;
   const isUS = marketRegion === 'US' || (currentAsset && !isIndianSymbol(currentAsset.yahooSymbol));
   const price = isUS ? rawPrice * usdToInr : rawPrice;
-  const limitPriceValue = Number(limitPrice);
-  const slValue = Number(stopLossPrice);
-  const tpValue = Number(targetPrice);
+  const toInternalPrice = (value: number) => (activeCurrency === 'USD' && isUS ? value * usdToInr : value);
+  const limitPriceValue = toInternalPrice(Number(limitPrice));
+  const slValue = toInternalPrice(Number(stopLossPrice));
+  const tpValue = toInternalPrice(Number(targetPrice));
   const orderPrice = orderType === 'limit' ? limitPriceValue : price;
   const total = orderPrice * Number(quantity);
   const canBuy = total <= balance && Number(quantity) > 0 && orderPrice > 0;
