@@ -16,6 +16,8 @@ import { CreditsHeaderTotal, DAILY_REWARD_AMOUNTS, getRewardDayIndexFromStreak, 
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import GlassPopup from '@/components/ui/glass-popup';
 import { haptics } from '@/lib/haptics';
+import { usePricing } from '@/hooks/usePricing';
+import { formatLocalPrice, computeYearlySavings, PLAN_CODE_TO_SUBSCRIPTION, type PlanCode } from '@/lib/regionalPricing';
 
 const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', string[]> = {
   starter_plus: ['20 Monthly Credits', '5 Daily Credits', 'Basic AI Reports', 'Trade History', '10 SIP Limit', 'Ads Supported'],
