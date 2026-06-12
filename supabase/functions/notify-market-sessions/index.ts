@@ -95,6 +95,41 @@ function inQuietHours(localHour: number, qStart: number, qEnd: number): boolean 
   return localHour >= qStart || localHour < qEnd;
 }
 
+// --- Live market snapshot used for hourly/midday/eod push bodies ----------
+// Fetches once per invocation per market and reuses across all users so we
+// don't hammer the movers function with N parallel calls.
+type MarketSnapshot = { body: string };
+const snapshotCache = new Map<Market, Promise<MarketSnapshot | null>>();
+
+async function buildMarketSnapshot(supabase: any, market: Market): Promise<MarketSnapshot | null> {
+  if (snapshotCache.has(market)) return snapshotCache.get(market)!;
+  const p = (async (): Promise<MarketSnapshot | null> => {
+    try {
+      const { data, error } = await supabase.functions.invoke("market-movers", {
+        body: { region: market },
+      });
+      if (error || !data) return null;
+      const fmt = (s: any) => {
+        const sym = (s.symbol || "").replace(/\.NS$/, "");
+        const ch = typeof s.changePercent === "number" ? s.changePercent : Number(s.changePercent || 0);
+        const sign = ch >= 0 ? "+" : "";
+        return `${sym} ${sign}${ch.toFixed(2)}%`;
+      };
+      const gainers = (data.gainers || []).slice(0, 2).map(fmt);
+      const losers = (data.losers || []).slice(0, 2).map(fmt);
+      if (!gainers.length && !losers.length) return null;
+      const parts: string[] = [];
+      if (gainers.length) parts.push(`▲ ${gainers.join(", ")}`);
+      if (losers.length) parts.push(`▼ ${losers.join(", ")}`);
+      return { body: parts.join(" · ") };
+    } catch {
+      return null;
+    }
+  })();
+  snapshotCache.set(market, p);
+  return p;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -138,13 +173,18 @@ Deno.serve(async (req) => {
       const prefs = (u.market_schedule_preferences || {})[m] || {};
       const slots = slotsForMarket(m);
 
-      // Discrete slots
+      // Discrete slots — enrich midday and eod_summary with live movers.
       for (const s of slots) {
         if (!prefs[s.id]) continue;
         if (Math.abs(info.minutesOfDay - s.minute) > TOLERANCE) continue;
+        let body = s.body;
+        if (s.id === "midday" || s.id === "eod_summary") {
+          const snap = await buildMarketSnapshot(supabase, m);
+          if (snap?.body) body = snap.body;
+        }
         try {
           await supabase.functions.invoke("send-push", {
-            body: { user_ids: [u.user_id], title: s.title, body: s.body, category: "market_session", data: { market: m, slot: s.id, dedupe_key: `${m}_${s.id}` } },
+            body: { user_ids: [u.user_id], title: s.title, body, category: "market_session", data: { market: m, slot: s.id, dedupe_key: `${m}_${s.id}` } },
           });
           pushed++;
         } catch (e) {
@@ -152,11 +192,13 @@ Deno.serve(async (req) => {
         }
       }
 
-      // Hourly during session (separate toggle)
+      // Hourly during session — fetch real top movers so the push is actionable.
       if (prefs.hourly && hourlyShouldFire(m, info.minutesOfDay)) {
+        const snap = await buildMarketSnapshot(supabase, m);
+        const body = snap?.body || "Tap to see the latest movers and your watchlist.";
         try {
           await supabase.functions.invoke("send-push", {
-            body: { user_ids: [u.user_id], title: `${MARKETS[m].emoji} ${MARKETS[m].label} hourly update`, body: "Tap to see the latest movers and your watchlist.", category: "market_session", data: { market: m, slot: "hourly", dedupe_key: `${m}_hourly_${info.minutesOfDay}` } },
+            body: { user_ids: [u.user_id], title: `${MARKETS[m].emoji} ${MARKETS[m].label} • Top movers`, body, category: "market_session", data: { market: m, slot: "hourly", dedupe_key: `${m}_hourly_${info.minutesOfDay}` } },
           });
           pushed++;
         } catch (e) {
