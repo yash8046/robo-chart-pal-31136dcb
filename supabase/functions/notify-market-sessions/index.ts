@@ -139,7 +139,7 @@ Deno.serve(async (req) => {
 
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE);
   const now = Date.now();
-  const TOLERANCE = 3; // minutes — must be >= half the cron interval (*/5)
+  const TOLERANCE = 15; // minutes — must be >= half the cron interval (*/30)
 
   // Pull all users who have notifications enabled & at least one market selected.
   const { data: users, error } = await supabase
