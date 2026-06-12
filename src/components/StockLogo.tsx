@@ -330,6 +330,7 @@ const MANUAL_LOGO_SYMBOLS = new Set([
   'WAAREEENER', 'TVSELECT', 'OLAELEC', 'IRMENERGY', 'SYLPH',
   'V', 'VISA',
   'GC_F', 'SI_F', 'PA_F', 'PL_F', 'GOLD', 'SILVER', 'PALLADIUM', 'PLATINUM',
+  'M_M',
 ]);
 
 async function requestServerSeed(sym: string, domain: string | null, name?: string) {
