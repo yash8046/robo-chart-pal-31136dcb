@@ -111,7 +111,8 @@ async function buildMarketSnapshot(supabase: any, market: Market): Promise<Marke
       if (error || !data) return null;
       const fmt = (s: any) => {
         const sym = (s.symbol || "").replace(/\.NS$/, "");
-        const ch = typeof s.changePercent === "number" ? s.changePercent : Number(s.changePercent || 0);
+        const raw = s.change ?? s.changePercent ?? s.change_percent ?? 0;
+        const ch = typeof raw === "number" ? raw : Number(raw || 0);
         const sign = ch >= 0 ? "+" : "";
         return `${sym} ${sign}${ch.toFixed(2)}%`;
       };
