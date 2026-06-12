@@ -193,8 +193,8 @@ export function DailyRewardPopup() {
     setSpark(true);
     setClaimedDay(currentDayIndex);
     const optimisticAmount = DAILY_REWARD_AMOUNTS[currentDayIndex];
-    addCredits(optimisticAmount, 'daily_login_reward_optimistic').catch(() => {});
     if (seenKey) localStorage.setItem(seenKey, '1');
+
     window.setTimeout(() => setSpark(false), 1800);
     window.setTimeout(close, 350);
 
