@@ -1,4 +1,4 @@
-import { formatINR, formatMoneyINR, formatCompactINR as formatCompact, formatPrice } from '@/lib/exchangeRate';
+import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -100,15 +100,8 @@ function badgeFor(state: OrderUiState): BadgeSpec {
   }
 }
 
-const INDIAN_YAHOO_SUFFIXES = ['.NS', '.BO'];
-const INDIAN_INDEX_SYMBOLS = ['^NSEI', '^BSESN', '^NSEBANK'];
-const isUsStockOrder = (order: { yahooSymbol?: string }) => {
-  const yahoo = order.yahooSymbol || '';
-  if (!yahoo) return false;
-  return !INDIAN_YAHOO_SUFFIXES.some((suffix) => yahoo.endsWith(suffix)) && !INDIAN_INDEX_SYMBOLS.includes(yahoo);
-};
 const formatOrderMoney = (amountInr: number, order: { yahooSymbol?: string }) =>
-  isUsStockOrder(order) ? formatPrice(amountInr, 'INR') : formatINR(amountInr);
+  formatINR(amountInr);
 
 const TONE_CLASSES: Record<BadgeSpec['tone'], string> = {
   queued: 'bg-primary/10 text-primary/90',
