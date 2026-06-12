@@ -227,19 +227,18 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
             transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
             className="px-5 py-6 max-w-md mx-auto w-full"
           >
-            {step === 0 && <StepLanguage onContinue={goNext} />}
-            {step === 1 && <StepWelcome onContinue={goNext} />}
-            {step === 2 && (
+            {step === 0 && <StepWelcome onContinue={goNext} />}
+            {step === 1 && (
               <StepRegion region={region} onChange={setRegion} />
             )}
-            {step === 3 && (
+            {step === 2 && (
               <StepProfile
                 profile={profile}
                 phoneValid={phoneDigits.length >= 7}
                 onChange={(patch) => setProfile(p => ({ ...p, ...patch }))}
               />
             )}
-            {step === 4 && (
+            {step === 3 && (
               <StepMarkets
                 selected={prefs.selected_notification_markets}
                 onToggle={(m) => {
@@ -249,15 +248,15 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
                 }}
               />
             )}
-            {step === 5 && (
+            {step === 4 && (
               <StepNotificationConfig
                 prefs={prefs}
                 timezone={profile.timezone}
                 onPrefs={(patch) => setPrefs(p => ({ ...p, ...patch }))}
               />
             )}
-            {step === 6 && <StepTheme theme={theme} onChange={setLocalTheme} />}
-            {step === 7 && (
+            {step === 5 && <StepTheme theme={theme} onChange={setLocalTheme} />}
+            {step === 6 && (
               <StepNotificationPermission
                 onEnable={async () => {
                   if (!user) return;
@@ -272,13 +271,13 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
                 }}
               />
             )}
-            {step === 8 && <StepComplete name={profile.full_name} />}
+            {step === 7 && <StepComplete name={profile.full_name} />}
           </motion.div>
         </AnimatePresence>
       </div>
 
       {/* Sticky CTA — hidden on steps that have their own */}
-      {step !== 0 && step !== 1 && step !== 7 && (
+      {step !== 0 && step !== 6 && (
         <div
           className="relative px-5 pt-3 pb-5 border-t border-border/40 bg-background/85 backdrop-blur-xl"
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}
@@ -286,10 +285,10 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
           <button
             disabled={!canAdvance || saving}
             onClick={async () => {
-              if (step === 2) await persistRegion();
-              if (step === 3) await persistProfile({});
-              if (step === 4 || step === 5) await persistPrefs({});
-              if (step === 8) { await finish(); return; }
+              if (step === 1) await persistRegion();
+              if (step === 2) await persistProfile({});
+              if (step === 3 || step === 4) await persistPrefs({});
+              if (step === 7) { await finish(); return; }
               goNext();
             }}
             className="w-full h-12 rounded-2xl font-bold text-[14px] text-[#0B0F1A] active:scale-[0.98] transition-all disabled:opacity-50 disabled:active:scale-100 flex items-center justify-center gap-2"
@@ -298,7 +297,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
               boxShadow: '0 8px 28px -8px rgba(45,212,191,0.55)',
             }}
           >
-            {step === 8 ? (saving ? 'Finishing…' : 'Enter Algo Insight') : 'Continue'}
+            {step === 7 ? (saving ? 'Finishing…' : 'Enter Algo Insight') : 'Continue'}
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
