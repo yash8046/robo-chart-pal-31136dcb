@@ -354,7 +354,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     }));
   },
 
-  executeTrade: async (pair, side, price, quantity) => {
+  executeTrade: async (pair, side, price, quantity, options) => {
     if (!requireAuth('Crypto Trading', 'Sign in to place crypto paper trades.')) return false;
     if (!isFeatureEnabled('crypto_enabled', true) || isFeatureEnabled('paper_trading_kill', false)) return false;
     const userId = await getUserId();
@@ -362,16 +362,20 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
 
     const state = get();
     const sharedBalance = useTradingStore.getState().balance;
-    const fresh = await fetchLiveTicker(pair)
-      .then(assertFreshCryptoTicker)
-      .catch((err) => {
-        if (Number.isFinite(price) && price > 0) {
-          console.warn('[TradeExecutionPrice] live crypto ticker unavailable, using current UI live price', { pair, err });
-          return { price, timestamp: Date.now(), source: 'live-websocket' as const };
-        }
-        throw err;
-      });
-    const inrPrice = fresh.price * state.usdToInr;
+    const forcedPrice = Number(options?.executionPriceUsd);
+    const fresh = Number.isFinite(forcedPrice) && forcedPrice > 0
+      ? { price: forcedPrice, timestamp: Date.now(), source: 'live-api' as const }
+      : await fetchLiveTicker(pair)
+        .then(assertFreshCryptoTicker)
+        .catch((err) => {
+          if (Number.isFinite(price) && price > 0) {
+            console.warn('[TradeExecutionPrice] live crypto ticker unavailable, using current UI live price', { pair, err });
+            return { price, timestamp: Date.now(), source: 'live-websocket' as const };
+          }
+          throw err;
+        });
+    const accountPrice = Number(options?.executionAccountPriceInr);
+    const inrPrice = Number.isFinite(accountPrice) && accountPrice > 0 ? accountPrice : fresh.price * state.usdToInr;
     logTradePrice({ market: 'crypto', symbol: pair, side, price: inrPrice, timestamp: fresh.timestamp, source: fresh.source });
     const total = inrPrice * quantity;
     const charges = calculateCharges({ market: 'crypto', notional: total, mode: 'regular' });
