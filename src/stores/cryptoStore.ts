@@ -774,11 +774,18 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
               .eq('market', 'stock').eq('user_id', userId);
           }
         }
-        const ok = await get().executeTrade(order.pair, order.side, lastPriceUsd, order.quantity);
+        const fillAccountPriceInr = order.accountPriceInr
+          || (order.side === 'buy' && order.lockedAmountInr && order.quantity > 0 ? order.lockedAmountInr / order.quantity : 0)
+          || order.limitPriceInr
+          || order.limitPriceUsd * get().usdToInr;
+        const ok = await get().executeTrade(order.pair, order.side, order.limitPriceUsd, order.quantity, {
+          executionPriceUsd: order.limitPriceUsd,
+          executionAccountPriceInr: fillAccountPriceInr,
+        });
         if (ok) {
           set((s) => ({
             limitOrders: s.limitOrders.map((o) =>
-              o.id === order.id ? { ...o, status: 'filled', filledAt: Date.now(), filledPriceUsd: lastPriceUsd } : o,
+              o.id === order.id ? { ...o, status: 'filled', filledAt: Date.now(), filledPriceUsd: order.limitPriceUsd } : o,
             ),
           }));
 
@@ -794,12 +801,12 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
               const label = cat === 'stop_loss' ? 'Stop loss hit'
                 : cat === 'target' ? 'Take profit hit'
                 : 'Limit order executed';
-              const fillInr = lastPriceUsd * get().usdToInr;
+              const fillInr = fillAccountPriceInr;
               supabase.functions.invoke('send-push', {
                 body: {
                   user_ids: [userId],
                   title: `${label}: ${order.pair}`,
-                  body: `${order.side === 'buy' ? 'Bought' : 'Sold'} ${order.quantity} @ $${lastPriceUsd.toFixed(2)} (≈ ₹${fillInr.toFixed(2)})`,
+                  body: `${order.side === 'buy' ? 'Bought' : 'Sold'} ${order.quantity} @ $${order.limitPriceUsd.toFixed(2)} (≈ ₹${fillInr.toFixed(2)})`,
                   category: 'price_alert',
                   ignore_quiet_hours: true,
                   ignore_daily_cap: true,
