@@ -223,7 +223,7 @@ export function DailyRewardPopup() {
         setClaiming(false);
       }
     })();
-  }, [addCredits, claiming, close, currentDayIndex, fetchCredits, refetch, seenKey]);
+  }, [claiming, close, currentDayIndex, fetchCredits, refetch, seenKey]);
 
 
   const handleWatchAd = useCallback(async () => {
