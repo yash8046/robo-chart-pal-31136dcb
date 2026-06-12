@@ -141,7 +141,6 @@ Deno.serve(async (req) => {
   const now = Date.now();
   const TOLERANCE = 15; // minutes — must be >= half the cron interval (*/30)
 
-  // Pull all users who have notifications enabled & at least one market selected.
   const { data: users, error } = await supabase
     .from("notification_preferences")
     .select("user_id, user_timezone, notifications_enabled, selected_notification_markets, market_schedule_preferences, quiet_hours_start, quiet_hours_end")
@@ -151,91 +150,117 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
-  let pushed = 0;
-  const skipped: any[] = [];
-
-  // Crypto daily slots fire at the user's local time (24/7 market).
   const CRYPTO_SLOTS: { id: string; minute: number; title: string; body: string }[] = [
     { id: "morning_brief", minute:  9 * 60, title: "₿ Crypto morning brief", body: "Top movers and your watchlist overnight." },
     { id: "midday",        minute: 12 * 60, title: "₿ Crypto midday summary", body: "Halfway through the day — see what's moving." },
     { id: "eod_summary",   minute: 21 * 60, title: "₿ Crypto end-of-day summary", body: "Tap to see today's biggest moves." },
   ];
 
-  const DEBUG_USER = "d78c74f7-67f0-4707-ae52-a85bae581dc4";
-  const dlog = (...a: any[]) => console.log("[nms]", ...a);
+  // Group eligible recipients per (market, slot). One send-push call per group.
+  const stockBuckets = new Map<string, { market: Market; slot: Slot; userIds: string[] }>();
+  const hourlyBuckets = new Map<string, { market: Market; bucket: number; userIds: string[] }>();
+  const cryptoBuckets = new Map<string, { slot: { id: string; title: string; body: string }; userIds: string[] }>();
+
+  // Date string (UTC) for dedupe-key uniqueness across days.
+  const dateKey = new Date(now).toISOString().slice(0, 10);
 
   for (const u of users || []) {
-    const isDbg = u.user_id === DEBUG_USER;
     const selected: string[] = u.selected_notification_markets || [];
     const stockMarkets: Market[] = selected.filter((m: string) => m === "IN" || m === "US") as Market[];
     const wantsCrypto = selected.includes("CRYPTO");
-    if (!stockMarkets.length && !wantsCrypto) { if (isDbg) dlog("dbg: no markets selected"); continue; }
+    if (!stockMarkets.length && !wantsCrypto) continue;
     const userTz = u.user_timezone || "Asia/Kolkata";
     const userLocal = getZoneInfo(now, userTz);
-    if (inQuietHours(userLocal.hour, u.quiet_hours_start ?? 22, u.quiet_hours_end ?? 7)) { if (isDbg) dlog("dbg: quiet hours"); continue; }
-    if (isDbg) dlog("dbg: user reached loop", { stockMarkets, wantsCrypto, userLocal });
-
+    if (inQuietHours(userLocal.hour, u.quiet_hours_start ?? 22, u.quiet_hours_end ?? 7)) continue;
 
     for (const m of stockMarkets) {
       const info = getZoneInfo(now, MARKETS[m].zone);
       if (isWeekend(info.weekday)) continue;
-
       const prefs = (u.market_schedule_preferences || {})[m] || {};
-      const slots = slotsForMarket(m);
 
-      // Discrete slots — enrich midday and eod_summary with live movers.
-      for (const s of slots) {
-        if (!prefs[s.id]) { if (isDbg) dlog("dbg slot off", m, s.id); continue; }
-        const diff = Math.abs(info.minutesOfDay - s.minute);
-        if (diff > TOLERANCE) { if (isDbg) dlog("dbg slot out-of-window", m, s.id, "diff", diff, "now", info.minutesOfDay, "slotMin", s.minute); continue; }
-        if (isDbg) dlog("dbg FIRING slot", m, s.id);
-        let body = s.body;
-        if (s.id === "midday" || s.id === "eod_summary") {
-          const snap = await buildMarketSnapshot(supabase, m);
-          if (snap?.body) body = snap.body;
-        }
-        try {
-          const res = await supabase.functions.invoke("send-push", {
-            body: { user_ids: [u.user_id], title: s.title, body, category: "market_session", data: { market: m, slot: s.id, dedupe_key: `${m}_${s.id}` } },
-          });
-          if (isDbg) dlog("dbg send-push result", m, s.id, JSON.stringify(res));
-          pushed++;
-        } catch (e) {
-          if (isDbg) dlog("dbg send-push ERR", m, s.id, String(e));
-          skipped.push({ user: u.user_id, slot: s.id, err: String(e) });
-        }
+      for (const s of slotsForMarket(m)) {
+        if (!prefs[s.id]) continue;
+        if (Math.abs(info.minutesOfDay - s.minute) > TOLERANCE) continue;
+        const key = `${m}__${s.id}`;
+        if (!stockBuckets.has(key)) stockBuckets.set(key, { market: m, slot: s, userIds: [] });
+        stockBuckets.get(key)!.userIds.push(u.user_id);
       }
 
-
-      // Hourly during session — fetch real top movers so the push is actionable.
-      // Bucket = which whole hour since open (stable across cron ticks → dedupes correctly).
       if (prefs.hourly && hourlyShouldFire(m, info.minutesOfDay)) {
         const openMin = MARKETS[m].openH * 60 + MARKETS[m].openM;
         const hourBucket = Math.floor((info.minutesOfDay - openMin) / 60);
-        const snap = await buildMarketSnapshot(supabase, m);
-        const body = snap?.body || "Tap to see the latest movers and your watchlist.";
-        try {
-          await supabase.functions.invoke("send-push", {
-            body: { user_ids: [u.user_id], title: `${MARKETS[m].emoji} ${MARKETS[m].label} • Top movers`, body, category: "market_session", data: { market: m, slot: "hourly", dedupe_key: `${m}_hourly_${hourBucket}` } },
-          });
-          pushed++;
-        } catch (e) {
-          skipped.push({ user: u.user_id, slot: "hourly", err: String(e) });
-        }
-
+        const key = `${m}__hourly__${hourBucket}`;
+        if (!hourlyBuckets.has(key)) hourlyBuckets.set(key, { market: m, bucket: hourBucket, userIds: [] });
+        hourlyBuckets.get(key)!.userIds.push(u.user_id);
       }
     }
 
-    // Crypto — anchored to the user's own timezone (24/7, no weekend filter).
     if (wantsCrypto) {
       const cryptoPrefs = (u.market_schedule_preferences || {}).CRYPTO || {};
       for (const s of CRYPTO_SLOTS) {
-        if (cryptoPrefs[s.id] === false) continue; // default ON
+        if (cryptoPrefs[s.id] === false) continue;
         if (Math.abs(userLocal.minutesOfDay - s.minute) > TOLERANCE) continue;
-        try {
-          await supabase.functions.invoke("send-push", {
-            body: { user_ids: [u.user_id], title: s.title, body: s.body, category: "market_session", data: { market: "CRYPTO", slot: s.id, dedupe_key: `CRYPTO_${s.id}` } },
-          });
+        const key = `CRYPTO__${s.id}`;
+        if (!cryptoBuckets.has(key)) cryptoBuckets.set(key, { slot: s, userIds: [] });
+        cryptoBuckets.get(key)!.userIds.push(u.user_id);
+      }
+    }
+  }
+
+  // Fan out — one invoke per bucket, all in parallel.
+  const tasks: Promise<any>[] = [];
+  let pushed = 0;
+
+  for (const { market, slot, userIds } of stockBuckets.values()) {
+    if (!userIds.length) continue;
+    tasks.push((async () => {
+      let body = slot.body;
+      if (slot.id === "midday" || slot.id === "eod_summary") {
+        const snap = await buildMarketSnapshot(supabase, market);
+        if (snap?.body) body = snap.body;
+      }
+      await supabase.functions.invoke("send-push", {
+        body: { user_ids: userIds, title: slot.title, body, category: "market_session",
+                data: { market, slot: slot.id, dedupe_key: `${market}_${slot.id}_${dateKey}` } },
+      });
+      pushed += userIds.length;
+    })().catch((e) => console.error("[nms] stock bucket err", market, slot.id, String(e))));
+  }
+
+  for (const { market, bucket, userIds } of hourlyBuckets.values()) {
+    if (!userIds.length) continue;
+    tasks.push((async () => {
+      const snap = await buildMarketSnapshot(supabase, market);
+      const body = snap?.body || "Tap to see the latest movers and your watchlist.";
+      await supabase.functions.invoke("send-push", {
+        body: { user_ids: userIds, title: `${MARKETS[market].emoji} ${MARKETS[market].label} • Top movers`, body, category: "market_session",
+                data: { market, slot: "hourly", dedupe_key: `${market}_hourly_${dateKey}_${bucket}` } },
+      });
+      pushed += userIds.length;
+    })().catch((e) => console.error("[nms] hourly bucket err", market, bucket, String(e))));
+  }
+
+  for (const { slot, userIds } of cryptoBuckets.values()) {
+    if (!userIds.length) continue;
+    tasks.push((async () => {
+      await supabase.functions.invoke("send-push", {
+        body: { user_ids: userIds, title: slot.title, body: slot.body, category: "market_session",
+                data: { market: "CRYPTO", slot: slot.id, dedupe_key: `CRYPTO_${slot.id}_${dateKey}` } },
+      });
+      pushed += userIds.length;
+    })().catch((e) => console.error("[nms] crypto bucket err", slot.id, String(e))));
+  }
+
+  await Promise.all(tasks);
+
+  return new Response(JSON.stringify({
+    ok: true,
+    users: users?.length ?? 0,
+    buckets: { stock: stockBuckets.size, hourly: hourlyBuckets.size, crypto: cryptoBuckets.size },
+    pushed,
+  }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+});
+
           pushed++;
         } catch (e) {
           skipped.push({ user: u.user_id, slot: `CRYPTO_${s.id}`, err: String(e) });
