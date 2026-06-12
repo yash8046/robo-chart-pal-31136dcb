@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getApiSetting } from "../_shared/apiSettings.ts";
+import { PRODUCT_TO_PLAN, resolveServerPrice, ipCountryFromHeaders, toMinorUnits } from "../_shared/regionalPricing.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
