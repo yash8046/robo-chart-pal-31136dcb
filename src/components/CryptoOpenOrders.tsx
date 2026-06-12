@@ -3,7 +3,7 @@ import { Clock3, Hourglass, XCircle, Target, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import CryptoLogo from '@/components/CryptoLogo';
 import { CRYPTO_PAIRS, useCryptoStore, type CryptoLimitOrder } from '@/stores/cryptoStore';
-import { formatINR } from '@/lib/exchangeRate';
+import { formatINR, formatPrice } from '@/lib/exchangeRate';
 import { useAuth } from '@/contexts/AuthContext';
 
 type Group =
