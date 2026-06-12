@@ -84,7 +84,13 @@ export default function DesktopSidebar() {
         {/* Profile Footer */}
         <div className="border-t border-sidebar-border/30 p-5">
           <button
-            onClick={() => setSidebarOpen(true)}
+            onClick={() => {
+              if (!user) {
+                requireAuth('Profile', 'Sign in to view your profile, track your progress, and manage settings.');
+                return;
+              }
+              setSidebarOpen(true);
+            }}
             title={displayName}
             className="relative w-full h-12 flex items-center rounded-full text-sidebar-foreground/70 hover:text-sidebar-foreground transition-colors"
           >
