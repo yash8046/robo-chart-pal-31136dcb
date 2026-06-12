@@ -44,6 +44,12 @@ export interface RequireAuthDetail {
  */
 export function requireAuth(feature?: string, description?: string): boolean {
   if (!isGuestMode()) return true;
+  promptAuth(feature, description);
+  return false;
+}
+
+/** Always opens the sign-in prompt, regardless of guest-mode flag. */
+export function promptAuth(feature?: string, description?: string) {
   try {
     window.dispatchEvent(
       new CustomEvent<RequireAuthDetail>(REQUIRE_AUTH_EVENT, {
@@ -51,7 +57,6 @@ export function requireAuth(feature?: string, description?: string): boolean {
       })
     );
   } catch {}
-  return false;
 }
 
 export function subscribeRequireAuth(cb: (detail: RequireAuthDetail) => void): () => void {
