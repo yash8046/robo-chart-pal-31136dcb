@@ -377,7 +377,7 @@ function pickGradient(seed: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
-type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | 'bajajfin' | 'bajajauto' | 'tcs' | 'hdfcbank' | 'kotakbank' | 'tatamotors' | 'ntpc' | 'titan' | 'nvda' | 'amzn' | 'meta' | 'msft' | 'googl' | 'tsla' | 'nflx' | 'wipro' | 'sunpharma' | 'hcltech' | 'maruti' | 'adanient' | 'hindunilvr' | 'itc' | 'powergrid' | 'tatasteel' | 'coalindia' | 'asianpaint' | 'nestleind' | 'jswsteel' | 'cipla' | 'techm' | 'tatacomm' | 'abcapital' | 'visa'
+type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | 'bajajfin' | 'bajajauto' | 'tcs' | 'hdfcbank' | 'kotakbank' | 'tatamotors' | 'ntpc' | 'titan' | 'nvda' | 'amzn' | 'meta' | 'msft' | 'googl' | 'tsla' | 'nflx' | 'wipro' | 'sunpharma' | 'hcltech' | 'maruti' | 'adanient' | 'hindunilvr' | 'itc' | 'powergrid' | 'tatasteel' | 'coalindia' | 'asianpaint' | 'nestleind' | 'jswsteel' | 'cipla' | 'techm' | 'tatacomm' | 'abcapital' | 'mahindra' | 'visa'
   | 'aal' | 'dal' | 'ual' | 'luv' | 'ba' | 'jpm' | 'bac' | 'wfc' | 'gs' | 'ms'
   | 'axp' | 'mastercard' | 'pypl' | 'coin' | 'hood' | 'sofi' | 'pltr' | 'snow' | 'crm' | 'adbe'
   | 'orcl' | 'csco' | 'ibm' | 'intc' | 'amd' | 'qcom' | 'avgo' | 'ko' | 'pep' | 'wmt'
@@ -419,6 +419,7 @@ function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
     COALINDIA: 'coalindia', ASIANPAINT: 'asianpaint', NESTLEIND: 'nestleind',
     JSWSTEEL: 'jswsteel', CIPLA: 'cipla', TECHM: 'techm',
     TATACOMM: 'tatacomm', ABCAPITAL: 'abcapital',
+    M_M: 'mahindra', MAHINDRA: 'mahindra',
     V: 'visa', VISA: 'visa',
     // ---- 50 new brand wordmarks ----
     AAL: 'aal', DAL: 'dal', UAL: 'ual', LUV: 'luv', BA: 'ba',
