@@ -6,18 +6,30 @@ import { isFeatureEnabled } from '@/lib/featureFlags';
 
 type Platform = 'android' | 'ios' | 'web';
 
+const DAILY_REWARD_EVENT = 'algo:open-daily-reward';
+
+function normalizeDeepLink(link: string): string {
+  let path = String(link || '').trim();
+  if (!path) return '/';
+  if (/^https?:\/\//i.test(path)) {
+    try {
+      const u = new URL(path);
+      path = (u.hash ? u.hash.replace(/^#/, '') : u.pathname + u.search) || '/';
+    } catch { /* ignore */ }
+  }
+  if (path.startsWith('#')) path = path.slice(1);
+  if (!path.startsWith('/')) path = '/' + path;
+  return path;
+}
+
 function navigateToDeepLink(link: string) {
   if (!link) return;
   try {
-    let path = String(link).trim();
-    if (/^https?:\/\//i.test(path)) {
-      try {
-        const u = new URL(path);
-        path = (u.hash ? u.hash.replace(/^#/, '') : u.pathname + u.search) || '/';
-      } catch { /* ignore */ }
+    const path = normalizeDeepLink(link);
+    if (/dailyReward=1|daily_reward|claimDaily/i.test(path)) {
+      sessionStorage.setItem('daily_reward_open_requested', '1');
+      window.dispatchEvent(new CustomEvent(DAILY_REWARD_EVENT));
     }
-    if (path.startsWith('#')) path = path.slice(1);
-    if (!path.startsWith('/')) path = '/' + path;
     window.location.hash = '#' + path;
   } catch (e) {
     console.warn('[fcm] deep link nav failed', e);
@@ -132,7 +144,7 @@ async function _initPushNotifications(userId: string, requestIfMissing: boolean)
           if (now - t > DEDUP_WINDOW_MS) recentPushes.delete(k);
         }
         const data = (notification as any).data || {};
-        const link = data.deep_link || data.deepLink;
+        const link = data.deep_link || data.deepLink || data.url;
         toast.message(notification.title || 'Notification', {
           description: notification.body,
           action: link ? { label: 'Open', onClick: () => navigateToDeepLink(link) } : undefined,
@@ -141,7 +153,7 @@ async function _initPushNotifications(userId: string, requestIfMissing: boolean)
 
       PushNotifications.addListener('pushNotificationActionPerformed', (action) => {
         const data = (action.notification as any)?.data || {};
-        const link = data.deep_link || data.deepLink;
+        const link = data.deep_link || data.deepLink || data.url;
         if (link) navigateToDeepLink(link);
       });
     } catch (e) {
@@ -168,7 +180,7 @@ async function _initPushNotifications(userId: string, requestIfMissing: boolean)
     foregroundUnsubscribe = await onForegroundMessage((payload) => {
       const title = payload?.notification?.title || payload?.data?.title || 'Algo Insight';
       const body = payload?.notification?.body || payload?.data?.body || '';
-      const link = payload?.data?.deep_link || payload?.data?.deepLink;
+      const link = payload?.data?.deep_link || payload?.data?.deepLink || payload?.data?.url;
       toast.message(title, {
         description: body,
         action: link ? { label: 'Open', onClick: () => navigateToDeepLink(String(link)) } : undefined,
