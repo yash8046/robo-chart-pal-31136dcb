@@ -6,6 +6,7 @@ import AchievementIcon from '@/components/AchievementIcon';
 import { useState } from 'react';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { requireAuth } from '@/lib/guestMode';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Stocks', icon: Activity, group: 'Markets' },
@@ -83,7 +84,13 @@ export default function DesktopSidebar() {
         {/* Profile Footer */}
         <div className="border-t border-sidebar-border/30 p-5">
           <button
-            onClick={() => setSidebarOpen(true)}
+            onClick={() => {
+              if (!user) {
+                requireAuth('Profile', 'Sign in to view your profile, track your progress, and manage settings.');
+                return;
+              }
+              setSidebarOpen(true);
+            }}
             title={displayName}
             className="relative w-full h-12 flex items-center rounded-full text-sidebar-foreground/70 hover:text-sidebar-foreground transition-colors"
           >
