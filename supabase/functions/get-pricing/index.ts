@@ -37,8 +37,8 @@ Deno.serve(async (req) => {
         Deno.env.get("SUPABASE_ANON_KEY")!,
         { global: { headers: { Authorization: authHeader } } },
       );
-      const { data: claims } = await userClient.auth.getClaims(token);
-      userId = claims?.claims?.sub ?? null;
+      const { data: userData } = await userClient.auth.getUser(token);
+      userId = userData?.user?.id ?? null;
       if (userId) {
         const { data: prof } = await admin
           .from("profiles")
