@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
-import { cryptoStoredPriceToUsd, useCryptoStore } from '@/stores/cryptoStore';
+import { useCryptoStore } from '@/stores/cryptoStore';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { fetchAllTickers } from '@/lib/binanceApi';
 import { supabase } from '@/integrations/supabase/client';
