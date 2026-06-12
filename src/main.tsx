@@ -124,7 +124,17 @@ if (Capacitor.isNativePlatform()) {
           try {
             if (isActive) {
               recoverPendingPurchases().catch(() => {});
-              // Intentionally NOT calling showResumeInterstitialAd() — native AppOpenAd owns resume.
+              // Re-sync ad-free entitlement on resume so Pro/Trader users
+              // don't see the native AppOpenAd after upgrading. The native
+              // resume ad is shown by AppOpenAd plugin which only checks the
+              // cached `adFree` flag; we must push the latest value every time
+              // the app comes back to the foreground.
+              import("./lib/billingService").then(({ refreshAdFreeEntitlementFromBackend }) =>
+                refreshAdFreeEntitlementFromBackend()
+              )
+                .then(() => import("./lib/adService"))
+                .then(({ syncNativeAppOpenSuppression }) => syncNativeAppOpenSuppression())
+                .catch(() => {});
             } else {
               recordAppBackgrounded();
             }
