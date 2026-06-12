@@ -526,8 +526,9 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     if (!requireAuth('Limit Orders', 'Sign in to place crypto limit orders.')) return null;
     if (!(limitPriceUsd > 0) || !(quantity > 0)) return null;
     const state = get();
+    const displayCurrency = getActiveCurrency();
     const limitPriceInr = limitPriceUsd * state.usdToInr;
-    const accountPriceInr = getActiveCurrency() === 'USD' ? limitPriceUsd * VIRTUAL_USD_INR_RATE : limitPriceInr;
+    const accountPriceInr = displayCurrency === 'USD' ? limitPriceUsd * VIRTUAL_USD_INR_RATE : limitPriceInr;
     const lockedAmountInr = side === 'buy' ? accountPriceInr * quantity : 0;
 
     // Cash-lock for BUY limit orders: deduct from shared trading balance AND
@@ -560,6 +561,8 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       createdAt: Date.now(),
       expiresAt: Date.now() + ttlMs,
       lockedAmountInr: lockedAmountInr || undefined,
+      accountPriceInr,
+      displayCurrency,
       orderCategory: 'limit',
     };
     set({ limitOrders: [order, ...get().limitOrders] });
@@ -577,8 +580,9 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     if (!(stopLossPriceUsd < entryPriceUsd && entryPriceUsd < targetPriceUsd)) return null;
 
     const state = get();
+    const displayCurrency = getActiveCurrency();
     const limitPriceInr = entryPriceUsd * state.usdToInr;
-    const accountPriceInr = getActiveCurrency() === 'USD' ? entryPriceUsd * VIRTUAL_USD_INR_RATE : limitPriceInr;
+    const accountPriceInr = displayCurrency === 'USD' ? entryPriceUsd * VIRTUAL_USD_INR_RATE : limitPriceInr;
     const lockedAmountInr = accountPriceInr * quantity;
 
     const userId = await getUserId();
@@ -607,6 +611,8 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
       createdAt: Date.now(),
       expiresAt: Date.now() + ttlMs,
       lockedAmountInr,
+      accountPriceInr,
+      displayCurrency,
       orderCategory: 'bracket',
       bracketGroupId,
       stopLossPriceUsd,
