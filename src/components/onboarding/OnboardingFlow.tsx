@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTheme } from 'next-themes';
-import { useTranslation } from 'react-i18next';
 import {
   Zap, ArrowRight, Check, TrendingUp,
-  BellRing, Sun, Moon, Smartphone, Sparkles, Bell, ChevronLeft, BarChart3, Globe, Languages,
+  BellRing, Sun, Moon, Smartphone, Sparkles, Bell, ChevronLeft, BarChart3, Globe,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -18,7 +17,6 @@ import {
 } from '@/lib/marketHours';
 import { requestPushPermission } from '@/lib/pushNotifications';
 import { COUNTRIES_193 } from '@/lib/countries';
-import LanguagePicker from '@/components/LanguagePicker';
 
 const COUNTRIES = COUNTRIES_193;
 
@@ -63,7 +61,7 @@ const DEFAULT_PREFS: NotifPrefs = {
   daily_summary: true,
 };
 
-const TOTAL_STEPS = 9; // Language, Welcome, Region, Profile, Markets, NotifConfig, Theme, Permission, Complete
+const TOTAL_STEPS = 8; // Welcome, Region, Profile, Markets, NotifConfig, Theme, Permission, Complete
 
 // Map NotificationMarket (region hook) <-> MarketId (notification prefs)
 const toRegionMarkets = (ids: MarketId[]): NotificationMarket[] =>
