@@ -9,6 +9,8 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { trackActionForAd } from '@/lib/adService';
 import { haptics } from '@/lib/haptics';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
+import { VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 
 interface Props {
   forcedSide?: 'buy' | 'sell';
@@ -23,6 +25,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
   const { livePrice } = useCryptoData(selectedPair, '1m');
   const { awardXP, unlockAchievement } = useGamificationContext();
   const { data: sipTransactions = [] } = useSipTransactions();
+  const activeCcy = useActiveCurrency();
 
   const [quantity, setQuantity] = useState('');
   const [side, setSide] = useState<'buy' | 'sell'>(forcedSide || 'buy');
@@ -47,25 +50,29 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
   const limitNum = parseFloat(limitPriceUsd) || 0;
   const slNum = parseFloat(slUsd) || 0;
   const tpNum = parseFloat(tpUsd) || 0;
+  const limitUsd = activeCcy === 'USD' ? limitNum : (usdToInr > 0 ? limitNum / usdToInr : 0);
+  const slPriceUsd = activeCcy === 'USD' ? slNum : (usdToInr > 0 ? slNum / usdToInr : 0);
+  const tpPriceUsd = activeCcy === 'USD' ? tpNum : (usdToInr > 0 ? tpNum / usdToInr : 0);
 
   // For BUY market: market price; BUY limit: limit price. SELL exits at live.
-  const orderPriceUsd = orderType === 'limit' && side === 'buy' ? limitNum : livePrice;
-  const orderPriceINR = orderPriceUsd * usdToInr;
+  const orderPriceUsd = orderType === 'limit' && side === 'buy' ? limitUsd : livePrice;
+  const orderPriceINR = activeCcy === 'USD' ? orderPriceUsd * VIRTUAL_USD_INR_RATE : orderPriceUsd * usdToInr;
   const total = orderPriceINR * qtyNum;
 
   // Auto-suggest SL/TP when switching into bracket mode.
   useEffect(() => {
     if (orderType === 'bracket' && side === 'sell' && livePrice > 0) {
-      if (!slUsd) setSlUsd((livePrice * 0.97).toFixed(4));
-      if (!tpUsd) setTpUsd((livePrice * 1.05).toFixed(4));
+      const factor = activeCcy === 'USD' ? 1 : usdToInr;
+      if (!slUsd) setSlUsd((livePrice * 0.97 * factor).toFixed(4));
+      if (!tpUsd) setTpUsd((livePrice * 1.05 * factor).toFixed(4));
     }
-  }, [orderType, side, livePrice]);
+  }, [activeCcy, orderType, side, livePrice, usdToInr]);
 
-  const bracketValid = orderType !== 'bracket' || (slNum > 0 && tpNum > 0 && slNum < livePrice && livePrice < tpNum);
+  const bracketValid = orderType !== 'bracket' || (slPriceUsd > 0 && tpPriceUsd > 0 && slPriceUsd < livePrice && livePrice < tpPriceUsd);
   const availableOrderTypes: OrderMode[] = side === 'buy' ? ['market', 'limit'] : ['market', 'bracket'];
 
   const canBuyMarket = livePrice > 0 && qtyNum > 0 && total <= balance;
-  const canBuyLimit = limitNum > 0 && qtyNum > 0 && (limitNum * qtyNum * usdToInr) <= balance;
+  const canBuyLimit = limitUsd > 0 && qtyNum > 0 && (limitUsd * qtyNum * (activeCcy === 'USD' ? VIRTUAL_USD_INR_RATE : usdToInr)) <= balance;
   const canSellMarket = heldQty > 0 && qtyNum > 0 && qtyNum <= heldQty && livePrice > 0;
   const canSellBracket = canSellMarket && bracketValid;
 
@@ -88,7 +95,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
     else if (side === 'buy' && orderType === 'limit') {
       if (!canBuyLimit) { toast.error('Insufficient balance or invalid limit'); return; }
       try {
-        const ok = await placeLimitOrder(selectedPair, limitNum, qtyNum, undefined, 'buy');
+        const ok = await placeLimitOrder(selectedPair, limitUsd, qtyNum, undefined, 'buy');
         if (!ok) { toast.error('Could not place limit order'); return; }
         setQuantity(''); setLimitPriceUsd(''); haptics.medium();
         toast.success('Limit buy order placed — funds locked'); trackActionForAd('order');
@@ -111,7 +118,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
         return;
       }
       try {
-        const ok = await placeSellBracketOnHolding(selectedPair, qtyNum, slNum, tpNum);
+        const ok = await placeSellBracketOnHolding(selectedPair, qtyNum, slPriceUsd, tpPriceUsd);
         if (!ok) { toast.error('Could not place bracket'); return; }
         setQuantity(''); setSlUsd(''); setTpUsd(''); haptics.heavy();
         toast.success('Bracket placed — SL & TP active'); trackActionForAd('order');
