@@ -92,9 +92,15 @@ export default function TopBar() {
           {/* Notification bell + center */}
           <NotificationCenter />
 
-          {/* Profile button - opens sidebar */}
+          {/* Profile button - opens sidebar or auth prompt */}
           <button
-            onClick={() => setSidebarOpen(true)}
+            onClick={() => {
+              if (!user) {
+                requireAuth('Profile', 'Sign in to view your profile, track your progress, and manage settings.');
+                return;
+              }
+              setSidebarOpen(true);
+            }}
             className="relative flex items-center justify-center w-8 h-8 rounded-full active:scale-90 transition-all duration-200"
             style={{
               background: 'hsl(var(--primary) / 0.15)',
