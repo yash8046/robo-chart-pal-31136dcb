@@ -108,7 +108,11 @@ export default function CryptoOpenOrders() {
                 <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/15 pt-3">
                   <div>
                     <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{isBuy ? 'Limit' : 'Target'}</p>
-                    <p className="font-mono text-[11px] font-bold text-foreground/80">{formatINR(o.limitPriceInr)}</p>
+                    {/* Crypto limit prices are anchored in USD — render via the live FX rate
+                        so the displayed value EXACTLY matches what the user typed (was
+                        previously routed through the fixed 1USD=100INR account peg, which
+                        made e.g. $570 appear as ~$550). */}
+                    <p className="font-mono text-[11px] font-bold text-foreground/80">{formatPrice(o.limitPriceUsd, 'USD')}</p>
                   </div>
                   <div>
                     <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Qty</p>
@@ -117,7 +121,7 @@ export default function CryptoOpenOrders() {
                   <div>
                     <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{isBuy ? 'Cash on Hold' : 'Crypto on Hold'}</p>
                     <p className="font-mono text-[11px] font-bold text-warning/80">
-                      {isBuy ? formatINR(o.lockedAmountInr || (o.limitPriceInr * o.quantity)) : `${o.quantity} ${baseAsset}`}
+                      {isBuy ? formatPrice(o.limitPriceUsd * o.quantity, 'USD') : `${o.quantity} ${baseAsset}`}
                     </p>
                   </div>
                 </div>
