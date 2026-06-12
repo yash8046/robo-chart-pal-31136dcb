@@ -20,6 +20,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import ProfileSidebar from '@/components/ProfileSidebar';
+import { promptAuth } from '@/lib/guestMode';
 import NotificationCenter from '@/components/NotificationCenter';
 import DailyMissionsButton from '@/components/DailyMissionsButton';
 
@@ -167,12 +168,19 @@ export default function CryptoPage() {
   const [searchTickers, setSearchTickers] = useState<Map<string, { price: number; changePercent: number }>>(new Map());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const { credits } = useCredits();
   const isLowCredits = credits !== null && credits <= 4;
   const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
   const avatarPreset = getAvatarPreset(avatarPresetId);
+  const handleProfileClick = () => {
+    if (!user || isGuest) {
+      promptAuth('Profile', 'Sign in to view your profile, track your progress, and manage settings.');
+      return;
+    }
+    setSidebarOpen(true);
+  };
 
   const goToDetail = (symbol: string) => {
     setSelectedPair(symbol);
@@ -271,7 +279,7 @@ export default function CryptoPage() {
                 <NotificationCenter />
                 <button
                   type="button"
-                  onClick={() => setSidebarOpen(true)}
+                  onClick={handleProfileClick}
                   className="relative flex items-center justify-center w-8 h-8 rounded-full active:scale-95 transition-transform"
                   style={{ background: 'hsl(var(--primary) / 0.15)' }}
                 >
@@ -493,7 +501,7 @@ export default function CryptoPage() {
             <NotificationCenter />
             <button
               type="button"
-              onClick={() => setSidebarOpen(true)}
+              onClick={handleProfileClick}
               className="relative flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-transform"
               style={{ background: 'hsl(var(--primary) / 0.15)' }}
             >

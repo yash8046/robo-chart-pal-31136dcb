@@ -26,6 +26,7 @@ import MarketIndices from '@/components/MarketIndices';
 import RecentlyViewedStocks from '@/components/RecentlyViewedStocks';
 import RecommendedForYou from '@/components/RecommendedForYou';
 import ProfileSidebar from '@/components/ProfileSidebar';
+import { promptAuth } from '@/lib/guestMode';
 
 // RegionOnboarding removed — region selection now lives inside OnboardingFlow.
 import RegionInfoCard from '@/components/onboarding/RegionInfoCard';
@@ -105,7 +106,7 @@ const Index = () => {
   const isLandscape = useIsLandscape();
   const isCompactDesktop = useIsCompactDesktop();
   const isPhoneLandscape = isMobile && isLandscape && typeof window !== 'undefined' && window.innerHeight < 520;
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const { credits } = useCredits();
   const [activeTab, setActiveTab] = useState<TabKey>('explore');
   const [searchFocused, setSearchFocused] = useState(false);
@@ -176,6 +177,13 @@ const Index = () => {
   const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
   const avatarPreset = getAvatarPreset(avatarPresetId);
+  const handleProfileClick = () => {
+    if (!user || isGuest) {
+      promptAuth('Profile', 'Sign in to view your profile, track your progress, and manage settings.');
+      return;
+    }
+    setSidebarOpen(true);
+  };
 
   // First-time region/profile/notification setup is handled by <OnboardingGate>
   // mounted in App.tsx, which renders the new OnboardingFlow wizard.
@@ -289,7 +297,7 @@ const Index = () => {
                 <NotificationCenter />
                 <button
                   type="button"
-                  onClick={() => setSidebarOpen(true)}
+                  onClick={handleProfileClick}
                   className="relative flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-transform"
                   style={{ background: 'hsl(var(--primary) / 0.15)' }}
                 >
@@ -395,7 +403,7 @@ const Index = () => {
               <NotificationCenter />
               <button
                 type="button"
-                onClick={() => setSidebarOpen(true)}
+                onClick={handleProfileClick}
                 className="relative flex items-center justify-center w-8 h-8 rounded-full active:scale-95 transition-transform"
                 style={{ background: 'hsl(var(--primary) / 0.15)' }}
               >
