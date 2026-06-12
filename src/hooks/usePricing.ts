@@ -53,7 +53,11 @@ export function usePricing() {
     }
   }, []);
 
-  useEffect(() => { refresh(false); }, [refresh]);
+  useEffect(() => {
+    // Fire-and-forget: lock account country on first login (no-op for guests).
+    supabase.functions.invoke('detect-country', { body: {} }).catch(() => { /* silent for guests */ });
+    refresh(false);
+  }, [refresh]);
 
   const priceOf = useCallback(
     (plan: 'basic' | 'pro' | 'elite', period: 'monthly' | 'yearly') =>
