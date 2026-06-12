@@ -185,22 +185,27 @@ Deno.serve(async (req) => {
 
       // Discrete slots — enrich midday and eod_summary with live movers.
       for (const s of slots) {
-        if (!prefs[s.id]) continue;
-        if (Math.abs(info.minutesOfDay - s.minute) > TOLERANCE) continue;
+        if (!prefs[s.id]) { if (isDbg) dlog("dbg slot off", m, s.id); continue; }
+        const diff = Math.abs(info.minutesOfDay - s.minute);
+        if (diff > TOLERANCE) { if (isDbg) dlog("dbg slot out-of-window", m, s.id, "diff", diff, "now", info.minutesOfDay, "slotMin", s.minute); continue; }
+        if (isDbg) dlog("dbg FIRING slot", m, s.id);
         let body = s.body;
         if (s.id === "midday" || s.id === "eod_summary") {
           const snap = await buildMarketSnapshot(supabase, m);
           if (snap?.body) body = snap.body;
         }
         try {
-          await supabase.functions.invoke("send-push", {
+          const res = await supabase.functions.invoke("send-push", {
             body: { user_ids: [u.user_id], title: s.title, body, category: "market_session", data: { market: m, slot: s.id, dedupe_key: `${m}_${s.id}` } },
           });
+          if (isDbg) dlog("dbg send-push result", m, s.id, JSON.stringify(res));
           pushed++;
         } catch (e) {
+          if (isDbg) dlog("dbg send-push ERR", m, s.id, String(e));
           skipped.push({ user: u.user_id, slot: s.id, err: String(e) });
         }
       }
+
 
       // Hourly during session — fetch real top movers so the push is actionable.
       // Bucket = which whole hour since open (stable across cron ticks → dedupes correctly).
