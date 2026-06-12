@@ -250,14 +250,17 @@ export function DailyRewardPopup() {
 
   const handleWatchAd = useCallback(async () => {
     if (watchingAd) return;
+    if (!IS_NATIVE_APP) {
+      toast.info('Rewarded ads are only available in the mobile app.');
+      return;
+    }
     setWatchingAd(true);
     try {
-      try {
-        const { showRewardedAd } = await import('@/lib/adService');
-        await showRewardedAd('daily_reward_bonus');
-      } catch {
-        // No ad available (web/dev) — still grant the credit so the
-        // affordance isn't silently broken in non-ad environments.
+      const { showRewardedAd } = await import('@/lib/adService');
+      const result = await showRewardedAd('Earn Credits');
+      if (!result.granted || !result.adShown) {
+        toast.error('Ad not ready yet. Please try again in a moment.');
+        return;
       }
       const ok = await addCredits(1, 'ad_reward');
       if (ok) {
