@@ -18,6 +18,7 @@ export interface CryptoPosition {
   currentPrice: number;
   timestamp: number;
   totalBuyCharges?: number;
+  displayCurrency?: 'INR' | 'USD';
 }
 
 export interface CryptoTrade {
@@ -65,6 +66,14 @@ export interface CryptoLimitOrder {
 interface CryptoExecutionOptions {
   executionPriceUsd?: number;
   executionAccountPriceInr?: number;
+}
+
+function cryptoAccountPriceInr(usdPrice: number, currency: 'INR' | 'USD', usdToInr: number): number {
+  return currency === 'USD' ? usdPrice * VIRTUAL_USD_INR_RATE : usdPrice * usdToInr;
+}
+
+function inferCryptoPositionCurrency(position: Pick<CryptoPosition, 'displayCurrency'> | undefined): 'INR' | 'USD' {
+  return position?.displayCurrency === 'USD' ? 'USD' : getActiveCurrency();
 }
 
 
