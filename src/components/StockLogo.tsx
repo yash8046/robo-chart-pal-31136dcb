@@ -249,9 +249,12 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
 };
 
 const STORAGE_KEY = 'stock-logo-resolved-v22';
-const STORAGE_ASSET_VERSION = '20260612-mm-official-svg';
+const STORAGE_ASSET_VERSION = '20260612-mm-manual-svg-first';
 const BUCKET = 'stock-logos';
 const ROOT_STORAGE_PRIORITY_SYMBOLS = new Set(['SBIN', 'BAJFINANCE', 'BAJAJ_AUTO', 'SUNPHARMA']);
+const LOCAL_MANUAL_LOGOS: Record<string, string> = {
+  M_M: '/stock-logos/M_M.svg',
+};
 
 // In-memory + persisted resolution map: symbol → final working URL (or "fallback")
 const resolved: Record<string, string> = (() => {
@@ -296,19 +299,22 @@ function versionStorageUrl(url: string, sym: string): string {
 }
 
 function storageUrlsFor(sym: string): string[] {
+  const localManualLogo = LOCAL_MANUAL_LOGOS[sym];
+  const localUrls = localManualLogo ? [versionStorageUrl(localManualLogo, sym)] : [];
+
   if (sym === 'BAJFINANCE') {
-    return [`${sym}.svg`, `${sym}.png`, `logos/${sym}.svg`, `logos/${sym}.png`, `${sym}.jpg`, `${sym}.webp`, `logos/${sym}.jpg`, `logos/${sym}.webp`].map(
+    return [...localUrls, ...[`${sym}.svg`, `${sym}.png`, `logos/${sym}.svg`, `logos/${sym}.png`, `${sym}.jpg`, `${sym}.webp`, `logos/${sym}.jpg`, `logos/${sym}.webp`].map(
       path => versionStorageUrl(supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, sym)
-    );
+    )];
   }
 
-  const rootPaths = [`${sym}.png`, `${sym}.svg`, `${sym}.jpg`, `${sym}.webp`];
-  const logoPaths = [`logos/${sym}.png`, `logos/${sym}.svg`, `logos/${sym}.jpg`, `logos/${sym}.webp`];
+  const rootPaths = [`${sym}.svg`, `${sym}.png`, `${sym}.jpg`, `${sym}.webp`];
+  const logoPaths = [`logos/${sym}.svg`, `logos/${sym}.png`, `logos/${sym}.jpg`, `logos/${sym}.webp`];
   const paths = ROOT_STORAGE_PRIORITY_SYMBOLS.has(sym) ? [...rootPaths, ...logoPaths] : [...logoPaths, ...rootPaths];
 
-  return paths.map(
+  return [...localUrls, ...paths.map(
     path => versionStorageUrl(supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, sym)
-  );
+  )];
 }
 function legacyStorageUrlsFor(sym: string): string[] {
   return ['svg', 'png', 'jpg', 'webp'].map(
@@ -371,7 +377,7 @@ function pickGradient(seed: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
-type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | 'bajajfin' | 'bajajauto' | 'tcs' | 'hdfcbank' | 'kotakbank' | 'tatamotors' | 'ntpc' | 'titan' | 'nvda' | 'amzn' | 'meta' | 'msft' | 'googl' | 'tsla' | 'nflx' | 'wipro' | 'sunpharma' | 'hcltech' | 'maruti' | 'adanient' | 'hindunilvr' | 'itc' | 'powergrid' | 'tatasteel' | 'coalindia' | 'asianpaint' | 'nestleind' | 'jswsteel' | 'cipla' | 'techm' | 'tatacomm' | 'abcapital' | 'visa'
+type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | 'bajajfin' | 'bajajauto' | 'tcs' | 'hdfcbank' | 'kotakbank' | 'tatamotors' | 'ntpc' | 'titan' | 'nvda' | 'amzn' | 'meta' | 'msft' | 'googl' | 'tsla' | 'nflx' | 'wipro' | 'sunpharma' | 'hcltech' | 'maruti' | 'adanient' | 'hindunilvr' | 'itc' | 'powergrid' | 'tatasteel' | 'coalindia' | 'asianpaint' | 'nestleind' | 'jswsteel' | 'cipla' | 'techm' | 'tatacomm' | 'abcapital' | 'mahindra' | 'visa'
   | 'aal' | 'dal' | 'ual' | 'luv' | 'ba' | 'jpm' | 'bac' | 'wfc' | 'gs' | 'ms'
   | 'axp' | 'mastercard' | 'pypl' | 'coin' | 'hood' | 'sofi' | 'pltr' | 'snow' | 'crm' | 'adbe'
   | 'orcl' | 'csco' | 'ibm' | 'intc' | 'amd' | 'qcom' | 'avgo' | 'ko' | 'pep' | 'wmt'
@@ -413,6 +419,7 @@ function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
     COALINDIA: 'coalindia', ASIANPAINT: 'asianpaint', NESTLEIND: 'nestleind',
     JSWSTEEL: 'jswsteel', CIPLA: 'cipla', TECHM: 'techm',
     TATACOMM: 'tatacomm', ABCAPITAL: 'abcapital',
+    M_M: 'mahindra', MAHINDRA: 'mahindra',
     V: 'visa', VISA: 'visa',
     // ---- 50 new brand wordmarks ----
     AAL: 'aal', DAL: 'dal', UAL: 'ual', LUV: 'luv', BA: 'ba',
@@ -494,6 +501,16 @@ function Wordmark({
 
 
 function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuiltInLogo>> }) {
+  if (kind === 'mahindra') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <path d="M31.9 10.5c7.9 11.8 14.4 25.3 18.3 40.3h-9.4C38.7 40.7 35.7 31.4 31.9 23c-3.8 8.4-6.8 17.7-8.9 27.8h-9.3c3.9-15 10.3-28.5 18.2-40.3Z" fill="#E31837" />
+        <path d="M32 29.1c2.5 6.5 4.6 13.8 6.1 21.7H25.9c1.5-7.9 3.6-15.2 6.1-21.7Z" fill="#B5122B" opacity="0.95" />
+      </svg>
+    );
+  }
+
   if (kind === 'axis') {
     return (
       <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
@@ -1333,7 +1350,7 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
   // Older built-ins (sbi, tsla, apple, nvda, msft, ...) stay in the FALLBACK
   // slot below so their real fetched image logos win when available.
   const TOP_PRIORITY_BUILTINS = new Set<BuiltInLogoKind>([
-    'visa',
+    'mahindra', 'visa',
     'aal','dal','ual','luv','ba','jpm','bac','wfc','gs','ms','axp','mastercard',
     'pypl','coin','hood','sofi','pltr','snow','crm','adbe','orcl','csco','ibm',
     'intc','amd','qcom','avgo','ko','pep','wmt','cost','tgt','hd','nke','sbux',
