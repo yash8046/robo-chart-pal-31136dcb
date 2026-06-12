@@ -21,6 +21,7 @@ const NAV: Array<{ to: string; label: string; icon: any; end?: boolean; require?
   { to: '/admin/ai', label: 'AI Control', icon: Brain, require: ['admin', 'analyst'] },
   { to: '/admin/ai-models', label: 'AI Models', icon: Cpu, require: 'super_admin' },
   { to: '/admin/credits', label: 'Credits', icon: CreditCard, require: 'admin' },
+  { to: '/admin/pricing', label: 'Regional Pricing', icon: CreditCard, require: 'admin' },
   { to: '/admin/ads', label: 'Ad Monetization', icon: Megaphone, require: 'admin' },
   { to: '/admin/promos', label: 'Promo Popups', icon: Megaphone, require: 'admin' },
   { to: '/admin/revenue', label: 'Revenue', icon: BarChart3, require: ['admin', 'analyst'] },

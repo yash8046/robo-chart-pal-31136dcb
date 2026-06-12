@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getApiSetting } from "../_shared/apiSettings.ts";
+import { PRODUCT_TO_PLAN, resolveServerPrice, ipCountryFromHeaders, toMinorUnits } from "../_shared/regionalPricing.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -69,7 +70,41 @@ Deno.serve(async (req) => {
         : null;
     if (!product) return json({ error: "Unknown productId" }, 400);
 
-    const amountPaise = Math.round(product.amountInr * 100);
+    // ── Regional pricing override (subscriptions only) ─────────────────
+    // Razorpay India processes INR only, so the charge stays in INR. We use the
+    // authoritative IN price from plan_prices, and audit-log the user's regional
+    // price for reconciliation. Top-ups keep their fixed INR prices.
+    const billingCountry = typeof body?.billing_country === "string" ? body.billing_country : null;
+    const ipCountry = ipCountryFromHeaders(req);
+    let chargeAmountInr = product.amountInr;
+
+    if (product.type === "subs") {
+      const mapped = PRODUCT_TO_PLAN[productId];
+      if (mapped) {
+        // 1) Display price (for audit) based on user's resolved country.
+        await resolveServerPrice({
+          admin,
+          userId: user.id,
+          plan_code: mapped.plan_code,
+          billing_period: mapped.billing_period,
+          billingCountry,
+          ipCountry,
+          source: "razorpay-create-order:display",
+        });
+        // 2) Authoritative INR charge from the IN row.
+        const { data: inRow } = await admin
+          .from("plan_prices")
+          .select("amount")
+          .eq("plan_code", mapped.plan_code)
+          .eq("billing_period", mapped.billing_period)
+          .eq("country_code", "IN")
+          .eq("active", true)
+          .maybeSingle();
+        if (inRow?.amount) chargeAmountInr = Number(inRow.amount);
+      }
+    }
+
+    const amountPaise = Math.round(chargeAmountInr * 100);
     if (amountPaise < 100) return json({ error: "Amount below minimum" }, 400);
 
     const receipt = `rcpt_${user.id.slice(0, 8)}_${Date.now()}`.slice(0, 40);

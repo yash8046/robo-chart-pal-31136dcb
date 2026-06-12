@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
 import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, AlertTriangle, Flame, CalendarCheck, Gem, Sparkles, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -16,6 +16,8 @@ import { CreditsHeaderTotal, DAILY_REWARD_AMOUNTS, getRewardDayIndexFromStreak, 
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import GlassPopup from '@/components/ui/glass-popup';
 import { haptics } from '@/lib/haptics';
+import { usePricing } from '@/hooks/usePricing';
+import { formatLocalPrice, PLAN_CODE_TO_SUBSCRIPTION, type PlanCode } from '@/lib/regionalPricing';
 
 const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', string[]> = {
   starter_plus: ['20 Monthly Credits', '5 Daily Credits', 'Basic AI Reports', 'Trade History', '10 SIP Limit', 'Ads Supported'],
@@ -23,7 +25,7 @@ const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', string[]> = {
   pro: ['250 Monthly Credits', '5 Daily Credits', 'Advanced AI Reports', 'Priority Analysis', 'Unlimited SIPs', 'Ad-Free'],
 };
 
-const PLAN_CARDS: {
+type PlanCard = {
   id: PlanType;
   name: string;
   price: string;
@@ -33,17 +35,14 @@ const PLAN_CARDS: {
   tone: 'starter' | 'trader' | 'pro';
   features: string[];
   ctaLabel: string;
-}[] = [
-  { id: 'starter_plus', name: 'Starter', price: '₹99', period: '/month', icon: Zap, tone: 'starter', features: COMPACT_FEATURES.starter_plus, ctaLabel: 'Get Started' },
-  { id: 'trader', name: 'Trader', price: '₹299', period: '/month', icon: Star, tone: 'trader', features: COMPACT_FEATURES.trader, ctaLabel: 'Choose Plan' },
-  { id: 'pro', name: 'Pro', price: '₹499', period: '/month', icon: Crown, tone: 'pro', features: COMPACT_FEATURES.pro, ctaLabel: 'Go Pro' },
-];
+};
 
-const YEARLY_PLAN_CARDS: typeof PLAN_CARDS = [
-  { id: 'starter_plus', name: 'Starter', price: '₹999', originalPrice: '₹1188', period: '/year', icon: Zap, tone: 'starter', features: COMPACT_FEATURES.starter_plus, ctaLabel: 'Get Started' },
-  { id: 'trader', name: 'Trader', price: '₹2999', originalPrice: '₹3588', period: '/year', icon: Star, tone: 'trader', features: COMPACT_FEATURES.trader, ctaLabel: 'Choose Plan' },
-  { id: 'pro', name: 'Pro', price: '₹4999', originalPrice: '₹5988', period: '/year', icon: Crown, tone: 'pro', features: COMPACT_FEATURES.pro, ctaLabel: 'Go Pro' },
-];
+const PLAN_META: Record<PlanCode, { name: string; icon: typeof Zap; tone: 'starter' | 'trader' | 'pro'; ctaLabel: string; featuresKey: 'starter_plus' | 'trader' | 'pro' }> = {
+  basic: { name: 'Basic', icon: Zap,   tone: 'starter', ctaLabel: 'Get Started', featuresKey: 'starter_plus' },
+  pro:   { name: 'Pro',   icon: Star,  tone: 'trader',  ctaLabel: 'Choose Plan', featuresKey: 'trader' },
+  elite: { name: 'Elite', icon: Crown, tone: 'pro',     ctaLabel: 'Go Elite',    featuresKey: 'pro' },
+};
+const PLAN_ORDER: PlanCode[] = ['basic', 'pro', 'elite'];
 
 const CREDIT_PACKS = [
   { credits: 25, price: '₹49', productId: PLAY_PRODUCT_IDS.topups.credits_25 },
@@ -146,6 +145,35 @@ export default function CreditsPage() {
   const [forceUpdate, setForceUpdate] = useState(false);
   const [purchaseCelebration, setPurchaseCelebration] = useState<{ title: string; subtitle: string; creditsAdded?: number } | null>(null);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
+  const { payload: pricingPayload, priceOf: priceOfPlan } = usePricing();
+
+  const buildCards = useCallback((period: 'monthly' | 'yearly'): PlanCard[] => {
+    return PLAN_ORDER.map((code) => {
+      const meta = PLAN_META[code];
+      const row = priceOfPlan(code, period);
+      const monthlyRow = period === 'yearly' ? priceOfPlan(code, 'monthly') : null;
+      const symbol = pricingPayload?.country.currency_symbol || '₹';
+      const currency = pricingPayload?.country.currency_code || 'INR';
+      const priceLabel = row ? formatLocalPrice(row.amount, symbol, currency) : '—';
+      const original = period === 'yearly' && monthlyRow
+        ? formatLocalPrice(monthlyRow.amount * 12, symbol, currency)
+        : undefined;
+      return {
+        id: PLAN_CODE_TO_SUBSCRIPTION[code] as PlanType,
+        name: meta.name,
+        price: priceLabel,
+        originalPrice: original,
+        period: period === 'yearly' ? '/year' : '/month',
+        icon: meta.icon,
+        tone: meta.tone,
+        features: COMPACT_FEATURES[meta.featuresKey],
+        ctaLabel: meta.ctaLabel,
+      };
+    });
+  }, [pricingPayload, priceOfPlan]);
+
+  const PLAN_CARDS = useMemo(() => buildCards('monthly'), [buildCards]);
+  const YEARLY_PLAN_CARDS = useMemo(() => buildCards('yearly'), [buildCards]);
 
   const { streak: gamificationStreak } = useGamificationContext();
   const effectiveStreak = Math.max(
@@ -551,6 +579,11 @@ export default function CreditsPage() {
                 <div>
                   <h2 className="text-lg font-black tracking-tight text-foreground">Choose Your Plan</h2>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">Unlock the full Algo Insight experience</p>
+                  {pricingPayload?.country && (
+                    <p className="mt-1 text-[10px] font-semibold text-muted-foreground">
+                      Pricing in {pricingPayload.country.country_name} · {pricingPayload.country.currency_code}
+                    </p>
+                  )}
                 </div>
                 {/* Pill segmented toggle with sliding indicator */}
                 <div
