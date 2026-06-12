@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarCheck, Check, Coins, Flame, Gift, Gem, Loader2, Sparkles, Timer, Trophy, X, Zap } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
@@ -9,6 +10,8 @@ import { useGamificationContext } from '@/contexts/GamificationContext';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import AnimatedNumber from '@/components/AnimatedNumber';
+
+const IS_NATIVE_APP = Capacitor.isNativePlatform();
 
 export const DAILY_REWARD_AMOUNTS = [1, 1, 2, 2, 2, 3, 5] as const;
 
@@ -247,14 +250,17 @@ export function DailyRewardPopup() {
 
   const handleWatchAd = useCallback(async () => {
     if (watchingAd) return;
+    if (!IS_NATIVE_APP) {
+      toast.info('Rewarded ads are only available in the mobile app.');
+      return;
+    }
     setWatchingAd(true);
     try {
-      try {
-        const { showRewardedAd } = await import('@/lib/adService');
-        await showRewardedAd('daily_reward_bonus');
-      } catch {
-        // No ad available (web/dev) — still grant the credit so the
-        // affordance isn't silently broken in non-ad environments.
+      const { showRewardedAd } = await import('@/lib/adService');
+      const result = await showRewardedAd('Earn Credits');
+      if (!result.granted || !result.adShown) {
+        toast.error('Ad not ready yet. Please try again in a moment.');
+        return;
       }
       const ok = await addCredits(1, 'ad_reward');
       if (ok) {
@@ -345,19 +351,21 @@ export function DailyRewardPopup() {
             {claiming ? 'Claiming…' : canClaimDaily && claimedDay !== currentDayIndex ? 'Claim Reward' : 'Next reward tomorrow'}
           </button>
 
-          <button
-            type="button"
-            onClick={handleWatchAd}
-            disabled={watchingAd}
-            className="relative z-10 mt-3 flex min-h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-[16px] border px-5 text-sm font-black text-foreground transition-all active:scale-[0.98] disabled:opacity-60"
-            style={{
-              background: 'linear-gradient(135deg, hsl(var(--warning) / 0.18), hsl(var(--primary) / 0.12))',
-              borderColor: 'hsl(var(--warning) / 0.32)',
-            }}
-          >
-            {watchingAd ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-warning" />}
-            {watchingAd ? 'Loading ad…' : 'Watch Ad · +1 Credit'}
-          </button>
+          {IS_NATIVE_APP && (
+            <button
+              type="button"
+              onClick={handleWatchAd}
+              disabled={watchingAd}
+              className="relative z-10 mt-3 flex min-h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-[16px] border px-5 text-sm font-black text-foreground transition-all active:scale-[0.98] disabled:opacity-60"
+              style={{
+                background: 'linear-gradient(135deg, hsl(var(--warning) / 0.18), hsl(var(--primary) / 0.12))',
+                borderColor: 'hsl(var(--warning) / 0.32)',
+              }}
+            >
+              {watchingAd ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-warning" />}
+              {watchingAd ? 'Loading ad…' : 'Watch Ad · +1 Credit'}
+            </button>
+          )}
         </section>
       </div>
     </div>,

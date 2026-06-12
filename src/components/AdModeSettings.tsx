@@ -217,12 +217,23 @@ function Toggle({ on, onChange, label, sub, info }: {
         {sub && <p className="text-[10px] text-muted-foreground/70 mt-0.5">{sub}</p>}
       </button>
       {info && <InfoButton {...info} />}
-      <button onClick={() => onChange(!on)} className="w-10 h-6 rounded-full transition-colors shrink-0 relative" style={{
-        background: on ? 'hsl(var(--primary))' : 'hsl(var(--muted))',
-      }}>
-        <div className="absolute top-0.5 w-5 h-5 rounded-full bg-background transition-all" style={{
-          left: on ? '20px' : '2px',
-        }} />
+      <button
+        onClick={() => onChange(!on)}
+        aria-pressed={on}
+        className="w-11 h-6 rounded-full transition-colors shrink-0 relative border"
+        style={{
+          background: on ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground) / 0.35)',
+          borderColor: on ? 'hsl(var(--primary))' : 'hsl(var(--border))',
+        }}
+      >
+        <div
+          className="absolute top-0.5 w-5 h-5 rounded-full transition-all"
+          style={{
+            left: on ? '22px' : '2px',
+            background: '#ffffff',
+            boxShadow: '0 1px 3px rgba(0,0,0,0.35)',
+          }}
+        />
       </button>
     </div>
   );

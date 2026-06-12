@@ -730,33 +730,35 @@ export default function CreditsPage() {
               </div>
             </section>
 
-            <GlassSection className="p-0">
-              <button
-                onClick={handleWatchAd}
-                disabled={adLoading || loading}
-                className="flex w-full items-center gap-3 rounded-3xl p-4 text-left transition-all duration-200 ease-material active:scale-[0.98] disabled:opacity-50"
-              >
-                <span
-                  className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl"
-                  style={{
-                    background: 'linear-gradient(135deg, hsl(var(--gain) / 0.18), hsl(var(--primary) / 0.10))',
-                    boxShadow: '0 0 18px hsl(var(--gain) / 0.18)',
-                  }}
+            {Capacitor.isNativePlatform() && (
+              <GlassSection className="p-0">
+                <button
+                  onClick={handleWatchAd}
+                  disabled={adLoading || loading}
+                  className="flex w-full items-center gap-3 rounded-3xl p-4 text-left transition-all duration-200 ease-material active:scale-[0.98] disabled:opacity-50"
                 >
-                  {adLoading ? <Loader2 className="h-5 w-5 animate-spin text-gain" /> : <Play className="h-5 w-5 text-gain" fill="currentColor" />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold text-foreground">Watch Ads & Earn Credits</span>
-                  <span className="mt-0.5 block text-[11px] text-muted-foreground">+1 credit per ad · No daily limit</span>
-                </span>
-                <span
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full border"
-                  style={{ background: 'hsl(var(--background) / 0.55)', borderColor: 'hsl(var(--border) / 0.6)' }}
-                >
-                  <ArrowLeft className="h-3.5 w-3.5 rotate-180 text-foreground" />
-                </span>
-              </button>
-            </GlassSection>
+                  <span
+                    className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl"
+                    style={{
+                      background: 'linear-gradient(135deg, hsl(var(--gain) / 0.18), hsl(var(--primary) / 0.10))',
+                      boxShadow: '0 0 18px hsl(var(--gain) / 0.18)',
+                    }}
+                  >
+                    {adLoading ? <Loader2 className="h-5 w-5 animate-spin text-gain" /> : <Play className="h-5 w-5 text-gain" fill="currentColor" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold text-foreground">Watch Ads & Earn Credits</span>
+                    <span className="mt-0.5 block text-[11px] text-muted-foreground">+1 credit per ad · No daily limit</span>
+                  </span>
+                  <span
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full border"
+                    style={{ background: 'hsl(var(--background) / 0.55)', borderColor: 'hsl(var(--border) / 0.6)' }}
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5 rotate-180 text-foreground" />
+                  </span>
+                </button>
+              </GlassSection>
+            )}
 
             <GlassSection className="p-3.5">
               <div className="mb-3 flex items-center justify-between gap-3 text-sm font-bold text-foreground">

@@ -6,7 +6,7 @@ import { useCryptoStore } from '@/stores/cryptoStore';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import { formatINR, formatMoneyINR, getUsdToInrRate, getActiveCurrency, currentCurrencySymbol } from '@/lib/exchangeRate';
+import { formatINR, formatMoneyINR, formatPrice, getUsdToInrRate, getActiveCurrency, currentCurrencySymbol } from '@/lib/exchangeRate';
 import { calculateCharges } from '@/lib/tradingCharges';
 import { trackActionForAd } from '@/lib/adService';
 import { calculateBracketOrder, getBracketErrorMessage, formatSignedINR } from '@/lib/bracketOrder';
@@ -290,7 +290,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
         toast.success(
           willFillNow
             ? 'Limit order queued — will fill at next tick'
-            : `Limit ${side} order queued at ${formatINR(limitPriceValue)}`,
+            : `Limit ${side} order queued at ${formatPrice(limitPriceUsd, 'USD')}`,
         );
         trackActionForAd('order');
         setTimeout(() => { onClose(); }, 1500);
@@ -414,7 +414,9 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
               />
               {limitPriceValue > 0 && usdToInr > 0 && (
                 <p className="text-[10px] text-muted-foreground/55 font-mono">
-                  Trigger: {formatINR(limitPriceValue)} · ≈ ${(limitPriceValue / usdToInr).toFixed(2)} USD
+                  {/* Use the USD-anchored value via live FX so the preview matches exactly
+                      what the user typed (no fixed-peg drift). */}
+                  Trigger: {formatPrice(limitPriceValue / usdToInr, 'USD')} · ≈ ${(limitPriceValue / usdToInr).toFixed(2)} USD
                 </p>
               )}
             </div>

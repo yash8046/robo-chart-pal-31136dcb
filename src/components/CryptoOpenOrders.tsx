@@ -3,7 +3,7 @@ import { Clock3, Hourglass, XCircle, Target, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import CryptoLogo from '@/components/CryptoLogo';
 import { CRYPTO_PAIRS, useCryptoStore, type CryptoLimitOrder } from '@/stores/cryptoStore';
-import { formatINR } from '@/lib/exchangeRate';
+import { formatINR, formatPrice } from '@/lib/exchangeRate';
 import { useAuth } from '@/contexts/AuthContext';
 
 type Group =
@@ -108,7 +108,11 @@ export default function CryptoOpenOrders() {
                 <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/15 pt-3">
                   <div>
                     <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{isBuy ? 'Limit' : 'Target'}</p>
-                    <p className="font-mono text-[11px] font-bold text-foreground/80">{formatINR(o.limitPriceInr)}</p>
+                    {/* Crypto limit prices are anchored in USD — render via the live FX rate
+                        so the displayed value EXACTLY matches what the user typed (was
+                        previously routed through the fixed 1USD=100INR account peg, which
+                        made e.g. $570 appear as ~$550). */}
+                    <p className="font-mono text-[11px] font-bold text-foreground/80">{formatPrice(o.limitPriceUsd, 'USD')}</p>
                   </div>
                   <div>
                     <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Qty</p>
@@ -117,7 +121,7 @@ export default function CryptoOpenOrders() {
                   <div>
                     <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{isBuy ? 'Cash on Hold' : 'Crypto on Hold'}</p>
                     <p className="font-mono text-[11px] font-bold text-warning/80">
-                      {isBuy ? formatINR(o.lockedAmountInr || (o.limitPriceInr * o.quantity)) : `${o.quantity} ${baseAsset}`}
+                      {isBuy ? formatPrice(o.limitPriceUsd * o.quantity, 'USD') : `${o.quantity} ${baseAsset}`}
                     </p>
                   </div>
                 </div>
@@ -178,19 +182,23 @@ export default function CryptoOpenOrders() {
               <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/15 pt-3">
                 <div>
                   <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Entry</p>
-                  <p className="font-mono text-[11px] font-bold text-foreground/80">{entryInr > 0 ? formatINR(entryInr) : '—'}</p>
+                  <p className="font-mono text-[11px] font-bold text-foreground/80">{g.parent?.limitPriceUsd ? formatPrice(g.parent.limitPriceUsd, 'USD') : '—'}</p>
                 </div>
                 <div>
                   <p className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-loss/70">
                     <ShieldAlert className="h-2.5 w-2.5" /> SL
                   </p>
-                  <p className="font-mono text-[11px] font-bold text-loss/85">{slInr > 0 ? formatINR(slInr) : '—'}</p>
+                  <p className="font-mono text-[11px] font-bold text-loss/85">{g.sl?.limitPriceUsd || g.parent?.stopLossPriceUsd
+                    ? formatPrice((g.sl?.limitPriceUsd ?? g.parent?.stopLossPriceUsd) as number, 'USD')
+                    : '—'}</p>
                 </div>
                 <div>
                   <p className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-gain/70">
                     <Target className="h-2.5 w-2.5" /> TP
                   </p>
-                  <p className="font-mono text-[11px] font-bold text-gain/85">{tpInr > 0 ? formatINR(tpInr) : '—'}</p>
+                  <p className="font-mono text-[11px] font-bold text-gain/85">{g.tp?.limitPriceUsd || g.parent?.targetPriceUsd
+                    ? formatPrice((g.tp?.limitPriceUsd ?? g.parent?.targetPriceUsd) as number, 'USD')
+                    : '—'}</p>
                 </div>
                 <div>
                   <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Qty</p>
@@ -202,7 +210,7 @@ export default function CryptoOpenOrders() {
                   </p>
                   <p className="font-mono text-[11px] font-bold text-warning/80">
                     {parentPending
-                      ? formatINR(g.parent?.lockedAmountInr || (entryInr * repr.quantity))
+                      ? (g.parent?.limitPriceUsd ? formatPrice(g.parent.limitPriceUsd * repr.quantity, 'USD') : '—')
                       : 'OCO: first leg to fill cancels the other'}
                   </p>
                 </div>
