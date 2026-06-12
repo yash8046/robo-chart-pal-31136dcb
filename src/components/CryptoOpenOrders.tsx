@@ -3,7 +3,7 @@ import { Clock3, Hourglass, XCircle, Target, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import CryptoLogo from '@/components/CryptoLogo';
 import { CRYPTO_PAIRS, useCryptoStore, type CryptoLimitOrder } from '@/stores/cryptoStore';
-import { formatINR, formatPrice } from '@/lib/exchangeRate';
+import { formatPrice } from '@/lib/exchangeRate';
 import { useAuth } from '@/contexts/AuthContext';
 
 type Group =
@@ -133,9 +133,6 @@ export default function CryptoOpenOrders() {
           const repr = g.parent || g.sl || g.tp!;
           const pair = CRYPTO_PAIRS.find((p) => p.symbol === g.pair);
           const baseAsset = pair?.baseAsset || g.pair.replace('USDT', '');
-          const entryInr = g.parent?.limitPriceInr ?? 0;
-          const slInr = g.sl?.limitPriceInr ?? (g.parent?.stopLossPriceUsd ? g.parent.stopLossPriceUsd * (g.parent.limitPriceInr / g.parent.limitPriceUsd) : 0);
-          const tpInr = g.tp?.limitPriceInr ?? (g.parent?.targetPriceUsd ? g.parent.targetPriceUsd * (g.parent.limitPriceInr / g.parent.limitPriceUsd) : 0);
           const parentPending = g.parent?.status === 'pending';
           const cancelTargetId = parentPending ? g.parent!.id : (g.sl?.id || g.tp?.id || repr.id);
           const handleCancelGroup = async () => {

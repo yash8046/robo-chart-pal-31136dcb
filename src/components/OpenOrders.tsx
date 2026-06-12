@@ -1,4 +1,4 @@
-import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { formatINR, formatMoneyINR, formatCompactINR as formatCompact, formatPrice } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -99,6 +99,16 @@ function badgeFor(state: OrderUiState): BadgeSpec {
 
   }
 }
+
+const INDIAN_YAHOO_SUFFIXES = ['.NS', '.BO'];
+const INDIAN_INDEX_SYMBOLS = ['^NSEI', '^BSESN', '^NSEBANK'];
+const isUsStockOrder = (order: { yahooSymbol?: string }) => {
+  const yahoo = order.yahooSymbol || '';
+  if (!yahoo) return false;
+  return !INDIAN_YAHOO_SUFFIXES.some((suffix) => yahoo.endsWith(suffix)) && !INDIAN_INDEX_SYMBOLS.includes(yahoo);
+};
+const formatOrderMoney = (amountInr: number, order: { yahooSymbol?: string }) =>
+  isUsStockOrder(order) ? formatPrice(amountInr, 'INR') : formatINR(amountInr);
 
 const TONE_CLASSES: Record<BadgeSpec['tone'], string> = {
   queued: 'bg-primary/10 text-primary/90',
@@ -286,7 +296,7 @@ export default function OpenOrders() {
               <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/15 pt-3">
                 <div>
                   <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{order.side === 'sell' ? 'Target' : 'Limit'}</p>
-                  <p className="font-mono text-[11px] font-bold text-foreground/80">{formatINR(order.limitPrice)}</p>
+                  <p className="font-mono text-[11px] font-bold text-foreground/80">{formatOrderMoney(order.limitPrice, order)}</p>
                 </div>
                 <div>
                   <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">Qty</p>
@@ -295,7 +305,7 @@ export default function OpenOrders() {
                 <div>
                   <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/35">{order.side === 'sell' ? 'Shares on Hold' : 'Cash on Hold'}</p>
                   <p className="font-mono text-[11px] font-bold text-warning/80">
-                    {order.side === 'sell' ? `${order.quantity} shares` : formatINR(order.lockedAmount)}
+                    {order.side === 'sell' ? `${order.quantity} shares` : formatOrderMoney(order.lockedAmount, order)}
                   </p>
 
                 </div>
