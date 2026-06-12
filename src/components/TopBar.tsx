@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Activity, Zap, BarChart3, Bitcoin, FlaskConical, Blocks } from 'lucide-react';
-import { requireAuth } from '@/lib/guestMode';
+import { promptAuth } from '@/lib/guestMode';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsMobile } from '@/hooks/use-mobile';
