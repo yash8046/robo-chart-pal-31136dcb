@@ -42,8 +42,8 @@ export interface PlanPrice {
 
 export interface PricingPayload {
   country: {
-    code: string;
-    name: string;
+    country_code: string;
+    country_name: string;
     currency_code: string;
     currency_symbol: string;
     tier_code: string;
