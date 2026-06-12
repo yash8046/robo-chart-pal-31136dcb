@@ -25,7 +25,7 @@ const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', string[]> = {
   pro: ['250 Monthly Credits', '5 Daily Credits', 'Advanced AI Reports', 'Priority Analysis', 'Unlimited SIPs', 'Ad-Free'],
 };
 
-const PLAN_CARDS: {
+type PlanCard = {
   id: PlanType;
   name: string;
   price: string;
@@ -35,17 +35,14 @@ const PLAN_CARDS: {
   tone: 'starter' | 'trader' | 'pro';
   features: string[];
   ctaLabel: string;
-}[] = [
-  { id: 'starter_plus', name: 'Starter', price: '₹99', period: '/month', icon: Zap, tone: 'starter', features: COMPACT_FEATURES.starter_plus, ctaLabel: 'Get Started' },
-  { id: 'trader', name: 'Trader', price: '₹299', period: '/month', icon: Star, tone: 'trader', features: COMPACT_FEATURES.trader, ctaLabel: 'Choose Plan' },
-  { id: 'pro', name: 'Pro', price: '₹499', period: '/month', icon: Crown, tone: 'pro', features: COMPACT_FEATURES.pro, ctaLabel: 'Go Pro' },
-];
+};
 
-const YEARLY_PLAN_CARDS: typeof PLAN_CARDS = [
-  { id: 'starter_plus', name: 'Starter', price: '₹999', originalPrice: '₹1188', period: '/year', icon: Zap, tone: 'starter', features: COMPACT_FEATURES.starter_plus, ctaLabel: 'Get Started' },
-  { id: 'trader', name: 'Trader', price: '₹2999', originalPrice: '₹3588', period: '/year', icon: Star, tone: 'trader', features: COMPACT_FEATURES.trader, ctaLabel: 'Choose Plan' },
-  { id: 'pro', name: 'Pro', price: '₹4999', originalPrice: '₹5988', period: '/year', icon: Crown, tone: 'pro', features: COMPACT_FEATURES.pro, ctaLabel: 'Go Pro' },
-];
+const PLAN_META: Record<PlanCode, { name: string; icon: typeof Zap; tone: 'starter' | 'trader' | 'pro'; ctaLabel: string; featuresKey: 'starter_plus' | 'trader' | 'pro' }> = {
+  basic: { name: 'Basic', icon: Zap,   tone: 'starter', ctaLabel: 'Get Started', featuresKey: 'starter_plus' },
+  pro:   { name: 'Pro',   icon: Star,  tone: 'trader',  ctaLabel: 'Choose Plan', featuresKey: 'trader' },
+  elite: { name: 'Elite', icon: Crown, tone: 'pro',     ctaLabel: 'Go Elite',    featuresKey: 'pro' },
+};
+const PLAN_ORDER: PlanCode[] = ['basic', 'pro', 'elite'];
 
 const CREDIT_PACKS = [
   { credits: 25, price: '₹49', productId: PLAY_PRODUCT_IDS.topups.credits_25 },
