@@ -197,17 +197,21 @@ Deno.serve(async (req) => {
       }
 
       // Hourly during session — fetch real top movers so the push is actionable.
+      // Bucket = which whole hour since open (stable across cron ticks → dedupes correctly).
       if (prefs.hourly && hourlyShouldFire(m, info.minutesOfDay)) {
+        const openMin = MARKETS[m].openH * 60 + MARKETS[m].openM;
+        const hourBucket = Math.floor((info.minutesOfDay - openMin) / 60);
         const snap = await buildMarketSnapshot(supabase, m);
         const body = snap?.body || "Tap to see the latest movers and your watchlist.";
         try {
           await supabase.functions.invoke("send-push", {
-            body: { user_ids: [u.user_id], title: `${MARKETS[m].emoji} ${MARKETS[m].label} • Top movers`, body, category: "market_session", data: { market: m, slot: "hourly", dedupe_key: `${m}_hourly_${info.minutesOfDay}` } },
+            body: { user_ids: [u.user_id], title: `${MARKETS[m].emoji} ${MARKETS[m].label} • Top movers`, body, category: "market_session", data: { market: m, slot: "hourly", dedupe_key: `${m}_hourly_${hourBucket}` } },
           });
           pushed++;
         } catch (e) {
           skipped.push({ user: u.user_id, slot: "hourly", err: String(e) });
         }
+
       }
     }
 
