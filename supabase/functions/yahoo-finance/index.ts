@@ -210,9 +210,11 @@ serve(async (req) => {
           const errData = JSON.parse(text);
           errorMsg = errData?.chart?.error?.description || errorMsg;
         } catch {}
-        // Cache transient errors briefly so a bad symbol doesn't hammer Yahoo.
+        // Cache transient errors in BOTH tiers so a bad symbol doesn't hammer Yahoo
+        // across the whole cluster.
         const payload = JSON.stringify({ error: errorMsg });
-        responseCache.set(cacheKey, { payload, expires: Date.now() + 30_000 });
+        responseCache.set(cacheKey, { payload, expires: Date.now() + 60_000 });
+        writeDbCache(cacheKey, payload, 60_000);
         return payload;
       }
 
