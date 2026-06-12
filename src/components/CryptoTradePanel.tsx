@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useCryptoData } from '@/hooks/useCryptoData';
-import { formatINR } from '@/lib/exchangeRate';
+import { formatINR, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { FlaskConical, TrendingUp, TrendingDown, Zap, Shield, Target, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -10,7 +10,6 @@ import { useSipTransactions } from '@/hooks/useSipData';
 import { trackActionForAd } from '@/lib/adService';
 import { haptics } from '@/lib/haptics';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
-import { VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 
 interface Props {
   forcedSide?: 'buy' | 'sell';
@@ -208,7 +207,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
         {/* Limit price (buy + limit mode) */}
         {side === 'buy' && orderType === 'limit' && (
           <div>
-            <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Limit Price (USD)</label>
+            <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Limit Price ({activeCcy === 'USD' ? 'USD' : 'INR'})</label>
             <input type="number" min="0" step="any" value={limitPriceUsd}
               onChange={e => setLimitPriceUsd(e.target.value)} placeholder="Buy when price reaches this"
               className="w-full bg-card/30 rounded-xl px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground/30 border-0 focus:outline-none focus:ring-1 focus:ring-primary/20 mt-0.5 transition-all" />
@@ -221,7 +220,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
             <div>
               <div className="flex items-center gap-1.5">
                 <Shield className="w-3 h-3 text-loss/70" />
-                <label className="text-[10px] text-loss/70 uppercase tracking-wider font-medium">Stop Loss (USD)</label>
+                <label className="text-[10px] text-loss/70 uppercase tracking-wider font-medium">Stop Loss ({activeCcy === 'USD' ? 'USD' : 'INR'})</label>
               </div>
               <input type="number" min="0" step="any" value={slUsd}
                 onChange={e => setSlUsd(e.target.value)} placeholder="Exit if price falls to..."
@@ -236,7 +235,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
             <div>
               <div className="flex items-center gap-1.5">
                 <Target className="w-3 h-3 text-gain/70" />
-                <label className="text-[10px] text-gain/70 uppercase tracking-wider font-medium">Target Profit (USD)</label>
+                <label className="text-[10px] text-gain/70 uppercase tracking-wider font-medium">Target Profit ({activeCcy === 'USD' ? 'USD' : 'INR'})</label>
               </div>
               <input type="number" min="0" step="any" value={tpUsd}
                 onChange={e => setTpUsd(e.target.value)} placeholder="Exit if price rises to..."
