@@ -84,9 +84,12 @@ function hourlyShouldFire(market: Market, minutesOfDay: number): boolean {
   const open = openH * 60 + openM;
   const close = closeH * 60 + closeM;
   if (minutesOfDay <= open || minutesOfDay >= close) return false;
-  // fire on every full hour after open (e.g. 10:30, 11:30, ... for IN)
-  return (minutesOfDay - open) % 60 === 0;
+  // Cron runs every 30 min. Fire when within the 30-min window around each
+  // hour mark since open (e.g. open=9:15 → fires once per 9:15-10:15, 10:15-11:15...).
+  const diff = (minutesOfDay - open) % 60;
+  return diff < 30;
 }
+
 
 function inQuietHours(localHour: number, qStart: number, qEnd: number): boolean {
   if (qStart === qEnd) return false;
@@ -136,7 +139,7 @@ Deno.serve(async (req) => {
 
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE);
   const now = Date.now();
-  const TOLERANCE = 3; // minutes — must be >= half the cron interval (*/5)
+  const TOLERANCE = 15; // minutes — must be >= half the cron interval (*/30)
 
   // Pull all users who have notifications enabled & at least one market selected.
   const { data: users, error } = await supabase
@@ -194,17 +197,21 @@ Deno.serve(async (req) => {
       }
 
       // Hourly during session — fetch real top movers so the push is actionable.
+      // Bucket = which whole hour since open (stable across cron ticks → dedupes correctly).
       if (prefs.hourly && hourlyShouldFire(m, info.minutesOfDay)) {
+        const openMin = MARKETS[m].openH * 60 + MARKETS[m].openM;
+        const hourBucket = Math.floor((info.minutesOfDay - openMin) / 60);
         const snap = await buildMarketSnapshot(supabase, m);
         const body = snap?.body || "Tap to see the latest movers and your watchlist.";
         try {
           await supabase.functions.invoke("send-push", {
-            body: { user_ids: [u.user_id], title: `${MARKETS[m].emoji} ${MARKETS[m].label} • Top movers`, body, category: "market_session", data: { market: m, slot: "hourly", dedupe_key: `${m}_hourly_${info.minutesOfDay}` } },
+            body: { user_ids: [u.user_id], title: `${MARKETS[m].emoji} ${MARKETS[m].label} • Top movers`, body, category: "market_session", data: { market: m, slot: "hourly", dedupe_key: `${m}_hourly_${hourBucket}` } },
           });
           pushed++;
         } catch (e) {
           skipped.push({ user: u.user_id, slot: "hourly", err: String(e) });
         }
+
       }
     }
 
