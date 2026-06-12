@@ -66,6 +66,7 @@ export interface CryptoLimitOrder {
 interface CryptoExecutionOptions {
   executionPriceUsd?: number;
   executionAccountPriceInr?: number;
+  executionDisplayCurrency?: 'INR' | 'USD';
 }
 
 function cryptoAccountPriceInr(usdPrice: number, currency: 'INR' | 'USD', usdToInr: number): number {
@@ -373,7 +374,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
 
     const state = get();
     const sharedBalance = useTradingStore.getState().balance;
-    const displayCurrency = options?.executionAccountPriceInr ? (getActiveCurrency() as 'INR' | 'USD') : inferCryptoPositionCurrency(state.positions.find((p) => p.pair === pair));
+    const displayCurrency = options?.executionDisplayCurrency ?? inferCryptoPositionCurrency(state.positions.find((p) => p.pair === pair));
     const forcedPrice = Number(options?.executionPriceUsd);
     const fresh = Number.isFinite(forcedPrice) && forcedPrice > 0
       ? { price: forcedPrice, timestamp: Date.now(), source: 'live-api' as const }
@@ -497,17 +498,20 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     const state = get();
     const pos = state.positions.find((p) => p.id === id);
     if (!pos) return false;
+    const displayCurrency = inferCryptoPositionCurrency(pos);
     const fresh = await fetchLiveTicker(pos.pair)
       .then(assertFreshCryptoTicker)
       .catch((err) => {
-        const fallbackUsdPrice = state.usdToInr > 0 ? pos.currentPrice / state.usdToInr : 0;
+        const fallbackUsdPrice = displayCurrency === 'USD'
+          ? pos.currentPrice / VIRTUAL_USD_INR_RATE
+          : state.usdToInr > 0 ? pos.currentPrice / state.usdToInr : 0;
         if (Date.now() - pos.timestamp <= 60_000 && fallbackUsdPrice > 0) {
           console.warn('[TradeExecutionPrice] live crypto ticker unavailable, using recent position price', { pair: pos.pair, err });
           return { price: fallbackUsdPrice, timestamp: pos.timestamp, source: 'live-websocket' as const };
         }
         throw err;
       });
-    const exitPrice = fresh.price * state.usdToInr;
+    const exitPrice = cryptoAccountPriceInr(fresh.price, displayCurrency, state.usdToInr);
     logTradePrice({ market: 'crypto', symbol: pos.pair, side: 'sell', price: exitPrice, timestamp: fresh.timestamp, source: fresh.source });
     const pnl = (exitPrice - pos.entryPrice) * pos.quantity;
     const trade: CryptoTrade = {
@@ -526,7 +530,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     });
 
     const results = await Promise.all([
-      supabase.from('paper_trades').insert({ id: trade.id, symbol: pos.pair, side: 'sell', price: exitPrice, quantity: pos.quantity, total: trade.total, pnl, market: 'crypto', currency: 'INR', user_id: userId }),
+      supabase.from('paper_trades').insert({ id: trade.id, symbol: pos.pair, side: 'sell', price: exitPrice, quantity: pos.quantity, total: trade.total, pnl, market: 'crypto', currency: displayCurrency, user_id: userId }),
       supabase.from('paper_positions').delete().eq('id', id),
       supabase.from('portfolio_balance').update({ balance: newBalance, updated_at: new Date().toISOString() }).eq('market', 'stock').eq('user_id', userId),
     ]);
