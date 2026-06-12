@@ -86,7 +86,7 @@ export default function DesktopSidebar() {
           <button
             onClick={() => {
               if (!user) {
-                requireAuth('Profile', 'Sign in to view your profile, track your progress, and manage settings.');
+                promptAuth('Profile', 'Sign in to view your profile, track your progress, and manage settings.');
                 return;
               }
               setSidebarOpen(true);
