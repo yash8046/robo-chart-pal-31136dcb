@@ -176,15 +176,12 @@ export function DailyRewardPopup() {
   }, [loading, seenKey, user]);
 
   useEffect(() => {
-    if (!user || loading || !seenKey) return;
-    if (!canClaimDaily) {
-      localStorage.setItem(seenKey, '1');
-      return;
-    }
-    if (sessionStorage.getItem('daily_reward_popup_dismissed_this_session') === today) return;
-    if (localStorage.getItem(seenKey) === '1') return;
+    if (!user || loading) return;
+    if (!canClaimDaily) return;
 
-    // Defer popup until guided tour is complete to avoid blocking onboarding.
+    // Always show the popup on every app launch when the user can still
+    // claim today's reward. We intentionally ignore previous
+    // "dismissed-this-session" / "seen-today" flags so users don't forget.
     const tryOpen = () => {
       if (!localStorage.getItem('tour_completed_v3')) return false;
       setOpen(true);
@@ -192,21 +189,18 @@ export function DailyRewardPopup() {
     };
     const timer = window.setTimeout(() => {
       if (tryOpen()) return;
-      // Poll until tour is finished, then open.
       const interval = window.setInterval(() => {
         if (tryOpen()) window.clearInterval(interval);
       }, 1000);
-      // Stop polling after 5 minutes to avoid leaks.
       window.setTimeout(() => window.clearInterval(interval), 5 * 60_000);
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [canClaimDaily, loading, seenKey, today, user]);
+  }, [canClaimDaily, loading, user]);
 
   const close = useCallback(() => {
-    if (seenKey) localStorage.setItem(seenKey, '1');
-    sessionStorage.setItem('daily_reward_popup_dismissed_this_session', today);
+    // Don't persist "seen" — we want it to reappear next launch if still unclaimed.
     setOpen(false);
-  }, [seenKey, today]);
+  }, []);
 
   const handleClaim = useCallback(async () => {
     if (claiming) return;
