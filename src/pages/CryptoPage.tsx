@@ -168,14 +168,14 @@ export default function CryptoPage() {
   const [searchTickers, setSearchTickers] = useState<Map<string, { price: number; changePercent: number }>>(new Map());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const { credits } = useCredits();
   const isLowCredits = credits !== null && credits <= 4;
   const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
   const avatarPreset = getAvatarPreset(avatarPresetId);
   const handleProfileClick = () => {
-    if (!user) {
+    if (!user || isGuest) {
       promptAuth('Profile', 'Sign in to view your profile, track your progress, and manage settings.');
       return;
     }

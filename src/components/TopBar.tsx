@@ -13,7 +13,7 @@ import DailyMissionsButton from '@/components/DailyMissionsButton';
 
 export default function TopBar() {
   const location = useLocation();
-  const { user, signOut } = useAuth();
+  const { user, signOut, isGuest } = useAuth();
   const isMobile = useIsMobile();
   const { credits } = useCredits();
   const isLowCredits = credits !== null && credits <= 4;
@@ -95,7 +95,7 @@ export default function TopBar() {
           {/* Profile button - opens sidebar or auth prompt */}
           <button
             onClick={() => {
-              if (!user) {
+              if (!user || isGuest) {
                 promptAuth('Profile', 'Sign in to view your profile, track your progress, and manage settings.');
                 return;
               }

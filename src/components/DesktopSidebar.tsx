@@ -20,7 +20,7 @@ const NAV_ITEMS = [
 
 export default function DesktopSidebar() {
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const cryptoEnabled = useFeatureEnabled('crypto_enabled');
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
@@ -85,7 +85,7 @@ export default function DesktopSidebar() {
         <div className="border-t border-sidebar-border/30 p-5">
           <button
             onClick={() => {
-              if (!user) {
+              if (!user || isGuest) {
                 promptAuth('Profile', 'Sign in to view your profile, track your progress, and manage settings.');
                 return;
               }

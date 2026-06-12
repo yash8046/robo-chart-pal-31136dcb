@@ -106,7 +106,7 @@ const Index = () => {
   const isLandscape = useIsLandscape();
   const isCompactDesktop = useIsCompactDesktop();
   const isPhoneLandscape = isMobile && isLandscape && typeof window !== 'undefined' && window.innerHeight < 520;
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const { credits } = useCredits();
   const [activeTab, setActiveTab] = useState<TabKey>('explore');
   const [searchFocused, setSearchFocused] = useState(false);
@@ -178,7 +178,7 @@ const Index = () => {
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
   const avatarPreset = getAvatarPreset(avatarPresetId);
   const handleProfileClick = () => {
-    if (!user) {
+    if (!user || isGuest) {
       promptAuth('Profile', 'Sign in to view your profile, track your progress, and manage settings.');
       return;
     }
