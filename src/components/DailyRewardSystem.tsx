@@ -151,6 +151,31 @@ export function DailyRewardPopup() {
   const seenKey = user ? `daily_reward_popup_seen:${user.id}:${today}` : '';
 
   useEffect(() => {
+    if (!user || loading) return;
+    const openRequestedReward = () => {
+      try { sessionStorage.removeItem('daily_reward_open_requested'); } catch {}
+      if (seenKey) localStorage.removeItem(seenKey);
+      sessionStorage.removeItem('daily_reward_popup_dismissed_this_session');
+      setOpen(true);
+    };
+
+    const hasRewardIntent = () => {
+      const hash = window.location.hash || '';
+      return sessionStorage.getItem('daily_reward_open_requested') === '1' || /dailyReward=1|daily_reward|claimDaily/i.test(hash);
+    };
+
+    const handleHashChange = () => { if (hasRewardIntent()) openRequestedReward(); };
+
+    if (hasRewardIntent()) openRequestedReward();
+    window.addEventListener('algo:open-daily-reward', openRequestedReward);
+    window.addEventListener('hashchange', handleHashChange);
+    return () => {
+      window.removeEventListener('algo:open-daily-reward', openRequestedReward);
+      window.removeEventListener('hashchange', handleHashChange);
+    };
+  }, [loading, seenKey, user]);
+
+  useEffect(() => {
     if (!user || loading || !seenKey) return;
     if (!canClaimDaily) {
       localStorage.setItem(seenKey, '1');

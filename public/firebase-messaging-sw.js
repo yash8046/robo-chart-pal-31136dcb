@@ -22,7 +22,7 @@ messaging.onBackgroundMessage((payload) => {
 
   const title = payload?.data?.title || 'Algo Insight';
   const body = payload?.data?.body || '';
-  const url = payload?.data?.url || '/';
+  const url = payload?.data?.deep_link || payload?.data?.deepLink || payload?.data?.url || '/';
   self.registration.showNotification(title, {
     body,
     icon: '/favicon.ico',
@@ -34,10 +34,22 @@ messaging.onBackgroundMessage((payload) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = event.notification?.data?.url || '/';
+  const raw = event.notification?.data || {};
+  const fcmData = raw?.FCM_MSG?.data || raw?.data || {};
+  let url = raw.url || raw.deep_link || raw.deepLink || fcmData.deep_link || fcmData.deepLink || fcmData.url || '/';
+  try {
+    if (/^https?:\/\//i.test(url)) {
+      const u = new URL(url);
+      url = u.hash || `${u.pathname}${u.search}` || '/';
+    }
+    url = String(url).replace(/^\/?#\/?/, '/').replace(/^\/stocks\//i, '/stock/');
+    if (!url.startsWith('/')) url = `/${url}`;
+    url = `/#${url}`;
+  } catch { url = '/'; }
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
       for (const w of wins) {
+        if ('navigate' in w) w.navigate(url);
         if ('focus' in w) return w.focus();
       }
       if (clients.openWindow) return clients.openWindow(url);
