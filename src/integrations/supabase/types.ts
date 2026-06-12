@@ -2200,6 +2200,27 @@ export type Database = {
         }
         Relationships: []
       }
+      stock_quotes_cache: {
+        Row: {
+          cache_key: string
+          created_at: string
+          expires_at: string
+          payload: Json
+        }
+        Insert: {
+          cache_key: string
+          created_at?: string
+          expires_at: string
+          payload: Json
+        }
+        Update: {
+          cache_key?: string
+          created_at?: string
+          expires_at?: string
+          payload?: Json
+        }
+        Relationships: []
+      }
       strategy_definitions: {
         Row: {
           created_at: string
@@ -3067,6 +3088,7 @@ export type Database = {
       cleanup_old_notifications: { Args: never; Returns: undefined }
       cleanup_order_execution_events: { Args: never; Returns: undefined }
       cleanup_pg_net_responses: { Args: never; Returns: undefined }
+      cleanup_stock_quotes_cache: { Args: never; Returns: undefined }
       consume_credits: {
         Args: {
           _amount: number
