@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useCryptoData } from '@/hooks/useCryptoData';
-import { formatINR } from '@/lib/exchangeRate';
+import { formatINR, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { FlaskConical, TrendingUp, TrendingDown, Zap, Shield, Target, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -9,6 +9,7 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { trackActionForAd } from '@/lib/adService';
 import { haptics } from '@/lib/haptics';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 interface Props {
   forcedSide?: 'buy' | 'sell';
@@ -23,6 +24,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
   const { livePrice } = useCryptoData(selectedPair, '1m');
   const { awardXP, unlockAchievement } = useGamificationContext();
   const { data: sipTransactions = [] } = useSipTransactions();
+  const activeCcy = useActiveCurrency();
 
   const [quantity, setQuantity] = useState('');
   const [side, setSide] = useState<'buy' | 'sell'>(forcedSide || 'buy');
@@ -47,25 +49,29 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
   const limitNum = parseFloat(limitPriceUsd) || 0;
   const slNum = parseFloat(slUsd) || 0;
   const tpNum = parseFloat(tpUsd) || 0;
+  const limitUsd = activeCcy === 'USD' ? limitNum : (usdToInr > 0 ? limitNum / usdToInr : 0);
+  const slPriceUsd = activeCcy === 'USD' ? slNum : (usdToInr > 0 ? slNum / usdToInr : 0);
+  const tpPriceUsd = activeCcy === 'USD' ? tpNum : (usdToInr > 0 ? tpNum / usdToInr : 0);
 
   // For BUY market: market price; BUY limit: limit price. SELL exits at live.
-  const orderPriceUsd = orderType === 'limit' && side === 'buy' ? limitNum : livePrice;
-  const orderPriceINR = orderPriceUsd * usdToInr;
+  const orderPriceUsd = orderType === 'limit' && side === 'buy' ? limitUsd : livePrice;
+  const orderPriceINR = activeCcy === 'USD' ? orderPriceUsd * VIRTUAL_USD_INR_RATE : orderPriceUsd * usdToInr;
   const total = orderPriceINR * qtyNum;
 
   // Auto-suggest SL/TP when switching into bracket mode.
   useEffect(() => {
     if (orderType === 'bracket' && side === 'sell' && livePrice > 0) {
-      if (!slUsd) setSlUsd((livePrice * 0.97).toFixed(4));
-      if (!tpUsd) setTpUsd((livePrice * 1.05).toFixed(4));
+      const factor = activeCcy === 'USD' ? 1 : usdToInr;
+      if (!slUsd) setSlUsd((livePrice * 0.97 * factor).toFixed(4));
+      if (!tpUsd) setTpUsd((livePrice * 1.05 * factor).toFixed(4));
     }
-  }, [orderType, side, livePrice]);
+  }, [activeCcy, orderType, side, livePrice, usdToInr]);
 
-  const bracketValid = orderType !== 'bracket' || (slNum > 0 && tpNum > 0 && slNum < livePrice && livePrice < tpNum);
+  const bracketValid = orderType !== 'bracket' || (slPriceUsd > 0 && tpPriceUsd > 0 && slPriceUsd < livePrice && livePrice < tpPriceUsd);
   const availableOrderTypes: OrderMode[] = side === 'buy' ? ['market', 'limit'] : ['market', 'bracket'];
 
   const canBuyMarket = livePrice > 0 && qtyNum > 0 && total <= balance;
-  const canBuyLimit = limitNum > 0 && qtyNum > 0 && (limitNum * qtyNum * usdToInr) <= balance;
+  const canBuyLimit = limitUsd > 0 && qtyNum > 0 && (limitUsd * qtyNum * (activeCcy === 'USD' ? VIRTUAL_USD_INR_RATE : usdToInr)) <= balance;
   const canSellMarket = heldQty > 0 && qtyNum > 0 && qtyNum <= heldQty && livePrice > 0;
   const canSellBracket = canSellMarket && bracketValid;
 
@@ -88,7 +94,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
     else if (side === 'buy' && orderType === 'limit') {
       if (!canBuyLimit) { toast.error('Insufficient balance or invalid limit'); return; }
       try {
-        const ok = await placeLimitOrder(selectedPair, limitNum, qtyNum, undefined, 'buy');
+        const ok = await placeLimitOrder(selectedPair, limitUsd, qtyNum, undefined, 'buy');
         if (!ok) { toast.error('Could not place limit order'); return; }
         setQuantity(''); setLimitPriceUsd(''); haptics.medium();
         toast.success('Limit buy order placed — funds locked'); trackActionForAd('order');
@@ -111,7 +117,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
         return;
       }
       try {
-        const ok = await placeSellBracketOnHolding(selectedPair, qtyNum, slNum, tpNum);
+        const ok = await placeSellBracketOnHolding(selectedPair, qtyNum, slPriceUsd, tpPriceUsd);
         if (!ok) { toast.error('Could not place bracket'); return; }
         setQuantity(''); setSlUsd(''); setTpUsd(''); haptics.heavy();
         toast.success('Bracket placed — SL & TP active'); trackActionForAd('order');
@@ -201,7 +207,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
         {/* Limit price (buy + limit mode) */}
         {side === 'buy' && orderType === 'limit' && (
           <div>
-            <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Limit Price (USD)</label>
+            <label className="text-[10px] text-muted-foreground/40 uppercase tracking-wider font-medium">Limit Price ({activeCcy === 'USD' ? 'USD' : 'INR'})</label>
             <input type="number" min="0" step="any" value={limitPriceUsd}
               onChange={e => setLimitPriceUsd(e.target.value)} placeholder="Buy when price reaches this"
               className="w-full bg-card/30 rounded-xl px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground/30 border-0 focus:outline-none focus:ring-1 focus:ring-primary/20 mt-0.5 transition-all" />
@@ -214,7 +220,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
             <div>
               <div className="flex items-center gap-1.5">
                 <Shield className="w-3 h-3 text-loss/70" />
-                <label className="text-[10px] text-loss/70 uppercase tracking-wider font-medium">Stop Loss (USD)</label>
+                <label className="text-[10px] text-loss/70 uppercase tracking-wider font-medium">Stop Loss ({activeCcy === 'USD' ? 'USD' : 'INR'})</label>
               </div>
               <input type="number" min="0" step="any" value={slUsd}
                 onChange={e => setSlUsd(e.target.value)} placeholder="Exit if price falls to..."
@@ -229,7 +235,7 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
             <div>
               <div className="flex items-center gap-1.5">
                 <Target className="w-3 h-3 text-gain/70" />
-                <label className="text-[10px] text-gain/70 uppercase tracking-wider font-medium">Target Profit (USD)</label>
+                <label className="text-[10px] text-gain/70 uppercase tracking-wider font-medium">Target Profit ({activeCcy === 'USD' ? 'USD' : 'INR'})</label>
               </div>
               <input type="number" min="0" step="any" value={tpUsd}
                 onChange={e => setTpUsd(e.target.value)} placeholder="Exit if price rises to..."

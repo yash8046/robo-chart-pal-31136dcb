@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { supabase } from '@/integrations/supabase/client';
-import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
+import { getUsdToInrRate, subscribeToRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { BookmarkPlus, BookmarkCheck, FlaskConical, TrendingUp, TrendingDown, Zap, Shield, Target, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -62,7 +62,7 @@ export default function TradePanel() {
   const rawPrice = currentAsset?.price || currentChartPrice || 0;
   const isUS = marketRegion === 'US' || (currentAsset && !isIndianSymbol(currentAsset.yahooSymbol));
   const price = isUS ? rawPrice * usdToInr : rawPrice;
-  const toInternalPrice = (value: number) => (activeCurrency === 'USD' && isUS ? value * usdToInr : value);
+  const toInternalPrice = (value: number) => (activeCurrency === 'USD' ? value * VIRTUAL_USD_INR_RATE : value);
   const limitPriceValue = toInternalPrice(Number(limitPrice));
   const slValue = toInternalPrice(Number(stopLossPrice));
   const tpValue = toInternalPrice(Number(targetPrice));
