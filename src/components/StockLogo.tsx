@@ -501,6 +501,16 @@ function Wordmark({
 
 
 function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuiltInLogo>> }) {
+  if (kind === 'mahindra') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <path d="M31.9 10.5c7.9 11.8 14.4 25.3 18.3 40.3h-9.4C38.7 40.7 35.7 31.4 31.9 23c-3.8 8.4-6.8 17.7-8.9 27.8h-9.3c3.9-15 10.3-28.5 18.2-40.3Z" fill="#E31837" />
+        <path d="M32 29.1c2.5 6.5 4.6 13.8 6.1 21.7H25.9c1.5-7.9 3.6-15.2 6.1-21.7Z" fill="#B5122B" opacity="0.95" />
+      </svg>
+    );
+  }
+
   if (kind === 'axis') {
     return (
       <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
@@ -1340,7 +1350,7 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
   // Older built-ins (sbi, tsla, apple, nvda, msft, ...) stay in the FALLBACK
   // slot below so their real fetched image logos win when available.
   const TOP_PRIORITY_BUILTINS = new Set<BuiltInLogoKind>([
-    'visa',
+    'mahindra', 'visa',
     'aal','dal','ual','luv','ba','jpm','bac','wfc','gs','ms','axp','mastercard',
     'pypl','coin','hood','sofi','pltr','snow','crm','adbe','orcl','csco','ibm',
     'intc','amd','qcom','avgo','ko','pep','wmt','cost','tgt','hd','nke','sbux',
