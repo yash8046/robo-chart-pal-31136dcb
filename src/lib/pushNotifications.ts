@@ -17,8 +17,10 @@ function normalizeDeepLink(link: string): string {
       path = (u.hash ? u.hash.replace(/^#/, '') : u.pathname + u.search) || '/';
     } catch { /* ignore */ }
   }
+  path = path.replace(/^\/?#\/?/, '/');
   if (path.startsWith('#')) path = path.slice(1);
   if (!path.startsWith('/')) path = '/' + path;
+  path = path.replace(/^\/stocks\//i, '/stock/');
   return path;
 }
 
