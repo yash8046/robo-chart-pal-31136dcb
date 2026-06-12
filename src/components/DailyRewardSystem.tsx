@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { useOnboardingStatus } from '@/hooks/useOnboardingStatus';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import AnimatedNumber from '@/components/AnimatedNumber';
@@ -138,6 +139,7 @@ export function DailyRewardPopup() {
   const { fetchCredits, addCredits } = useCredits();
   const { canClaimDaily, subscription, loading, refetch } = useSubscription();
   const { streak: gamificationStreak } = useGamificationContext();
+  const { needsOnboarding, loading: onboardingLoading } = useOnboardingStatus();
   const [open, setOpen] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [watchingAd, setWatchingAd] = useState(false);
@@ -154,7 +156,7 @@ export function DailyRewardPopup() {
   const seenKey = user ? `daily_reward_popup_seen:${user.id}:${today}` : '';
 
   useEffect(() => {
-    if (!user || loading) return;
+    if (!user || loading || onboardingLoading || needsOnboarding) return;
     const openRequestedReward = () => {
       try { sessionStorage.removeItem('daily_reward_open_requested'); } catch {}
       if (seenKey) localStorage.removeItem(seenKey);
@@ -176,10 +178,10 @@ export function DailyRewardPopup() {
       window.removeEventListener('algo:open-daily-reward', openRequestedReward);
       window.removeEventListener('hashchange', handleHashChange);
     };
-  }, [loading, seenKey, user]);
+  }, [loading, seenKey, user, onboardingLoading, needsOnboarding]);
 
   useEffect(() => {
-    if (!user || loading) return;
+    if (!user || loading || onboardingLoading || needsOnboarding) return;
     if (!canClaimDaily) return;
 
     // Always show the popup on every app launch when the user can still
@@ -198,12 +200,15 @@ export function DailyRewardPopup() {
       window.setTimeout(() => window.clearInterval(interval), 5 * 60_000);
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [canClaimDaily, loading, user]);
+  }, [canClaimDaily, loading, user, onboardingLoading, needsOnboarding]);
+
+  // Block dismissing the popup while today's reward is still unclaimed.
+  const canDismiss = !canClaimDaily || claimedDay === currentDayIndex;
 
   const close = useCallback(() => {
-    // Don't persist "seen" — we want it to reappear next launch if still unclaimed.
+    if (!canDismiss) return;
     setOpen(false);
-  }, []);
+  }, [canDismiss]);
 
   const handleClaim = useCallback(async () => {
     if (claiming) return;
@@ -284,7 +289,7 @@ export function DailyRewardPopup() {
       <div
         className="absolute inset-0 bg-background/95 backdrop-blur-xl"
         style={{ zIndex: 1 }}
-        onClick={close}
+        onClick={canDismiss ? close : undefined}
       />
       <div className="relative flex min-h-full items-center justify-center px-4 py-6" style={{ zIndex: 2, pointerEvents: 'none' }}>
         {spark && <div className="pointer-events-none absolute inset-0 reward-confetti" />}
@@ -298,15 +303,17 @@ export function DailyRewardPopup() {
           }}
           onClick={(event) => event.stopPropagation()}
         >
-          <button
-            type="button"
-            onClick={close}
-            className="absolute right-4 top-4 z-20 grid h-9 w-9 place-items-center rounded-full border text-muted-foreground active:scale-95"
-            style={{ background: 'hsl(var(--card) / 0.68)', borderColor: 'hsl(var(--border) / 0.48)' }}
-            aria-label="Close daily rewards"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          {canDismiss && (
+            <button
+              type="button"
+              onClick={close}
+              className="absolute right-4 top-4 z-20 grid h-9 w-9 place-items-center rounded-full border text-muted-foreground active:scale-95"
+              style={{ background: 'hsl(var(--card) / 0.68)', borderColor: 'hsl(var(--border) / 0.48)' }}
+              aria-label="Close daily rewards"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
 
           <div className="pointer-events-none absolute -right-16 -top-12 h-40 w-40 rounded-full blur-3xl" style={{ background: 'hsl(190 90% 70% / 0.42)' }} />
           <div className="pointer-events-none absolute -bottom-16 left-2 h-40 w-40 rounded-full blur-3xl" style={{ background: 'hsl(var(--gain) / 0.30)' }} />
