@@ -119,6 +119,36 @@ export const TOP_MOVERS_FREQUENCIES: { value: string; label: string }[] = [
   { value: 'eod',        label: 'End of trading day' },
 ];
 
+/**
+ * Crypto runs 24/7, so scheduled notifications are anchored to the user's local
+ * day in their own timezone. Each slot fires daily at the listed user-local time.
+ * Slot ids are stored under `market_schedule_preferences.CRYPTO` as booleans.
+ */
+export const CRYPTO_SCHEDULED_SLOTS: { id: string; hour: number; minute: number; label: string }[] = [
+  { id: 'morning_brief', hour: 9,  minute: 0, label: 'Morning brief' },
+  { id: 'midday',        hour: 12, minute: 0, label: 'Midday summary' },
+  { id: 'eod_summary',   hour: 21, minute: 0, label: 'End-of-day summary' },
+];
+
+/** Event-driven crypto notifications. No schedule — fire when triggered. */
+export const CRYPTO_EVENT_SLOTS: { id: string; label: string; desc: string }[] = [
+  { id: 'limit_executed',  label: 'Limit order executed', desc: 'When a pending limit order fills' },
+  { id: 'stop_loss_hit',   label: 'Stop loss hit',        desc: 'When a bracket stop loss triggers' },
+  { id: 'take_profit_hit', label: 'Take profit hit',      desc: 'When a bracket target triggers' },
+];
+
+/** Crypto scheduled slots projected to a specific user timezone, ready for UI. */
+export function getCryptoScheduledSlots(userTz: string, refUtcMs = Date.now()): ScheduledSlot[] {
+  return CRYPTO_SCHEDULED_SLOTS.map(({ id, hour, minute, label }) => {
+    const utcMs = marketDateOnUtc(refUtcMs, userTz, hour, minute);
+    return {
+      id, label, utcMs,
+      localTime: fmtTime(utcMs, userTz),
+    };
+  });
+}
+
+
 /** Curated set of timezones to show first in pickers. */
 export const COMMON_TIMEZONES = [
   'Asia/Kolkata', 'Asia/Singapore', 'Asia/Dubai', 'Asia/Tokyo', 'Asia/Hong_Kong',
