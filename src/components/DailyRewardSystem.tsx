@@ -139,6 +139,7 @@ export function DailyRewardPopup() {
   const { fetchCredits, addCredits } = useCredits();
   const { canClaimDaily, subscription, loading, refetch } = useSubscription();
   const { streak: gamificationStreak } = useGamificationContext();
+  const { needsOnboarding, loading: onboardingLoading } = useOnboardingStatus();
   const [open, setOpen] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [watchingAd, setWatchingAd] = useState(false);
