@@ -2954,6 +2954,15 @@ export type Database = {
           schedule: string
         }[]
       }
+      admin_list_user_regions: {
+        Args: {
+          _limit?: number
+          _offset?: number
+          _region?: string
+          _search?: string
+        }
+        Returns: Json
+      }
       admin_list_user_roles: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"][]
@@ -3046,6 +3055,7 @@ export type Database = {
       }
       admin_upsert_experiment: { Args: { _payload: Json }; Returns: Json }
       admin_user_detail: { Args: { _user_id: string }; Returns: Json }
+      admin_user_region_stats: { Args: never; Returns: Json }
       allocate_daily_subscription_credits: {
         Args: { _user_id: string }
         Returns: Json
