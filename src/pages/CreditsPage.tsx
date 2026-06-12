@@ -579,6 +579,11 @@ export default function CreditsPage() {
                 <div>
                   <h2 className="text-lg font-black tracking-tight text-foreground">Choose Your Plan</h2>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">Unlock the full Algo Insight experience</p>
+                  {pricingPayload?.country && (
+                    <p className="mt-1 text-[10px] font-semibold text-muted-foreground">
+                      Pricing in {pricingPayload.country.country_name} · {pricingPayload.country.currency_code}
+                    </p>
+                  )}
                 </div>
                 {/* Pill segmented toggle with sliding indicator */}
                 <div
