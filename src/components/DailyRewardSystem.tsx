@@ -289,7 +289,7 @@ export function DailyRewardPopup() {
       <div
         className="absolute inset-0 bg-background/95 backdrop-blur-xl"
         style={{ zIndex: 1 }}
-        onClick={close}
+        onClick={canDismiss ? close : undefined}
       />
       <div className="relative flex min-h-full items-center justify-center px-4 py-6" style={{ zIndex: 2, pointerEvents: 'none' }}>
         {spark && <div className="pointer-events-none absolute inset-0 reward-confetti" />}
@@ -303,15 +303,17 @@ export function DailyRewardPopup() {
           }}
           onClick={(event) => event.stopPropagation()}
         >
-          <button
-            type="button"
-            onClick={close}
-            className="absolute right-4 top-4 z-20 grid h-9 w-9 place-items-center rounded-full border text-muted-foreground active:scale-95"
-            style={{ background: 'hsl(var(--card) / 0.68)', borderColor: 'hsl(var(--border) / 0.48)' }}
-            aria-label="Close daily rewards"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          {canDismiss && (
+            <button
+              type="button"
+              onClick={close}
+              className="absolute right-4 top-4 z-20 grid h-9 w-9 place-items-center rounded-full border text-muted-foreground active:scale-95"
+              style={{ background: 'hsl(var(--card) / 0.68)', borderColor: 'hsl(var(--border) / 0.48)' }}
+              aria-label="Close daily rewards"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
 
           <div className="pointer-events-none absolute -right-16 -top-12 h-40 w-40 rounded-full blur-3xl" style={{ background: 'hsl(190 90% 70% / 0.42)' }} />
           <div className="pointer-events-none absolute -bottom-16 left-2 h-40 w-40 rounded-full blur-3xl" style={{ background: 'hsl(var(--gain) / 0.30)' }} />
