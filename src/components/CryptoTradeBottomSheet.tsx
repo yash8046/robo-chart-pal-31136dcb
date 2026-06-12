@@ -137,7 +137,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   // User inputs crypto levels in the active display currency. Crypto market
   // triggers are USD-native, while balance math is INR-internal.
   const limitPriceUsd = activeCcy === 'USD' ? rawLimit : (usdToInr > 0 ? rawLimit / usdToInr : 0);
-  const limitPriceValue = limitPriceUsd * usdToInr;
+  const limitPriceValue = activeCcy === 'USD' ? rawLimit * VIRTUAL_USD_INR_RATE : rawLimit;
   const slPriceUsd = activeCcy === 'USD' ? rawSL : (usdToInr > 0 ? rawSL / usdToInr : 0);
   const tpPriceUsd = activeCcy === 'USD' ? rawTP : (usdToInr > 0 ? rawTP / usdToInr : 0);
   const slValue = slPriceUsd * usdToInr;
