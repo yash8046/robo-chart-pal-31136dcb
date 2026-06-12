@@ -414,7 +414,9 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
               />
               {limitPriceValue > 0 && usdToInr > 0 && (
                 <p className="text-[10px] text-muted-foreground/55 font-mono">
-                  Trigger: {formatINR(limitPriceValue)} · ≈ ${(limitPriceValue / usdToInr).toFixed(2)} USD
+                  {/* Use the USD-anchored value via live FX so the preview matches exactly
+                      what the user typed (no fixed-peg drift). */}
+                  Trigger: {formatPrice(limitPriceValue / usdToInr, 'USD')} · ≈ ${(limitPriceValue / usdToInr).toFixed(2)} USD
                 </p>
               )}
             </div>
