@@ -115,14 +115,23 @@ Deno.serve(async (req) => {
   let pushed = 0;
   const skipped: any[] = [];
 
+  // Crypto daily slots fire at the user's local time (24/7 market).
+  const CRYPTO_SLOTS: { id: string; minute: number; title: string; body: string }[] = [
+    { id: "morning_brief", minute:  9 * 60, title: "₿ Crypto morning brief", body: "Top movers and your watchlist overnight." },
+    { id: "midday",        minute: 12 * 60, title: "₿ Crypto midday summary", body: "Halfway through the day — see what's moving." },
+    { id: "eod_summary",   minute: 21 * 60, title: "₿ Crypto end-of-day summary", body: "Tap to see today's biggest moves." },
+  ];
+
   for (const u of users || []) {
-    const markets: Market[] = (u.selected_notification_markets || []).filter((m: string) => m === "IN" || m === "US");
-    if (!markets.length) continue;
+    const selected: string[] = u.selected_notification_markets || [];
+    const stockMarkets: Market[] = selected.filter((m: string) => m === "IN" || m === "US") as Market[];
+    const wantsCrypto = selected.includes("CRYPTO");
+    if (!stockMarkets.length && !wantsCrypto) continue;
     const userTz = u.user_timezone || "Asia/Kolkata";
     const userLocal = getZoneInfo(now, userTz);
     if (inQuietHours(userLocal.hour, u.quiet_hours_start ?? 22, u.quiet_hours_end ?? 7)) continue;
 
-    for (const m of markets) {
+    for (const m of stockMarkets) {
       const info = getZoneInfo(now, MARKETS[m].zone);
       if (isWeekend(info.weekday)) continue;
 
@@ -152,6 +161,23 @@ Deno.serve(async (req) => {
           pushed++;
         } catch (e) {
           skipped.push({ user: u.user_id, slot: "hourly", err: String(e) });
+        }
+      }
+    }
+
+    // Crypto — anchored to the user's own timezone (24/7, no weekend filter).
+    if (wantsCrypto) {
+      const cryptoPrefs = (u.market_schedule_preferences || {}).CRYPTO || {};
+      for (const s of CRYPTO_SLOTS) {
+        if (cryptoPrefs[s.id] === false) continue; // default ON
+        if (Math.abs(userLocal.minutesOfDay - s.minute) > TOLERANCE) continue;
+        try {
+          await supabase.functions.invoke("send-push", {
+            body: { user_ids: [u.user_id], title: s.title, body: s.body, category: "market_session", data: { market: "CRYPTO", slot: s.id, dedupe_key: `CRYPTO_${s.id}` } },
+          });
+          pushed++;
+        } catch (e) {
+          skipped.push({ user: u.user_id, slot: `CRYPTO_${s.id}`, err: String(e) });
         }
       }
     }

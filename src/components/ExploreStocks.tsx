@@ -4,6 +4,19 @@ import { supabase } from '@/integrations/supabase/client';
 import StockGridSection, { type StockGridItem } from '@/components/StockGridSection';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useUserRegion } from '@/hooks/useUserRegion';
+import { getMarketOpenCloseUtc, detectUserTimezone } from '@/lib/marketHours';
+
+// Render today's session hours in the device's local timezone, e.g.
+// "9:15 AM – 3:30 PM" for an IST user looking at IN, or "7:30 PM – 2:00 AM"
+// for an IST user looking at US. DST-aware via marketHours utils.
+function formatLocalSessionHours(market: 'IN' | 'US'): string {
+  const tz = detectUserTimezone();
+  const { open, close } = getMarketOpenCloseUtc(market);
+  const fmt = (ms: number) =>
+    new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true })
+      .format(new Date(ms));
+  return `${fmt(open)} – ${fmt(close)} local`;
+}
 
 interface MarketStock {
   symbol: string;
@@ -161,8 +174,9 @@ export default function ExploreStocks() {
           <p className="text-[13px] font-semibold text-foreground/85">{label} Movers</p>
           <p className="text-[10px] font-mono text-muted-foreground/40">
             Live · {exchange}
-            {market === 'US' && <span className="ml-1">· 7:00 PM – 1:30 AM IST</span>}
-            {market === 'IN' && <span className="ml-1">· 9:15 AM – 3:30 PM IST</span>}
+            {(market === 'US' || market === 'IN') && (
+              <span className="ml-1">· {formatLocalSessionHours(market)}</span>
+            )}
           </p>
         </div>
       </div>
