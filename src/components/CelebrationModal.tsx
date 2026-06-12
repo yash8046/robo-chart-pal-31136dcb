@@ -60,8 +60,11 @@ export default function CelebrationModal({ event, onDismiss }: { event: Celebrat
   }, []);
 
   const handleDismiss = () => {
-    if (!open) return;
+    // NOTE: do not gate on `open` here — when called by the auto-dismiss
+    // timer set in the same tick as mount, the captured `open` is still
+    // false (setOpen(true) runs in a later rAF), so gating would no-op.
     setOpen(false);
+    if (autoTimerRef.current) { window.clearTimeout(autoTimerRef.current); autoTimerRef.current = null; }
     if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
     exitTimerRef.current = window.setTimeout(() => {
       setDisplayEvent(null);
