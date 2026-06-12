@@ -484,6 +484,44 @@ export type Database = {
         }
         Relationships: []
       }
+      country_pricing_map: {
+        Row: {
+          country_code: string
+          country_name: string
+          created_at: string
+          currency_code: string
+          currency_symbol: string
+          tier_code: string
+          updated_at: string
+        }
+        Insert: {
+          country_code: string
+          country_name: string
+          created_at?: string
+          currency_code: string
+          currency_symbol: string
+          tier_code: string
+          updated_at?: string
+        }
+        Update: {
+          country_code?: string
+          country_name?: string
+          created_at?: string
+          currency_code?: string
+          currency_symbol?: string
+          tier_code?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "country_pricing_map_tier_code_fkey"
+            columns: ["tier_code"]
+            isOneToOne: false
+            referencedRelation: "pricing_tiers"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       credit_ledger: {
         Row: {
           balance_after: number
@@ -1622,6 +1660,53 @@ export type Database = {
         }
         Relationships: []
       }
+      plan_prices: {
+        Row: {
+          active: boolean
+          amount: number
+          billing_period: string
+          country_code: string
+          created_at: string
+          currency_code: string
+          id: string
+          plan_code: string
+          play_product_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          amount: number
+          billing_period: string
+          country_code: string
+          created_at?: string
+          currency_code: string
+          id?: string
+          plan_code: string
+          play_product_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          amount?: number
+          billing_period?: string
+          country_code?: string
+          created_at?: string
+          currency_code?: string
+          id?: string
+          plan_code?: string
+          play_product_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_prices_country_code_fkey"
+            columns: ["country_code"]
+            isOneToOne: false
+            referencedRelation: "country_pricing_map"
+            referencedColumns: ["country_code"]
+          },
+        ]
+      }
       portfolio_balance: {
         Row: {
           balance: number
@@ -1655,9 +1740,87 @@ export type Database = {
         }
         Relationships: []
       }
+      pricing_country_audit: {
+        Row: {
+          account_country: string | null
+          billing_country: string | null
+          created_at: string
+          id: string
+          ip_country: string | null
+          mismatch: boolean
+          notes: Json | null
+          payment_country: string | null
+          resolved_country: string | null
+          resolved_tier: string | null
+          source: string | null
+          user_id: string | null
+        }
+        Insert: {
+          account_country?: string | null
+          billing_country?: string | null
+          created_at?: string
+          id?: string
+          ip_country?: string | null
+          mismatch?: boolean
+          notes?: Json | null
+          payment_country?: string | null
+          resolved_country?: string | null
+          resolved_tier?: string | null
+          source?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          account_country?: string | null
+          billing_country?: string | null
+          created_at?: string
+          id?: string
+          ip_country?: string | null
+          mismatch?: boolean
+          notes?: Json | null
+          payment_country?: string | null
+          resolved_country?: string | null
+          resolved_tier?: string | null
+          source?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      pricing_tiers: {
+        Row: {
+          code: string
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          rank: number
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          rank: number
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          rank?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
+          account_country: string | null
+          account_country_locked_at: string | null
           avatar_preset: string | null
+          billing_country: string | null
           contact_number: string | null
           country: string | null
           created_at: string
@@ -1666,6 +1829,7 @@ export type Database = {
           full_name: string | null
           gender: string | null
           id: string
+          last_ip_country: string | null
           notification_markets: string[]
           notification_timezone: string
           onboarding_completed: boolean
@@ -1676,7 +1840,10 @@ export type Database = {
           user_region: string
         }
         Insert: {
+          account_country?: string | null
+          account_country_locked_at?: string | null
           avatar_preset?: string | null
+          billing_country?: string | null
           contact_number?: string | null
           country?: string | null
           created_at?: string
@@ -1685,6 +1852,7 @@ export type Database = {
           full_name?: string | null
           gender?: string | null
           id: string
+          last_ip_country?: string | null
           notification_markets?: string[]
           notification_timezone?: string
           onboarding_completed?: boolean
@@ -1695,7 +1863,10 @@ export type Database = {
           user_region?: string
         }
         Update: {
+          account_country?: string | null
+          account_country_locked_at?: string | null
           avatar_preset?: string | null
+          billing_country?: string | null
           contact_number?: string | null
           country?: string | null
           created_at?: string
@@ -1704,6 +1875,7 @@ export type Database = {
           full_name?: string | null
           gender?: string | null
           id?: string
+          last_ip_country?: string | null
           notification_markets?: string[]
           notification_timezone?: string
           onboarding_completed?: boolean
@@ -3481,6 +3653,14 @@ export type Database = {
           _user_id: string
         }
         Returns: Json
+      }
+      resolve_user_price_country: {
+        Args: {
+          _billing_country?: string
+          _ip_country?: string
+          _user_id: string
+        }
+        Returns: string
       }
       sell_sip_units: {
         Args: {
