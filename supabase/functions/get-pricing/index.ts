@@ -37,7 +37,10 @@ Deno.serve(async (req) => {
         Deno.env.get("SUPABASE_ANON_KEY")!,
         { global: { headers: { Authorization: authHeader } } },
       );
-      const { data: userData } = await userClient.auth.getUser(token);
+      // Use getUser for this runtime; getClaims is not available in the
+      // deployed supabase-js build used by these Edge Functions.
+      const { data: userData, error: userErr } = await userClient.auth.getUser(token);
+      if (userErr) console.warn("get-pricing auth lookup failed", userErr.message);
       userId = userData?.user?.id ?? null;
       if (userId) {
         const { data: prof } = await admin
