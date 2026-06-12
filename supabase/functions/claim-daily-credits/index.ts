@@ -29,10 +29,12 @@ Deno.serve(async (req) => {
     const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
     });
-    const token = authHeader.replace("Bearer ", "");
-    const { data: claimsData, error: claimsError } = await userClient.auth.getClaims(token);
-    const userId = claimsData?.claims?.sub;
-    if (claimsError || !userId) {
+    const token = authHeader.replace(/^Bearer\s+/i, "");
+    // Use getUser for this runtime; getClaims is not available in the
+    // deployed supabase-js build used by these Edge Functions.
+    const { data: userData, error: userError } = await userClient.auth.getUser(token);
+    const userId = userData?.user?.id;
+    if (userError || !userId) {
       return new Response(JSON.stringify({ error: "Invalid token" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
