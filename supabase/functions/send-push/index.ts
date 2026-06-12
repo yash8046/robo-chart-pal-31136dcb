@@ -182,8 +182,8 @@ Deno.serve(async (req) => {
 
     const isBroadcast = all_users && category && BROADCAST_CATEGORIES.has(category);
 
-    // ─── Dedup: skip if same category+dedupe_key (or category+phase for broadcasts) was sent recently ───
-    if (category && (all_users || data?.dedupe_key)) {
+    // ─── Broadcast dedupe: global categories should only publish once per phase/key. ───
+    if (category && all_users) {
       const dup = await isDuplicateBroadcast(admin, category, phase, data?.dedupe_key, dedupe_window_minutes);
       if (dup) {
         console.log(`[send-push] DEDUP: ${category}/${data?.dedupe_key || phase || 'all'} already sent recently, skipping.`);
@@ -212,6 +212,25 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ sent: 0, skipped: 'no targets' }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
+    }
+
+    // ─── Personal dedupe: only remove users who already got THIS key. ───
+    if (category && !all_users && data?.dedupe_key && targetUserIds.length) {
+      const since = new Date(Date.now() - dedupe_window_minutes * 60_000).toISOString();
+      const { data: dupRows } = await admin
+        .from('notifications')
+        .select('user_id')
+        .in('user_id', targetUserIds)
+        .eq('category', category)
+        .contains('data', { dedupe_key: data.dedupe_key })
+        .gte('created_at', since);
+      const dupUsers = new Set((dupRows || []).map((r: any) => r.user_id));
+      targetUserIds = targetUserIds.filter((id) => !dupUsers.has(id));
+      if (!targetUserIds.length) {
+        return new Response(JSON.stringify({ sent: 0, skipped: 'dedup' }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
     }
 
     // ─── Load preferences ───
