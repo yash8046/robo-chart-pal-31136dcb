@@ -6,7 +6,7 @@ import AchievementIcon from '@/components/AchievementIcon';
 import { useState } from 'react';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import { useFeatureEnabled } from '@/lib/featureFlags';
-import { requireAuth } from '@/lib/guestMode';
+import { promptAuth } from '@/lib/guestMode';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Stocks', icon: Activity, group: 'Markets' },
