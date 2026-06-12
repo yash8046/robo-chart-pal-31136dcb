@@ -248,8 +248,8 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   RMD: 'resmed.com', BIIB: 'biogen.com', MRNA: 'modernatx.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v22';
-const STORAGE_ASSET_VERSION = '20260612-mm-manual-svg-first';
+const STORAGE_KEY = 'stock-logo-resolved-v23';
+const STORAGE_ASSET_VERSION = '20260612-restore-png-first';
 const BUCKET = 'stock-logos';
 const ROOT_STORAGE_PRIORITY_SYMBOLS = new Set(['SBIN', 'BAJFINANCE', 'BAJAJ_AUTO', 'SUNPHARMA']);
 const LOCAL_MANUAL_LOGOS: Record<string, string> = {
@@ -308,8 +308,8 @@ function storageUrlsFor(sym: string): string[] {
     )];
   }
 
-  const rootPaths = [`${sym}.svg`, `${sym}.png`, `${sym}.jpg`, `${sym}.webp`];
-  const logoPaths = [`logos/${sym}.svg`, `logos/${sym}.png`, `logos/${sym}.jpg`, `logos/${sym}.webp`];
+  const rootPaths = [`${sym}.png`, `${sym}.svg`, `${sym}.jpg`, `${sym}.webp`];
+  const logoPaths = [`logos/${sym}.png`, `logos/${sym}.svg`, `logos/${sym}.jpg`, `logos/${sym}.webp`];
   const paths = ROOT_STORAGE_PRIORITY_SYMBOLS.has(sym) ? [...rootPaths, ...logoPaths] : [...logoPaths, ...rootPaths];
 
   return [...localUrls, ...paths.map(
