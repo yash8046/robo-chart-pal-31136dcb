@@ -249,7 +249,11 @@ serve(async (req) => {
       const payload = JSON.stringify(responseData);
       responseCache.set(cacheKey, { payload, expires: Date.now() + ttl });
       cachePrune();
+      // Write to L2 (shared DB cache) so other edge instances reuse it.
+      // Fire-and-forget — don't slow this request waiting for the upsert.
+      writeDbCache(cacheKey, payload, ttl);
       return payload;
+
     })();
 
     inflight.set(cacheKey, promise);
