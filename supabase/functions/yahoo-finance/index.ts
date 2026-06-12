@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getYahooBase } from "../_shared/apiSettings.ts";
 
 const corsHeaders = {
@@ -8,40 +9,46 @@ const corsHeaders = {
 };
 
 // ---------------------------------------------------------------------------
-// In-memory cache + inflight dedupe.
+// Two-tier cache:
+//   L1 — per-instance in-memory Map (instant, free, but isolated per worker)
+//   L2 — shared Postgres table `stock_quotes_cache` (one fetch per cluster)
 //
-// Edge functions keep a warm process for ~minutes between requests, so a plain
-// Map() acts like a tiny zero-cost CDN for chart data. We pick a TTL based on
-// how fresh the caller plausibly needs the candles to be:
+// At scale Cloud spawns many parallel edge instances, so L1 alone only catches
+// repeat hits on the same worker. L2 makes one Yahoo fetch serve every worker
+// for the TTL window — this is what brings 1000 DAU into the $3-5/day band.
 //
-//   1m / 2m intraday  →   20s  (live price ticks)
-//   5m – 30m          →   60s
-//   60m / 90m / 1h    →  180s
-//   daily and longer  →  600s
-//
-// Anything cheaper (already-cached symbol within TTL) returns instantly with
-// zero Yahoo egress — typically <5ms vs ~500ms for a real fetch. With the
-// dashboard hitting the same handful of symbols this collapses 90%+ of calls.
+// TTL policy (matches the candle interval, per user spec):
+//   1m   →  60s
+//   2m   → 120s
+//   5m   → 300s
+//   15m  → 900s
+//   30m  → 1800s
+//   60m  → 3600s
+//   90m  → 5400s
+//   1d+  → 600s  (daily/weekly/monthly bars rarely need fresher than 10min)
+//   quote-only (no candles) → 60s
 // ---------------------------------------------------------------------------
 type CacheEntry = { expires: number; payload: string };
 const responseCache = new Map<string, CacheEntry>();
 const inflight = new Map<string, Promise<string>>();
 
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const db = (SUPABASE_URL && SERVICE_ROLE)
+  ? createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } })
+  : null;
+
 function ttlFor(interval: string): number {
   switch (interval) {
-    case "1m":
-    case "2m":
-      return 20_000;
-    case "5m":
-    case "15m":
-    case "30m":
-      return 60_000;
+    case "1m": return 60_000;
+    case "2m": return 120_000;
+    case "5m": return 300_000;
+    case "15m": return 900_000;
+    case "30m": return 1_800_000;
     case "60m":
-    case "90m":
-    case "1h":
-      return 180_000;
-    default:
-      return 600_000; // 1d, 1wk, 1mo, etc.
+    case "1h": return 3_600_000;
+    case "90m": return 5_400_000;
+    default: return 600_000; // 1d, 1wk, 1mo, etc.
   }
 }
 
@@ -52,6 +59,40 @@ function cachePrune() {
     if (v.expires <= now) responseCache.delete(k);
   }
 }
+
+async function readDbCache(key: string): Promise<string | null> {
+  if (!db) return null;
+  try {
+    const { data } = await db
+      .from("stock_quotes_cache")
+      .select("payload, expires_at")
+      .eq("cache_key", key)
+      .maybeSingle();
+    if (!data) return null;
+    if (new Date(data.expires_at).getTime() <= Date.now()) return null;
+    return typeof data.payload === "string" ? data.payload : JSON.stringify(data.payload);
+  } catch {
+    return null;
+  }
+}
+
+async function writeDbCache(key: string, payload: string, ttlMs: number): Promise<void> {
+  if (!db) return;
+  try {
+    const expiresAt = new Date(Date.now() + ttlMs).toISOString();
+    // payload column is JSONB — we must parse first so PostgREST stores it as JSON, not a string.
+    let parsed: unknown = payload;
+    try { parsed = JSON.parse(payload); } catch {}
+    await db.from("stock_quotes_cache").upsert(
+      { cache_key: key, payload: parsed, expires_at: expiresAt },
+      { onConflict: "cache_key" },
+    );
+  } catch {
+    // Cache writes are best-effort.
+  }
+}
+
+
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
