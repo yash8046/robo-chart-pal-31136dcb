@@ -56,7 +56,7 @@ const TABS = [
   { key: 'holdings', label: 'Holdings', icon: Briefcase },
 ] as const;
 
-const DESKTOP_TABS = TABS.filter(tab => tab.key !== 'watchlist');
+const DESKTOP_TABS = TABS;
 
 const isUSStockRow = (stock: MasterStock) => !stock.yahoo_symbol.endsWith('.NS') && !stock.yahoo_symbol.endsWith('.BO') && !stock.yahoo_symbol.startsWith('^');
 
