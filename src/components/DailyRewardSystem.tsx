@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarCheck, Check, Coins, Flame, Gift, Gem, Loader2, Sparkles, Timer, Trophy, X, Zap } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
@@ -9,6 +10,8 @@ import { useGamificationContext } from '@/contexts/GamificationContext';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import AnimatedNumber from '@/components/AnimatedNumber';
+
+const IS_NATIVE_APP = Capacitor.isNativePlatform();
 
 export const DAILY_REWARD_AMOUNTS = [1, 1, 2, 2, 2, 3, 5] as const;
 
