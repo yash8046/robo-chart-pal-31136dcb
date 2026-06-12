@@ -248,8 +248,8 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   RMD: 'resmed.com', BIIB: 'biogen.com', MRNA: 'modernatx.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v21';
-const STORAGE_ASSET_VERSION = '20260521-visa-official-svg';
+const STORAGE_KEY = 'stock-logo-resolved-v22';
+const STORAGE_ASSET_VERSION = '20260612-mm-official-svg';
 const BUCKET = 'stock-logos';
 const ROOT_STORAGE_PRIORITY_SYMBOLS = new Set(['SBIN', 'BAJFINANCE', 'BAJAJ_AUTO', 'SUNPHARMA']);
 
