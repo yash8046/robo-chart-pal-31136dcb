@@ -280,9 +280,13 @@ export function DailyRewardPopup() {
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[9000] overflow-hidden safe-area-top safe-area-bottom">
-      <div className="absolute inset-0 bg-background/95 backdrop-blur-xl" onClick={close} />
-      <div className="relative flex min-h-full items-center justify-center px-4 py-6">
+    <div className="fixed inset-0 z-[9000] overflow-hidden safe-area-top safe-area-bottom" style={{ pointerEvents: 'auto' }}>
+      <div
+        className="absolute inset-0 bg-background/95 backdrop-blur-xl"
+        style={{ zIndex: 1 }}
+        onClick={close}
+      />
+      <div className="relative flex min-h-full items-center justify-center px-4 py-6" style={{ zIndex: 2, pointerEvents: 'none' }}>
         {spark && <div className="pointer-events-none absolute inset-0 reward-confetti" />}
         <section
           className="reward-popup relative w-full max-w-[430px] overflow-hidden rounded-[28px] border p-5 text-foreground shadow-2xl"
@@ -290,6 +294,7 @@ export function DailyRewardPopup() {
             background: 'linear-gradient(160deg, hsl(var(--gain) / 0.22), hsl(var(--primary) / 0.18) 38%, hsl(190 90% 72% / 0.24) 72%, hsl(var(--card) / 0.92)), hsl(var(--card))',
             borderColor: 'hsl(var(--primary) / 0.28)',
             boxShadow: '0 28px 70px hsl(var(--foreground) / 0.22), inset 0 1px 0 hsl(var(--background) / 0.58)',
+            pointerEvents: 'auto',
           }}
           onClick={(event) => event.stopPropagation()}
         >
