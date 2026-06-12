@@ -54,18 +54,27 @@ export default function AdminPricingPage() {
       setCountries(cRes.data as CountryRow[]);
       setPrices(pRes.data as PriceRow[]);
 
-      // Purchases by country (last 90 days).
+      // Purchases by country (last 90 days) — join via profiles.account_country.
       const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
       const { data: purch } = await supabase
         .from('purchases')
-        .select('id, country_code, amount_inr, created_at')
+        .select('id, user_id, paid_amount, created_at')
         .gte('created_at', since);
+      const userIds = Array.from(new Set((purch || []).map((p: any) => p.user_id).filter(Boolean)));
+      let countryByUser = new Map<string, string>();
+      if (userIds.length > 0) {
+        const { data: profs } = await supabase
+          .from('profiles')
+          .select('id, account_country')
+          .in('id', userIds);
+        (profs || []).forEach((p: any) => { if (p.account_country) countryByUser.set(p.id, p.account_country); });
+      }
       const agg = new Map<string, PurchaseByCountry>();
       (purch || []).forEach((r: any) => {
-        const k = r.country_code || 'unknown';
+        const k = countryByUser.get(r.user_id) || 'unknown';
         const cur = agg.get(k) || { country: k, count: 0, revenue_inr: 0 };
         cur.count += 1;
-        cur.revenue_inr += Number(r.amount_inr || 0);
+        cur.revenue_inr += Number(r.paid_amount || 0);
         agg.set(k, cur);
       });
       setPurchases(Array.from(agg.values()).sort((a, b) => b.revenue_inr - a.revenue_inr));
