@@ -215,7 +215,7 @@ export function DailyRewardPopup() {
     if (seenKey) localStorage.setItem(seenKey, '1');
 
     window.setTimeout(() => setSpark(false), 1800);
-    window.setTimeout(close, 350);
+    window.setTimeout(close, 1600);
 
     // Fire-and-forget background reconciliation.
     (async () => {
