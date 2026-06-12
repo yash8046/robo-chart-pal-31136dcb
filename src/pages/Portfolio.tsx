@@ -1,6 +1,6 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import DesktopLayout from '@/components/DesktopLayout';
-import { useCryptoStore } from '@/stores/cryptoStore';
+import { cryptoStoredPriceToUsd, useCryptoStore } from '@/stores/cryptoStore';
 import { useAuth } from '@/contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import { useSipPlans, useSellSipUnits } from '@/hooks/useSipData';
@@ -418,8 +418,8 @@ export default function Portfolio() {
                           </div>
                         </div>
                         <div className="mt-3 grid grid-cols-2 gap-2">
-                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setCryptoTrade({ side: 'buy', pair: pos.pair, priceUsd: usdToInr > 0 ? pos.currentPrice / usdToInr : 0, baseAsset: pos.pair.replace('USDT', '') }); }} className="min-h-11 rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">Buy more</button>
-                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setCryptoTrade({ side: 'sell', pair: pos.pair, priceUsd: usdToInr > 0 ? pos.currentPrice / usdToInr : 0, baseAsset: pos.pair.replace('USDT', '') }); }} className="min-h-11 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>
+                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setCryptoTrade({ side: 'buy', pair: pos.pair, priceUsd: cryptoStoredPriceToUsd(pos.currentPrice, pos.displayCurrency, usdToInr), baseAsset: pos.pair.replace('USDT', '') }); }} className="min-h-11 rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">Buy more</button>
+                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setCryptoTrade({ side: 'sell', pair: pos.pair, priceUsd: cryptoStoredPriceToUsd(pos.currentPrice, pos.displayCurrency, usdToInr), baseAsset: pos.pair.replace('USDT', '') }); }} className="min-h-11 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>
                         </div>
                       </div>
                     );
