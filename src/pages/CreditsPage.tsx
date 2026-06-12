@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
 import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, AlertTriangle, Flame, CalendarCheck, Gem, Sparkles, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
