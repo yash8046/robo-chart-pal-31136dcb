@@ -15,6 +15,7 @@ import { incrementUserCounter } from '@/lib/userLocalStorage';
 export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { messages, send, streaming, cancel, clearHistory } = useAlgoBot();
   const { credits } = useCredits();
+  const { user } = useAuth();
   const [input, setInput] = useState('');
   const [pickedMode, setPickedMode] = useState<BotMode>('chat');
   const [pendingConfirm, setPendingConfirm] = useState<null | { text: string; mode: BotMode; cards?: BotCard[] }>(null);
