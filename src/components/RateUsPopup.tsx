@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Star, Heart } from 'lucide-react';
-import { Capacitor } from '@capacitor/core';
 import GlassPopup, { GlassButton } from '@/components/ui/glass-popup';
 
+// NOTE: PLAY_URL / APP_STORE_URL kept for future native-store redirects once
+// the iOS build ships. For now (web + Android beta) we always send users to
+// the website so they can leave a review in one place.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.algoinsight.app';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const APP_STORE_URL = ''; // TODO: set once iOS app is published
 const WEB_URL = 'https://algoinsight.in';
 const KEY = 'rateUs:v1';
+
 
 function markRated() {
   try {
