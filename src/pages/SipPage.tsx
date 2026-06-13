@@ -66,7 +66,15 @@ function SipCard({ plan, onToggle, onDelete }: { plan: SipPlan; onToggle: () => 
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Next execution</p>
           <p className={`text-xs font-semibold font-mono ${isActive ? 'text-primary' : 'text-muted-foreground'}`}>
             {isActive && plan.next_run_at
-              ? new Date(plan.next_run_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+              ? (() => {
+                  const isUs = plan.asset_type !== 'crypto' && plan.strategy?.includes('market:US');
+                  const tz = plan.asset_type === 'crypto' ? undefined : isUs ? 'America/New_York' : 'Asia/Kolkata';
+                  const locale = isUs ? 'en-US' : 'en-IN';
+                  const date = new Date(plan.next_run_at).toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric', timeZone: tz });
+                  const time = new Date(plan.next_run_at).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', timeZone: tz });
+                  const tag = plan.asset_type === 'crypto' ? '' : isUs ? ' ET' : ' IST';
+                  return `${date} · ${time}${tag}`;
+                })()
               : isActive ? 'Scheduling…' : '—'}
           </p>
         </div>
@@ -79,7 +87,11 @@ function SipCard({ plan, onToggle, onDelete }: { plan: SipPlan; onToggle: () => 
         <div>
           <p className="text-[9px] text-muted-foreground/40 uppercase tracking-wider">Started</p>
           <p className="text-xs text-muted-foreground font-mono">
-            {new Date(plan.start_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+            {(() => {
+              const isUs = plan.asset_type !== 'crypto' && plan.strategy?.includes('market:US');
+              const locale = isUs ? 'en-US' : 'en-IN';
+              return new Date(plan.start_date).toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
+            })()}
           </p>
         </div>
       </div>
