@@ -108,11 +108,6 @@ export default function SettingsPage() {
         display_currency: newCurrency,
       });
 
-      toast.success(
-        next === 'GLOBAL'
-          ? `Switched to Global ($). Cash converted at fixed 1$ = ₹100.`
-          : `Switched to India (₹). Cash converted at fixed 1$ = ₹100.`
-      );
       setConfirmSwitch(null);
     } catch (e) {
       console.warn('Region switch failed', e);
