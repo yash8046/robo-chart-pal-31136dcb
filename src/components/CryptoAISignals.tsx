@@ -480,13 +480,14 @@ export default function CryptoAISignals() {
           </GlassCard>
 
           {showModelConfidence && typeof result.aiSignal?.confidence === 'number' && (
-            <GlassCard className="p-4 flex flex-col items-center" glow={cfg.glow}>
-              <ConfidenceGauge
-                value={result.aiSignal.confidence}
-                label="AI Model Confidence"
-                size={110}
-                bias={cfg.color === 'text-gain' ? 'bullish' : cfg.color === 'text-loss' ? 'bearish' : 'neutral'}
-              />
+            <GlassCard className="p-3 flex items-center justify-between" glow={cfg.glow}>
+              <div className="flex items-center gap-2">
+                <Info className="w-3.5 h-3.5 text-muted-foreground" />
+                <span className="text-[11px] font-medium text-foreground/80">AI Model Confidence</span>
+              </div>
+              <span className={`text-[15px] font-extrabold tabular-nums ${cfg.color}`}>
+                {Math.round(result.aiSignal.confidence)}%
+              </span>
             </GlassCard>
           )}
 
