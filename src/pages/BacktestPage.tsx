@@ -794,7 +794,7 @@ export default function BacktestPage() {
         const raw = await fetchKlines(presetSymbol, presetInterval, 1000);
         allCandles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
-        const tfMap: Record<string, string> = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '1H', '4h': '4H', '1d': '1D', '1w': '1W' };
+        const tfMap: Record<string, string> = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '1H', '4h': '4H', '1d': '1D', '1w': '1W', '1M': '1M', '3M': '3M', '6M': '6M', '1Y': '1Y' };
         const tf = tfMap[presetInterval] || '1D';
         const selectedStock = stockOptions.find(stock => stock.symbol === presetSymbol);
         const yahooSymbol = selectedStock?.yahoo_symbol || presetSymbol;
@@ -909,7 +909,7 @@ export default function BacktestPage() {
         const raw = await fetchKlines(customSymbol, customInterval, 1000);
         allCandles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
-        const tfMap: Record<string, string> = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '1H', '4h': '4H', '1d': '1D', '1w': '1W' };
+        const tfMap: Record<string, string> = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '1H', '4h': '4H', '1d': '1D', '1w': '1W', '1M': '1M', '3M': '3M', '6M': '6M', '1Y': '1Y' };
         const tf = tfMap[customInterval] || '1D';
         const selectedStock = stockOptions.find(stock => stock.symbol === customSymbol);
         const yahooSymbol = selectedStock?.yahoo_symbol || customSymbol;
