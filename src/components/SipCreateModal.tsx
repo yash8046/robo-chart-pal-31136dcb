@@ -182,17 +182,16 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   };
 
   // ── Execution timezone & clock ─────────────────────────────────────────
-  // Stocks: 09:15 IST for NSE, 09:30 ET for NYSE/Nasdaq.
-  // Crypto: 09:30 in the user's local zone (24×7 so any time works).
+  // Anchored a few minutes AFTER the opening auction so prices settle:
+  //   IN stocks: 09:30 IST (NSE opens 09:15 + 15m)
+  //   US stocks: 10:00 ET  (NYSE opens 09:30 + 30m)
+  //   Crypto:    09:30 in the user's local zone (24×7)
   const userTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const execTz = assetType === 'crypto'
     ? userTz
     : isUsAccountForStocks ? 'America/New_York' : 'Asia/Kolkata';
-  const execTzTag = assetType === 'crypto'
-    ? '' // local — no tag needed
-    : isUsAccountForStocks ? ' ET' : ' IST';
-  const execHour = assetType === 'crypto' ? 9 : isUsAccountForStocks ? 9 : 9;
-  const execMinute = assetType === 'crypto' ? 30 : isUsAccountForStocks ? 30 : 15;
+  const execHour = assetType === 'crypto' ? 9 : isUsAccountForStocks ? 10 : 9;
+  const execMinute = assetType === 'crypto' ? 30 : isUsAccountForStocks ? 0 : 30;
   const execLocale = isUsAccountForStocks ? 'en-US' : 'en-IN';
 
   // Compute the *next* execution moment as a real UTC instant by anchoring
