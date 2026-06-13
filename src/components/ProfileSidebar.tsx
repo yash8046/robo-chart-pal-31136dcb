@@ -205,13 +205,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
 
           {/* Menu items */}
           <div className="space-y-0.5">
-            <MenuItem icon={Share2} label="Share App" color="text-primary" onClick={() => {
-              if (navigator.share) {
-                navigator.share({ title: 'AlgoInsight', text: 'Check out AlgoInsight — AI-powered market analysis & paper trading.', url: PLAY_STORE_URL });
-              } else {
-                window.open(PLAY_STORE_URL, '_blank');
-              }
-            }} />
+            <MenuItem icon={Settings} label="Settings" color="text-primary" onClick={() => go('/settings')} />
             {isAdmin && (
               <MenuItem icon={Shield} label="Admin Panel" color="text-primary" onClick={() => go('/admin')} badge="⚡" />
             )}
