@@ -467,7 +467,7 @@ const App = () => {
                 <Route path="statistics" element={<AdminGuard require={["admin", "analyst"]}><AdminStatisticsPage /></AdminGuard>} />
                 <Route path="analytics" element={<AdminGuard require={["admin", "analyst"]}><AdminAnalyticsPage /></AdminGuard>} />
                 <Route path="users" element={<AdminGuard require={["admin", "moderator", "support"]}><AdminUsersPage /></AdminGuard>} />
-                <Route path="user-regions" element={<AdminGuard require={["admin", "moderator", "support", "analyst"]}><AdminUserRegionsPage /></AdminGuard>} />
+                <Route path="user-regions" element={<AdminGuard require={["admin", "moderator", "support"]}><AdminUsersPage /></AdminGuard>} />
                 <Route path="pricing" element={<AdminGuard require="admin"><AdminPricingPage /></AdminGuard>} />
                 <Route path="flags" element={<AdminGuard require="admin"><AdminFlagsPage /></AdminGuard>} />
                 <Route path="ai" element={<AdminGuard require={["admin", "analyst"]}><AdminAIPage /></AdminGuard>} />
