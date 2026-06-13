@@ -1685,26 +1685,57 @@ export default function BacktestPage() {
           )}
 
 
-          {/* Controls */}
-          <div className="glass-card rounded-2xl p-4 space-y-4">
-            <div className="flex flex-wrap items-end gap-3">
-              <div>
-                <label className="text-[10px] text-muted-foreground/70 block mb-1.5 tracking-wide uppercase font-medium">Asset</label>
-                <div className="flex gap-1.5">
+          {/* Configuration — premium fintech inputs */}
+          <section className="space-y-3">
+            <header className="flex items-baseline justify-between px-1">
+              <h2 className="text-[15px] font-semibold text-foreground tracking-tight">Configuration</h2>
+              <span className="text-[11px] text-muted-foreground/70">Market & range</span>
+            </header>
+
+            <div
+              className="rounded-2xl p-4 space-y-4"
+              style={{
+                background: 'hsl(var(--card) / 0.7)',
+                border: '1px solid hsl(var(--border) / 0.35)',
+                boxShadow: '0 1px 0 hsl(var(--foreground) / 0.03) inset, 0 6px 20px hsl(0 0% 0% / 0.18)',
+              }}
+            >
+              {/* Asset — segmented control with sliding thumb */}
+              <div className="space-y-1.5">
+                <label className="text-[11px] text-muted-foreground/80 font-medium">Asset class</label>
+                <div
+                  className="relative grid grid-cols-2 p-1 rounded-xl"
+                  style={{
+                    background: 'hsl(var(--secondary) / 0.6)',
+                    border: '1px solid hsl(var(--border) / 0.3)',
+                  }}
+                >
+                  <div
+                    className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-lg transition-transform duration-300 ease-out"
+                    style={{
+                      transform: assetType === 'crypto' ? 'translateX(0)' : 'translateX(calc(100% + 8px))',
+                      background: 'linear-gradient(180deg, hsl(var(--primary) / 0.18), hsl(var(--primary) / 0.08))',
+                      border: '1px solid hsl(var(--primary) / 0.3)',
+                      boxShadow: '0 1px 0 hsl(var(--foreground) / 0.04) inset',
+                    }}
+                  />
                   {(['crypto', 'stock'] as const).map(t => (
-                    <button key={t} onClick={() => { setAssetType(t); setPresetSymbol(t === 'crypto' ? 'BTCUSDT' : 'NIFTY 50'); }}
-                      className={`pill-chip px-3 py-2 text-[10px] sm:text-xs rounded-xl capitalize transition-all font-medium ${
-                        assetType === t
-                          ? 'btn-gradient-primary text-primary-foreground font-bold'
-                          : 'glass-card text-muted-foreground hover:text-foreground'
+                    <button
+                      key={t}
+                      onClick={() => { setAssetType(t); setPresetSymbol(t === 'crypto' ? 'BTCUSDT' : 'NIFTY 50'); }}
+                      className={`relative z-10 py-2 text-[12.5px] capitalize rounded-lg transition-colors ${
+                        assetType === t ? 'text-foreground font-semibold' : 'text-muted-foreground/80 font-medium'
                       }`}
-                    >{t}</button>
+                    >
+                      {t}
+                    </button>
                   ))}
                 </div>
               </div>
 
-              <div className="min-w-[120px] sm:min-w-[160px]">
-                <label className="text-[10px] text-muted-foreground/70 block mb-1.5 tracking-wide uppercase font-medium">Symbol</label>
+              {/* Symbol — full-width, visually heaviest */}
+              <div className="space-y-1.5">
+                <label className="text-[11px] text-muted-foreground/80 font-medium">Symbol</label>
                 {assetType === 'crypto' ? (
                   <AppSelect searchable value={presetSymbol} onChange={setPresetSymbol} options={cryptoOptions} />
                 ) : (
@@ -1712,75 +1743,94 @@ export default function BacktestPage() {
                 )}
               </div>
 
-              <div>
-                <div className="flex items-center gap-1 mb-1.5">
-                  <label className="text-[10px] text-muted-foreground/70 tracking-wide uppercase font-medium">Interval</label>
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <HelpCircle className="w-3 h-3 text-muted-foreground/40 cursor-help" />
-                      </TooltipTrigger>
-                      <TooltipContent side="top" className="max-w-[200px] text-[10px]">
-                        Interval = candle size (e.g. 1D = each candle is 1 day). Use "Date Range" to control the backtest period.
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
+              {/* Interval + Date Range — one tidy row */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="space-y-1.5">
+                  <label className="text-[11px] text-muted-foreground/80 font-medium flex items-center gap-1">
+                    Interval
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <HelpCircle className="w-3 h-3 text-muted-foreground/40 cursor-help" />
+                        </TooltipTrigger>
+                        <TooltipContent side="top" className="max-w-[200px] text-[10px]">
+                          Interval = candle size (e.g. 1D = each candle is 1 day). Use "Date Range" to control the backtest period.
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  </label>
+                  <AppSelect value={presetInterval} onChange={setPresetInterval}
+                    options={assetType === 'crypto' ? cryptoIntervalOptions : stockIntervalOptions} />
                 </div>
-                <AppSelect value={presetInterval} onChange={setPresetInterval}
-                  options={assetType === 'crypto' ? cryptoIntervalOptions : stockIntervalOptions} />
+                <div className="space-y-1.5">
+                  <label className="text-[11px] text-muted-foreground/80 font-medium flex items-center gap-1">
+                    <Calendar className="w-3 h-3 text-muted-foreground/60" />
+                    Date range
+                  </label>
+                  <AppSelect value={presetDateRange} onChange={v => setPresetDateRange(v as DateRangePreset)}
+                    options={DATE_RANGE_OPTIONS} />
+                </div>
               </div>
 
-              <div>
-                <div className="flex items-center gap-1 mb-1.5">
-                  <Calendar className="w-3 h-3 text-muted-foreground/50" />
-                  <label className="text-[10px] text-muted-foreground/70 tracking-wide uppercase font-medium">Date Range</label>
-                </div>
-                <AppSelect value={presetDateRange} onChange={v => setPresetDateRange(v as DateRangePreset)}
-                  options={DATE_RANGE_OPTIONS} />
-              </div>
-
-              <button onClick={() => gatePresetBacktest(runPresetTest)} disabled={presetRunning}
-                className="flex items-center gap-2 px-5 py-3 text-xs font-bold rounded-2xl btn-gradient-primary text-primary-foreground transition-all min-h-[48px]"
+              {/* Run Backtest — premium full-width CTA */}
+              <button
+                onClick={() => gatePresetBacktest(runPresetTest)}
+                disabled={presetRunning}
+                className="w-full flex items-center justify-center gap-2 px-5 py-3.5 text-[14px] font-semibold rounded-xl text-primary-foreground transition-all min-h-[52px] active:scale-[0.985] disabled:opacity-60"
+                style={{
+                  background: 'linear-gradient(180deg, hsl(var(--primary)), hsl(var(--primary) / 0.88))',
+                  boxShadow: '0 1px 0 hsl(0 0% 100% / 0.18) inset, 0 -1px 0 hsl(0 0% 0% / 0.18) inset, 0 6px 18px hsl(var(--primary) / 0.22), 0 2px 4px hsl(0 0% 0% / 0.2)',
+                }}
               >
                 {presetRunning ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-                {presetRunning ? 'Running...' : 'Run Backtest'}
+                {presetRunning ? 'Running backtest…' : 'Run Backtest'}
               </button>
             </div>
+          </section>
 
-            {/* Config params */}
-            <div className="pt-3 border-t border-border/20">
-              <div className="flex items-center justify-between mb-2.5">
-                <SectionHeader icon={<Settings className="w-3.5 h-3.5 text-muted-foreground" />} title="Parameters" color="bg-muted/30" />
-                <button onClick={() => setShowConfig(!showConfig)} className="text-[10px] text-primary hover:text-primary/80 font-medium px-2 py-1 rounded-lg hover:bg-primary/10 transition-colors">
-                  {showConfig ? 'Less ▲' : 'More ▼'}
-                </button>
-              </div>
+          {/* Parameters — its own grouped card */}
+          <section className="space-y-3">
+            <header className="flex items-baseline justify-between px-1">
+              <h2 className="text-[15px] font-semibold text-foreground tracking-tight">Parameters</h2>
+              <button onClick={() => setShowConfig(!showConfig)} className="text-[11.5px] text-primary/90 hover:text-primary font-medium flex items-center gap-1">
+                {showConfig ? 'Less' : 'More'}
+                <ChevronDown className={`w-3 h-3 transition-transform ${showConfig ? 'rotate-180' : ''}`} />
+              </button>
+            </header>
+            <div
+              className="rounded-2xl p-4"
+              style={{
+                background: 'hsl(var(--card) / 0.7)',
+                border: '1px solid hsl(var(--border) / 0.35)',
+              }}
+            >
               <div className="grid grid-cols-3 gap-2.5">
                 {configFields.slice(0, 3).map(({ key, label, step, mult }) => (
-                  <div key={key}>
-                    <label className="text-[9px] text-muted-foreground/70 block mb-1 font-medium">{label}</label>
+                  <div key={key} className="space-y-1">
+                    <label className="text-[10.5px] text-muted-foreground/75 font-medium block">{label}</label>
                     <input type="number" step={step}
                       value={mult ? (presetConfig as any)[key] * mult : (presetConfig as any)[key]}
                       onChange={e => setPresetConfig({ ...presetConfig, [key]: mult ? Number(e.target.value) / mult : Number(e.target.value) })}
-                      className="w-full glass-input text-foreground text-[10px] sm:text-xs font-mono px-2.5 py-2 rounded-xl" />
+                      className="w-full glass-input text-foreground text-[12px] tabular-nums px-2.5 py-2 rounded-lg" />
                   </div>
                 ))}
               </div>
               {showConfig && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-2.5 animate-fade-in">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3 pt-3 border-t border-border/20 animate-fade-in">
                   {configFields.slice(3).map(({ key, label, step, mult }) => (
-                    <div key={key}>
-                      <label className="text-[9px] text-muted-foreground/70 block mb-1 font-medium">{label}</label>
+                    <div key={key} className="space-y-1">
+                      <label className="text-[10.5px] text-muted-foreground/75 font-medium block">{label}</label>
                       <input type="number" step={step}
                         value={mult ? (presetConfig as any)[key] * mult : (presetConfig as any)[key]}
                         onChange={e => setPresetConfig({ ...presetConfig, [key]: mult ? Number(e.target.value) / mult : Number(e.target.value) })}
-                        className="w-full glass-input text-foreground text-[10px] sm:text-xs font-mono px-2.5 py-2 rounded-xl" />
+                        className="w-full glass-input text-foreground text-[12px] tabular-nums px-2.5 py-2 rounded-lg" />
                     </div>
                   ))}
                 </div>
               )}
             </div>
-          </div>
+          </section>
+
 
           {/* Backtest period & data freshness */}
           {presetDataTimestamp && (
