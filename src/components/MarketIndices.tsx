@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { getUsdToInrRate, subscribeToRate, getActiveCurrency } from '@/lib/exchangeRate';
 import { useTradingStore } from '@/stores/tradingStore';
+import { isGuestMode } from '@/lib/guestMode';
 
 export interface MarketTickerItem {
   name: string;
@@ -169,10 +170,10 @@ export function MarketTicker({
 function resolveHomeRegion(storeRegion: 'IN' | 'US'): 'IN' | 'US' {
   // The store's `marketRegion` flips automatically when the user opens a US
   // chart (ChartsPage / StockDetailPage), so we can't trust it as the user's
-  // home market. Prefer the explicit guest choice persisted in localStorage,
+  // home market. Prefer the explicit guest choice only while guest mode is on,
   // then the logged-in user's display-currency hint, then the store value.
   try {
-    const guest = localStorage.getItem('algoinsight_guest_region_chosen');
+    const guest = isGuestMode() ? localStorage.getItem('algoinsight_guest_region_chosen') : null;
     if (guest === 'US' || guest === 'IN') return guest;
   } catch {}
   try {

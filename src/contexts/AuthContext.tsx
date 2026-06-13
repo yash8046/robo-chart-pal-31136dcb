@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { isGuestMode, setGuestMode, subscribeGuestMode } from '@/lib/guestMode';
+import { setActiveCurrency } from '@/lib/exchangeRate';
 
 interface AuthContextType {
   user: User | null;
@@ -34,6 +35,8 @@ function resetUserScopedState() {
     // Clear persisted zustand stores
     localStorage.removeItem('trading-store');
     localStorage.removeItem('crypto-store');
+    localStorage.removeItem('algoinsight_guest_region_chosen');
+    localStorage.removeItem('display_currency');
 
     // Clear legacy unscoped tracking keys that cause cross-account data leakage
     const legacyTrackingKeys = [
@@ -60,6 +63,7 @@ function resetUserScopedState() {
   } catch {}
 
   // Reset in-memory zustand state to defaults
+  setActiveCurrency('INR');
   useTradingStore.setState({
     balance: 10000000,
     initialBalance: 10000000,
@@ -106,7 +110,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // A real authenticated session always wins over guest mode.
   useEffect(() => {
-    if (user && isGuestMode()) setGuestMode(false);
+    if (!user) return;
+    if (isGuestMode()) setGuestMode(false);
+    try { localStorage.removeItem('algoinsight_guest_region_chosen'); } catch {}
   }, [user]);
 
   const enterGuestMode = useCallback(() => {
