@@ -1385,50 +1385,72 @@ export default function BacktestPage() {
         <TopBar />
       </div>
 
-      {/* Mode toggle tabs — premium pill design */}
-      <div className="flex-shrink-0 flex gap-1 p-1.5 mx-2 mt-1 mb-0.5 glass-card rounded-2xl">
-        <button
-          onClick={() => setMode('preset')}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-bold rounded-xl transition-all duration-200 min-h-[44px] ${
-            mode === 'preset'
-              ? 'btn-gradient-primary text-primary-foreground'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
+      {/* Mode segmented control — premium fintech */}
+      <div className="flex-shrink-0 px-3 pt-2 pb-1">
+        <div
+          className="relative flex p-1 rounded-2xl"
+          style={{
+            background: 'hsl(var(--card) / 0.6)',
+            border: '1px solid hsl(var(--border) / 0.35)',
+            boxShadow: 'inset 0 1px 0 hsl(var(--foreground) / 0.03), 0 1px 2px hsl(0 0% 0% / 0.25)',
+          }}
         >
-          <Zap className="w-4 h-4" />
-          Preset Strategies
-        </button>
-        <button
-          onClick={() => setMode('custom')}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-bold rounded-xl transition-all duration-200 min-h-[44px] ${
-            mode === 'custom'
-              ? 'btn-gradient-primary text-primary-foreground'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <Layers className="w-4 h-4" />
-          Custom Strategy
-        </button>
+          <div
+            className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-xl transition-transform duration-300 ease-out"
+            style={{
+              transform: mode === 'preset' ? 'translateX(0)' : 'translateX(calc(100% + 8px))',
+              background: 'linear-gradient(180deg, hsl(var(--primary) / 0.18), hsl(var(--primary) / 0.08))',
+              border: '1px solid hsl(var(--primary) / 0.28)',
+              boxShadow: '0 1px 0 hsl(var(--foreground) / 0.04) inset, 0 4px 12px hsl(var(--primary) / 0.12)',
+            }}
+          />
+          <button
+            onClick={() => setMode('preset')}
+            className={`relative z-10 flex-1 flex items-center justify-center gap-2 py-2.5 text-[13px] rounded-xl min-h-[44px] transition-colors ${
+              mode === 'preset' ? 'text-foreground font-semibold' : 'text-muted-foreground/80 font-medium'
+            }`}
+          >
+            <Zap className={`w-3.5 h-3.5 ${mode === 'preset' ? 'text-primary' : ''}`} />
+            Preset
+          </button>
+          <button
+            onClick={() => setMode('custom')}
+            className={`relative z-10 flex-1 flex items-center justify-center gap-2 py-2.5 text-[13px] rounded-xl min-h-[44px] transition-colors ${
+              mode === 'custom' ? 'text-foreground font-semibold' : 'text-muted-foreground/80 font-medium'
+            }`}
+          >
+            <Layers className={`w-3.5 h-3.5 ${mode === 'custom' ? 'text-primary' : ''}`} />
+            Custom
+          </button>
+        </div>
       </div>
 
       {/* ==================== PRESET MODE ==================== */}
       {mode === 'preset' && (
-        <div className="flex-1 flex flex-col gap-3 p-3 overflow-y-auto pb-24 md:pb-3 scrollbar-thin">
-          {/* Header */}
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center glow-primary">
-                <BarChart3 className="w-5 h-5 text-primary" />
-              </div>
-              <div>
-                <h1 className="text-sm sm:text-base font-bold text-foreground">Strategy Backtester</h1>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-warning/10 text-warning border border-warning/15 font-medium">Simulation Only</span>
+        <div className="flex-1 flex flex-col gap-5 px-3 pt-3 pb-24 md:pb-3 overflow-y-auto scrollbar-thin">
+          {/* Header — editorial hierarchy */}
+          <div className="flex items-end justify-between gap-3 pt-1">
+            <div className="space-y-1.5">
+              <h1 className="text-[22px] leading-tight font-semibold text-foreground tracking-tight">
+                Strategy Backtester
+              </h1>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[10.5px] px-2 py-0.5 rounded-md bg-warning/10 text-warning font-medium">
+                  <span className="w-1.5 h-1.5 rounded-full bg-warning/80" />
+                  Simulation Only
+                </span>
+                <span className="text-[11px] text-muted-foreground/70">Historical replay</span>
               </div>
             </div>
-            <button onClick={() => setShowExplainer(!showExplainer)} className="flex items-center gap-1.5 text-[11px] text-primary hover:text-primary/80 px-3 py-1.5 rounded-xl hover:bg-primary/10 transition-colors font-medium">
-              <Info className="w-3.5 h-3.5" /><span className="hidden sm:inline">What is this?</span>
+            <button
+              onClick={() => setShowExplainer(!showExplainer)}
+              aria-label="What is this?"
+              className="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-xl text-muted-foreground hover:text-foreground hover:bg-card/60 transition-colors"
+            >
+              <Info className="w-4 h-4" />
             </button>
           </div>
+
 
           {showExplainer && <BacktestExplainer onClose={() => setShowExplainer(false)} />}
 
