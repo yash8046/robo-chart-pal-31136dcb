@@ -262,7 +262,14 @@ export default function MultiTimeframeAnalysis({
               </div>
 
               <div className="flex-1 min-w-0">
-                <div className="text-[9px] text-muted-foreground/70 leading-tight truncate">{tf.audience}</div>
+                <div className="text-[9px] text-muted-foreground/70 leading-tight truncate">
+                  {tf.audience}
+                </div>
+                {!session.isOpen && INTRADAY_KEYS.includes(tf.key) && (
+                  <div className="text-[8px] text-warning/80 font-semibold mt-0.5">
+                    May shift at {session.nextSessionLabel}'s open
+                  </div>
+                )}
               </div>
 
               {row.loading ? (
