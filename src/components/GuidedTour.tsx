@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X, ChevronRight, ChevronLeft } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { isGuestMode, subscribeGuestMode } from '@/lib/guestMode';
+import { isGuestMode, setGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 
 type Step = {
   route: string;
@@ -32,19 +32,12 @@ const STEPS: Step[] = [
     placement: 'bottom',
   },
   {
-    route: '/',
-    selector: '[data-tour="watchlist"]',
-    title: 'Tap a stock to open it',
-    body: 'Open any stock or crypto to see its live chart, indicators and place a paper trade — no real money.',
-    placement: 'auto',
-  },
-  {
     route: `/stock/${DEMO_SYMBOL}`,
     selector: '[data-tour="ai-insight"]',
     title: 'Tap to get an AI Insight',
     body: 'Inside any stock or crypto, tap “Generate Insight”. Our AI reads the chart, indicators and patterns and gives a bullish, bearish or neutral bias with reasoning. Each insight costs 1 credit.',
     placement: 'top',
-    navDelay: 900,
+    navDelay: 1200,
   },
   {
     route: '/credits',
@@ -86,6 +79,12 @@ export default function GuidedTour() {
 
   useEffect(() => {
     const forceTour = new URLSearchParams(window.location.search).get('tour') === '1';
+    if (forceTour && !guest) {
+      try { localStorage.setItem('algoinsight_guest_region_chosen', 'IN'); } catch {}
+      setGuestMode(true);
+      setGuest(true);
+      return;
+    }
     if (!guest && !forceTour) { setActive(false); return; }
     if (!forceTour && localStorage.getItem(TOUR_KEY)) return;
     const t = setTimeout(() => setActive(true), 1200);

@@ -32,6 +32,11 @@ export default function GuestRegionPicker() {
   useEffect(() => {
     const check = () => {
       try {
+        const tourPreview = new URLSearchParams(window.location.search).get('tour') === '1';
+        if (tourPreview || document.body.classList.contains('guided-tour-active')) {
+          setOpen(false);
+          return false;
+        }
         const chosen = localStorage.getItem(FLAG_KEY);
         if (isGuestMode() && !chosen) {
           setOpen(true);
