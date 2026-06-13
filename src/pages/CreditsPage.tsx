@@ -892,29 +892,6 @@ export default function CreditsPage() {
                 })}
               </div>
 
-              {/* Trust indicators */}
-              <div className="mt-5 flex items-center justify-center gap-4 text-[9.5px] font-semibold text-muted-foreground">
-                <span className="inline-flex items-center gap-1">
-                  <span className="grid h-4 w-4 place-items-center rounded-full" style={{ background: 'hsl(var(--gain) / 0.16)' }}>
-                    <Check className="h-2.5 w-2.5 text-gain" strokeWidth={3.5} />
-                  </span>
-                  Secure Payments
-                </span>
-                <span className="h-1 w-1 rounded-full bg-border" />
-                <span className="inline-flex items-center gap-1">
-                  <span className="grid h-4 w-4 place-items-center rounded-full" style={{ background: 'hsl(var(--gain) / 0.16)' }}>
-                    <Check className="h-2.5 w-2.5 text-gain" strokeWidth={3.5} />
-                  </span>
-                  Cancel Anytime
-                </span>
-                <span className="h-1 w-1 rounded-full bg-border" />
-                <span className="inline-flex items-center gap-1">
-                  <span className="grid h-4 w-4 place-items-center rounded-full" style={{ background: 'hsl(var(--gain) / 0.16)' }}>
-                    <Check className="h-2.5 w-2.5 text-gain" strokeWidth={3.5} />
-                  </span>
-                  Instant Access
-                </span>
-              </div>
             </section>
 
             {Capacitor.isNativePlatform() && (
