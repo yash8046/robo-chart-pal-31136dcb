@@ -63,9 +63,10 @@ const clampPercent = (value: number, max: number) => {
   return Math.min(100, Math.max(0, (value / max) * 100));
 };
 
-function GlassSection({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+function GlassSection({ children, className = '', ...rest }: { children: React.ReactNode; className?: string } & React.HTMLAttributes<HTMLElement>) {
   return (
     <section
+      {...rest}
       className={cn('relative overflow-hidden rounded-3xl border p-4 backdrop-blur-xl', className)}
       style={{
         background: 'linear-gradient(145deg, hsl(var(--card) / 0.70), hsl(var(--background) / 0.42))',
@@ -804,7 +805,7 @@ export default function CreditsPage() {
             </section>
 
             {Capacitor.isNativePlatform() && (
-              <GlassSection className="p-0">
+              <GlassSection data-tour="watch-ads" className="p-0">
                 <button
                   onClick={handleWatchAd}
                   disabled={adLoading || loading}

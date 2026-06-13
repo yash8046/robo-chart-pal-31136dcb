@@ -18,7 +18,7 @@ import TradeHistory from '@/components/TradeHistory';
 import TradePanel from '@/components/TradePanel';
 import PortfolioSummary from '@/components/PortfolioSummary';
 import TopPerformers from '@/components/TopPerformers';
-import GuidedTour from '@/components/GuidedTour';
+
 import MarketClosedBanner from '@/components/MarketClosedBanner';
 import TradingChart from '@/components/TradingChart';
 import StockLogo from '@/components/StockLogo';
@@ -360,7 +360,6 @@ const Index = () => {
           </div>
         </div>
 
-        <GuidedTour />
         <MarketClosedBanner />
         <ProfileSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       </DesktopLayout>
@@ -379,7 +378,6 @@ const Index = () => {
 
           </div>
         </div>
-        <GuidedTour />
         <MarketClosedBanner />
       </div>
     );
@@ -551,7 +549,7 @@ const Index = () => {
         </div>
       </div>
 
-      <GuidedTour />
+      
       <MarketClosedBanner />
       <ProfileSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
     </div>
