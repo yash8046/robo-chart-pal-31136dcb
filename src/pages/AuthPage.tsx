@@ -42,10 +42,14 @@ export default function AuthPage() {
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!forgotEmail.trim()) return;
+    const parsed = emailSchema.safeParse(forgotEmail);
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message || 'Invalid email');
+      return;
+    }
     setForgotLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim(), {
+      const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, {
         redirectTo: `${window.location.origin}/#/reset-password`,
       });
       if (error) throw error;
