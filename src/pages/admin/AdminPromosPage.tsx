@@ -108,6 +108,7 @@ export default function AdminPromosPage() {
     if (error) { toast({ title: 'Create failed', description: error.message, variant: 'destructive' }); return; }
     toast({ title: 'Promo created' });
     setDraft({ ...EMPTY });
+    try { window.localStorage.removeItem(DRAFT_KEY); } catch {}
     load();
   };
 
