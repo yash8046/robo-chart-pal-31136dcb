@@ -37,7 +37,7 @@ const STEPS: Step[] = [
     title: 'Tap to get an AI Insight',
     body: 'Inside any stock or crypto, tap “Generate Insight”. Our AI reads the chart, indicators and patterns and gives a bullish, bearish or neutral bias with reasoning. Each insight costs 1 credit.',
     placement: 'top',
-    navDelay: 1200,
+    navDelay: 2200,
   },
   {
     route: '/credits',
@@ -80,7 +80,6 @@ export default function GuidedTour() {
   useEffect(() => {
     const forceTour = new URLSearchParams(window.location.search).get('tour') === '1';
     if (forceTour && !guest) {
-      try { localStorage.setItem('algoinsight_guest_region_chosen', 'IN'); } catch {}
       setGuestMode(true);
       setGuest(true);
       return;
@@ -119,23 +118,35 @@ export default function GuidedTour() {
 
     const initialDelay = s.navDelay ?? 0;
 
+    const waitStable = (el: HTMLElement, lastTop: number, stableCount: number) => {
+      if (cancelled) return;
+      const r = el.getBoundingClientRect();
+      if (Math.abs(r.top - lastTop) < 1) {
+        if (stableCount >= 2) {
+          if (r.top < 40 || r.bottom > window.innerHeight - 40) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            setTimeout(() => {
+              if (!cancelled) setRect(el.getBoundingClientRect());
+            }, 450);
+          } else {
+            setRect(r);
+          }
+          return;
+        }
+        setTimeout(() => waitStable(el, r.top, stableCount + 1), 120);
+      } else {
+        setTimeout(() => waitStable(el, r.top, 0), 120);
+      }
+    };
+
     const measure = () => {
       if (cancelled) return;
       const el = document.querySelector<HTMLElement>(s.selector);
       if (el) {
-        const r = el.getBoundingClientRect();
-        if (r.top < 0 || r.bottom > window.innerHeight) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          setTimeout(() => {
-            if (!cancelled) setRect(el.getBoundingClientRect());
-          }, 350);
-        } else {
-          setRect(r);
-        }
-      } else if (tries++ < 40) {
+        waitStable(el, Number.NaN, 0);
+      } else if (tries++ < 60) {
         setTimeout(measure, 150);
       } else {
-        // Target never appeared (e.g. native-only button on web) — advance.
         if (step < STEPS.length - 1) setStep(step + 1);
         else finish();
       }
