@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { formatCashINR } from '@/lib/exchangeRate';
 
 /**
  * Keep SIP-related caches fresh after the server-side `sip-cron` allocates
