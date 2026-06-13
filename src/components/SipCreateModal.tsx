@@ -10,8 +10,9 @@ import { STOCK_CANDIDATES } from '@/lib/recentlyViewedStocks';
 import StockLogo from '@/components/StockLogo';
 import { calculateCharges } from '@/lib/tradingCharges';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { getUsdToInrRate } from '@/lib/exchangeRate';
+import { getUsdToInrRate, VIRTUAL_USD_INR_RATE, formatCashINR } from '@/lib/exchangeRate';
 import { supabase } from '@/integrations/supabase/client';
+import { useUserRegion } from '@/hooks/useUserRegion';
 
 interface Props {
   open: boolean;
@@ -21,7 +22,11 @@ interface Props {
   allowSymbolInput?: boolean;
 }
 
-const QUICK_AMOUNTS = [1000, 5000, 10000, 25000];
+// Quick amount presets per currency. Virtual cash is pegged 1 USD = ₹100,
+// so we want the USD presets to *feel* like the INR ones rather than a
+// literal currency conversion.
+const QUICK_AMOUNTS_INR = [1000, 5000, 10000, 25000];
+const QUICK_AMOUNTS_USD = [10, 50, 100, 250];
 const STEP = 500;
 
 function getOrdinal(n: number): string {
