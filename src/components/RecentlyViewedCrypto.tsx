@@ -18,7 +18,7 @@ function RecentlyViewedCryptoItem({ crypto, onClick }: { crypto: RecentlyViewedC
         <CryptoLogo baseAsset={crypto.baseAsset} size={28} />
       </div>
       <p className="truncate text-[11px] font-semibold text-foreground">{crypto.baseAsset}</p>
-      <p className="truncate text-[10px] font-semibold text-foreground">{formatPrice(crypto.price)}</p>
+      <p className="truncate text-[10px] font-semibold text-foreground">{formatCryptoPrice(crypto.price)}</p>
       <p className={`truncate text-[10px] font-medium ${crypto.changePercent >= 0 ? 'text-gain' : 'text-loss'}`}>
         {crypto.changePercent >= 0 ? '+' : ''}{crypto.changePercent.toFixed(2)}%
       </p>
