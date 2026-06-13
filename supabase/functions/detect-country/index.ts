@@ -32,21 +32,29 @@ Deno.serve(async (req) => {
   try {
     const authHeader = req.headers.get("Authorization") || "";
     const token = authHeader.replace(/^Bearer\s+/i, "");
-    if (!token) return json({ error: "Unauthorized" }, 401);
-
-    const userClient = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_ANON_KEY")!,
-      { global: { headers: { Authorization: authHeader } } },
-    );
-    const { data: userData, error: userErr } = await userClient.auth.getUser(token);
-    const userId = userData?.user?.id;
-    if (userErr || !userId) return json({ error: "Invalid token" }, 401);
 
     const admin = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+
+    // Try to resolve user, but don't fail the request if the token is
+    // missing/invalid — guest sessions still need a country for pricing.
+    let userId: string | null = null;
+    if (token) {
+      try {
+        const userClient = createClient(
+          Deno.env.get("SUPABASE_URL")!,
+          Deno.env.get("SUPABASE_ANON_KEY")!,
+          { global: { headers: { Authorization: authHeader } } },
+        );
+        const { data: userData, error: userErr } = await userClient.auth.getUser(token);
+        if (!userErr && userData?.user?.id) userId = userData.user.id;
+      } catch (e) {
+        console.warn("detect-country auth lookup failed", (e as Error)?.message);
+      }
+    }
+
 
     const body = await req.json().catch(() => ({}));
     const billingCountry: string | null =
