@@ -127,6 +127,9 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
     stickToBottom.current = true;
     forceFollow.current = true;
     send(text, mode, cards);
+    if (user) {
+      try { incrementUserCounter(user.id, 'algobot_messages'); } catch {}
+    }
     scrollToBottom(true);
   };
 
