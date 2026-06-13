@@ -267,10 +267,13 @@ export default function TradingChart({
       try {
         const resp = await fetchYahooFinanceData(selectedSymbol, 'SD_1D', false, marketRegion, true);
         if (cancelled || !resp.regularMarketPrice) return;
-        const price = resp.regularMarketPrice;
-        updatePriceRef.current(selectedSymbol, price, resp.previousClose || price);
-        currentPriceRef.current = price;
-        checkAlertsRef.current(selectedSymbol, price);
+        const rawPrice = resp.regularMarketPrice;
+        updatePriceRef.current(selectedSymbol, rawPrice, resp.previousClose || rawPrice);
+        currentPriceRef.current = rawPrice;
+        checkAlertsRef.current(selectedSymbol, rawPrice);
+        // Candle/series data is stored in the active display currency, so
+        // convert the live tick to match before mutating the open bar.
+        const price = convertForDisplay(rawPrice);
 
         if (!candleDataRef.current.length) return;
         const arr = candleDataRef.current;
