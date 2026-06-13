@@ -14,6 +14,38 @@ interface PlayBillingPlugin {
   purchaseSubscription(opts: { productId: string; offerToken?: string }): Promise<PurchaseResult>;
   purchaseInApp(opts: { productId: string; quantity?: number; totalAmount?: number }): Promise<PurchaseResult>;
   consumePurchase(opts: { purchaseToken: string }): Promise<{ consumed: boolean }>;
+  queryProductPrices(opts: { products: { productId: string; type: 'subs' | 'inapp' }[] }): Promise<{ prices: string }>;
+}
+
+export interface PlayProductPrice {
+  productId: string;
+  type: 'subs' | 'inapp';
+  formattedPrice: string;
+  priceCurrencyCode: string;
+  priceAmountMicros: string | number;
+}
+
+const playPriceCache = new Map<string, PlayProductPrice>();
+
+/**
+ * Fetch localized formatted prices from Google Play Billing for the given SKUs.
+ * On non-native (web) or failure, returns whatever has been cached so far.
+ * The returned prices already reflect the user's Play Store billing country.
+ */
+export async function fetchPlayPrices(
+  products: { productId: string; type: 'subs' | 'inapp' }[],
+): Promise<Map<string, PlayProductPrice>> {
+  if (!Capacitor.isNativePlatform() || products.length === 0) {
+    return new Map(playPriceCache);
+  }
+  try {
+    const res = await PlayBilling.queryProductPrices({ products });
+    const parsed: PlayProductPrice[] = JSON.parse(res.prices || '[]');
+    for (const p of parsed) playPriceCache.set(p.productId, p);
+  } catch (err) {
+    console.warn('queryProductPrices failed', err);
+  }
+  return new Map(playPriceCache);
 }
 
 interface PurchaseResult {
