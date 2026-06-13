@@ -56,9 +56,12 @@ const lazyWithRetry = <T extends React.ComponentType<any>>(
         msg.includes("error loading dynamically imported module");
       if (isChunkError && typeof window !== "undefined") {
         const KEY = "__chunk_reload_at__";
+        const NATIVE_KEY = "__native_chunk_reload_done__";
         const lastReloadAt = Number(sessionStorage.getItem(KEY) || 0);
-        if (Date.now() - lastReloadAt > 10_000) {
+        const nativeAlreadyReloaded = Capacitor.isNativePlatform() && sessionStorage.getItem(NATIVE_KEY) === "1";
+        if (!nativeAlreadyReloaded && Date.now() - lastReloadAt > 10 * 60_000) {
           sessionStorage.setItem(KEY, String(Date.now()));
+          if (Capacitor.isNativePlatform()) sessionStorage.setItem(NATIVE_KEY, "1");
           window.location.reload();
           // Return a never-resolving promise while reload happens
           return new Promise(() => {}) as any;

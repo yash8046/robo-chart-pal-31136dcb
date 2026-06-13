@@ -157,15 +157,18 @@ if (Capacitor.isNativePlatform()) {
 const reloadOnStaleChunk = (msg: string) => {
   if (/Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(msg)) {
     const key = '__staleChunkReloadedAt';
+    const nativeKey = '__nativeStaleChunkReloadDone';
     const last = Number(sessionStorage.getItem(key) || 0);
-    if (Date.now() - last > 10_000) {
+    const nativeAlreadyReloaded = Capacitor.isNativePlatform() && sessionStorage.getItem(nativeKey) === '1';
+    if (!nativeAlreadyReloaded && Date.now() - last > 10 * 60_000) {
       sessionStorage.setItem(key, String(Date.now()));
+      if (Capacitor.isNativePlatform()) sessionStorage.setItem(nativeKey, '1');
       window.location.reload();
     }
   }
 };
 
-window.addEventListener('vite:preloadError', () => window.location.reload());
+window.addEventListener('vite:preloadError', () => reloadOnStaleChunk('Failed to fetch dynamically imported module'));
 window.addEventListener('error', (e) => reloadOnStaleChunk(e.message || ''));
 window.addEventListener('unhandledrejection', (e) => {
   const msg = (e.reason && (e.reason.message || String(e.reason))) || '';
