@@ -48,6 +48,7 @@ function RichText({ text }: { text: string }) {
 
 function Section({ heading, body }: { heading: string; body: string }) {
   const lines = body.split('\n').map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) return null;
   return (
     <div className="rounded-xl p-3" style={{ background: 'hsl(var(--accent) / 0.22)', border: '1px solid hsl(var(--border-color) / 0.6)' }}>
       <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-primary/90 mb-1.5">{heading}</div>
