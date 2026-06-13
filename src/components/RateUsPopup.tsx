@@ -134,7 +134,7 @@ export default function RateUsPopup() {
           </div>
 
           <GlassButton variant="primary" disabled={rating === 0} onClick={submit}>
-            {rating >= 4 ? 'Rate on Store' : 'Submit'}
+            {rating >= 4 ? 'Rate on Website' : 'Submit'}
           </GlassButton>
           <button
             onClick={close}
