@@ -585,12 +585,12 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                 )}
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground/50">Available Balance</span>
-                  <span className="font-mono text-muted-foreground/70">{formatINR(balance)}</span>
+                  <span className="font-mono text-muted-foreground/70">{formatCashINR(balance)}</span>
                 </div>
                 {isBuy && qty > 0 && (
                   <div className="flex justify-between text-xs">
                     <span className="text-muted-foreground/50">Balance After</span>
-                    <span className={`font-mono font-semibold ${totalDebit > balance ? 'text-loss' : 'text-foreground/70'}`}>{formatINR(balance - totalDebit)}</span>
+                    <span className={`font-mono font-semibold ${totalDebit > balance ? 'text-loss' : 'text-foreground/70'}`}>{formatCashINR(balance - totalDebit)}</span>
                   </div>
                 )}
               </div>
