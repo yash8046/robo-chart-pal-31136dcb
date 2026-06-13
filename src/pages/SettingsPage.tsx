@@ -235,25 +235,46 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              {/* Live rate preview */}
+              {/* New cash available preview */}
               <div className="mt-3 rounded-xl border border-border/30 bg-card/40 p-3">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-muted-foreground">Live FX rate</span>
-                  <span className="font-mono font-bold text-foreground">
-                    {previewRate ? `1 USD = ₹${previewRate.toFixed(2)}` : 'Loading…'}
-                  </span>
-                </div>
-                <div className="mt-2 pt-2 border-t border-border/15 flex items-center justify-between text-[11px]">
-                  <span className="text-muted-foreground">Rate refreshes</span>
-                  <span className="font-mono text-foreground/80">every 60s</span>
-                </div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">
+                  New cash available
+                </p>
+                {balances && previewRate ? (() => {
+                  const prev = region.user_region;
+                  const rate = previewRate;
+                  const toSym = confirmSwitch === 'GLOBAL' ? '$' : '₹';
+                  const locale = confirmSwitch === 'GLOBAL' ? 'en-US' : 'en-IN';
+                  const fmt = (v: number) => toSym + v.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                  const compute = (inr: number) => {
+                    let nextInr = inr;
+                    if (prev === 'INDIA' && confirmSwitch === 'GLOBAL') nextInr = (inr / 100) * rate;
+                    else if (prev === 'GLOBAL' && confirmSwitch === 'INDIA') nextInr = (inr * 100) / rate;
+                    return confirmSwitch === 'GLOBAL' ? nextInr / rate : nextInr;
+                  };
+                  const stock = balances.find(b => b.market === 'stock')?.balance ?? 0;
+                  const crypto = balances.find(b => b.market === 'crypto')?.balance ?? 0;
+                  return (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-muted-foreground">Stocks wallet</span>
+                        <span className="font-mono font-bold text-foreground">{fmt(compute(stock))}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-muted-foreground">Crypto wallet</span>
+                        <span className="font-mono font-bold text-foreground">{fmt(compute(crypto))}</span>
+                      </div>
+                    </div>
+                  );
+                })() : (
+                  <p className="text-[11px] text-muted-foreground">Loading…</p>
+                )}
               </div>
 
               {/* Warning bullets */}
               <ul className="mt-3 space-y-1.5 text-[10.5px] text-muted-foreground/90 leading-snug">
                 <li className="flex gap-1.5"><span className="text-warning">•</span><span>Open positions stay open — their P&amp;L will re-quote in the new currency.</span></li>
                 <li className="flex gap-1.5"><span className="text-warning">•</span><span>Past trade history remains in its original currency for accuracy.</span></li>
-                <li className="flex gap-1.5"><span className="text-warning">•</span><span>FX rates fluctuate — the converted balance is a snapshot at switch time.</span></li>
               </ul>
 
               <div className="flex gap-2 mt-4">
