@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import {
   Users, UserPlus, Globe, IndianRupee, Activity, Sparkles,
   RefreshCw, PieChart as PieIcon, MapPin, Flame, BarChart3, Trophy, TrendingDown, Clock,
-  ChevronLeft, ChevronRight,
+  ChevronLeft, ChevronRight, Crown,
 } from 'lucide-react';
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip,
@@ -75,7 +75,7 @@ export default function AdminStatisticsPage() {
   const [err, setErr] = useState<string | null>(null);
   const PAGE_SIZE = 10;
   const [pages, setPages] = useState<Record<string, number>>({
-    most_active: 0, top_symbols: 0, top_profit: 0, top_loss: 0, recent_trades: 0,
+    most_active: 0, top_symbols: 0, top_profit: 0, top_loss: 0, top_levels: 0, recent_trades: 0,
   });
   const setPage = (k: string, n: number) => setPages(p => ({ ...p, [k]: Math.max(0, n) }));
   const paginate = <T,>(arr: T[], k: string): T[] => {
@@ -281,6 +281,23 @@ export default function AdminStatisticsPage() {
               value={`-₹${fmtInt(Math.abs(Number(r.total_pnl)))}`}
               valueTone="neg"
               hint={`${r.closed_trades} closed`}
+            />
+          ))}
+        </LeaderCard>
+
+        <LeaderCard
+          title="Top Level Users" icon={Crown} accent="text-amber-400" empty="No leveled users yet."
+          page={pages.top_levels} pageSize={PAGE_SIZE} total={(boards?.top_levels || []).length}
+          onPageChange={(n) => setPage('top_levels', n)}
+        >
+          {paginate(boards?.top_levels || [], 'top_levels').map((r: any, i: number) => (
+            <LeaderRow
+              key={r.user_id}
+              rank={pages.top_levels * PAGE_SIZE + i + 1}
+              name={r.full_name || r.email || r.user_id.slice(0, 8)}
+              sub={r.email || r.tag}
+              value={`Lv ${r.level}`}
+              hint={`${fmtInt(r.xp)} XP · ${r.tag || ''}`}
             />
           ))}
         </LeaderCard>
