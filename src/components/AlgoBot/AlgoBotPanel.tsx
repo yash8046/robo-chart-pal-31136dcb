@@ -159,7 +159,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
     <>
       <div
         onClick={onClose}
-        className="fixed inset-0 z-[180] bg-black/40"
+        className="fixed inset-0 z-[10010] bg-black/40"
         style={{
           opacity: visible ? 1 : 0,
           transition: 'opacity 160ms linear',
@@ -167,7 +167,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
         }}
       />
       <div
-        className="fixed left-0 right-0 bottom-0 z-[181] mx-auto sm:right-4 sm:left-auto sm:bottom-4 sm:max-w-md sm:rounded-2xl rounded-t-2xl border border-border/60 bg-background shadow-2xl flex flex-col"
+        className="fixed left-0 right-0 bottom-0 z-[10011] mx-auto sm:right-4 sm:left-auto sm:bottom-4 sm:max-w-md sm:rounded-2xl rounded-t-2xl border border-border/60 bg-background shadow-2xl flex flex-col"
         style={{
           height: 'min(88dvh, 720px)',
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
