@@ -201,7 +201,15 @@ export default function ChartSmartPanel({
                 role="switch"
                 aria-checked={replay.enabled}
                 aria-label="Toggle bar replay"
-                onClick={() => onReplayChange({ enabled: !replay.enabled, playing: false })}
+                onClick={() => {
+                  const turningOn = !replay.enabled;
+                  // Start from bar 0 and auto-play when turning replay on; pause when turning off.
+                  onReplayChange(
+                    turningOn
+                      ? { enabled: true, playing: true, index: 0 }
+                      : { enabled: false, playing: false }
+                  );
+                }}
                 className="relative h-6 w-11 rounded-full transition-colors flex-shrink-0"
                 style={{
                   background: replay.enabled
