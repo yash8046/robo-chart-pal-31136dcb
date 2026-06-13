@@ -361,7 +361,7 @@ export default function TradingChart({
           tickMarkFormatter: (time: any, tickMarkType: number) => formatIstTick(time, tickMarkType),
         },
         localization: {
-          priceFormatter: (p: number) => (marketRegion === 'US' ? '$' : '₹') + p.toFixed(2),
+          priceFormatter: (p: number) => displaySymbol + p.toFixed(2),
           timeFormatter: (time: any) => formatIstFull(time),
         },
       });
