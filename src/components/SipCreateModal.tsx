@@ -413,7 +413,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
                         : 'bg-muted/20 text-muted-foreground border border-border/30 hover:bg-muted/40 hover:text-foreground'
                     }`}
                   >
-                    ₹{amt >= 1000 ? `${amt / 1000}k` : amt}
+                    {isUsd ? `$${amt}` : `₹${amt >= 1000 ? `${amt / 1000}k` : amt}`}
                   </button>
                 );
               })}
