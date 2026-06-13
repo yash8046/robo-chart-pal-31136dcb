@@ -672,7 +672,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 )}
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground/50">Available Balance</span>
-                  <span className="font-mono text-muted-foreground/70">{formatINR(balance)}</span>
+                  <span className="font-mono text-muted-foreground/70">{formatCashINR(balance)}</span>
                 </div>
                 {(isBuy || orderType === 'bracket') && qty > 0 && (
                   <div className="flex justify-between text-xs">
