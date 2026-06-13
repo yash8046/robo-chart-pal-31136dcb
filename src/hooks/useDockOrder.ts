@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 export type DockItemId =
   | 'draw'
   | 'candles'
+  | 'smart'
   | 'split'
   | 'indicators'
   | 'alerts'
@@ -13,6 +14,7 @@ export type DockItemId =
 export const DEFAULT_DOCK_ORDER: DockItemId[] = [
   'draw',
   'candles',
+  'smart',
   'split',
   'indicators',
   'alerts',
@@ -22,9 +24,9 @@ export const DEFAULT_DOCK_ORDER: DockItemId[] = [
 ];
 export const DEFAULT_DOCK_HIDDEN: DockItemId[] = [];
 
-// v4 — Draw promoted to first position so the dock order matches across web + native.
-const ORDER_KEY = 'chart-dock-order-v4';
-const HIDDEN_KEY = 'chart-dock-hidden-v4';
+// v5 — Added Smart Tools item to the dock.
+const ORDER_KEY = 'chart-dock-order-v5';
+const HIDDEN_KEY = 'chart-dock-hidden-v5';
 
 function readOrder(): DockItemId[] {
   try {
