@@ -41,30 +41,36 @@ export default function UpcomingSips({ market }: { market: 'stock' | 'crypto' })
 
   if (upcoming.length === 0) return null;
 
-  const fmtWhen = (iso: string | null) => {
+  const fmtWhen = (iso: string | null, region: 'IN' | 'US' | 'CRYPTO') => {
     if (!iso) return 'Soon';
     const d = new Date(iso);
     const now = new Date();
     const diffMs = d.getTime() - now.getTime();
-    if (diffMs <= 0) return 'Due now — runs at next market open';
+    if (diffMs <= 0) return region === 'CRYPTO' ? 'Due now' : 'Due now — runs at next market open';
 
-    const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+    // Region-aware timezone for execution clock + tag.
+    const tz = region === 'US' ? 'America/New_York' : region === 'CRYPTO' ? undefined : 'Asia/Kolkata';
+    const tzTag = region === 'US' ? ' ET' : region === 'IN' ? ' IST' : '';
+    const locale = region === 'US' ? 'en-US' : 'en-IN';
+    const time = d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', timeZone: tz }) + tzTag;
 
-    // Compare calendar days in IST to avoid floor() rounding surprises
-    // (e.g. Fri evening → Monday morning landing as "in 2 days").
-    const istDay = (x: Date) => {
-      const ist = new Date(x.getTime() + 5.5 * 3600 * 1000);
-      return Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
+    // Calendar-day diff in the plan's own zone so "Tomorrow" lines up with
+    // when the user actually sees the buy execute.
+    const zoneDay = (x: Date) => {
+      if (!tz) return Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate());
+      const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(x);
+      const get = (t: string) => Number(parts.find(p => p.type === t)?.value || '0');
+      return Date.UTC(get('year'), get('month') - 1, get('day'));
     };
-    const dayDiff = Math.round((istDay(d) - istDay(now)) / 86_400_000);
+    const dayDiff = Math.round((zoneDay(d) - zoneDay(now)) / 86_400_000);
 
     if (dayDiff === 0) return `Today, ${time}`;
     if (dayDiff === 1) return `Tomorrow, ${time}`;
     if (dayDiff > 1 && dayDiff < 7) {
-      const weekday = d.toLocaleDateString('en-IN', { weekday: 'short' });
+      const weekday = d.toLocaleDateString(locale, { weekday: 'short', timeZone: tz });
       return `${weekday}, ${time}`;
     }
-    return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${time}`;
+    return `${d.toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: tz })}, ${time}`;
   };
 
   return (
