@@ -231,27 +231,6 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
               }
             }} />
             <MenuItem icon={Settings} label="Settings" color="text-primary" onClick={() => go('/settings')} />
-              const title = 'Algo Insight';
-              const text = 'Check out Algo Insight — AI-powered market analysis & paper trading. Download:';
-              try {
-                if (Capacitor.isNativePlatform()) {
-                  const { Share } = await import('@capacitor/share');
-                  await Share.share({ title, text, url: PLAY_STORE_URL, dialogTitle: 'Share Algo Insight' });
-                  return;
-                }
-                if (typeof navigator !== 'undefined' && (navigator as any).share) {
-                  await (navigator as any).share({ title, text, url: PLAY_STORE_URL });
-                  return;
-                }
-                await navigator.clipboard.writeText(`${text} ${PLAY_STORE_URL}`);
-                const { toast } = await import('sonner');
-                toast.success('Link copied to clipboard');
-              } catch (e: any) {
-                if (e?.name === 'AbortError') return;
-                if (String(e?.message || e).toLowerCase().includes('cancel')) return;
-                try { window.open(PLAY_STORE_URL, '_blank'); } catch {}
-              }
-            }} />
             <MenuItem icon={AlertTriangle} label="Disclaimer" color="text-warning" onClick={() => go('/disclaimer')} />
             <MenuItem icon={Shield} label="Privacy Policy" color="text-primary" onClick={() => go('/privacy')} />
             <MenuItem icon={FileText} label="Terms of Use" color="text-gain" onClick={() => go('/terms')} />
