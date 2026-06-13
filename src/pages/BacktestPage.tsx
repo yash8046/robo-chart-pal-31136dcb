@@ -1657,30 +1657,33 @@ export default function BacktestPage() {
             })()}
           </section>
 
-          <div className="hidden">
-
-
-            {showCreateStrategy && (
-              <div className="mt-3 pt-3 border-t border-border/20 space-y-3 animate-fade-in">
-                <p className="text-xs text-foreground font-bold">Save Current Config as Strategy</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <input type="text" value={newStrategyName} onChange={e => setNewStrategyName(e.target.value)}
-                    placeholder="Strategy name"
-                    className="glass-input text-foreground text-xs px-3 py-2.5 rounded-xl" />
-                  <input type="text" value={newStrategyDesc} onChange={e => setNewStrategyDesc(e.target.value)}
-                    placeholder="Short description (optional)"
-                    className="glass-input text-foreground text-xs px-3 py-2.5 rounded-xl" />
-                </div>
-                <div className="flex gap-2">
-                  <button onClick={saveCurrentAsPreset} disabled={!newStrategyName.trim()}
-                    className="flex items-center gap-1.5 px-4 py-2 text-xs btn-gradient-primary text-primary-foreground rounded-xl disabled:opacity-50 font-bold">
-                    <Save className="w-3.5 h-3.5" />Save
-                  </button>
-                  <button onClick={() => setShowCreateStrategy(false)} className="px-4 py-2 text-xs text-muted-foreground hover:text-foreground rounded-xl hover:bg-accent/30 transition-colors">Cancel</button>
-                </div>
+          {showCreateStrategy && (
+            <div
+              className="rounded-2xl p-4 space-y-3 animate-fade-in"
+              style={{
+                background: 'hsl(var(--card) / 0.7)',
+                border: '1px solid hsl(var(--border) / 0.35)',
+              }}
+            >
+              <p className="text-[13px] font-semibold text-foreground">Save current config as strategy</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input type="text" value={newStrategyName} onChange={e => setNewStrategyName(e.target.value)}
+                  placeholder="Strategy name"
+                  className="glass-input text-foreground text-xs px-3 py-2.5 rounded-xl" />
+                <input type="text" value={newStrategyDesc} onChange={e => setNewStrategyDesc(e.target.value)}
+                  placeholder="Short description (optional)"
+                  className="glass-input text-foreground text-xs px-3 py-2.5 rounded-xl" />
               </div>
-            )}
-          </div>
+              <div className="flex gap-2">
+                <button onClick={saveCurrentAsPreset} disabled={!newStrategyName.trim()}
+                  className="flex items-center gap-1.5 px-4 py-2 text-xs btn-gradient-primary text-primary-foreground rounded-xl disabled:opacity-50 font-bold">
+                  <Save className="w-3.5 h-3.5" />Save
+                </button>
+                <button onClick={() => setShowCreateStrategy(false)} className="px-4 py-2 text-xs text-muted-foreground hover:text-foreground rounded-xl hover:bg-accent/30 transition-colors">Cancel</button>
+              </div>
+            </div>
+          )}
+
 
           {/* Controls */}
           <div className="glass-card rounded-2xl p-4 space-y-4">
