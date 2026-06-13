@@ -186,6 +186,11 @@ const RULES: Record<string, (s: AchievementStats) => ProgressInfo> = {
   level_25:         s => mk(s.level, 25),
   level_50:         s => mk(s.level, 50),
   level_100:        s => mk(s.level, 100),
+
+  // ─── Algo Bot
+  algobot_first_chat: s => mk(s.algoBotMessages, 1),
+  algobot_10_chats:   s => mk(s.algoBotMessages, 10),
+  algobot_50_chats:   s => mk(s.algoBotMessages, 50),
 };
 
 function mk(current: number, target: number, unit?: string): ProgressInfo {
