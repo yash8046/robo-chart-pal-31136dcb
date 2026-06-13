@@ -864,14 +864,13 @@ export default function CreditsPage() {
                           onClick={() => handleUpgrade(p.id, p.offerToken)}
                           disabled={isCurrent || loadingThis}
                           className={cn(
-                            'mt-4 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl text-[11px] font-extrabold tracking-wide transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 sm:mt-6 sm:h-12 sm:text-[13px]',
+                            'mt-4 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg px-3 text-[10px] font-bold tracking-wide transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 sm:mt-6 sm:h-9 sm:text-[12px]',
                             isPopular ? 'text-primary-foreground' : isCurrent ? 'text-muted-foreground' : 'border text-foreground'
                           )}
                           style={
                             isPopular
                               ? {
                                   background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 90% 55%))',
-                                  boxShadow: '0 8px 22px -6px hsl(var(--primary) / 0.60), inset 0 1px 0 hsl(var(--primary-foreground) / 0.25)',
                                 }
                               : isCurrent
                                 ? { background: 'hsl(var(--muted) / 0.4)' }
@@ -879,13 +878,14 @@ export default function CreditsPage() {
                           }
                         >
                           {loadingThis ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin sm:h-4 sm:w-4" />
+                            <Loader2 className="h-3 w-3 animate-spin sm:h-3.5 sm:w-3.5" />
                           ) : isCurrent ? (
                             'Active'
                           ) : (
                             p.ctaLabel
                           )}
                         </button>
+
                       </div>
                     </article>
                   );
