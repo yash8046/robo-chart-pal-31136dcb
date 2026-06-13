@@ -65,5 +65,11 @@ export function usePricing() {
     [payload],
   );
 
-  return { payload, loading, error, refresh, priceOf };
+  const creditPackOf = useCallback(
+    (planCode: 'credits_25' | 'credits_60' | 'credits_150') =>
+      payload?.prices.find((p) => p.plan_code === planCode && p.billing_period === 'one_time') || null,
+    [payload],
+  );
+
+  return { payload, loading, error, refresh, priceOf, creditPackOf };
 }
