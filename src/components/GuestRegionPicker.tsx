@@ -1,0 +1,92 @@
+import { useEffect, useState } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { isGuestMode, subscribeGuestMode } from '@/lib/guestMode';
+import { useTradingStore } from '@/stores/tradingStore';
+
+const FLAG_KEY = 'algoinsight_guest_region_chosen';
+
+const REGIONS = [
+  {
+    code: 'IN' as const,
+    flag: '🇮🇳',
+    title: 'India (NSE)',
+    desc: 'Trade Indian equities with a virtual balance of',
+    amount: '₹1,00,00,000',
+    balance: 10000000,
+  },
+  {
+    code: 'US' as const,
+    flag: '🇺🇸',
+    title: 'United States',
+    desc: 'Trade US equities with a virtual balance of',
+    amount: '$1,00,000',
+    balance: 100000,
+  },
+];
+
+export default function GuestRegionPicker() {
+  const [open, setOpen] = useState(false);
+  const setMarketRegion = useTradingStore((s) => s.setMarketRegion);
+
+  useEffect(() => {
+    const check = () => {
+      try {
+        const chosen = localStorage.getItem(FLAG_KEY);
+        if (isGuestMode() && !chosen) setOpen(true);
+      } catch {}
+    };
+    check();
+    const unsub = subscribeGuestMode((on) => {
+      if (!on) return;
+      try {
+        if (!localStorage.getItem(FLAG_KEY)) setOpen(true);
+      } catch {}
+    });
+    return unsub;
+  }, []);
+
+  const choose = (region: 'IN' | 'US', balance: number) => {
+    try {
+      // Set region without auto-converting balance, then force the chosen balance.
+      setMarketRegion(region);
+      useTradingStore.setState({ balance, initialBalance: balance, marketRegion: region });
+      localStorage.setItem(FLAG_KEY, region);
+    } catch {}
+    setOpen(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!v) return; setOpen(v); }}>
+      <DialogContent
+        className="sm:max-w-md"
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
+      >
+        <DialogHeader>
+          <DialogTitle>Choose your market</DialogTitle>
+          <DialogDescription>
+            Pick the region you want to start paper trading in. You can switch any time.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3 mt-2">
+          {REGIONS.map((r) => (
+            <button
+              key={r.code}
+              type="button"
+              onClick={() => choose(r.code, r.balance)}
+              className="flex items-center gap-3 p-4 rounded-xl border border-border bg-card hover:bg-accent transition text-left"
+            >
+              <span className="text-3xl" aria-hidden>{r.flag}</span>
+              <span className="flex-1">
+                <span className="block font-semibold">{r.title}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {r.desc} <span className="font-medium text-foreground">{r.amount}</span>
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
