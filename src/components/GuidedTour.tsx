@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X, ChevronRight, ChevronLeft } from 'lucide-react';
+import { isGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 
 type Step = {
   selector: string;
@@ -12,7 +13,7 @@ const STEPS: Step[] = [
   {
     selector: '[data-tour="search"]',
     title: 'Search any market',
-    body: 'Type a stock or crypto name to instantly see its chart, price, and AI insight.',
+    body: 'Type a stock or crypto name to instantly see its chart, live price and AI Insight.',
     placement: 'bottom',
   },
   {
@@ -24,19 +25,25 @@ const STEPS: Step[] = [
   {
     selector: '[data-tour="watchlist"]',
     title: 'Tap a stock to trade',
-    body: 'Open any stock to see its chart and place a Buy or Sell paper trade.',
+    body: 'Open any stock to see its chart and place a Buy or Sell paper trade — no real money.',
+    placement: 'auto',
+  },
+  {
+    selector: '[data-tour="watchlist"]',
+    title: 'Get an AI Insight',
+    body: 'Inside any stock or crypto page, tap the "AI Insight" tab. Our AI reads the chart, indicators and patterns, then gives you a bullish / bearish / neutral bias with reasoning. Each insight costs 1 credit.',
     placement: 'auto',
   },
   {
     selector: '[data-tour="credits"]',
-    title: 'AI Insight Credits',
-    body: 'Use credits for AI breakdowns. You get free daily credits — top up anytime.',
+    title: 'Where credits come from',
+    body: 'Tap this Zap chip anytime to open the Credits page. You get free daily credits, earn more from daily missions and achievements, watch a quick rewarded ad, or buy a top-up pack — pricing is shown in your local currency.',
     placement: 'bottom',
   },
   {
     selector: '[data-tour="bottom-nav"]',
     title: 'Explore the app',
-    body: 'Jump between Home, Charts, Crypto, Portfolio and more. You\'re all set!',
+    body: 'Jump between Home, Charts, Crypto, Portfolio and more. Sign in anytime from the profile icon to save your progress. You\'re all set!',
     placement: 'top',
   },
 ];
@@ -44,17 +51,27 @@ const STEPS: Step[] = [
 const PADDING = 8;
 const TIP_ESTIMATED_H = 220;
 const TIP_W = 340;
+const TOUR_KEY = 'tour_completed_v4';
 
 export default function GuidedTour() {
   const [active, setActive] = useState(false);
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const [guest, setGuest] = useState<boolean>(() => isGuestMode());
+
+  // Keep guest flag in sync — tour must dismiss the moment the user signs in.
+  useEffect(() => {
+    const unsub = subscribeGuestMode((on) => setGuest(on));
+    return unsub;
+  }, []);
 
   useEffect(() => {
-    if (localStorage.getItem('tour_completed_v3')) return;
+    // Only run the guided tour for first-time guest sessions.
+    if (!guest) { setActive(false); return; }
+    if (localStorage.getItem(TOUR_KEY)) return;
     const t = setTimeout(() => setActive(true), 1200);
     return () => clearTimeout(t);
-  }, []);
+  }, [guest]);
 
   useLayoutEffect(() => {
     if (!active) return;
