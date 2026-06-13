@@ -65,6 +65,10 @@ const BACKTEST_INTERVAL_MAP: Record<string, { interval: string; range: string }>
   '12H': { interval: '1h',  range: '2y' },
   '1D':  { interval: '1d',  range: '2y' },
   '1W':  { interval: '1wk', range: '5y' },
+  '1M':  { interval: '1mo', range: '20y' },
+  '3M':  { interval: '3mo', range: '25y' },
+  '6M':  { interval: '1mo', range: '25y' },
+  '1Y':  { interval: '1mo', range: '30y' },
 };
 
 // In-memory cache for fast reloads
