@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import {
   Users, UserPlus, Globe, IndianRupee, Activity, Sparkles,
   RefreshCw, PieChart as PieIcon, MapPin, Flame, BarChart3, Trophy, TrendingDown, Clock,
-  ChevronLeft, ChevronRight,
+  ChevronLeft, ChevronRight, Crown,
 } from 'lucide-react';
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip,
