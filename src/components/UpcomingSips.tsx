@@ -16,7 +16,16 @@ import { useActiveCurrency } from '@/hooks/useActiveCurrency';
  */
 export default function UpcomingSips({ market }: { market: 'stock' | 'crypto' }) {
   const navigate = useNavigate();
+  useActiveCurrency(); // re-render on currency / FX changes
   const { data: plans = [] } = useSipPlans();
+
+  // Per-plan market region (US stock vs IN stock vs crypto) decides the
+  // timezone we render the next-run timestamp in. The cron itself is already
+  // region-aware (09:15 IST for IN, 09:30 ET for US, anytime for crypto).
+  const planRegion = (strategy: string | null, assetType: string): 'IN' | 'US' | 'CRYPTO' => {
+    if (assetType === 'crypto') return 'CRYPTO';
+    return strategy?.includes('market:US') ? 'US' : 'IN';
+  };
 
   const upcoming = useMemo(() => {
     return plans
