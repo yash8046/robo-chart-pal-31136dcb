@@ -204,8 +204,10 @@ export default function LandingPage() {
           </h1>
           <p className="mt-5 text-muted-foreground text-base leading-relaxed max-w-2xl mx-auto">
             A research and education dashboard for Indian and US stocks plus crypto. Practice
-            strategies with virtual capital, study live charts, and explore AI‑generated
-            market observations — all without risking real money.
+            strategies with ₹1 Cr or $1 L of virtual capital, study live charts with
+            <span className="text-foreground font-medium"> 500+ indicators</span> and
+            <span className="text-foreground font-medium"> 60+ drawing tools</span>, and explore
+            AI‑generated market observations — all without risking real money.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <button
@@ -241,7 +243,7 @@ export default function LandingPage() {
           <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[11px] text-muted-foreground">
             <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> No card required</span>
             <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> NSE & US markets</span>
-            <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> Binance crypto pairs</span>
+            <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> 100+ crypto pairs</span>
             <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> INR auto‑conversion</span>
           </div>
         </section>
@@ -250,9 +252,9 @@ export default function LandingPage() {
         <section className="max-w-4xl mx-auto px-5 py-6">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
-              { v: '5K+', l: 'Tickers tracked' },
+              { v: '10K+', l: 'Tickers tracked' },
               { v: '60+', l: 'Drawing tools' },
-              { v: '20+', l: 'Indicators' },
+              { v: '500+', l: 'Indicators' },
               { v: '24/7', l: 'Crypto coverage' },
             ].map(({ v, l }) => (
               <div key={l} className="p-4 rounded-xl border border-border bg-card/60 backdrop-blur text-center">
@@ -272,11 +274,13 @@ export default function LandingPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {[
-              { icon: Activity, title: 'Live Stock Charts', desc: 'Real‑time NSE & US data with 60+ drawing tools and indicators.' },
-              { icon: Bitcoin, title: 'Crypto Tracking', desc: 'Live Binance pricing for top pairs with INR conversion built in.' },
-              { icon: BarChart3, title: 'Paper Portfolio', desc: 'Simulate trades, track P&L, and learn risk management safely.' },
-              { icon: FlaskConical, title: 'Strategy Backtesting', desc: 'Test ideas on historical data before applying them live.' },
-              { icon: Brain, title: 'AI Insights', desc: 'Observational, non‑advisory AI commentary on patterns and trends.' },
+              { icon: Activity, title: 'Pro Charting Suite', desc: 'Real‑time NSE & US data with 60+ drawing tools and 500+ indicators.' },
+              { icon: Bitcoin, title: 'Crypto Tracking', desc: 'Live Binance pricing for 100+ top pairs, auto‑converted to INR.' },
+              { icon: BarChart3, title: 'Paper Portfolio', desc: 'Simulate trades with ₹1 Cr or $1 L virtual capital and track P&L in real time.' },
+              { icon: FlaskConical, title: 'Strategy Backtesting', desc: 'Test multi‑leg ideas on years of historical data before going live.' },
+              { icon: Brain, title: 'AI Insights', desc: 'Observational, non‑advisory AI commentary on patterns, regimes and trends.' },
+              { icon: Bell, title: 'Smart Price Alerts', desc: 'Above/below threshold alerts on any asset with push notifications.' },
+              { icon: Trophy, title: '100 Levels & 20 Achievements', desc: 'Earn XP from daily missions and refine your strategy as you progress.' },
               { icon: ShieldCheck, title: 'Privacy First', desc: 'No real financial accounts. No brokerage credentials. Ever.' },
             ].map(({ icon: Icon, title, desc }) => (
               <div
@@ -458,6 +462,7 @@ export default function LandingPage() {
                 
                 <li><a href="#features" className="hover:text-primary">Features</a></li>
                 <li><a href="#faq" className="hover:text-primary">FAQ</a></li>
+                <li><a href="https://blog.algoinsight.in" target="_blank" rel="noopener noreferrer" className="hover:text-primary">Blog</a></li>
                 <li><a href="https://play.google.com/store/apps/details?id=com.algo.insight" target="_blank" rel="noopener noreferrer" className="hover:text-primary">Android app</a></li>
               </ul>
             </div>

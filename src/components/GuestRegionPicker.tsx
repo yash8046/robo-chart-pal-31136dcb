@@ -32,17 +32,26 @@ export default function GuestRegionPicker() {
     const check = () => {
       try {
         const chosen = localStorage.getItem(FLAG_KEY);
-        if (isGuestMode() && !chosen) setOpen(true);
+        if (isGuestMode() && !chosen) {
+          setOpen(true);
+          return true;
+        }
       } catch {}
+      return false;
     };
+    // Run several times — handles cases where guest flag is set just after mount
+    // (e.g. landing-page "Get Started" or first-launch native auto-guest).
     check();
-    const unsub = subscribeGuestMode((on) => {
-      if (!on) return;
-      try {
-        if (!localStorage.getItem(FLAG_KEY)) setOpen(true);
-      } catch {}
-    });
-    return unsub;
+    const t1 = setTimeout(check, 150);
+    const t2 = setTimeout(check, 800);
+    const unsub = subscribeGuestMode((on) => { if (on) check(); });
+    const onFocus = () => check();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearTimeout(t1); clearTimeout(t2);
+      unsub();
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
   const choose = (region: 'IN' | 'US', balance: number) => {
