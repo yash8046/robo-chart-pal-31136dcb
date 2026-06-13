@@ -297,7 +297,7 @@ async function processSip(
           body: {
             user_ids: [userId],
             title: `⚠️ SIP Failed: ${symbol}`,
-            body: `Could not execute ₹${monthlyBudget.toLocaleString("en-IN")} SIP — market data unavailable. Will retry.`,
+            body: `Could not execute ${fmtMoney(monthlyBudget)} SIP — market data unavailable. Will retry.`,
             category: "sip",
             ignore_daily_cap: true,
             data: { type: "sip_failed", symbol, dedupe_key: `sip_fail:${planId}:${currentTargetYmd}` },
