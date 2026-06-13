@@ -18,6 +18,8 @@ export interface MarketTickerItem {
   quoteCurrency?: 'INR' | 'USD';
   /** Per-troy-ounce → per-gram conversion (gold/silver/palladium futures quote per oz). */
   perGram?: boolean;
+  /** Currency symbol to render in front of the price (defaults based on quoteCurrency). */
+  displaySymbol?: '₹' | '$' | '';
 }
 
 const OUNCE_TO_GRAM = 31.1034768;
