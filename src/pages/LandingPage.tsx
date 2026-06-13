@@ -250,9 +250,9 @@ export default function LandingPage() {
         <section className="max-w-4xl mx-auto px-5 py-6">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
-              { v: '5K+', l: 'Tickers tracked' },
+              { v: '10K+', l: 'Tickers tracked' },
               { v: '60+', l: 'Drawing tools' },
-              { v: '20+', l: 'Indicators' },
+              { v: '500+', l: 'Indicators' },
               { v: '24/7', l: 'Crypto coverage' },
             ].map(({ v, l }) => (
               <div key={l} className="p-4 rounded-xl border border-border bg-card/60 backdrop-blur text-center">
@@ -272,11 +272,13 @@ export default function LandingPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {[
-              { icon: Activity, title: 'Live Stock Charts', desc: 'Real‑time NSE & US data with 60+ drawing tools and indicators.' },
-              { icon: Bitcoin, title: 'Crypto Tracking', desc: 'Live Binance pricing for top pairs with INR conversion built in.' },
-              { icon: BarChart3, title: 'Paper Portfolio', desc: 'Simulate trades, track P&L, and learn risk management safely.' },
-              { icon: FlaskConical, title: 'Strategy Backtesting', desc: 'Test ideas on historical data before applying them live.' },
-              { icon: Brain, title: 'AI Insights', desc: 'Observational, non‑advisory AI commentary on patterns and trends.' },
+              { icon: Activity, title: 'Pro Charting Suite', desc: 'Real‑time NSE & US data with 60+ drawing tools and 500+ indicators.' },
+              { icon: Bitcoin, title: 'Crypto Tracking', desc: 'Live Binance pricing for 100+ top pairs, auto‑converted to INR.' },
+              { icon: BarChart3, title: 'Paper Portfolio', desc: 'Simulate trades with ₹1 Cr or $1 L virtual capital and track P&L in real time.' },
+              { icon: FlaskConical, title: 'Strategy Backtesting', desc: 'Test multi‑leg ideas on years of historical data before going live.' },
+              { icon: Brain, title: 'AI Insights', desc: 'Observational, non‑advisory AI commentary on patterns, regimes and trends.' },
+              { icon: Bell, title: 'Smart Price Alerts', desc: 'Above/below threshold alerts on any asset with push notifications.' },
+              { icon: Trophy, title: '100 Levels & 20 Achievements', desc: 'Earn XP from daily missions and refine your strategy as you progress.' },
               { icon: ShieldCheck, title: 'Privacy First', desc: 'No real financial accounts. No brokerage credentials. Ever.' },
             ].map(({ icon: Icon, title, desc }) => (
               <div
