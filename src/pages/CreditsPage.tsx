@@ -659,23 +659,32 @@ export default function CreditsPage() {
             </GlassSection>
 
             <section className="overflow-x-hidden">
-              <div className="mb-5 flex flex-col items-center gap-3 text-center">
-                <div>
-                  <h2 className="text-lg font-black tracking-tight text-foreground">Choose Your Plan</h2>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">Unlock the full Algo Insight experience</p>
+              {/* Intro */}
+              <div className="mb-6 flex flex-col items-center gap-4 text-center">
+                <div className="space-y-1.5">
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-muted-foreground"
+                    style={{ background: 'hsl(var(--background) / 0.5)', borderColor: 'hsl(var(--border) / 0.6)' }}
+                  >
+                    <Gem className="h-2.5 w-2.5 text-primary" /> Pricing
+                  </span>
+                  <h2 className="text-[22px] font-black leading-tight tracking-tight text-foreground">
+                    Choose the plan that matches<br />your investing journey
+                  </h2>
                   {pricingPayload?.country && (
-                    <p className="mt-1 text-[10px] font-semibold text-muted-foreground">
-                      Pricing in {pricingPayload.country.country_name} · {pricingPayload.country.currency_code}
+                    <p className="pt-1 text-[10px] font-semibold text-muted-foreground">
+                      Localized for {pricingPayload.country.country_name} · {pricingPayload.country.currency_code}
                     </p>
                   )}
                 </div>
-                {/* Pill segmented toggle with sliding indicator */}
+
+                {/* Segmented toggle */}
                 <div
-                  className="relative flex h-10 w-[260px] items-center rounded-full border p-1"
+                  className="relative flex h-11 w-[280px] items-center rounded-full border p-1"
                   style={{
-                    background: 'hsl(var(--background) / 0.55)',
-                    borderColor: 'hsl(var(--border) / 0.6)',
-                    boxShadow: 'inset 0 1px 2px hsl(var(--background) / 0.6)',
+                    background: 'hsl(var(--background) / 0.6)',
+                    borderColor: 'hsl(var(--border) / 0.55)',
+                    boxShadow: 'inset 0 1px 2px hsl(var(--background) / 0.7), 0 1px 0 hsl(var(--foreground) / 0.04)',
                   }}
                 >
                   <span
@@ -684,13 +693,13 @@ export default function CreditsPage() {
                     style={{
                       transform: billingCycle === 'monthly' ? 'translateX(0)' : 'translateX(100%)',
                       background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 90% 55%))',
-                      boxShadow: '0 4px 14px hsl(var(--primary) / 0.35)',
+                      boxShadow: '0 6px 18px -4px hsl(var(--primary) / 0.55)',
                     }}
                   />
                   <button
                     onClick={() => setBillingCycle('monthly')}
                     className={cn(
-                      'relative z-10 flex-1 h-full rounded-full text-[11px] font-extrabold transition-colors',
+                      'relative z-10 flex-1 h-full rounded-full text-xs font-bold tracking-wide transition-colors',
                       billingCycle === 'monthly' ? 'text-primary-foreground' : 'text-muted-foreground'
                     )}
                   >
@@ -699,25 +708,26 @@ export default function CreditsPage() {
                   <button
                     onClick={() => setBillingCycle('yearly')}
                     className={cn(
-                      'relative z-10 flex-1 h-full inline-flex items-center justify-center gap-1.5 rounded-full text-[11px] font-extrabold transition-colors',
+                      'relative z-10 flex-1 h-full inline-flex items-center justify-center gap-1.5 rounded-full text-xs font-bold tracking-wide transition-colors',
                       billingCycle === 'yearly' ? 'text-primary-foreground' : 'text-muted-foreground'
                     )}
                   >
                     Yearly
                     <span
-                      className="rounded-full px-1.5 py-px text-[8px] font-black uppercase"
+                      className="rounded-full px-1.5 py-px text-[8px] font-black uppercase tracking-wider"
                       style={{
                         background: billingCycle === 'yearly' ? 'hsl(var(--primary-foreground) / 0.22)' : 'hsl(var(--gain) / 0.18)',
                         color: billingCycle === 'yearly' ? 'hsl(var(--primary-foreground))' : 'hsl(var(--gain))',
                       }}
                     >
-                      Save 16%
+                      −16%
                     </span>
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 items-stretch sm:gap-3">
+              {/* Cards — equal-height 3 column grid */}
+              <div className="grid grid-cols-3 gap-2.5 items-stretch sm:gap-4">
                 {(billingCycle === 'monthly' ? PLAN_CARDS : YEARLY_PLAN_CARDS).map((p) => {
                   const isCurrent = p.id === plan;
                   const isPopular = p.id === 'trader';
@@ -731,49 +741,70 @@ export default function CreditsPage() {
                     <article
                       key={p.id}
                       className={cn(
-                        'relative flex flex-col rounded-2xl border backdrop-blur-xl transition-all duration-300 ease-material',
-                        isPopular ? 'border-2' : 'border'
+                        'group relative flex flex-col rounded-[20px] backdrop-blur-xl transition-all duration-300 ease-material',
+                        isPopular ? 'z-10 -my-1.5 scale-[1.04]' : ''
                       )}
                       style={{
                         background: isPopular
-                          ? 'linear-gradient(160deg, hsl(var(--card) / 0.9), hsl(var(--primary) / 0.10))'
-                          : 'hsl(var(--card) / 0.6)',
-                        borderColor: isPopular ? 'hsl(var(--primary) / 0.65)' : 'hsl(var(--border) / 0.6)',
-                        boxShadow: isPopular ? '0 0 18px -2px hsl(var(--primary) / 0.35)' : 'none',
+                          ? 'linear-gradient(165deg, hsl(var(--card) / 0.95) 0%, hsl(var(--primary) / 0.12) 55%, hsl(190 90% 55% / 0.10) 100%)'
+                          : 'linear-gradient(160deg, hsl(var(--card) / 0.70), hsl(var(--card) / 0.45))',
+                        border: '1px solid',
+                        borderColor: isPopular ? 'hsl(var(--primary) / 0.45)' : 'hsl(var(--foreground) / 0.08)',
+                        boxShadow: isPopular
+                          ? '0 0 0 1px hsl(var(--primary) / 0.25), 0 12px 32px -12px hsl(var(--primary) / 0.45), 0 0 28px -4px hsl(var(--primary) / 0.30)'
+                          : '0 4px 16px -8px hsl(var(--background) / 0.8)',
                       }}
                     >
+                      {/* Glow ring on Pro */}
                       {isPopular && (
-                        <div className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap">
+                        <span
+                          aria-hidden
+                          className="pointer-events-none absolute -inset-px rounded-[20px] opacity-60"
+                          style={{
+                            background: 'linear-gradient(135deg, hsl(var(--primary) / 0.35), transparent 50%, hsl(190 90% 55% / 0.30))',
+                            mask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
+                            WebkitMask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
+                            WebkitMaskComposite: 'xor',
+                            maskComposite: 'exclude',
+                            padding: '1px',
+                          }}
+                        />
+                      )}
+
+                      {/* Floating popular badge */}
+                      {isPopular && (
+                        <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap">
                           <span
-                            className="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-primary-foreground"
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.14em] text-primary-foreground"
                             style={{
                               background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 90% 55%))',
-                              boxShadow: '0 2px 8px hsl(var(--primary) / 0.4)',
+                              boxShadow: '0 4px 14px -2px hsl(var(--primary) / 0.55), 0 0 0 3px hsl(var(--background))',
                             }}
                           >
-                            <Star className="h-2 w-2" fill="currentColor" /> Popular
+                            <Sparkles className="h-2 w-2" /> Best Value
                           </span>
                         </div>
                       )}
 
-                      <div className="flex flex-1 flex-col p-2.5 pt-3.5">
-                        {/* Header: icon + name */}
+                      <div className="flex flex-1 flex-col p-3 pt-4">
+                        {/* Header */}
                         <div className="flex flex-col items-center text-center">
                           <div
-                            className="mb-1.5 grid h-8 w-8 place-items-center rounded-xl"
+                            className="mb-2 grid h-9 w-9 place-items-center rounded-xl"
                             style={{
                               background: isPopular
-                                ? 'linear-gradient(135deg, hsl(var(--primary) / 0.25), hsl(190 90% 55% / 0.18))'
+                                ? 'linear-gradient(135deg, hsl(var(--primary) / 0.30), hsl(190 90% 55% / 0.18))'
                                 : 'hsl(var(--background) / 0.55)',
+                              boxShadow: isPopular ? '0 0 16px hsl(var(--primary) / 0.30)' : 'none',
                             }}
                           >
                             <Icon className={cn('h-4 w-4', isPopular ? 'text-primary' : 'text-muted-foreground')} />
                           </div>
-                          <h3 className="text-[12px] font-bold leading-none text-foreground">{p.name}</h3>
+                          <h3 className="text-[13px] font-bold leading-none tracking-tight text-foreground">{p.name}</h3>
                         </div>
 
                         {/* Price block */}
-                        <div className="mt-2 flex flex-col items-center text-center">
+                        <div className="mt-3 flex min-h-[68px] flex-col items-center justify-center text-center">
                           {p.offerBadge && (
                             <span
                               className="mb-1 inline-flex items-center rounded-full px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider"
@@ -783,40 +814,47 @@ export default function CreditsPage() {
                             </span>
                           )}
                           {p.originalPrice && (
-                            <span className="text-[10px] font-medium text-muted-foreground line-through leading-none">
+                            <span className="text-[9px] font-medium text-muted-foreground line-through leading-none">
                               {p.originalPrice}
                             </span>
                           )}
                           <div className="mt-0.5 flex items-baseline justify-center gap-0.5">
-                            <span className="text-lg font-black leading-none tracking-tight text-foreground">
+                            <span
+                              className={cn(
+                                'font-black leading-none tracking-tight text-foreground',
+                                isPopular ? 'text-[22px]' : 'text-[19px]'
+                              )}
+                            >
                               {p.price}
                             </span>
                           </div>
-                          <span className="mt-0.5 text-[9px] font-semibold text-muted-foreground leading-none">
+                          <span className="mt-1 text-[9px] font-medium text-muted-foreground leading-none">
                             {p.period}
                           </span>
-                          {p.originalPrice && (
-                            <span
-                              className="mt-1.5 inline-flex items-center rounded-full px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider"
-                              style={{ background: 'hsl(var(--gain) / 0.16)', color: 'hsl(var(--gain))' }}
-                            >
-                              Save 16%
-                            </span>
-                          )}
                         </div>
 
                         {/* Divider */}
-                        <div className="my-2.5 h-px w-full" style={{ background: 'hsl(var(--border) / 0.5)' }} />
+                        <div
+                          className="my-3 h-px w-full"
+                          style={{ background: 'linear-gradient(90deg, transparent, hsl(var(--border) / 0.7), transparent)' }}
+                        />
 
-                        {/* Features — vertical list */}
-                        <ul className="flex flex-1 flex-col gap-1.5">
+                        {/* Features */}
+                        <ul className="flex flex-1 flex-col gap-2">
                           {p.features.map((feature) => (
-                            <li key={feature} className="flex items-start gap-1">
-                              <Check
-                                className={cn('h-2.5 w-2.5 mt-0.5 shrink-0', isPopular ? 'text-primary' : 'text-gain')}
-                                strokeWidth={3}
-                              />
-                              <span className="text-[9px] font-medium leading-tight text-foreground/85">{feature}</span>
+                            <li key={feature} className="flex items-start gap-1.5">
+                              <span
+                                className="mt-px grid h-3 w-3 shrink-0 place-items-center rounded-full"
+                                style={{
+                                  background: isPopular ? 'hsl(var(--primary) / 0.18)' : 'hsl(var(--gain) / 0.15)',
+                                }}
+                              >
+                                <Check
+                                  className={cn('h-2 w-2', isPopular ? 'text-primary' : 'text-gain')}
+                                  strokeWidth={3.5}
+                                />
+                              </span>
+                              <span className="text-[9.5px] font-medium leading-snug text-foreground/85">{feature}</span>
                             </li>
                           ))}
                         </ul>
@@ -826,14 +864,14 @@ export default function CreditsPage() {
                           onClick={() => handleUpgrade(p.id, p.offerToken)}
                           disabled={isCurrent || loadingThis}
                           className={cn(
-                            'mt-3 flex h-9 w-full items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold tracking-wide transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60',
+                            'mt-4 flex h-10 w-full items-center justify-center gap-1 rounded-xl text-[10.5px] font-extrabold tracking-wide transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60',
                             isPopular ? 'text-primary-foreground' : isCurrent ? 'text-muted-foreground' : 'border text-foreground'
                           )}
                           style={
                             isPopular
                               ? {
                                   background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 90% 55%))',
-                                  boxShadow: '0 4px 14px -4px hsl(var(--primary) / 0.55)',
+                                  boxShadow: '0 8px 22px -6px hsl(var(--primary) / 0.60), inset 0 1px 0 hsl(var(--primary-foreground) / 0.25)',
                                 }
                               : isCurrent
                                 ? { background: 'hsl(var(--muted) / 0.4)' }
@@ -841,7 +879,7 @@ export default function CreditsPage() {
                           }
                         >
                           {loadingThis ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           ) : isCurrent ? (
                             'Active'
                           ) : (
@@ -852,6 +890,30 @@ export default function CreditsPage() {
                     </article>
                   );
                 })}
+              </div>
+
+              {/* Trust indicators */}
+              <div className="mt-5 flex items-center justify-center gap-4 text-[9.5px] font-semibold text-muted-foreground">
+                <span className="inline-flex items-center gap-1">
+                  <span className="grid h-4 w-4 place-items-center rounded-full" style={{ background: 'hsl(var(--gain) / 0.16)' }}>
+                    <Check className="h-2.5 w-2.5 text-gain" strokeWidth={3.5} />
+                  </span>
+                  Secure Payments
+                </span>
+                <span className="h-1 w-1 rounded-full bg-border" />
+                <span className="inline-flex items-center gap-1">
+                  <span className="grid h-4 w-4 place-items-center rounded-full" style={{ background: 'hsl(var(--gain) / 0.16)' }}>
+                    <Check className="h-2.5 w-2.5 text-gain" strokeWidth={3.5} />
+                  </span>
+                  Cancel Anytime
+                </span>
+                <span className="h-1 w-1 rounded-full bg-border" />
+                <span className="inline-flex items-center gap-1">
+                  <span className="grid h-4 w-4 place-items-center rounded-full" style={{ background: 'hsl(var(--gain) / 0.16)' }}>
+                    <Check className="h-2.5 w-2.5 text-gain" strokeWidth={3.5} />
+                  </span>
+                  Instant Access
+                </span>
               </div>
             </section>
 
