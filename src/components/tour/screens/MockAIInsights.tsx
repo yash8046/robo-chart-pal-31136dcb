@@ -74,7 +74,7 @@ export function MockAIInsights(_: { highlightId?: string }) {
           {a.indicators.map((ind) => (
             <div key={ind.name} className="flex justify-between pr-2">
               <span className="text-muted-foreground">{ind.name}</span>
-              <span className={`font-medium ${ind.tone === 'bullish' ? 'text-emerald-500' : ind.tone === 'bearish' ? 'text-rose-500' : ''}`}>
+              <span className={`font-medium ${ind.tone === 'bullish' ? 'text-emerald-500' : (ind.tone as string) === 'bearish' ? 'text-rose-500' : ''}`}>
                 {ind.value}
               </span>
             </div>
