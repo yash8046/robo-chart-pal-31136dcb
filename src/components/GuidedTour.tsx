@@ -120,7 +120,7 @@ export default function GuidedTour() {
   }, [active, step]);
 
   const finish = () => {
-    localStorage.setItem('tour_completed_v3', 'true');
+    localStorage.setItem(TOUR_KEY, 'true');
     setActive(false);
   };
   const next = () => (step < STEPS.length - 1 ? setStep(step + 1) : finish());
