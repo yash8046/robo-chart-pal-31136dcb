@@ -153,7 +153,6 @@ const AdminNotificationsPage = lazyWithRetry(adminImports.notifications);
 const AdminStatisticsPage = lazyWithRetry(adminImports.statistics);
 const AdminAnalyticsPage = lazyWithRetry(adminImports.analytics);
 const AdminPromosPage = lazyWithRetry(adminImports.promos);
-const AdminUserRegionsPage = lazyWithRetry(adminImports.userRegions);
 const AdminPricingPage = lazyWithRetry(adminImports.pricing);
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
