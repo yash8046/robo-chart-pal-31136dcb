@@ -80,6 +80,7 @@ export default function GuidedTour() {
   useEffect(() => {
     const forceTour = new URLSearchParams(window.location.search).get('tour') === '1';
     if (forceTour && !guest) {
+      try { localStorage.setItem('algoinsight_guest_region_chosen', 'IN'); } catch {}
       setGuestMode(true);
       setGuest(true);
       return;
