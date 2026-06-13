@@ -103,7 +103,7 @@ export default function RateUsPopup() {
       title={submitted ? (rating >= 4 ? 'Thank you!' : 'We hear you') : 'Enjoying Algo Insight?'}
       subtitle={
         submitted
-          ? (rating >= 4 ? 'Opening algoinsight.in — your support means the world.' : 'Thanks for the honest feedback. We\u2019ll keep improving.')
+          ? (rating >= 4 ? (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android' ? 'Opening the Play Store — your support means the world.' : 'Opening algoinsight.in — your support means the world.') : 'Thanks for the honest feedback. We\u2019ll keep improving.')
           : 'Tap to rate — it only takes a second.'
       }
       icon={
