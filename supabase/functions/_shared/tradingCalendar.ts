@@ -141,9 +141,13 @@ export function computeNextMonthlyTarget(
 }
 
 /**
- * Convert a local target date (YYYY-MM-DD) to the actual run timestamp:
- *  - For stocks: shifts to the next trading day, anchored at 09:30 local.
- *  - For crypto: returns 09:30 local of the same calendar day (24x7).
+ * Convert a local target date (YYYY-MM-DD) to the actual run timestamp.
+ *
+ * Execution is anchored AFTER the opening auction to avoid wild opening-print
+ * spreads — gives the order book a few minutes to settle:
+ *  - IN stocks (NSE opens 09:15 IST) → 09:30 IST  (+15 min)
+ *  - US stocks (NYSE opens 09:30 ET) → 10:00 ET   (+30 min)
+ *  - Crypto (24×7) → 09:30 local
  * Returns an ISO string suitable for `sip_plans.next_run_at`.
  */
 export function targetDateToRunAt(
@@ -155,13 +159,19 @@ export function targetDateToRunAt(
   const [y, m, d] = targetYmd.split("-").map(Number);
   const localMidnight = startOfDayUtcInZone(y, m - 1, d, zone);
 
+  // Hours past local midnight for the execution clock.
+  const execOffsetHours =
+    assetType !== "stock" ? 9.5 :         // crypto: 09:30 local
+    region === "US"       ? 10.0 :        // NYSE open + 30m
+                            9.5;          // NSE open + 15m
+
   if (assetType !== "stock") {
-    return new Date(localMidnight + 9.5 * 3600 * 1000).toISOString();
+    return new Date(localMidnight + execOffsetHours * 3600 * 1000).toISOString();
   }
 
   const tradingMidnight = getNextTradingDay(localMidnight, region);
   // Re-anchor: the +24h hops may cross DST; recompute the local 00:00 of that day.
   const tymd = ymdInZone(tradingMidnight, zone).split("-").map(Number);
   const cleanMidnight = startOfDayUtcInZone(tymd[0], tymd[1] - 1, tymd[2], zone);
-  return new Date(cleanMidnight + 9.5 * 3600 * 1000).toISOString();
+  return new Date(cleanMidnight + execOffsetHours * 3600 * 1000).toISOString();
 }
