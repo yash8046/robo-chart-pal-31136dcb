@@ -49,5 +49,6 @@ export function buildExtendedTrackingStats(userId: string | undefined) {
     strategyInfoUniqueViews: gc('strategy_info_views'), // approx — counted once per unique tap in BacktestPage via Set
     strategyInfoTotal:       STRATEGY_PRESET_TOTAL,
     comebackTrigger:         0, // computed by caller from trades if needed
+    algoBotMessages:         gc('algobot_messages'),
   };
 }
