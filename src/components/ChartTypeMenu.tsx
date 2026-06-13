@@ -187,11 +187,11 @@ export default function ChartTypeMenu({
                   aria-checked={active}
                   onClick={() => { onChange(t.value); setOpen(false); }}
                   className={`group relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[12px] font-medium transition-all active:scale-[0.98] ${
-                    active ? 'text-white' : 'text-foreground/90 hover:text-white'
+                    active ? 'text-primary' : 'text-foreground/90 hover:text-foreground'
                   }`}
                   style={{
                     background: active
-                      ? 'linear-gradient(135deg, hsl(var(--primary) / 0.22) 0%, hsl(205 78% 47% / 0.18) 100%)'
+                      ? 'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(var(--primary) / 0.10) 100%)'
                       : 'transparent',
                     border: active
                       ? '1px solid hsl(var(--primary) / 0.45)'
@@ -211,6 +211,7 @@ export default function ChartTypeMenu({
                         ? 'linear-gradient(135deg, hsl(var(--primary)), hsl(205 78% 47%))'
                         : 'hsl(var(--accent) / 0.4)',
                       boxShadow: active ? '0 4px 14px -4px hsl(var(--primary) / 0.5)' : 'none',
+                      color: active ? 'hsl(var(--primary-foreground))' : 'hsl(var(--foreground))',
                     }}
                   >
                     <Icon className="w-3.5 h-3.5" />
