@@ -33,9 +33,12 @@ export default function AlgoBotBubble() {
   const aiKillSwitchOn = useFeatureEnabled('ai_global_kill');
   const botEnabled = botFlagEnabled && !aiKillSwitchOn;
 
-  // Hide bubble whenever a bottom sheet/modal is open so it doesn't overlap UI.
+  // Hide bubble whenever a bottom sheet/modal/guided-tour is open so it doesn't overlap UI.
   useEffect(() => {
-    const sync = () => setSheetOpen(document.body.classList.contains('sheet-open'));
+    const sync = () => setSheetOpen(
+      document.body.classList.contains('sheet-open') ||
+      document.body.classList.contains('guided-tour-active')
+    );
     sync();
     const mo = new MutationObserver(sync);
     mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
