@@ -193,6 +193,7 @@ export default function MultiTimeframeAnalysis({
   }, [rows]);
 
   const consensusColor = consensus ? biasColor[consensus.bias] : biasColor.Neutral;
+  const session = useMemo(() => getMarketSession(marketRegion), [marketRegion]);
 
   return (
     <GlassCard className="p-4 space-y-3" glow={consensus ? consensusColor.glow : undefined}>
