@@ -104,7 +104,7 @@ export default function UpcomingSips({ market }: { market: 'stock' | 'crypto' })
                   </span>
                 </div>
                 <div className="mt-0.5 text-[10px] font-medium text-muted-foreground/70">
-                  ₹{Number(p.monthly_budget).toLocaleString('en-IN')} • {fmtWhen(p.next_run_at)}
+                  {formatCashINR(Number(p.monthly_budget), { decimals: 0 })} • {fmtWhen(p.next_run_at, planRegion(p.strategy, p.asset_type))}
                 </div>
               </div>
             </div>
