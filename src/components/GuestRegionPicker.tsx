@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { isGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 import { useTradingStore } from '@/stores/tradingStore';
+import { setActiveCurrency } from '@/lib/exchangeRate';
 
 const FLAG_KEY = 'algoinsight_guest_region_chosen';
 
