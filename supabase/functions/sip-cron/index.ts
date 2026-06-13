@@ -439,11 +439,21 @@ async function processSip(
 
     // Push + in-app notification for successful SIP execution
     try {
+      // `price` is in INR for crypto + IN stocks, USD for US stocks (Yahoo
+      // returns native currency). Render whichever currency the user holds
+      // their account in.
+      const priceCurrency: "INR" | "USD" = (market === "stock" && sipMarket === "US") ? "USD" : "INR";
+      const priceInUserCurrency = isUsdAcct
+        ? (priceCurrency === "USD" ? price : price / usdInr)
+        : (priceCurrency === "INR" ? price : price * usdInr);
+      const fmtPrice = isUsdAcct
+        ? `$${priceInUserCurrency.toFixed(2)}`
+        : `₹${priceInUserCurrency.toFixed(2)}`;
       await supabase.functions.invoke("send-push", {
         body: {
           user_ids: [userId],
           title: `✅ SIP Executed: ${symbol}`,
-          body: `₹${monthlyBudget.toLocaleString("en-IN")} invested in ${symbol} @ ₹${price.toFixed(2)} (${quantity.toFixed(4)} units)`,
+          body: `${fmtMoney(monthlyBudget)} invested in ${symbol} @ ${fmtPrice} (${quantity.toFixed(4)} units)`,
           category: "sip",
           ignore_daily_cap: true,
           data: {
