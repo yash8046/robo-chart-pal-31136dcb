@@ -83,26 +83,26 @@ export default function SettingsPage() {
       //                      displayed_inr_after  = displayed_usd_before * 100
       //                      new_stored_inr = stored_inr * 100 / live_rate
       const prev = region.user_region;
-      const { data: balances } = await (supabase as any)
+      const { data: cashRow } = await (supabase as any)
         .from('portfolio_balance')
-        .select('market, balance')
-        .eq('user_id', user.id);
+        .select('balance')
+        .eq('user_id', user.id)
+        .eq('market', 'stock')
+        .maybeSingle();
 
-      if (Array.isArray(balances) && prev !== next) {
-        for (const row of balances) {
-          const cur = Number(row.balance) || 0;
-          let nextInr = cur;
-          if (prev === 'INDIA' && next === 'GLOBAL') {
-            nextInr = (cur / 100) * rate;
-          } else if (prev === 'GLOBAL' && next === 'INDIA') {
-            nextInr = (cur * 100) / rate;
-          }
-          await (supabase as any)
-            .from('portfolio_balance')
-            .update({ balance: nextInr })
-            .eq('user_id', user.id)
-            .eq('market', row.market);
+      if (cashRow && prev !== next) {
+        const cur = Number(cashRow.balance) || 0;
+        let nextInr = cur;
+        if (prev === 'INDIA' && next === 'GLOBAL') {
+          nextInr = (cur / 100) * rate;
+        } else if (prev === 'GLOBAL' && next === 'INDIA') {
+          nextInr = (cur * 100) / rate;
         }
+        await (supabase as any)
+          .from('portfolio_balance')
+          .update({ balance: nextInr })
+          .eq('user_id', user.id)
+          .eq('market', 'stock');
       }
 
       await region.update({
@@ -239,7 +239,7 @@ export default function SettingsPage() {
 
               {/* New cash available preview */}
               <div className="mt-3 rounded-xl border border-border/30 bg-card/40 p-3">
-                {cashBalance !== null ? (() => {
+                {cashBalance !== null && (region.user_region !== 'GLOBAL' || confirmSwitch !== 'INDIA' || previewRate) ? (() => {
                   const prev = region.user_region;
                   const toSym = confirmSwitch === 'GLOBAL' ? '$' : '₹';
                   const locale = confirmSwitch === 'GLOBAL' ? 'en-US' : 'en-IN';
