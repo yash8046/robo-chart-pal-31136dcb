@@ -255,6 +255,7 @@ const ROOT_STORAGE_PRIORITY_SYMBOLS = new Set(['SBIN', 'BAJFINANCE', 'BAJAJ_AUTO
 const LOCAL_MANUAL_LOGOS: Record<string, string> = {
   M_M: '/stock-logos/M_M.svg',
   META: '/stock-logos/META.svg',
+  MU: '/stock-logos/MU.svg',
 };
 
 // In-memory + persisted resolution map: symbol → final working URL (or "fallback")
