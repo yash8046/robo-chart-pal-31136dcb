@@ -344,7 +344,7 @@ export default function CreditsPage() {
     }
   };
 
-  const handleUpgrade = async (planId: PlanType) => {
+  const handleUpgrade = async (planId: PlanType, offerToken?: string) => {
     if (planId === 'starter' || planId === plan || billingLoading) return;
     const productId = billingCycle === 'yearly'
       ? PLAY_PRODUCT_IDS.yearly[planId as keyof typeof PLAY_PRODUCT_IDS.yearly]
