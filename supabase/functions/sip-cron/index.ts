@@ -357,7 +357,7 @@ async function processSip(
             body: {
               user_ids: [userId],
               title: `⚠️ SIP Failed: ${symbol}`,
-              body: `Insufficient balance for ₹${monthlyBudget.toLocaleString("en-IN")} SIP. Please add funds.`,
+              body: `Insufficient balance for ${fmtMoney(monthlyBudget)} SIP. Please add funds.`,
               category: "sip",
               ignore_daily_cap: true,
               data: { type: "sip_failed", symbol, reason: "insufficient_balance", dedupe_key: `sip_fail:${planId}:${new Date().toISOString().slice(0, 10)}` },
