@@ -12,7 +12,7 @@ import { haptics } from '@/lib/haptics';
 import { supabase } from '@/integrations/supabase/client';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateRuleBasedSignal, type OHLCV } from '@/lib/technicalIndicators';
-import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
+import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, formatCashINR, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
