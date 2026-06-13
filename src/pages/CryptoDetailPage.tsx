@@ -440,7 +440,7 @@ export default function CryptoDetailPage() {
           <div className="flex items-baseline gap-3">
             <AnimatedNumber
               value={stats?.lastPrice || 0}
-              cacheKey={`crypto:${symbol}`}
+              cacheKey={`crypto:${pair}`}
               format={v => formatPrice(v, 'USD')}
               className="font-mono text-[32px] font-bold tracking-tight text-foreground"
             />
