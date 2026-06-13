@@ -32,19 +32,12 @@ const STEPS: Step[] = [
     placement: 'bottom',
   },
   {
-    route: '/',
-    selector: '[data-tour="watchlist"]',
-    title: 'Tap a stock to open it',
-    body: 'Open any stock or crypto to see its live chart, indicators and place a paper trade — no real money.',
-    placement: 'auto',
-  },
-  {
     route: `/stock/${DEMO_SYMBOL}`,
     selector: '[data-tour="ai-insight"]',
     title: 'Tap to get an AI Insight',
     body: 'Inside any stock or crypto, tap “Generate Insight”. Our AI reads the chart, indicators and patterns and gives a bullish, bearish or neutral bias with reasoning. Each insight costs 1 credit.',
     placement: 'top',
-    navDelay: 900,
+    navDelay: 1200,
   },
   {
     route: '/credits',
