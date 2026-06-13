@@ -19,6 +19,7 @@ import { haptics } from '@/lib/haptics';
 import { usePricing } from '@/hooks/usePricing';
 import { usePlayBillingPrices } from '@/hooks/usePlayBillingPrices';
 import { formatLocalPrice, PLAN_CODE_TO_SUBSCRIPTION, type PlanCode } from '@/lib/regionalPricing';
+import { pickBestOffer, type OfferSelection } from '@/lib/playOffers';
 
 const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', string[]> = {
   starter_plus: ['20 Monthly Credits', '5 Daily Credits', 'Basic AI Reports', 'Trade History', '10 SIP Limit', 'Ads Supported'],
@@ -36,6 +37,8 @@ type PlanCard = {
   tone: 'starter' | 'trader' | 'pro';
   features: string[];
   ctaLabel: string;
+  offerBadge?: string | null;
+  offerToken?: string;
 };
 
 const PLAN_META: Record<PlanCode, { name: string; icon: typeof Zap; tone: 'starter' | 'trader' | 'pro'; ctaLabel: string; featuresKey: 'starter_plus' | 'trader' | 'pro' }> = {
