@@ -19,6 +19,10 @@ const TIMEFRAMES: TFRow[] = [
   { key: '4H',  label: '4 hour', horizon: 'Swing',     audience: 'Swing traders · 1–2 week holds' },
   { key: '1D',  label: 'Daily',  horizon: 'Positional',audience: 'Positional traders · weeks to months' },
   { key: '1W',  label: 'Weekly', horizon: 'Long-term', audience: 'Long-term investors · months to years' },
+  { key: '1M',  label: '1 Month',horizon: 'Macro',     audience: 'Investors · multi-month to 1 year' },
+  { key: '3M',  label: '3 Month',horizon: 'Macro',     audience: 'Investors · quarterly trend view' },
+  { key: '6M',  label: '6 Month',horizon: 'Macro',     audience: 'Investors · semi-annual outlook' },
+  { key: '1Y',  label: '1 Year', horizon: 'Macro',     audience: 'Investors · yearly structural view' },
 ];
 
 const biasColor = {
