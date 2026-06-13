@@ -45,19 +45,21 @@ Deno.serve(async (req) => {
       if (userId) {
         const { data: prof } = await admin
           .from("profiles")
-          .select("account_country, user_region, country")
+          .select("account_country, user_region, display_currency, country")
           .eq("id", userId)
           .maybeSingle();
-        accountCountry = prof?.account_country?.toUpperCase() || null;
-        // If account_country wasn't locked yet, respect the user's explicit
-        // region/country choice from their profile before falling back to IP.
-        if (!accountCountry) {
-          const region = (prof?.user_region || "").toUpperCase();
-          if (region === "INDIA") accountCountry = "IN";
-          else if (region === "GLOBAL") accountCountry = "US";
-          else if (prof?.country && /^[A-Z]{2}$/i.test(prof.country)) {
-            accountCountry = prof.country.toUpperCase();
-          }
+        const region = (prof?.user_region || "").toUpperCase();
+        const displayCurrency = (prof?.display_currency || "").toUpperCase();
+
+        // Web pricing follows the user's explicit app region/profile setting.
+        // Older accounts may have account_country locked from IP before region
+        // selection existed, so do not let that stale lock override INDIA/INR.
+        if (region === "INDIA" || displayCurrency === "INR") accountCountry = "IN";
+        else if (region === "GLOBAL" || displayCurrency === "USD") accountCountry = "US";
+        else accountCountry = prof?.account_country?.toUpperCase() || null;
+
+        if (!accountCountry && prof?.country && /^[A-Z]{2}$/i.test(prof.country)) {
+          accountCountry = prof.country.toUpperCase();
         }
       }
     }
