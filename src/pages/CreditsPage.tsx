@@ -46,9 +46,9 @@ const PLAN_META: Record<PlanCode, { name: string; icon: typeof Zap; tone: 'start
 const PLAN_ORDER: PlanCode[] = ['basic', 'pro', 'elite'];
 
 const CREDIT_PACK_DEFS = [
-  { credits: 25,  planCode: 'credits_25'  as const, productId: PLAY_PRODUCT_IDS.topups.credits_25,  fallbackPrice: '₹49',  best: false },
-  { credits: 60,  planCode: 'credits_60'  as const, productId: PLAY_PRODUCT_IDS.topups.credits_60,  fallbackPrice: '₹99',  best: true  },
-  { credits: 150, planCode: 'credits_150' as const, productId: PLAY_PRODUCT_IDS.topups.credits_150, fallbackPrice: '₹199', best: false },
+  { credits: 25,  planCode: 'credits_25'  as const, productId: PLAY_PRODUCT_IDS.topups.credits_25,  best: false },
+  { credits: 60,  planCode: 'credits_60'  as const, productId: PLAY_PRODUCT_IDS.topups.credits_60,  best: true  },
+  { credits: 150, planCode: 'credits_150' as const, productId: PLAY_PRODUCT_IDS.topups.credits_150, best: false },
 ];
 
 const segmentStyles = {
@@ -158,7 +158,11 @@ export default function CreditsPage() {
     ...Object.values(PLAY_PRODUCT_IDS.subscriptions).map((id) => ({ productId: id, type: 'subs' as const })),
     ...Object.values(PLAY_PRODUCT_IDS.yearly).map((id) => ({ productId: id, type: 'subs' as const })),
   ], []);
-  const playPrices = usePlayBillingPrices(playProductsToPrice);
+  const { prices: playPrices, status: playStatus } = usePlayBillingPrices(playProductsToPrice);
+  const isNative = Capacitor.isNativePlatform();
+  // On native, Google Play is the source of truth — never show DB/hardcoded
+  // numbers. While Play is loading or failed, show a skeleton placeholder.
+  const PRICE_SKELETON = '…';
 
   const CREDIT_PACKS = useMemo(() => {
     const symbol = pricingPayload?.country.currency_symbol || '₹';
@@ -166,11 +170,32 @@ export default function CreditsPage() {
     return CREDIT_PACK_DEFS.map((def) => {
       const play = playPrices.get(def.productId);
       const row = creditPackOf(def.planCode);
-      const price = play?.formattedPrice
-        || (row ? formatLocalPrice(row.amount, symbol, currency) : def.fallbackPrice);
-      return { ...def, price, amount: row?.amount ?? 0 };
+      let price: string;
+      let priceReady: boolean;
+      let amountMajor = 0; // major-unit amount (e.g. 49.00) for backend
+      if (isNative) {
+        if (play?.formattedPrice && play.priceAmountMicros) {
+          price = play.formattedPrice;
+          priceReady = true;
+          amountMajor = Number(play.priceAmountMicros) / 1_000_000;
+        } else {
+          price = PRICE_SKELETON;
+          priceReady = false;
+        }
+      } else {
+        // Web (Razorpay) — use DB row; never a hardcoded literal.
+        if (row) {
+          price = formatLocalPrice(row.amount, symbol, currency);
+          priceReady = true;
+          amountMajor = row.amount;
+        } else {
+          price = PRICE_SKELETON;
+          priceReady = false;
+        }
+      }
+      return { ...def, price, priceReady, amountMajor };
     });
-  }, [pricingPayload, creditPackOf, playPrices]);
+  }, [pricingPayload, creditPackOf, playPrices, isNative]);
 
   const buildCards = useCallback((period: 'monthly' | 'yearly'): PlanCard[] => {
     return PLAN_ORDER.map((code) => {
@@ -186,16 +211,21 @@ export default function CreditsPage() {
       const monthlyProductId = PLAY_PRODUCT_IDS.subscriptions[subKey];
       const play = playPrices.get(productId);
       const playMonthly = period === 'yearly' ? playPrices.get(monthlyProductId) : null;
-      const priceLabel = play?.formattedPrice
-        || (row ? formatLocalPrice(row.amount, symbol, currency) : '—');
+      let priceLabel: string;
+      if (isNative) {
+        priceLabel = play?.formattedPrice || PRICE_SKELETON;
+      } else {
+        priceLabel = row ? formatLocalPrice(row.amount, symbol, currency) : PRICE_SKELETON;
+      }
       let original: string | undefined;
       if (period === 'yearly') {
         if (playMonthly?.priceAmountMicros) {
           const micros = Number(playMonthly.priceAmountMicros);
           const yearAmount = (micros * 12) / 1_000_000;
-          original = formatLocalPrice(yearAmount, '', playMonthly.priceCurrencyCode || currency).trim()
-            || formatLocalPrice(yearAmount, symbol, currency);
-        } else if (monthlyRow) {
+          const curr = playMonthly.priceCurrencyCode || currency;
+          // Reuse Play's currency code with a best-effort symbol fallback.
+          original = formatLocalPrice(yearAmount, symbol, curr);
+        } else if (!isNative && monthlyRow) {
           original = formatLocalPrice(monthlyRow.amount * 12, symbol, currency);
         }
       }
@@ -211,7 +241,7 @@ export default function CreditsPage() {
         ctaLabel: meta.ctaLabel,
       };
     });
-  }, [pricingPayload, priceOfPlan, playPrices]);
+  }, [pricingPayload, priceOfPlan, playPrices, isNative]);
 
   const PLAN_CARDS = useMemo(() => buildCards('monthly'), [buildCards]);
   const YEARLY_PLAN_CARDS = useMemo(() => buildCards('yearly'), [buildCards]);
@@ -363,8 +393,13 @@ export default function CreditsPage() {
 
   const handleTopUp = async (pack: (typeof CREDIT_PACKS)[number]) => {
     if (billingLoading) return;
-    const unitPrice = Number(pack.price.replace(/[^0-9.]/g, '')) || 0;
-    const totalAmount = unitPrice;
+    if (!pack.priceReady) {
+      toast.info('Loading price… please try again in a moment.');
+      return;
+    }
+    // Use major-unit amount derived from Play micros (or DB on web). Never
+    // parse it back from the formatted localized string.
+    const totalAmount = pack.amountMajor;
     setBillingLoading(pack.productId);
     try {
       // Web users → Razorpay; native Android → Google Play Billing
@@ -433,7 +468,9 @@ export default function CreditsPage() {
 
       if (hasSuccessfulCredit) {
         const purchasedAmount = displayedCreditAmount;
-        const displayPrice = `₹${totalAmount}`;
+        // Always echo Google Play's formatted, localized price — never a
+        // hand-rolled "₹{n}" string. pack.price came from play.formattedPrice.
+        const displayPrice = pack.price;
         toast.success(`${displayPrice} purchase successful! +${purchasedAmount} credits added`);
         setPurchaseCelebration({ title: 'Credits Added', subtitle: `${displayPrice} purchase complete`, creditsAdded: purchasedAmount });
       } else if (verified.pending || verified.pendingVerification) {

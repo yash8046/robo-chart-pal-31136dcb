@@ -26,11 +26,19 @@ export interface PlayProductPrice {
 }
 
 const playPriceCache = new Map<string, PlayProductPrice>();
+let playPriceCacheAt = 0;
+const PLAY_PRICE_TTL = 10 * 60 * 1000; // 10 min safety TTL
+
+export function invalidatePlayPriceCache() {
+  playPriceCache.clear();
+  playPriceCacheAt = 0;
+}
 
 /**
  * Fetch localized formatted prices from Google Play Billing for the given SKUs.
- * On non-native (web) or failure, returns whatever has been cached so far.
- * The returned prices already reflect the user's Play Store billing country.
+ * On non-native (web) returns an empty map. On native, always queries Play
+ * unless a fresh cached copy already covers every requested SKU. Prices
+ * reflect the user's Play Store billing country.
  */
 export async function fetchPlayPrices(
   products: { productId: string; type: 'subs' | 'inapp' }[],
@@ -38,10 +46,14 @@ export async function fetchPlayPrices(
   if (!Capacitor.isNativePlatform() || products.length === 0) {
     return new Map(playPriceCache);
   }
+  const fresh = Date.now() - playPriceCacheAt < PLAY_PRICE_TTL;
+  const covered = products.every((p) => playPriceCache.has(p.productId));
+  if (fresh && covered) return new Map(playPriceCache);
   try {
     const res = await PlayBilling.queryProductPrices({ products });
     const parsed: PlayProductPrice[] = JSON.parse(res.prices || '[]');
     for (const p of parsed) playPriceCache.set(p.productId, p);
+    playPriceCacheAt = Date.now();
   } catch (err) {
     console.warn('queryProductPrices failed', err);
   }
