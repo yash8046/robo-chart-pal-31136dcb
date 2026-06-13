@@ -27,6 +27,7 @@ function RecentlyViewedCryptoItem({ crypto, onClick }: { crypto: RecentlyViewedC
 }
 
 export default function RecentlyViewedCrypto({ onSelect }: { onSelect: (symbol: string) => void }) {
+  useActiveCurrency(); // re-render when currency toggles
   const { recentlyViewed } = useCryptoPersonalization();
 
   if (recentlyViewed.length === 0) return null;
