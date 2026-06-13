@@ -45,10 +45,20 @@ Deno.serve(async (req) => {
       if (userId) {
         const { data: prof } = await admin
           .from("profiles")
-          .select("account_country")
+          .select("account_country, user_region, country")
           .eq("id", userId)
           .maybeSingle();
         accountCountry = prof?.account_country?.toUpperCase() || null;
+        // If account_country wasn't locked yet, respect the user's explicit
+        // region/country choice from their profile before falling back to IP.
+        if (!accountCountry) {
+          const region = (prof?.user_region || "").toUpperCase();
+          if (region === "INDIA") accountCountry = "IN";
+          else if (region === "GLOBAL") accountCountry = "US";
+          else if (prof?.country && /^[A-Z]{2}$/i.test(prof.country)) {
+            accountCountry = prof.country.toUpperCase();
+          }
+        }
       }
     }
 
@@ -57,6 +67,7 @@ Deno.serve(async (req) => {
     let country = "US";
     if (accountCountry) { country = accountCountry; source = "account"; }
     else if (ip) { country = ip; source = "ip"; }
+
 
     // Verify country exists in our map; otherwise fall back to US.
     const { data: map } = await admin
