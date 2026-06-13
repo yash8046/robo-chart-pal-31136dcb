@@ -37,6 +37,7 @@ export interface StockAIResult {
   timeHorizon: TimeHorizon | null;
   volatilityCategory: 'low' | 'medium' | 'high' | null;
   aiTier?: 'free' | 'standard' | 'advanced' | null;
+  modelConfidence?: number;
   timestamp: number;
 }
 
