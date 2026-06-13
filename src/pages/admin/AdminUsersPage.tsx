@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   Search, Loader2, ChevronLeft, ChevronRight, Ban, RotateCcw, CreditCard,
   ShieldOff, ShieldCheck, AlertTriangle, Trophy, Flame, Award, Sparkles, TrendingUp, Bell, Send, Crown, FlaskConical, ShieldPlus, X as XIcon,
-  KeyRound, Mail, Copy,
+  KeyRound, Mail, Copy, Globe2, MapPin, Languages, User as UserIcon,
 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -673,6 +673,61 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
               </div>
             )}
           </div>
+
+          {/* Profile · Region · Market Interests */}
+          <Card className="border-white/5 bg-white/[0.02] p-3">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
+              <UserIcon className="h-4 w-4" /> Profile, Region & Market Interests
+            </div>
+            {!detail?.profile ? (
+              <div className="grid place-items-center py-3"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-2">
+                  <Stat
+                    label="Region"
+                    value={detail.profile.user_region === 'GLOBAL' ? '🌐 Global' : detail.profile.user_region === 'INDIA' ? '🇮🇳 India' : '—'}
+                    icon={<MapPin className="h-3 w-3" />}
+                  />
+                  <Stat
+                    label="Currency"
+                    value={detail.profile.display_currency || '—'}
+                    icon={<Globe2 className="h-3 w-3" />}
+                  />
+                  <Stat label="Country" value={detail.profile.country || '—'} />
+                  <Stat label="Language" value={detail.profile.preferred_language || '—'} icon={<Languages className="h-3 w-3" />} />
+                  <Stat label="Contact" value={detail.profile.contact_number || '—'} />
+                  <Stat label="Gender" value={detail.profile.gender || '—'} />
+                  <Stat label="Theme" value={detail.profile.theme_preference || '—'} />
+                  <Stat label="Timezone" value={detail.profile.notification_timezone || '—'} />
+                  <Stat
+                    label="Onboarded"
+                    value={detail.profile.onboarding_completed ? 'Yes' : 'No'}
+                    hint={detail.profile.onboarding_completed_at ? new Date(detail.profile.onboarding_completed_at).toLocaleDateString() : undefined}
+                  />
+                  <Stat
+                    label="Region Chosen"
+                    value={detail.profile.region_chosen_at ? new Date(detail.profile.region_chosen_at).toLocaleDateString() : '—'}
+                  />
+                </div>
+                <div className="mt-3">
+                  <div className="mb-1.5 text-[10px] uppercase tracking-wide text-muted-foreground">Market Interest (Notifications)</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(detail.profile.notification_markets || []).length === 0 ? (
+                      <span className="text-xs text-muted-foreground">No markets selected</span>
+                    ) : (detail.profile.notification_markets as string[]).map((m) => {
+                      const label = m === 'IN_STOCKS' ? 'Indian Stocks' : m === 'US_STOCKS' ? 'US Stocks' : m === 'CRYPTO' ? 'Crypto' : m;
+                      return (
+                        <Badge key={m} variant="outline" className="border-primary/30 text-primary text-[10px]">
+                          {label}
+                        </Badge>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
+          </Card>
 
           {accountStatus.is_banned && (
             <Card className="flex items-start gap-2 border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
