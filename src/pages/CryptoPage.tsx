@@ -141,7 +141,7 @@ function CryptoSummary() {
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
           <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold leading-tight">Cash available</p>
           <p className="font-mono text-sm font-bold text-foreground/80">
-            {formatCompact(availableCash)}
+            {formatCashINR(availableCash)}
           </p>
         </div>
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
