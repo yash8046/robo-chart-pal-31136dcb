@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
 import { Zap, Mail, Lock, User, ArrowRight, UserCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -7,6 +8,13 @@ import { lovable } from '@/integrations/lovable/index';
 import { suppressAdsFor } from '@/lib/adService';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useAuth } from '@/contexts/AuthContext';
+
+// ReDoS-safe input validation with bounded length caps.
+// zod's .email() uses a linear-time matcher; we additionally cap length
+// BEFORE validation to keep worst-case cost trivially bounded.
+const emailSchema = z.string().trim().min(3).max(254).email('Enter a valid email');
+const passwordSchema = z.string().min(6, 'Password must be at least 6 characters').max(128, 'Password too long');
+const fullNameSchema = z.string().trim().min(1, 'Name is required').max(50, 'Name too long');
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
