@@ -749,24 +749,19 @@ export default function CreditsPage() {
                           ? 'linear-gradient(165deg, hsl(var(--card) / 0.95) 0%, hsl(var(--primary) / 0.12) 55%, hsl(190 90% 55% / 0.10) 100%)'
                           : 'linear-gradient(160deg, hsl(var(--card) / 0.70), hsl(var(--card) / 0.45))',
                         border: '1px solid',
-                        borderColor: isPopular ? 'hsl(var(--primary) / 0.45)' : 'hsl(var(--foreground) / 0.08)',
+                        borderColor: isPopular ? 'hsl(var(--primary) / 0.35)' : 'hsl(var(--foreground) / 0.08)',
                         boxShadow: isPopular
-                          ? '0 0 0 1px hsl(var(--primary) / 0.25), 0 12px 32px -12px hsl(var(--primary) / 0.45), 0 0 28px -4px hsl(var(--primary) / 0.30)'
+                          ? '0 10px 28px -10px hsl(var(--primary) / 0.35)'
                           : '0 4px 16px -8px hsl(var(--background) / 0.8)',
                       }}
                     >
-                      {/* Glow ring on Pro */}
+                      {/* Subtle top accent on Pro */}
                       {isPopular && (
                         <span
                           aria-hidden
-                          className="pointer-events-none absolute -inset-px rounded-[22px] opacity-60"
+                          className="pointer-events-none absolute inset-x-0 top-0 h-px rounded-t-[22px]"
                           style={{
-                            background: 'linear-gradient(135deg, hsl(var(--primary) / 0.35), transparent 50%, hsl(190 90% 55% / 0.30))',
-                            mask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
-                            WebkitMask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
-                            WebkitMaskComposite: 'xor',
-                            maskComposite: 'exclude',
-                            padding: '1px',
+                            background: 'linear-gradient(90deg, transparent, hsl(var(--primary) / 0.45), transparent)',
                           }}
                         />
                       )}
