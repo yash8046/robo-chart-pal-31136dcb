@@ -399,7 +399,14 @@ export default function CryptoChart({
       chartApi?.timeScale().fitContent();
       initialFitDone.current = true;
     }
-  }, [candles, usdToInr, showPatterns, chartApi, chartType, replay.enabled, replay.index]);
+
+    // Auto-follow the latest replay bar so playback never falls off-screen.
+    // When the user explicitly stops/pauses, advancement halts and the chart
+    // stays where they last interacted with it.
+    if (replay.enabled && replay.playing && chartApi) {
+      try { chartApi.timeScale().scrollToRealTime(); } catch {}
+    }
+  }, [candles, usdToInr, showPatterns, chartApi, chartType, replay.enabled, replay.index, replay.playing]);
 
   // Smart drawings sync — uses INR-converted bars to match displayed prices.
   useEffect(() => {
