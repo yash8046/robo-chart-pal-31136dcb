@@ -145,7 +145,17 @@ export default function CreditsPage() {
   const [forceUpdate, setForceUpdate] = useState(false);
   const [purchaseCelebration, setPurchaseCelebration] = useState<{ title: string; subtitle: string; creditsAdded?: number } | null>(null);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
-  const { payload: pricingPayload, priceOf: priceOfPlan } = usePricing();
+  const { payload: pricingPayload, priceOf: priceOfPlan, creditPackOf } = usePricing();
+
+  const CREDIT_PACKS = useMemo(() => {
+    const symbol = pricingPayload?.country.currency_symbol || '₹';
+    const currency = pricingPayload?.country.currency_code || 'INR';
+    return CREDIT_PACK_DEFS.map((def) => {
+      const row = creditPackOf(def.planCode);
+      const price = row ? formatLocalPrice(row.amount, symbol, currency) : def.fallbackPrice;
+      return { ...def, price, amount: row?.amount ?? 0 };
+    });
+  }, [pricingPayload, creditPackOf]);
 
   const buildCards = useCallback((period: 'monthly' | 'yearly'): PlanCard[] => {
     return PLAN_ORDER.map((code) => {
