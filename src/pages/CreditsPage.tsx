@@ -148,15 +148,28 @@ export default function CreditsPage() {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const { payload: pricingPayload, priceOf: priceOfPlan, creditPackOf } = usePricing();
 
+  // Native Android: fetch localized prices from Google Play Billing so what we
+  // show in the UI always matches what Google charges at checkout (which is
+  // configured per-country in the Play Console). On web this returns an empty
+  // map and we fall back to the database/`usePricing()` payload.
+  const playProductsToPrice = useMemo(() => [
+    ...CREDIT_PACK_DEFS.map((d) => ({ productId: d.productId, type: 'inapp' as const })),
+    ...Object.values(PLAY_PRODUCT_IDS.subscriptions).map((id) => ({ productId: id, type: 'subs' as const })),
+    ...Object.values(PLAY_PRODUCT_IDS.yearly).map((id) => ({ productId: id, type: 'subs' as const })),
+  ], []);
+  const playPrices = usePlayBillingPrices(playProductsToPrice);
+
   const CREDIT_PACKS = useMemo(() => {
     const symbol = pricingPayload?.country.currency_symbol || '₹';
     const currency = pricingPayload?.country.currency_code || 'INR';
     return CREDIT_PACK_DEFS.map((def) => {
+      const play = playPrices.get(def.productId);
       const row = creditPackOf(def.planCode);
-      const price = row ? formatLocalPrice(row.amount, symbol, currency) : def.fallbackPrice;
+      const price = play?.formattedPrice
+        || (row ? formatLocalPrice(row.amount, symbol, currency) : def.fallbackPrice);
       return { ...def, price, amount: row?.amount ?? 0 };
     });
-  }, [pricingPayload, creditPackOf]);
+  }, [pricingPayload, creditPackOf, playPrices]);
 
   const buildCards = useCallback((period: 'monthly' | 'yearly'): PlanCard[] => {
     return PLAN_ORDER.map((code) => {
@@ -165,12 +178,28 @@ export default function CreditsPage() {
       const monthlyRow = period === 'yearly' ? priceOfPlan(code, 'monthly') : null;
       const symbol = pricingPayload?.country.currency_symbol || '₹';
       const currency = pricingPayload?.country.currency_code || 'INR';
-      const priceLabel = row ? formatLocalPrice(row.amount, symbol, currency) : '—';
-      const original = period === 'yearly' && monthlyRow
-        ? formatLocalPrice(monthlyRow.amount * 12, symbol, currency)
-        : undefined;
+      const subKey = PLAN_CODE_TO_SUBSCRIPTION[code];
+      const productId = period === 'yearly'
+        ? PLAY_PRODUCT_IDS.yearly[subKey]
+        : PLAY_PRODUCT_IDS.subscriptions[subKey];
+      const monthlyProductId = PLAY_PRODUCT_IDS.subscriptions[subKey];
+      const play = playPrices.get(productId);
+      const playMonthly = period === 'yearly' ? playPrices.get(monthlyProductId) : null;
+      const priceLabel = play?.formattedPrice
+        || (row ? formatLocalPrice(row.amount, symbol, currency) : '—');
+      let original: string | undefined;
+      if (period === 'yearly') {
+        if (playMonthly?.priceAmountMicros) {
+          const micros = Number(playMonthly.priceAmountMicros);
+          const yearAmount = (micros * 12) / 1_000_000;
+          original = formatLocalPrice(yearAmount, '', playMonthly.priceCurrencyCode || currency).trim()
+            || formatLocalPrice(yearAmount, symbol, currency);
+        } else if (monthlyRow) {
+          original = formatLocalPrice(monthlyRow.amount * 12, symbol, currency);
+        }
+      }
       return {
-        id: PLAN_CODE_TO_SUBSCRIPTION[code] as PlanType,
+        id: subKey as PlanType,
         name: meta.name,
         price: priceLabel,
         originalPrice: original,
@@ -181,7 +210,7 @@ export default function CreditsPage() {
         ctaLabel: meta.ctaLabel,
       };
     });
-  }, [pricingPayload, priceOfPlan]);
+  }, [pricingPayload, priceOfPlan, playPrices]);
 
   const PLAN_CARDS = useMemo(() => buildCards('monthly'), [buildCards]);
   const YEARLY_PLAN_CARDS = useMemo(() => buildCards('yearly'), [buildCards]);
