@@ -30,7 +30,7 @@ function writeCache(payload: PricingPayload, userId: string | null) {
 export function usePricing() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  const [payload, setPayload] = useState<PricingPayload | null>(() => readCache(null)?.payload || null);
+  const [payload, setPayload] = useState<PricingPayload | null>(() => readCache(userId)?.payload || null);
   const [loading, setLoading] = useState(!payload);
   const [error, setError] = useState<string | null>(null);
   const fetching = useRef(false);
