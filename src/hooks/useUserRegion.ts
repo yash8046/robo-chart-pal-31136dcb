@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { setActiveCurrency } from '@/lib/exchangeRate';
+import { useTradingStore } from '@/stores/tradingStore';
 
 export type UserRegion = 'INDIA' | 'GLOBAL';
 export type DisplayCurrency = 'INR' | 'USD';
@@ -36,18 +37,25 @@ export function useUserRegion() {
       .eq('id', user.id)
       .maybeSingle();
     if (data) {
+      const userRegion = (data.user_region as UserRegion) || 'INDIA';
+      const displayCurrency: DisplayCurrency = userRegion === 'GLOBAL' ? 'USD' : 'INR';
       const next: UserRegionState = {
-        user_region: (data.user_region as UserRegion) || 'INDIA',
-        display_currency: (data.display_currency as DisplayCurrency) || 'INR',
+        user_region: userRegion,
+        display_currency: displayCurrency,
         region_chosen_at: data.region_chosen_at ?? null,
         notification_markets: (data.notification_markets as NotificationMarket[]) || [],
         notification_timezone: data.notification_timezone || 'Asia/Kolkata',
       };
       setState(next);
       setActiveCurrency(next.display_currency);
+      useTradingStore.setState({ marketRegion: userRegion === 'GLOBAL' ? 'US' : 'IN' });
+      if (data.display_currency !== displayCurrency) {
+        (supabase as any).from('profiles').update({ display_currency: displayCurrency }).eq('id', user.id);
+      }
     } else {
       setState(DEFAULT_STATE);
       setActiveCurrency('INR');
+      useTradingStore.setState({ marketRegion: 'IN' });
     }
     setLoading(false);
   }, [user]);
