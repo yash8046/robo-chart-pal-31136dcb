@@ -464,7 +464,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
           </div>
 
           {/* Cost breakdown — what the SIP actually buys after fees */}
-          {numericAmount > 0 && (
+          {numericAmountInr > 0 && (
             <div className="space-y-2 rounded-2xl border border-primary/20 bg-primary/[0.04] p-3">
               <div className="flex items-center gap-1.5">
                 <Info className="w-3 h-3 text-primary/70" />
@@ -473,16 +473,16 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
                 </span>
               </div>
               <div className="space-y-1.5 text-[12px] font-medium">
-                <Row label="Monthly SIP amount" value={`₹${numericAmount.toLocaleString('en-IN')}`} />
+                <Row label="Monthly SIP amount" value={dispFromInr(numericAmountInr, 2)} />
                 <Row
                   label="Estimated charges"
-                  value={`− ₹${charges.total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                  value={`− ${dispFromInr(charges.total, 2)}`}
                   tone="muted"
                 />
                 <div className="border-t border-border/40 my-1" />
                 <Row
                   label="Net invested"
-                  value={`₹${netAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                  value={dispFromInr(netAmountInr, 2)}
                   tone="strong"
                 />
                 <Row
