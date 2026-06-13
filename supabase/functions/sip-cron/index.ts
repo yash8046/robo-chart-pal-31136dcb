@@ -188,6 +188,20 @@ async function processSip(
     const userId = String(plan.user_id);
     const sipMarket = getSipMarket(plan) as MarketRegion;
 
+    // Region-aware money formatter for push notifications. Reads the user's
+    // `display_currency` (INR → ₹, USD → $) so SIP push/in-app bodies match
+    // the user's account region instead of always showing ₹. Virtual cash is
+    // pegged at 1 USD = ₹100 across the app, so we use that peg here too —
+    // do NOT use the live FX rate or the displayed amount will drift away
+    // from the user's cash balance.
+    const { data: prof } = await supabase
+      .from("profiles").select("display_currency").eq("id", userId).maybeSingle();
+    const isUsdAcct = (prof?.display_currency || "INR") === "USD";
+    const fmtMoney = (inr: number) =>
+      isUsdAcct
+        ? `$${(inr / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        : `₹${inr.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+
     console.log(`[SIP ${planId}] start: user=${userId} ${assetType}/${symbol} ₹${monthlyBudget}`);
 
     const { data: bal, error: balReadErr } = await supabase
