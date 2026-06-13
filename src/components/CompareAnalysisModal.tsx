@@ -8,6 +8,7 @@ import { X, GitCompareArrows, Sparkles, RefreshCw, AlertTriangle } from 'lucide-
 import { supabase } from '@/integrations/supabase/client';
 import AnalysisSkeleton from '@/components/AnalysisSkeleton';
 import { toast } from 'sonner';
+import { isGuestMode } from '@/lib/guestMode';
 
 export interface CompareSide {
   symbol: string;
