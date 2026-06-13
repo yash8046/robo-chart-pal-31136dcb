@@ -44,10 +44,10 @@ const PLAN_META: Record<PlanCode, { name: string; icon: typeof Zap; tone: 'start
 };
 const PLAN_ORDER: PlanCode[] = ['basic', 'pro', 'elite'];
 
-const CREDIT_PACKS = [
-  { credits: 25, price: '₹49', productId: PLAY_PRODUCT_IDS.topups.credits_25 },
-  { credits: 60, price: '₹99', best: true, productId: PLAY_PRODUCT_IDS.topups.credits_60 },
-  { credits: 150, price: '₹199', productId: PLAY_PRODUCT_IDS.topups.credits_150 },
+const CREDIT_PACK_DEFS = [
+  { credits: 25,  planCode: 'credits_25'  as const, productId: PLAY_PRODUCT_IDS.topups.credits_25,  fallbackPrice: '₹49',  best: false },
+  { credits: 60,  planCode: 'credits_60'  as const, productId: PLAY_PRODUCT_IDS.topups.credits_60,  fallbackPrice: '₹99',  best: true  },
+  { credits: 150, planCode: 'credits_150' as const, productId: PLAY_PRODUCT_IDS.topups.credits_150, fallbackPrice: '₹199', best: false },
 ];
 
 const segmentStyles = {
@@ -145,7 +145,17 @@ export default function CreditsPage() {
   const [forceUpdate, setForceUpdate] = useState(false);
   const [purchaseCelebration, setPurchaseCelebration] = useState<{ title: string; subtitle: string; creditsAdded?: number } | null>(null);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
-  const { payload: pricingPayload, priceOf: priceOfPlan } = usePricing();
+  const { payload: pricingPayload, priceOf: priceOfPlan, creditPackOf } = usePricing();
+
+  const CREDIT_PACKS = useMemo(() => {
+    const symbol = pricingPayload?.country.currency_symbol || '₹';
+    const currency = pricingPayload?.country.currency_code || 'INR';
+    return CREDIT_PACK_DEFS.map((def) => {
+      const row = creditPackOf(def.planCode);
+      const price = row ? formatLocalPrice(row.amount, symbol, currency) : def.fallbackPrice;
+      return { ...def, price, amount: row?.amount ?? 0 };
+    });
+  }, [pricingPayload, creditPackOf]);
 
   const buildCards = useCallback((period: 'monthly' | 'yearly'): PlanCard[] => {
     return PLAN_ORDER.map((code) => {

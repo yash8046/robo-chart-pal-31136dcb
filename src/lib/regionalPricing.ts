@@ -3,7 +3,8 @@
 // `get-pricing` edge function — never hard-code amounts here.
 
 export type PlanCode = 'basic' | 'pro' | 'elite';
-export type BillingPeriod = 'monthly' | 'yearly';
+export type CreditPackCode = 'credits_25' | 'credits_60' | 'credits_150';
+export type BillingPeriod = 'monthly' | 'yearly' | 'one_time';
 
 /** Internal Razorpay/Play product IDs (legacy, kept for compatibility). */
 export const PLAN_PRODUCT_IDS: Record<PlanCode, { monthly: string; yearly: string }> = {
@@ -31,7 +32,7 @@ export const PLAN_TAGLINES: Partial<Record<PlanCode, string>> = {
 };
 
 export interface PlanPrice {
-  plan_code: PlanCode;
+  plan_code: PlanCode | CreditPackCode | string;
   billing_period: BillingPeriod;
   country_code: string;
   currency_code: string;
