@@ -87,11 +87,15 @@ function ThemeSwitcher() {
 
 // -------- Page --------
 export default function LandingPage() {
-  const { enterGuestMode } = useAuth();
+  const { enterGuestMode, user } = useAuth();
   const navigate = useNavigate();
   const handleGetStarted = () => {
-    try { enterGuestMode(); } catch {}
     try { localStorage.setItem('algoinsight_seen_before', '1'); } catch {}
+    // Only enter guest mode if the user is NOT already signed in — otherwise
+    // we'd kick a real authenticated session into guest mode on every click.
+    if (!user) {
+      try { enterGuestMode(); } catch {}
+    }
     navigate('/', { replace: true });
   };
   const faqSchema = {
