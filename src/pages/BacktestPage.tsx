@@ -691,10 +691,6 @@ export default function BacktestPage() {
   const [stockOptions, setStockOptions] = useState<StockOption[]>([]);
   const [selectedPreset, setSelectedPreset] = useState(lastPreset.selectedPreset ?? 'default');
   const [assetPack, setAssetPack] = useState<AssetPackId>(lastPreset.assetPack ?? 'auto');
-  // Phase C — entry filters. Off by default so existing presets behave the same.
-  const [filterVolume, setFilterVolume] = useState<boolean>(lastPreset.filterVolume ?? false);
-  const [filterSession, setFilterSession] = useState<boolean>(lastPreset.filterSession ?? false);
-  const [filterRegime, setFilterRegime] = useState<'off' | 'trending' | 'ranging'>(lastPreset.filterRegime ?? 'off');
   const [customPresets, setCustomPresets] = useState<StrategyPreset[]>(() => loadCustomPresets());
   const [showCreateStrategy, setShowCreateStrategy] = useState(false);
   const [newStrategyName, setNewStrategyName] = useState('');
@@ -846,13 +842,6 @@ export default function BacktestPage() {
       if (hasV2Strategy(selectedPreset)) {
         const v2 = getPresetStrategy(selectedPreset)!;
         // Build entry filters from UI toggles. Only attach the keys the user enabled
-        // so an "off" filter is truly absent (no perf cost, no behavior change).
-        const entryFilters: StrategyDefinition['entryFilters'] = {};
-        if (filterVolume) entryFilters.volumeMultiple = 1.5;
-        if (filterSession) entryFilters.allowedWindowsIST = [{ start: '09:30', end: '15:00' }];
-        if (filterRegime === 'trending') entryFilters.minADX = 20;
-        if (filterRegime === 'ranging') entryFilters.maxADX = 20;
-        const hasAnyFilter = Object.keys(entryFilters).length > 0;
         const v2Strategy: StrategyDefinition = {
           ...v2,
           market: assetType === 'crypto' ? 'crypto' : 'stocks',
@@ -861,7 +850,6 @@ export default function BacktestPage() {
           stopLoss: { ...v2.stopLoss, value: v2.stopLoss.value * pack.atrStopMultiplierBias },
           chargeMarket,
           usdInrRate,
-          entryFilters: hasAnyFilter ? entryFilters : undefined,
         };
         const stratResult = await runCustomStrategyAsync(candles, v2Strategy);
         backtestResult = adaptStrategyResultToBacktest(stratResult);
@@ -872,7 +860,7 @@ export default function BacktestPage() {
       }
       await showAdBeforeAction();
       setPresetResult(backtestResult);
-      saveLastSettings(LAST_PRESET_KEY, { assetType, presetSymbol, presetInterval, selectedPreset, assetPack, presetDateRange, presetConfig, filterVolume, filterSession, filterRegime });
+      saveLastSettings(LAST_PRESET_KEY, { assetType, presetSymbol, presetInterval, selectedPreset, assetPack, presetDateRange, presetConfig });
       awardXP('BACKTEST_USED').catch(() => {});
       unlockAchievement('used_backtest').catch(() => {});
       return true;
@@ -1579,57 +1567,6 @@ export default function BacktestPage() {
               defaults still flow through resolveActivePack() in runPresetTest. */}
 
 
-          {/* Entry Filters — gate signals on volume, NSE session window, regime.
-              Only applies to v2 (rule-engine) presets; AI Ensemble ignores them. */}
-          {hasV2Strategy(selectedPreset) && (
-            <div className="glass-card rounded-2xl p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <SectionHeader icon={<Activity className="w-3.5 h-3.5 text-primary" />} title="Entry Filters" color="bg-primary/10" />
-                <span className="text-[10px] text-muted-foreground/60">
-                  {[filterVolume && 'Vol', filterSession && 'Session', filterRegime !== 'off' && filterRegime].filter(Boolean).join(' • ') || 'None'}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => setFilterVolume(v => !v)}
-                  className={`pill-chip px-3 py-2 text-[11px] rounded-xl active:scale-[0.96] font-medium transition-all text-left ${
-                    filterVolume ? 'pill-chip-active text-primary-foreground' : 'glass-card text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  <div className="font-bold">High Volume</div>
-                  <div className="text-[9px] opacity-70">≥ 1.5× 20-bar avg</div>
-                </button>
-                <button
-                  onClick={() => setFilterSession(v => !v)}
-                  className={`pill-chip px-3 py-2 text-[11px] rounded-xl active:scale-[0.96] font-medium transition-all text-left ${
-                    filterSession ? 'pill-chip-active text-primary-foreground' : 'glass-card text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  <div className="font-bold">NSE Session</div>
-                  <div className="text-[9px] opacity-70">Skip open/close</div>
-                </button>
-              </div>
-              <div>
-                <div className="text-[10px] text-muted-foreground/70 mb-1.5">Regime</div>
-                <div className="flex gap-2">
-                  {(['off', 'trending', 'ranging'] as const).map(r => (
-                    <button
-                      key={r}
-                      onClick={() => setFilterRegime(r)}
-                      className={`pill-chip flex-1 px-3 py-1.5 text-[10px] rounded-full active:scale-[0.96] font-medium capitalize transition-all ${
-                        filterRegime === r ? 'pill-chip-active text-primary-foreground font-bold' : 'glass-card text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      {r === 'off' ? 'Off' : r === 'trending' ? 'Trending (ADX>20)' : 'Ranging (ADX<20)'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <p className="text-[10px] text-muted-foreground/50 leading-relaxed">
-                Filters block new entries that don't meet conditions. Open positions and exits are unaffected.
-              </p>
-            </div>
-          )}
 
 
           {/* Strategy Pattern — refined picker with detail card */}
