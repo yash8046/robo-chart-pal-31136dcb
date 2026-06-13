@@ -54,11 +54,13 @@ export default function RateUsPopup() {
     markRated();
     setSubmitted(true);
     if (rating >= 4) {
-      // Native Android → Play Store. iOS (when available) → App Store.
-      // Web → public marketing site.
+      // Native Android → Play Store app via market:// (App.openUrl, since
+      // @capacitor/browser only handles http/https). Fallback to https Play
+      // Store in the system browser. iOS → App Store when available. Web →
+      // public marketing site.
       const isNative = Capacitor.isNativePlatform();
       const platform = Capacitor.getPlatform();
-      const openExternal = async (url: string) => {
+      const openHttps = async (url: string) => {
         try {
           if (isNative) {
             const { Browser } = await import('@capacitor/browser');
@@ -72,18 +74,21 @@ export default function RateUsPopup() {
       };
       setTimeout(async () => {
         if (isNative && platform === 'android') {
-          // Try the Play Store app first; if it isn't installed the system
-          // browser opens the https fallback.
+          // market:// must be opened via the App plugin (system intent),
+          // because @capacitor/browser only supports http/https schemes.
           try {
-            const { Browser } = await import('@capacitor/browser');
-            await Browser.open({ url: PLAY_MARKET_URL });
+            const { App } = await import('@capacitor/app');
+            const res: any = await (App as any).openUrl({ url: PLAY_MARKET_URL });
+            if (!res?.completed) {
+              await openHttps(PLAY_WEB_URL);
+            }
           } catch {
-            await openExternal(PLAY_WEB_URL);
+            await openHttps(PLAY_WEB_URL);
           }
         } else if (isNative && platform === 'ios' && APP_STORE_URL) {
-          await openExternal(APP_STORE_URL);
+          await openHttps(APP_STORE_URL);
         } else {
-          await openExternal(WEB_URL);
+          await openHttps(WEB_URL);
         }
       }, 600);
     }

@@ -211,11 +211,26 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
             )}
             <MenuItem icon={Wallet} label="Credits" color={isLowCredits ? 'text-warning' : 'text-primary'} onClick={() => go('/credits')} />
             <MenuItem icon={Settings} label="Settings" color="text-primary" onClick={() => go('/settings')} />
-            <MenuItem icon={Share2} label="Share App" color="text-primary" onClick={() => {
-              if (navigator.share) {
-                navigator.share({ title: 'AlgoInsight', text: 'Check out AlgoInsight — AI-powered market analysis & paper trading.', url: PLAY_STORE_URL });
-              } else {
-                window.open(PLAY_STORE_URL, '_blank');
+            <MenuItem icon={Share2} label="Share App" color="text-primary" onClick={async () => {
+              const title = 'Algo Insight';
+              const text = 'Check out Algo Insight — AI-powered market analysis & paper trading. Download:';
+              try {
+                if (Capacitor.isNativePlatform()) {
+                  const { Share } = await import('@capacitor/share');
+                  await Share.share({ title, text, url: PLAY_STORE_URL, dialogTitle: 'Share Algo Insight' });
+                  return;
+                }
+                if (typeof navigator !== 'undefined' && (navigator as any).share) {
+                  await (navigator as any).share({ title, text, url: PLAY_STORE_URL });
+                  return;
+                }
+                await navigator.clipboard.writeText(`${text} ${PLAY_STORE_URL}`);
+                const { toast } = await import('sonner');
+                toast.success('Link copied to clipboard');
+              } catch (e: any) {
+                if (e?.name === 'AbortError') return;
+                if (String(e?.message || e).toLowerCase().includes('cancel')) return;
+                try { window.open(PLAY_STORE_URL, '_blank'); } catch {}
               }
             }} />
             <MenuItem icon={AlertTriangle} label="Disclaimer" color="text-warning" onClick={() => go('/disclaimer')} />
