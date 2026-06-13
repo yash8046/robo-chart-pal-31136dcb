@@ -14,6 +14,7 @@ import { useRewardedAd } from '@/hooks/useRewardedAd';
 import { timeAgo } from '@/lib/cacheUtils';
 import type { SentimentData } from '@/hooks/useAIAnalysis';
 import ConfidenceGauge from '@/components/ConfidenceGauge';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 import { type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import { useTechnicalSummary } from '@/hooks/useTechnicalSummary';
 import { displayStockSymbol } from '@/lib/displaySymbols';
@@ -420,6 +421,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
   const effectiveRegion: 'IN' | 'US' = yahooSymbol ? (isIndianYahooSymbol(yahooSymbol) ? 'IN' : 'US') : marketRegion;
   const displaySymbol = displayStockSymbol(analysisSymbol);
   const { result, loading, error, refresh } = useStockAIAnalysis(analysisSymbol, selectedTimeframe, effectiveRegion, yahooSymbol);
+  const showModelConfidence = useFeatureEnabled('model_confidence_gauge');
 
 
   // For US stocks, AI returns levels in USD but app displays in INR
@@ -519,6 +521,17 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
               <span>Not financial advice · Educational only</span>
             </div>
           </GlassCard>
+
+          {showModelConfidence && typeof result.modelConfidence === 'number' && (
+            <GlassCard className="p-4 flex flex-col items-center" glow={cfg.glow}>
+              <ConfidenceGauge
+                value={result.modelConfidence}
+                label="AI Model Confidence"
+                size={110}
+                bias={cfg.color === 'text-gain' ? 'bullish' : cfg.color === 'text-loss' ? 'bearish' : 'neutral'}
+              />
+            </GlassCard>
+          )}
 
           {/* Signal banner */}
           <GlassCard className="p-4" glow={cfg.glow}>

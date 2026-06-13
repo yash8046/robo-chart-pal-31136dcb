@@ -13,6 +13,7 @@ import { getUsdToInrRate, formatMoneyINR } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 import ConfidenceGauge from '@/components/ConfidenceGauge';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 import { generateTechnicalSummary, type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import type { OHLCV } from '@/lib/technicalIndicators';
 
@@ -376,6 +377,7 @@ export default function CryptoAISignals() {
   const { candles } = useCryptoData(selectedPair, selectedInterval);
   const { analysis, loading, error, analyze } = useAIAnalysis();
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
+  const showModelConfidence = useFeatureEnabled('model_confidence_gauge');
   const [inrRate, setInrRate] = useState(85.5);
 
   useEffect(() => { getUsdToInrRate().then(setInrRate); }, []);
@@ -476,6 +478,17 @@ export default function CryptoAISignals() {
               <span>Not financial advice · Educational only</span>
             </div>
           </GlassCard>
+
+          {showModelConfidence && typeof result.aiSignal?.confidence === 'number' && (
+            <GlassCard className="p-4 flex flex-col items-center" glow={cfg.glow}>
+              <ConfidenceGauge
+                value={result.aiSignal.confidence}
+                label="AI Model Confidence"
+                size={110}
+                bias={cfg.color === 'text-gain' ? 'bullish' : cfg.color === 'text-loss' ? 'bearish' : 'neutral'}
+              />
+            </GlassCard>
+          )}
 
           {/* Signal banner */}
           <GlassCard className="p-4" glow={cfg.glow}>

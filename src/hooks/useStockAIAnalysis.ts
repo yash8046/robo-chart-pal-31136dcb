@@ -37,6 +37,7 @@ export interface StockAIResult {
   timeHorizon: TimeHorizon | null;
   volatilityCategory: 'low' | 'medium' | 'high' | null;
   aiTier?: 'free' | 'standard' | 'advanced' | null;
+  modelConfidence?: number;
   timestamp: number;
 }
 
@@ -191,6 +192,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         timeHorizon: aiData.timeHorizon || null,
         volatilityCategory: aiData.volatilityCategory || null,
         aiTier: aiData.aiTier || null,
+        modelConfidence: typeof ai?.confidence === 'number' ? ai.confidence : undefined,
         timestamp: Date.now(),
       };
 
