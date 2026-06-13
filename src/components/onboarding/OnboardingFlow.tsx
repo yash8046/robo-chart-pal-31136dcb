@@ -461,6 +461,17 @@ function StepRegion({
                     {active && <Check className="w-4 h-4 text-[#2DD4BF]" strokeWidth={3} />}
                   </div>
                   <p className="text-[11.5px] text-muted-foreground mt-1 leading-snug">{opt.desc}</p>
+                  <div
+                    className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border"
+                    style={{
+                      background: 'rgba(45,212,191,0.08)',
+                      borderColor: 'rgba(45,212,191,0.25)',
+                    }}
+                  >
+                    <span className="text-[13px] font-mono font-bold text-[#2DD4BF] tracking-tight">{opt.balance}</span>
+                    <span className="text-[9.5px] font-semibold text-muted-foreground/80 uppercase tracking-wider">virtual</span>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground/70 mt-1 leading-snug">{opt.balanceLabel}</p>
                 </div>
               </div>
             </button>
