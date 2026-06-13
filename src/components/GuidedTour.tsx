@@ -37,7 +37,7 @@ const STEPS: Step[] = [
     title: 'Tap to get an AI Insight',
     body: 'Inside any stock or crypto, tap “Generate Insight”. Our AI reads the chart, indicators and patterns and gives a bullish, bearish or neutral bias with reasoning. Each insight costs 1 credit.',
     placement: 'top',
-    navDelay: 1200,
+    navDelay: 2200,
   },
   {
     route: '/credits',
