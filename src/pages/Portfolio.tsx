@@ -159,7 +159,7 @@ export default function Portfolio() {
             <div className="rounded-2xl bg-card/50 p-3.5 space-y-1">
               <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider leading-tight">Cash available</p>
               <p className="font-mono text-base font-bold text-foreground">
-                {formatCompact(availableCash)}
+                {formatCashINR(availableCash)}
               </p>
             </div>
             {/* Invested */}
