@@ -288,6 +288,33 @@ const Index = () => {
 
           <MarketIndices />
 
+          {/* ── Tabs (below NIFTY 50 header, like mobile) ── */}
+          <div className="flex-shrink-0 px-8 pt-3 pb-1 flex justify-center">
+            <div data-tour="home-tabs" className="inline-flex w-fit max-w-full p-1 rounded-full glass-surface border border-border/40">
+              {TABS.map(tab => {
+                const isActive = activeTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    onClick={() => setActiveTab(tab.key)}
+                    className={getHomeTabClass(isActive, 'desktop')}
+                  >
+                    {isActive && (
+                      <motion.div
+                        layoutId="desktop-tab-pill"
+                        transition={{ type: 'tween', duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
+                        style={{ willChange: 'transform' }}
+                        className="absolute inset-0 rounded-full bg-primary/15 ring-1 ring-primary/25 -z-10"
+                      />
+                    )}
+                    <tab.icon className="w-4 h-4" />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* ── Body: 2-column ── */}
           <div className="flex-1 min-h-0 flex gap-6 px-8 py-6 max-w-[1600px] mx-auto w-full overflow-hidden">
             {/* Left: active tab content */}
