@@ -70,6 +70,16 @@ export default function TradingChart({
   const selectedSymbol = symbolOverride ?? store.selectedSymbol;
   const selectedTimeframe = timeframeOverride ?? store.selectedTimeframe;
   const marketRegion = marketRegionOverride ?? store.marketRegion;
+  const activeCcy = useActiveCurrency();
+  const sourceCcy: 'USD' | 'INR' = marketRegion === 'US' ? 'USD' : 'INR';
+  const fxRate = getCachedUsdToInrRate();
+  const convertForDisplay = useCallback((p: number) => {
+    if (sourceCcy === activeCcy) return p;
+    if (sourceCcy === 'USD' && activeCcy === 'INR') return p * fxRate;
+    if (sourceCcy === 'INR' && activeCcy === 'USD') return p / fxRate;
+    return p;
+  }, [sourceCcy, activeCcy, fxRate]);
+  const displaySymbol = activeCcy === 'USD' ? '$' : '₹';
   const updatePrice = store.updatePrice;
   const setSelectedTimeframe = onTimeframeChange ?? store.setSelectedTimeframe;
   const [loading, setLoading] = useState(false);
