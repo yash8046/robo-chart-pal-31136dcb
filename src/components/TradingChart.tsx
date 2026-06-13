@@ -492,7 +492,7 @@ export default function TradingChart({
       cleanupRef.current?.();
       cleanupRef.current = null;
     };
-  }, [selectedSymbol, selectedTimeframe, marketRegion, chartTheme]);
+  }, [selectedSymbol, selectedTimeframe, marketRegion, chartTheme, activeCcy]);
 
   // Swap the price series in place when chartType changes — avoids tearing
   // down the whole chart (which races lightweight-charts' internal RAF and
