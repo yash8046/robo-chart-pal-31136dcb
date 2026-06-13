@@ -57,6 +57,7 @@ const LONG_PRESS_MS = 500;
 const ITEM_META: Record<DockItemId, { icon: any; label: string }> = {
   draw:       { icon: Pencil,          label: 'Draw' },
   candles:    { icon: CandlestickChart, label: 'Candles' },
+  smart:      { icon: Sparkles,        label: 'Smart' },
   split:      { icon: Columns2,         label: 'Split' },
   indicators: { icon: BarChart3,        label: 'Indicators' },
   alerts:     { icon: Bell,             label: 'Alerts' },
@@ -264,6 +265,7 @@ export default function BottomToolDock({
     switch (id) {
       case 'draw':       setDrawSheetOpen(true); break;
       case 'candles':    onChartTypeChange?.('candles'); break;
+      case 'smart':      onOpenSmart?.(); break;
       case 'split':      window.dispatchEvent(new CustomEvent('chart:toggle-compare')); break;
       case 'indicators': onOpenIndicators();     break;
       case 'alerts':     onOpenAlerts();         break;
@@ -277,6 +279,7 @@ export default function BottomToolDock({
     switch (id) {
       case 'draw':       return drawingMode !== 'none';
       case 'candles':    return chartType === 'candles';
+      case 'smart':      return !!smartActive;
       case 'split':      return splitActive;
       case 'indicators': return indicatorsCount > 0;
       case 'alerts':     return alertsCount > 0;
