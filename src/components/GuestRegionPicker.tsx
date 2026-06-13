@@ -57,12 +57,16 @@ export default function GuestRegionPicker() {
 
   // Apply previously chosen region on mount so prices stay in the right
   // currency across reloads (active currency lives in module state and is
-  // re-initialised every page load).
+  // re-initialised every page load). Also force-sync the store's
+  // marketRegion so a stale persisted value can't override the user's pick.
   useEffect(() => {
     try {
       const chosen = localStorage.getItem(FLAG_KEY);
       if (chosen === 'US' || chosen === 'IN') {
         setActiveCurrency(chosen === 'US' ? 'USD' : 'INR');
+        if (useTradingStore.getState().marketRegion !== chosen) {
+          useTradingStore.setState({ marketRegion: chosen });
+        }
       }
     } catch {}
   }, []);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type WheelEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
+import { getUsdToInrRate, subscribeToRate, getActiveCurrency } from '@/lib/exchangeRate';
 import { useTradingStore } from '@/stores/tradingStore';
 
 export interface MarketTickerItem {
@@ -166,9 +166,26 @@ export function MarketTicker({
   );
 }
 
+function resolveHomeRegion(storeRegion: 'IN' | 'US'): 'IN' | 'US' {
+  // The store's `marketRegion` flips automatically when the user opens a US
+  // chart (ChartsPage / StockDetailPage), so we can't trust it as the user's
+  // home market. Prefer the explicit guest choice persisted in localStorage,
+  // then the logged-in user's display-currency hint, then the store value.
+  try {
+    const guest = localStorage.getItem('algoinsight_guest_region_chosen');
+    if (guest === 'US' || guest === 'IN') return guest;
+  } catch {}
+  try {
+    if (getActiveCurrency() === 'USD') return 'US';
+    if (getActiveCurrency() === 'INR') return 'IN';
+  } catch {}
+  return storeRegion;
+}
+
 export default function MarketIndices() {
   const navigate = useNavigate();
-  const marketRegion = useTradingStore((s) => s.marketRegion);
+  const storeRegion = useTradingStore((s) => s.marketRegion);
+  const marketRegion = resolveHomeRegion(storeRegion);
   const placeholders = marketRegion === 'US' ? US_PLACEHOLDERS : IN_PLACEHOLDERS;
   const [indices, setIndices] = useState<MarketTickerItem[]>(cachedIndices[marketRegion]?.items || placeholders);
   const [loading, setLoading] = useState(!cachedIndices[marketRegion]);
