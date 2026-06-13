@@ -61,6 +61,7 @@ export interface AchievementStats {
   fundamentalsInfoViews: number;
   fundamentalsInfoTotal: number;
   comebackTrigger: number;         // 1 once user recovered from a losing streak
+  algoBotMessages: number;         // total messages sent to Algo Bot
 }
 
 export interface ProgressInfo {
