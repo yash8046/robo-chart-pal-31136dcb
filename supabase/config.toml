@@ -57,3 +57,6 @@ project_id = "wfqgedgfwyfnqporblww"
     verify_jwt = false
   [functions.landing-contact]
     verify_jwt = false
+  [functions.share-preview]
+    verify_jwt = false
+
