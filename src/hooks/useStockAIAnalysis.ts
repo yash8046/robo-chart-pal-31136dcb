@@ -192,6 +192,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         timeHorizon: aiData.timeHorizon || null,
         volatilityCategory: aiData.volatilityCategory || null,
         aiTier: aiData.aiTier || null,
+        modelConfidence: typeof ai?.confidence === 'number' ? ai.confidence : undefined,
         timestamp: Date.now(),
       };
 
