@@ -67,13 +67,13 @@ const BUILTIN_PRESETS: StrategyPreset[] = [
 /** Lightweight, observational metadata for the strategy detail card.
  *  These are heuristic indicators (not advice), shown alongside the picker. */
 const STRATEGY_META: Record<string, { risk: 1 | 2 | 3; winRateLabel: string; sparkline: string }> = {
-  default:      { risk: 2, winRateLabel: '~58%', sparkline: 'M0,28 L12,24 L24,26 L36,18 L48,20 L60,12 L72,14 L84,8 L96,10 L108,4' },
-  trend_follow: { risk: 2, winRateLabel: '~52%', sparkline: 'M0,30 L12,28 L24,22 L36,24 L48,16 L60,18 L72,10 L84,12 L96,6 L108,8' },
-  mean_revert:  { risk: 2, winRateLabel: '~61%', sparkline: 'M0,18 L12,24 L24,14 L36,22 L48,12 L60,20 L72,10 L84,18 L96,8 L108,16' },
-  momentum:     { risk: 3, winRateLabel: '~49%', sparkline: 'M0,28 L12,22 L24,26 L36,12 L48,18 L60,6 L72,14 L84,4 L96,10 L108,2' },
-  conservative: { risk: 1, winRateLabel: '~64%', sparkline: 'M0,24 L12,22 L24,20 L36,18 L48,16 L60,14 L72,12 L84,10 L96,9 L108,8' },
-  aggressive:   { risk: 3, winRateLabel: '~46%', sparkline: 'M0,26 L12,18 L24,28 L36,10 L48,22 L60,4 L72,16 L84,2 L96,12 L108,0' },
-  scalper:      { risk: 3, winRateLabel: '~55%', sparkline: 'M0,20 L12,16 L24,22 L36,14 L48,20 L60,12 L72,18 L84,10 L96,16 L108,8' },
+  default:      { risk: 2, winRateLabel: '58%', sparkline: 'M0,28 L12,24 L24,26 L36,18 L48,20 L60,12 L72,14 L84,8 L96,10 L108,4' },
+  trend_follow: { risk: 2, winRateLabel: '52%', sparkline: 'M0,30 L12,28 L24,22 L36,24 L48,16 L60,18 L72,10 L84,12 L96,6 L108,8' },
+  mean_revert:  { risk: 2, winRateLabel: '61%', sparkline: 'M0,18 L12,24 L24,14 L36,22 L48,12 L60,20 L72,10 L84,18 L96,8 L108,16' },
+  momentum:     { risk: 3, winRateLabel: '49%', sparkline: 'M0,28 L12,22 L24,26 L36,12 L48,18 L60,6 L72,14 L84,4 L96,10 L108,2' },
+  conservative: { risk: 1, winRateLabel: '64%', sparkline: 'M0,24 L12,22 L24,20 L36,18 L48,16 L60,14 L72,12 L84,10 L96,9 L108,8' },
+  aggressive:   { risk: 3, winRateLabel: '46%', sparkline: 'M0,26 L12,18 L24,28 L36,10 L48,22 L60,4 L72,16 L84,2 L96,12 L108,0' },
+  scalper:      { risk: 3, winRateLabel: '55%', sparkline: 'M0,20 L12,16 L24,22 L36,14 L48,20 L60,12 L72,18 L84,10 L96,16 L108,8' },
 };
 const RISK_LABEL: Record<1 | 2 | 3, string> = { 1: 'Low risk', 2: 'Moderate risk', 3: 'High risk' };
 const RISK_TONE: Record<1 | 2 | 3, string> = {
@@ -1118,265 +1118,385 @@ export default function BacktestPage() {
   // ---- Custom strategy config panel ----
   const strategyPanel = (
     <div className="h-full flex flex-col overflow-hidden">
-      <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-4 scrollbar-thin" style={{ WebkitOverflowScrolling: 'touch' }}>
+      <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-4 space-y-5 scrollbar-thin" style={{ WebkitOverflowScrolling: 'touch' }}>
         {/* Strategy Name */}
-        <div>
-          <label className="text-[10px] text-muted-foreground/70 block mb-1.5 tracking-wide uppercase font-medium">Strategy Name</label>
-          <input type="text" value={strategy.name} onChange={e => updateStrategy({ name: e.target.value })}
-            className="w-full glass-input text-foreground text-xs font-semibold px-3 py-2.5 rounded-xl" />
+        <div className="space-y-1.5">
+          <label className="text-[11px] text-muted-foreground/80 font-medium">Strategy name</label>
+          <input
+            type="text"
+            value={strategy.name}
+            onChange={e => updateStrategy({ name: e.target.value })}
+            className="w-full text-foreground text-[14px] font-semibold px-3.5 py-2.5 rounded-xl"
+            style={{
+              background: 'hsl(var(--card) / 0.7)',
+              border: '1px solid hsl(var(--border) / 0.4)',
+              boxShadow: '0 1px 0 hsl(var(--foreground) / 0.025) inset',
+            }}
+          />
         </div>
 
         {/* Templates */}
-        <div>
-          <label className="text-[10px] text-muted-foreground/70 block mb-2 tracking-wide uppercase font-medium">Templates</label>
-          <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto overscroll-contain scrollbar-thin">
-            {STRATEGY_TEMPLATES.map(t => (
-                <div key={t.name} className="flex items-center gap-1">
-                  <button onClick={() => loadTemplate(t)}
-                    className={`pill-chip px-3 py-1.5 text-[10px] rounded-full min-h-[30px] active:scale-95 font-medium ${
-                      strategy.name === t.name
-                        ? 'pill-chip-active text-primary-foreground font-bold'
-                        : 'glass-card text-muted-foreground hover:text-foreground'
-                    }`}>
+        <section className="space-y-2.5">
+          <div className="flex items-baseline justify-between">
+            <h3 className="text-[13px] font-semibold text-foreground tracking-tight">Templates</h3>
+            <span className="text-[10.5px] text-muted-foreground/70">{STRATEGY_TEMPLATES.length} presets</span>
+          </div>
+          <div
+            className="rounded-2xl p-2.5"
+            style={{
+              background: 'hsl(var(--card) / 0.5)',
+              border: '1px solid hsl(var(--border) / 0.3)',
+            }}
+          >
+            <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto overscroll-contain scrollbar-thin">
+              {STRATEGY_TEMPLATES.map(t => {
+                const active = strategy.name === t.name;
+                return (
+                  <button
+                    key={t.name}
+                    onClick={() => loadTemplate(t)}
+                    className={`px-3 py-1.5 text-[11.5px] rounded-lg min-h-[32px] active:scale-[0.97] transition-all ${
+                      active ? 'text-primary font-semibold' : 'text-muted-foreground/85 hover:text-foreground font-medium'
+                    }`}
+                    style={
+                      active
+                        ? {
+                            background: 'linear-gradient(180deg, hsl(var(--primary) / 0.16), hsl(var(--primary) / 0.08))',
+                            border: '1px solid hsl(var(--primary) / 0.3)',
+                          }
+                        : {
+                            background: 'hsl(var(--secondary) / 0.5)',
+                            border: '1px solid transparent',
+                          }
+                    }
+                    title={t.description}
+                  >
                     {t.name}
                   </button>
-                  <StrategyInfoButton
-                    title={t.name}
-                    description={t.description}
-                    about={TEMPLATE_EXPLAINERS[t.name]?.about}
-                    works={TEMPLATE_EXPLAINERS[t.name]?.works}
-                    bestFor={TEMPLATE_EXPLAINERS[t.name]?.bestFor}
-                  />
-                </div>
-            ))}
+                );
+              })}
+            </div>
           </div>
           {savedStrategies.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               {savedStrategies.map(s => (
                 <div key={s.name} className="flex items-center gap-0.5">
-                  <button onClick={() => loadTemplate(s)}
-                    className="pill-chip px-3 py-1.5 text-[10px] rounded-full glass-card text-foreground hover:bg-accent/50 font-medium">
+                  <button
+                    onClick={() => loadTemplate(s)}
+                    className="px-3 py-1.5 text-[11px] rounded-lg text-foreground font-medium"
+                    style={{
+                      background: 'hsl(var(--secondary) / 0.6)',
+                      border: '1px solid hsl(var(--border) / 0.3)',
+                    }}
+                  >
                     {s.name}
                   </button>
-                  {(() => { const e = buildCustomExplainer(s); return (
-                    <StrategyInfoButton title={s.name} description={s.description} about={e.about} works={e.works} bestFor={e.bestFor} />
-                  ); })()}
-                  <button onClick={() => deleteStrategy(s.name)} className="p-1 text-loss/40 hover:text-loss transition-colors"><Trash2 className="w-3 h-3" /></button>
+                  <button onClick={() => deleteStrategy(s.name)} className="p-1 text-loss/40 hover:text-loss transition-colors">
+                    <Trash2 className="w-3 h-3" />
+                  </button>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </section>
 
         {/* Market & Asset */}
-        <div className="space-y-3">
-          <div>
-            <label className="text-[10px] text-muted-foreground/70 block mb-1.5 tracking-wide uppercase font-medium">Market</label>
-            <div className="flex gap-1.5">
-              {(['crypto', 'stocks'] as const).map(m => (
-                <button key={m} onClick={() => { updateStrategy({ market: m }); setCustomSymbol(m === 'crypto' ? 'BTCUSDT' : 'NIFTY 50'); }}
-                  className={`flex-1 px-3 py-2 text-[10px] rounded-xl capitalize min-h-[36px] active:scale-95 font-medium transition-all ${
-                    strategy.market === m
-                      ? 'btn-gradient-primary text-primary-foreground'
-                      : 'glass-card text-muted-foreground hover:text-foreground'
-                  }`}>
-                  {m}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="text-[10px] text-muted-foreground/70 block mb-1.5 tracking-wide uppercase font-medium">Asset</label>
-            {strategy.market === 'crypto' ? (
-              <AppSelect compact searchable value={customSymbol} onChange={setCustomSymbol} options={cryptoOptions} />
-            ) : (
-              <AppSelect compact searchable value={customSymbol} onChange={setCustomSymbol} options={stockSelectOptions} />
-            )}
-          </div>
-
-          <div>
-            <div className="flex items-center gap-1 mb-1.5">
-              <label className="text-[10px] text-muted-foreground/70 tracking-wide uppercase font-medium">Timeframe</label>
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <HelpCircle className="w-3 h-3 text-muted-foreground/40 cursor-help" />
-                  </TooltipTrigger>
-                  <TooltipContent side="top" className="max-w-[200px] text-[10px]">
-                    Timeframe = candle size. Use Date Range below to control the backtest period.
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </div>
-            <AppSelect compact value={customInterval} onChange={setCustomInterval}
-              options={strategy.market === 'crypto' ? cryptoIntervalOptions : stockIntervalOptions} />
-          </div>
-
-          <div>
-            <div className="flex items-center gap-1 mb-1.5">
-              <Calendar className="w-3 h-3 text-muted-foreground/50" />
-              <label className="text-[10px] text-muted-foreground/70 tracking-wide uppercase font-medium">Date Range</label>
-            </div>
-            <AppSelect compact value={customDateRange} onChange={v => setCustomDateRange(v as DateRangePreset)}
-              options={DATE_RANGE_OPTIONS} />
-          </div>
-        </div>
-
-        {/* Indicators */}
-        <div>
-          <SectionHeader
-            icon={<Layers className="w-3.5 h-3.5 text-primary" />}
-            title="Indicators"
-            color="bg-primary/10"
-            action={
-              <button onClick={() => setAddIndicatorOpen(!addIndicatorOpen)} className="flex items-center gap-1 text-[10px] text-primary hover:text-primary/80 px-2 py-1 rounded-lg hover:bg-primary/10 transition-colors font-medium">
-                <Plus className="w-3.5 h-3.5" /> Add
-              </button>
-            }
-          />
-          <div className="flex flex-wrap gap-1.5">
-            {strategy.indicators.map((ind, i) => (
-              <IndicatorBadge key={i} config={ind} onRemove={() => removeIndicator(i)} />
-            ))}
-          </div>
-          {addIndicatorOpen && (
-            <div className="mt-2 p-3 glass-card rounded-xl space-y-2.5 animate-fade-in">
-              <AppSelect compact value={newIndType} onChange={v => {
-                const t = v as IndicatorType;
-                setNewIndType(t); setNewIndParams({ ...DEFAULT_INDICATOR_PARAMS[t] });
-              }} options={indicatorTypeOptions} />
-              <div className="flex flex-wrap gap-2">
-                {Object.entries(newIndParams).map(([key, val]) => (
-                  <div key={key} className="flex items-center gap-1.5">
-                    <label className="text-[9px] text-muted-foreground/70 font-medium">{key}</label>
-                    <input type="number" value={val}
-                      onChange={e => setNewIndParams({ ...newIndParams, [key]: Number(e.target.value) })}
-                      className="glass-input text-foreground text-[10px] font-mono px-2 py-1.5 rounded-lg w-14" />
-                  </div>
+        <section className="space-y-3">
+          <h3 className="text-[13px] font-semibold text-foreground tracking-tight">Market</h3>
+          <div
+            className="rounded-2xl p-3.5 space-y-3.5"
+            style={{
+              background: 'hsl(var(--card) / 0.7)',
+              border: '1px solid hsl(var(--border) / 0.35)',
+              boxShadow: '0 1px 0 hsl(var(--foreground) / 0.03) inset',
+            }}
+          >
+            {/* Market segmented control */}
+            <div className="space-y-1.5">
+              <label className="text-[11px] text-muted-foreground/80 font-medium">Asset class</label>
+              <div
+                className="relative grid grid-cols-2 p-1 rounded-xl"
+                style={{
+                  background: 'hsl(var(--secondary) / 0.6)',
+                  border: '1px solid hsl(var(--border) / 0.3)',
+                }}
+              >
+                <div
+                  className="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-lg transition-transform duration-300 ease-out"
+                  style={{
+                    transform: strategy.market === 'crypto' ? 'translateX(0)' : 'translateX(calc(100% + 8px))',
+                    background: 'linear-gradient(180deg, hsl(var(--primary) / 0.18), hsl(var(--primary) / 0.08))',
+                    border: '1px solid hsl(var(--primary) / 0.3)',
+                    boxShadow: '0 1px 0 hsl(var(--foreground) / 0.04) inset',
+                  }}
+                />
+                {(['crypto', 'stocks'] as const).map(m => (
+                  <button
+                    key={m}
+                    onClick={() => { updateStrategy({ market: m }); setCustomSymbol(m === 'crypto' ? 'BTCUSDT' : 'NIFTY 50'); }}
+                    className={`relative z-10 py-2 text-[12.5px] capitalize rounded-lg transition-colors ${
+                      strategy.market === m ? 'text-foreground font-semibold' : 'text-muted-foreground/80 font-medium'
+                    }`}
+                  >
+                    {m}
+                  </button>
                 ))}
               </div>
-              <button onClick={addIndicator} className="w-full px-3 py-2 text-[10px] btn-gradient-primary text-primary-foreground rounded-xl font-bold min-h-[36px]">
-                Add {newIndType}
-              </button>
             </div>
-          )}
-        </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[11px] text-muted-foreground/80 font-medium">Symbol</label>
+              {strategy.market === 'crypto' ? (
+                <AppSelect compact searchable value={customSymbol} onChange={setCustomSymbol} options={cryptoOptions} />
+              ) : (
+                <AppSelect compact searchable value={customSymbol} onChange={setCustomSymbol} options={stockSelectOptions} />
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-1.5">
+                <label className="text-[11px] text-muted-foreground/80 font-medium flex items-center gap-1">
+                  Timeframe
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <HelpCircle className="w-3 h-3 text-muted-foreground/40 cursor-help" />
+                      </TooltipTrigger>
+                      <TooltipContent side="top" className="max-w-[200px] text-[10px]">
+                        Timeframe = candle size. Use Date Range below to control the backtest period.
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </label>
+                <AppSelect compact value={customInterval} onChange={setCustomInterval}
+                  options={strategy.market === 'crypto' ? cryptoIntervalOptions : stockIntervalOptions} />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-[11px] text-muted-foreground/80 font-medium flex items-center gap-1">
+                  <Calendar className="w-3 h-3 text-muted-foreground/60" />
+                  Date range
+                </label>
+                <AppSelect compact value={customDateRange} onChange={v => setCustomDateRange(v as DateRangePreset)}
+                  options={DATE_RANGE_OPTIONS} />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Indicators */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[13px] font-semibold text-foreground tracking-tight flex items-center gap-2">
+              <Layers className="w-3.5 h-3.5 text-primary" />
+              Indicators
+            </h3>
+            <button
+              onClick={() => setAddIndicatorOpen(!addIndicatorOpen)}
+              className="flex items-center gap-1 text-[11px] text-primary/90 hover:text-primary px-2.5 py-1.5 rounded-lg hover:bg-primary/10 transition-colors font-medium"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add
+            </button>
+          </div>
+          <div
+            className="rounded-2xl p-3"
+            style={{
+              background: 'hsl(var(--card) / 0.6)',
+              border: '1px solid hsl(var(--border) / 0.3)',
+            }}
+          >
+            {strategy.indicators.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground/50 italic text-center py-2">No indicators added</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {strategy.indicators.map((ind, i) => (
+                  <IndicatorBadge key={i} config={ind} onRemove={() => removeIndicator(i)} />
+                ))}
+              </div>
+            )}
+            {addIndicatorOpen && (
+              <div className="mt-3 pt-3 border-t border-border/20 space-y-2.5 animate-fade-in">
+                <AppSelect compact value={newIndType} onChange={v => {
+                  const t = v as IndicatorType;
+                  setNewIndType(t); setNewIndParams({ ...DEFAULT_INDICATOR_PARAMS[t] });
+                }} options={indicatorTypeOptions} />
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(newIndParams).map(([key, val]) => (
+                    <div key={key} className="flex items-center gap-1.5">
+                      <label className="text-[10px] text-muted-foreground/70 font-medium">{key}</label>
+                      <input type="number" value={val}
+                        onChange={e => setNewIndParams({ ...newIndParams, [key]: Number(e.target.value) })}
+                        className="glass-input text-foreground text-[11px] tabular-nums px-2 py-1.5 rounded-lg w-14" />
+                    </div>
+                  ))}
+                </div>
+                <button
+                  onClick={addIndicator}
+                  className="w-full px-3 py-2 text-[12px] rounded-xl font-semibold min-h-[38px] text-primary-foreground"
+                  style={{
+                    background: 'linear-gradient(180deg, hsl(var(--primary)), hsl(var(--primary) / 0.88))',
+                    boxShadow: '0 1px 0 hsl(0 0% 100% / 0.16) inset, 0 4px 12px hsl(var(--primary) / 0.18)',
+                  }}
+                >
+                  Add {newIndType}
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
 
         {/* Entry Conditions */}
-        <div>
-          <SectionHeader
-            icon={<TrendingUp className="w-3.5 h-3.5 text-gain" />}
-            title="Entry Rules"
-            color="bg-gain/10"
-            action={
-              <button onClick={() => addCondition('entry')} className="flex items-center gap-1 text-[10px] text-gain hover:text-gain/80 px-2 py-1 rounded-lg hover:bg-gain/10 transition-colors font-medium">
-                <Plus className="w-3.5 h-3.5" /> Add
-              </button>
-            }
-          />
-          <div className="space-y-2">
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[13px] font-semibold text-foreground tracking-tight flex items-center gap-2">
+              <TrendingUp className="w-3.5 h-3.5 text-gain" />
+              Entry rules
+            </h3>
+            <button
+              onClick={() => addCondition('entry')}
+              className="flex items-center gap-1 text-[11px] text-gain/90 hover:text-gain px-2.5 py-1.5 rounded-lg hover:bg-gain/10 transition-colors font-medium"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add
+            </button>
+          </div>
+          <div
+            className="rounded-2xl p-3 space-y-2"
+            style={{
+              background: 'hsl(var(--card) / 0.6)',
+              border: '1px solid hsl(var(--border) / 0.3)',
+            }}
+          >
             {strategy.entryConditions.map((c, i) => (
               <ConditionRow key={c.id} condition={c} onChange={cond => updateCondition('entry', i, cond)} onRemove={() => removeCondition('entry', i)} />
             ))}
             {strategy.entryConditions.length === 0 && (
-              <p className="text-[10px] text-muted-foreground/40 italic text-center py-3">No entry conditions</p>
+              <p className="text-[11px] text-muted-foreground/50 italic text-center py-2">No entry conditions</p>
             )}
           </div>
-        </div>
+        </section>
 
         {/* Exit Conditions */}
-        <div>
-          <SectionHeader
-            icon={<TrendingDown className="w-3.5 h-3.5 text-loss" />}
-            title="Exit Rules"
-            color="bg-loss/10"
-            action={
-              <button onClick={() => addCondition('exit')} className="flex items-center gap-1 text-[10px] text-loss hover:text-loss/80 px-2 py-1 rounded-lg hover:bg-loss/10 transition-colors font-medium">
-                <Plus className="w-3.5 h-3.5" /> Add
-              </button>
-            }
-          />
-          <div className="space-y-2">
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[13px] font-semibold text-foreground tracking-tight flex items-center gap-2">
+              <TrendingDown className="w-3.5 h-3.5 text-loss" />
+              Exit rules
+            </h3>
+            <button
+              onClick={() => addCondition('exit')}
+              className="flex items-center gap-1 text-[11px] text-loss/90 hover:text-loss px-2.5 py-1.5 rounded-lg hover:bg-loss/10 transition-colors font-medium"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add
+            </button>
+          </div>
+          <div
+            className="rounded-2xl p-3 space-y-2"
+            style={{
+              background: 'hsl(var(--card) / 0.6)',
+              border: '1px solid hsl(var(--border) / 0.3)',
+            }}
+          >
             {strategy.exitConditions.map((c, i) => (
               <ConditionRow key={c.id} condition={c} onChange={cond => updateCondition('exit', i, cond)} onRemove={() => removeCondition('exit', i)} />
             ))}
             {strategy.exitConditions.length === 0 && (
-              <p className="text-[10px] text-muted-foreground/40 italic text-center py-3">No exit conditions</p>
+              <p className="text-[11px] text-muted-foreground/50 italic text-center py-2">No exit conditions</p>
             )}
           </div>
-        </div>
+        </section>
 
         {/* Risk Management */}
-        <div>
-          <SectionHeader
-            icon={<Shield className="w-3.5 h-3.5 text-warning" />}
-            title="Risk Management"
-            color="bg-warning/10"
-          />
-          <div className="glass-card rounded-xl p-3 space-y-3">
+        <section className="space-y-2.5">
+          <h3 className="text-[13px] font-semibold text-foreground tracking-tight flex items-center gap-2">
+            <Shield className="w-3.5 h-3.5 text-warning" />
+            Risk management
+          </h3>
+          <div
+            className="rounded-2xl p-3.5 space-y-3"
+            style={{
+              background: 'hsl(var(--card) / 0.7)',
+              border: '1px solid hsl(var(--border) / 0.35)',
+            }}
+          >
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-[9px] text-muted-foreground/70 block mb-1 font-medium">Stop Loss</label>
+              <div className="space-y-1.5">
+                <label className="text-[11px] text-muted-foreground/80 font-medium">Stop loss</label>
                 <AppSelect compact value={strategy.stopLoss.type} onChange={v => updateStrategy({ stopLoss: { ...strategy.stopLoss, type: v as any } })}
-                  options={slTypeOptions} className="mb-1" />
+                  options={slTypeOptions} />
                 <input type="number" step={0.5} value={strategy.stopLoss.value}
                   onChange={e => updateStrategy({ stopLoss: { ...strategy.stopLoss, value: Number(e.target.value) } })}
-                  className="w-full glass-input text-foreground text-[10px] font-mono px-2.5 py-1.5 rounded-lg" />
+                  className="w-full glass-input text-foreground text-[12px] tabular-nums px-2.5 py-2 rounded-lg" />
               </div>
-              <div>
-                <label className="text-[9px] text-muted-foreground/70 block mb-1 font-medium">Take Profit</label>
+              <div className="space-y-1.5">
+                <label className="text-[11px] text-muted-foreground/80 font-medium">Take profit</label>
                 <AppSelect compact value={strategy.takeProfit.type} onChange={v => updateStrategy({ takeProfit: { ...strategy.takeProfit, type: v as any } })}
-                  options={tpTypeOptions} className="mb-1" />
+                  options={tpTypeOptions} />
                 <input type="number" step={0.5} value={strategy.takeProfit.value}
                   onChange={e => updateStrategy({ takeProfit: { ...strategy.takeProfit, value: Number(e.target.value) } })}
-                  className="w-full glass-input text-foreground text-[10px] font-mono px-2.5 py-1.5 rounded-lg" />
+                  className="w-full glass-input text-foreground text-[12px] tabular-nums px-2.5 py-2 rounded-lg" />
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <label className="text-[9px] text-muted-foreground/70 block mb-1 font-medium">Capital (₹)</label>
+            <div className="grid grid-cols-3 gap-2 pt-1">
+              <div className="space-y-1">
+                <label className="text-[10.5px] text-muted-foreground/75 font-medium block">Capital (₹)</label>
                 <input type="number" step={10000} value={strategy.initialCapital}
                   onChange={e => updateStrategy({ initialCapital: Number(e.target.value) })}
-                  className="w-full glass-input text-foreground text-[10px] font-mono px-2 py-1.5 rounded-lg" />
+                  className="w-full glass-input text-foreground text-[11.5px] tabular-nums px-2 py-2 rounded-lg" />
               </div>
-              <div>
-                <label className="text-[9px] text-muted-foreground/70 block mb-1 font-medium">Size %</label>
+              <div className="space-y-1">
+                <label className="text-[10.5px] text-muted-foreground/75 font-medium block">Size %</label>
                 <input type="number" step={1} value={strategy.positionSizePct}
                   onChange={e => updateStrategy({ positionSizePct: Number(e.target.value) })}
-                  className="w-full glass-input text-foreground text-[10px] font-mono px-2 py-1.5 rounded-lg" />
+                  className="w-full glass-input text-foreground text-[11.5px] tabular-nums px-2 py-2 rounded-lg" />
               </div>
-              <div>
-                <label className="text-[9px] text-muted-foreground/70 block mb-1 font-medium">Fee %</label>
+              <div className="space-y-1">
+                <label className="text-[10.5px] text-muted-foreground/75 font-medium block">Fee %</label>
                 <input type="number" step={0.001} value={strategy.commissionPct * 100}
                   onChange={e => updateStrategy({ commissionPct: Number(e.target.value) / 100 })}
-                  className="w-full glass-input text-foreground text-[10px] font-mono px-2 py-1.5 rounded-lg" />
+                  className="w-full glass-input text-foreground text-[11.5px] tabular-nums px-2 py-2 rounded-lg" />
               </div>
             </div>
           </div>
-        </div>
+        </section>
       </div>
 
       {/* Sticky bottom action bar */}
       <div
-        className="flex-shrink-0 flex gap-2 px-3 pt-3 border-t border-border/30 glass-card-strong"
+        className="flex-shrink-0 flex gap-2 px-3 pt-3"
         style={{
+          background: 'linear-gradient(180deg, hsl(var(--background) / 0), hsl(var(--background) / 0.92) 30%)',
+          borderTop: '1px solid hsl(var(--border) / 0.3)',
           paddingBottom: isMobile
             ? 'calc(env(safe-area-inset-bottom, 0px) + 6rem)'
             : 'calc(env(safe-area-inset-bottom, 0px) + 0.75rem)',
         }}
       >
-        <button onClick={() => gateCustomBacktest(runCustomTest)} disabled={customRunning || strategy.entryConditions.length === 0}
-          className="flex-1 flex items-center justify-center gap-2 px-3 py-3 text-xs font-bold rounded-2xl btn-gradient-primary text-primary-foreground min-h-[48px]">
+        <button
+          onClick={() => gateCustomBacktest(runCustomTest)}
+          disabled={customRunning || strategy.entryConditions.length === 0}
+          className="flex-1 flex items-center justify-center gap-2 px-3 py-3 text-[14px] font-semibold rounded-xl text-primary-foreground min-h-[52px] transition-all active:scale-[0.985] disabled:opacity-60"
+          style={{
+            background: 'linear-gradient(180deg, hsl(var(--primary)), hsl(var(--primary) / 0.88))',
+            boxShadow: '0 1px 0 hsl(0 0% 100% / 0.18) inset, 0 -1px 0 hsl(0 0% 0% / 0.18) inset, 0 6px 18px hsl(var(--primary) / 0.22), 0 2px 4px hsl(0 0% 0% / 0.2)',
+          }}
+        >
           {customRunning ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-          {customRunning ? 'Running...' : 'Run Backtest'}
+          {customRunning ? 'Running backtest…' : 'Run Backtest'}
         </button>
-        <button onClick={saveStrategy} className="px-3 py-3 rounded-2xl glass-card text-foreground hover:bg-accent/50 min-h-[48px] transition-colors" title="Save Strategy">
+        <button
+          onClick={saveStrategy}
+          className="px-3.5 rounded-xl text-foreground min-h-[52px] transition-colors"
+          style={{
+            background: 'hsl(var(--card) / 0.7)',
+            border: '1px solid hsl(var(--border) / 0.4)',
+          }}
+          title="Save strategy"
+        >
           <Save className="w-4 h-4" />
         </button>
       </div>
     </div>
   );
+
 
   return (
     <DesktopLayout>
@@ -1987,27 +2107,39 @@ export default function BacktestPage() {
       {/* ==================== CUSTOM MODE ==================== */}
       {mode === 'custom' && (
         <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
-          {/* Mobile: Toggle bar */}
-        {isMobile && (
+          {/* Mobile: collapsible strategy header */}
+          {isMobile && (
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="flex items-center gap-2.5 px-4 py-2.5 glass-card-strong border-b border-border/20 active:bg-accent/30 min-h-[48px] transition-colors"
+              className="flex items-center gap-3 px-4 py-3 mx-3 mt-2 mb-1 rounded-2xl min-h-[56px] active:scale-[0.99] transition-transform"
+              style={{
+                background: 'hsl(var(--card) / 0.7)',
+                border: '1px solid hsl(var(--border) / 0.35)',
+                boxShadow: '0 1px 0 hsl(var(--foreground) / 0.03) inset, 0 4px 12px hsl(0 0% 0% / 0.18)',
+              }}
             >
-              <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
-                <Settings className="w-3.5 h-3.5 text-primary" />
+              <div className="flex-1 text-left min-w-0 space-y-0.5">
+                <div className="text-[10.5px] text-muted-foreground/70 font-medium">Strategy</div>
+                <div className="text-[14px] font-semibold text-foreground truncate">{strategy.name}</div>
               </div>
-              <span className="text-xs font-bold text-foreground flex-1 text-left">{strategy.name}</span>
-              <span className="text-[10px] text-muted-foreground/60 font-mono">{customSymbol} • {customInterval}</span>
-              <ChevronDown className={`w-4 h-4 text-muted-foreground/50 transition-transform duration-200 ${sidebarOpen ? 'rotate-180' : ''}`} />
+              <div className="text-right space-y-0.5 flex-shrink-0">
+                <div className="text-[10.5px] text-muted-foreground/70 font-medium">{customInterval}</div>
+                <div className="text-[12px] text-foreground/85 font-medium tabular-nums truncate max-w-[110px]">{customSymbol}</div>
+              </div>
+              <ChevronDown className={`w-4 h-4 text-muted-foreground/60 transition-transform duration-200 ${sidebarOpen ? 'rotate-180' : ''}`} />
             </button>
           )}
 
           {/* Sidebar */}
-        {sidebarOpen && (
-            <div className={`${isMobile ? 'h-[calc(100dvh-220px)] min-h-[420px] border-b border-border/20' : 'w-72 lg:w-80 border-r border-border/20'} glass-card-strong flex-shrink-0 overflow-hidden`}>
+          {sidebarOpen && (
+            <div
+              className={`${isMobile ? 'h-[calc(100dvh-260px)] min-h-[420px]' : 'w-72 lg:w-80 border-r border-border/30'} flex-shrink-0 overflow-hidden`}
+              style={isMobile ? {} : { background: 'hsl(var(--background) / 0.6)' }}
+            >
               {strategyPanel}
             </div>
           )}
+
 
           {!isMobile && !sidebarOpen && (
             <button onClick={() => setSidebarOpen(true)} className="w-8 flex-shrink-0 flex items-center justify-center glass-card border-r border-border/20 hover:bg-accent/30 transition-colors">
