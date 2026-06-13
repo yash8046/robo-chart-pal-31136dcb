@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Layers, TrendingUp, TrendingDown, Minus, ChevronDown, ChevronUp, Info, RefreshCw } from 'lucide-react';
+import { Layers, TrendingUp, TrendingDown, Minus, ChevronDown, ChevronUp, Info, RefreshCw, CalendarClock } from 'lucide-react';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateTechnicalSummary, type TechnicalSummaryResult } from '@/lib/technicalSummaryEngine';
 import type { OHLCV } from '@/lib/technicalIndicators';
