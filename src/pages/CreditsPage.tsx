@@ -726,8 +726,8 @@ export default function CreditsPage() {
                 </div>
               </div>
 
-              {/* Cards — equal-height 3 column grid */}
-              <div className="grid grid-cols-3 gap-2.5 items-stretch sm:gap-4">
+              {/* Cards — horizontal scroll on mobile, 3-col grid on desktop */}
+              <div className="flex gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible snap-x snap-mandatory">
                 {(billingCycle === 'monthly' ? PLAN_CARDS : YEARLY_PLAN_CARDS).map((p) => {
                   const isCurrent = p.id === plan;
                   const isPopular = p.id === 'trader';
@@ -741,10 +741,13 @@ export default function CreditsPage() {
                     <article
                       key={p.id}
                       className={cn(
-                        'group relative flex flex-col rounded-[20px] backdrop-blur-xl transition-all duration-300 ease-material',
-                        isPopular ? 'z-10 -my-1.5 scale-[1.04]' : ''
+                        'group relative flex flex-col rounded-[20px] backdrop-blur-xl transition-all duration-300 ease-material snap-center',
+                        isPopular ? 'sm:z-10 sm:-my-1.5 sm:scale-[1.04]' : ''
                       )}
                       style={{
+                        minWidth: '260px',
+                        maxWidth: '260px',
+                        flex: '0 0 auto',
                         background: isPopular
                           ? 'linear-gradient(165deg, hsl(var(--card) / 0.95) 0%, hsl(var(--primary) / 0.12) 55%, hsl(190 90% 55% / 0.10) 100%)'
                           : 'linear-gradient(160deg, hsl(var(--card) / 0.70), hsl(var(--card) / 0.45))',
@@ -786,11 +789,11 @@ export default function CreditsPage() {
                         </div>
                       )}
 
-                      <div className="flex flex-1 flex-col p-3 pt-4">
+                      <div className="flex flex-1 flex-col p-5 pt-5 sm:p-4">
                         {/* Header */}
                         <div className="flex flex-col items-center text-center">
                           <div
-                            className="mb-2 grid h-9 w-9 place-items-center rounded-xl"
+                            className="mb-2.5 grid h-10 w-10 place-items-center rounded-xl"
                             style={{
                               background: isPopular
                                 ? 'linear-gradient(135deg, hsl(var(--primary) / 0.30), hsl(190 90% 55% / 0.18))'
@@ -798,23 +801,23 @@ export default function CreditsPage() {
                               boxShadow: isPopular ? '0 0 16px hsl(var(--primary) / 0.30)' : 'none',
                             }}
                           >
-                            <Icon className={cn('h-4 w-4', isPopular ? 'text-primary' : 'text-muted-foreground')} />
+                            <Icon className={cn('h-5 w-5', isPopular ? 'text-primary' : 'text-muted-foreground')} />
                           </div>
-                          <h3 className="text-[13px] font-bold leading-none tracking-tight text-foreground">{p.name}</h3>
+                          <h3 className="text-[15px] font-bold leading-none tracking-tight text-foreground">{p.name}</h3>
                         </div>
 
                         {/* Price block */}
-                        <div className="mt-3 flex min-h-[68px] flex-col items-center justify-center text-center">
+                        <div className="mt-4 flex min-h-[72px] flex-col items-center justify-center text-center">
                           {p.offerBadge && (
                             <span
-                              className="mb-1 inline-flex items-center rounded-full px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider"
+                              className="mb-1 inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider"
                               style={{ background: 'hsl(var(--gain) / 0.18)', color: 'hsl(var(--gain))' }}
                             >
                               {p.offerBadge}
                             </span>
                           )}
                           {p.originalPrice && (
-                            <span className="text-[9px] font-medium text-muted-foreground line-through leading-none">
+                            <span className="text-[10px] font-medium text-muted-foreground line-through leading-none">
                               {p.originalPrice}
                             </span>
                           )}
@@ -822,29 +825,29 @@ export default function CreditsPage() {
                             <span
                               className={cn(
                                 'font-black leading-none tracking-tight text-foreground',
-                                isPopular ? 'text-[22px]' : 'text-[19px]'
+                                isPopular ? 'text-[24px]' : 'text-[21px]'
                               )}
                             >
                               {p.price}
                             </span>
                           </div>
-                          <span className="mt-1 text-[9px] font-medium text-muted-foreground leading-none">
+                          <span className="mt-1 text-[10px] font-medium text-muted-foreground leading-none">
                             {p.period}
                           </span>
                         </div>
 
                         {/* Divider */}
                         <div
-                          className="my-3 h-px w-full"
+                          className="my-4 h-px w-full"
                           style={{ background: 'linear-gradient(90deg, transparent, hsl(var(--border) / 0.7), transparent)' }}
                         />
 
                         {/* Features */}
-                        <ul className="flex flex-1 flex-col gap-2">
+                        <ul className="flex flex-1 flex-col gap-2.5">
                           {p.features.map((feature) => (
-                            <li key={feature} className="flex items-start gap-1.5">
+                            <li key={feature} className="flex items-start gap-2">
                               <span
-                                className="mt-px grid h-3 w-3 shrink-0 place-items-center rounded-full"
+                                className="mt-0.5 grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full"
                                 style={{
                                   background: isPopular ? 'hsl(var(--primary) / 0.18)' : 'hsl(var(--gain) / 0.15)',
                                 }}
@@ -854,7 +857,7 @@ export default function CreditsPage() {
                                   strokeWidth={3.5}
                                 />
                               </span>
-                              <span className="text-[9.5px] font-medium leading-snug text-foreground/85">{feature}</span>
+                              <span className="text-[11px] font-medium leading-snug text-foreground/85">{feature}</span>
                             </li>
                           ))}
                         </ul>
@@ -864,7 +867,7 @@ export default function CreditsPage() {
                           onClick={() => handleUpgrade(p.id, p.offerToken)}
                           disabled={isCurrent || loadingThis}
                           className={cn(
-                            'mt-4 flex h-10 w-full items-center justify-center gap-1 rounded-xl text-[10.5px] font-extrabold tracking-wide transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60',
+                            'mt-5 flex h-11 w-full items-center justify-center gap-1 rounded-xl text-[11px] font-extrabold tracking-wide transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60',
                             isPopular ? 'text-primary-foreground' : isCurrent ? 'text-muted-foreground' : 'border text-foreground'
                           )}
                           style={
