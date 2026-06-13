@@ -741,13 +741,10 @@ export default function CreditsPage() {
                     <article
                       key={p.id}
                       className={cn(
-                        'group relative flex flex-col rounded-[20px] backdrop-blur-xl transition-all duration-300 ease-material snap-center',
+                        'group relative flex flex-col rounded-[20px] backdrop-blur-xl transition-all duration-300 ease-material',
                         isPopular ? 'sm:z-10 sm:-my-1.5 sm:scale-[1.04]' : ''
                       )}
                       style={{
-                        minWidth: '260px',
-                        maxWidth: '260px',
-                        flex: '0 0 auto',
                         background: isPopular
                           ? 'linear-gradient(165deg, hsl(var(--card) / 0.95) 0%, hsl(var(--primary) / 0.12) 55%, hsl(190 90% 55% / 0.10) 100%)'
                           : 'linear-gradient(160deg, hsl(var(--card) / 0.70), hsl(var(--card) / 0.45))',
