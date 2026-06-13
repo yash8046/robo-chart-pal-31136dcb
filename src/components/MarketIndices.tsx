@@ -228,7 +228,7 @@ export default function MarketIndices() {
 
           return {
             ...item,
-            displaySymbol: region === 'US' ? '$' : (item.quoteCurrency === 'USD' ? '₹' : ''),
+            displaySymbol: (region === 'US' ? '$' : (item.quoteCurrency === 'USD' ? '₹' : '')) as '$' | '₹' | '',
             price,
             previousClose,
             changePercent: previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : parseMarketNumber(item.changePercent),
