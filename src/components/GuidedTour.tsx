@@ -1,63 +1,82 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X, ChevronRight, ChevronLeft } from 'lucide-react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { isGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 
 type Step = {
+  route: string;
   selector: string;
   title: string;
   body: string;
   placement?: 'top' | 'bottom' | 'auto';
+  // ms to wait after navigation before searching for the element
+  navDelay?: number;
 };
+
+// Demo symbol used to showcase the AI Insight button on the stock page.
+const DEMO_SYMBOL = 'RELIANCE.NS';
 
 const STEPS: Step[] = [
   {
+    route: '/',
     selector: '[data-tour="search"]',
     title: 'Search any market',
     body: 'Type a stock or crypto name to instantly see its chart, live price and AI Insight.',
     placement: 'bottom',
   },
   {
+    route: '/',
     selector: '[data-tour="home-tabs"]',
     title: 'Switch what you see',
     body: 'Toggle between Top Movers, your Watchlist and Holdings right from here.',
     placement: 'bottom',
   },
   {
+    route: '/',
     selector: '[data-tour="watchlist"]',
-    title: 'Tap a stock to trade',
-    body: 'Open any stock to see its chart and place a Buy or Sell paper trade — no real money.',
+    title: 'Tap a stock to open it',
+    body: 'Open any stock or crypto to see its live chart, indicators and place a paper trade — no real money.',
     placement: 'auto',
   },
   {
-    selector: '[data-tour="watchlist"]',
-    title: 'Get an AI Insight',
-    body: 'Inside any stock or crypto page, tap the "AI Insight" tab. Our AI reads the chart, indicators and patterns, then gives you a bullish / bearish / neutral bias with reasoning. Each insight costs 1 credit.',
-    placement: 'auto',
+    route: `/stock/${DEMO_SYMBOL}`,
+    selector: '[data-tour="ai-insight"]',
+    title: 'Tap to get an AI Insight',
+    body: 'Inside any stock or crypto, tap “Generate Insight”. Our AI reads the chart, indicators and patterns and gives a bullish, bearish or neutral bias with reasoning. Each insight costs 1 credit.',
+    placement: 'top',
+    navDelay: 900,
   },
   {
-    selector: '[data-tour="credits"]',
-    title: 'Where credits come from',
-    body: 'Tap this Zap chip anytime to open the Credits page. You get free daily credits, earn more from daily missions and achievements, watch a quick rewarded ad, or buy a top-up pack — pricing is shown in your local currency.',
-    placement: 'bottom',
+    route: '/credits',
+    selector: '[data-tour="watch-ads"]',
+    title: 'Watch an ad, earn a credit',
+    body: 'Out of credits? Tap “Watch Ads & Earn Credits” to get +1 credit per short ad — no daily limit. You also get free daily credits, missions, achievements and local-currency top-up packs.',
+    placement: 'top',
+    navDelay: 700,
   },
   {
+    route: '/',
     selector: '[data-tour="bottom-nav"]',
     title: 'Explore the app',
     body: 'Jump between Home, Charts, Crypto, Portfolio and more. Sign in anytime from the profile icon to save your progress. You\'re all set!',
     placement: 'top',
+    navDelay: 500,
   },
 ];
 
 const PADDING = 8;
 const TIP_ESTIMATED_H = 220;
 const TIP_W = 340;
-const TOUR_KEY = 'tour_completed_v4';
+const TOUR_KEY = 'tour_completed_v5';
 
 export default function GuidedTour() {
   const [active, setActive] = useState(false);
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [guest, setGuest] = useState<boolean>(() => isGuestMode());
+  const navigate = useNavigate();
+  const location = useLocation();
+  const prevStepRef = useRef<number>(-1);
 
   // Keep guest flag in sync — tour must dismiss the moment the user signs in.
   useEffect(() => {
@@ -66,14 +85,23 @@ export default function GuidedTour() {
   }, []);
 
   useEffect(() => {
-    // Allow ?tour=1 to force the tour for preview / QA regardless of mode.
     const forceTour = new URLSearchParams(window.location.search).get('tour') === '1';
-    // Only run the guided tour for first-time guest sessions.
     if (!guest && !forceTour) { setActive(false); return; }
     if (!forceTour && localStorage.getItem(TOUR_KEY)) return;
     const t = setTimeout(() => setActive(true), 1200);
     return () => clearTimeout(t);
   }, [guest]);
+
+  // Navigate to the step's route whenever the step changes.
+  useEffect(() => {
+    if (!active) return;
+    const target = STEPS[step].route;
+    // HashRouter pathname; navigate only if different.
+    if (location.pathname !== target) {
+      navigate(target);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, step]);
 
   useLayoutEffect(() => {
     if (!active) return;
@@ -81,11 +109,22 @@ export default function GuidedTour() {
     let tries = 0;
     let raf = 0;
 
+    const s = STEPS[step];
+    const onRoute = location.pathname === s.route;
+    // Clear spotlight while we wait for the target so we don't flash on the wrong element.
+    if (prevStepRef.current !== step) {
+      setRect(null);
+      prevStepRef.current = step;
+    }
+    if (!onRoute) return; // wait for navigation; effect will re-run on location change
+
+    const initialDelay = s.navDelay ?? 0;
+
     const measure = () => {
-      const el = document.querySelector<HTMLElement>(STEPS[step].selector);
+      if (cancelled) return;
+      const el = document.querySelector<HTMLElement>(s.selector);
       if (el) {
         const r = el.getBoundingClientRect();
-        // If element is offscreen, scroll into view first
         if (r.top < 0 || r.bottom > window.innerHeight) {
           el.scrollIntoView({ behavior: 'smooth', block: 'center' });
           setTimeout(() => {
@@ -94,19 +133,20 @@ export default function GuidedTour() {
         } else {
           setRect(r);
         }
-      } else if (tries++ < 25) {
+      } else if (tries++ < 40) {
         setTimeout(measure, 150);
       } else {
+        // Target never appeared (e.g. native-only button on web) — advance.
         if (step < STEPS.length - 1) setStep(step + 1);
         else finish();
       }
     };
-    measure();
+    const startId = setTimeout(measure, initialDelay);
 
     const onUpdate = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        const el = document.querySelector<HTMLElement>(STEPS[step].selector);
+        const el = document.querySelector<HTMLElement>(s.selector);
         if (el && !cancelled) setRect(el.getBoundingClientRect());
       });
     };
@@ -114,12 +154,13 @@ export default function GuidedTour() {
     window.addEventListener('scroll', onUpdate, true);
     return () => {
       cancelled = true;
+      clearTimeout(startId);
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', onUpdate);
       window.removeEventListener('scroll', onUpdate, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, step]);
+  }, [active, step, location.pathname]);
 
   const finish = () => {
     localStorage.setItem(TOUR_KEY, 'true');
