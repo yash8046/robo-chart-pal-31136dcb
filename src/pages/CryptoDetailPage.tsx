@@ -155,9 +155,10 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
       chartRef.current = null;
       indicatorRef.current.clear();
     };
-  }, [candles, activeIndicators, usdToInr, chartMode]);
+  }, [candles, activeIndicators, displayMul, priceSym, activeCcy, chartMode]);
 
-  const closes = candles.map(c => c.close * usdToInr);
+  const closes = candles.map(c => c.close * displayMul);
+
   const rsiVals = activeIndicators.has('rsi') ? calcRSI(closes, 14) : [];
   const macdData = activeIndicators.has('macd') ? calcMACD(closes) : null;
   const latestRSI = rsiVals.length ? rsiVals[rsiVals.length - 1] : null;
