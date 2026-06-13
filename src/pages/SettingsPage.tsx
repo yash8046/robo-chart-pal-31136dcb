@@ -112,7 +112,10 @@ export default function SettingsPage() {
       });
 
       // Invalidate cached pricing so Credits page reflects the new region's currency.
-      try { localStorage.removeItem('algo_pricing_v1'); } catch { /* noop */ }
+      try {
+        localStorage.removeItem('algo_pricing_v1');
+        localStorage.removeItem('algo_pricing_v2');
+      } catch { /* noop */ }
 
       setConfirmSwitch(null);
 
