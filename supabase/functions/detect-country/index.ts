@@ -64,6 +64,19 @@ Deno.serve(async (req) => {
     let ipCountry = ipCountryFromHeaders(req);
     if (!ipCountry) ipCountry = await ipApiFallback();
 
+    // Guest / unauth path — return IP-derived country only, no DB writes.
+    if (!userId) {
+      const guess = (billingCountry || ipCountry || "US").toUpperCase();
+      return json({
+        account_country: guess,
+        billing_country: billingCountry,
+        ip_country: ipCountry,
+        locked: false,
+        mismatch: false,
+        guest: true,
+      });
+    }
+
     // Load profile.
     const { data: prof } = await admin
       .from("profiles")
