@@ -2107,27 +2107,39 @@ export default function BacktestPage() {
       {/* ==================== CUSTOM MODE ==================== */}
       {mode === 'custom' && (
         <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
-          {/* Mobile: Toggle bar */}
-        {isMobile && (
+          {/* Mobile: collapsible strategy header */}
+          {isMobile && (
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="flex items-center gap-2.5 px-4 py-2.5 glass-card-strong border-b border-border/20 active:bg-accent/30 min-h-[48px] transition-colors"
+              className="flex items-center gap-3 px-4 py-3 mx-3 mt-2 mb-1 rounded-2xl min-h-[56px] active:scale-[0.99] transition-transform"
+              style={{
+                background: 'hsl(var(--card) / 0.7)',
+                border: '1px solid hsl(var(--border) / 0.35)',
+                boxShadow: '0 1px 0 hsl(var(--foreground) / 0.03) inset, 0 4px 12px hsl(0 0% 0% / 0.18)',
+              }}
             >
-              <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
-                <Settings className="w-3.5 h-3.5 text-primary" />
+              <div className="flex-1 text-left min-w-0 space-y-0.5">
+                <div className="text-[10.5px] text-muted-foreground/70 font-medium">Strategy</div>
+                <div className="text-[14px] font-semibold text-foreground truncate">{strategy.name}</div>
               </div>
-              <span className="text-xs font-bold text-foreground flex-1 text-left">{strategy.name}</span>
-              <span className="text-[10px] text-muted-foreground/60 font-mono">{customSymbol} • {customInterval}</span>
-              <ChevronDown className={`w-4 h-4 text-muted-foreground/50 transition-transform duration-200 ${sidebarOpen ? 'rotate-180' : ''}`} />
+              <div className="text-right space-y-0.5 flex-shrink-0">
+                <div className="text-[10.5px] text-muted-foreground/70 font-medium">{customInterval}</div>
+                <div className="text-[12px] text-foreground/85 font-medium tabular-nums truncate max-w-[110px]">{customSymbol}</div>
+              </div>
+              <ChevronDown className={`w-4 h-4 text-muted-foreground/60 transition-transform duration-200 ${sidebarOpen ? 'rotate-180' : ''}`} />
             </button>
           )}
 
           {/* Sidebar */}
-        {sidebarOpen && (
-            <div className={`${isMobile ? 'h-[calc(100dvh-220px)] min-h-[420px] border-b border-border/20' : 'w-72 lg:w-80 border-r border-border/20'} glass-card-strong flex-shrink-0 overflow-hidden`}>
+          {sidebarOpen && (
+            <div
+              className={`${isMobile ? 'h-[calc(100dvh-260px)] min-h-[420px]' : 'w-72 lg:w-80 border-r border-border/30'} flex-shrink-0 overflow-hidden`}
+              style={isMobile ? {} : { background: 'hsl(var(--background) / 0.6)' }}
+            >
               {strategyPanel}
             </div>
           )}
+
 
           {!isMobile && !sidebarOpen && (
             <button onClick={() => setSidebarOpen(true)} className="w-8 flex-shrink-0 flex items-center justify-center glass-card border-r border-border/20 hover:bg-accent/30 transition-colors">
