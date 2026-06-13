@@ -416,7 +416,7 @@ function UpdatedAgo({ timestamp }: { timestamp: number }) {
 }
 
 export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?: string; yahooSymbol?: string } = {}) {
-  const { selectedSymbol, selectedTimeframe, marketRegion } = useTradingStore();
+  const { selectedSymbol, selectedTimeframe, setSelectedTimeframe, marketRegion } = useTradingStore();
   useActiveCurrency(); // re-render when display currency toggles
   const analysisSymbol = symbolProp || selectedSymbol;
   const effectiveRegion: 'IN' | 'US' = yahooSymbol ? (isIndianYahooSymbol(yahooSymbol) ? 'IN' : 'US') : marketRegion;
@@ -496,6 +496,41 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
             <RefreshCw className={`w-3.5 h-3.5 text-muted-foreground ${loading ? 'animate-spin text-primary' : ''}`} />
           </button>
         )}
+      </div>
+
+      {/* Timeframe selector for AI analysis */}
+      <div className="px-1">
+        <div className="flex items-center gap-1.5 mb-1.5">
+          <Clock className="w-3 h-3 text-muted-foreground/60" />
+          <span className="text-[9px] text-muted-foreground/70 font-semibold uppercase tracking-wider">
+            Analysis Timeframe
+          </span>
+        </div>
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
+          {(['5m','15m','1H','4H','1D','1W'] as const).map(tf => {
+            const active = selectedTimeframe.toLowerCase() === tf.toLowerCase();
+            return (
+              <button
+                key={tf}
+                onClick={() => setSelectedTimeframe(tf)}
+                className={`flex-shrink-0 px-3 h-8 rounded-full text-[10px] font-bold tracking-wide transition-all active:scale-95 ${
+                  active ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                }`}
+                style={{
+                  background: active
+                    ? 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(199 89% 55%) 100%)'
+                    : 'hsl(0 0% 100% / 0.04)',
+                  border: active
+                    ? '1px solid hsl(var(--primary) / 0.5)'
+                    : '1px solid hsl(0 0% 100% / 0.06)',
+                  boxShadow: active ? '0 4px 14px -4px hsl(var(--primary) / 0.55)' : 'none',
+                }}
+              >
+                {tf}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {loading && !result && <AnalysisSkeleton variant="insight" />}
