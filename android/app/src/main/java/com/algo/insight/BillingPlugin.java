@@ -315,6 +315,121 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
     }
 
     /**
+     * Query localized formatted prices from Google Play for a list of products.
+     * Expects: { products: [{ productId: string, type: 'subs' | 'inapp' }] }
+     * Returns: { prices: JSON string of [{ productId, type, formattedPrice, priceCurrencyCode, priceAmountMicros }] }
+     */
+    @PluginMethod
+    public void queryProductPrices(PluginCall call) {
+        JSArray requested = call.getArray("products");
+        if (requested == null || requested.length() == 0) {
+            JSObject empty = new JSObject();
+            empty.put("prices", "[]");
+            call.resolve(empty);
+            return;
+        }
+
+        final List<QueryProductDetailsParams.Product> subsList = new ArrayList<>();
+        final List<QueryProductDetailsParams.Product> inappList = new ArrayList<>();
+        try {
+            for (int i = 0; i < requested.length(); i++) {
+                JSONObject o = requested.getJSONObject(i);
+                String pid = o.optString("productId", null);
+                String type = o.optString("type", "inapp");
+                if (pid == null || pid.isEmpty()) continue;
+                String t = "subs".equalsIgnoreCase(type)
+                        ? BillingClient.ProductType.SUBS
+                        : BillingClient.ProductType.INAPP;
+                QueryProductDetailsParams.Product p = QueryProductDetailsParams.Product.newBuilder()
+                        .setProductId(pid)
+                        .setProductType(t)
+                        .build();
+                if (BillingClient.ProductType.SUBS.equals(t)) subsList.add(p);
+                else inappList.add(p);
+            }
+        } catch (Exception e) {
+            call.reject("Invalid products payload", e);
+            return;
+        }
+
+        final JSONArray out = new JSONArray();
+        final int[] pending = new int[] { (subsList.isEmpty() ? 0 : 1) + (inappList.isEmpty() ? 0 : 1) };
+        if (pending[0] == 0) {
+            JSObject empty = new JSObject();
+            empty.put("prices", "[]");
+            call.resolve(empty);
+            return;
+        }
+
+        final Runnable maybeResolve = () -> {
+            if (pending[0] == 0) {
+                JSObject ret = new JSObject();
+                ret.put("prices", out.toString());
+                call.resolve(ret);
+            }
+        };
+
+        ensureConnected(() -> {
+            if (!inappList.isEmpty()) {
+                billingClient.queryProductDetailsAsync(
+                        QueryProductDetailsParams.newBuilder().setProductList(inappList).build(),
+                        (result, list) -> {
+                            logBillingResult("Query inapp prices", result);
+                            try {
+                                if (list != null) {
+                                    for (ProductDetails d : list) {
+                                        ProductDetails.OneTimePurchaseOfferDetails one = d.getOneTimePurchaseOfferDetails();
+                                        if (one == null) continue;
+                                        JSONObject row = new JSONObject();
+                                        row.put("productId", d.getProductId());
+                                        row.put("type", "inapp");
+                                        row.put("formattedPrice", one.getFormattedPrice());
+                                        row.put("priceCurrencyCode", one.getPriceCurrencyCode());
+                                        row.put("priceAmountMicros", one.getPriceAmountMicros());
+                                        out.put(row);
+                                    }
+                                }
+                            } catch (Exception e) {
+                                Log.w(TAG, "inapp price parse error", e);
+                            }
+                            pending[0]--;
+                            maybeResolve.run();
+                        });
+            }
+            if (!subsList.isEmpty()) {
+                billingClient.queryProductDetailsAsync(
+                        QueryProductDetailsParams.newBuilder().setProductList(subsList).build(),
+                        (result, list) -> {
+                            logBillingResult("Query subs prices", result);
+                            try {
+                                if (list != null) {
+                                    for (ProductDetails d : list) {
+                                        List<ProductDetails.SubscriptionOfferDetails> offers = d.getSubscriptionOfferDetails();
+                                        if (offers == null || offers.isEmpty()) continue;
+                                        ProductDetails.SubscriptionOfferDetails offer = offers.get(0);
+                                        List<ProductDetails.PricingPhase> phases = offer.getPricingPhases().getPricingPhaseList();
+                                        if (phases == null || phases.isEmpty()) continue;
+                                        ProductDetails.PricingPhase phase = phases.get(phases.size() - 1);
+                                        JSONObject row = new JSONObject();
+                                        row.put("productId", d.getProductId());
+                                        row.put("type", "subs");
+                                        row.put("formattedPrice", phase.getFormattedPrice());
+                                        row.put("priceCurrencyCode", phase.getPriceCurrencyCode());
+                                        row.put("priceAmountMicros", phase.getPriceAmountMicros());
+                                        out.put(row);
+                                    }
+                                }
+                            } catch (Exception e) {
+                                Log.w(TAG, "subs price parse error", e);
+                            }
+                            pending[0]--;
+                            maybeResolve.run();
+                        });
+            }
+        }, call);
+    }
+
+    /**
      * Consume an INAPP purchase (for consumables like credit packs).
      * Expects: { purchaseToken: string }
      */
