@@ -32,7 +32,7 @@ export const PLAN_TAGLINES: Partial<Record<PlanCode, string>> = {
 };
 
 export interface PlanPrice {
-  plan_code: PlanCode;
+  plan_code: PlanCode | CreditPackCode | string;
   billing_period: BillingPeriod;
   country_code: string;
   currency_code: string;
