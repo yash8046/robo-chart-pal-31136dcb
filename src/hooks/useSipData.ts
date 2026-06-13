@@ -272,7 +272,7 @@ export function useSellSipUnits() {
       qc.invalidateQueries({ queryKey: ['sip-holdings'] });
       qc.invalidateQueries({ queryKey: ['sip-transactions'] });
       qc.invalidateQueries({ queryKey: ['portfolio-balance'] });
-      toast.success(`SIP units sold${result.proceeds ? ` · ₹${Number(result.proceeds).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : ''}`);
+      toast.success(`SIP units sold${result.proceeds ? ` · ${formatCashINR(Number(result.proceeds))}` : ''}`);
     },
     onError: (e: Error) => toast.error(e.message),
   });
