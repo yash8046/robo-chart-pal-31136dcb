@@ -204,8 +204,10 @@ export default function LandingPage() {
           </h1>
           <p className="mt-5 text-muted-foreground text-base leading-relaxed max-w-2xl mx-auto">
             A research and education dashboard for Indian and US stocks plus crypto. Practice
-            strategies with virtual capital, study live charts, and explore AI‑generated
-            market observations — all without risking real money.
+            strategies with ₹1 Cr or $1 L of virtual capital, study live charts with
+            <span className="text-foreground font-medium"> 500+ indicators</span> and
+            <span className="text-foreground font-medium"> 60+ drawing tools</span>, and explore
+            AI‑generated market observations — all without risking real money.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <button
@@ -241,7 +243,7 @@ export default function LandingPage() {
           <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[11px] text-muted-foreground">
             <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> No card required</span>
             <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> NSE & US markets</span>
-            <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> Binance crypto pairs</span>
+            <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> 100+ crypto pairs</span>
             <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-primary" /> INR auto‑conversion</span>
           </div>
         </section>
