@@ -63,8 +63,14 @@ export default function ProfileSettingsSection({
         const merged = { ...EMPTY, ...data };
         setSaved(merged);
         setRow(merged);
+        // Sync next-themes with stored DB preference so both toggles agree.
+        const pref = (data as any).theme_preference;
+        if ((pref === 'system' || pref === 'dark' || pref === 'light') && pref !== currentTheme) {
+          setTheme(pref);
+        }
       }
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   const dirty = !isEqual(row, saved);
@@ -180,7 +186,7 @@ export default function ProfileSettingsSection({
             { v: 'dark'   as const, icon: Moon, label: 'Dark' },
             { v: 'light'  as const, icon: Sun, label: 'Light' },
           ].map(opt => {
-            const active = (saved.theme_preference || currentTheme) === opt.v;
+            const active = (currentTheme || saved.theme_preference) === opt.v;
             return (
               <button key={opt.v} onClick={() => setThemePref(opt.v)}
                 className={`p-3 rounded-2xl border-2 flex flex-col items-center gap-1.5 active:scale-[0.98] transition-all ${
