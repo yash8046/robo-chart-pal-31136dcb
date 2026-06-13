@@ -377,6 +377,7 @@ export default function CryptoAISignals() {
   const { candles } = useCryptoData(selectedPair, selectedInterval);
   const { analysis, loading, error, analyze } = useAIAnalysis();
   const { gateWithAd, credits, showLowCreditsPopup, showConfirmPopup, handleConfirm, dismissConfirm, handleWatchAd, dismissPopup, creditCost } = useRewardedAd('AI Insight');
+  const showModelConfidence = useFeatureEnabled('model_confidence_gauge');
   const [inrRate, setInrRate] = useState(85.5);
 
   useEffect(() => { getUsdToInrRate().then(setInrRate); }, []);
