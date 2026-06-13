@@ -166,8 +166,10 @@ export function MarketTicker({
 
 export default function MarketIndices() {
   const navigate = useNavigate();
-  const [indices, setIndices] = useState<MarketTickerItem[]>(cachedIndices?.items || INDEX_PLACEHOLDERS);
-  const [loading, setLoading] = useState(!cachedIndices);
+  const marketRegion = useTradingStore((s) => s.marketRegion);
+  const placeholders = marketRegion === 'US' ? US_PLACEHOLDERS : IN_PLACEHOLDERS;
+  const [indices, setIndices] = useState<MarketTickerItem[]>(cachedIndices[marketRegion]?.items || placeholders);
+  const [loading, setLoading] = useState(!cachedIndices[marketRegion]);
   const [usdToInr, setUsdToInr] = useState(85.5);
 
   useEffect(() => {
@@ -178,18 +180,34 @@ export default function MarketIndices() {
 
   useEffect(() => {
     let cancelled = false;
+    const region = marketRegion;
+    const regionPlaceholders = region === 'US' ? US_PLACEHOLDERS : IN_PLACEHOLDERS;
+
+    // Reset visible items immediately when switching regions so the user
+    // doesn't see the previous region's tickers while the new ones load.
+    const cachedForRegion = cachedIndices[region];
+    if (cachedForRegion) {
+      setIndices(cachedForRegion.items);
+      setLoading(false);
+    } else {
+      setIndices(regionPlaceholders);
+      setLoading(true);
+    }
 
     async function loadIndices() {
-      if (cachedIndices && Date.now() - cachedIndices.updatedAt < INDEX_CACHE_TTL_MS) {
-        setIndices(cachedIndices.items);
-        setLoading(false);
+      const cached = cachedIndices[region];
+      if (cached && Date.now() - cached.updatedAt < INDEX_CACHE_TTL_MS) {
+        if (!cancelled) {
+          setIndices(cached.items);
+          setLoading(false);
+        }
         return;
       }
 
-      indicesRequest ||= Promise.allSettled(
-        INDEX_PLACEHOLDERS.map(async (item) => {
-          const region = item.quoteCurrency === 'USD' ? 'US' : 'IN';
-          const snapshot = await fetchYahooFinanceData(item.symbol, 'SD_1D', false, region, false, true);
+      indicesRequests[region] ||= Promise.allSettled(
+        regionPlaceholders.map(async (item) => {
+          const itemRegion = item.quoteCurrency === 'USD' ? 'US' : 'IN';
+          const snapshot = await fetchYahooFinanceData(item.symbol, 'SD_1D', false, itemRegion, false, true);
           const candles = snapshot.candles || [];
           const latest = candles[candles.length - 1];
           const highs = candles.map((c) => c.high);
@@ -198,8 +216,9 @@ export default function MarketIndices() {
           let price = parseMarketNumber(snapshot.regularMarketPrice || latest?.close || item.price);
           let previousClose = parseMarketNumber(snapshot.previousClose || item.previousClose || item.price);
 
-          // Metals quoted in USD per troy ounce → convert to INR per gram for ₹ display
-          if (item.quoteCurrency === 'USD') {
+          // In IN region, USD-quoted metals are converted to INR (per gram).
+          // In US region, leave USD prices as-is so users see native $ values.
+          if (item.quoteCurrency === 'USD' && region === 'IN') {
             const factor = item.perGram ? usdToInr / OUNCE_TO_GRAM : usdToInr;
             price = price * factor;
             previousClose = previousClose * factor;
@@ -207,6 +226,8 @@ export default function MarketIndices() {
 
           return {
             ...item,
+            // In US region keep gold/silver displayed in their native USD currency
+            quoteCurrency: region === 'US' && item.quoteCurrency === 'USD' ? undefined : item.quoteCurrency,
             price,
             previousClose,
             changePercent: previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : parseMarketNumber(item.changePercent),
@@ -217,16 +238,16 @@ export default function MarketIndices() {
           };
         }),
       ).then((results) => {
-        const baseItems = cachedIndices?.items || INDEX_PLACEHOLDERS;
+        const baseItems = cachedIndices[region]?.items || regionPlaceholders;
         return results.map((result, index) => result.status === 'fulfilled' ? result.value : baseItems[index]);
       }).finally(() => {
-        indicesRequest = null;
+        indicesRequests[region] = null;
       });
 
-      const nextItems = await indicesRequest;
+      const nextItems = await indicesRequests[region]!;
 
       if (cancelled) return;
-      cachedIndices = { items: nextItems, updatedAt: Date.now() };
+      cachedIndices[region] = { items: nextItems, updatedAt: Date.now() };
       setIndices(nextItems);
       setLoading(false);
     }
@@ -237,7 +258,7 @@ export default function MarketIndices() {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [usdToInr]);
+  }, [usdToInr, marketRegion]);
 
   return (
     <MarketTicker
