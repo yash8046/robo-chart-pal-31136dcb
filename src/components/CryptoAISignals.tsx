@@ -471,6 +471,7 @@ export default function CryptoAISignals() {
               label="Overall Insight Strength"
               size={130}
               bias={cfg.color === 'text-gain' ? 'bullish' : cfg.color === 'text-loss' ? 'bearish' : 'neutral'}
+              modelConfidence={showModelConfidence ? result.aiSignal?.confidence : undefined}
             />
 
             <div className="flex items-center gap-1.5 mt-2 text-[9px] text-muted-foreground/70">
@@ -478,18 +479,6 @@ export default function CryptoAISignals() {
               <span>Not financial advice · Educational only</span>
             </div>
           </GlassCard>
-
-          {showModelConfidence && typeof result.aiSignal?.confidence === 'number' && (
-            <GlassCard className="p-3 flex items-center justify-between" glow={cfg.glow}>
-              <div className="flex items-center gap-2">
-                <Info className="w-3.5 h-3.5 text-muted-foreground" />
-                <span className="text-[11px] font-medium text-foreground/80">AI Model Confidence</span>
-              </div>
-              <span className={`text-[15px] font-extrabold tabular-nums ${cfg.color}`}>
-                {Math.round(result.aiSignal.confidence)}%
-              </span>
-            </GlassCard>
-          )}
 
           {/* Signal banner */}
           <GlassCard className="p-4" glow={cfg.glow}>
