@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Star, Heart } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import GlassPopup, { GlassButton } from '@/components/ui/glass-popup';
 
-// NOTE: PLAY_URL / APP_STORE_URL kept for future native-store redirects once
-// the iOS build ships. For now (web + Android beta) we always send users to
-// the website so they can leave a review in one place.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.algoinsight.app';
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+// Native Android → open the Play Store listing directly via the market:// deep
+// link (falls back to https Play Store URL inside the system browser). Web /
+// iOS users continue to the public website where they can leave a review.
+const ANDROID_PACKAGE = 'com.algo.insight';
+const PLAY_MARKET_URL = `market://details?id=${ANDROID_PACKAGE}`;
+const PLAY_WEB_URL = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}`;
 const APP_STORE_URL = ''; // TODO: set once iOS app is published
 const WEB_URL = 'https://algoinsight.in';
 const KEY = 'rateUs:v1';
@@ -53,11 +54,37 @@ export default function RateUsPopup() {
     markRated();
     setSubmitted(true);
     if (rating >= 4) {
-      // Always redirect to website for now. When iOS ships, branch on
-      // Capacitor.getPlatform() to send to PLAY_URL / APP_STORE_URL.
-      const url = WEB_URL;
-      setTimeout(() => {
-        try { window.open(url, '_blank'); } catch {}
+      // Native Android → Play Store. iOS (when available) → App Store.
+      // Web → public marketing site.
+      const isNative = Capacitor.isNativePlatform();
+      const platform = Capacitor.getPlatform();
+      const openExternal = async (url: string) => {
+        try {
+          if (isNative) {
+            const { Browser } = await import('@capacitor/browser');
+            await Browser.open({ url });
+          } else {
+            window.open(url, '_blank');
+          }
+        } catch {
+          try { window.open(url, '_blank'); } catch {}
+        }
+      };
+      setTimeout(async () => {
+        if (isNative && platform === 'android') {
+          // Try the Play Store app first; if it isn't installed the system
+          // browser opens the https fallback.
+          try {
+            const { Browser } = await import('@capacitor/browser');
+            await Browser.open({ url: PLAY_MARKET_URL });
+          } catch {
+            await openExternal(PLAY_WEB_URL);
+          }
+        } else if (isNative && platform === 'ios' && APP_STORE_URL) {
+          await openExternal(APP_STORE_URL);
+        } else {
+          await openExternal(WEB_URL);
+        }
       }, 600);
     }
     setTimeout(() => setOpen(false), 1600);
@@ -76,7 +103,7 @@ export default function RateUsPopup() {
       title={submitted ? (rating >= 4 ? 'Thank you!' : 'We hear you') : 'Enjoying Algo Insight?'}
       subtitle={
         submitted
-          ? (rating >= 4 ? 'Opening algoinsight.in — your support means the world.' : 'Thanks for the honest feedback. We\u2019ll keep improving.')
+          ? (rating >= 4 ? (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android' ? 'Opening the Play Store — your support means the world.' : 'Opening algoinsight.in — your support means the world.') : 'Thanks for the honest feedback. We\u2019ll keep improving.')
           : 'Tap to rate — it only takes a second.'
       }
       icon={
@@ -134,7 +161,7 @@ export default function RateUsPopup() {
           </div>
 
           <GlassButton variant="primary" disabled={rating === 0} onClick={submit}>
-            {rating >= 4 ? 'Rate on Website' : 'Submit'}
+            {rating >= 4 ? (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android' ? 'Rate on Play Store' : 'Rate on Website') : 'Submit'}
           </GlassButton>
           <button
             onClick={close}
