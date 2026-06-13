@@ -36,7 +36,7 @@ const loadPreferredChartMode = (): ChartMode => {
   return window.localStorage.getItem(CHART_MODE_STORAGE_KEY) === 'crypto' ? 'crypto' : 'stocks';
 };
 
-const STOCK_TIMEFRAMES = ['1m','3m','5m','15m','30m','45m','1H','2H','3H','4H','8H','12H','1D','1W'];
+const STOCK_TIMEFRAMES = ['1m','3m','5m','15m','30m','45m','1H','2H','3H','4H','8H','12H','1D','1W','1M','3M','6M','1Y'];
 const CRYPTO_INTERVALS = [
   { label: '1m',  value: '1m'  },
   { label: '3m',  value: '3m'  },

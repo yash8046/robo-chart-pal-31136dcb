@@ -507,7 +507,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
           </span>
         </div>
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
-          {(['5m','15m','1H','4H','1D','1W'] as const).map(tf => {
+          {(['5m','15m','1H','4H','1D','1W','1M','3M','6M','1Y'] as const).map(tf => {
             const active = selectedTimeframe.toLowerCase() === tf.toLowerCase();
             return (
               <button

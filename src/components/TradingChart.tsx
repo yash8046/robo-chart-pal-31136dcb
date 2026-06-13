@@ -30,7 +30,7 @@ import { formatIstTick, formatIstFull, todayMarketSessionUtcSec } from '@/lib/ch
 import { useChartInteractionFlag } from '@/hooks/useChartInteractionFlag';
 
 
-const TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W'];
+const TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W', '1M', '3M', '6M', '1Y'];
 
 const displayChartSymbol = (symbol: string, marketRegion: string) =>
   displayStockSymbol(symbol) !== symbol ? displayStockSymbol(symbol) : (marketRegion === 'US' ? symbol : `${symbol}.NS`);

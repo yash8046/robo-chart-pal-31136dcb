@@ -38,6 +38,10 @@ const INTERVAL_MAP: Record<string, { interval: string; range: string }> = {
   '12H': { interval: '1h',  range: '6mo' },
   '1D':  { interval: '1d',  range: '6mo' },
   '1W':  { interval: '1wk', range: '2y' },
+  '1M':  { interval: '1mo', range: '10y' },
+  '3M':  { interval: '3mo', range: '15y' },
+  '6M':  { interval: '1mo', range: '15y' },
+  '1Y':  { interval: '1mo', range: '20y' },
   // Stock-detail dashboard presets (distinct keys so we don't clash with
   // the chart/backtest meaning of "1D" = "1-day candles").
   'SD_1D': { interval: '5m',  range: '2d' },
@@ -61,6 +65,10 @@ const BACKTEST_INTERVAL_MAP: Record<string, { interval: string; range: string }>
   '12H': { interval: '1h',  range: '2y' },
   '1D':  { interval: '1d',  range: '2y' },
   '1W':  { interval: '1wk', range: '5y' },
+  '1M':  { interval: '1mo', range: '20y' },
+  '3M':  { interval: '3mo', range: '25y' },
+  '6M':  { interval: '1mo', range: '25y' },
+  '1Y':  { interval: '1mo', range: '30y' },
 };
 
 // In-memory cache for fast reloads
@@ -74,6 +82,10 @@ const CACHE_TTL: Record<string, number> = {
   '4H': 10 * 60_000,
   '1D': 15 * 60_000,
   '1W': 30 * 60_000,
+  '1M': 30 * 60_000,
+  '3M': 30 * 60_000,
+  '6M': 30 * 60_000,
+  '1Y': 30 * 60_000,
   'SD_1D': 60_000,
   'SD_1W': 5 * 60_000,
   'SD_1M': 15 * 60_000,
