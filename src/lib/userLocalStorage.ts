@@ -37,6 +37,7 @@ const TRACKING_KEYS = [
   'ai_explain_uses',         // tapped explain chart
   'sip_executed_count',      // SIP executions
   'concept_views_unique',    // distinct learning terms tapped (count of unique terms)
+  'algobot_messages',        // messages sent to Algo Bot
 ] as const;
 
 export type TrackingKey = typeof TRACKING_KEYS[number];

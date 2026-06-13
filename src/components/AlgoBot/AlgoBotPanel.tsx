@@ -9,10 +9,13 @@ import QuickActions, { type QuickAction } from './QuickActions';
 import { buildPortfolioContext } from '@/lib/algoBotContext';
 import { detectRedFlags } from '@/lib/redFlagDetector';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
+import { useAuth } from '@/contexts/AuthContext';
+import { incrementUserCounter } from '@/lib/userLocalStorage';
 
 export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { messages, send, streaming, cancel, clearHistory } = useAlgoBot();
   const { credits } = useCredits();
+  const { user } = useAuth();
   const [input, setInput] = useState('');
   const [pickedMode, setPickedMode] = useState<BotMode>('chat');
   const [pendingConfirm, setPendingConfirm] = useState<null | { text: string; mode: BotMode; cards?: BotCard[] }>(null);
@@ -124,6 +127,9 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
     stickToBottom.current = true;
     forceFollow.current = true;
     send(text, mode, cards);
+    if (user) {
+      try { incrementUserCounter(user.id, 'algobot_messages'); } catch {}
+    }
     scrollToBottom(true);
   };
 

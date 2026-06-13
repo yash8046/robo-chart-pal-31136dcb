@@ -333,6 +333,11 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'level_50', title: 'Level 50 Reached', description: 'Reach Level 50 — Expert', category: 'features', icon: 'crown', xpReward: 300 },
   { id: 'level_100', title: 'Grandmaster', description: 'Reach Level 100', category: 'features', icon: 'trophy', xpReward: 750 },
   { id: 'viewed_100_stocks', title: 'Stock Encyclopedia', description: 'View 100 different stock details', category: 'features', icon: 'scan-search', xpReward: 120 },
+
+  // ─── Algo Bot ───
+  { id: 'algobot_first_chat', title: 'Meet Algo Bot', description: 'Send your first message to Algo Bot', category: 'features', icon: 'bot', xpReward: 25 },
+  { id: 'algobot_10_chats', title: 'Bot Buddy', description: 'Chat with Algo Bot 10 times', category: 'features', icon: 'message-square', xpReward: 60 },
+  { id: 'algobot_50_chats', title: 'Bot Whisperer', description: 'Chat with Algo Bot 50 times', category: 'features', icon: 'sparkles', xpReward: 200 },
 ];
 
 export function getAchievementById(id: string): Achievement | undefined {
