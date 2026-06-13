@@ -147,7 +147,7 @@ function CryptoSummary() {
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
           <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Locked</p>
           <p className="font-mono text-sm font-bold text-warning/80">
-            {formatCompact(cryptoLocked)}
+            {formatCashINR(cryptoLocked)}
           </p>
         </div>
       </div>
