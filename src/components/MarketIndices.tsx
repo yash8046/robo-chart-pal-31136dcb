@@ -228,8 +228,7 @@ export default function MarketIndices() {
 
           return {
             ...item,
-            // In US region keep gold/silver displayed in their native USD currency
-            quoteCurrency: region === 'US' && item.quoteCurrency === 'USD' ? undefined : item.quoteCurrency,
+            displaySymbol: region === 'US' ? '$' : (item.quoteCurrency === 'USD' ? '₹' : ''),
             price,
             previousClose,
             changePercent: previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : parseMarketNumber(item.changePercent),
