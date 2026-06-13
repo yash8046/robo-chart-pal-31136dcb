@@ -13,6 +13,7 @@ import { getUsdToInrRate, formatMoneyINR } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 import ConfidenceGauge from '@/components/ConfidenceGauge';
+import { useFeatureEnabled } from '@/lib/featureFlags';
 import { generateTechnicalSummary, type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import type { OHLCV } from '@/lib/technicalIndicators';
 
