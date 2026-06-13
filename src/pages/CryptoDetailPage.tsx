@@ -74,8 +74,12 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
       crosshair: { mode: 0 },
       rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.2 } },
       timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
+      localization: {
+        priceFormatter: (p: number) => priceSym + p.toLocaleString(activeCcy === 'USD' ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      },
       handleScroll: { vertTouchDrag: false },
     });
+
     chartRef.current = chart;
 
     if (chartMode === 'candle') {
