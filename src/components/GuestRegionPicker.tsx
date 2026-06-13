@@ -55,11 +55,27 @@ export default function GuestRegionPicker() {
     };
   }, []);
 
+  // Apply previously chosen region on mount so prices stay in the right
+  // currency across reloads (active currency lives in module state and is
+  // re-initialised every page load).
+  useEffect(() => {
+    try {
+      const chosen = localStorage.getItem(FLAG_KEY);
+      if (chosen === 'US' || chosen === 'IN') {
+        setActiveCurrency(chosen === 'US' ? 'USD' : 'INR');
+      }
+    } catch {}
+  }, []);
+
   const choose = (region: 'IN' | 'US', balance: number) => {
     try {
       // Set region without auto-converting balance, then force the chosen balance.
       setMarketRegion(region);
       useTradingStore.setState({ balance, initialBalance: balance, marketRegion: region });
+      // Drive the global display currency so formatPrice / formatINR everywhere
+      // (watchlist, holdings, trade sheets, AI signals, charts) renders the
+      // user's chosen native currency instead of always converting to INR.
+      setActiveCurrency(region === 'US' ? 'USD' : 'INR');
       localStorage.setItem(FLAG_KEY, region);
     } catch {}
     setOpen(false);
