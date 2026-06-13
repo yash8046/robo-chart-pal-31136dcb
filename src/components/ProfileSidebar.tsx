@@ -210,8 +210,27 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
               <MenuItem icon={Shield} label="Admin Panel" color="text-primary" onClick={() => go('/admin')} badge="⚡" />
             )}
             <MenuItem icon={Wallet} label="Credits" color={isLowCredits ? 'text-warning' : 'text-primary'} onClick={() => go('/credits')} />
-            <MenuItem icon={Settings} label="Settings" color="text-primary" onClick={() => go('/settings')} />
             <MenuItem icon={Share2} label="Share App" color="text-primary" onClick={async () => {
+              const title = 'Algo Insight';
+              const text = 'Check out Algo Insight — AI-powered market analysis & paper trading. Download:';
+              try {
+                if (Capacitor.isNativePlatform()) {
+                  const { Share } = await import('@capacitor/share');
+                  await Share.share({ title, text, url: PLAY_STORE_URL, dialogTitle: 'Share Algo Insight' });
+                  return;
+                }
+                if (typeof navigator !== 'undefined' && (navigator as any).share) {
+                  await (navigator as any).share({ title, text, url: PLAY_STORE_URL });
+                  return;
+                }
+                await navigator.clipboard.writeText(`${text} ${PLAY_STORE_URL}`);
+                const { toast } = await import('sonner');
+                toast.success('Link copied to clipboard');
+              } catch (e: any) {
+                // ignore
+              }
+            }} />
+            <MenuItem icon={Settings} label="Settings" color="text-primary" onClick={() => go('/settings')} />
               const title = 'Algo Insight';
               const text = 'Check out Algo Insight — AI-powered market analysis & paper trading. Download:';
               try {
