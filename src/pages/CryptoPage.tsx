@@ -13,7 +13,7 @@ import CryptoFavoritesStrip from '@/components/CryptoFavoritesStrip';
 import DesktopLayout from '@/components/DesktopLayout';
 import { CRYPTO_PAIRS, useCryptoStore } from '@/stores/cryptoStore';
 import { useTradingStore } from '@/stores/tradingStore';
-import { formatCompactINR as formatCompact, formatINR, formatMoneyINR } from '@/lib/exchangeRate';
+import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, formatCashINR } from '@/lib/exchangeRate';
 import { fetchAllTickers } from '@/lib/binanceApi';
 import { FlaskConical, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -141,13 +141,13 @@ function CryptoSummary() {
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
           <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold leading-tight">Cash available</p>
           <p className="font-mono text-sm font-bold text-foreground/80">
-            {formatCompact(availableCash)}
+            {formatCashINR(availableCash)}
           </p>
         </div>
         <div className="glass-surface rounded-2xl p-3 space-y-0.5">
           <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Locked</p>
           <p className="font-mono text-sm font-bold text-warning/80">
-            {formatCompact(cryptoLocked)}
+            {formatCashINR(cryptoLocked)}
           </p>
         </div>
       </div>

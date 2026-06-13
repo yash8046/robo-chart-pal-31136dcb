@@ -305,41 +305,21 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
   setMarketRegion: (region, opts) => {
     const prev = get().marketRegion;
     if (prev === region) return;
-    if (!opts?.convertBalance) {
-      set({ marketRegion: region });
-      return;
-    }
-    // User-initiated region toggle: convert Cash Available at a fixed
-    // rate of 1 USD = 100 INR. Only "cash available" is converted —
-    // positions and other state are untouched.
-    // Convert cash available between regions at a fixed rate of 1 USD = 100 INR.
-    // IN → US: divide by 100 (so 10,00,000₹ becomes $10,000).
-    // US → IN: multiply by 100.
-    const factor = region === 'US' ? (1 / 100) : 100;
-    const prevBalance = Number(get().balance) || 0;
-    const newBalance = prevBalance * factor;
-    set({ marketRegion: region, balance: newBalance });
-
-    // Persist new cash balance to portfolio_balance (stock market).
-    (async () => {
+    set({ marketRegion: region });
+    // NOTE: cash balance is stored internally in INR and DISPLAYED through the
+    // fixed 1 USD = 100 INR peg via formatCashINR — switching region does NOT
+    // need to physically convert the stored balance. Holdings/P&L/prices use
+    // the live FX rate via formatCompactINR/formatMoneyINR, so they reflect
+    // real market value automatically on region change.
+    if (opts?.convertBalance) {
+      const bal = Number(get().balance) || 0;
       try {
-        const userId = await getUserId();
-        if (userId) {
-          await supabase
-            .from('portfolio_balance')
-            .update({ balance: newBalance, updated_at: new Date().toISOString() } as any)
-            .eq('market', 'stock')
-            .eq('user_id', userId);
-        }
+        const formatted = region === 'US'
+          ? `$${(bal / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+          : formatINR(bal);
+        toast.success('Region updated', { description: `Cash available: ${formatted}` });
       } catch {}
-      window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: newBalance } }));
-    })();
-
-    // User-facing toast — shows ONLY the updated cash available (no exchange rate).
-    const formatted = region === 'US'
-      ? `$${newBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-      : formatINR(newBalance);
-    try { toast.success('Cash available updated', { description: formatted }); } catch {}
+    }
   },
 
   loadWatchlistFromDB: async () => {

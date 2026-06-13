@@ -23,7 +23,7 @@ import CryptoTradeBottomSheet from '@/components/CryptoTradeBottomSheet';
 import OpenOrders from '@/components/OpenOrders';
 import CryptoOpenOrders from '@/components/CryptoOpenOrders';
 import { displayStockSymbol } from '@/lib/displaySymbols';
-import { formatINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { formatINR, formatCompactINR as formatCompact, formatCashINR } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 
@@ -159,7 +159,7 @@ export default function Portfolio() {
             <div className="rounded-2xl bg-card/50 p-3.5 space-y-1">
               <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider leading-tight">Cash available</p>
               <p className="font-mono text-base font-bold text-foreground">
-                {formatCompact(availableCash)}
+                {formatCashINR(availableCash)}
               </p>
             </div>
             {/* Invested */}

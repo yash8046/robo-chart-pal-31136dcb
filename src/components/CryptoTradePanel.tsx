@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useCryptoData } from '@/hooks/useCryptoData';
-import { formatINR, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
+import { formatINR, formatCashINR, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { FlaskConical, TrendingUp, TrendingDown, Zap, Shield, Target, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
@@ -273,12 +273,12 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
           </div>
           <div className="flex justify-between text-[10px]">
             <span className="text-muted-foreground/40">Cash Available</span>
-            <span className="font-mono text-muted-foreground/50">{formatINR(balance)}</span>
+            <span className="font-mono text-muted-foreground/50">{formatCashINR(balance)}</span>
           </div>
           {lockedBalance > 0 && (
             <div className="flex justify-between text-[10px]">
               <span className="text-muted-foreground/40">Locked</span>
-              <span className="font-mono text-warning/70">{formatINR(lockedBalance)}</span>
+              <span className="font-mono text-warning/70">{formatCashINR(lockedBalance)}</span>
             </div>
           )}
         </div>

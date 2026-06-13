@@ -12,7 +12,7 @@ import { haptics } from '@/lib/haptics';
 import { supabase } from '@/integrations/supabase/client';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateRuleBasedSignal, type OHLCV } from '@/lib/technicalIndicators';
-import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
+import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, formatCashINR, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
@@ -672,13 +672,13 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                 )}
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground/50">Available Balance</span>
-                  <span className="font-mono text-muted-foreground/70">{formatINR(balance)}</span>
+                  <span className="font-mono text-muted-foreground/70">{formatCashINR(balance)}</span>
                 </div>
                 {(isBuy || orderType === 'bracket') && qty > 0 && (
                   <div className="flex justify-between text-xs">
                     <span className="text-muted-foreground/50">Balance After</span>
                     <span className={`font-mono font-semibold ${totalDebit > balance ? 'text-loss' : 'text-foreground/70'}`}>
-                      {formatINR(balance - totalDebit)}
+                      {formatCashINR(balance - totalDebit)}
                     </span>
                   </div>
                 )}

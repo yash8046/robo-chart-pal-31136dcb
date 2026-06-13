@@ -6,7 +6,7 @@ import { useCryptoStore } from '@/stores/cryptoStore';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import { formatINR, formatMoneyINR, formatPrice, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
+import { formatINR, formatMoneyINR, formatPrice, formatCashINR, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { calculateCharges } from '@/lib/tradingCharges';
 import { trackActionForAd } from '@/lib/adService';
@@ -585,12 +585,12 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                 )}
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground/50">Available Balance</span>
-                  <span className="font-mono text-muted-foreground/70">{formatINR(balance)}</span>
+                  <span className="font-mono text-muted-foreground/70">{formatCashINR(balance)}</span>
                 </div>
                 {isBuy && qty > 0 && (
                   <div className="flex justify-between text-xs">
                     <span className="text-muted-foreground/50">Balance After</span>
-                    <span className={`font-mono font-semibold ${totalDebit > balance ? 'text-loss' : 'text-foreground/70'}`}>{formatINR(balance - totalDebit)}</span>
+                    <span className={`font-mono font-semibold ${totalDebit > balance ? 'text-loss' : 'text-foreground/70'}`}>{formatCashINR(balance - totalDebit)}</span>
                   </div>
                 )}
               </div>
