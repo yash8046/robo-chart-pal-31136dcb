@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
 import { Zap, Mail, Lock, User, ArrowRight, UserCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -7,6 +8,13 @@ import { lovable } from '@/integrations/lovable/index';
 import { suppressAdsFor } from '@/lib/adService';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useAuth } from '@/contexts/AuthContext';
+
+// ReDoS-safe input validation with bounded length caps.
+// zod's .email() uses a linear-time matcher; we additionally cap length
+// BEFORE validation to keep worst-case cost trivially bounded.
+const emailSchema = z.string().trim().min(3).max(254).email('Enter a valid email');
+const passwordSchema = z.string().min(6, 'Password must be at least 6 characters').max(128, 'Password too long');
+const fullNameSchema = z.string().trim().min(1, 'Name is required').max(50, 'Name too long');
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -34,10 +42,14 @@ export default function AuthPage() {
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!forgotEmail.trim()) return;
+    const parsed = emailSchema.safeParse(forgotEmail);
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message || 'Invalid email');
+      return;
+    }
     setForgotLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim(), {
+      const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, {
         redirectTo: `${window.location.origin}/#/reset-password`,
       });
       if (error) throw error;
@@ -97,10 +109,35 @@ export default function AuthPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Validate with bounded-length, linear-time schemas before any network call.
+    const emailParsed = emailSchema.safeParse(email);
+    if (!emailParsed.success) {
+      toast.error(emailParsed.error.issues[0]?.message || 'Invalid email');
+      return;
+    }
+    const passwordParsed = passwordSchema.safeParse(password);
+    if (!passwordParsed.success) {
+      toast.error(passwordParsed.error.issues[0]?.message || 'Invalid password');
+      return;
+    }
+    let safeFullName = '';
+    if (!isLogin) {
+      const nameParsed = fullNameSchema.safeParse(fullName);
+      if (!nameParsed.success) {
+        toast.error(nameParsed.error.issues[0]?.message || 'Invalid name');
+        return;
+      }
+      safeFullName = nameParsed.data;
+    }
+
     setLoading(true);
     try {
       if (isLogin) {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({
+          email: emailParsed.data,
+          password: passwordParsed.data,
+        });
         if (error) throw error;
         toast.success('Welcome back!');
       } else {
@@ -109,10 +146,10 @@ export default function AuthPage() {
           return;
         }
         const { error } = await supabase.auth.signUp({
-          email,
-          password,
+          email: emailParsed.data,
+          password: passwordParsed.data,
           options: {
-            data: { full_name: fullName },
+            data: { full_name: safeFullName },
             emailRedirectTo: `${window.location.origin}/auth/callback`,
           },
         });
@@ -154,6 +191,7 @@ export default function AuthPage() {
                   className="w-full pl-10 pr-4 py-2.5 bg-secondary border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
                   required
                   autoFocus
+                  maxLength={254}
                 />
               </div>
               <button type="submit" disabled={forgotLoading}
@@ -214,18 +252,18 @@ export default function AuthPage() {
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <input type="text" placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)}
-                      className="w-full pl-10 pr-4 py-2.5 bg-secondary border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" required />
+                      className="w-full pl-10 pr-4 py-2.5 bg-secondary border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" required maxLength={50} />
                   </div>
                 )}
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                   <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 bg-secondary border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" required />
+                    className="w-full pl-10 pr-4 py-2.5 bg-secondary border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" required maxLength={254} />
                 </div>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                   <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 bg-secondary border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" required minLength={6} />
+                    className="w-full pl-10 pr-4 py-2.5 bg-secondary border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" required minLength={6} maxLength={128} />
                 </div>
                 <button type="submit" disabled={loading || (!isLogin && !signupEnabled)}
                   className="w-full py-2.5 bg-primary text-primary-foreground font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2 text-sm">
