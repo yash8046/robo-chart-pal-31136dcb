@@ -254,6 +254,7 @@ const BUCKET = 'stock-logos';
 const ROOT_STORAGE_PRIORITY_SYMBOLS = new Set(['SBIN', 'BAJFINANCE', 'BAJAJ_AUTO', 'SUNPHARMA']);
 const LOCAL_MANUAL_LOGOS: Record<string, string> = {
   M_M: '/stock-logos/M_M.svg',
+  META: '/stock-logos/META.svg',
 };
 
 // In-memory + persisted resolution map: symbol → final working URL (or "fallback")
