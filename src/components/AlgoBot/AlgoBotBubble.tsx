@@ -79,11 +79,11 @@ export default function AlgoBotBubble() {
     <>
       {!open && (
         <motion.button
-          initial={{ scale: 0, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 22, delay: 0.3 }}
-          whileHover={{ scale: 1.06 }}
-          whileTap={{ scale: 0.92 }}
+          initial={{ scale: 0, opacity: 0, rotate: -30 }}
+          animate={{ scale: 1, opacity: 1, rotate: 0 }}
+          transition={{ type: 'spring', stiffness: 300, damping: 18, delay: 0.3 }}
+          whileHover={{ scale: 1.08, rotate: [0, -6, 6, -3, 0], transition: { rotate: { duration: 0.5 } } }}
+          whileTap={{ scale: 0.82, rotate: -12, transition: { type: 'spring', stiffness: 500, damping: 14 } }}
           onClick={() => setOpen(true)}
           className={`fixed ${onChartsPage ? 'z-[130]' : 'z-[170]'} w-14 h-14 rounded-full flex items-center justify-center group`}
           style={{
@@ -96,14 +96,25 @@ export default function AlgoBotBubble() {
         >
           {/* Pulse ring */}
           {!onChartsPage && <span className="absolute inset-0 rounded-full bg-primary/30 animate-ping" style={{ animationDuration: '2.4s' }} />}
+          {/* Tap burst ring — expands & fades on every press */}
+          <motion.span
+            key="tap-burst"
+            className="absolute inset-0 rounded-full border-2 border-primary/60 pointer-events-none"
+            initial={false}
+            whileTap={{ scale: [1, 1.8], opacity: [0.8, 0], transition: { duration: 0.55, ease: 'easeOut' } }}
+          />
           {/* Main bubble */}
-          <span className="relative w-14 h-14 rounded-full bg-gradient-to-br from-primary via-primary/80 to-primary/40 backdrop-blur-xl flex items-center justify-center shadow-[0_8px_32px_hsl(var(--primary)/0.45),0_0_0_1px_hsl(var(--primary)/0.4)_inset] border border-primary/30 transition-all group-hover:shadow-[0_12px_36px_hsl(var(--primary)/0.6),0_0_0_1px_hsl(var(--primary)/0.6)_inset]">
+          <motion.span
+            className="relative w-14 h-14 rounded-full bg-gradient-to-br from-primary via-primary/80 to-primary/40 backdrop-blur-xl flex items-center justify-center shadow-[0_8px_32px_hsl(var(--primary)/0.45),0_0_0_1px_hsl(var(--primary)/0.4)_inset] border border-primary/30 transition-all group-hover:shadow-[0_12px_36px_hsl(var(--primary)/0.6),0_0_0_1px_hsl(var(--primary)/0.6)_inset]"
+            whileTap={{ scale: [1, 0.85, 1.12, 0.96, 1], transition: { duration: 0.55, ease: [0.34, 1.56, 0.64, 1] } }}
+          >
             <span className="text-primary-foreground"><AlgoBotFace size={32} /></span>
             {hasUnread && (
               <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-rose-500 ring-2 ring-background animate-pulse" />
             )}
-          </span>
+          </motion.span>
         </motion.button>
+
       )}
 
       {/* One-time greeting bubble */}
