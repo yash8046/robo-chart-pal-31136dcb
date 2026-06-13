@@ -224,24 +224,45 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     return new Date(ts);
   }, [sipDay, execTz, execHour, execMinute]);
 
-  // Pretty label: "Mon, 16 Jun 2026 · 9:30 AM ET" (stocks)
-  //                "Sat, 14 Jun 2026 · 9:30 AM IST" (crypto, user-local)
+  // Pretty label: shown in the USER's LOCAL timezone (what their clock will
+  // actually read when the SIP fires) — e.g. an IN user with a US-stock SIP
+  // sees "Mon, 16 Jun 2026 · 7:00 PM IST" (= 9:30 AM ET).
   const nextExecLabel = useMemo(() => {
+    const userTzTag = (() => {
+      try {
+        const tzName = new Intl.DateTimeFormat(execLocale, {
+          timeZone: userTz, timeZoneName: 'short',
+        }).formatToParts(nextExecDate).find(p => p.type === 'timeZoneName')?.value;
+        return tzName ? ` ${tzName}` : '';
+      } catch { return ''; }
+    })();
     const dateStr = new Intl.DateTimeFormat(execLocale, {
-      weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: execTz,
+      weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: userTz,
     }).format(nextExecDate);
     const timeStr = new Intl.DateTimeFormat(execLocale, {
-      hour: 'numeric', minute: '2-digit', hour12: true, timeZone: execTz,
+      hour: 'numeric', minute: '2-digit', hour12: true, timeZone: userTz,
     }).format(nextExecDate);
-    return `${dateStr} · ${timeStr}${execTzTag}`;
-  }, [nextExecDate, execLocale, execTz, execTzTag]);
+    return `${dateStr} · ${timeStr}${userTzTag}`;
+  }, [nextExecDate, execLocale, userTz]);
 
-  // Header copy — the exact local execution clock for the chosen market.
+  // Header copy — also shown in the user's local clock, with a parenthetical
+  // note of the market's own opening time so the relationship is obvious.
+  const userClockForExec = new Intl.DateTimeFormat(execLocale, {
+    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: userTz,
+  }).format(nextExecDate);
+  const userTzShort = (() => {
+    try {
+      return new Intl.DateTimeFormat(execLocale, {
+        timeZone: userTz, timeZoneName: 'short',
+      }).formatToParts(nextExecDate).find(p => p.type === 'timeZoneName')?.value || '';
+    } catch { return ''; }
+  })();
+  const marketOpenLabel = assetType === 'crypto'
+    ? '24×7'
+    : isUsAccountForStocks ? '9:30 AM ET' : '9:15 AM IST';
   const executionTimeText = assetType === 'crypto'
-    ? `9:30 AM ${userTz.split('/').pop()?.replace('_', ' ') || 'local'} (24×7)`
-    : isUsAccountForStocks
-      ? '9:30 AM ET'
-      : '9:15 AM IST';
+    ? `${userClockForExec}${userTzShort ? ' ' + userTzShort : ''} (crypto runs 24×7)`
+    : `${userClockForExec}${userTzShort ? ' ' + userTzShort : ''} (${marketOpenLabel})`;
   const marketLabelForCopy = assetType === 'crypto'
     ? 'markets are always open'
     : isUsAccountForStocks
