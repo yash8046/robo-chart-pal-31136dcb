@@ -522,6 +522,17 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
             </div>
           </GlassCard>
 
+          {showModelConfidence && typeof result.modelConfidence === 'number' && (
+            <GlassCard className="p-4 flex flex-col items-center" glow={cfg.glow}>
+              <ConfidenceGauge
+                value={result.modelConfidence}
+                label="AI Model Confidence"
+                size={110}
+                bias={cfg.color === 'text-gain' ? 'bullish' : cfg.color === 'text-loss' ? 'bearish' : 'neutral'}
+              />
+            </GlassCard>
+          )}
+
           {/* Signal banner */}
           <GlassCard className="p-4" glow={cfg.glow}>
             <div className="flex items-center justify-between mb-2">
