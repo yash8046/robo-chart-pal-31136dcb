@@ -19,7 +19,7 @@ import PageTransition from "@/components/PageTransition";
 import { Capacitor } from "@capacitor/core";
 
 import LimitOrderWatcher from "@/components/LimitOrderWatcher";
-import ProductTour from "@/components/tour/ProductTour";
+import GuidedTour from "@/components/GuidedTour";
 import CryptoLimitOrderWatcher from "@/components/CryptoLimitOrderWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
 import AlgoBotBubble from "./components/AlgoBot/AlgoBotBubble";
@@ -507,7 +507,7 @@ const App = () => {
           <OnboardingGate />
           <PromoPopup />
           <AuthGatePrompt />
-          <ProductTour />
+          <GuidedTour />
         </HashRouter>
         )}
           </GamificationProvider>
