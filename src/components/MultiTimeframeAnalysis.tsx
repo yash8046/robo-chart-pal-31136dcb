@@ -4,7 +4,7 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateTechnicalSummary, type TechnicalSummaryResult } from '@/lib/technicalSummaryEngine';
 import type { OHLCV } from '@/lib/technicalIndicators';
 
-type TFKey = '15m' | '1H' | '4H' | '1D' | '1W';
+type TFKey = '15m' | '1H' | '4H' | '1D' | '1W' | '1M' | '3M' | '6M' | '1Y';
 
 interface TFRow {
   key: TFKey;
