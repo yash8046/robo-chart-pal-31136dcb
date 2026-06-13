@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useCryptoData } from '@/hooks/useCryptoData';
-import { formatINR, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
+import { formatINR, formatCashINR, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { FlaskConical, TrendingUp, TrendingDown, Zap, Shield, Target, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useGamificationContext } from '@/contexts/GamificationContext';
