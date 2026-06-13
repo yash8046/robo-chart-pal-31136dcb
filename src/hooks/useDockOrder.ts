@@ -13,8 +13,8 @@ export type DockItemId =
 
 export const DEFAULT_DOCK_ORDER: DockItemId[] = [
   'draw',
-  'candles',
   'smart',
+  'candles',
   'split',
   'indicators',
   'alerts',
@@ -24,9 +24,9 @@ export const DEFAULT_DOCK_ORDER: DockItemId[] = [
 ];
 export const DEFAULT_DOCK_HIDDEN: DockItemId[] = [];
 
-// v5 — Added Smart Tools item to the dock.
-const ORDER_KEY = 'chart-dock-order-v5';
-const HIDDEN_KEY = 'chart-dock-hidden-v5';
+// v6 — Smart Tools pinned to position 2 (right after Draw) so it stays visible.
+const ORDER_KEY = 'chart-dock-order-v6';
+const HIDDEN_KEY = 'chart-dock-hidden-v6';
 
 function readOrder(): DockItemId[] {
   try {
