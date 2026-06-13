@@ -15,18 +15,9 @@ interface ConfidenceGaugeProps {
 
 export default function ConfidenceGauge({ value, label = 'Indicator Agreement', size = 100, bias, modelConfidence }: ConfidenceGaugeProps) {
   const conf = Math.max(0, Math.min(1, value));
-  // When bias is supplied, the gauge becomes directional: needle swings
-  // to the bearish half (left/red) or bullish half (right/green) by the
-  // confidence magnitude. Without bias, falls back to legacy full sweep.
-  const target = Math.round(
-    bias === 'bearish'
-      ? (1 - conf) * 50
-      : bias === 'bullish'
-        ? 50 + conf * 50
-        : bias === 'neutral'
-          ? 50
-          : conf * 100,
-  );
+  // Needle always points to the exact confidence percentage on the full
+  // 0-100 scale. The color and label communicate the directional bias.
+  const target = Math.round(conf * 100);
   const [pct, setPct] = useState(target);
   const fromRef = useRef(target);
   const rafRef = useRef(0);
