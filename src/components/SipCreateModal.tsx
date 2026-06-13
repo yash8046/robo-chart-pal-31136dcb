@@ -111,9 +111,15 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     setBudget(String(next));
   };
 
-  const numericAmount = Number(budget) || 0;
+  // Input amount in the user's display currency (₹ or $). Internally we
+  // always persist the SIP in INR (the app's accounting currency), so we
+  // convert USD → INR using the virtual cash peg (1 USD = ₹100) before
+  // sending to the server. This keeps charge math and quantity calcs
+  // identical across regions.
+  const numericAmountDisplay = Number(budget) || 0;
+  const numericAmountInr = isUsd ? numericAmountDisplay * VIRTUAL_USD_INR_RATE : numericAmountDisplay;
   const activeSymbol = allowSymbolInput ? symbolInput : defaultSymbol;
-  const isValid = activeSymbol.trim().length > 0 && numericAmount > 0;
+  const isValid = activeSymbol.trim().length > 0 && numericAmountDisplay > 0;
 
   // ── Live price for the units estimate (refreshes when symbol/asset changes) ──
   const [livePriceInr, setLivePriceInr] = useState<number | null>(null);
@@ -134,25 +140,46 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
           if (!cancelled && usd > 0) setLivePriceInr(usd * fx);
         } else {
           const cleaned = sym.replace(/\.(NS|BO)$/i, '');
-          const ySym = cleaned.includes('.') || cleaned.startsWith('^') ? cleaned : `${cleaned}.NS`;
+          // US accounts → bare ticker (Yahoo defaults to NYSE/Nasdaq);
+          // India accounts → `.NS` for NSE.
+          const ySym = cleaned.includes('.') || cleaned.startsWith('^')
+            ? cleaned
+            : isUsAccountForStocks
+              ? cleaned
+              : `${cleaned}.NS`;
           const data = await fetchYahooFinanceData(ySym, '1D', false, undefined, true, true);
           const p = data.regularMarketPrice
             || (data.candles?.length ? data.candles[data.candles.length - 1].close : 0);
-          if (!cancelled && Number(p) > 0) setLivePriceInr(Number(p));
+          if (!cancelled && Number(p) > 0) {
+            // For US stocks Yahoo returns USD — convert to INR for the
+            // internal estimate so `netAmountInr / priceInr` stays consistent.
+            const priceInr = isUsAccountForStocks ? Number(p) * (await getUsdToInrRate()) : Number(p);
+            setLivePriceInr(priceInr);
+          }
         }
       } catch {/* silent — breakdown still shows charges without units */}
     })();
     return () => { cancelled = true; };
-  }, [activeSymbol, assetType, open]);
+  }, [activeSymbol, assetType, open, isUsAccountForStocks]);
 
-  // ── Cost breakdown (SIP-discounted rates) ──
-  const chargeMarket = assetType === 'crypto' ? 'crypto' as const : 'in_stock' as const;
+  // ── Cost breakdown (SIP-discounted rates) — always computed in INR. ──
+  const chargeMarket = assetType === 'crypto'
+    ? 'crypto' as const
+    : isUsAccountForStocks ? 'us_stock' as const : 'in_stock' as const;
   const charges = useMemo(
-    () => calculateCharges({ market: chargeMarket, mode: 'sip', notional: numericAmount }),
-    [chargeMarket, numericAmount],
+    () => calculateCharges({ market: chargeMarket, mode: 'sip', notional: numericAmountInr }),
+    [chargeMarket, numericAmountInr],
   );
-  const netAmount = Math.max(0, numericAmount - charges.total);
-  const estimatedUnits = livePriceInr && livePriceInr > 0 ? netAmount / livePriceInr : null;
+  const netAmountInr = Math.max(0, numericAmountInr - charges.total);
+  const estimatedUnits = livePriceInr && livePriceInr > 0 ? netAmountInr / livePriceInr : null;
+
+  // Display helper — render an INR-source amount in whichever currency the
+  // user is viewing the modal in.
+  const dispFromInr = (inr: number, decimals = 2) => {
+    if (!isUsd) return `₹${inr.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+    const usd = inr / VIRTUAL_USD_INR_RATE;
+    return `$${usd.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+  };
 
   // Next execution date (today if first cycle, otherwise the chosen day next month).
   const nextExecLabel = useMemo(() => {
@@ -161,10 +188,22 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     if (target.getTime() < today.setHours(0, 0, 0, 0)) {
       target.setMonth(target.getMonth() + 1);
     }
-    // If user picks today's day → first SIP runs immediately on create.
     if (target.toDateString() === new Date().toDateString()) return 'Today (on confirm)';
-    return target.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  }, [sipDay]);
+    return target.toLocaleDateString(localeForAmount, { day: 'numeric', month: 'short', year: 'numeric' });
+  }, [sipDay, localeForAmount]);
+
+  // Execution-time copy: depends on the market the SIP will run against.
+  // Stocks: 09:15 IST (India) / 09:30 ET (US). Crypto: anytime (24x7).
+  const executionTimeText = assetType === 'crypto'
+    ? 'anytime (crypto runs 24×7)'
+    : isUsAccountForStocks
+      ? '9:30 AM ET'
+      : '9:15 AM IST';
+  const marketLabelForCopy = assetType === 'crypto'
+    ? 'markets are always open'
+    : isUsAccountForStocks
+      ? 'the next US trading day if Wall Street is closed'
+      : 'the next trading day if NSE is closed';
 
   if (!open) return null;
 
@@ -184,18 +223,24 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
 
   const handleSubmit = async () => {
     if (!isValid || sipLimitReached) return;
-    
+
     const rawSymbol = activeSymbol.toUpperCase().trim();
     const symbol = assetType === 'stock'
       ? rawSymbol.replace(/\.(NS|BO)$/i, '')
       : rawSymbol;
+    // For stocks, embed the target market in `strategy` so sip-cron picks
+    // the right exchange / hours / ticker suffix.
+    const strategy = assetType === 'stock'
+      ? `market:${isUsAccountForStocks ? 'US' : 'IN'}`
+      : undefined;
     createSip.mutate({
       asset_type: assetType,
       symbol,
       sip_type: 'fixed',
-      monthly_budget: numericAmount,
+      monthly_budget: numericAmountInr,
       risk_level: 'medium',
       start_date: buildStartDate(),
+      strategy,
     }, {
       onSuccess: () => {
         trackActionForAd('sip');
