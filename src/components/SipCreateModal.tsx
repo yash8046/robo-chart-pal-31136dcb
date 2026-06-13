@@ -279,7 +279,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
             <div>
               <h2 className="text-xl font-bold text-foreground tracking-tight leading-tight">Start SIP</h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Invests on the {sipDay}{getOrdinal(sipDay)} of every month at 9:30 AM IST (or the next trading day if markets are closed)
+                Invests on the {sipDay}{getOrdinal(sipDay)} of every month at {executionTimeText} (or {marketLabelForCopy})
               </p>
             </div>
             <button
