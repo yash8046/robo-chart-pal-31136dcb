@@ -691,10 +691,6 @@ export default function BacktestPage() {
   const [stockOptions, setStockOptions] = useState<StockOption[]>([]);
   const [selectedPreset, setSelectedPreset] = useState(lastPreset.selectedPreset ?? 'default');
   const [assetPack, setAssetPack] = useState<AssetPackId>(lastPreset.assetPack ?? 'auto');
-  // Phase C — entry filters. Off by default so existing presets behave the same.
-  const [filterVolume, setFilterVolume] = useState<boolean>(lastPreset.filterVolume ?? false);
-  const [filterSession, setFilterSession] = useState<boolean>(lastPreset.filterSession ?? false);
-  const [filterRegime, setFilterRegime] = useState<'off' | 'trending' | 'ranging'>(lastPreset.filterRegime ?? 'off');
   const [customPresets, setCustomPresets] = useState<StrategyPreset[]>(() => loadCustomPresets());
   const [showCreateStrategy, setShowCreateStrategy] = useState(false);
   const [newStrategyName, setNewStrategyName] = useState('');
