@@ -90,8 +90,8 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
       });
       candleSeries.setData(candles.map(c => ({
         time: c.time as any,
-        open: c.open * usdToInr, high: c.high * usdToInr,
-        low: c.low * usdToInr, close: c.close * usdToInr,
+        open: c.open * displayMul, high: c.high * displayMul,
+        low: c.low * displayMul, close: c.close * displayMul,
       })));
     } else {
       const areaSeries = chart.addSeries(AreaSeries, {
@@ -102,9 +102,10 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
       });
       areaSeries.setData(candles.map(c => ({
         time: c.time as any,
-        value: c.close * usdToInr,
+        value: c.close * displayMul,
       })));
     }
+
 
     const volSeries = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol' });
     chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
