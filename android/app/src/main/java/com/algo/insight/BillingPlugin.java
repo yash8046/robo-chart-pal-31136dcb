@@ -406,16 +406,54 @@ public class BillingPlugin extends Plugin implements PurchasesUpdatedListener {
                                     for (ProductDetails d : list) {
                                         List<ProductDetails.SubscriptionOfferDetails> offers = d.getSubscriptionOfferDetails();
                                         if (offers == null || offers.isEmpty()) continue;
-                                        ProductDetails.SubscriptionOfferDetails offer = offers.get(0);
-                                        List<ProductDetails.PricingPhase> phases = offer.getPricingPhases().getPricingPhaseList();
-                                        if (phases == null || phases.isEmpty()) continue;
-                                        ProductDetails.PricingPhase phase = phases.get(phases.size() - 1);
+
+                                        // Headline row reflects the recurring base
+                                        // price (last phase of the first offer) for
+                                        // back-compat with existing callers.
+                                        ProductDetails.SubscriptionOfferDetails head = offers.get(0);
+                                        List<ProductDetails.PricingPhase> headPhases = head.getPricingPhases().getPricingPhaseList();
+                                        if (headPhases == null || headPhases.isEmpty()) continue;
+                                        ProductDetails.PricingPhase base = headPhases.get(headPhases.size() - 1);
+
                                         JSONObject row = new JSONObject();
                                         row.put("productId", d.getProductId());
                                         row.put("type", "subs");
-                                        row.put("formattedPrice", phase.getFormattedPrice());
-                                        row.put("priceCurrencyCode", phase.getPriceCurrencyCode());
-                                        row.put("priceAmountMicros", phase.getPriceAmountMicros());
+                                        row.put("formattedPrice", base.getFormattedPrice());
+                                        row.put("priceCurrencyCode", base.getPriceCurrencyCode());
+                                        row.put("priceAmountMicros", base.getPriceAmountMicros());
+
+                                        // Full offer catalogue so the UI can show
+                                        // trial / introductory pricing and pass the
+                                        // correct offerToken at purchase time.
+                                        JSONArray offersJson = new JSONArray();
+                                        for (ProductDetails.SubscriptionOfferDetails o : offers) {
+                                            JSONObject oj = new JSONObject();
+                                            oj.put("offerToken", o.getOfferToken());
+                                            oj.put("basePlanId", o.getBasePlanId());
+                                            oj.put("offerId", o.getOfferId());
+                                            JSONArray tagsJson = new JSONArray();
+                                            List<String> tags = o.getOfferTags();
+                                            if (tags != null) for (String t : tags) tagsJson.put(t);
+                                            oj.put("offerTags", tagsJson);
+
+                                            JSONArray phasesJson = new JSONArray();
+                                            List<ProductDetails.PricingPhase> phs = o.getPricingPhases().getPricingPhaseList();
+                                            if (phs != null) {
+                                                for (ProductDetails.PricingPhase ph : phs) {
+                                                    JSONObject pj = new JSONObject();
+                                                    pj.put("formattedPrice", ph.getFormattedPrice());
+                                                    pj.put("priceCurrencyCode", ph.getPriceCurrencyCode());
+                                                    pj.put("priceAmountMicros", ph.getPriceAmountMicros());
+                                                    pj.put("billingPeriod", ph.getBillingPeriod());
+                                                    pj.put("billingCycleCount", ph.getBillingCycleCount());
+                                                    pj.put("recurrenceMode", ph.getRecurrenceMode());
+                                                    phasesJson.put(pj);
+                                                }
+                                            }
+                                            oj.put("phases", phasesJson);
+                                            offersJson.put(oj);
+                                        }
+                                        row.put("offers", offersJson);
                                         out.put(row);
                                     }
                                 }

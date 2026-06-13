@@ -17,13 +17,37 @@ interface PlayBillingPlugin {
   queryProductPrices(opts: { products: { productId: string; type: 'subs' | 'inapp' }[] }): Promise<{ prices: string }>;
 }
 
-export interface PlayProductPrice {
-  productId: string;
-  type: 'subs' | 'inapp';
+export interface PlayPricingPhase {
   formattedPrice: string;
   priceCurrencyCode: string;
   priceAmountMicros: string | number;
+  /** ISO-8601 period, e.g. "P1W", "P1M", "P1Y". */
+  billingPeriod: string;
+  /** 0 for the recurring final phase, >0 for finite intro/trial phases. */
+  billingCycleCount: number;
+  /** 1 = INFINITE_RECURRING, 2 = FINITE_RECURRING, 3 = NON_RECURRING. */
+  recurrenceMode: number;
 }
+
+export interface PlaySubscriptionOffer {
+  offerToken: string;
+  basePlanId: string | null;
+  offerId: string | null;
+  offerTags: string[];
+  phases: PlayPricingPhase[];
+}
+
+export interface PlayProductPrice {
+  productId: string;
+  type: 'subs' | 'inapp';
+  /** Headline recurring base price (last phase of the first offer). */
+  formattedPrice: string;
+  priceCurrencyCode: string;
+  priceAmountMicros: string | number;
+  /** Subscription offers (base plan + trial/intro offers). Empty for inapp. */
+  offers?: PlaySubscriptionOffer[];
+}
+
 
 const playPriceCache = new Map<string, PlayProductPrice>();
 let playPriceCacheAt = 0;

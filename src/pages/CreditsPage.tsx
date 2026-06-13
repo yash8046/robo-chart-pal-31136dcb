@@ -19,6 +19,7 @@ import { haptics } from '@/lib/haptics';
 import { usePricing } from '@/hooks/usePricing';
 import { usePlayBillingPrices } from '@/hooks/usePlayBillingPrices';
 import { formatLocalPrice, PLAN_CODE_TO_SUBSCRIPTION, type PlanCode } from '@/lib/regionalPricing';
+import { pickBestOffer, type OfferSelection } from '@/lib/playOffers';
 
 const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', string[]> = {
   starter_plus: ['20 Monthly Credits', '5 Daily Credits', 'Basic AI Reports', 'Trade History', '10 SIP Limit', 'Ads Supported'],
@@ -36,6 +37,8 @@ type PlanCard = {
   tone: 'starter' | 'trader' | 'pro';
   features: string[];
   ctaLabel: string;
+  offerBadge?: string | null;
+  offerToken?: string;
 };
 
 const PLAN_META: Record<PlanCode, { name: string; icon: typeof Zap; tone: 'starter' | 'trader' | 'pro'; ctaLabel: string; featuresKey: 'starter_plus' | 'trader' | 'pro' }> = {
@@ -229,6 +232,7 @@ export default function CreditsPage() {
           original = formatLocalPrice(monthlyRow.amount * 12, symbol, currency);
         }
       }
+      const bestOffer: OfferSelection | null = isNative ? pickBestOffer(play) : null;
       return {
         id: subKey as PlanType,
         name: meta.name,
@@ -238,7 +242,9 @@ export default function CreditsPage() {
         icon: meta.icon,
         tone: meta.tone,
         features: COMPACT_FEATURES[meta.featuresKey],
-        ctaLabel: meta.ctaLabel,
+        ctaLabel: bestOffer?.hasFreeTrial ? 'Start Free Trial' : meta.ctaLabel,
+        offerBadge: bestOffer?.badge ?? null,
+        offerToken: bestOffer?.offer.offerToken,
       };
     });
   }, [pricingPayload, priceOfPlan, playPrices, isNative]);
@@ -338,7 +344,7 @@ export default function CreditsPage() {
     }
   };
 
-  const handleUpgrade = async (planId: PlanType) => {
+  const handleUpgrade = async (planId: PlanType, offerToken?: string) => {
     if (planId === 'starter' || planId === plan || billingLoading) return;
     const productId = billingCycle === 'yearly'
       ? PLAY_PRODUCT_IDS.yearly[planId as keyof typeof PLAY_PRODUCT_IDS.yearly]
@@ -364,7 +370,7 @@ export default function CreditsPage() {
         setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Auto-renewing monthly. Manage anytime in Profile.', creditsAdded: res.creditsAdded });
         return;
       }
-      const result = await purchaseSubscription(productId);
+      const result = await purchaseSubscription(productId, offerToken);
       if (result) {
         const { verified } = await processPurchaseFailSafe(result, 'subs');
         await fetchCredits();
@@ -768,6 +774,14 @@ export default function CreditsPage() {
 
                         {/* Price block */}
                         <div className="mt-2 flex flex-col items-center text-center">
+                          {p.offerBadge && (
+                            <span
+                              className="mb-1 inline-flex items-center rounded-full px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider"
+                              style={{ background: 'hsl(var(--gain) / 0.18)', color: 'hsl(var(--gain))' }}
+                            >
+                              {p.offerBadge}
+                            </span>
+                          )}
                           {p.originalPrice && (
                             <span className="text-[10px] font-medium text-muted-foreground line-through leading-none">
                               {p.originalPrice}
@@ -809,7 +823,7 @@ export default function CreditsPage() {
 
                         {/* CTA */}
                         <button
-                          onClick={() => handleUpgrade(p.id)}
+                          onClick={() => handleUpgrade(p.id, p.offerToken)}
                           disabled={isCurrent || loadingThis}
                           className={cn(
                             'mt-3 flex h-9 w-full items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold tracking-wide transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60',
