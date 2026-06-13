@@ -109,10 +109,35 @@ export default function AuthPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Validate with bounded-length, linear-time schemas before any network call.
+    const emailParsed = emailSchema.safeParse(email);
+    if (!emailParsed.success) {
+      toast.error(emailParsed.error.issues[0]?.message || 'Invalid email');
+      return;
+    }
+    const passwordParsed = passwordSchema.safeParse(password);
+    if (!passwordParsed.success) {
+      toast.error(passwordParsed.error.issues[0]?.message || 'Invalid password');
+      return;
+    }
+    let safeFullName = '';
+    if (!isLogin) {
+      const nameParsed = fullNameSchema.safeParse(fullName);
+      if (!nameParsed.success) {
+        toast.error(nameParsed.error.issues[0]?.message || 'Invalid name');
+        return;
+      }
+      safeFullName = nameParsed.data;
+    }
+
     setLoading(true);
     try {
       if (isLogin) {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({
+          email: emailParsed.data,
+          password: passwordParsed.data,
+        });
         if (error) throw error;
         toast.success('Welcome back!');
       } else {
@@ -121,10 +146,10 @@ export default function AuthPage() {
           return;
         }
         const { error } = await supabase.auth.signUp({
-          email,
-          password,
+          email: emailParsed.data,
+          password: passwordParsed.data,
           options: {
-            data: { full_name: fullName },
+            data: { full_name: safeFullName },
             emailRedirectTo: `${window.location.origin}/auth/callback`,
           },
         });
