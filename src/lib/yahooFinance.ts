@@ -38,6 +38,10 @@ const INTERVAL_MAP: Record<string, { interval: string; range: string }> = {
   '12H': { interval: '1h',  range: '6mo' },
   '1D':  { interval: '1d',  range: '6mo' },
   '1W':  { interval: '1wk', range: '2y' },
+  '1M':  { interval: '1mo', range: '10y' },
+  '3M':  { interval: '3mo', range: '15y' },
+  '6M':  { interval: '1mo', range: '15y' },
+  '1Y':  { interval: '1mo', range: '20y' },
   // Stock-detail dashboard presets (distinct keys so we don't clash with
   // the chart/backtest meaning of "1D" = "1-day candles").
   'SD_1D': { interval: '5m',  range: '2d' },
