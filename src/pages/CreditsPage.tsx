@@ -727,7 +727,7 @@ export default function CreditsPage() {
               </div>
 
               {/* Cards — horizontal scroll on mobile, 3-col grid on desktop */}
-              <div className="flex gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible snap-x snap-mandatory">
+              <div className="grid grid-cols-3 gap-2 sm:gap-4">
                 {(billingCycle === 'monthly' ? PLAN_CARDS : YEARLY_PLAN_CARDS).map((p) => {
                   const isCurrent = p.id === plan;
                   const isPopular = p.id === 'trader';
