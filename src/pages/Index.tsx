@@ -360,7 +360,6 @@ const Index = () => {
           </div>
         </div>
 
-        <GuidedTour />
         <MarketClosedBanner />
         <ProfileSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       </DesktopLayout>
@@ -379,7 +378,6 @@ const Index = () => {
 
           </div>
         </div>
-        <GuidedTour />
         <MarketClosedBanner />
       </div>
     );
@@ -551,7 +549,7 @@ const Index = () => {
         </div>
       </div>
 
-      <GuidedTour />
+      
       <MarketClosedBanner />
       <ProfileSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
     </div>
