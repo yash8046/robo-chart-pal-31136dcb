@@ -8,11 +8,26 @@ export const APP_SCHEME = 'com.algo.insight';
 
 export type ShareKind = 'stock' | 'crypto';
 
-/** Public, shareable web URL that handles app-or-web redirect. */
+/**
+ * Public, shareable URL.
+ *
+ * Points at the `share-preview` edge function so that social-media crawlers
+ * (WhatsApp, Telegram, FB, Slack, Twitter, etc.) get per-asset Open Graph
+ * tags (title, description, price, image) rendered server-side. Real humans
+ * are 302-redirected by the function straight into the app at
+ * `https://algoinsight.in/#/r/{kind}/{id}`.
+ *
+ * This is required because:
+ *   - HashRouter URLs (`/#/r/...`) hide everything after `#` from crawlers
+ *   - SPAs can't expose per-route OG tags via JS (crawlers don't run JS)
+ */
+const SHARE_PREVIEW_FN =
+  'https://wfqgedgfwyfnqporblww.supabase.co/functions/v1/share-preview';
+
 export function buildShareUrl(kind: ShareKind, id: string): string {
-  // HashRouter — keep the redirect route on the hash side.
-  return `${WEB_BASE}/#/r/${kind}/${encodeURIComponent(id)}`;
+  return `${SHARE_PREVIEW_FN}?kind=${kind}&id=${encodeURIComponent(id)}`;
 }
+
 
 /** Deep link that opens the installed app directly. */
 export function buildAppLink(kind: ShareKind, id: string): string {
