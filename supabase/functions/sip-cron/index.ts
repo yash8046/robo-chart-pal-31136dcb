@@ -188,6 +188,20 @@ async function processSip(
     const userId = String(plan.user_id);
     const sipMarket = getSipMarket(plan) as MarketRegion;
 
+    // Region-aware money formatter for push notifications. Reads the user's
+    // `display_currency` (INR → ₹, USD → $) so SIP push/in-app bodies match
+    // the user's account region instead of always showing ₹. Virtual cash is
+    // pegged at 1 USD = ₹100 across the app, so we use that peg here too —
+    // do NOT use the live FX rate or the displayed amount will drift away
+    // from the user's cash balance.
+    const { data: prof } = await supabase
+      .from("profiles").select("display_currency").eq("id", userId).maybeSingle();
+    const isUsdAcct = (prof?.display_currency || "INR") === "USD";
+    const fmtMoney = (inr: number) =>
+      isUsdAcct
+        ? `$${(inr / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        : `₹${inr.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+
     console.log(`[SIP ${planId}] start: user=${userId} ${assetType}/${symbol} ₹${monthlyBudget}`);
 
     const { data: bal, error: balReadErr } = await supabase
@@ -283,7 +297,7 @@ async function processSip(
           body: {
             user_ids: [userId],
             title: `⚠️ SIP Failed: ${symbol}`,
-            body: `Could not execute ₹${monthlyBudget.toLocaleString("en-IN")} SIP — market data unavailable. Will retry.`,
+            body: `Could not execute ${fmtMoney(monthlyBudget)} SIP — market data unavailable. Will retry.`,
             category: "sip",
             ignore_daily_cap: true,
             data: { type: "sip_failed", symbol, dedupe_key: `sip_fail:${planId}:${currentTargetYmd}` },
@@ -343,7 +357,7 @@ async function processSip(
             body: {
               user_ids: [userId],
               title: `⚠️ SIP Failed: ${symbol}`,
-              body: `Insufficient balance for ₹${monthlyBudget.toLocaleString("en-IN")} SIP. Please add funds.`,
+              body: `Insufficient balance for ${fmtMoney(monthlyBudget)} SIP. Please add funds.`,
               category: "sip",
               ignore_daily_cap: true,
               data: { type: "sip_failed", symbol, reason: "insufficient_balance", dedupe_key: `sip_fail:${planId}:${new Date().toISOString().slice(0, 10)}` },
@@ -425,11 +439,21 @@ async function processSip(
 
     // Push + in-app notification for successful SIP execution
     try {
+      // `price` is in INR for crypto + IN stocks, USD for US stocks (Yahoo
+      // returns native currency). Render whichever currency the user holds
+      // their account in.
+      const priceCurrency: "INR" | "USD" = (market === "stock" && sipMarket === "US") ? "USD" : "INR";
+      const priceInUserCurrency = isUsdAcct
+        ? (priceCurrency === "USD" ? price : price / usdInr)
+        : (priceCurrency === "INR" ? price : price * usdInr);
+      const fmtPrice = isUsdAcct
+        ? `$${priceInUserCurrency.toFixed(2)}`
+        : `₹${priceInUserCurrency.toFixed(2)}`;
       await supabase.functions.invoke("send-push", {
         body: {
           user_ids: [userId],
           title: `✅ SIP Executed: ${symbol}`,
-          body: `₹${monthlyBudget.toLocaleString("en-IN")} invested in ${symbol} @ ₹${price.toFixed(2)} (${quantity.toFixed(4)} units)`,
+          body: `${fmtMoney(monthlyBudget)} invested in ${symbol} @ ${fmtPrice} (${quantity.toFixed(4)} units)`,
           category: "sip",
           ignore_daily_cap: true,
           data: {

@@ -10,8 +10,9 @@ import { STOCK_CANDIDATES } from '@/lib/recentlyViewedStocks';
 import StockLogo from '@/components/StockLogo';
 import { calculateCharges } from '@/lib/tradingCharges';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
-import { getUsdToInrRate } from '@/lib/exchangeRate';
+import { getUsdToInrRate, VIRTUAL_USD_INR_RATE, formatCashINR } from '@/lib/exchangeRate';
 import { supabase } from '@/integrations/supabase/client';
+import { useUserRegion } from '@/hooks/useUserRegion';
 
 interface Props {
   open: boolean;
@@ -21,7 +22,11 @@ interface Props {
   allowSymbolInput?: boolean;
 }
 
-const QUICK_AMOUNTS = [1000, 5000, 10000, 25000];
+// Quick amount presets per currency. Virtual cash is pegged 1 USD = ₹100,
+// so we want the USD presets to *feel* like the INR ones rather than a
+// literal currency conversion.
+const QUICK_AMOUNTS_INR = [1000, 5000, 10000, 25000];
+const QUICK_AMOUNTS_USD = [10, 50, 100, 250];
 const STEP = 500;
 
 function getOrdinal(n: number): string {
@@ -54,10 +59,23 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   const sipLimitReached = limits.maxSips !== Infinity && projectedActiveSipCount >= limits.maxSips;
   const amountRef = useRef<HTMLInputElement>(null);
 
+  // ── Region awareness ──────────────────────────────────────────────────
+  // GLOBAL users (USD account) input amounts in $ and create US-market
+  // stock SIPs that run on US market hours (09:30 ET). INDIA users stay on
+  // ₹ + NSE (09:15 IST). Crypto is global for both.
+  const { user_region, display_currency } = useUserRegion();
+  const isUsd = display_currency === 'USD';
+  const isUsAccountForStocks = user_region === 'GLOBAL';
+  const QUICK_AMOUNTS = isUsd ? QUICK_AMOUNTS_USD : QUICK_AMOUNTS_INR;
+  const STEP = isUsd ? 5 : 500;
+  const currencySymbol = isUsd ? '$' : '₹';
+  const localeForAmount = isUsd ? 'en-US' : 'en-IN';
+  const defaultBudget = isUsd ? '50' : '5000';
+
   const today = new Date();
   const todayDay = today.getDate();
 
-  const [budget, setBudget] = useState('5000');
+  const [budget, setBudget] = useState(defaultBudget);
   const [sipDay, setSipDay] = useState<number>(todayDay);
   const [showDayPicker, setShowDayPicker] = useState(false);
   const [symbolInput, setSymbolInput] = useState(defaultSymbol);
@@ -66,14 +84,15 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
 
   useEffect(() => {
     if (open) {
-      setBudget('5000');
+      setBudget(defaultBudget);
       setSipDay(new Date().getDate());
       setShowDayPicker(false);
       setSymbolInput(defaultSymbol);
       setAssetType(defaultAssetType);
       setTimeout(() => amountRef.current?.focus(), 350);
     }
-  }, [open, defaultSymbol, defaultAssetType]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, defaultSymbol, defaultAssetType, isUsd]);
 
   // Search results from curated list
   const searchResults = useMemo(() => {
@@ -92,9 +111,15 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     setBudget(String(next));
   };
 
-  const numericAmount = Number(budget) || 0;
+  // Input amount in the user's display currency (₹ or $). Internally we
+  // always persist the SIP in INR (the app's accounting currency), so we
+  // convert USD → INR using the virtual cash peg (1 USD = ₹100) before
+  // sending to the server. This keeps charge math and quantity calcs
+  // identical across regions.
+  const numericAmountDisplay = Number(budget) || 0;
+  const numericAmountInr = isUsd ? numericAmountDisplay * VIRTUAL_USD_INR_RATE : numericAmountDisplay;
   const activeSymbol = allowSymbolInput ? symbolInput : defaultSymbol;
-  const isValid = activeSymbol.trim().length > 0 && numericAmount > 0;
+  const isValid = activeSymbol.trim().length > 0 && numericAmountDisplay > 0;
 
   // ── Live price for the units estimate (refreshes when symbol/asset changes) ──
   const [livePriceInr, setLivePriceInr] = useState<number | null>(null);
@@ -115,25 +140,46 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
           if (!cancelled && usd > 0) setLivePriceInr(usd * fx);
         } else {
           const cleaned = sym.replace(/\.(NS|BO)$/i, '');
-          const ySym = cleaned.includes('.') || cleaned.startsWith('^') ? cleaned : `${cleaned}.NS`;
+          // US accounts → bare ticker (Yahoo defaults to NYSE/Nasdaq);
+          // India accounts → `.NS` for NSE.
+          const ySym = cleaned.includes('.') || cleaned.startsWith('^')
+            ? cleaned
+            : isUsAccountForStocks
+              ? cleaned
+              : `${cleaned}.NS`;
           const data = await fetchYahooFinanceData(ySym, '1D', false, undefined, true, true);
           const p = data.regularMarketPrice
             || (data.candles?.length ? data.candles[data.candles.length - 1].close : 0);
-          if (!cancelled && Number(p) > 0) setLivePriceInr(Number(p));
+          if (!cancelled && Number(p) > 0) {
+            // For US stocks Yahoo returns USD — convert to INR for the
+            // internal estimate so `netAmountInr / priceInr` stays consistent.
+            const priceInr = isUsAccountForStocks ? Number(p) * (await getUsdToInrRate()) : Number(p);
+            setLivePriceInr(priceInr);
+          }
         }
       } catch {/* silent — breakdown still shows charges without units */}
     })();
     return () => { cancelled = true; };
-  }, [activeSymbol, assetType, open]);
+  }, [activeSymbol, assetType, open, isUsAccountForStocks]);
 
-  // ── Cost breakdown (SIP-discounted rates) ──
-  const chargeMarket = assetType === 'crypto' ? 'crypto' as const : 'in_stock' as const;
+  // ── Cost breakdown (SIP-discounted rates) — always computed in INR. ──
+  const chargeMarket = assetType === 'crypto'
+    ? 'crypto' as const
+    : isUsAccountForStocks ? 'us_stock' as const : 'in_stock' as const;
   const charges = useMemo(
-    () => calculateCharges({ market: chargeMarket, mode: 'sip', notional: numericAmount }),
-    [chargeMarket, numericAmount],
+    () => calculateCharges({ market: chargeMarket, mode: 'sip', notional: numericAmountInr }),
+    [chargeMarket, numericAmountInr],
   );
-  const netAmount = Math.max(0, numericAmount - charges.total);
-  const estimatedUnits = livePriceInr && livePriceInr > 0 ? netAmount / livePriceInr : null;
+  const netAmountInr = Math.max(0, numericAmountInr - charges.total);
+  const estimatedUnits = livePriceInr && livePriceInr > 0 ? netAmountInr / livePriceInr : null;
+
+  // Display helper — render an INR-source amount in whichever currency the
+  // user is viewing the modal in.
+  const dispFromInr = (inr: number, decimals = 2) => {
+    if (!isUsd) return `₹${inr.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+    const usd = inr / VIRTUAL_USD_INR_RATE;
+    return `$${usd.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+  };
 
   // Next execution date (today if first cycle, otherwise the chosen day next month).
   const nextExecLabel = useMemo(() => {
@@ -142,10 +188,22 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     if (target.getTime() < today.setHours(0, 0, 0, 0)) {
       target.setMonth(target.getMonth() + 1);
     }
-    // If user picks today's day → first SIP runs immediately on create.
     if (target.toDateString() === new Date().toDateString()) return 'Today (on confirm)';
-    return target.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  }, [sipDay]);
+    return target.toLocaleDateString(localeForAmount, { day: 'numeric', month: 'short', year: 'numeric' });
+  }, [sipDay, localeForAmount]);
+
+  // Execution-time copy: depends on the market the SIP will run against.
+  // Stocks: 09:15 IST (India) / 09:30 ET (US). Crypto: anytime (24x7).
+  const executionTimeText = assetType === 'crypto'
+    ? 'anytime (crypto runs 24×7)'
+    : isUsAccountForStocks
+      ? '9:30 AM ET'
+      : '9:15 AM IST';
+  const marketLabelForCopy = assetType === 'crypto'
+    ? 'markets are always open'
+    : isUsAccountForStocks
+      ? 'the next US trading day if Wall Street is closed'
+      : 'the next trading day if NSE is closed';
 
   if (!open) return null;
 
@@ -165,18 +223,24 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
 
   const handleSubmit = async () => {
     if (!isValid || sipLimitReached) return;
-    
+
     const rawSymbol = activeSymbol.toUpperCase().trim();
     const symbol = assetType === 'stock'
       ? rawSymbol.replace(/\.(NS|BO)$/i, '')
       : rawSymbol;
+    // For stocks, embed the target market in `strategy` so sip-cron picks
+    // the right exchange / hours / ticker suffix.
+    const strategy = assetType === 'stock'
+      ? `market:${isUsAccountForStocks ? 'US' : 'IN'}`
+      : undefined;
     createSip.mutate({
       asset_type: assetType,
       symbol,
       sip_type: 'fixed',
-      monthly_budget: numericAmount,
+      monthly_budget: numericAmountInr,
       risk_level: 'medium',
       start_date: buildStartDate(),
+      strategy,
     }, {
       onSuccess: () => {
         trackActionForAd('sip');
@@ -215,7 +279,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
             <div>
               <h2 className="text-xl font-bold text-foreground tracking-tight leading-tight">Start SIP</h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Invests on the {sipDay}{getOrdinal(sipDay)} of every month at 9:30 AM IST (or the next trading day if markets are closed)
+                Invests on the {sipDay}{getOrdinal(sipDay)} of every month at {executionTimeText} (or {marketLabelForCopy})
               </p>
             </div>
             <button
@@ -315,7 +379,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
                 <Minus className="w-4 h-4" strokeWidth={2.5} />
               </button>
               <div className="flex-1 flex items-center justify-center gap-1">
-                <span className="text-2xl font-bold text-primary">₹</span>
+                <span className="text-2xl font-bold text-primary">{currencySymbol}</span>
                 <input
                   ref={amountRef}
                   type="number"
@@ -349,7 +413,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
                         : 'bg-muted/20 text-muted-foreground border border-border/30 hover:bg-muted/40 hover:text-foreground'
                     }`}
                   >
-                    ₹{amt >= 1000 ? `${amt / 1000}k` : amt}
+                    {isUsd ? `$${amt}` : `₹${amt >= 1000 ? `${amt / 1000}k` : amt}`}
                   </button>
                 );
               })}
@@ -400,7 +464,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
           </div>
 
           {/* Cost breakdown — what the SIP actually buys after fees */}
-          {numericAmount > 0 && (
+          {numericAmountInr > 0 && (
             <div className="space-y-2 rounded-2xl border border-primary/20 bg-primary/[0.04] p-3">
               <div className="flex items-center gap-1.5">
                 <Info className="w-3 h-3 text-primary/70" />
@@ -409,16 +473,16 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
                 </span>
               </div>
               <div className="space-y-1.5 text-[12px] font-medium">
-                <Row label="Monthly SIP amount" value={`₹${numericAmount.toLocaleString('en-IN')}`} />
+                <Row label="Monthly SIP amount" value={dispFromInr(numericAmountInr, 2)} />
                 <Row
                   label="Estimated charges"
-                  value={`− ₹${charges.total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                  value={`− ${dispFromInr(charges.total, 2)}`}
                   tone="muted"
                 />
                 <div className="border-t border-border/40 my-1" />
                 <Row
                   label="Net invested"
-                  value={`₹${netAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                  value={dispFromInr(netAmountInr, 2)}
                   tone="strong"
                 />
                 <Row
