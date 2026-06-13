@@ -205,6 +205,11 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
 
           {/* Menu items */}
           <div className="space-y-0.5">
+            <MenuItem icon={Settings} label="Settings" color="text-primary" onClick={() => go('/settings')} />
+            {isAdmin && (
+              <MenuItem icon={Shield} label="Admin Panel" color="text-primary" onClick={() => go('/admin')} badge="⚡" />
+            )}
+            <MenuItem icon={Trophy} label="Achievements" color="text-warning" onClick={() => go('/profile')} badge={totalTrades > 0 ? '🔥' : ''} />
             <MenuItem icon={Share2} label="Share App" color="text-primary" onClick={() => {
               if (navigator.share) {
                 navigator.share({ title: 'AlgoInsight', text: 'Check out AlgoInsight — AI-powered market analysis & paper trading.', url: PLAY_STORE_URL });
@@ -212,11 +217,6 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                 window.open(PLAY_STORE_URL, '_blank');
               }
             }} />
-            {isAdmin && (
-              <MenuItem icon={Shield} label="Admin Panel" color="text-primary" onClick={() => go('/admin')} badge="⚡" />
-            )}
-            <MenuItem icon={Trophy} label="Achievements" color="text-warning" onClick={() => go('/profile')} badge={totalTrades > 0 ? '🔥' : ''} />
-            <MenuItem icon={Settings} label="Settings" color="text-primary" onClick={() => go('/settings')} />
             <MenuItem icon={Wallet} label="Credits" color={isLowCredits ? 'text-warning' : 'text-primary'} onClick={() => go('/credits')} />
             <MenuItem icon={AlertTriangle} label="Disclaimer" color="text-warning" onClick={() => go('/disclaimer')} />
             <MenuItem icon={Shield} label="Privacy Policy" color="text-primary" onClick={() => go('/privacy')} />
