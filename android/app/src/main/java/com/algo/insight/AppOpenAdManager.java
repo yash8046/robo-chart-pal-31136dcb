@@ -21,8 +21,10 @@ import com.google.android.gms.ads.appopen.AppOpenAd;
 
 /**
  * Manages App Open Ads lifecycle.
- * Shows ad on cold start and when returning from background (>30s).
- * Only one ad per session to respect user experience.
+ * Preloads ads and only shows them when explicitly requested by JS. Automatic
+ * process-lifecycle display is intentionally disabled because Android can emit
+ * rapid onStart/onStop transitions around fullscreen ad activities, which looked
+ * like repeated app restarts on some devices.
  */
 public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks, DefaultLifecycleObserver {
 
@@ -43,8 +45,6 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
     private boolean isLoadingAd = false;
     private boolean isShowingAd = false;
     private long loadTime = 0;
-    private long backgroundTimestamp = 0;
-    private boolean hasShownColdStartAd = false;
     private Activity currentActivity = null;
     private boolean adFree = false;
 
@@ -179,23 +179,14 @@ public class AppOpenAdManager implements Application.ActivityLifecycleCallbacks,
 
     @Override
     public void onStart(@NonNull LifecycleOwner owner) {
-        // App came to foreground
-        if (!hasShownColdStartAd) {
-            // Cold start — show ad
-            hasShownColdStartAd = true;
-            showAdIfAvailable();
-        } else if (backgroundTimestamp > 0) {
-            long elapsed = System.currentTimeMillis() - backgroundTimestamp;
-            if (elapsed >= BACKGROUND_THRESHOLD_MS) {
-                showAdIfAvailable();
-            }
-        }
+        // App came to foreground. Keep the ad warm, but do not show it
+        // automatically from native lifecycle callbacks.
+        loadAd();
     }
 
     @Override
     public void onStop(@NonNull LifecycleOwner owner) {
-        // App went to background
-        backgroundTimestamp = System.currentTimeMillis();
+        // App went to background. No-op; JS owns resume ad decisions.
     }
 
     // ─── ActivityLifecycleCallbacks (track current activity) ───

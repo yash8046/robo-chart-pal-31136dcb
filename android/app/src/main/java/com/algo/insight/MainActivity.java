@@ -142,9 +142,7 @@ public class MainActivity extends BridgeActivity {
             if (level >= TRIM_MEMORY_UI_HIDDEN) {
                 WebView wv = getBridge().getWebView();
                 if (wv != null) {
-                    wv.onPause();
                     wv.freeMemory();
-                    wv.onResume();
                 }
             }
         } catch (Throwable ignored) {}

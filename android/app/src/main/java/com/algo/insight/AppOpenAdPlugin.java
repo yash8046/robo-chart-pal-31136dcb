@@ -18,7 +18,12 @@ public class AppOpenAdPlugin extends Plugin {
     public void preloadAd(PluginCall call) {
         Application app = getActivity().getApplication();
         if (app instanceof AlgoInsightApp) {
-            ((AlgoInsightApp) app).getAppOpenAdManager().loadAd();
+            AppOpenAdManager manager = ((AlgoInsightApp) app).getAppOpenAdManager();
+            if (manager == null) {
+                call.resolve(new JSObject().put("loaded", false));
+                return;
+            }
+            manager.loadAd();
             call.resolve(new JSObject().put("loaded", true));
         } else {
             call.reject("App not initialized");
@@ -30,7 +35,8 @@ public class AppOpenAdPlugin extends Plugin {
         Application app = getActivity().getApplication();
         if (app instanceof AlgoInsightApp) {
             getActivity().runOnUiThread(() -> {
-                boolean shown = ((AlgoInsightApp) app).getAppOpenAdManager().showAdIfAvailable();
+                AppOpenAdManager manager = ((AlgoInsightApp) app).getAppOpenAdManager();
+                boolean shown = manager != null && manager.showAdIfAvailable();
                 call.resolve(new JSObject().put("shown", shown));
             });
         } else {
@@ -43,7 +49,8 @@ public class AppOpenAdPlugin extends Plugin {
         boolean value = call.getBoolean("adFree", false);
         Application app = getActivity().getApplication();
         if (app instanceof AlgoInsightApp) {
-            ((AlgoInsightApp) app).getAppOpenAdManager().setAdFree(value);
+            AppOpenAdManager manager = ((AlgoInsightApp) app).getAppOpenAdManager();
+            if (manager != null) manager.setAdFree(value);
             call.resolve(new JSObject().put("adFree", value));
         } else {
             call.reject("App not initialized");
