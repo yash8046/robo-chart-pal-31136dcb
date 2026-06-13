@@ -181,21 +181,64 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     return `$${usd.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
   };
 
-  // Next execution date (today if first cycle, otherwise the chosen day next month).
-  const nextExecLabel = useMemo(() => {
-    const today = new Date();
-    const target = new Date(today.getFullYear(), today.getMonth(), sipDay);
-    if (target.getTime() < today.setHours(0, 0, 0, 0)) {
-      target.setMonth(target.getMonth() + 1);
-    }
-    if (target.toDateString() === new Date().toDateString()) return 'Today (on confirm)';
-    return target.toLocaleDateString(localeForAmount, { day: 'numeric', month: 'short', year: 'numeric' });
-  }, [sipDay, localeForAmount]);
+  // ── Execution timezone & clock ─────────────────────────────────────────
+  // Stocks: 09:15 IST for NSE, 09:30 ET for NYSE/Nasdaq.
+  // Crypto: 09:30 in the user's local zone (24×7 so any time works).
+  const userTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const execTz = assetType === 'crypto'
+    ? userTz
+    : isUsAccountForStocks ? 'America/New_York' : 'Asia/Kolkata';
+  const execTzTag = assetType === 'crypto'
+    ? '' // local — no tag needed
+    : isUsAccountForStocks ? ' ET' : ' IST';
+  const execHour = assetType === 'crypto' ? 9 : isUsAccountForStocks ? 9 : 9;
+  const execMinute = assetType === 'crypto' ? 30 : isUsAccountForStocks ? 30 : 15;
+  const execLocale = isUsAccountForStocks ? 'en-US' : 'en-IN';
 
-  // Execution-time copy: depends on the market the SIP will run against.
-  // Stocks: 09:15 IST (India) / 09:30 ET (US). Crypto: anytime (24x7).
+  // Compute the *next* execution moment as a real UTC instant by anchoring
+  // 09:15/09:30 in the market's local zone on the chosen monthly day.
+  const nextExecDate = useMemo(() => {
+    const now = new Date();
+    // Helper: build UTC ms for (y, m0, day, hour, min) interpreted in `execTz`.
+    const utcFor = (y: number, m0: number, day: number) => {
+      const lastDay = new Date(Date.UTC(y, m0 + 1, 0)).getUTCDate();
+      const d = Math.min(day, lastDay);
+      // Anchor at noon UTC, read back local hh:mm in execTz, then subtract.
+      const noonUtc = Date.UTC(y, m0, d, 12, 0, 0);
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: execTz, hour: '2-digit', minute: '2-digit', hour12: false,
+      }).formatToParts(new Date(noonUtc));
+      const get = (t: string) => Number(parts.find(p => p.type === t)?.value || '0');
+      const localMidnight = noonUtc - ((get('hour') % 24) * 60 + get('minute')) * 60_000;
+      return localMidnight + (execHour * 60 + execMinute) * 60_000;
+    };
+    // Try this month first; if already past, roll to next month.
+    let y = now.getFullYear();
+    let m0 = now.getMonth();
+    let ts = utcFor(y, m0, sipDay);
+    if (ts <= now.getTime()) {
+      m0 += 1;
+      if (m0 > 11) { m0 = 0; y += 1; }
+      ts = utcFor(y, m0, sipDay);
+    }
+    return new Date(ts);
+  }, [sipDay, execTz, execHour, execMinute]);
+
+  // Pretty label: "Mon, 16 Jun 2026 · 9:30 AM ET" (stocks)
+  //                "Sat, 14 Jun 2026 · 9:30 AM IST" (crypto, user-local)
+  const nextExecLabel = useMemo(() => {
+    const dateStr = new Intl.DateTimeFormat(execLocale, {
+      weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: execTz,
+    }).format(nextExecDate);
+    const timeStr = new Intl.DateTimeFormat(execLocale, {
+      hour: 'numeric', minute: '2-digit', hour12: true, timeZone: execTz,
+    }).format(nextExecDate);
+    return `${dateStr} · ${timeStr}${execTzTag}`;
+  }, [nextExecDate, execLocale, execTz, execTzTag]);
+
+  // Header copy — the exact local execution clock for the chosen market.
   const executionTimeText = assetType === 'crypto'
-    ? 'anytime (crypto runs 24×7)'
+    ? `9:30 AM ${userTz.split('/').pop()?.replace('_', ' ') || 'local'} (24×7)`
     : isUsAccountForStocks
       ? '9:30 AM ET'
       : '9:15 AM IST';
