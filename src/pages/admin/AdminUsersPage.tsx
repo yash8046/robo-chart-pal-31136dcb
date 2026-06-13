@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   Search, Loader2, ChevronLeft, ChevronRight, Ban, RotateCcw, CreditCard,
   ShieldOff, ShieldCheck, AlertTriangle, Trophy, Flame, Award, Sparkles, TrendingUp, Bell, Send, Crown, FlaskConical, ShieldPlus, X as XIcon,
-  KeyRound, Mail, Copy,
+  KeyRound, Mail, Copy, Globe2, MapPin, Languages, User as UserIcon,
 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
