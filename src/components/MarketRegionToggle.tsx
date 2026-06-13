@@ -2,6 +2,8 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { ChevronDown } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { setActiveCurrency } from '@/lib/exchangeRate';
+import { isGuestMode } from '@/lib/guestMode';
 
 type Exchange = 'NSE' | 'BSE';
 
@@ -57,7 +59,17 @@ export default function MarketRegionToggle() {
           {MARKETS.filter((m) => (m.value === 'US' ? usEnabled : inEnabled)).map(m => (
             <button
               key={m.value}
-              onClick={() => { setMarketRegion(m.value, { convertBalance: true }); if (m.value === 'US') setOpen(false); }}
+              onClick={() => {
+                setMarketRegion(m.value, { convertBalance: true });
+                // For guests, also flip the display currency so prices, watchlist,
+                // holdings and trade sheets render in the chosen market's native
+                // currency (logged-in users are driven by useUserRegion instead).
+                if (isGuestMode()) {
+                  setActiveCurrency(m.value === 'US' ? 'USD' : 'INR');
+                  try { localStorage.setItem('algoinsight_guest_region_chosen', m.value); } catch {}
+                }
+                if (m.value === 'US') setOpen(false);
+              }}
               className={`w-full flex items-center gap-2.5 px-4 py-3 text-left transition-colors active:scale-[0.98] ${
                 marketRegion === m.value ? 'bg-primary/10 text-primary' : 'text-foreground hover:bg-muted/20'
               }`}
