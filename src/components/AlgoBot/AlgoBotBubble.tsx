@@ -84,7 +84,7 @@ export default function AlgoBotBubble() {
           transition={{ type: 'spring', stiffness: 300, damping: 18, delay: 0.3 }}
           whileHover={{ scale: 1.08, rotate: [0, -6, 6, -3, 0], transition: { rotate: { duration: 0.5 } } }}
           whileTap={{ scale: 0.82, rotate: -12, transition: { type: 'spring', stiffness: 500, damping: 14 } }}
-          onClick={() => { console.log('[AlgoBot] bubble click', { user: !!user, isGuest, botEnabled, sheetOpen }); setOpen(true); }}
+          onClick={() => setOpen(true)}
           className={`fixed ${onChartsPage ? 'z-[130]' : 'z-[170]'} w-14 h-14 rounded-full flex items-center justify-center group`}
           style={{
             right: 'calc(env(safe-area-inset-right, 0px) + 0.75rem)',
