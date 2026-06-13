@@ -28,6 +28,8 @@ import { isStockMarketOpen } from '@/lib/tradePriceSafety';
 import SlTpChartLines from '@/components/SlTpChartLines';
 import { formatIstTick, formatIstFull, todayMarketSessionUtcSec } from '@/lib/chartTime';
 import { useChartInteractionFlag } from '@/hooks/useChartInteractionFlag';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
+import { getCachedUsdToInrRate } from '@/lib/exchangeRate';
 
 
 const TIMEFRAMES = ['1m', '5m', '15m', '1H', '4H', '1D', '1W', '1M', '3M', '6M', '1Y'];
@@ -68,6 +70,16 @@ export default function TradingChart({
   const selectedSymbol = symbolOverride ?? store.selectedSymbol;
   const selectedTimeframe = timeframeOverride ?? store.selectedTimeframe;
   const marketRegion = marketRegionOverride ?? store.marketRegion;
+  const activeCcy = useActiveCurrency();
+  const sourceCcy: 'USD' | 'INR' = marketRegion === 'US' ? 'USD' : 'INR';
+  const fxRate = getCachedUsdToInrRate();
+  const convertForDisplay = useCallback((p: number) => {
+    if (sourceCcy === activeCcy) return p;
+    if (sourceCcy === 'USD' && activeCcy === 'INR') return p * fxRate;
+    if (sourceCcy === 'INR' && activeCcy === 'USD') return p / fxRate;
+    return p;
+  }, [sourceCcy, activeCcy, fxRate]);
+  const displaySymbol = activeCcy === 'USD' ? '$' : '₹';
   const updatePrice = store.updatePrice;
   const setSelectedTimeframe = onTimeframeChange ?? store.setSelectedTimeframe;
   const [loading, setLoading] = useState(false);
@@ -255,10 +267,13 @@ export default function TradingChart({
       try {
         const resp = await fetchYahooFinanceData(selectedSymbol, 'SD_1D', false, marketRegion, true);
         if (cancelled || !resp.regularMarketPrice) return;
-        const price = resp.regularMarketPrice;
-        updatePriceRef.current(selectedSymbol, price, resp.previousClose || price);
-        currentPriceRef.current = price;
-        checkAlertsRef.current(selectedSymbol, price);
+        const rawPrice = resp.regularMarketPrice;
+        updatePriceRef.current(selectedSymbol, rawPrice, resp.previousClose || rawPrice);
+        currentPriceRef.current = rawPrice;
+        checkAlertsRef.current(selectedSymbol, rawPrice);
+        // Candle/series data is stored in the active display currency, so
+        // convert the live tick to match before mutating the open bar.
+        const price = convertForDisplay(rawPrice);
 
         if (!candleDataRef.current.length) return;
         const arr = candleDataRef.current;
@@ -313,7 +328,7 @@ export default function TradingChart({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [selectedSymbol, marketRegion, seriesApi, tfBucketSec, chartType]);
+  }, [selectedSymbol, marketRegion, seriesApi, tfBucketSec, chartType, convertForDisplay]);
 
   useEffect(() => {
     if (!chartRef.current) return;
@@ -349,7 +364,7 @@ export default function TradingChart({
           tickMarkFormatter: (time: any, tickMarkType: number) => formatIstTick(time, tickMarkType),
         },
         localization: {
-          priceFormatter: (p: number) => (marketRegion === 'US' ? '$' : '₹') + p.toFixed(2),
+          priceFormatter: (p: number) => displaySymbol + p.toFixed(2),
           timeFormatter: (time: any) => formatIstFull(time),
         },
       });
@@ -372,8 +387,8 @@ export default function TradingChart({
           if (cancelled) return;
           const candleData = resp.candles.map(c => ({
             time: c.time as any,
-            open: +c.open.toFixed(2), high: +c.high.toFixed(2),
-            low: +c.low.toFixed(2), close: +c.close.toFixed(2),
+            open: +convertForDisplay(c.open).toFixed(2), high: +convertForDisplay(c.high).toFixed(2),
+            low: +convertForDisplay(c.low).toFixed(2), close: +convertForDisplay(c.close).toFixed(2),
           }));
           const volData = resp.candles.map(c => ({
             time: c.time as any, value: c.volume,
@@ -384,7 +399,12 @@ export default function TradingChart({
           volumeSeries.setData(volData);
           candleDataRef.current = candleData;
           rawCandlesRef.current = resp.candles.map(c => ({
-            time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
+            time: c.time,
+            open: convertForDisplay(c.open),
+            high: convertForDisplay(c.high),
+            low: convertForDisplay(c.low),
+            close: convertForDisplay(c.close),
+            volume: c.volume,
           }));
           setTotalBars(candleData.length);
           setReplay(r => ({ ...r, total: candleData.length, index: r.enabled ? Math.min(r.index, candleData.length - 1) : candleData.length - 1 }));
@@ -477,7 +497,7 @@ export default function TradingChart({
       cleanupRef.current?.();
       cleanupRef.current = null;
     };
-  }, [selectedSymbol, selectedTimeframe, marketRegion, chartTheme]);
+  }, [selectedSymbol, selectedTimeframe, marketRegion, chartTheme, activeCcy]);
 
   // Swap the price series in place when chartType changes — avoids tearing
   // down the whole chart (which races lightweight-charts' internal RAF and
