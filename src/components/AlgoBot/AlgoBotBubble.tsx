@@ -132,7 +132,7 @@ export default function AlgoBotBubble() {
               right: 'calc(env(safe-area-inset-right, 0px) + 0.75rem)',
               bottom: onChartsPage
                 ? 'calc(env(safe-area-inset-bottom, 0px) + 244px)'
-                : 'calc(env(safe-area-inset-bottom, 0px) + 144px)',
+                : 'calc(env(safe-area-inset-bottom, 0px) + 188px)',
             }}
           >
             <button
