@@ -596,6 +596,7 @@ export default function StockDetailPage() {
   const livePriceRef = useRef<number | null>(null);
   const [niftyConstituents, setNiftyConstituents] = useState<NiftyConstituent[]>([]);
   const { marketRegion, setSelectedSymbol, setMarketRegion, watchlist, loadUserWatchlist, positions } = useTradingStore();
+  useActiveCurrency(); // re-render fundamentals/grid when display currency (INR/USD) changes
   const isInWatchlist = useMemo(() => watchlist.some(w => w.symbol === symbol), [watchlist, symbol]);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
   const { user } = useAuth();
