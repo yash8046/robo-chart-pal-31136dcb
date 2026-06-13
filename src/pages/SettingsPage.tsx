@@ -21,16 +21,24 @@ export default function SettingsPage() {
   const [confirmSwitch, setConfirmSwitch] = useState<UserRegion | null>(null);
   const [switching, setSwitching] = useState(false);
   const [previewRate, setPreviewRate] = useState<number | null>(null);
+  const [balances, setBalances] = useState<{ market: string; balance: number }[] | null>(null);
   const [prefs, setPrefs] = useState<Record<string, boolean>>({});
 
-  // Load live FX rate whenever the confirm modal opens so the warning shows
-  // the actual converted amount the user will receive.
+  // Load live FX rate + current balances whenever the confirm modal opens so
+  // we can preview the post-switch cash available to the user.
   useEffect(() => {
-    if (!confirmSwitch) { setPreviewRate(null); return; }
+    if (!confirmSwitch || !user) { setPreviewRate(null); setBalances(null); return; }
     let cancelled = false;
     getUsdToInrRate().then((r) => { if (!cancelled) setPreviewRate(r); }).catch(() => {});
+    (async () => {
+      const { data } = await (supabase as any)
+        .from('portfolio_balance')
+        .select('market, balance')
+        .eq('user_id', user.id);
+      if (!cancelled) setBalances(Array.isArray(data) ? data.map((r: any) => ({ market: r.market, balance: Number(r.balance) || 0 })) : []);
+    })();
     return () => { cancelled = true; };
-  }, [confirmSwitch]);
+  }, [confirmSwitch, user]);
 
   useEffect(() => {
     if (!user) return;
