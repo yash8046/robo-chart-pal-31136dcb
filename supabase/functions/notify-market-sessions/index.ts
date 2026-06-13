@@ -259,11 +259,11 @@ Deno.serve(async (req) => {
   for (const { market, slot, userIds } of stockBuckets.values()) {
     if (!userIds.length) continue;
     tasks.push((async () => {
+      // Always try a live snapshot so every notification has real data; fall
+      // back to the slot's static body if the movers fetch fails.
       let body = slot.body;
-      if (slot.id === "midday" || slot.id === "eod_summary") {
-        const snap = await buildMarketSnapshot(supabase, market);
-        if (snap?.body) body = snap.body;
-      }
+      const snap = await buildMarketSnapshot(supabase, market);
+      if (snap?.body) body = `${slot.body} ${snap.body}`;
       await supabase.functions.invoke("send-push", {
         body: { user_ids: userIds, title: slot.title, body, category: "market_session",
                 data: { market, slot: slot.id, dedupe_key: `${market}_${slot.id}_${dateKey}` } },
@@ -288,8 +288,11 @@ Deno.serve(async (req) => {
   for (const { slot, userIds } of cryptoBuckets.values()) {
     if (!userIds.length) continue;
     tasks.push((async () => {
+      // Pull live Binance top gainers/losers so crypto briefs carry real data.
+      const snap = await buildCryptoSnapshot();
+      const body = snap?.body ? `${slot.body} ${snap.body}` : slot.body;
       await supabase.functions.invoke("send-push", {
-        body: { user_ids: userIds, title: slot.title, body: slot.body, category: "market_session",
+        body: { user_ids: userIds, title: slot.title, body, category: "market_session",
                 data: { market: "CRYPTO", slot: slot.id, dedupe_key: `CRYPTO_${slot.id}_${dateKey}` } },
       });
       pushed += userIds.length;
