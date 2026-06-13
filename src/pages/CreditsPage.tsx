@@ -232,6 +232,7 @@ export default function CreditsPage() {
           original = formatLocalPrice(monthlyRow.amount * 12, symbol, currency);
         }
       }
+      const bestOffer: OfferSelection | null = isNative ? pickBestOffer(play) : null;
       return {
         id: subKey as PlanType,
         name: meta.name,
@@ -241,7 +242,9 @@ export default function CreditsPage() {
         icon: meta.icon,
         tone: meta.tone,
         features: COMPACT_FEATURES[meta.featuresKey],
-        ctaLabel: meta.ctaLabel,
+        ctaLabel: bestOffer?.hasFreeTrial ? 'Start Free Trial' : meta.ctaLabel,
+        offerBadge: bestOffer?.badge ?? null,
+        offerToken: bestOffer?.offer.offerToken,
       };
     });
   }, [pricingPayload, priceOfPlan, playPrices, isNative]);
