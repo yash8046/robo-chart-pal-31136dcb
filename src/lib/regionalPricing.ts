@@ -2,7 +2,8 @@
 // All prices are sourced from the `plan_prices` table via the
 // `get-pricing` edge function — never hard-code amounts here.
 
-export type PlanCode = 'basic' | 'pro' | 'elite' | 'credits_25' | 'credits_60' | 'credits_150';
+export type PlanCode = 'basic' | 'pro' | 'elite';
+export type CreditPackCode = 'credits_25' | 'credits_60' | 'credits_150';
 export type BillingPeriod = 'monthly' | 'yearly' | 'one_time';
 
 /** Internal Razorpay/Play product IDs (legacy, kept for compatibility). */
