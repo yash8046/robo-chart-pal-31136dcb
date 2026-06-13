@@ -2,6 +2,8 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { ChevronDown } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { setActiveCurrency } from '@/lib/exchangeRate';
+import { isGuestMode } from '@/lib/guestMode';
 
 type Exchange = 'NSE' | 'BSE';
 
