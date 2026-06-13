@@ -62,8 +62,6 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const userEmail = user?.email || '';
   const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
   const avatarPreset = getAvatarPreset(avatarPresetId);
-  const isLight = resolvedTheme === 'light';
-  const SystemIcon = Capacitor.isNativePlatform() ? Smartphone : Monitor;
   const planLabel = PLAN_LIMITS[plan]?.label || 'Free';
   const planBadgeClass = getPlanBadgeClass(plan);
   const isPaidPlan = plan !== 'starter';
