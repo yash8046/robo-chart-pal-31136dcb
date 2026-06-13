@@ -186,7 +186,7 @@ export default function ProfileSettingsSection({
             { v: 'dark'   as const, icon: Moon, label: 'Dark' },
             { v: 'light'  as const, icon: Sun, label: 'Light' },
           ].map(opt => {
-            const active = (saved.theme_preference || currentTheme) === opt.v;
+            const active = (currentTheme || saved.theme_preference) === opt.v;
             return (
               <button key={opt.v} onClick={() => setThemePref(opt.v)}
                 className={`p-3 rounded-2xl border-2 flex flex-col items-center gap-1.5 active:scale-[0.98] transition-all ${
