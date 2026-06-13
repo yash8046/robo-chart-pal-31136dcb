@@ -804,7 +804,7 @@ export default function CreditsPage() {
             </section>
 
             {Capacitor.isNativePlatform() && (
-              <GlassSection className="p-0">
+              <GlassSection data-tour="watch-ads" className="p-0">
                 <button
                   onClick={handleWatchAd}
                   disabled={adLoading || loading}
