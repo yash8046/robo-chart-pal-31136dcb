@@ -676,6 +676,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
 
           {/* PREMIUM Generate Insight button */}
           <button
+            data-tour="ai-insight"
             onClick={() => gateWithAd(refresh)}
             disabled={loading}
             className="group relative flex items-center gap-2 px-6 h-12 rounded-full overflow-hidden transition-all duration-300 active:scale-[0.97] hover:scale-[1.02] disabled:opacity-50"
