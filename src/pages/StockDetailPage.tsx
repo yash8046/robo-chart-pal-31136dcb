@@ -143,6 +143,19 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
   const [activeIndicators, setActiveIndicators] = useState<Set<IndicatorKey>>(new Set());
   const [showIndicatorMenu, setShowIndicatorMenu] = useState(false);
   const [chartMode, setChartMode] = useState<'candle' | 'line'>('line');
+  const activeCcy = useActiveCurrency();
+  // Chart candle data is in the symbol's native currency (USD for US stocks,
+  // INR for IN stocks). Format axis ticks in the user's active display currency.
+  const sourceCcy: 'INR' | 'USD' = marketRegion === 'IN' ? 'INR' : 'USD';
+  const priceSym = activeCcy === 'USD' ? '$' : '₹';
+  const fxRate = getCachedUsdToInrRate() || 85.5;
+  const convertForDisplay = (p: number) => {
+    if (sourceCcy === activeCcy) return p;
+    if (sourceCcy === 'USD' && activeCcy === 'INR') return p * fxRate;
+    if (sourceCcy === 'INR' && activeCcy === 'USD') return p / fxRate;
+    return p;
+  };
+
   const indicatorSeriesRef = useRef<Map<string, any>>(new Map());
   // Live-update refs — used by the market-hours ticker to mutate the open bar.
   const liveSeriesRef = useRef<ISeriesApi<any> | null>(null);
