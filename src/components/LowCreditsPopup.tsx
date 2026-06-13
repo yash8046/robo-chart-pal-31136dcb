@@ -68,7 +68,7 @@ export default function LowCreditsPopup({ open, onClose, onWatchAd, credits, nee
           icon={<Wallet className="w-3.5 h-3.5 text-primary" />}
           iconBg="hsl(var(--primary) / 0.08)"
           label="Buy Credits"
-          desc="Packs from ₹49"
+          desc="Top up instantly"
           onClick={() => { onClose(); navigate('/credits'); }}
         />
 
