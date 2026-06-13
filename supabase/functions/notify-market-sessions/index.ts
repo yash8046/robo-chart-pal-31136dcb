@@ -119,8 +119,8 @@ async function buildMarketSnapshot(supabase: any, market: Market): Promise<Marke
         const sign = ch >= 0 ? "+" : "";
         return `${sym} ${sign}${ch.toFixed(2)}%`;
       };
-      const gainers = (data.gainers || []).slice(0, 2).map(fmt);
-      const losers = (data.losers || []).slice(0, 2).map(fmt);
+      const gainers = (data.gainers || []).slice(0, 3).map(fmt);
+      const losers = (data.losers || []).slice(0, 3).map(fmt);
       if (!gainers.length && !losers.length) return null;
       const parts: string[] = [];
       if (gainers.length) parts.push(`▲ ${gainers.join(", ")}`);
@@ -132,6 +132,51 @@ async function buildMarketSnapshot(supabase: any, market: Market): Promise<Marke
   })();
   snapshotCache.set(market, p);
   return p;
+}
+
+// --- Live crypto snapshot (Binance public 24h ticker) ---------------------
+let cryptoSnapshotPromise: Promise<MarketSnapshot | null> | null = null;
+const ALLOWED_CRYPTO_BASES = new Set([
+  "BTC","ETH","BNB","SOL","XRP","ADA","DOGE","TRX","TON","AVAX",
+  "LINK","DOT","MATIC","SHIB","LTC","BCH","NEAR","UNI","ATOM","ICP",
+  "APT","ARB","OP","FIL","HBAR","INJ","SUI","SEI","TIA","RNDR",
+  "PEPE","WIF","BONK","FLOKI","JUP","PYTH","ORDI",
+]);
+
+async function buildCryptoSnapshot(): Promise<MarketSnapshot | null> {
+  if (cryptoSnapshotPromise) return cryptoSnapshotPromise;
+  cryptoSnapshotPromise = (async (): Promise<MarketSnapshot | null> => {
+    try {
+      const res = await fetch("https://api.binance.com/api/v3/ticker/24hr");
+      if (!res.ok) return null;
+      const data = await res.json();
+      const movers: { base: string; change: number; price: number }[] = [];
+      for (const t of data) {
+        const sym = String(t.symbol || "");
+        if (!sym.endsWith("USDT")) continue;
+        const base = sym.slice(0, -4);
+        if (!ALLOWED_CRYPTO_BASES.has(base)) continue;
+        const change = parseFloat(t.priceChangePercent);
+        const price = parseFloat(t.lastPrice);
+        if (!isFinite(change) || !isFinite(price)) continue;
+        movers.push({ base, change, price });
+      }
+      if (!movers.length) return null;
+      const gainers = [...movers].sort((a, b) => b.change - a.change).slice(0, 3);
+      const losers = [...movers].sort((a, b) => a.change - b.change).slice(0, 3);
+      const fmt = (m: { base: string; change: number }) => {
+        const sign = m.change >= 0 ? "+" : "";
+        return `${m.base} ${sign}${m.change.toFixed(2)}%`;
+      };
+      const parts: string[] = [];
+      parts.push(`▲ ${gainers.map(fmt).join(", ")}`);
+      parts.push(`▼ ${losers.map(fmt).join(", ")}`);
+      return { body: parts.join(" · ") };
+    } catch {
+      return null;
+    }
+  })();
+  return cryptoSnapshotPromise;
 }
 
 Deno.serve(async (req) => {
