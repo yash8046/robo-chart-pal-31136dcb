@@ -1049,6 +1049,7 @@ export default function StockDetailPage() {
           <div className="flex items-baseline gap-3">
             <AnimatedNumber
               value={data.price}
+              cacheKey={`stock:${data.yahooSymbol || data.symbol}`}
               format={v => formatMoneyINR(v)}
               className="font-mono text-[32px] font-bold tracking-tight text-foreground"
             />
