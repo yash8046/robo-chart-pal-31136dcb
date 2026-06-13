@@ -54,11 +54,37 @@ export default function RateUsPopup() {
     markRated();
     setSubmitted(true);
     if (rating >= 4) {
-      // Always redirect to website for now. When iOS ships, branch on
-      // Capacitor.getPlatform() to send to PLAY_URL / APP_STORE_URL.
-      const url = WEB_URL;
-      setTimeout(() => {
-        try { window.open(url, '_blank'); } catch {}
+      // Native Android → Play Store. iOS (when available) → App Store.
+      // Web → public marketing site.
+      const isNative = Capacitor.isNativePlatform();
+      const platform = Capacitor.getPlatform();
+      const openExternal = async (url: string) => {
+        try {
+          if (isNative) {
+            const { Browser } = await import('@capacitor/browser');
+            await Browser.open({ url });
+          } else {
+            window.open(url, '_blank');
+          }
+        } catch {
+          try { window.open(url, '_blank'); } catch {}
+        }
+      };
+      setTimeout(async () => {
+        if (isNative && platform === 'android') {
+          // Try the Play Store app first; if it isn't installed the system
+          // browser opens the https fallback.
+          try {
+            const { Browser } = await import('@capacitor/browser');
+            await Browser.open({ url: PLAY_MARKET_URL });
+          } catch {
+            await openExternal(PLAY_WEB_URL);
+          }
+        } else if (isNative && platform === 'ios' && APP_STORE_URL) {
+          await openExternal(APP_STORE_URL);
+        } else {
+          await openExternal(WEB_URL);
+        }
       }, 600);
     }
     setTimeout(() => setOpen(false), 1600);
