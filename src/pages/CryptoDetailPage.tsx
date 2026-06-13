@@ -33,6 +33,11 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
 }) {
   const { candles } = useCryptoData(pair, interval);
   const { usdToInr } = useCryptoStore();
+  const activeCcy = useActiveCurrency();
+  // Crypto prices come from Binance in USD. Convert to INR ONLY when the user's
+  // active display currency is INR. Global / US users see raw USD prices.
+  const displayMul = activeCcy === 'USD' ? 1 : usdToInr;
+  const priceSym = activeCcy === 'USD' ? '$' : '₹';
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const indicatorRef = useRef<Map<string, any>>(new Map());
@@ -40,6 +45,7 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
   const [showMenu, setShowMenu] = useState(false);
   const [chartMode, setChartMode] = useState<'candle' | 'line'>('candle');
   const { awardXP } = useGamificationContext();
+
 
   const toggle = (key: IndicatorKey) => {
     setActiveIndicators(prev => {
