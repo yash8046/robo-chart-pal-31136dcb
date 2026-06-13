@@ -45,6 +45,9 @@ export function useUserRegion() {
       };
       setState(next);
       setActiveCurrency(next.display_currency);
+    } else {
+      setState(DEFAULT_STATE);
+      setActiveCurrency('INR');
     }
     setLoading(false);
   }, [user]);
@@ -104,6 +107,7 @@ export function useUserRegion() {
     };
     await (supabase as any).from('profiles').update(patch).eq('id', user.id);
     setState((s) => ({ ...s, ...patch }));
+    setActiveCurrency('INR');
   }, [user]);
 
   return { ...state, loading, refresh, update, completeRegionSelection, dismissLegacyInfo };
