@@ -106,16 +106,15 @@ export default function AlgoBotBubble() {
             initial={false}
             whileTap={{ scale: [1, 1.8], opacity: [0.8, 0], transition: { duration: 0.55, ease: 'easeOut' } }}
           />
-          {/* Main bubble */}
-          <motion.span
-            className="relative w-14 h-14 rounded-full bg-gradient-to-br from-primary via-primary/80 to-primary/40 backdrop-blur-xl flex items-center justify-center shadow-[0_8px_32px_hsl(var(--primary)/0.45),0_0_0_1px_hsl(var(--primary)/0.4)_inset] border border-primary/30 transition-all group-hover:shadow-[0_12px_36px_hsl(var(--primary)/0.6),0_0_0_1px_hsl(var(--primary)/0.6)_inset]"
-            whileTap={{ scale: [1, 0.85, 1.12, 0.96, 1], transition: { duration: 0.55, ease: [0.34, 1.56, 0.64, 1] } }}
+          {/* Main bubble — pointer-events-none so the parent button receives the click on touch devices */}
+          <span
+            className="relative w-14 h-14 rounded-full bg-gradient-to-br from-primary via-primary/80 to-primary/40 backdrop-blur-xl flex items-center justify-center shadow-[0_8px_32px_hsl(var(--primary)/0.45),0_0_0_1px_hsl(var(--primary)/0.4)_inset] border border-primary/30 transition-all group-hover:shadow-[0_12px_36px_hsl(var(--primary)/0.6),0_0_0_1px_hsl(var(--primary)/0.6)_inset] pointer-events-none"
           >
             <span className="text-primary-foreground"><AlgoBotFace size={32} /></span>
             {hasUnread && (
               <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-rose-500 ring-2 ring-background animate-pulse" />
             )}
-          </motion.span>
+          </span>
         </motion.button>
 
       )}
