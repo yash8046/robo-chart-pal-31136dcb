@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Night-mode override so the very first pre-Activity cold-start frame
+         (painted by the OS using the manifest theme's windowBackground) is
+         pitch-black instead of the light brand surface. MainActivity still
+         swaps to the user's persisted in-app theme inside onCreate. -->
+    <color name="splash_background">#000000</color>
+</resources>
