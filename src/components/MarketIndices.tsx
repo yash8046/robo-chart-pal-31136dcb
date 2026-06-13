@@ -61,14 +61,14 @@ const parseMarketNumber = (value: number | string | undefined) => {
 };
 
 const formatIndexPrice = (item: MarketTickerItem) => {
-  const isUSD = item.quoteCurrency === 'USD';
   const value = item.price;
   if (typeof value === 'string' && value.trim()) return value.replace(/^₹/, '');
   const parsed = parseMarketNumber(value);
   if (parsed <= 0) return '—';
-  const prefix = isUSD ? '' : '';
-  const formatted = parsed.toLocaleString('en-IN', { maximumFractionDigits: 2 });
-  return isUSD ? `₹${formatted}` : `${prefix}${formatted}`;
+  const symbol = item.displaySymbol ?? (item.quoteCurrency === 'USD' ? '₹' : '');
+  const locale = symbol === '$' ? 'en-US' : 'en-IN';
+  const formatted = parsed.toLocaleString(locale, { maximumFractionDigits: 2 });
+  return `${symbol}${formatted}`;
 };
 
 const formatChangePercent = (value: number | string) => {
