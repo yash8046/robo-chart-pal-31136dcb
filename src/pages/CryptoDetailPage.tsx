@@ -114,7 +114,8 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
       color: c.close >= c.open ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
     })));
 
-    const closes = candles.map(c => c.close * usdToInr);
+    const closes = candles.map(c => c.close * displayMul);
+
     const times = candles.map(c => c.time);
 
     if (activeIndicators.has('sma20')) {
