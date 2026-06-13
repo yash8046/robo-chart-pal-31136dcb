@@ -265,6 +265,20 @@ const resolved: Record<string, string> = (() => {
   } catch { return {}; }
 })();
 
+// Force-reset cached resolutions for any symbol with a local manual logo so the
+// local SVG takes effect even if a previous Storage/fallback URL was cached.
+try {
+  let changed = false;
+  for (const sym of Object.keys(LOCAL_MANUAL_LOGOS)) {
+    const expected = LOCAL_MANUAL_LOGOS[sym];
+    if (resolved[sym] && !resolved[sym].startsWith(expected)) {
+      delete resolved[sym];
+      changed = true;
+    }
+  }
+  if (changed) localStorage.setItem(STORAGE_KEY, JSON.stringify(resolved));
+} catch {}
+
 // Debounced persistence
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 function persist() {
