@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X, ChevronRight, ChevronLeft } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { isGuestMode, subscribeGuestMode } from '@/lib/guestMode';
+import { isGuestMode, setGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 
 type Step = {
   route: string;
@@ -79,6 +79,11 @@ export default function GuidedTour() {
 
   useEffect(() => {
     const forceTour = new URLSearchParams(window.location.search).get('tour') === '1';
+    if (forceTour && !guest) {
+      setGuestMode(true);
+      setGuest(true);
+      return;
+    }
     if (!guest && !forceTour) { setActive(false); return; }
     if (!forceTour && localStorage.getItem(TOUR_KEY)) return;
     const t = setTimeout(() => setActive(true), 1200);
