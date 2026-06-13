@@ -258,7 +258,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   })();
   const marketOpenLabel = assetType === 'crypto'
     ? '24×7'
-    : isUsAccountForStocks ? '9:30 AM ET' : '9:15 AM IST';
+    : isUsAccountForStocks ? '10:00 AM ET' : '9:30 AM IST';
   const executionTimeText = assetType === 'crypto'
     ? `${userClockForExec}${userTzShort ? ' ' + userTzShort : ''} (crypto runs 24×7)`
     : `${userClockForExec}${userTzShort ? ' ' + userTzShort : ''} (${marketOpenLabel})`;
