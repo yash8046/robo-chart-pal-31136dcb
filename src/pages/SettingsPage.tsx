@@ -237,32 +237,26 @@ export default function SettingsPage() {
 
               {/* New cash available preview */}
               <div className="mt-3 rounded-xl border border-border/30 bg-card/40 p-3">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">
-                  New cash available
-                </p>
                 {balances && previewRate ? (() => {
                   const prev = region.user_region;
                   const rate = previewRate;
                   const toSym = confirmSwitch === 'GLOBAL' ? '$' : '₹';
                   const locale = confirmSwitch === 'GLOBAL' ? 'en-US' : 'en-IN';
                   const fmt = (v: number) => toSym + v.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                  const compute = (inr: number) => {
-                    let nextInr = inr;
-                    if (prev === 'INDIA' && confirmSwitch === 'GLOBAL') nextInr = (inr / 100) * rate;
-                    else if (prev === 'GLOBAL' && confirmSwitch === 'INDIA') nextInr = (inr * 100) / rate;
-                    return confirmSwitch === 'GLOBAL' ? nextInr / rate : nextInr;
-                  };
-                  const stock = balances.find(b => b.market === 'stock')?.balance ?? 0;
-                  const crypto = balances.find(b => b.market === 'crypto')?.balance ?? 0;
+                  const totalInr = balances.reduce((s, b) => s + b.balance, 0);
+                  let nextInr = totalInr;
+                  if (prev === 'INDIA' && confirmSwitch === 'GLOBAL') nextInr = (totalInr / 100) * rate;
+                  else if (prev === 'GLOBAL' && confirmSwitch === 'INDIA') nextInr = (totalInr * 100) / rate;
+                  const displayed = confirmSwitch === 'GLOBAL' ? nextInr / rate : nextInr;
                   return (
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-muted-foreground">Stocks wallet</span>
-                        <span className="font-mono font-bold text-foreground">{fmt(compute(stock))}</span>
+                        <span className="text-muted-foreground">New cash available</span>
+                        <span className="font-mono font-bold text-foreground">{fmt(displayed)}</span>
                       </div>
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-muted-foreground">Crypto wallet</span>
-                        <span className="font-mono font-bold text-foreground">{fmt(compute(crypto))}</span>
+                      <div className="flex items-center justify-between text-[11px] pt-2 border-t border-border/15">
+                        <span className="text-muted-foreground">Exchange rate</span>
+                        <span className="font-mono font-bold text-foreground">1 USD = ₹100 (fixed)</span>
                       </div>
                     </div>
                   );
@@ -273,7 +267,8 @@ export default function SettingsPage() {
 
               {/* Warning bullets */}
               <ul className="mt-3 space-y-1.5 text-[10.5px] text-muted-foreground/90 leading-snug">
-                <li className="flex gap-1.5"><span className="text-warning">•</span><span>Open positions stay open — their P&amp;L will re-quote in the new currency.</span></li>
+                <li className="flex gap-1.5"><span className="text-warning">•</span><span>Cash is converted at a fixed reference rate of <span className="font-bold text-foreground">1 USD = ₹100</span> (not the live FX rate) to prevent misuse of virtual funds via repeated region switching.</span></li>
+                <li className="flex gap-1.5"><span className="text-warning">•</span><span>Open positions stay open — their P&amp;L will re-quote in the new currency at the live market rate.</span></li>
                 <li className="flex gap-1.5"><span className="text-warning">•</span><span>Past trade history remains in its original currency for accuracy.</span></li>
               </ul>
 
