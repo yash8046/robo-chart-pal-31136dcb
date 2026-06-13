@@ -384,8 +384,8 @@ export default function TradingChart({
           if (cancelled) return;
           const candleData = resp.candles.map(c => ({
             time: c.time as any,
-            open: +c.open.toFixed(2), high: +c.high.toFixed(2),
-            low: +c.low.toFixed(2), close: +c.close.toFixed(2),
+            open: +convertForDisplay(c.open).toFixed(2), high: +convertForDisplay(c.high).toFixed(2),
+            low: +convertForDisplay(c.low).toFixed(2), close: +convertForDisplay(c.close).toFixed(2),
           }));
           const volData = resp.candles.map(c => ({
             time: c.time as any, value: c.volume,
