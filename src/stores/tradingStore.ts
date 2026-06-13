@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
+import { getUsdToInrRate, subscribeToRate, formatAccountPriceFromInr } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { assertFreshStockQuote, isStockMarketOpen, isLikelyMarketHoliday, lastKnownStockPrice, logTradePrice, getMarketSession } from '@/lib/tradePriceSafety';
 import { displayStockSymbol } from '@/lib/displaySymbols';
@@ -10,7 +10,9 @@ import { isFeatureEnabled } from '@/lib/featureFlags';
 import { calculateCharges, calculateRealizedPnL, setExitChargeUsdInr, type ChargeMarket } from '@/lib/tradingCharges';
 import { requireAuth } from '@/lib/guestMode';
 
-const formatINR = (v: number) => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// Notifications/toasts: format amounts in the user's account currency
+// (₹ for India accounts, $ for global accounts) instead of always ₹.
+const formatINR = (v: number) => formatAccountPriceFromInr(v, { decimals: 2 });
 
 async function getFirstName(): Promise<string> {
   try {
