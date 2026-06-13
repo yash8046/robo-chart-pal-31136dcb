@@ -43,7 +43,7 @@ type PlanCard = {
 
 const PLAN_META: Record<PlanCode, { name: string; icon: typeof Zap; tone: 'starter' | 'trader' | 'pro'; ctaLabel: string; featuresKey: 'starter_plus' | 'trader' | 'pro' }> = {
   basic: { name: 'Basic', icon: Zap,   tone: 'starter', ctaLabel: 'Get Started', featuresKey: 'starter_plus' },
-  pro:   { name: 'Pro',   icon: Star,  tone: 'trader',  ctaLabel: 'Choose Plan', featuresKey: 'trader' },
+  pro:   { name: 'Pro',   icon: Star,  tone: 'trader',  ctaLabel: 'Go Pro',      featuresKey: 'trader' },
   elite: { name: 'Elite', icon: Crown, tone: 'pro',     ctaLabel: 'Go Elite',    featuresKey: 'pro' },
 };
 const PLAN_ORDER: PlanCode[] = ['basic', 'pro', 'elite'];
