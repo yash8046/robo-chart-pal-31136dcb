@@ -256,7 +256,7 @@ export default function SettingsPage() {
                       </div>
                       <div className="flex items-center justify-between text-[11px] pt-2 border-t border-border/15">
                         <span className="text-muted-foreground">Exchange rate</span>
-                        <span className="font-mono font-bold text-foreground">1 USD = ₹100 (fixed)</span>
+                        <span className="font-mono font-bold text-foreground">1 USD = ₹{previewRate ? previewRate.toFixed(2) : '—'}</span>
                       </div>
                     </div>
                   );
