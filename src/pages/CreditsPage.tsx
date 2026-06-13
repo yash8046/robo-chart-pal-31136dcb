@@ -370,7 +370,7 @@ export default function CreditsPage() {
         setPurchaseCelebration({ title: 'Plan Activated', subtitle: 'Auto-renewing monthly. Manage anytime in Profile.', creditsAdded: res.creditsAdded });
         return;
       }
-      const result = await purchaseSubscription(productId);
+      const result = await purchaseSubscription(productId, offerToken);
       if (result) {
         const { verified } = await processPurchaseFailSafe(result, 'subs');
         await fetchCredits();
