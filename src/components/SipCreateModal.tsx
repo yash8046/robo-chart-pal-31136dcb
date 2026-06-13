@@ -379,7 +379,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
                 <Minus className="w-4 h-4" strokeWidth={2.5} />
               </button>
               <div className="flex-1 flex items-center justify-center gap-1">
-                <span className="text-2xl font-bold text-primary">₹</span>
+                <span className="text-2xl font-bold text-primary">{currencySymbol}</span>
                 <input
                   ref={amountRef}
                   type="number"
