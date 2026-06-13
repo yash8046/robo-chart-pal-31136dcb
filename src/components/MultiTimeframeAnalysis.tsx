@@ -143,7 +143,13 @@ export default function MultiTimeframeAnalysis({
     let cancelled = false;
     setRows(TIMEFRAMES.map(t => ({ key: t.key, loading: true })));
 
-    TIMEFRAMES.forEach(async (tf) => {
+    // Throttled pool — Android WebView OOM-crashes if all 9 timeframes
+    // fetch + run heavy indicator math concurrently. Process 2 at a time
+    // and yield to the event loop between batches so the renderer can GC.
+    const POOL_SIZE = 2;
+    const queue = [...TIMEFRAMES];
+
+    const runOne = async (tf: TFRow) => {
       try {
         const data = await fetchYahooFinanceData(symbol, tf.key, false, marketRegion);
         if (cancelled) return;
@@ -154,6 +160,9 @@ export default function MultiTimeframeAnalysis({
         const candles: OHLCV[] = data.candles.map(c => ({
           time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
         }));
+        // Yield before CPU-heavy compute so we don't block the UI thread
+        await new Promise(r => setTimeout(r, 0));
+        if (cancelled) return;
         const summary = generateTechnicalSummary(candles);
         if (cancelled) return;
         if (!summary) {
@@ -171,7 +180,19 @@ export default function MultiTimeframeAnalysis({
         if (cancelled) return;
         setRows(prev => prev.map(r => r.key === tf.key ? { ...r, loading: false, error: 'Failed' } : r));
       }
-    });
+    };
+
+    const worker = async () => {
+      while (!cancelled && queue.length) {
+        const tf = queue.shift();
+        if (!tf) return;
+        await runOne(tf);
+        // Small gap between tasks → lets WebView reclaim memory
+        await new Promise(r => setTimeout(r, 60));
+      }
+    };
+
+    for (let i = 0; i < POOL_SIZE; i++) worker();
 
     return () => { cancelled = true; };
   }, [symbol, marketRegion]);
