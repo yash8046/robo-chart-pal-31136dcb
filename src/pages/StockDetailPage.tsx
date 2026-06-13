@@ -344,7 +344,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
       liveBarsRef.current = [];
       indicatorSeriesRef.current.clear();
     };
-  }, [candles, activeIndicators, chartMode, timeframe, marketRegion]);
+  }, [candles, activeIndicators, chartMode, timeframe, marketRegion, activeCcy]);
 
   // Live tick during market hours — only meaningful on the intraday 1D view
   // (which uses 5-minute bars). Mutate the open bar in place; do NOT call
