@@ -540,7 +540,11 @@ export default function TradingChart({
     const full = candleDataRef.current;
     const data = replay.enabled ? full.slice(0, Math.max(1, replay.index + 1)) : full;
     try { applyPriceData(seriesApi, data, chartType); } catch {}
-  }, [replay.enabled, replay.index, seriesApi, chartType, totalBars]);
+    // Auto-follow the latest replay bar while playing so it never falls off-screen.
+    if (replay.enabled && replay.playing && chartApi) {
+      try { chartApi.timeScale().scrollToRealTime(); } catch {}
+    }
+  }, [replay.enabled, replay.index, replay.playing, seriesApi, chartApi, chartType, totalBars]);
 
   const isDrawingActive = drawingMode !== 'none';
   const hasDrawings = drawings.length > 0;
