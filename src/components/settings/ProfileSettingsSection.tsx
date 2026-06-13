@@ -63,8 +63,14 @@ export default function ProfileSettingsSection({
         const merged = { ...EMPTY, ...data };
         setSaved(merged);
         setRow(merged);
+        // Sync next-themes with stored DB preference so both toggles agree.
+        const pref = (data as any).theme_preference;
+        if ((pref === 'system' || pref === 'dark' || pref === 'light') && pref !== currentTheme) {
+          setTheme(pref);
+        }
       }
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   const dirty = !isEqual(row, saved);
