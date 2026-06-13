@@ -727,7 +727,7 @@ export default function CreditsPage() {
               </div>
 
               {/* Cards — horizontal scroll on mobile, 3-col grid on desktop */}
-              <div className="grid grid-cols-3 gap-2 sm:gap-4">
+              <div className="grid grid-cols-3 gap-3 sm:gap-5">
                 {(billingCycle === 'monthly' ? PLAN_CARDS : YEARLY_PLAN_CARDS).map((p) => {
                   const isCurrent = p.id === plan;
                   const isPopular = p.id === 'trader';
@@ -741,8 +741,8 @@ export default function CreditsPage() {
                     <article
                       key={p.id}
                       className={cn(
-                        'group relative flex flex-col rounded-[20px] backdrop-blur-xl transition-all duration-300 ease-material',
-                        isPopular ? 'sm:z-10 sm:-my-1.5 sm:scale-[1.04]' : ''
+                        'group relative flex flex-col rounded-[22px] backdrop-blur-xl transition-all duration-300 ease-material',
+                        isPopular ? 'sm:z-10 sm:-my-2 sm:scale-[1.04]' : ''
                       )}
                       style={{
                         background: isPopular
@@ -759,7 +759,7 @@ export default function CreditsPage() {
                       {isPopular && (
                         <span
                           aria-hidden
-                          className="pointer-events-none absolute -inset-px rounded-[20px] opacity-60"
+                          className="pointer-events-none absolute -inset-px rounded-[22px] opacity-60"
                           style={{
                             background: 'linear-gradient(135deg, hsl(var(--primary) / 0.35), transparent 50%, hsl(190 90% 55% / 0.30))',
                             mask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
@@ -775,7 +775,7 @@ export default function CreditsPage() {
                       {isPopular && (
                         <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap">
                           <span
-                            className="inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[7px] font-black uppercase tracking-[0.14em] text-primary-foreground sm:px-2 sm:py-0.5 sm:text-[8px]"
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.14em] text-primary-foreground sm:px-2.5 sm:py-1 sm:text-[9px]"
                             style={{
                               background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 90% 55%))',
                               boxShadow: '0 4px 14px -2px hsl(var(--primary) / 0.55), 0 0 0 3px hsl(var(--background))',
@@ -786,11 +786,11 @@ export default function CreditsPage() {
                         </div>
                       )}
 
-                      <div className="flex flex-1 flex-col p-2.5 pt-2.5 sm:p-4">
+                      <div className="flex flex-1 flex-col p-4 pt-4 sm:p-6">
                         {/* Header */}
                         <div className="flex flex-col items-center text-center">
                           <div
-                            className="mb-1.5 grid h-6 w-6 place-items-center rounded-lg sm:mb-2.5 sm:h-10 sm:w-10 sm:rounded-xl"
+                            className="mb-2.5 grid h-9 w-9 place-items-center rounded-xl sm:mb-3.5 sm:h-12 sm:w-12 sm:rounded-2xl"
                             style={{
                               background: isPopular
                                 ? 'linear-gradient(135deg, hsl(var(--primary) / 0.30), hsl(190 90% 55% / 0.18))'
@@ -798,63 +798,63 @@ export default function CreditsPage() {
                               boxShadow: isPopular ? '0 0 16px hsl(var(--primary) / 0.30)' : 'none',
                             }}
                           >
-                            <Icon className={cn('h-3.5 w-3.5 sm:h-5 sm:w-5', isPopular ? 'text-primary' : 'text-muted-foreground')} />
+                            <Icon className={cn('h-5 w-5 sm:h-6 sm:w-6', isPopular ? 'text-primary' : 'text-muted-foreground')} />
                           </div>
-                          <h3 className="text-[10px] font-bold leading-none tracking-tight text-foreground sm:text-[15px]">{p.name}</h3>
+                          <h3 className="text-[13px] font-bold leading-none tracking-tight text-foreground sm:text-[17px]">{p.name}</h3>
                         </div>
 
                         {/* Price block */}
-                        <div className="mt-2 flex min-h-0 flex-col items-center justify-center text-center sm:mt-4 sm:min-h-[72px]">
+                        <div className="mt-3 flex min-h-0 flex-col items-center justify-center text-center sm:mt-5 sm:min-h-[88px]">
                           {p.offerBadge && (
                             <span
-                              className="mb-0.5 inline-flex items-center rounded-full px-1.5 py-px text-[7px] font-black uppercase tracking-wider sm:mb-1 sm:px-2 sm:py-0.5 sm:text-[9px]"
+                              className="mb-1 inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider sm:mb-1.5 sm:px-2.5 sm:py-1 sm:text-[11px]"
                               style={{ background: 'hsl(var(--gain) / 0.18)', color: 'hsl(var(--gain))' }}
                             >
                               {p.offerBadge}
                             </span>
                           )}
                           {p.originalPrice && (
-                            <span className="text-[8px] font-medium text-muted-foreground line-through leading-none sm:text-[10px]">
+                            <span className="text-[10px] font-medium text-muted-foreground line-through leading-none sm:text-xs">
                               {p.originalPrice}
                             </span>
                           )}
-                          <div className="mt-0.5 flex items-baseline justify-center gap-0.5">
+                          <div className="mt-1 flex items-baseline justify-center gap-0.5">
                             <span
                               className={cn(
                                 'font-black leading-none tracking-tight text-foreground',
-                                isPopular ? 'text-sm sm:text-[24px]' : 'text-sm sm:text-[21px]'
+                                isPopular ? 'text-[17px] sm:text-[32px]' : 'text-[17px] sm:text-[28px]'
                               )}
                             >
                               {p.price}
                             </span>
                           </div>
-                          <span className="mt-0.5 text-[8px] font-medium text-muted-foreground leading-none sm:mt-1 sm:text-[10px]">
+                          <span className="mt-1 text-[10px] font-medium text-muted-foreground leading-none sm:mt-1.5 sm:text-xs">
                             {p.period}
                           </span>
                         </div>
 
                         {/* Divider */}
                         <div
-                          className="my-2 h-px w-full sm:my-4"
+                          className="my-3 h-px w-full sm:my-5"
                           style={{ background: 'linear-gradient(90deg, transparent, hsl(var(--border) / 0.7), transparent)' }}
                         />
 
                         {/* Features */}
-                        <ul className="flex flex-1 flex-col gap-1.5 sm:gap-2.5">
-                          {p.features.slice(0, 4).map((feature) => (
-                            <li key={feature} className="flex items-start gap-1.5 sm:gap-2">
+                        <ul className="flex flex-1 flex-col gap-2 sm:gap-3">
+                          {p.features.map((feature) => (
+                            <li key={feature} className="flex items-start gap-2 sm:gap-2.5">
                               <span
-                                className="mt-0.5 grid h-2.5 w-2.5 shrink-0 place-items-center rounded-full sm:h-3.5 sm:w-3.5"
+                                className="mt-0.5 grid h-3 w-3 shrink-0 place-items-center rounded-full sm:h-4 sm:w-4"
                                 style={{
                                   background: isPopular ? 'hsl(var(--primary) / 0.18)' : 'hsl(var(--gain) / 0.15)',
                                 }}
                               >
                                 <Check
-                                  className={cn('h-1.5 w-1.5 sm:h-2 sm:w-2', isPopular ? 'text-primary' : 'text-gain')}
+                                  className={cn('h-2 w-2 sm:h-2.5 sm:w-2.5', isPopular ? 'text-primary' : 'text-gain')}
                                   strokeWidth={3.5}
                                 />
                               </span>
-                              <span className="text-[8px] font-medium leading-snug text-foreground/85 sm:text-[11px]">{feature}</span>
+                              <span className="text-[10px] font-medium leading-snug text-foreground/85 sm:text-[13px]">{feature}</span>
                             </li>
                           ))}
                         </ul>
@@ -864,7 +864,7 @@ export default function CreditsPage() {
                           onClick={() => handleUpgrade(p.id, p.offerToken)}
                           disabled={isCurrent || loadingThis}
                           className={cn(
-                            'mt-3 flex h-8 w-full items-center justify-center gap-1 rounded-lg text-[9px] font-extrabold tracking-wide transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 sm:mt-5 sm:h-11 sm:rounded-xl sm:text-[11px]',
+                            'mt-4 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl text-[11px] font-extrabold tracking-wide transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 sm:mt-6 sm:h-12 sm:text-[13px]',
                             isPopular ? 'text-primary-foreground' : isCurrent ? 'text-muted-foreground' : 'border text-foreground'
                           )}
                           style={
@@ -879,7 +879,7 @@ export default function CreditsPage() {
                           }
                         >
                           {loadingThis ? (
-                            <Loader2 className="h-3 w-3 animate-spin sm:h-3.5 sm:w-3.5" />
+                            <Loader2 className="h-3.5 w-3.5 animate-spin sm:h-4 sm:w-4" />
                           ) : isCurrent ? (
                             'Active'
                           ) : (
