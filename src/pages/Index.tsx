@@ -260,30 +260,6 @@ const Index = () => {
                 )}
               </div>
 
-              {/* Tabs */}
-              <div data-tour="home-tabs" className={`inline-flex w-fit max-w-full p-1 rounded-full glass-surface border border-border/40 ${isCompactDesktop ? 'order-last' : ''}`}>
-                {(isCompactDesktop ? TABS : DESKTOP_TABS).map(tab => {
-                  const isActive = activeTab === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      onClick={() => setActiveTab(tab.key)}
-                      className={getHomeTabClass(isActive, 'desktop')}
-                    >
-                      {isActive && (
-                        <motion.div
-                          layoutId="desktop-tab-pill"
-                          transition={{ type: 'tween', duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
-                          style={{ willChange: 'transform' }}
-                          className="absolute inset-0 rounded-full bg-primary/15 ring-1 ring-primary/25 -z-10"
-                        />
-                      )}
-                      <tab.icon className="w-4 h-4" />
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
 
               {/* Right: region + credits + profile */}
               <div className="flex items-center gap-3 flex-shrink-0 ml-auto">
