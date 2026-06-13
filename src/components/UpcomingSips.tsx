@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarClock, Repeat2, ChevronRight } from 'lucide-react';
 import { useSipPlans } from '@/hooks/useSipData';
+import { formatCashINR } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 /**
  * Compact "queued" view of upcoming SIP runs. Shown above OpenOrders /
