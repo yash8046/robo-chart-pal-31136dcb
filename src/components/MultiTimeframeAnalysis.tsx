@@ -218,6 +218,27 @@ export default function MultiTimeframeAnalysis({
         )}
       </div>
 
+      {/* Market session banner */}
+      {!session.isOpen && session.bannerText && (
+        <div
+          className="flex items-start gap-2 px-3 py-2 rounded-xl"
+          style={{
+            background: 'hsl(38 92% 50% / 0.08)',
+            border: '1px solid hsl(38 92% 50% / 0.22)',
+          }}
+        >
+          <CalendarClock className="w-3.5 h-3.5 text-warning flex-shrink-0 mt-0.5" />
+          <div className="flex-1 min-w-0">
+            <div className="text-[10px] font-bold text-warning uppercase tracking-wider mb-0.5">
+              {session.reason === 'weekend' ? 'Weekend · Market Closed'
+                : session.reason === 'after-hours' ? 'After Hours · Market Closed'
+                : 'Pre-Market'}
+            </div>
+            <p className="text-[9px] text-foreground/75 leading-relaxed">{session.bannerText}</p>
+          </div>
+        </div>
+      )}
+
       {/* Timeframe rows */}
       <div className="space-y-1.5">
         {TIMEFRAMES.map((tf) => {
