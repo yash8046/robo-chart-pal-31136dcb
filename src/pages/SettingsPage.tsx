@@ -21,21 +21,23 @@ export default function SettingsPage() {
   const [confirmSwitch, setConfirmSwitch] = useState<UserRegion | null>(null);
   const [switching, setSwitching] = useState(false);
   const [previewRate, setPreviewRate] = useState<number | null>(null);
-  const [balances, setBalances] = useState<{ market: string; balance: number }[] | null>(null);
+  const [cashBalance, setCashBalance] = useState<number | null>(null);
   const [prefs, setPrefs] = useState<Record<string, boolean>>({});
 
   // Load live FX rate + current balances whenever the confirm modal opens so
   // we can preview the post-switch cash available to the user.
   useEffect(() => {
-    if (!confirmSwitch || !user) { setPreviewRate(null); setBalances(null); return; }
+    if (!confirmSwitch || !user) { setPreviewRate(null); setCashBalance(null); return; }
     let cancelled = false;
     getUsdToInrRate().then((r) => { if (!cancelled) setPreviewRate(r); }).catch(() => {});
     (async () => {
       const { data } = await (supabase as any)
         .from('portfolio_balance')
-        .select('market, balance')
-        .eq('user_id', user.id);
-      if (!cancelled) setBalances(Array.isArray(data) ? data.map((r: any) => ({ market: r.market, balance: Number(r.balance) || 0 })) : []);
+        .select('balance')
+        .eq('user_id', user.id)
+        .eq('market', 'stock')
+        .maybeSingle();
+      if (!cancelled) setCashBalance(Number(data?.balance) || 0);
     })();
     return () => { cancelled = true; };
   }, [confirmSwitch, user]);
@@ -81,26 +83,27 @@ export default function SettingsPage() {
       //                      displayed_inr_after  = displayed_usd_before * 100
       //                      new_stored_inr = stored_inr * 100 / live_rate
       const prev = region.user_region;
-      const { data: balances } = await (supabase as any)
+      const { data: cashRow } = await (supabase as any)
         .from('portfolio_balance')
-        .select('market, balance')
-        .eq('user_id', user.id);
+        .select('balance')
+        .eq('user_id', user.id)
+        .eq('market', 'stock')
+        .maybeSingle();
 
-      if (Array.isArray(balances) && prev !== next) {
-        for (const row of balances) {
-          const cur = Number(row.balance) || 0;
-          let nextInr = cur;
-          if (prev === 'INDIA' && next === 'GLOBAL') {
-            nextInr = (cur / 100) * rate;
-          } else if (prev === 'GLOBAL' && next === 'INDIA') {
-            nextInr = (cur * 100) / rate;
-          }
-          await (supabase as any)
-            .from('portfolio_balance')
-            .update({ balance: nextInr })
-            .eq('user_id', user.id)
-            .eq('market', row.market);
+      if (cashRow && prev !== next) {
+        const cur = Number(cashRow.balance) || 0;
+        let nextInr = cur;
+        if (prev === 'INDIA' && next === 'GLOBAL') {
+          nextInr = (cur / 100) * rate;
+        } else if (prev === 'GLOBAL' && next === 'INDIA') {
+          nextInr = (cur * 100) / rate;
         }
+        await (supabase as any)
+          .from('portfolio_balance')
+          .update({ balance: nextInr })
+          .eq('user_id', user.id)
+          .eq('market', 'stock');
+        window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: nextInr } }));
       }
 
       await region.update({
@@ -183,7 +186,7 @@ export default function SettingsPage() {
               })}
             </div>
             <p className="text-[10px] text-muted-foreground/60 mt-2 px-1">
-              Switching regions changes display currency only. Existing balances and trade history are preserved.
+              Switching regions converts your available virtual cash at the fixed reference rate. Existing positions and trade history are preserved.
             </p>
           </section>
 
@@ -230,24 +233,21 @@ export default function SettingsPage() {
                     Switch to {confirmSwitch === 'GLOBAL' ? 'Global ($)' : 'Indian (₹)'} mode?
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-1 leading-snug">
-                    Your paper-money balance will be <span className="font-bold text-foreground">converted</span> to {confirmSwitch === 'GLOBAL' ? 'USD' : 'INR'} at the current live mid-market exchange rate.
+                    Your paper-money balance will be <span className="font-bold text-foreground">converted</span> to {confirmSwitch === 'GLOBAL' ? 'USD' : 'INR'} at the fixed virtual-funds exchange rate.
                   </p>
                 </div>
               </div>
 
               {/* New cash available preview */}
               <div className="mt-3 rounded-xl border border-border/30 bg-card/40 p-3">
-                {balances && previewRate ? (() => {
+                {cashBalance !== null && (region.user_region !== 'GLOBAL' || confirmSwitch !== 'INDIA' || previewRate) ? (() => {
                   const prev = region.user_region;
-                  const rate = previewRate;
                   const toSym = confirmSwitch === 'GLOBAL' ? '$' : '₹';
                   const locale = confirmSwitch === 'GLOBAL' ? 'en-US' : 'en-IN';
                   const fmt = (v: number) => toSym + v.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                  const totalInr = balances.reduce((s, b) => s + b.balance, 0);
-                  let nextInr = totalInr;
-                  if (prev === 'INDIA' && confirmSwitch === 'GLOBAL') nextInr = (totalInr / 100) * rate;
-                  else if (prev === 'GLOBAL' && confirmSwitch === 'INDIA') nextInr = (totalInr * 100) / rate;
-                  const displayed = confirmSwitch === 'GLOBAL' ? nextInr / rate : nextInr;
+                  let displayed = cashBalance;
+                  if (prev === 'INDIA' && confirmSwitch === 'GLOBAL') displayed = cashBalance / 100;
+                  else if (prev === 'GLOBAL' && confirmSwitch === 'INDIA' && previewRate) displayed = (cashBalance / previewRate) * 100;
                   return (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-[11px]">
