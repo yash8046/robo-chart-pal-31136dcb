@@ -66,9 +66,11 @@ export default function GuidedTour() {
   }, []);
 
   useEffect(() => {
+    // Allow ?tour=1 to force the tour for preview / QA regardless of mode.
+    const forceTour = new URLSearchParams(window.location.search).get('tour') === '1';
     // Only run the guided tour for first-time guest sessions.
-    if (!guest) { setActive(false); return; }
-    if (localStorage.getItem(TOUR_KEY)) return;
+    if (!guest && !forceTour) { setActive(false); return; }
+    if (!forceTour && localStorage.getItem(TOUR_KEY)) return;
     const t = setTimeout(() => setActive(true), 1200);
     return () => clearTimeout(t);
   }, [guest]);
