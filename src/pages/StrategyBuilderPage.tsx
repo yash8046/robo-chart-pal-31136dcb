@@ -496,7 +496,7 @@ export default function StrategyBuilderPage() {
         const raw = await fetchKlines(symbol, interval, 1000);
         allCandles = raw.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
       } else {
-        const tfMap: Record<string, string> = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '1H', '4h': '4H', '1d': '1D', '1w': '1W' };
+        const tfMap: Record<string, string> = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '1H', '4h': '4H', '1d': '1D', '1w': '1W', '1M': '1M', '3M': '3M', '6M': '6M', '1Y': '1Y' };
         const tf = tfMap[interval] || '1D';
         const selectedStock = stockOptions.find(stock => stock.symbol === symbol);
         const yahooSymbol = selectedStock?.yahoo_symbol || symbol;
