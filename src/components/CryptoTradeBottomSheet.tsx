@@ -6,7 +6,7 @@ import { useCryptoStore } from '@/stores/cryptoStore';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useSipTransactions } from '@/hooks/useSipData';
 import { useGamificationContext } from '@/contexts/GamificationContext';
-import { formatINR, formatMoneyINR, formatPrice, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
+import { formatINR, formatMoneyINR, formatPrice, formatCashINR, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { calculateCharges } from '@/lib/tradingCharges';
 import { trackActionForAd } from '@/lib/adService';
