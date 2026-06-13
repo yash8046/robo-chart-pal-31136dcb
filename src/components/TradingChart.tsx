@@ -328,7 +328,7 @@ export default function TradingChart({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [selectedSymbol, marketRegion, seriesApi, tfBucketSec, chartType]);
+  }, [selectedSymbol, marketRegion, seriesApi, tfBucketSec, chartType, convertForDisplay]);
 
   useEffect(() => {
     if (!chartRef.current) return;
