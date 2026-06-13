@@ -1,10 +1,11 @@
-import { formatINR, formatMoneyINR, formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { formatPrice } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import CryptoLogo from '@/components/CryptoLogo';
 import { useCryptoPersonalization } from '@/hooks/useCryptoPersonalization';
 import { type RecentlyViewedCrypto } from '@/lib/recentlyViewedCrypto';
 
-const formatPrice = (price: number) => price > 0 ? formatMoneyINR(price, { decimals: 2 }) : '—';
+// Crypto prices are sourced in USD from Binance — convert to the active currency.
+const formatCryptoPrice = (price: number) => price > 0 ? formatPrice(price, 'USD', { decimals: 2 }) : '—';
 
 function RecentlyViewedCryptoItem({ crypto, onClick }: { crypto: RecentlyViewedCrypto; onClick: () => void }) {
   return (
