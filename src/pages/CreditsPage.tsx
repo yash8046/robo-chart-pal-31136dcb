@@ -774,6 +774,14 @@ export default function CreditsPage() {
 
                         {/* Price block */}
                         <div className="mt-2 flex flex-col items-center text-center">
+                          {p.offerBadge && (
+                            <span
+                              className="mb-1 inline-flex items-center rounded-full px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider"
+                              style={{ background: 'hsl(var(--gain) / 0.18)', color: 'hsl(var(--gain))' }}
+                            >
+                              {p.offerBadge}
+                            </span>
+                          )}
                           {p.originalPrice && (
                             <span className="text-[10px] font-medium text-muted-foreground line-through leading-none">
                               {p.originalPrice}
@@ -815,7 +823,7 @@ export default function CreditsPage() {
 
                         {/* CTA */}
                         <button
-                          onClick={() => handleUpgrade(p.id)}
+                          onClick={() => handleUpgrade(p.id, p.offerToken)}
                           disabled={isCurrent || loadingThis}
                           className={cn(
                             'mt-3 flex h-9 w-full items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold tracking-wide transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60',
