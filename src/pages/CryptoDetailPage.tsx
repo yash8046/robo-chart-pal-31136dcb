@@ -33,6 +33,11 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
 }) {
   const { candles } = useCryptoData(pair, interval);
   const { usdToInr } = useCryptoStore();
+  const activeCcy = useActiveCurrency();
+  // Crypto prices come from Binance in USD. Convert to INR ONLY when the user's
+  // active display currency is INR. Global / US users see raw USD prices.
+  const displayMul = activeCcy === 'USD' ? 1 : usdToInr;
+  const priceSym = activeCcy === 'USD' ? '$' : '₹';
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const indicatorRef = useRef<Map<string, any>>(new Map());
@@ -40,6 +45,7 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
   const [showMenu, setShowMenu] = useState(false);
   const [chartMode, setChartMode] = useState<'candle' | 'line'>('candle');
   const { awardXP } = useGamificationContext();
+
 
   const toggle = (key: IndicatorKey) => {
     setActiveIndicators(prev => {
@@ -68,8 +74,12 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
       crosshair: { mode: 0 },
       rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.2 } },
       timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
+      localization: {
+        priceFormatter: (p: number) => priceSym + p.toLocaleString(activeCcy === 'USD' ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      },
       handleScroll: { vertTouchDrag: false },
     });
+
     chartRef.current = chart;
 
     if (chartMode === 'candle') {
@@ -80,8 +90,8 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
       });
       candleSeries.setData(candles.map(c => ({
         time: c.time as any,
-        open: c.open * usdToInr, high: c.high * usdToInr,
-        low: c.low * usdToInr, close: c.close * usdToInr,
+        open: c.open * displayMul, high: c.high * displayMul,
+        low: c.low * displayMul, close: c.close * displayMul,
       })));
     } else {
       const areaSeries = chart.addSeries(AreaSeries, {
@@ -92,9 +102,10 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
       });
       areaSeries.setData(candles.map(c => ({
         time: c.time as any,
-        value: c.close * usdToInr,
+        value: c.close * displayMul,
       })));
     }
+
 
     const volSeries = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol' });
     chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
@@ -103,7 +114,8 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
       color: c.close >= c.open ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
     })));
 
-    const closes = candles.map(c => c.close * usdToInr);
+    const closes = candles.map(c => c.close * displayMul);
+
     const times = candles.map(c => c.time);
 
     if (activeIndicators.has('sma20')) {
@@ -143,9 +155,10 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
       chartRef.current = null;
       indicatorRef.current.clear();
     };
-  }, [candles, activeIndicators, usdToInr, chartMode]);
+  }, [candles, activeIndicators, displayMul, priceSym, activeCcy, chartMode]);
 
-  const closes = candles.map(c => c.close * usdToInr);
+  const closes = candles.map(c => c.close * displayMul);
+
   const rsiVals = activeIndicators.has('rsi') ? calcRSI(closes, 14) : [];
   const macdData = activeIndicators.has('macd') ? calcMACD(closes) : null;
   const latestRSI = rsiVals.length ? rsiVals[rsiVals.length - 1] : null;
