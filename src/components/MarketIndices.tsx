@@ -78,7 +78,7 @@ const formatChangePercent = (value: number | string) => {
 function MarketTickerSkeleton() {
   return (
     <div className="flex min-w-max items-center gap-x-6">
-      {INDEX_PLACEHOLDERS.map((item) => (
+      {IN_PLACEHOLDERS.map((item) => (
         <div key={item.symbol} className="flex items-center gap-x-2">
           <div className="h-4 w-16 animate-pulse rounded bg-muted" />
           <div className="h-4 w-20 animate-pulse rounded bg-muted" />
