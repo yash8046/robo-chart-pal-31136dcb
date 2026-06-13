@@ -1512,41 +1512,153 @@ export default function BacktestPage() {
           )}
 
 
-          {/* Strategy Presets — Card-based layout */}
-          <div className="glass-card rounded-2xl p-4 space-y-3">
-            <SectionHeader icon={<Activity className="w-3.5 h-3.5 text-primary" />} title="Strategy Pattern" color="bg-primary/10" />
-            <div className="flex flex-wrap gap-2">
-              {allPresets.map(preset => (
-                <div key={preset.id} className="flex items-center gap-1">
-                  <button
-                    onClick={() => applyPreset(preset.id)}
-                    className={`pill-chip px-3.5 py-2 text-[10px] sm:text-xs rounded-full active:scale-[0.96] font-medium transition-all duration-200 ${
-                      selectedPreset === preset.id
-                        ? 'pill-chip-active text-primary-foreground font-bold'
-                        : 'glass-card text-muted-foreground hover:text-foreground'
-                    }`}
-                    title={preset.description}
-                  >
-                    {preset.name}
-                  </button>
-                  <StrategyInfoButton
-                    title={preset.name}
-                    description={preset.description}
-                    about={BUILTIN_PRESET_EXPLAINERS[preset.id]?.about}
-                    works={BUILTIN_PRESET_EXPLAINERS[preset.id]?.works}
-                    bestFor={BUILTIN_PRESET_EXPLAINERS[preset.id]?.bestFor}
-                  />
-                  {preset.isCustom && (
-                    <button onClick={() => deleteCustomPreset(preset.id)} className="p-1 text-loss/40 hover:text-loss transition-colors">
-                      <X className="w-3 h-3" />
+          {/* Strategy Pattern — refined picker with detail card */}
+          <section className="space-y-3">
+            <header className="flex items-baseline justify-between px-1">
+              <h2 className="text-[15px] font-semibold text-foreground tracking-tight">Strategy</h2>
+              <span className="text-[11px] text-muted-foreground/70">{allPresets.length} patterns</span>
+            </header>
+
+            {/* Chips — premium segmented look, no inline info icons */}
+            <div
+              className="rounded-2xl p-3"
+              style={{
+                background: 'hsl(var(--card) / 0.5)',
+                border: '1px solid hsl(var(--border) / 0.3)',
+                boxShadow: 'inset 0 1px 0 hsl(var(--foreground) / 0.025)',
+              }}
+            >
+              <div className="flex flex-wrap gap-1.5">
+                {allPresets.map(preset => {
+                  const active = selectedPreset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      onClick={() => applyPreset(preset.id)}
+                      className={`group relative px-3 py-2 text-[12px] rounded-xl min-h-[36px] transition-all duration-200 active:scale-[0.97] ${
+                        active ? 'text-primary font-semibold' : 'text-muted-foreground/90 hover:text-foreground font-medium'
+                      }`}
+                      style={
+                        active
+                          ? {
+                              background: 'linear-gradient(180deg, hsl(var(--primary) / 0.16), hsl(var(--primary) / 0.08))',
+                              border: '1px solid hsl(var(--primary) / 0.3)',
+                              boxShadow: '0 1px 0 hsl(var(--foreground) / 0.04) inset',
+                            }
+                          : {
+                              background: 'hsl(var(--secondary) / 0.5)',
+                              border: '1px solid transparent',
+                            }
+                      }
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        {preset.name}
+                        {preset.isCustom && (
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            onClick={(e) => { e.stopPropagation(); deleteCustomPreset(preset.id); }}
+                            className="opacity-40 hover:opacity-100 text-loss"
+                          >
+                            <X className="w-3 h-3" />
+                          </span>
+                        )}
+                      </span>
                     </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Strategy detail card — sparkline · win-rate · risk meter */}
+            {(() => {
+              const active = allPresets.find(p => p.id === selectedPreset);
+              if (!active) return null;
+              const meta = STRATEGY_META[active.id];
+              const explainer = BUILTIN_PRESET_EXPLAINERS[active.id];
+              return (
+                <div
+                  className="rounded-2xl p-4 space-y-3.5 animate-fade-in"
+                  style={{
+                    background: 'hsl(var(--card) / 0.7)',
+                    border: '1px solid hsl(var(--border) / 0.35)',
+                    boxShadow: '0 1px 0 hsl(var(--foreground) / 0.03) inset, 0 6px 20px hsl(0 0% 0% / 0.18)',
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <div className="text-[14px] font-semibold text-foreground tracking-tight truncate">
+                        {active.name}
+                      </div>
+                      <div className="text-[11.5px] text-muted-foreground/80 leading-relaxed">
+                        {active.description}
+                      </div>
+                    </div>
+                    {/* Mini sparkline */}
+                    {meta && (
+                      <svg viewBox="0 0 108 32" className="w-[88px] h-8 flex-shrink-0">
+                        <defs>
+                          <linearGradient id={`spark-${active.id}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity="0.35" />
+                            <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity="0" />
+                          </linearGradient>
+                        </defs>
+                        <path d={`${meta.sparkline} L108,32 L0,32 Z`} fill={`url(#spark-${active.id})`} />
+                        <path d={meta.sparkline} fill="none" stroke="hsl(var(--primary))" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    )}
+                  </div>
+
+                  {meta && (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="rounded-xl px-3 py-2.5" style={{ background: 'hsl(var(--secondary) / 0.5)' }}>
+                        <div className="text-[10px] text-muted-foreground/70 mb-1">Est. win rate</div>
+                        <div className="text-[14px] font-semibold text-foreground tabular-nums">{meta.winRateLabel}</div>
+                      </div>
+                      <div className="rounded-xl px-3 py-2.5" style={{ background: 'hsl(var(--secondary) / 0.5)' }}>
+                        <div className="text-[10px] text-muted-foreground/70 mb-1.5">Risk</div>
+                        <div className="flex items-center gap-2">
+                          <div className="flex gap-1 flex-1">
+                            {[1, 2, 3].map(i => (
+                              <div
+                                key={i}
+                                className="h-1.5 flex-1 rounded-full transition-colors"
+                                style={{
+                                  background: i <= meta.risk
+                                    ? (meta.risk === 1 ? 'hsl(var(--gain))' : meta.risk === 2 ? 'hsl(var(--primary))' : 'hsl(var(--warning))')
+                                    : 'hsl(var(--border) / 0.5)',
+                                }}
+                              />
+                            ))}
+                          </div>
+                          <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${RISK_TONE[meta.risk]}`}>
+                            {RISK_LABEL[meta.risk].replace(' risk', '')}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {explainer && (
+                    <details className="group">
+                      <summary className="cursor-pointer list-none flex items-center justify-between text-[11.5px] text-primary/90 hover:text-primary font-medium">
+                        <span>How it works</span>
+                        <ChevronDown className="w-3.5 h-3.5 transition-transform group-open:rotate-180" />
+                      </summary>
+                      <div className="mt-2.5 pt-2.5 border-t border-border/20 text-[11.5px] text-muted-foreground/85 leading-relaxed space-y-1.5">
+                        <p>{explainer.about}</p>
+                        <p className="text-muted-foreground/70">{explainer.works}</p>
+                        <p className="text-[10.5px] text-muted-foreground/60">Best for: {explainer.bestFor}</p>
+                      </div>
+                    </details>
                   )}
                 </div>
-              ))}
-            </div>
-            <p className="text-[10px] text-muted-foreground/50 leading-relaxed">
-              {allPresets.find(p => p.id === selectedPreset)?.description}
-            </p>
+              );
+            })()}
+          </section>
+
+          <div className="hidden">
+
 
             {showCreateStrategy && (
               <div className="mt-3 pt-3 border-t border-border/20 space-y-3 animate-fade-in">
