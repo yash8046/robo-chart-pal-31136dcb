@@ -421,6 +421,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
   const effectiveRegion: 'IN' | 'US' = yahooSymbol ? (isIndianYahooSymbol(yahooSymbol) ? 'IN' : 'US') : marketRegion;
   const displaySymbol = displayStockSymbol(analysisSymbol);
   const { result, loading, error, refresh } = useStockAIAnalysis(analysisSymbol, selectedTimeframe, effectiveRegion, yahooSymbol);
+  const showModelConfidence = useFeatureEnabled('model_confidence_gauge');
 
 
   // For US stocks, AI returns levels in USD but app displays in INR
