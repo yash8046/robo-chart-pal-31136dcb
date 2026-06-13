@@ -103,6 +103,7 @@ export default function SettingsPage() {
           .update({ balance: nextInr })
           .eq('user_id', user.id)
           .eq('market', 'stock');
+        window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: nextInr } }));
       }
 
       await region.update({
