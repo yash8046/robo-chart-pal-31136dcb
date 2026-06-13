@@ -8,15 +8,12 @@ interface ConfidenceGaugeProps {
    *  swings to the matching half (bearish=left, bullish=right) with the
    *  confidence magnitude, and the strength label is forced to match. */
   bias?: 'bullish' | 'bearish' | 'neutral';
+  /** Optional raw model confidence (0-1 or 0-100) shown numerically inside
+   *  the gauge, colored to match the resolved bias. */
+  modelConfidence?: number;
 }
 
-/**
- * SVG attribute transitions (x2/y2 on <line>, d on <path>) do NOT animate
- * via CSS `transition-all` in Android WebView — they snap. We interpolate
- * `pct` ourselves with requestAnimationFrame so the needle sweep is
- * buttery-smooth on every platform.
- */
-export default function ConfidenceGauge({ value, label = 'Indicator Agreement', size = 100, bias }: ConfidenceGaugeProps) {
+export default function ConfidenceGauge({ value, label = 'Indicator Agreement', size = 100, bias, modelConfidence }: ConfidenceGaugeProps) {
   const conf = Math.max(0, Math.min(1, value));
   // When bias is supplied, the gauge becomes directional: needle swings
   // to the bearish half (left/red) or bullish half (right/green) by the
@@ -121,9 +118,14 @@ export default function ConfidenceGauge({ value, label = 'Indicator Agreement', 
         <line x1={cx} y1={cy} x2={needleTip.x} y2={needleTip.y} stroke={needleColor} strokeWidth={1.5} strokeLinecap="round" />
         <circle cx={cx} cy={cy} r={2.5} fill={needleColor} />
 
-        <text x={cx} y={cy - 2} textAnchor="middle" fill={needleColor} style={{ fontSize: size * 0.11, fontFamily: 'monospace', fontWeight: 700 }}>
+        <text x={cx} y={cy - 6} textAnchor="middle" fill={needleColor} style={{ fontSize: size * 0.11, fontFamily: 'monospace', fontWeight: 700 }}>
           {strengthLabel}
         </text>
+        {typeof modelConfidence === 'number' && (
+          <text x={cx} y={cy + size * 0.08} textAnchor="middle" fill={needleColor} style={{ fontSize: size * 0.14, fontFamily: 'monospace', fontWeight: 800 }}>
+            {Math.round(modelConfidence > 1 ? modelConfidence : modelConfidence * 100)}%
+          </text>
+        )}
       </svg>
     </div>
   );
