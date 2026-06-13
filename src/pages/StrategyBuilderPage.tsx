@@ -376,7 +376,7 @@ export default function StrategyBuilderPage() {
   const slTypeOptions: AppSelectOption[] = useMemo(() => [{ value: 'percentage', label: '% Based' }, { value: 'atr', label: 'ATR ×' }], []);
   const tpTypeOptions: AppSelectOption[] = useMemo(() => [{ value: 'percentage', label: '% Based' }, { value: 'rr_ratio', label: 'R:R Ratio' }], []);
   const cryptoIntervalOptions: AppSelectOption[] = useMemo(() => [{ value: '1m', label: '1m' }, { value: '5m', label: '5m' }, { value: '15m', label: '15m' }, { value: '1h', label: '1H' }, { value: '4h', label: '4H' }, { value: '1d', label: '1D' }], []);
-  const stockIntervalOptions: AppSelectOption[] = useMemo(() => [{ value: '1m', label: '1m' }, { value: '5m', label: '5m' }, { value: '15m', label: '15m' }, { value: '1h', label: '1H' }, { value: '4h', label: '4H' }, { value: '1d', label: '1D' }, { value: '1w', label: '1W' }], []);
+  const stockIntervalOptions: AppSelectOption[] = useMemo(() => [{ value: '1m', label: '1m' }, { value: '5m', label: '5m' }, { value: '15m', label: '15m' }, { value: '1h', label: '1H' }, { value: '4h', label: '4H' }, { value: '1d', label: '1D' }, { value: '1w', label: '1W' }, { value: '1M', label: '1M' }, { value: '3M', label: '3M' }, { value: '6M', label: '6M' }, { value: '1Y', label: '1Y' }], []);
   const [fullscreenChart, setFullscreenChart] = useState<'equity' | 'drawdown' | null>(null);
   const [savedStrategies, setSavedStrategies] = useState<StrategyDefinition[]>(() => readLocalStrategies());
   const [cloudSyncing, setCloudSyncing] = useState(false);
