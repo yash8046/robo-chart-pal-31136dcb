@@ -399,7 +399,12 @@ export default function TradingChart({
           volumeSeries.setData(volData);
           candleDataRef.current = candleData;
           rawCandlesRef.current = resp.candles.map(c => ({
-            time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume,
+            time: c.time,
+            open: convertForDisplay(c.open),
+            high: convertForDisplay(c.high),
+            low: convertForDisplay(c.low),
+            close: convertForDisplay(c.close),
+            volume: c.volume,
           }));
           setTotalBars(candleData.length);
           setReplay(r => ({ ...r, total: candleData.length, index: r.enabled ? Math.min(r.index, candleData.length - 1) : candleData.length - 1 }));
