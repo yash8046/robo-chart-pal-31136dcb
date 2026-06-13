@@ -507,6 +507,7 @@ const App = () => {
           <OnboardingGate />
           <PromoPopup />
           <AuthGatePrompt />
+          <GuidedTour />
         </HashRouter>
         )}
           </GamificationProvider>
