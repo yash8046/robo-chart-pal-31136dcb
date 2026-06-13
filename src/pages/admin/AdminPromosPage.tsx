@@ -45,11 +45,24 @@ const EMPTY: Omit<Promo, 'id' | 'created_at'> = {
   ends_at: null,
 };
 
+const DRAFT_KEY = 'admin:promo-draft:v1';
+
 export default function AdminPromosPage() {
   const [list, setList] = useState<Promo[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [draft, setDraft] = useState<typeof EMPTY>({ ...EMPTY });
+  const [draft, setDraft] = useState<typeof EMPTY>(() => {
+    try {
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem(DRAFT_KEY) : null;
+      if (raw) return { ...EMPTY, ...JSON.parse(raw) };
+    } catch {}
+    return { ...EMPTY };
+  });
+
+  // Persist draft on every change so app resume / WebView reload doesn't wipe it.
+  useEffect(() => {
+    try { window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch {}
+  }, [draft]);
 
   const load = async () => {
     setLoading(true);
@@ -63,6 +76,7 @@ export default function AdminPromosPage() {
   };
 
   useEffect(() => { load(); }, []);
+
 
   const localDateTimeToIso = (v: string | null): string | null => {
     if (!v) return null;
@@ -94,6 +108,7 @@ export default function AdminPromosPage() {
     if (error) { toast({ title: 'Create failed', description: error.message, variant: 'destructive' }); return; }
     toast({ title: 'Promo created' });
     setDraft({ ...EMPTY });
+    try { window.localStorage.removeItem(DRAFT_KEY); } catch {}
     load();
   };
 
