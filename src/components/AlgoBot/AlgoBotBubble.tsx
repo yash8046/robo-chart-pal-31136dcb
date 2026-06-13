@@ -93,7 +93,7 @@ export default function AlgoBotBubble() {
             right: 'calc(env(safe-area-inset-right, 0px) + 0.75rem)',
             bottom: onChartsPage
               ? 'calc(env(safe-area-inset-bottom, 0px) + 176px)'
-              : 'calc(env(safe-area-inset-bottom, 0px) + 76px)',
+              : 'calc(env(safe-area-inset-bottom, 0px) + 120px)',
           }}
           aria-label="Open Algo Bot"
         >
