@@ -14,6 +14,7 @@ import { useRewardedAd } from '@/hooks/useRewardedAd';
 import { timeAgo } from '@/lib/cacheUtils';
 import type { SentimentData } from '@/hooks/useAIAnalysis';
 import ConfidenceGauge from '@/components/ConfidenceGauge';
+import MultiTimeframeAnalysis from '@/components/MultiTimeframeAnalysis';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import { useTechnicalSummary } from '@/hooks/useTechnicalSummary';
@@ -422,6 +423,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
   const displaySymbol = displayStockSymbol(analysisSymbol);
   const { result, loading, error, refresh } = useStockAIAnalysis(analysisSymbol, selectedTimeframe, effectiveRegion, yahooSymbol);
   const showModelConfidence = useFeatureEnabled('model_confidence_gauge');
+  const showMultiTimeframe = useFeatureEnabled('multi_timeframe_analysis');
 
 
   // For US stocks, AI returns levels in USD but app displays in INR
@@ -553,6 +555,15 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
 
           {/* Technical Summary */}
           <TechnicalSummarySection symbol={yahooSymbol || analysisSymbol} timeframe={selectedTimeframe} marketRegion={effectiveRegion} />
+
+          {/* Multi-Timeframe Analysis */}
+          {showMultiTimeframe && (
+            <MultiTimeframeAnalysis
+              symbol={yahooSymbol || analysisSymbol}
+              marketRegion={effectiveRegion}
+              currentTimeframe={selectedTimeframe}
+            />
+          )}
 
           {/* Sentiment */}
           {result.sentiment && <SentimentPanel sentiment={result.sentiment} />}

@@ -30,6 +30,7 @@ const FALLBACK_ENABLED: Record<string, boolean> = {
   push_notifications_enabled: true,
   experimental_ui: false,
   model_confidence_gauge: false,
+  multi_timeframe_analysis: true,
 };
 
 class FlagStore {
