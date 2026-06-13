@@ -284,6 +284,23 @@ export default function AdminStatisticsPage() {
             />
           ))}
         </LeaderCard>
+
+        <LeaderCard
+          title="Top Level Users" icon={Crown} accent="text-amber-400" empty="No leveled users yet."
+          page={pages.top_levels} pageSize={PAGE_SIZE} total={(boards?.top_levels || []).length}
+          onPageChange={(n) => setPage('top_levels', n)}
+        >
+          {paginate(boards?.top_levels || [], 'top_levels').map((r: any, i: number) => (
+            <LeaderRow
+              key={r.user_id}
+              rank={pages.top_levels * PAGE_SIZE + i + 1}
+              name={r.full_name || r.email || r.user_id.slice(0, 8)}
+              sub={r.email || r.tag}
+              value={`Lv ${r.level}`}
+              hint={`${fmtInt(r.xp)} XP · ${r.tag || ''}`}
+            />
+          ))}
+        </LeaderCard>
       </section>
 
       {/* ───── Recent trades ───── */}
