@@ -96,6 +96,13 @@ export default function CompareAnalysisModal({ open, onClose, a, b, timeframe }:
     setError(null);
     setExplanation(null);
     try {
+      // The compare-charts edge function requires authentication; guests get a
+      // 401 which surfaces as "non-2xx status code". Guide them to sign in.
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (isGuestMode() || !sessionData?.session) {
+        setError('Sign in to use AI Comparison. It uses your account credits.');
+        return;
+      }
       const { data, error } = await supabase.functions.invoke('compare-charts', {
         body: {
           a: { symbol: a.symbol, mode: a.mode },
@@ -115,7 +122,10 @@ export default function CompareAnalysisModal({ open, onClose, a, b, timeframe }:
       if (typeof data?.explanation !== 'string') throw new Error('No comparison returned');
       setExplanation(data.explanation);
     } catch (e: any) {
-      const msg = e?.message || 'Failed to load comparison';
+      const raw = e?.message || '';
+      const msg = /non-2xx|FunctionsHttpError|401|Unauthorized/i.test(raw)
+        ? 'Sign in to use AI Comparison, or check your credits and try again.'
+        : (raw || 'Failed to load comparison');
       setError(msg);
       toast.error(msg);
     } finally {
