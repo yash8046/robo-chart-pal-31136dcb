@@ -59,10 +59,23 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   const sipLimitReached = limits.maxSips !== Infinity && projectedActiveSipCount >= limits.maxSips;
   const amountRef = useRef<HTMLInputElement>(null);
 
+  // ── Region awareness ──────────────────────────────────────────────────
+  // GLOBAL users (USD account) input amounts in $ and create US-market
+  // stock SIPs that run on US market hours (09:30 ET). INDIA users stay on
+  // ₹ + NSE (09:15 IST). Crypto is global for both.
+  const { user_region, display_currency } = useUserRegion();
+  const isUsd = display_currency === 'USD';
+  const isUsAccountForStocks = user_region === 'GLOBAL';
+  const QUICK_AMOUNTS = isUsd ? QUICK_AMOUNTS_USD : QUICK_AMOUNTS_INR;
+  const STEP = isUsd ? 5 : 500;
+  const currencySymbol = isUsd ? '$' : '₹';
+  const localeForAmount = isUsd ? 'en-US' : 'en-IN';
+  const defaultBudget = isUsd ? '50' : '5000';
+
   const today = new Date();
   const todayDay = today.getDate();
 
-  const [budget, setBudget] = useState('5000');
+  const [budget, setBudget] = useState(defaultBudget);
   const [sipDay, setSipDay] = useState<number>(todayDay);
   const [showDayPicker, setShowDayPicker] = useState(false);
   const [symbolInput, setSymbolInput] = useState(defaultSymbol);
@@ -71,14 +84,15 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
 
   useEffect(() => {
     if (open) {
-      setBudget('5000');
+      setBudget(defaultBudget);
       setSipDay(new Date().getDate());
       setShowDayPicker(false);
       setSymbolInput(defaultSymbol);
       setAssetType(defaultAssetType);
       setTimeout(() => amountRef.current?.focus(), 350);
     }
-  }, [open, defaultSymbol, defaultAssetType]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, defaultSymbol, defaultAssetType, isUsd]);
 
   // Search results from curated list
   const searchResults = useMemo(() => {
