@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { formatMoneyINR } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useNavigate } from 'react-router-dom';
-import { useTheme } from 'next-themes';
 import {
   Trophy, Wallet, AlertTriangle, Shield, FileText, LogOut, Settings,
-  ChevronRight, TrendingUp, TrendingDown, BarChart3, Flame, Moon, Sun, Crown, Monitor, Smartphone
+  ChevronRight, TrendingUp, TrendingDown, BarChart3, Flame, Crown, Share2
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useAuth } from '@/contexts/AuthContext';
+import { PLAY_STORE_URL } from '@/lib/shareAsset';
 import { useAdminRole } from '@/hooks/useAdminRole';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { useTradingStore } from '@/stores/tradingStore';
