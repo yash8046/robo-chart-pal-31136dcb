@@ -109,6 +109,13 @@ export default function GuidedTour() {
   const next = () => (step < STEPS.length - 1 ? setStep(step + 1) : finish());
   const prev = () => step > 0 && setStep(step - 1);
 
+  // Mark body while tour is active so other floating UI (Algo Bot bubble) can hide.
+  useEffect(() => {
+    if (!active) return;
+    document.body.classList.add('guided-tour-active');
+    return () => document.body.classList.remove('guided-tour-active');
+  }, [active]);
+
   if (!active) return null;
   const s = STEPS[step];
   const vw = window.innerWidth;
