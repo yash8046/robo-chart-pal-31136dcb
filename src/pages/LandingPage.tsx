@@ -462,6 +462,7 @@ export default function LandingPage() {
                 
                 <li><a href="#features" className="hover:text-primary">Features</a></li>
                 <li><a href="#faq" className="hover:text-primary">FAQ</a></li>
+                <li><a href="https://blog.algoinsight.in" target="_blank" rel="noopener noreferrer" className="hover:text-primary">Blog</a></li>
                 <li><a href="https://play.google.com/store/apps/details?id=com.algo.insight" target="_blank" rel="noopener noreferrer" className="hover:text-primary">Android app</a></li>
               </ul>
             </div>
