@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Layers, TrendingUp, TrendingDown, Minus, ChevronDown, ChevronUp, Info, RefreshCw } from 'lucide-react';
+import { Layers, TrendingUp, TrendingDown, Minus, ChevronDown, ChevronUp, Info, RefreshCw, CalendarClock } from 'lucide-react';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateTechnicalSummary, type TechnicalSummaryResult } from '@/lib/technicalSummaryEngine';
 import type { OHLCV } from '@/lib/technicalIndicators';
@@ -67,6 +67,66 @@ function GlassCard({ children, className = '', glow }: { children: React.ReactNo
   );
 }
 
+type SessionState = {
+  isOpen: boolean;
+  reason: 'open' | 'weekend' | 'after-hours' | 'pre-market';
+  nextSessionLabel: string; // e.g. "Monday"
+  daysUntilNext: number;
+  bannerText: string;
+};
+
+function getMarketSession(region: 'IN' | 'US'): SessionState {
+  const now = new Date();
+  // Convert to market local time
+  const tz = region === 'IN' ? 'Asia/Kolkata' : 'America/New_York';
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(now);
+  const wd = parts.find(p => p.type === 'weekday')?.value || 'Mon';
+  const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10);
+  const minute = parseInt(parts.find(p => p.type === 'minute')?.value || '0', 10);
+  const mins = hour * 60 + minute;
+  const dayMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  const dow = dayMap[wd] ?? now.getDay();
+
+  // Market hours (local)
+  const open = region === 'IN' ? 9 * 60 + 15 : 9 * 60 + 30;   // 9:15 IST or 9:30 ET
+  const close = region === 'IN' ? 15 * 60 + 30 : 16 * 60;     // 15:30 IST or 16:00 ET
+
+  const isWeekend = dow === 0 || dow === 6;
+  let isOpen = false;
+  let reason: SessionState['reason'] = 'after-hours';
+  if (isWeekend) reason = 'weekend';
+  else if (mins < open) reason = 'pre-market';
+  else if (mins >= open && mins < close) { isOpen = true; reason = 'open'; }
+  else reason = 'after-hours';
+
+  // Days until next trading session (Mon–Fri)
+  let daysUntilNext = 0;
+  if (!isOpen) {
+    if (reason === 'after-hours') daysUntilNext = dow === 5 ? 3 : 1;
+    else if (reason === 'pre-market') daysUntilNext = 0;
+    else if (dow === 6) daysUntilNext = 2; // Sat -> Mon
+    else if (dow === 0) daysUntilNext = 1; // Sun -> Mon
+  }
+  const nextDow = (dow + (daysUntilNext || 0)) % 7;
+  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const nextSessionLabel = daysUntilNext === 0 && reason === 'pre-market' ? 'later today' : dayNames[nextDow];
+
+  let bannerText = '';
+  if (reason === 'weekend') {
+    bannerText = `Market is closed for the weekend. Intraday timeframes (15m · 1H · 4H) reflect Friday's last session — ${nextSessionLabel}'s open can gap or reverse on fresh news. Treat short-timeframe bias as stale until the bell.`;
+  } else if (reason === 'after-hours') {
+    bannerText = `Market is closed for the day. Intraday timeframes may not reflect overnight news; ${nextSessionLabel}'s open could differ.`;
+  } else if (reason === 'pre-market') {
+    bannerText = `Pre-market hours. Intraday timeframes show the previous session — wait for the open for fresh intraday structure.`;
+  }
+
+  return { isOpen, reason, nextSessionLabel, daysUntilNext, bannerText };
+}
+
+const INTRADAY_KEYS: TFKey[] = ['15m', '1H', '4H'];
+
 export default function MultiTimeframeAnalysis({
   symbol,
   marketRegion,
@@ -133,6 +193,7 @@ export default function MultiTimeframeAnalysis({
   }, [rows]);
 
   const consensusColor = consensus ? biasColor[consensus.bias] : biasColor.Neutral;
+  const session = useMemo(() => getMarketSession(marketRegion), [marketRegion]);
 
   return (
     <GlassCard className="p-4 space-y-3" glow={consensus ? consensusColor.glow : undefined}>
@@ -157,6 +218,27 @@ export default function MultiTimeframeAnalysis({
         )}
       </div>
 
+      {/* Market session banner */}
+      {!session.isOpen && session.bannerText && (
+        <div
+          className="flex items-start gap-2 px-3 py-2 rounded-xl"
+          style={{
+            background: 'hsl(38 92% 50% / 0.08)',
+            border: '1px solid hsl(38 92% 50% / 0.22)',
+          }}
+        >
+          <CalendarClock className="w-3.5 h-3.5 text-warning flex-shrink-0 mt-0.5" />
+          <div className="flex-1 min-w-0">
+            <div className="text-[10px] font-bold text-warning uppercase tracking-wider mb-0.5">
+              {session.reason === 'weekend' ? 'Weekend · Market Closed'
+                : session.reason === 'after-hours' ? 'After Hours · Market Closed'
+                : 'Pre-Market'}
+            </div>
+            <p className="text-[9px] text-foreground/75 leading-relaxed">{session.bannerText}</p>
+          </div>
+        </div>
+      )}
+
       {/* Timeframe rows */}
       <div className="space-y-1.5">
         {TIMEFRAMES.map((tf) => {
@@ -180,7 +262,14 @@ export default function MultiTimeframeAnalysis({
               </div>
 
               <div className="flex-1 min-w-0">
-                <div className="text-[9px] text-muted-foreground/70 leading-tight truncate">{tf.audience}</div>
+                <div className="text-[9px] text-muted-foreground/70 leading-tight truncate">
+                  {tf.audience}
+                </div>
+                {!session.isOpen && INTRADAY_KEYS.includes(tf.key) && (
+                  <div className="text-[8px] text-warning/80 font-semibold mt-0.5">
+                    May shift at {session.nextSessionLabel}'s open
+                  </div>
+                )}
               </div>
 
               {row.loading ? (
