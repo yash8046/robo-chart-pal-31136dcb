@@ -16,6 +16,19 @@ function fetchWithTimeout(input: string, init: RequestInit = {}, ms = FETCH_TIME
   return fetch(input, { ...init, signal: AbortSignal.timeout(ms) });
 }
 
+// Whitelist for any value interpolated into a PostgREST .or() filter string.
+// PostgREST treats `,` `(` `)` `.` as syntax — an unsanitised symbol like
+// "AAPL,id.not.is.null" would let a caller widen the UPDATE to other rows.
+// Tickers only ever contain A-Z, 0-9, `.`, `-`, `&`, `^`. Anything else is rejected.
+const SAFE_FILTER_TOKEN = /^[A-Z0-9.&^-]{1,16}$/i;
+function safeFilterToken(value: string): string {
+  const v = (value || "").trim();
+  if (!SAFE_FILTER_TOKEN.test(v)) {
+    throw new Error(`Unsafe symbol token: ${v.slice(0, 32)}`);
+  }
+  return v;
+}
+
 async function persistFundamentals(supabase: any, inputSymbol: string, sourceSymbol: string, data: any) {
   const requiredMissing = [
     data.peRatio == null ? "PE Ratio" : null,
@@ -35,10 +48,14 @@ async function persistFundamentals(supabase: any, inputSymbol: string, sourceSym
     fundamentals_source_symbol: sourceSymbol,
   };
 
+  // Sanitise both interpolated values before they hit the PostgREST filter.
+  const safeInput = safeFilterToken(inputSymbol.replace(/\.NS$|\.BO$/i, ""));
+  const safeSource = safeFilterToken(sourceSymbol);
+
   await supabase
     .from("watchlist_stocks")
     .update(update)
-    .or(`symbol.eq.${inputSymbol.replace(/\.NS$|\.BO$/i, "")},yahoo_symbol.eq.${sourceSymbol}`);
+    .or(`symbol.eq.${safeInput},yahoo_symbol.eq.${safeSource}`);
 }
 
 function parseNumber(value: string | null | undefined) {
