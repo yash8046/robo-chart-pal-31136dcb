@@ -4,7 +4,7 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateTechnicalSummary, type TechnicalSummaryResult } from '@/lib/technicalSummaryEngine';
 import type { OHLCV } from '@/lib/technicalIndicators';
 
-type TFKey = '15m' | '1H' | '4H' | '1D' | '1W';
+type TFKey = '15m' | '1H' | '4H' | '1D' | '1W' | '1M' | '3M' | '6M' | '1Y';
 
 interface TFRow {
   key: TFKey;
@@ -19,6 +19,10 @@ const TIMEFRAMES: TFRow[] = [
   { key: '4H',  label: '4 hour', horizon: 'Swing',     audience: 'Swing traders · 1–2 week holds' },
   { key: '1D',  label: 'Daily',  horizon: 'Positional',audience: 'Positional traders · weeks to months' },
   { key: '1W',  label: 'Weekly', horizon: 'Long-term', audience: 'Long-term investors · months to years' },
+  { key: '1M',  label: '1 Month',horizon: 'Macro',     audience: 'Investors · multi-month to 1 year' },
+  { key: '3M',  label: '3 Month',horizon: 'Macro',     audience: 'Investors · quarterly trend view' },
+  { key: '6M',  label: '6 Month',horizon: 'Macro',     audience: 'Investors · semi-annual outlook' },
+  { key: '1Y',  label: '1 Year', horizon: 'Macro',     audience: 'Investors · yearly structural view' },
 ];
 
 const biasColor = {
@@ -257,5 +261,9 @@ function tfDescription(key: TFKey): string {
     case '4H':  return 'Classic swing-trading horizon. Filters out intraday noise while still reacting to multi-day shifts. Useful for trades held roughly 1–2 weeks.';
     case '1D':  return 'Reflects institutional flow, daily trend and key support/resistance. Ideal for positional traders and core directional bias over weeks to a few months.';
     case '1W':  return 'Long-term structural trend and macro context. Best for investors making decisions over months to years. Slow to react but highest signal reliability.';
+    case '1M':  return 'Monthly view captures multi-quarter momentum and seasonal patterns. Useful for medium-term portfolio rotation and assessing 3–12 month trend health.';
+    case '3M':  return 'Quarterly aggregation smooths monthly volatility and reveals macro regime shifts. Best for strategic allocation and identifying yearly trend arcs.';
+    case '6M':  return 'Semi-annual perspective filters short-term cycles and highlights major trend inflections. Ideal for long-horizon investors and macro trend validation.';
+    case '1Y':  return 'Yearly candles reveal multi-year structural trends and secular bull/bear phases. Highest signal stability for core portfolio decisions and generational allocation views.';
   }
 }
