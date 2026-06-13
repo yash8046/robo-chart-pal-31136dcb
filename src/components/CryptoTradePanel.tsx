@@ -273,12 +273,12 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
           </div>
           <div className="flex justify-between text-[10px]">
             <span className="text-muted-foreground/40">Cash Available</span>
-            <span className="font-mono text-muted-foreground/50">{formatINR(balance)}</span>
+            <span className="font-mono text-muted-foreground/50">{formatCashINR(balance)}</span>
           </div>
           {lockedBalance > 0 && (
             <div className="flex justify-between text-[10px]">
               <span className="text-muted-foreground/40">Locked</span>
-              <span className="font-mono text-warning/70">{formatINR(lockedBalance)}</span>
+              <span className="font-mono text-warning/70">{formatCashINR(lockedBalance)}</span>
             </div>
           )}
         </div>
