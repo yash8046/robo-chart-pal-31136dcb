@@ -22,6 +22,7 @@ import LimitOrderWatcher from "@/components/LimitOrderWatcher";
 import CryptoLimitOrderWatcher from "@/components/CryptoLimitOrderWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
 import AlgoBotBubble from "./components/AlgoBot/AlgoBotBubble";
+import RateUsPopup from "./components/RateUsPopup";
 import PromoPopup from "./components/PromoPopup";
 import GlobalPullToRefresh from "./components/GlobalPullToRefresh";
 import { DailyRewardPopup } from "@/components/DailyRewardSystem";
@@ -410,6 +411,7 @@ const App = () => {
       <TooltipProvider>
         <Toaster />
         <Sonner />
+        <RateUsPopup />
         <AuthProvider>
           <ConnectivityProvider>
           {Capacitor.isNativePlatform() && <SplashOverlay />}

@@ -1,0 +1,166 @@
+import { useEffect, useState } from 'react';
+import { Star, Heart } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import GlassPopup, { GlassButton } from '@/components/ui/glass-popup';
+
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.algoinsight.app';
+const WEB_URL = 'https://algoinsight.in';
+const KEY = 'rateUs:v1';
+
+function markRated() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || '{}');
+    localStorage.setItem(KEY, JSON.stringify({ ...s, rated: true }));
+  } catch {}
+}
+function markDismissed() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || '{}');
+    localStorage.setItem(KEY, JSON.stringify({ ...s, dismissedCount: (s.dismissedCount || 0) + 1 }));
+  } catch {}
+}
+
+export default function RateUsPopup() {
+  const [open, setOpen] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [hover, setHover] = useState(0);
+  const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    const handler = () => {
+      setRating(0);
+      setHover(0);
+      setSubmitted(false);
+      setOpen(true);
+    };
+    window.addEventListener('algoinsight:rate-us-show', handler);
+    return () => window.removeEventListener('algoinsight:rate-us-show', handler);
+  }, []);
+
+  const close = () => {
+    if (!submitted) markDismissed();
+    setOpen(false);
+  };
+
+  const submit = () => {
+    if (rating === 0) return;
+    markRated();
+    setSubmitted(true);
+    if (rating >= 4) {
+      const url = Capacitor.isNativePlatform() ? PLAY_URL : WEB_URL;
+      setTimeout(() => {
+        try { window.open(url, '_blank'); } catch {}
+      }, 600);
+    }
+    setTimeout(() => setOpen(false), 1600);
+  };
+
+  const display = hover || rating;
+
+  return (
+    <GlassPopup
+      open={open}
+      onClose={close}
+      centered
+      maxWidth={340}
+      zIndex={9000}
+      showClose={!submitted}
+      title={submitted ? (rating >= 4 ? 'Thank you!' : 'We hear you') : 'Enjoying Algo Insight?'}
+      subtitle={
+        submitted
+          ? (rating >= 4 ? 'Opening the store — your support means the world.' : 'Thanks for the honest feedback. We\u2019ll keep improving.')
+          : 'Tap to rate — it only takes a second.'
+      }
+      icon={
+        submitted ? (
+          <Heart className="w-4 h-4 text-loss" fill="currentColor" />
+        ) : (
+          <Star className="w-4 h-4" style={{ color: '#FFB800' }} fill="currentColor" />
+        )
+      }
+    >
+      {!submitted && (
+        <>
+          <div className="flex justify-center gap-1.5 py-4">
+            {[1, 2, 3, 4, 5].map((n) => {
+              const active = n <= display;
+              return (
+                <button
+                  key={n}
+                  onMouseEnter={() => setHover(n)}
+                  onMouseLeave={() => setHover(0)}
+                  onClick={() => setRating(n)}
+                  className="p-1 active:scale-90 transition-transform"
+                  style={{
+                    animation: `starPop 0.4s ${n * 0.08}s cubic-bezier(0.34, 1.56, 0.64, 1) backwards`,
+                  }}
+                  aria-label={`${n} stars`}
+                >
+                  <Star
+                    className="transition-all duration-200"
+                    style={{
+                      width: 36,
+                      height: 36,
+                      color: active ? '#FFB800' : 'hsl(var(--muted-foreground) / 0.35)',
+                      fill: active ? '#FFB800' : 'transparent',
+                      filter: active ? 'drop-shadow(0 0 8px rgba(255,184,0,0.55))' : 'none',
+                      transform: active && n === display ? 'scale(1.15)' : 'scale(1)',
+                    }}
+                    strokeWidth={1.8}
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="text-center min-h-[18px] mb-3">
+            {rating > 0 && (
+              <p
+                key={rating}
+                className="text-[12px] font-semibold animate-fade-in"
+                style={{ color: rating >= 4 ? '#FFB800' : 'hsl(var(--muted-foreground))' }}
+              >
+                {['', 'Could be better', 'Not great', 'It\u2019s okay', 'Love it!', 'Absolutely love it!'][rating]}
+              </p>
+            )}
+          </div>
+
+          <GlassButton variant="primary" disabled={rating === 0} onClick={submit}>
+            {rating >= 4 ? 'Rate on Store' : 'Submit'}
+          </GlassButton>
+          <button
+            onClick={close}
+            className="w-full mt-2 py-2 text-[11.5px] font-semibold text-muted-foreground/70 active:text-foreground"
+          >
+            Maybe later
+          </button>
+        </>
+      )}
+
+      {submitted && (
+        <div className="flex justify-center gap-1.5 py-2">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <Star
+              key={n}
+              style={{
+                width: 28,
+                height: 28,
+                color: n <= rating ? '#FFB800' : 'hsl(var(--muted-foreground) / 0.25)',
+                fill: n <= rating ? '#FFB800' : 'transparent',
+                filter: n <= rating ? 'drop-shadow(0 0 6px rgba(255,184,0,0.5))' : 'none',
+              }}
+              strokeWidth={1.8}
+            />
+          ))}
+        </div>
+      )}
+
+      <style>{`
+        @keyframes starPop {
+          0% { opacity: 0; transform: scale(0.3) rotate(-20deg); }
+          100% { opacity: 1; transform: scale(1) rotate(0); }
+        }
+      `}</style>
+    </GlassPopup>
+  );
+}
