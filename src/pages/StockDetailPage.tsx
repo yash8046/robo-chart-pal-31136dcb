@@ -217,7 +217,9 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
       },
       localization: {
         timeFormatter: (time: any) => formatIstFull(time),
+        priceFormatter: (p: number) => priceSym + convertForDisplay(p).toLocaleString(activeCcy === 'USD' ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
       },
+
       handleScroll: { vertTouchDrag: false },
     });
 
