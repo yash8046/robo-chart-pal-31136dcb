@@ -424,9 +424,9 @@ function StepWelcome({ onContinue }: { onContinue: () => void }) {
 function StepRegion({
   region, onChange,
 }: { region: UserRegion | null; onChange: (r: UserRegion) => void }) {
-  const opts: Array<{ v: UserRegion; emoji: string; title: string; desc: string }> = [
-    { v: 'INDIA',  emoji: '🇮🇳', title: 'Indian',  desc: 'Built for Indian markets — NSE, BSE & INR pricing.' },
-    { v: 'GLOBAL', emoji: '🌍', title: 'Global',  desc: 'Dollar-based view — US stocks, crypto & INR-converted Indian stocks.' },
+  const opts: Array<{ v: UserRegion; emoji: string; title: string; desc: string; balance: string; balanceLabel: string }> = [
+    { v: 'INDIA',  emoji: '🇮🇳', title: 'Indian',  desc: 'Built for Indian markets — NSE, BSE & INR pricing.', balance: '₹1,00,00,000', balanceLabel: '1 Crore virtual INR to practice with' },
+    { v: 'GLOBAL', emoji: '🌍', title: 'Global',  desc: 'Dollar-based view — US stocks, crypto & INR-converted Indian stocks.', balance: '$100,000', balanceLabel: '100,000 virtual USD to practice with' },
   ];
 
   return (
