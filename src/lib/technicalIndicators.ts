@@ -531,9 +531,11 @@ export function computeOverallConfidence(
   }
   patternBoost = Math.max(-0.1, Math.min(0.1, patternBoost));
 
-  const overall = base * 0.5 + 0.45 + regimeBoost * 0.5 + volBoost + volAdj + trendAlign + patternBoost;
-  const blended = overall * 0.6 + base * 0.4;
-  return Math.max(0.05, Math.min(0.95, blended));
+  // Apply context adjustments directly to the base signal confidence.
+  // (The previous formula added a fixed 0.45 anchor that compressed every
+  //  result into a narrow ~60-70% band regardless of actual signal strength.)
+  const adjusted = base + regimeBoost + volBoost + volAdj + trendAlign + patternBoost;
+  return Math.max(0.05, Math.min(0.95, adjusted));
 }
 
 // ============ Price Prediction ============
