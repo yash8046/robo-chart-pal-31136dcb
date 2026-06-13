@@ -12,6 +12,7 @@ import { useTradingStore } from '@/stores/tradingStore';
 import { fetchYahooFinanceData, YahooCandle } from '@/lib/yahooFinance';
 import { supabase } from '@/integrations/supabase/client';
 import { getUsdToInrRate, getCachedUsdToInrRate, formatMoneyINR, getActiveCurrency } from '@/lib/exchangeRate';
+import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { calcRSI, calcMACD, calcBollingerBands, calcEMA, calcSMA } from '@/lib/technicalIndicators';
 import SipCreateModal from '@/components/SipCreateModal';
 import StockLogo from '@/components/StockLogo';
