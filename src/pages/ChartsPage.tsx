@@ -471,20 +471,7 @@ export default function ChartsPage() {
                 compact
               />
             )}
-            <button
-              onClick={() => window.dispatchEvent(new CustomEvent('chart:open-smart:main'))}
-              className="w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-90 group relative overflow-hidden"
-              style={{
-                background: 'linear-gradient(135deg, hsl(280 85% 60% / 0.16) 0%, hsl(var(--primary) / 0.14) 100%)',
-                border: '1px solid hsl(280 85% 60% / 0.32)',
-                color: 'hsl(280 90% 75%)',
-                boxShadow: '0 4px 14px -6px hsl(280 85% 60% / 0.45)',
-              }}
-              title={compareOn ? 'Smart tools (main chart)' : 'Smart tools — auto drawings & bar replay'}
-              aria-label="Open smart tools for main chart"
-            >
-              <Wand2 className="w-4 h-4 drop-shadow-[0_0_6px_hsl(280_90%_70%/0.55)]" strokeWidth={2.2} />
-            </button>
+            {/* Smart tools button removed — now lives in the bottom toolbar dock. */}
             <button
               onClick={toggleFullscreen}
               className="w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-90"
