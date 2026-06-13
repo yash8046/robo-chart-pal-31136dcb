@@ -120,7 +120,7 @@ const adminImports = {
   statistics: () => import("./pages/admin/AdminStatisticsPage.tsx"),
   analytics: () => import("./pages/admin/AdminAnalyticsPage.tsx"),
   promos: () => import("./pages/admin/AdminPromosPage.tsx"),
-  userRegions: () => import("./pages/admin/AdminUserRegionsPage.tsx"),
+  
   pricing: () => import("./pages/admin/AdminPricingPage.tsx"),
 };
 
