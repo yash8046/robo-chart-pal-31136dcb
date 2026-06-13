@@ -775,13 +775,13 @@ export default function CreditsPage() {
                       {isPopular && (
                         <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap">
                           <span
-                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.14em] text-primary-foreground"
+                            className="inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[7px] font-black uppercase tracking-[0.14em] text-primary-foreground sm:px-2 sm:py-0.5 sm:text-[8px]"
                             style={{
                               background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 90% 55%))',
                               boxShadow: '0 4px 14px -2px hsl(var(--primary) / 0.55), 0 0 0 3px hsl(var(--background))',
                             }}
                           >
-                            <Sparkles className="h-2 w-2" /> Best Value
+                            <Sparkles className="h-2 w-2" /> <span className="hidden sm:inline">Best Value</span><span className="sm:hidden">Best</span>
                           </span>
                         </div>
                       )}
