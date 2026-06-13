@@ -705,13 +705,13 @@ export default function StockDetailPage() {
 
       const stockRow = stockRowRes.data as any;
       const isMetal = METAL_SYMBOLS.has(normalizedSymbol.toUpperCase());
-      const rawYahooSym = isMetal
+      let rawYahooSym = isMetal
         ? normalizedSymbol.toUpperCase()
         : stockRow?.yahoo_symbol || (normalizedSymbol.includes('.') || normalizedSymbol.startsWith('^') ? normalizedSymbol : (marketRegion === 'US' ? normalizedSymbol : `${normalizedSymbol}.NS`));
-      const yahooSym = legacyYahooAliases[rawYahooSym.toUpperCase()] || rawYahooSym;
+      let yahooSym = legacyYahooAliases[rawYahooSym.toUpperCase()] || rawYahooSym;
       const displaySymbol = stockRow?.symbol || normalizedSymbol;
-      const name = displayStockSymbol(yahooSym, stockRow?.name || displaySymbol);
-      const resolvedRegion: 'IN' | 'US' = isMetal ? 'US' : (isIndianSymbol(yahooSym) ? 'IN' : 'US');
+      let name = displayStockSymbol(yahooSym, stockRow?.name || displaySymbol);
+      let resolvedRegion: 'IN' | 'US' = isMetal ? 'US' : (isIndianSymbol(yahooSym) ? 'IN' : 'US');
       if (resolvedRegion === 'US' && !isMetal && !usMarketEnabled) {
         setFetchError('US Market Access is currently disabled.');
         setData(null);
@@ -722,19 +722,33 @@ export default function StockDetailPage() {
       // Now fetch chart data with the *correct* yahoo symbol + region.
       // Always fetch an intraday snapshot in parallel so we can show today's high/low,
       // regardless of which UI timeframe the user picked.
-      const [chartData, intradayData] = await Promise.all([
-        fetchYahooFinanceData(
-          yahooSym,
-          TF_MAP[tf] || 'SD_1D',
-          false,
-          resolvedRegion,
-          false,
-          true, // symbolIsYahoo=true → don't re-mangle in edge function
-        ),
+      const fetchPair = (sym: string, region: 'IN' | 'US') => Promise.all([
+        fetchYahooFinanceData(sym, TF_MAP[tf] || 'SD_1D', false, region, false, true),
         tf === '1D'
           ? Promise.resolve(null)
-          : fetchYahooFinanceData(yahooSym, 'SD_1D', false, resolvedRegion, false, true).catch(() => null),
+          : fetchYahooFinanceData(sym, 'SD_1D', false, region, false, true).catch(() => null),
       ]);
+
+      let chartData: Awaited<ReturnType<typeof fetchYahooFinanceData>>;
+      let intradayData: Awaited<ReturnType<typeof fetchYahooFinanceData>> | null;
+      try {
+        [chartData, intradayData] = await fetchPair(yahooSym, resolvedRegion);
+      } catch (primaryErr) {
+        // Fallback: when stock isn't in our `watchlist_stocks` table the code
+        // above blindly appends `.NS` for IN-region users — that 404s for US
+        // tickers like MU, NVDA, etc. Retry as a plain US symbol before giving up.
+        const canRetryAsUs = !isMetal && !stockRow?.yahoo_symbol &&
+          !normalizedSymbol.includes('.') && !normalizedSymbol.startsWith('^') &&
+          usMarketEnabled && resolvedRegion === 'IN';
+        if (!canRetryAsUs) throw primaryErr;
+        const usSym = normalizedSymbol.toUpperCase();
+        [chartData, intradayData] = await fetchPair(usSym, 'US');
+        yahooSym = usSym;
+        rawYahooSym = usSym;
+        resolvedRegion = 'US';
+        name = displayStockSymbol(usSym, displaySymbol);
+      }
+
 
       setUsdToInr(rate);
 
