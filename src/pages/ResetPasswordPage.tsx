@@ -36,6 +36,12 @@ export default function ResetPasswordPage() {
       toast.error('Password must be at least 6 characters');
       return;
     }
+    // Long-password DoS guard: cap at 128 chars before sending to Auth.
+    // Supabase/bcrypt truncates at 72 bytes anyway, so longer input is wasted bandwidth.
+    if (password.length > 128) {
+      toast.error('Password must be 128 characters or fewer');
+      return;
+    }
 
     setLoading(true);
     try {
