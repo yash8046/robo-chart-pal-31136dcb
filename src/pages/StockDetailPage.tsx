@@ -26,6 +26,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { incrementUserCounter } from '@/lib/userLocalStorage';
 import { addRecentlyViewedStock, updateRecentlyViewedStock } from '@/lib/recentlyViewedStocks';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { US_STOCK_UNIVERSE } from '@/data/usStockUniverse';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { syncNativeAppOpenSuppression, trackStockDetailOpenForAd } from '@/lib/adService';
 
