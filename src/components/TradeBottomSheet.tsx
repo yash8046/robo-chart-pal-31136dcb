@@ -678,7 +678,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
                   <div className="flex justify-between text-xs">
                     <span className="text-muted-foreground/50">Balance After</span>
                     <span className={`font-mono font-semibold ${totalDebit > balance ? 'text-loss' : 'text-foreground/70'}`}>
-                      {formatINR(balance - totalDebit)}
+                      {formatCashINR(balance - totalDebit)}
                     </span>
                   </div>
                 )}
