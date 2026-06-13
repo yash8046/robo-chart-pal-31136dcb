@@ -99,14 +99,25 @@ export function subscribeToCurrency(cb: (c: ActiveCurrency) => void): () => void
   return () => { currencyListeners.delete(cb); };
 }
 
-// Virtual paper-trading accounts are denominated at a FIXED 1 USD = 100 INR
+// Virtual paper-trading CASH BALANCE is denominated at a FIXED 1 USD = 100 INR
 // peg so a fresh global account always shows exactly $100,000 (= ₹1 Cr) and
-// the cash balance never drifts with the live FX rate. The live `cachedRate`
-// is still used for `formatPrice` (real market quotes) but balances/PnL stored
-// in INR convert through this fixed peg.
+// the cash balance never drifts with the live FX rate. All OTHER monetary
+// values (holdings value, P&L, stock & crypto prices, fundamentals) use the
+// LIVE mid-market rate so they reflect real market value when switching
+// regions. Cash uses peg; everything else uses live.
 export const VIRTUAL_USD_INR_RATE = 100;
 
+// Live-rate converter — used for holdings, P&L, prices, fundamentals.
 function inrToActive(val: number): { v: number; sym: string; locale: string } {
+  if (_activeCurrency === 'USD') {
+    const rate = cachedRate ?? 85.5;
+    return { v: val / rate, sym: '$', locale: 'en-US' };
+  }
+  return { v: val, sym: '₹', locale: 'en-IN' };
+}
+
+// Peg converter — used ONLY for cash balance displays.
+function inrToActiveCash(val: number): { v: number; sym: string; locale: string } {
   if (_activeCurrency === 'USD') {
     return { v: val / VIRTUAL_USD_INR_RATE, sym: '$', locale: 'en-US' };
   }
@@ -120,14 +131,11 @@ export function formatINR(val: number): string {
 
 /**
  * Exact-amount display of an INR value (auto-switches to USD when active=USD).
- * Previously abbreviated to K/L/Cr/M/B — that created a vague impression of
- * holdings, P&L, locked cash and available balance. Per product rule, all
- * money in portfolios, holdings, positions, orders and balances must show
- * the full amount with thousands separators (e.g. ₹12,34,567.89).
+ * Uses LIVE mid-market exchange rate for accurate market-value display of
+ * holdings, P&L and portfolio totals when switching regions.
  *
- * Kept the original function name so every existing caller (Portfolio,
- * Positions, OpenOrders, CryptoPositions, TradeBottomSheet, AISignals,
- * PortfolioSummary, etc.) is upgraded automatically.
+ * For CASH BALANCE displays, use {@link formatCashINR} instead — cash is
+ * pegged at 1 USD = 100 INR so virtual balances stay stable across regions.
  */
 export function formatCompactINR(val: number): string {
   const { v, sym, locale } = inrToActive(val);
@@ -136,12 +144,28 @@ export function formatCompactINR(val: number): string {
   return `${sign}${sym}${abs.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/** Plain symbol + number (no decimals option). */
+/** Plain symbol + number (no decimals option). Live rate. */
 export function formatMoneyINR(val: number, opts: { decimals?: number } = {}): string {
   const { v, sym, locale } = inrToActive(val);
   const d = opts.decimals ?? 2;
   return sym + v.toLocaleString(locale, { minimumFractionDigits: d, maximumFractionDigits: d });
 }
+
+/**
+ * Cash balance formatter — uses the FIXED 1 USD = 100 INR peg.
+ * Use this for "Cash Available" / wallet balance displays so virtual cash
+ * stays stable when toggling region (₹1 Cr ↔ $100,000), independent of the
+ * live FX rate. Order-debit math (`balance - totalDebit`) also uses peg so
+ * pass the result through here too.
+ */
+export function formatCashINR(val: number, opts: { decimals?: number } = {}): string {
+  const { v, sym, locale } = inrToActiveCash(val);
+  const d = opts.decimals ?? 2;
+  const sign = v < 0 ? '-' : '';
+  const abs = Math.abs(v);
+  return `${sign}${sym}${abs.toLocaleString(locale, { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+}
+
 
 export function currentCurrencySymbol(): string {
   return _activeCurrency === 'USD' ? '$' : '₹';
