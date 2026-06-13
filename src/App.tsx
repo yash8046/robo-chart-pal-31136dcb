@@ -410,6 +410,7 @@ const App = () => {
       <TooltipProvider>
         <Toaster />
         <Sonner />
+        <RateUsPopup />
         <AuthProvider>
           <ConnectivityProvider>
           {Capacitor.isNativePlatform() && <SplashOverlay />}
