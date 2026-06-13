@@ -1,21 +1,57 @@
 import { useEffect, useRef, useState } from 'react';
+import { getLastPrice, setLastPrice } from '@/lib/lastPriceCache';
 
 interface AnimatedNumberProps {
   value: number;
   format?: (v: number) => string;
   duration?: number;
   className?: string;
+  /**
+   * If provided, the last "good" (> 0) value is persisted to localStorage
+   * under this key. When the incoming `value` is 0 / NaN (e.g. while a
+   * fresh quote is being fetched), the cached value is displayed instead
+   * so the UI never flashes "$0" and then snaps to the real price.
+   * Subsequent updates tween from the cached value to the new one.
+   */
+  cacheKey?: string;
 }
 
-export default function AnimatedNumber({ value, format, duration = 400, className = '' }: AnimatedNumberProps) {
-  const [display, setDisplay] = useState(value);
-  const prevRef = useRef(value);
+function isUsable(n: number): boolean {
+  return Number.isFinite(n) && n > 0;
+}
+
+export default function AnimatedNumber({
+  value,
+  format,
+  duration = 400,
+  className = '',
+  cacheKey,
+}: AnimatedNumberProps) {
+  // Seed initial display: prefer the incoming value if usable, otherwise
+  // fall back to the cached last-known value so we don't flash 0.
+  const seed = (() => {
+    if (isUsable(value)) return value;
+    if (cacheKey) {
+      const cached = getLastPrice(cacheKey);
+      if (cached != null) return cached;
+    }
+    return value;
+  })();
+
+  const [display, setDisplay] = useState(seed);
+  const prevRef = useRef(seed);
   const rafRef = useRef<number>(0);
   const [flash, setFlash] = useState<'up' | 'down' | null>(null);
 
   useEffect(() => {
+    // Ignore "empty" updates entirely — keep showing the previous/cached value
+    // until a real quote arrives. Then tween from prev → new and persist.
+    if (!isUsable(value)) return;
+
     const prev = prevRef.current;
     if (prev === value) return;
+
+    if (cacheKey) setLastPrice(cacheKey, value);
 
     const direction = value > prev ? 'up' : 'down';
     setFlash(direction);
@@ -46,7 +82,7 @@ export default function AnimatedNumber({ value, format, duration = 400, classNam
       cancelAnimationFrame(rafRef.current);
       clearTimeout(flashTimer);
     };
-  }, [value, duration]);
+  }, [value, duration, cacheKey]);
 
   const formatted = format ? format(display) : display.toFixed(2);
 
