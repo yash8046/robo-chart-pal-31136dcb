@@ -53,7 +53,9 @@ export default function RateUsPopup() {
     markRated();
     setSubmitted(true);
     if (rating >= 4) {
-      const url = Capacitor.isNativePlatform() ? PLAY_URL : WEB_URL;
+      // Always redirect to website for now. When iOS ships, branch on
+      // Capacitor.getPlatform() to send to PLAY_URL / APP_STORE_URL.
+      const url = WEB_URL;
       setTimeout(() => {
         try { window.open(url, '_blank'); } catch {}
       }, 600);
