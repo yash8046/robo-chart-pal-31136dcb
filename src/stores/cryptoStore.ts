@@ -834,7 +834,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
                 body: {
                   user_ids: [userId],
                   title: `${label}: ${order.pair}`,
-                  body: `${order.side === 'buy' ? 'Bought' : 'Sold'} ${order.quantity} @ $${fillPriceUsd.toFixed(2)} (≈ ₹${fillInr.toFixed(2)})`,
+                  body: `${order.side === 'buy' ? 'Bought' : 'Sold'} ${order.quantity} @ ${getActiveCurrency() === 'USD' ? `$${fillPriceUsd.toFixed(2)}` : `₹${fillInr.toFixed(2)}`}`,
                   category: 'price_alert',
                   ignore_quiet_hours: true,
                   ignore_daily_cap: true,
