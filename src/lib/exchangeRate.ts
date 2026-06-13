@@ -191,3 +191,17 @@ export function formatPrice(
   const d = opts.decimals ?? 2;
   return sym + v.toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: d });
 }
+
+/**
+ * Format an INR-source price into the user's active display currency.
+ * Use this in notification/toast text so amounts honour the account region
+ * (₹ for India accounts, $ for global accounts) instead of always showing ₹.
+ */
+export function formatAccountPriceFromInr(inrVal: number, opts: { decimals?: number } = {}): string {
+  return formatPrice(inrVal, 'INR', opts);
+}
+
+/** Format a USD-source price into the user's active display currency. */
+export function formatAccountPriceFromUsd(usdVal: number, opts: { decimals?: number } = {}): string {
+  return formatPrice(usdVal, 'USD', opts);
+}

@@ -457,9 +457,21 @@ Deno.serve(async (req) => {
           const isBracket = order.order_category === "stop_loss" || order.order_category === "target";
           const label = order.order_category === "stop_loss" ? "Stop Loss" : order.order_category === "target" ? "Target Profit" : "Order";
           const title = isBracket ? `${label} Hit: ${order.stock_name || order.symbol}` : `Order Executed: ${order.stock_name || order.symbol}`;
+          // Format amounts in the user's account currency (₹ INDIA, $ GLOBAL)
+          // so notifications reflect the user's region instead of always ₹.
+          const { data: prof } = await supabase
+            .from("profiles")
+            .select("display_currency")
+            .eq("id", order.user_id)
+            .maybeSingle();
+          const isUsd = (prof?.display_currency || "INR") === "USD";
+          const fmt = (inr: number) =>
+            isUsd
+              ? `$${(inr / usdToInr).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+              : `₹${inr.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
           const body = isBracket
-            ? `${label} triggered at ₹${fillPrice.toFixed(2)} for ${order.quantity} units${result?.pnl != null ? ` | P&L: ₹${Number(result.pnl).toFixed(2)}` : ""}`
-            : `Your ${order.side === "sell" ? "Sell" : "Buy"} order for ${order.quantity} units filled at ₹${fillPrice.toFixed(2)}`;
+            ? `${label} triggered at ${fmt(fillPrice)} for ${order.quantity} units${result?.pnl != null ? ` | P&L: ${fmt(Number(result.pnl))}` : ""}`
+            : `Your ${order.side === "sell" ? "Sell" : "Buy"} order for ${order.quantity} units filled at ${fmt(fillPrice)}`;
 
           // NOTE: Do NOT insert into `notifications` here — `send-push` writes
           // the in-app center row itself. Inserting twice produced DUPLICATE
