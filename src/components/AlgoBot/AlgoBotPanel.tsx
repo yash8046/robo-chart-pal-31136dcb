@@ -9,6 +9,8 @@ import QuickActions, { type QuickAction } from './QuickActions';
 import { buildPortfolioContext } from '@/lib/algoBotContext';
 import { detectRedFlags } from '@/lib/redFlagDetector';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
+import { useAuth } from '@/contexts/AuthContext';
+import { incrementUserCounter } from '@/lib/userLocalStorage';
 
 export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { messages, send, streaming, cancel, clearHistory } = useAlgoBot();
