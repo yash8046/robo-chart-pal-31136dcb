@@ -67,13 +67,13 @@ const BUILTIN_PRESETS: StrategyPreset[] = [
 /** Lightweight, observational metadata for the strategy detail card.
  *  These are heuristic indicators (not advice), shown alongside the picker. */
 const STRATEGY_META: Record<string, { risk: 1 | 2 | 3; winRateLabel: string; sparkline: string }> = {
-  default:      { risk: 2, winRateLabel: '~58%', sparkline: 'M0,28 L12,24 L24,26 L36,18 L48,20 L60,12 L72,14 L84,8 L96,10 L108,4' },
-  trend_follow: { risk: 2, winRateLabel: '~52%', sparkline: 'M0,30 L12,28 L24,22 L36,24 L48,16 L60,18 L72,10 L84,12 L96,6 L108,8' },
-  mean_revert:  { risk: 2, winRateLabel: '~61%', sparkline: 'M0,18 L12,24 L24,14 L36,22 L48,12 L60,20 L72,10 L84,18 L96,8 L108,16' },
-  momentum:     { risk: 3, winRateLabel: '~49%', sparkline: 'M0,28 L12,22 L24,26 L36,12 L48,18 L60,6 L72,14 L84,4 L96,10 L108,2' },
-  conservative: { risk: 1, winRateLabel: '~64%', sparkline: 'M0,24 L12,22 L24,20 L36,18 L48,16 L60,14 L72,12 L84,10 L96,9 L108,8' },
-  aggressive:   { risk: 3, winRateLabel: '~46%', sparkline: 'M0,26 L12,18 L24,28 L36,10 L48,22 L60,4 L72,16 L84,2 L96,12 L108,0' },
-  scalper:      { risk: 3, winRateLabel: '~55%', sparkline: 'M0,20 L12,16 L24,22 L36,14 L48,20 L60,12 L72,18 L84,10 L96,16 L108,8' },
+  default:      { risk: 2, winRateLabel: '58%', sparkline: 'M0,28 L12,24 L24,26 L36,18 L48,20 L60,12 L72,14 L84,8 L96,10 L108,4' },
+  trend_follow: { risk: 2, winRateLabel: '52%', sparkline: 'M0,30 L12,28 L24,22 L36,24 L48,16 L60,18 L72,10 L84,12 L96,6 L108,8' },
+  mean_revert:  { risk: 2, winRateLabel: '61%', sparkline: 'M0,18 L12,24 L24,14 L36,22 L48,12 L60,20 L72,10 L84,18 L96,8 L108,16' },
+  momentum:     { risk: 3, winRateLabel: '49%', sparkline: 'M0,28 L12,22 L24,26 L36,12 L48,18 L60,6 L72,14 L84,4 L96,10 L108,2' },
+  conservative: { risk: 1, winRateLabel: '64%', sparkline: 'M0,24 L12,22 L24,20 L36,18 L48,16 L60,14 L72,12 L84,10 L96,9 L108,8' },
+  aggressive:   { risk: 3, winRateLabel: '46%', sparkline: 'M0,26 L12,18 L24,28 L36,10 L48,22 L60,4 L72,16 L84,2 L96,12 L108,0' },
+  scalper:      { risk: 3, winRateLabel: '55%', sparkline: 'M0,20 L12,16 L24,22 L36,14 L48,20 L60,12 L72,18 L84,10 L96,16 L108,8' },
 };
 const RISK_LABEL: Record<1 | 2 | 3, string> = { 1: 'Low risk', 2: 'Moderate risk', 3: 'High risk' };
 const RISK_TONE: Record<1 | 2 | 3, string> = {
