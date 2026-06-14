@@ -142,7 +142,7 @@ export default function GuidedTour() {
     // needs more time because the chart mounts async, but everything else is
     // near-instant.
     const timeSinceNav = Date.now() - navigatedAtRef.current;
-    const baseDelay = Math.max(s.navDelay ?? 0, 120);
+    const baseDelay = s.navDelay ?? 0;
     const initialDelay = Math.max(0, baseDelay - timeSinceNav);
 
     const visible = (el: HTMLElement) => {
