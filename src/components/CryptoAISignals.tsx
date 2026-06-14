@@ -512,6 +512,9 @@ export default function CryptoAISignals() {
           {/* Technical Summary */}
           <TechnicalSummarySection candles={candles} />
 
+          {/* Multi-Timeframe Analysis */}
+          <CryptoMultiTimeframeAnalysis symbol={selectedPair} currentTimeframe={selectedInterval} />
+
           {/* Sentiment */}
           {result.sentiment && <SentimentPanel sentiment={result.sentiment} />}
 
