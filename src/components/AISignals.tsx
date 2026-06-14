@@ -653,9 +653,9 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour 
       )}
 
       {!tourResult && !tourLoading && (
-        <GlassCard className="p-8 flex flex-col items-center justify-center gap-4">
+        <GlassCard className={`${guidedTour ? 'p-4' : 'p-8'} flex flex-col items-center justify-center gap-4`}>
           {/* Decorative orb */}
-          <div className="relative">
+          <div className={`relative ${guidedTour ? 'hidden' : ''}`}>
             <div
               className="absolute inset-0 rounded-full blur-2xl opacity-60 animate-pulse"
               style={{ background: 'radial-gradient(circle, hsl(var(--primary) / 0.5) 0%, transparent 70%)' }}
@@ -672,7 +672,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour 
             </div>
           </div>
 
-          <div className="text-center space-y-1">
+          <div className={`text-center space-y-1 ${guidedTour ? 'hidden' : ''}`}>
             <div className="text-[14px] font-bold text-foreground tracking-tight">Ready to analyze</div>
           </div>
 
