@@ -5,7 +5,7 @@ import TradingChart from '@/components/TradingChart';
 import CryptoChart from '@/components/CryptoChart';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { ChevronDown, Search, Maximize2, Minimize2, RotateCw, Columns2, X, Wand2, GitCompareArrows } from 'lucide-react';
+import { ChevronDown, Search, Maximize2, Minimize2, RotateCw, Columns2, X, GitCompareArrows } from 'lucide-react';
 import { loadChartType, saveChartType, type ChartType } from '@/lib/chartTypes';
 import ChartTypeMenu from '@/components/ChartTypeMenu';
 import ExplainChartButton from '@/components/ExplainChartButton';
