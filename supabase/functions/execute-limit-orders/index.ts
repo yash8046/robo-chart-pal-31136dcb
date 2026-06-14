@@ -165,9 +165,26 @@ function bandSince(band: Band, sinceMs: number): { high: number | null; low: num
   };
 }
 
-async function fetchUsdToInr(): Promise<number> {
+// BUG-05 fix: persist the live FX in system_settings and fall back to the last
+// stored value during an FX-API outage instead of a frozen 85.5 constant.
+async function fetchUsdToInr(supabase: ReturnType<typeof createClient>): Promise<number> {
   const { price } = await fetchYahooPrice("USDINR=X");
-  return price && price > 50 ? price : 85.5;
+  if (price && price > 50 && price < 200) {
+    // Best effort — never block the cron on this write.
+    supabase.from("system_settings").upsert({
+      key: "usd_inr_rate",
+      value: { rate: price, source: "yahoo", updated_at: new Date().toISOString() },
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "key" }).then(() => {}, () => {});
+    return price;
+  }
+  // Read last-known rate from DB; fall back to 85.5 only if even that is missing.
+  try {
+    const { data } = await supabase.from("system_settings").select("value").eq("key", "usd_inr_rate").maybeSingle();
+    const stored = Number((data?.value as { rate?: number } | null)?.rate);
+    if (stored && stored > 50 && stored < 200) return stored;
+  } catch { /* ignore */ }
+  return 85.5;
 }
 
 function logTrace(payload: Record<string, unknown>) {
