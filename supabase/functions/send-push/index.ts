@@ -86,13 +86,31 @@ async function sendFcm(
   return { ok: res.ok, status: res.status, body: await res.text() };
 }
 
-function isQuietHourIST(startHour: number, endHour: number): boolean {
-  const istMinutes = (new Date().getUTCHours() * 60 + new Date().getUTCMinutes() + IST_OFFSET_MIN) % 1440;
-  const istHour = Math.floor(istMinutes / 60);
+// H2 fix: evaluate quiet hours in the USER's notification_timezone (from
+// profiles), not hardcoded IST. A Global user in NY had a 10.5h offset bug.
+function isQuietHourInZone(startHour: number, endHour: number, timeZone: string): boolean {
   if (startHour === endHour) return false;
-  if (startHour < endHour) return istHour >= startHour && istHour < endHour;
-  return istHour >= startHour || istHour < endHour;
+  let localHour: number;
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: timeZone || 'Asia/Kolkata',
+      hour: 'numeric',
+      hour12: false,
+    }).formatToParts(new Date());
+    const h = parts.find((p) => p.type === 'hour')?.value ?? '0';
+    localHour = parseInt(h, 10);
+    if (!Number.isFinite(localHour)) localHour = 0;
+    // Intl returns "24" for midnight in some locales — normalize.
+    if (localHour === 24) localHour = 0;
+  } catch {
+    // Fallback to IST if the timezone string is invalid.
+    const istMinutes = (new Date().getUTCHours() * 60 + new Date().getUTCMinutes() + IST_OFFSET_MIN) % 1440;
+    localHour = Math.floor(istMinutes / 60);
+  }
+  if (startHour < endHour) return localHour >= startHour && localHour < endHour;
+  return localHour >= startHour || localHour < endHour;
 }
+
 
 // ─── Deduplication: check broadcast_notifications or notifications ───
 async function isDuplicateBroadcast(
