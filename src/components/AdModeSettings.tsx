@@ -408,10 +408,11 @@ export default function AdModeSettings() {
                   </div>
                   <p className="text-[12px] font-bold text-foreground flex-1">{info.title}</p>
                   <InfoButton title={info.title} where={info.where} />
-                  <button onClick={() => updatePlacement(key, { enabled: !p.enabled })} className="w-9 h-5 rounded-full transition-colors shrink-0 relative" style={{
-                    background: p.enabled ? 'hsl(var(--primary))' : 'hsl(var(--muted))',
+                  <button onClick={() => updatePlacement(key, { enabled: !p.enabled })} aria-pressed={p.enabled} className="w-9 h-5 rounded-full transition-colors shrink-0 relative border" style={{
+                    background: p.enabled ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground) / 0.35)',
+                    borderColor: p.enabled ? 'hsl(var(--primary))' : 'hsl(var(--border))',
                   }}>
-                    <div className="absolute top-0.5 w-4 h-4 rounded-full bg-background transition-all" style={{ left: p.enabled ? '18px' : '2px' }} />
+                    <div className="absolute top-0.5 w-4 h-4 rounded-full transition-all" style={{ left: p.enabled ? '18px' : '2px', background: '#ffffff', boxShadow: '0 1px 3px rgba(0,0,0,0.35)' }} />
                   </button>
                 </div>
                 {p.enabled && (
