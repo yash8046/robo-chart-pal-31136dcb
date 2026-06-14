@@ -269,6 +269,11 @@ export default function GuidedTour() {
       }
     : null;
 
+  // Do not render the tooltip until the current step's target is measured.
+  // This prevents the first frame from appearing at the bottom, then jumping
+  // to the real highlighted element once async page content settles.
+  const ready = !!r;
+
   // Tooltip placement
   const tipW = Math.min(TIP_W, vw - 24);
   let tipStyle: React.CSSProperties = {
@@ -351,10 +356,10 @@ export default function GuidedTour() {
           />
         </>
       ) : (
-        <div onClick={finish} style={{ ...dimBase, inset: 0 }} />
+        <div style={{ ...dimBase, inset: 0 }} />
       )}
 
-      {renderTooltip({ s, step, totalSteps: STEPS.length, tipStyle, next, prev, finish })}
+      {ready && renderTooltip({ s, step, totalSteps: STEPS.length, tipStyle, next, prev, finish })}
     </div>
   );
 }
