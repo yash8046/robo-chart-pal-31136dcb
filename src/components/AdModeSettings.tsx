@@ -218,18 +218,11 @@ function Toggle({ on, onChange, label, sub, info }: {
         {sub && <p className="text-[10px] text-muted-foreground/70 mt-0.5">{sub}</p>}
       </button>
       {info && <InfoButton {...info} />}
-      <button
-        onClick={() => onChange(!on)}
-        aria-pressed={on}
-        className="shrink-0 px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wide transition-colors border"
-        style={{
-          background: on ? 'hsl(var(--primary) / 0.12)' : 'hsl(var(--muted) / 0.6)',
-          color: on ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
-          borderColor: on ? 'hsl(var(--primary) / 0.4)' : 'hsl(var(--border))',
-        }}
-      >
-        {on ? 'ON' : 'OFF'}
-      </button>
+      <Switch
+        checked={on}
+        onCheckedChange={onChange}
+        className="shrink-0 data-[state=unchecked]:bg-muted-foreground/40"
+      />
     </div>
   );
 }
