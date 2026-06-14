@@ -6,7 +6,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import AnimatedNumber from '@/components/AnimatedNumber';
 import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { usePositionPriceRefresh } from '@/hooks/usePositionPriceRefresh';
-import { formatCompactINR as formatCompact } from '@/lib/exchangeRate';
+import { formatCompactINR as formatCompact, formatCashINR } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 export default function PortfolioSummary() {
