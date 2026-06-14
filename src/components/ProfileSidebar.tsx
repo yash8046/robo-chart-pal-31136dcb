@@ -210,6 +210,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
               <MenuItem icon={Shield} label="Admin Panel" color="text-primary" onClick={() => go('/admin')} badge="⚡" />
             )}
             <MenuItem icon={Wallet} label="Credits" color={isLowCredits ? 'text-warning' : 'text-primary'} onClick={() => go('/credits')} />
+            <MenuItem icon={Settings} label="Settings" color="text-primary" onClick={() => go('/settings')} />
             <MenuItem icon={Share2} label="Share App" color="text-primary" onClick={async () => {
               const title = 'Algo Insight';
               const text = 'Check out Algo Insight — AI-powered market analysis & paper trading. Download:';
@@ -230,7 +231,6 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
                 // ignore
               }
             }} />
-            <MenuItem icon={Settings} label="Settings" color="text-primary" onClick={() => go('/settings')} />
             <MenuItem icon={AlertTriangle} label="Disclaimer" color="text-warning" onClick={() => go('/disclaimer')} />
             <MenuItem icon={Shield} label="Privacy Policy" color="text-primary" onClick={() => go('/privacy')} />
             <MenuItem icon={FileText} label="Terms of Use" color="text-gain" onClick={() => go('/terms')} />
