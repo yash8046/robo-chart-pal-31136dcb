@@ -194,11 +194,11 @@ export default function GuidedTour() {
       const el = document.querySelector<HTMLElement>(s.selector);
       const maxTries = 120; // ~9.6s at 80ms — plenty for the stock page
       if (el && visible(el)) {
-        // Commit immediately, then keep tracking — no artificial "stability"
-        // wait, the rAF loop handles ongoing layout shifts smoothly.
+        // Instant scroll for the initial centering so the first spotlight
+        // lands exactly on the element — no smooth-scroll chase.
         const r = el.getBoundingClientRect();
         if (r.top < 40 || r.bottom > window.innerHeight - 40) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.scrollIntoView({ behavior: 'auto', block: 'center' });
         }
         startTracking(el);
       } else if (tries++ < maxTries) {
