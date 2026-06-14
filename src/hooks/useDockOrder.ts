@@ -57,12 +57,32 @@ export function useDockOrder() {
   const [hidden, setHidden] = useState<DockItemId[]>(() => readHidden());
 
   useEffect(() => {
-    try { localStorage.setItem(ORDER_KEY, JSON.stringify(order)); } catch {}
+    try {
+      const json = JSON.stringify(order);
+      localStorage.setItem(ORDER_KEY, json);
+      window.dispatchEvent(new StorageEvent('storage', { key: ORDER_KEY, newValue: json }));
+    } catch {}
   }, [order]);
 
   useEffect(() => {
-    try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden)); } catch {}
+    try {
+      const json = JSON.stringify(hidden);
+      localStorage.setItem(HIDDEN_KEY, json);
+      window.dispatchEvent(new StorageEvent('storage', { key: HIDDEN_KEY, newValue: json }));
+    } catch {}
   }, [hidden]);
+
+  // Pick up external updates (cross-device sync writes to localStorage and
+  // dispatches a `storage` event). Without this the running view would still
+  // show the old arrangement until reload.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === ORDER_KEY) setOrder(readOrder());
+      else if (e.key === HIDDEN_KEY) setHidden(readHidden());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const move = useCallback((id: DockItemId, direction: 'up' | 'down') => {
     setOrder((prev) => {

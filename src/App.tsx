@@ -38,6 +38,11 @@ import { useTradingStore } from "@/stores/tradingStore";
 import { useCryptoStore } from "@/stores/cryptoStore";
 import { supabase } from "@/integrations/supabase/client";
 import { flagStore, useFeatureEnabled } from "@/lib/featureFlags";
+import { startChartUiPrefsSync, hydrateChartUiPrefs } from "@/lib/chartUiPrefsSync";
+
+// Cross-device sync for pinned drawing tools + bottom dock arrangement.
+startChartUiPrefsSync();
+hydrateChartUiPrefs().catch(() => {});
 
 /**
  * Wraps dynamic import() to recover from stale chunk hashes after a redeploy.

@@ -20,8 +20,11 @@ const listeners = new Set<() => void>();
 
 function setPinned(next: DrawingMode[]) {
   current = next;
-  try { localStorage.setItem(PINNED_TOOLS_KEY, JSON.stringify(next)); } catch {}
+  const json = JSON.stringify(next);
+  try { localStorage.setItem(PINNED_TOOLS_KEY, json); } catch {}
   listeners.forEach((l) => l());
+  // Notify cross-device sync (and any other window-level listener).
+  try { window.dispatchEvent(new StorageEvent('storage', { key: PINNED_TOOLS_KEY, newValue: json })); } catch {}
 }
 
 function subscribe(cb: () => void) {

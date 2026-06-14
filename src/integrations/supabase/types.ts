@@ -1827,6 +1827,7 @@ export type Database = {
           account_country_locked_at: string | null
           avatar_preset: string | null
           billing_country: string | null
+          chart_ui_prefs: Json
           contact_number: string | null
           country: string | null
           created_at: string
@@ -1850,6 +1851,7 @@ export type Database = {
           account_country_locked_at?: string | null
           avatar_preset?: string | null
           billing_country?: string | null
+          chart_ui_prefs?: Json
           contact_number?: string | null
           country?: string | null
           created_at?: string
@@ -1873,6 +1875,7 @@ export type Database = {
           account_country_locked_at?: string | null
           avatar_preset?: string | null
           billing_country?: string | null
+          chart_ui_prefs?: Json
           contact_number?: string | null
           country?: string | null
           created_at?: string
