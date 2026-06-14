@@ -6,6 +6,7 @@ import { detectRedFlags } from '@/lib/redFlagDetector';
 import { classifyRequest, reconcileMode, COST_BY_MODE as CLASSIFIER_COST, type BotMode } from '@/lib/algoBotClassifier';
 import { toast } from 'sonner';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 
 export type { BotMode };
 export { classifyRequest, reconcileMode };
