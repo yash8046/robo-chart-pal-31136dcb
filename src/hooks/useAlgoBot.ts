@@ -140,6 +140,16 @@ export function useAlgoBot() {
         ? flags.map((f) => `- [${f.severity.toUpperCase()}] ${f.title}: ${f.description}`).join('\n')
         : '';
 
+      // Resolve + cache user profile/SIP context for this session (refreshes every 5 min).
+      let userSummary = '';
+      try {
+        const cached = userCtxRef.current;
+        const fresh = cached && Date.now() - cached.ts < 5 * 60 * 1000 ? cached.ctx : null;
+        const uctx: BotFullUserContext = fresh ?? (user?.id ? await buildUserContext(user.id) : { profile: null, sip: null });
+        if (!fresh && user?.id) userCtxRef.current = { ts: Date.now(), ctx: uctx };
+        userSummary = summarizeUserContextForPrompt(uctx);
+      } catch {}
+
       const history = messages
         .filter((m) => m.role !== 'system')
         .slice(-8)
@@ -160,7 +170,7 @@ export function useAlgoBot() {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${session.access_token}`,
           },
-          body: JSON.stringify({ mode, message: input, history, portfolioSummary, redFlagsSummary }),
+          body: JSON.stringify({ mode, message: input, history, portfolioSummary, redFlagsSummary, userSummary }),
           signal: ac.signal,
         });
 
