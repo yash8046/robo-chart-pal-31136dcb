@@ -25,7 +25,7 @@ const STEPS: Step[] = [
     title: 'Search any market',
     body: 'Type a stock or crypto name to instantly see its chart, live price and AI Insight.',
     placement: 'bottom',
-    navDelay: 500,
+    navDelay: 200,
   },
   {
     route: '/',
@@ -33,7 +33,7 @@ const STEPS: Step[] = [
     title: 'Switch what you see',
     body: 'Toggle between Top Movers, your Watchlist and Holdings right from here.',
     placement: 'bottom',
-    navDelay: 500,
+    navDelay: 200,
   },
   {
     route: `/stock/${DEMO_SYMBOL}`,
@@ -41,7 +41,7 @@ const STEPS: Step[] = [
     title: 'Tap to get an AI Insight',
     body: 'Inside any stock or crypto, tap "Generate Insight". The AI reads the chart, indicators and patterns and gives a BULLISH / BEARISH / NEUTRAL bias with reasoning. Each insight costs 1 credit.',
     placement: 'top',
-    navDelay: 2500,
+    navDelay: 1200,
   },
   {
     route: '/credits',
@@ -49,7 +49,7 @@ const STEPS: Step[] = [
     title: 'Watch an ad, earn a credit',
     body: 'Out of credits? Tap "Watch Ads & Earn Credits" to get +1 credit per short ad — no daily limit. You also get free daily credits, missions, achievements and local-currency top-up packs.',
     placement: 'top',
-    navDelay: 900,
+    navDelay: 400,
   },
   {
     route: '/',
@@ -57,7 +57,7 @@ const STEPS: Step[] = [
     title: 'Explore the app',
     body: 'Jump between Home, Charts, Crypto, Portfolio and more. Sign in anytime from the profile icon to save your progress. You\'re all set!',
     placement: 'top',
-    navDelay: 700,
+    navDelay: 300,
   },
 ];
 
@@ -96,12 +96,12 @@ export default function GuidedTour() {
     if (forceTour) {
       setStep(0);
       setRectInfo(null);
-      const t = setTimeout(() => setActive(true), 600);
+      const t = setTimeout(() => setActive(true), 250);
       return () => clearTimeout(t);
     }
     if (completed) { setActive(false); return; }
     if (guest || user) {
-      const t = setTimeout(() => setActive(true), 1200);
+      const t = setTimeout(() => setActive(true), 500);
       return () => clearTimeout(t);
     }
   }, [guest, user, authLoading]);
@@ -121,7 +121,6 @@ export default function GuidedTour() {
       navigatedAtRef.current = Date.now();
       navigate(target);
     } else {
-      // Same route — mark "navigation time" as now so the settling window applies.
       navigatedAtRef.current = Date.now();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -131,17 +130,19 @@ export default function GuidedTour() {
     if (!active) return;
     let cancelled = false;
     let tries = 0;
-    let raf = 0;
-    let initialCommitted = false;
+    let pollId = 0;
+    let rafTrack = 0;
+    let lastRectKey = '';
 
     const s = STEPS[step];
     const onRoute = location.pathname === s.route;
-    if (!onRoute) return; // wait for navigation; effect re-runs on location change.
+    if (!onRoute) return;
 
-    // Post-navigation settling window. Stock-detail needs more time because
-    // chart + insight card mount asynchronously.
+    // Post-navigation settling — much shorter than before. Stock-detail still
+    // needs more time because the chart mounts async, but everything else is
+    // near-instant.
     const timeSinceNav = Date.now() - navigatedAtRef.current;
-    const baseDelay = Math.max(s.navDelay ?? 0, 400);
+    const baseDelay = Math.max(s.navDelay ?? 0, 120);
     const initialDelay = Math.max(0, baseDelay - timeSinceNav);
 
     const visible = (el: HTMLElement) => {
@@ -156,68 +157,58 @@ export default function GuidedTour() {
       );
     };
 
-    const waitStable = (el: HTMLElement, lastTop: number, stableCount: number) => {
-      if (cancelled) return;
-      if (!visible(el)) {
-        setTimeout(() => waitStable(el, Number.NaN, 0), 150);
-        return;
-      }
-      const r = el.getBoundingClientRect();
-      if (Math.abs(r.top - lastTop) < 1) {
-        if (stableCount >= 2) {
-          const commit = (rr: DOMRect) => {
-            if (cancelled) return;
-            initialCommitted = true;
-            setRectInfo({ rect: rr, step, path: location.pathname });
-          };
-          if (r.top < 60 || r.bottom > window.innerHeight - 60) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            setTimeout(() => commit(el.getBoundingClientRect()), 500);
-          } else {
-            commit(r);
-          }
+    // Continuous tracking via rAF loop — keeps the spotlight glued to the
+    // element even when surrounding content shifts (images decoding, charts
+    // mounting, fonts loading). Cheap because we only setState when the rect
+    // actually changes.
+    const startTracking = (el: HTMLElement) => {
+      const tick = () => {
+        if (cancelled) return;
+        if (!visible(el)) {
+          rafTrack = requestAnimationFrame(tick);
           return;
         }
-        setTimeout(() => waitStable(el, r.top, stableCount + 1), 120);
-      } else {
-        setTimeout(() => waitStable(el, r.top, 0), 120);
-      }
+        const r = el.getBoundingClientRect();
+        // Auto-scroll into view if the element is mostly off-screen.
+        if (r.bottom < 40 || r.top > window.innerHeight - 40) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        const key = `${Math.round(r.top)}|${Math.round(r.left)}|${Math.round(r.width)}|${Math.round(r.height)}`;
+        if (key !== lastRectKey) {
+          lastRectKey = key;
+          setRectInfo({ rect: r, step, path: location.pathname });
+        }
+        rafTrack = requestAnimationFrame(tick);
+      };
+      rafTrack = requestAnimationFrame(tick);
     };
 
     const measure = () => {
       if (cancelled) return;
       const el = document.querySelector<HTMLElement>(s.selector);
-      // Wait up to ~15s — the AI Insight step needs the stock page to finish loading.
-      const maxTries = 100;
+      const maxTries = 120; // ~9.6s at 80ms — plenty for the stock page
       if (el && visible(el)) {
-        waitStable(el, Number.NaN, 0);
+        // Commit immediately, then keep tracking — no artificial "stability"
+        // wait, the rAF loop handles ongoing layout shifts smoothly.
+        const r = el.getBoundingClientRect();
+        if (r.top < 40 || r.bottom > window.innerHeight - 40) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        startTracking(el);
       } else if (tries++ < maxTries) {
-        setTimeout(measure, 150);
+        pollId = window.setTimeout(measure, 80);
       } else {
         if (step < STEPS.length - 1) setStep(step + 1);
         else finish();
       }
     };
-    const startId = setTimeout(measure, initialDelay);
+    const startId = window.setTimeout(measure, initialDelay);
 
-    const onUpdate = () => {
-      if (!initialCommitted) return;
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const el = document.querySelector<HTMLElement>(s.selector);
-        if (el && !cancelled && visible(el)) {
-          setRectInfo({ rect: el.getBoundingClientRect(), step, path: location.pathname });
-        }
-      });
-    };
-    window.addEventListener('resize', onUpdate);
-    window.addEventListener('scroll', onUpdate, true);
     return () => {
       cancelled = true;
       clearTimeout(startId);
-      cancelAnimationFrame(raf);
-      window.removeEventListener('resize', onUpdate);
-      window.removeEventListener('scroll', onUpdate, true);
+      clearTimeout(pollId);
+      cancelAnimationFrame(rafTrack);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, step, location.pathname]);
