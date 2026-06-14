@@ -237,7 +237,10 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   positions: [],
   trades: [],
   limitOrders: [],
-  usdToInr: 84.5,
+  // BUG-02 fix: share the single cached FX fallback with exchangeRate.ts
+  // (was 84.5, drifted from the 85.5 in exchangeRate.ts and caused tiny but
+  // consistent P&L mismatches between stock and crypto stores on cold start).
+  usdToInr: getCachedUsdToInrRateSafe(),
 
   setSelectedPair: (pair) => set({ selectedPair: pair }),
   setSelectedInterval: (interval) => set({ selectedInterval: interval }),
