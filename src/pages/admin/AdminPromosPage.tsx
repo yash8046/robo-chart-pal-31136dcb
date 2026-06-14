@@ -244,13 +244,29 @@ export default function AdminPromosPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium truncate">{p.title}</span>
                     {p.badge && <Badge variant="outline" className="text-[10px]">{p.badge}</Badge>}
-                    <Badge variant={p.enabled ? 'default' : 'secondary'} className="text-[10px]">
-                      {p.enabled ? 'ENABLED' : 'OFF'}
-                    </Badge>
+                    {(() => {
+                      const now = Date.now();
+                      const starts = p.starts_at ? new Date(p.starts_at).getTime() : null;
+                      const ends = p.ends_at ? new Date(p.ends_at).getTime() : null;
+                      let status: 'PAUSED' | 'EXPIRED' | 'SCHEDULED' | 'LIVE';
+                      let cls = '';
+                      if (!p.enabled) { status = 'PAUSED'; cls = 'bg-muted text-muted-foreground'; }
+                      else if (ends && ends < now) { status = 'EXPIRED'; cls = 'bg-destructive/15 text-destructive border-destructive/30'; }
+                      else if (starts && starts > now) { status = 'SCHEDULED'; cls = 'bg-amber-500/15 text-amber-500 border-amber-500/30'; }
+                      else { status = 'LIVE'; cls = 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'; }
+                      return <Badge variant="outline" className={`text-[10px] ${cls}`}>{status}</Badge>;
+                    })()}
                     <Badge variant="outline" className="text-[10px]">plan:{p.target_plan}</Badge>
                     <Badge variant="outline" className="text-[10px]">region:{p.target_region}</Badge>
                   </div>
                   <p className="text-xs text-muted-foreground line-clamp-2">{p.body}</p>
+                  {(p.starts_at || p.ends_at) && (
+                    <p className="text-[10px] text-muted-foreground">
+                      {p.starts_at ? `From ${new Date(p.starts_at).toLocaleString()}` : 'No start'}
+                      {' · '}
+                      {p.ends_at ? `Until ${new Date(p.ends_at).toLocaleString()}` : 'No end'}
+                    </p>
+                  )}
                   {p.cta_url && (
                     <a href={p.cta_url} target="_blank" rel="noreferrer" className="text-[11px] text-primary inline-flex items-center gap-1">
                       <ExternalLink className="h-3 w-3" /> {p.cta_label || p.cta_url}
