@@ -769,6 +769,7 @@ export default function ChartsPage() {
                     intervalOverride={pane2Interval}
                     onIntervalChange={setPane2Interval}
                     chartType={chartType}
+                    onChartTypeChange={handleChartTypeChange}
                     smartTarget="pane2"
                     smartPaneLabel="Compare pane"
                   />
