@@ -1,5 +1,37 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
+import { supabase } from '@/integrations/supabase/client';
+
+export interface BotUserProfile {
+  userId: string;
+  firstName: string | null;
+  fullName: string | null;
+  email: string | null;
+  country: string | null;
+  accountCountry: string | null;
+  region: 'IN' | 'US' | null;
+  displayCurrency: string | null;
+  language: string | null;
+  gender: string | null;
+  interests: string[];      // notification_markets e.g. ['indian_stocks','crypto']
+  plan: 'free' | 'pro' | string;
+  accountAgeDays: number;
+  joinedAt: string | null;
+}
+
+export interface BotSipSummary {
+  activePlans: number;
+  monthlyCommitment: number;
+  holdingsCount: number;
+  totalInvested: number;
+  topHoldings: { symbol: string; assetType: string; invested: number; qty: number; avg: number }[];
+}
+
+export interface BotFullUserContext {
+  profile: BotUserProfile | null;
+  sip: BotSipSummary | null;
+}
+
 
 export interface BotPositionSnapshot {
   symbol: string;
@@ -115,3 +147,117 @@ export function summarizeContextForPrompt(ctx: BotPortfolioContext): string {
   }
   return lines.join('\n');
 }
+
+// ---- User profile + SIP context ----
+
+function firstNameFrom(full: string | null | undefined, email: string | null | undefined): string | null {
+  const f = (full || '').trim().split(/\s+/)[0];
+  if (f) return f;
+  if (email) return email.split('@')[0];
+  return null;
+}
+
+export async function buildUserContext(userId: string): Promise<BotFullUserContext> {
+  if (!userId) return { profile: null, sip: null };
+  try {
+    const [profileRes, subRes, sipPlansRes, sipHoldingsRes] = await Promise.all([
+      (supabase as any).from('profiles').select('*').eq('id', userId).maybeSingle(),
+      (supabase as any).from('user_subscriptions').select('plan,status').eq('user_id', userId).maybeSingle(),
+      (supabase as any).from('sip_plans').select('symbol,asset_type,status,monthly_budget').eq('user_id', userId),
+      (supabase as any).from('sip_holdings').select('symbol,asset_type,total_qty,total_invested,avg_price').eq('user_id', userId),
+    ]);
+
+    const p = profileRes?.data || null;
+    const sub = subRes?.data || null;
+    const sipPlans = (sipPlansRes?.data || []) as any[];
+    const sipHoldings = (sipHoldingsRes?.data || []) as any[];
+
+    const activePlans = sipPlans.filter((x) => (x.status || 'active') === 'active');
+    const monthlyCommitment = activePlans.reduce((s, x) => s + Number(x.monthly_budget || 0), 0);
+    const totalInvested = sipHoldings.reduce((s, x) => s + Number(x.total_invested || 0), 0);
+    const topHoldings = [...sipHoldings]
+      .sort((a, b) => Number(b.total_invested || 0) - Number(a.total_invested || 0))
+      .slice(0, 5)
+      .map((h) => ({
+        symbol: h.symbol,
+        assetType: h.asset_type,
+        invested: Number(h.total_invested || 0),
+        qty: Number(h.total_qty || 0),
+        avg: Number(h.avg_price || 0),
+      }));
+
+    const joinedAt = p?.created_at || null;
+    const accountAgeDays = joinedAt ? Math.max(0, Math.floor((Date.now() - new Date(joinedAt).getTime()) / 86400000)) : 0;
+
+    const profile: BotUserProfile = {
+      userId,
+      firstName: firstNameFrom(p?.full_name, p?.email),
+      fullName: p?.full_name || null,
+      email: p?.email || null,
+      country: p?.country || p?.account_country || p?.billing_country || null,
+      accountCountry: p?.account_country || null,
+      region: (p?.user_region as 'IN' | 'US') || null,
+      displayCurrency: p?.display_currency || null,
+      language: p?.preferred_language || null,
+      gender: p?.gender || null,
+      interests: Array.isArray(p?.notification_markets) ? p.notification_markets : [],
+      plan: (sub?.status === 'active' && sub?.plan) ? sub.plan : 'free',
+      accountAgeDays,
+      joinedAt,
+    };
+
+    const sip: BotSipSummary = {
+      activePlans: activePlans.length,
+      monthlyCommitment,
+      holdingsCount: sipHoldings.length,
+      totalInvested,
+      topHoldings,
+    };
+
+    return { profile, sip };
+  } catch {
+    return { profile: null, sip: null };
+  }
+}
+
+export function summarizeUserContextForPrompt(ctx: BotFullUserContext): string {
+  const lines: string[] = [];
+  const p = ctx.profile;
+  if (p) {
+    lines.push('USER PROFILE:');
+    if (p.firstName) lines.push(`- Name: ${p.firstName}${p.fullName && p.fullName !== p.firstName ? ` (${p.fullName})` : ''}`);
+    if (p.country) lines.push(`- Country: ${p.country}`);
+    if (p.region) lines.push(`- Active market region: ${p.region === 'IN' ? 'India' : 'United States'}`);
+    if (p.displayCurrency) lines.push(`- Display currency: ${p.displayCurrency}`);
+    if (p.language) lines.push(`- Preferred language: ${p.language}`);
+    if (p.gender) lines.push(`- Gender: ${p.gender}`);
+    if (p.interests.length) lines.push(`- Market interests: ${p.interests.join(', ')}`);
+    lines.push(`- Plan: ${p.plan.toUpperCase()}`);
+    if (p.accountAgeDays >= 0) {
+      const tenure = p.accountAgeDays < 7 ? 'brand new (this week)'
+        : p.accountAgeDays < 30 ? `${p.accountAgeDays} days (new user)`
+        : p.accountAgeDays < 180 ? `${Math.round(p.accountAgeDays / 30)} months`
+        : `${(p.accountAgeDays / 365).toFixed(1)} years`;
+      lines.push(`- Account age: ${tenure}`);
+    }
+  }
+  const s = ctx.sip;
+  if (s) {
+    lines.push('');
+    lines.push('SIP (Systematic Investment Plan):');
+    if (s.activePlans === 0 && s.holdingsCount === 0) {
+      lines.push('- No active SIPs and no SIP holdings.');
+    } else {
+      lines.push(`- Active SIP plans: ${s.activePlans} (monthly commitment ≈ ₹${Math.round(s.monthlyCommitment).toLocaleString('en-IN')})`);
+      lines.push(`- SIP holdings: ${s.holdingsCount} (total invested ≈ ₹${Math.round(s.totalInvested).toLocaleString('en-IN')})`);
+      if (s.topHoldings.length) {
+        lines.push('- Top SIP holdings:');
+        s.topHoldings.forEach((h) => {
+          lines.push(`  • ${h.symbol} [${h.assetType}] qty=${h.qty} avg=₹${h.avg.toFixed(2)} invested=₹${Math.round(h.invested).toLocaleString('en-IN')}`);
+        });
+      }
+    }
+  }
+  return lines.join('\n');
+}
+
