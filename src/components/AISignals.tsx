@@ -547,10 +547,10 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour 
                 </div>
               </div>
               <span
-                className={`text-[9px] ${riskColors[result.riskLevel]} font-bold uppercase tracking-wider px-2 py-1 rounded-full`}
+                className={`text-[9px] ${riskColors[tourResult.riskLevel]} font-bold uppercase tracking-wider px-2 py-1 rounded-full`}
                 style={{ background: 'hsl(0 0% 100% / 0.04)', border: '1px solid hsl(0 0% 100% / 0.08)' }}
               >
-                {result.riskLevel} Vol
+                {tourResult.riskLevel} Vol
               </span>
             </div>
             <p className="text-[11px] text-foreground/75 leading-relaxed">{displayReasoning}</p>
@@ -569,16 +569,16 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour 
           )}
 
           {/* Sentiment */}
-          {result.sentiment && <SentimentPanel sentiment={result.sentiment} />}
+          {tourResult.sentiment && <SentimentPanel sentiment={tourResult.sentiment} />}
 
           {/* Support / Resistance */}
-          <SupportResistancePanel result={result} conversionRate={1} />
+          <SupportResistancePanel result={tourResult} conversionRate={1} />
 
           {/* Factors */}
           <FactorsList positive={displayPositiveFactors} negative={displayNegativeFactors} />
 
           {/* Time Horizon */}
-          {result.timeHorizon && (
+          {tourResult.timeHorizon && (
             <GlassCard className="p-3 space-y-1.5">
               <div className="flex items-center gap-2">
                 <Clock className="w-3.5 h-3.5 text-primary" />
@@ -586,12 +586,12 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour 
               </div>
               <div className="flex justify-between text-[10px]">
                 <span className="text-muted-foreground/70">Window</span>
-                <span className="font-mono text-foreground/90 font-semibold">{result.timeHorizon.label}</span>
+                <span className="font-mono text-foreground/90 font-semibold">{tourResult.timeHorizon.label}</span>
               </div>
-              {result.timeHorizon.catalyst && (
+              {tourResult.timeHorizon.catalyst && (
                 <div className="flex justify-between text-[10px]">
                   <span className="text-muted-foreground/70">Catalyst</span>
-                  <span className="font-mono text-warning font-semibold">{result.timeHorizon.catalyst}</span>
+                  <span className="font-mono text-warning font-semibold">{tourResult.timeHorizon.catalyst}</span>
                 </div>
               )}
             </GlassCard>
