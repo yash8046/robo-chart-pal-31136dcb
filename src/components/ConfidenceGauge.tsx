@@ -173,18 +173,38 @@ export default function ConfidenceGauge({
         />
 
 
-        {/* End-cap dot at the exact fill terminus — anchors the eye to the
-            true position and reinforces that the arc fill = displayed %. */}
-        {displayPct > 0 && (() => {
-          // Angle along the semicircle: 0% = 180° (left), 100% = 0° (right).
-          const angleDeg = 180 - (displayPct / 100) * 180;
+        {/* Premium endpoint indicator — follows the arc tip precisely. */}
+        {pct > 0 && (() => {
+          // Use the animated float `pct` so the dot glides smoothly with the arc.
+          const angleDeg = 180 - (pct / 100) * 180;
           const a = (angleDeg * Math.PI) / 180;
           const dx = cx + r * Math.cos(a);
           const dy = cy - r * Math.sin(a);
+          const haloR = Math.max(6, strokeW * 0.75);
+          const dotR = Math.max(4, strokeW * 0.52);
+          const coreR = Math.max(2, strokeW * 0.28);
           return (
             <>
-              <circle cx={dx} cy={dy} r={strokeW * 0.42} fill={accent} />
-              <circle cx={dx} cy={dy} r={strokeW * 0.22} fill="#ffffff" fillOpacity={0.85} />
+              {/* Outer glow halo */}
+              <circle
+                cx={dx} cy={dy} r={haloR}
+                fill={accent}
+                fillOpacity={0.22}
+                style={{ filter: `drop-shadow(0 0 8px ${accent}aa)` }}
+              />
+              {/* Main accent dot */}
+              <circle
+                cx={dx} cy={dy} r={dotR}
+                fill={accent}
+                style={{ filter: `drop-shadow(0 0 4px ${accent}cc)` }}
+              />
+              {/* Bright inner core */}
+              <circle
+                cx={dx} cy={dy} r={coreR}
+                fill="#ffffff"
+                fillOpacity={0.9}
+                style={{ filter: `drop-shadow(0 0 2px ${accent}66)` }}
+              />
             </>
           );
         })()}
