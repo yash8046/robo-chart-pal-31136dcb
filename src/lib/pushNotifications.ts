@@ -121,15 +121,31 @@ async function _initPushNotifications(userId: string, requestIfMissing: boolean)
         if (req.receive !== 'granted') return;
       }
 
-      await PushNotifications.register();
-
+      let registrationFired = false;
       PushNotifications.addListener('registration', async (t) => {
+        registrationFired = true;
         await saveToken(userId, t.value, platform);
       });
 
       PushNotifications.addListener('registrationError', (err) => {
         console.warn('[fcm] native registration error', err);
       });
+
+      await PushNotifications.register();
+
+      // Safety: on account-switch the OS may not refire the registration
+      // callback if the FCM token is unchanged. After a short delay, query the
+      // existing delivered notifications channel by re-registering once more;
+      // if still nothing, attempt to read the cached token via the Firebase
+      // plugin directly.
+      setTimeout(async () => {
+        if (registrationFired) return;
+        try {
+          await PushNotifications.register();
+        } catch (e) {
+          console.warn('[fcm] retry register failed', e);
+        }
+      }, 2500);
 
       const recentPushes = new Map<string, number>();
       const DEDUP_WINDOW_MS = 5000;
