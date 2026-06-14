@@ -349,9 +349,11 @@ Deno.serve(async (req) => {
         const p = prefMap.get(id);
         const start = p?.quiet_hours_start ?? 22;
         const end = p?.quiet_hours_end ?? 7;
-        return !isQuietHourIST(start, end);
+        const tz = tzMap.get(id) || 'Asia/Kolkata';
+        return !isQuietHourInZone(start, end, tz);
       });
     }
+
 
     if (skip_push || !pushTargets.length) {
       console.log(`[send-push] ${category}/${phase || '-'}: center=${skip_center ? 0 : (isBroadcast ? '1 broadcast' : targetUserIds.length)}, push=0 (quiet/skip)`);
