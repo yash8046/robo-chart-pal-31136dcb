@@ -19,7 +19,7 @@ import { useFeatureEnabled } from '@/lib/featureFlags';
 import { type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import { useTechnicalSummary } from '@/hooks/useTechnicalSummary';
 import { displayStockSymbol } from '@/lib/displaySymbols';
-import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, getUsdToInrRate, subscribeToRate } from '@/lib/exchangeRate';
+import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, getUsdToInrRate, subscribeToRate, getCachedUsdToInrRate } from '@/lib/exchangeRate';
 import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 
 const COMPLIANCE_DISCLAIMER = "This analysis is generated for informational and educational purposes only. It does not constitute financial, investment, or trading advice. No price predictions or recommendations are being made. Users should conduct their own research or consult a registered financial advisor.";
@@ -427,10 +427,12 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour 
 
 
   // For US stocks, AI returns levels in USD but app displays in INR
-  const [usdToInr, setUsdToInr] = useState(() => effectiveRegion === 'US' ? 85.5 : 1);
+  // L2 FIX: seed from cached FX (not a stale 85.5) so first-paint USD→INR
+  // conversion on AI levels matches the rest of the app.
+  const [usdToInr, setUsdToInr] = useState(() => effectiveRegion === 'US' ? getCachedUsdToInrRate() : 1);
   useEffect(() => {
     if (effectiveRegion === 'US') {
-      getUsdToInrRate().then(rate => setUsdToInr(rate)).catch(() => setUsdToInr(85.5));
+      getUsdToInrRate().then(rate => setUsdToInr(rate)).catch(() => setUsdToInr(getCachedUsdToInrRate()));
       const unsub = subscribeToRate((rate) => setUsdToInr(rate));
       return unsub;
     } else {
