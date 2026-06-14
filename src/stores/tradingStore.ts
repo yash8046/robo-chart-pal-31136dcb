@@ -272,7 +272,9 @@ const normalizeStoredStockPrice = (value: number, yahooSymbol?: string, referenc
   return value;
 };
 
-let latestUsdToInr = 85.5;
+// L1 FIX: seed from the shared FX cache instead of a stale 85.5 constant so
+// first-paint price normalization uses the freshest known rate.
+let latestUsdToInr = getCachedUsdToInrRate();
 getUsdToInrRate().then((rate) => { latestUsdToInr = rate; setExitChargeUsdInr(rate); }).catch(() => {});
 subscribeToRate((rate) => { latestUsdToInr = rate; setExitChargeUsdInr(rate); });
 
