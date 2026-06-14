@@ -817,7 +817,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         _user_id: userId,
         _order_id: orderIdForSnapshot,
         _price_currency: placementCcy,
-        _fx_rate: useTradingStore.getState().latestUsdToInr || null,
+        _fx_rate: latestUsdToInr || null,
       }).then(() => {}).catch(() => {});
     }
 
@@ -872,7 +872,7 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
         _user_id: userId,
         _order_id: orderIdForSnapshot,
         _price_currency: placementCcy,
-        _fx_rate: useTradingStore.getState().latestUsdToInr || null,
+        _fx_rate: latestUsdToInr || null,
       }).then(() => {}).catch(() => {});
     }
 
