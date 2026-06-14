@@ -265,7 +265,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         };
 
         const ttl = getSmartTTL('stock');
-        cache.set(cacheKey, { result: fallbackResult, expiry: Date.now() + ttl });
+        writeCache(cacheKey, { result: fallbackResult, expiry: Date.now() + ttl });
         setResult(fallbackResult);
         setError('AI unavailable, using technical analysis');
       } catch {
