@@ -76,7 +76,7 @@ export default function PortfolioSummary() {
           <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold leading-tight">Cash available</p>
           <AnimatedNumber
             value={availableCash}
-            format={formatCompact}
+            format={(v) => formatCashINR(v, { decimals: 0 })}
             className="font-mono text-sm font-bold text-foreground/80"
           />
         </div>
@@ -84,10 +84,11 @@ export default function PortfolioSummary() {
           <p className="text-[9px] text-muted-foreground/50 uppercase tracking-wider font-semibold">Locked</p>
           <AnimatedNumber
             value={lockedBalance}
-            format={formatCompact}
+            format={(v) => formatCashINR(v, { decimals: 0 })}
             className="font-mono text-sm font-bold text-warning/80"
           />
         </div>
+
 
       </div>
     </div>
