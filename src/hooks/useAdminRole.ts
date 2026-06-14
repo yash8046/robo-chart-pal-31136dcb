@@ -13,13 +13,22 @@ async function fetchRoles(userId: string): Promise<AppRole[]> {
   if (rolesCache.has(userId)) return rolesCache.get(userId)!;
   if (inflight.has(userId)) return inflight.get(userId)!;
   const p = (async () => {
-    const { data } = await (supabase as any).rpc('current_user_roles');
-    const roles: AppRole[] = Array.isArray(data)
-      ? data.map((r: any) => (typeof r === 'string' ? r : r.current_user_roles))
-      : [];
-    rolesCache.set(userId, roles);
-    inflight.delete(userId);
-    return roles;
+    try {
+      const { data, error } = await (supabase as any).rpc('current_user_roles');
+      if (error) throw error;
+      const roles: AppRole[] = Array.isArray(data)
+        ? data.map((r: any) => (typeof r === 'string' ? r : r.current_user_roles))
+        : [];
+      // Only cache on a successful response — never cache a network-failure empty result,
+      // otherwise an Android cold-start blip would lock admin out until app restart.
+      rolesCache.set(userId, roles);
+      return roles;
+    } catch (e) {
+      console.warn('[useAdminRole] fetch failed, will retry next mount:', e);
+      return [];
+    } finally {
+      inflight.delete(userId);
+    }
   })();
   inflight.set(userId, p);
   return p;

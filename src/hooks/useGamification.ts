@@ -73,12 +73,18 @@ export function useGamification() {
 
   // Fetch user level + achievements
   const fetchState = useCallback(async () => {
-    if (!user) return;
+    if (!user) return false;
     try {
       const [levelRes, achieveRes] = await Promise.all([
         supabase.from('user_levels').select('*').eq('user_id', user.id).single(),
         supabase.from('user_achievements').select('achievement_id').eq('user_id', user.id),
       ]);
+
+      // Treat real network errors as failures so we can retry. PGRST116 = "no row" is fine.
+      const levelErr: any = (levelRes as any).error;
+      const isNoRow = levelErr && (levelErr.code === 'PGRST116' || /no rows/i.test(levelErr.message || ''));
+      if (levelErr && !isNoRow) throw levelErr;
+      if ((achieveRes as any).error) throw (achieveRes as any).error;
 
       let xp = 0;
       let storedLevel = 1;
@@ -108,10 +114,12 @@ export function useGamification() {
         xpInLevel: Math.min(safeXpInLevel, xpNeededThisLevel),
         unlockedAchievements,
       });
-    } catch (e) {
-      console.error('[Gamification] fetch error:', e);
-    } finally {
       setLoading(false);
+      return true;
+    } catch (e) {
+      console.error('[Gamification] fetch error, will retry:', e);
+      setLoading(false);
+      return false;
     }
   }, [user]);
 
@@ -132,10 +140,24 @@ export function useGamification() {
   }, [streakXPEarned, loading]);
 
   useEffect(() => {
-    if (user && !fetchedRef.current) {
-      fetchedRef.current = true;
-      fetchState();
-    }
+    if (!user || fetchedRef.current) return;
+    let cancelled = false;
+    let attempt = 0;
+    const run = async () => {
+      while (!cancelled && !fetchedRef.current) {
+        const ok = await fetchState();
+        if (ok) {
+          fetchedRef.current = true;
+          return;
+        }
+        attempt += 1;
+        // Exponential backoff capped at 10s — handles Android cold-start network blips.
+        const delay = Math.min(10000, 500 * 2 ** Math.min(attempt, 5));
+        await new Promise(r => setTimeout(r, delay));
+      }
+    };
+    run();
+    return () => { cancelled = true; };
   }, [user, fetchState]);
 
   // Internal XP adder — uses server-side RPC for atomic, tamper-proof XP updates
