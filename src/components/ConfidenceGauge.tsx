@@ -173,6 +173,30 @@ export default function ConfidenceGauge({
         />
 
 
+        {/* Needle — pivots from gauge center to current pct angle */}
+        {(() => {
+          const angleDeg = 180 - (pct / 100) * 180;
+          const a = (angleDeg * Math.PI) / 180;
+          const needleLen = r - strokeW / 2 - 2;
+          const nx = cx + needleLen * Math.cos(a);
+          const ny = cy - needleLen * Math.sin(a);
+          const pivotR = Math.max(3, strokeW * 0.28);
+          return (
+            <>
+              <line
+                x1={cx} y1={cy} x2={nx} y2={ny}
+                stroke={accent}
+                strokeWidth={Math.max(1.5, strokeW * 0.18)}
+                strokeLinecap="round"
+                style={{ filter: `drop-shadow(0 0 4px ${accent}aa)` }}
+              />
+              <circle cx={cx} cy={cy} r={pivotR + 2} fill={accent} fillOpacity={0.25} />
+              <circle cx={cx} cy={cy} r={pivotR} fill={accent} />
+              <circle cx={cx} cy={cy} r={pivotR * 0.45} fill="#ffffff" fillOpacity={0.9} />
+            </>
+          );
+        })()}
+
         {/* Premium endpoint indicator — follows the arc tip precisely. */}
         {pct > 0 && (() => {
           // Use the animated float `pct` so the dot glides smoothly with the arc.
