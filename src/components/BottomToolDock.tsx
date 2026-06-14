@@ -78,7 +78,7 @@ export default function BottomToolDock({
   railInline = false,
 }: BottomToolDockProps) {
   const { order, isHidden, toggleHidden, reorder, reset } = useDockOrder();
-  const { pinnedTools, togglePin, isPinned } = usePinnedTools();
+  const { pinnedTools, togglePin, isPinned, reorderPinned } = usePinnedTools();
   const [editMode, setEditMode] = useState(false);
   const [drawSheetOpen, setDrawSheetOpen] = useState(false);
   const [pinPickerOpen, setPinPickerOpen] = useState(false);
@@ -160,9 +160,12 @@ export default function BottomToolDock({
   const compact = false;
   const [fabOpen, setFabOpen] = useState(false);
 
-  // Drag state
+  // Drag state — dock items
   const dragFromRef = useRef<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  // Drag state — pinned tools (separate so the two reorder zones don't interfere)
+  const pinnedDragFromRef = useRef<number | null>(null);
+  const [pinnedDragOverIdx, setPinnedDragOverIdx] = useState<number | null>(null);
 
   // Measure the dock's distance from the viewport bottom so the floating
   // shortcut rail can sit directly above it (handles in-flow dock layouts
@@ -297,23 +300,55 @@ export default function BottomToolDock({
     return null;
   };
 
-  const renderToolShortcut = (mode: DrawingMode, labelPrefix?: string) => {
+  const renderToolShortcut = (mode: DrawingMode, labelPrefix?: string, pinnedIdx?: number) => {
     const meta = pinnedToolMeta.get(mode);
     if (!meta) return null;
     const Icon = meta.icon;
     const active = drawingMode === mode;
+    const canDrag = editMode && typeof pinnedIdx === 'number' && pinnedTools.length > 1 && isPinned(mode);
+    const isDragOver = canDrag && pinnedDragOverIdx === pinnedIdx;
     return (
       <button
         key={`${labelPrefix || 'pinned'}-${mode}`}
-        onClick={() => setDrawingMode(active ? 'none' : mode)}
+        onClick={() => { if (!editMode) setDrawingMode(active ? 'none' : mode); }}
+        draggable={canDrag}
+        onDragStart={(e) => {
+          if (!canDrag) return;
+          pinnedDragFromRef.current = pinnedIdx!;
+          try { e.dataTransfer.effectAllowed = 'move'; } catch {}
+        }}
+        onDragOver={(e) => {
+          if (!canDrag) return;
+          e.preventDefault();
+          try { e.dataTransfer.dropEffect = 'move'; } catch {}
+          setPinnedDragOverIdx(pinnedIdx!);
+        }}
+        onDragLeave={() => { if (canDrag) setPinnedDragOverIdx(null); }}
+        onDrop={(e) => {
+          if (!canDrag) return;
+          e.preventDefault();
+          const from = pinnedDragFromRef.current;
+          if (from != null && from !== pinnedIdx) reorderPinned(from, pinnedIdx!);
+          pinnedDragFromRef.current = null;
+          setPinnedDragOverIdx(null);
+        }}
+        onDragEnd={() => {
+          pinnedDragFromRef.current = null;
+          setPinnedDragOverIdx(null);
+        }}
         className="h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
         style={{
           color: active ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.78)',
-          background: active ? 'hsl(var(--primary) / 0.14)' : 'hsl(var(--foreground) / 0.04)',
-          border: '1px solid hsl(var(--border) / 0.22)',
+          background: isDragOver
+            ? 'hsl(var(--primary) / 0.22)'
+            : active ? 'hsl(var(--primary) / 0.14)' : 'hsl(var(--foreground) / 0.04)',
+          border: canDrag
+            ? '1px dashed hsl(var(--primary) / 0.55)'
+            : '1px solid hsl(var(--border) / 0.22)',
+          cursor: canDrag ? 'grab' : 'pointer',
         }}
         aria-label={meta.label}
-        title={meta.label}
+        title={canDrag ? `${meta.label} — drag to reorder` : meta.label}
       >
         <Icon className="w-4 h-4" strokeWidth={active ? 2.4 : 2} />
       </button>
@@ -357,7 +392,7 @@ export default function BottomToolDock({
         >
           <Pin className="w-[17px] h-[17px]" fill={pinnedTools.length > 0 ? 'currentColor' : 'none'} />
         </button>
-        {shortcutModes.map((mode) => renderToolShortcut(mode, pinnedTools.length > 0 ? 'pinned' : 'most-used'))}
+        {shortcutModes.map((mode, i) => renderToolShortcut(mode, pinnedTools.length > 0 ? 'pinned' : 'most-used', pinnedTools.length > 0 ? i : undefined))}
       </div>
     );
   };
@@ -383,7 +418,7 @@ export default function BottomToolDock({
         >
           <Pin className="w-[17px] h-[17px]" fill={pinnedTools.length > 0 ? 'currentColor' : 'none'} />
         </button>
-        {shortcutModes.map((mode) => renderToolShortcut(mode, pinnedTools.length > 0 ? 'pinned-bottom' : 'most-used-bottom'))}
+        {shortcutModes.map((mode, i) => renderToolShortcut(mode, pinnedTools.length > 0 ? 'pinned-bottom' : 'most-used-bottom', pinnedTools.length > 0 ? i : undefined))}
       </div>
     );
   };
@@ -656,7 +691,7 @@ export default function BottomToolDock({
             );
           })}
           </div>
-          {bottomPinnedLayout && !editMode && renderBottomPinnedTools()}
+          {bottomPinnedLayout && renderBottomPinnedTools()}
           {/* Smart tools moved to header. Chart-type picker is now integrated as the "Candles" dock item. */}
         </div>
       </div>

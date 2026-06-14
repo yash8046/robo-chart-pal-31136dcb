@@ -60,5 +60,19 @@ export function usePinnedTools() {
 
   const isPinned = useCallback((mode: DrawingMode) => pinnedTools.includes(mode), [pinnedTools]);
 
-  return { pinnedTools, togglePin, isPinned };
+  const reorderPinned = useCallback((fromIndex: number, toIndex: number) => {
+    const prev = current;
+    if (
+      fromIndex < 0 || toIndex < 0 ||
+      fromIndex >= prev.length || toIndex >= prev.length ||
+      fromIndex === toIndex
+    ) return;
+    const next = [...prev];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    setPinned(next);
+    haptics.light();
+  }, []);
+
+  return { pinnedTools, togglePin, isPinned, reorderPinned };
 }
