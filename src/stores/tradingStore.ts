@@ -806,6 +806,21 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     if (error) throw error;
     if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
 
+    // BUG-12/13 fix: snapshot the FX rate active when the user placed this
+    // order, so when it fills the edge function can format the notification
+    // in the EXACT currency the user saw at placement — even if they switch
+    // region or USD/INR drifts before the fill.
+    const orderIdForSnapshot = data?.order_id || data?.id;
+    if (orderIdForSnapshot) {
+      const placementCcy: 'INR' | 'USD' = isIndianYahooSymbol(yahooSymbol || symbol) ? 'INR' : 'USD';
+      (supabase as any).rpc('record_limit_order_currency', {
+        _user_id: userId,
+        _order_id: orderIdForSnapshot,
+        _price_currency: placementCcy,
+        _fx_rate: useTradingStore.getState().latestUsdToInr || null,
+      }).then(() => {}).catch(() => {});
+    }
+
     await get().loadFromDB();
     window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
     notifyLimitPlaced({
@@ -848,6 +863,18 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     });
     if (error) throw error;
     if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
+
+    // BUG-12/13 fix: see placeLimitBuyOrder above.
+    const orderIdForSnapshot = data?.order_id || data?.id;
+    if (orderIdForSnapshot) {
+      const placementCcy: 'INR' | 'USD' = isIndianYahooSymbol(yahooSymbol || symbol) ? 'INR' : 'USD';
+      (supabase as any).rpc('record_limit_order_currency', {
+        _user_id: userId,
+        _order_id: orderIdForSnapshot,
+        _price_currency: placementCcy,
+        _fx_rate: useTradingStore.getState().latestUsdToInr || null,
+      }).then(() => {}).catch(() => {});
+    }
 
     await get().loadFromDB();
     notifyLimitPlaced({

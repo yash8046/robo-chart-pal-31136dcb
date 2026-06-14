@@ -40,6 +40,17 @@ async function fetchUsdToInr(): Promise<number> {
   return 85.5;
 }
 
+// BUG-11 fix: compare the last candle's date in the ASSET's local market timezone,
+// not always IST. Previously a US-region SIP would silently fail/skip whenever
+// today's IST date diverged from today's ET date.
+function isSameLocalDate(a: Date, b: Date, market: "IN" | "US"): boolean {
+  const tz = market === "US" ? "America/New_York" : "Asia/Kolkata";
+  const fmt = (d: Date) => new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(d);
+  return fmt(a) === fmt(b);
+}
+
 async function fetchLivePrice(symbol: string, assetType: string, stockMarket: "IN" | "US" = "IN"): Promise<{ price: number; marketOpen: boolean; source: string }> {
   try {
     if (assetType === "crypto") {
@@ -69,7 +80,8 @@ async function fetchLivePrice(symbol: string, assetType: string, stockMarket: "I
         const d = await r.json();
         const lastCandle = d?.candles?.length ? d.candles[d.candles.length - 1] : null;
         const price = Number(d?.regularMarketPrice || lastCandle?.close || 0);
-        const marketOpen = Boolean(lastCandle?.time && isSameIstDate(new Date(lastCandle.time * 1000), new Date()));
+        // BUG-11: compare candle date in the asset's market timezone, not always IST.
+        const marketOpen = Boolean(lastCandle?.time && isSameLocalDate(new Date(lastCandle.time * 1000), new Date(), stockMarket));
         return { price, marketOpen, source: "yahoo-finance" };
       }
     }
