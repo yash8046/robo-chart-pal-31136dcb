@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil, CandlestickChart, BarChart3, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin, Wrench, X, Sparkles, Columns2 } from 'lucide-react';
 import { useDockOrder, type DockItemId } from '@/hooks/useDockOrder';
+import { useReorderDrag } from '@/hooks/useReorderDrag';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
 import ToolBottomSheet from '@/components/ToolBottomSheet';
 import DrawingToolsSheet from '@/components/DrawingToolsSheet';
@@ -160,12 +161,7 @@ export default function BottomToolDock({
   const compact = false;
   const [fabOpen, setFabOpen] = useState(false);
 
-  // Drag state — dock items
-  const dragFromRef = useRef<number | null>(null);
-  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
-  // Drag state — pinned tools (separate so the two reorder zones don't interfere)
-  const pinnedDragFromRef = useRef<number | null>(null);
-  const [pinnedDragOverIdx, setPinnedDragOverIdx] = useState<number | null>(null);
+  // (drag state lives inside useReorderDrag — see dockReorder / pinnedReorder below)
 
   // Measure the dock's distance from the viewport bottom so the floating
   // shortcut rail can sit directly above it (handles in-flow dock layouts
