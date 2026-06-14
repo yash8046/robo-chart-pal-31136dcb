@@ -1,13 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Activity, Bitcoin, CandlestickChart, Briefcase, FlaskConical, Blocks, Zap, BarChart3, CreditCard } from 'lucide-react';
-import { getAvatarPreset } from '@/lib/gamificationEngine';
-import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import { useAuth } from '@/contexts/AuthContext';
-import AchievementIcon from '@/components/AchievementIcon';
-import { useState } from 'react';
-import ProfileSidebar from '@/components/ProfileSidebar';
 import { useFeatureEnabled } from '@/lib/featureFlags';
-import { promptAuth } from '@/lib/guestMode';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Stocks', icon: Activity, group: 'Markets' },
@@ -21,14 +15,8 @@ const NAV_ITEMS = [
 
 export default function DesktopSidebar() {
   const location = useLocation();
-  const { user, isGuest } = useAuth();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const cryptoEnabled = useFeatureEnabled('crypto_enabled');
-  const avatarPresetId = getCurrentAvatarPresetId(user);
-  const avatarPreset = getAvatarPreset(avatarPresetId);
-
   const groups = ['Markets', 'Analysis', 'Account'] as const;
-  const displayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User';
 
   return (
     <>
@@ -38,9 +26,8 @@ export default function DesktopSidebar() {
           <div className="w-10 h-10 rounded-xl bg-primary/10 shadow-[0_0_18px_hsl(var(--primary)/0.18)] flex items-center justify-center flex-shrink-0">
             <Zap className="w-5 h-5 text-primary" />
           </div>
-          <div className="ml-3 flex items-center gap-2 opacity-0 translate-x-2 group-hover/sidebar:opacity-100 group-hover/sidebar:translate-x-0 group-focus-within/sidebar:opacity-100 group-focus-within/sidebar:translate-x-0 transition-all duration-200 whitespace-nowrap">
+          <div className="ml-3 flex items-center opacity-0 translate-x-2 group-hover/sidebar:opacity-100 group-hover/sidebar:translate-x-0 group-focus-within/sidebar:opacity-100 group-focus-within/sidebar:translate-x-0 transition-all duration-200 whitespace-nowrap">
             <span className="text-base font-bold text-sidebar-foreground tracking-tight">AlgoInsight</span>
-            <span className="w-1.5 h-1.5 rounded-full bg-gain animate-pulse" />
           </div>
         </div>
 
@@ -82,32 +69,7 @@ export default function DesktopSidebar() {
           ))}
         </nav>
 
-        {/* Profile Footer */}
-        <div className="border-t border-sidebar-border/30 p-5">
-          <button
-            onClick={() => {
-              if (!user || isGuest) {
-                promptAuth('Profile', 'Sign in to view your profile, track your progress, and manage settings.');
-                return;
-              }
-              setSidebarOpen(true);
-            }}
-            title={displayName}
-            className="relative w-full h-12 flex items-center rounded-full text-sidebar-foreground/70 hover:text-sidebar-foreground transition-colors"
-          >
-            <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${avatarPreset.gradient} flex items-center justify-center flex-shrink-0 transition-transform duration-200 hover:scale-105`}>
-              <AchievementIcon name={avatarPreset.icon} className="w-4 h-4 text-primary" />
-            </div>
-            <span className="absolute left-7 top-1.5 w-2 h-2 rounded-full bg-gain ring-2 ring-sidebar" />
-            <div className="ml-3 min-w-0 text-left opacity-0 translate-x-2 group-hover/sidebar:opacity-100 group-hover/sidebar:translate-x-0 group-focus-within/sidebar:opacity-100 group-focus-within/sidebar:translate-x-0 transition-all duration-200">
-              <p className="text-sm font-semibold text-sidebar-foreground truncate whitespace-nowrap">
-                {displayName}
-              </p>
-            </div>
-          </button>
-        </div>
       </aside>
-      <ProfileSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
     </>
   );
 }
