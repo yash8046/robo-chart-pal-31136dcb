@@ -1,5 +1,37 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
+import { supabase } from '@/integrations/supabase/client';
+
+export interface BotUserProfile {
+  userId: string;
+  firstName: string | null;
+  fullName: string | null;
+  email: string | null;
+  country: string | null;
+  accountCountry: string | null;
+  region: 'IN' | 'US' | null;
+  displayCurrency: string | null;
+  language: string | null;
+  gender: string | null;
+  interests: string[];      // notification_markets e.g. ['indian_stocks','crypto']
+  plan: 'free' | 'pro' | string;
+  accountAgeDays: number;
+  joinedAt: string | null;
+}
+
+export interface BotSipSummary {
+  activePlans: number;
+  monthlyCommitment: number;
+  holdingsCount: number;
+  totalInvested: number;
+  topHoldings: { symbol: string; assetType: string; invested: number; qty: number; avg: number }[];
+}
+
+export interface BotFullUserContext {
+  profile: BotUserProfile | null;
+  sip: BotSipSummary | null;
+}
+
 
 export interface BotPositionSnapshot {
   symbol: string;
