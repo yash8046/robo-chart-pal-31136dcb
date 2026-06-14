@@ -49,8 +49,36 @@ const fallbackSentiment: SentimentData = {
   manipulation_warning: null,
 };
 
-// Smart cache with market-aware TTL
+// Smart cache with market-aware TTL — persisted to localStorage so refreshes
+// and re-navigations return the EXACT same AI result within the TTL window
+// (the Gemini model is non-deterministic, so without this confidence values
+// drift between page loads even when the market is closed).
+const LS_PREFIX = 'aiCache:stock:v1:';
 const cache = new Map<string, { result: StockAIResult; expiry: number }>();
+
+function lsGet(key: string): { result: StockAIResult; expiry: number } | null {
+  try {
+    const raw = localStorage.getItem(LS_PREFIX + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.expiry || parsed.expiry <= Date.now()) return null;
+    return parsed;
+  } catch { return null; }
+}
+function lsSet(key: string, entry: { result: StockAIResult; expiry: number }) {
+  try { localStorage.setItem(LS_PREFIX + key, JSON.stringify(entry)); } catch {}
+}
+function readCache(key: string) {
+  const mem = cache.get(key);
+  if (mem && mem.expiry > Date.now()) return mem;
+  const ls = lsGet(key);
+  if (ls) { cache.set(key, ls); return ls; }
+  return null;
+}
+function writeCache(key: string, entry: { result: StockAIResult; expiry: number }) {
+  cache.set(key, entry);
+  lsSet(key, entry);
+}
 
 function convertSignalPricesToInr<T extends ReturnType<typeof generateRuleBasedSignal>>(signal: T, rate: number): T {
   return {
@@ -89,7 +117,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
     if (symbol !== lastSymbol.current) {
       lastSymbol.current = symbol;
       const cacheKey = `${symbol}-${yahooSymbol || ''}-${timeframe}-${marketRegion}`;
-      const cached = cache.get(cacheKey);
+      const cached = readCache(cacheKey);
       if (cached && cached.expiry > Date.now()) {
         setResult(cached.result);
         setError(null);
@@ -110,8 +138,8 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
     }
 
     // Check cache first with smart TTL
-    const cached = cache.get(cacheKey);
-    if (cached && cached.expiry > Date.now()) {
+    const cached = readCache(cacheKey);
+    if (cached) {
       setResult(cached.result);
       // Cache hit still consumes a credit — signal caller to client-deduct.
       return true;
@@ -196,7 +224,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         timestamp: Date.now(),
       };
 
-      cache.set(cacheKey, { result: newResult, expiry: Date.now() + ttl });
+      writeCache(cacheKey, { result: newResult, expiry: Date.now() + ttl });
       setResult(newResult);
     } catch (e: any) {
       console.error(`Stock AI analysis error (${symbol}):`, e);
@@ -237,7 +265,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         };
 
         const ttl = getSmartTTL('stock');
-        cache.set(cacheKey, { result: fallbackResult, expiry: Date.now() + ttl });
+        writeCache(cacheKey, { result: fallbackResult, expiry: Date.now() + ttl });
         setResult(fallbackResult);
         setError('AI unavailable, using technical analysis');
       } catch {
