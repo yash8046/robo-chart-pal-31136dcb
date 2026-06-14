@@ -18,6 +18,7 @@ import { useSipTransactions } from '@/hooks/useSipData';
 import { useCredits } from '@/hooks/useCredits';
 import { PLAN_LIMITS, useSubscription } from '@/hooks/useSubscription';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
+import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
 import AchievementIcon from '@/components/AchievementIcon';
 

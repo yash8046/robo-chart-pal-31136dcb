@@ -36,6 +36,7 @@ import DailyMissionsButton from '@/components/DailyMissionsButton';
 import AchievementIcon from '@/components/AchievementIcon';
 import DesktopLayout from '@/components/DesktopLayout';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
+import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import { supabase } from '@/integrations/supabase/client';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';

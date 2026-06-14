@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Activity, Bitcoin, CandlestickChart, Briefcase, FlaskConical, Blocks, Zap, BarChart3, CreditCard } from 'lucide-react';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
+import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import { useAuth } from '@/contexts/AuthContext';
 import AchievementIcon from '@/components/AchievementIcon';
 import { useState } from 'react';

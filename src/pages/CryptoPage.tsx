@@ -26,6 +26,7 @@ import DailyMissionsButton from '@/components/DailyMissionsButton';
 
 import AchievementIcon from '@/components/AchievementIcon';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
+import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
 import RecentlyViewedCrypto from '@/components/RecentlyViewedCrypto';
 import CryptoRecommendedForYou from '@/components/CryptoRecommendedForYou';
