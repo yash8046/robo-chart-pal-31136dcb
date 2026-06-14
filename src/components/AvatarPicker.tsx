@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import AchievementIcon from '@/components/AchievementIcon';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { toast } from 'sonner';
+import { getCurrentAvatarPresetId, setCurrentAvatarPresetId } from '@/lib/currentAvatar';
 
 interface Props {
   onClose: () => void;
@@ -14,7 +15,7 @@ interface Props {
 export default function AvatarPicker({ onClose }: Props) {
   const { user } = useAuth();
   const { trackFeatureUse } = useGamificationContext();
-  const currentId = user?.user_metadata?.avatar_preset || 'default';
+  const currentId = getCurrentAvatarPresetId(user);
   const [selected, setSelected] = useState(currentId);
   const [saving, setSaving] = useState(false);
 
