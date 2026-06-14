@@ -5,6 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useEffect, useState } from 'react';
 import AchievementIcon from '@/components/AchievementIcon';
 import { useGamificationContext } from '@/contexts/GamificationContext';
+import { toast } from 'sonner';
 
 interface Props {
   onClose: () => void;
@@ -23,18 +24,33 @@ export default function AvatarPicker({ onClose }: Props) {
   }, []);
 
   const handleSave = async () => {
-    if (!user || selected === currentId) {
-      onClose();
+    if (!user) { onClose(); return; }
+    if (selected === currentId) { onClose(); return; }
+    setSaving(true);
+
+    // Run BOTH writes and surface failures — previously profiles errors were swallowed
+    // and auth.updateUser errors were ignored, so a failed save looked successful.
+    const [authRes, profileRes] = await Promise.all([
+      supabase.auth.updateUser({ data: { avatar_preset: selected } }),
+      supabase.from('profiles').update({ avatar_preset: selected }).eq('id', user.id),
+    ]);
+
+    const authErr = (authRes as any)?.error;
+    const profErr = (profileRes as any)?.error;
+    if (authErr || profErr) {
+      console.error('Avatar save failed', { authErr, profErr });
+      toast.error(`Couldn't save avatar: ${authErr?.message || profErr?.message || 'unknown error'}`);
+      setSaving(false);
       return;
     }
-    setSaving(true);
-    await supabase.auth.updateUser({ data: { avatar_preset: selected } });
-    // Update profiles table (best effort; ignore if RLS blocks)
-    try { await supabase.from('profiles').update({ avatar_preset: selected }).eq('id', user.id); } catch {}
-    // Force the supabase client to refresh the locally-cached session so
-    // user_metadata.avatar_preset is up-to-date before we close the picker.
+
+    // Pull the fresh user from the server so the cached session has the new metadata
+    // BEFORE we reload — otherwise the next render uses stale localStorage data.
     try { await supabase.auth.refreshSession(); } catch {}
+    try { await supabase.auth.getUser(); } catch {}
+
     trackFeatureUse('avatar_changed').catch(() => {});
+    toast.success('Avatar updated');
     setSaving(false);
     onClose();
     // Hard reload guarantees every consumer (TopBar, ProfileSidebar, DesktopSidebar)
