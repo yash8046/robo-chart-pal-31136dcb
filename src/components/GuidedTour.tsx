@@ -166,6 +166,18 @@ export default function GuidedTour() {
       );
     };
 
+    const getScrollParent = (el: HTMLElement): HTMLElement | Window => {
+      let node = el.parentElement;
+      while (node && node !== document.body) {
+        const style = window.getComputedStyle(node);
+        if (/(auto|scroll)/.test(`${style.overflowY}${style.overflow}`) && node.scrollHeight > node.clientHeight) {
+          return node;
+        }
+        node = node.parentElement;
+      }
+      return window;
+    };
+
     // Continuous tracking via rAF loop — keeps the spotlight glued to the
     // element even when surrounding content shifts (images decoding, charts
     // mounting, fonts loading). Cheap because we only setState when the rect
@@ -214,7 +226,9 @@ export default function GuidedTour() {
         const desiredTop = targetY - r.height / 2;
         const needsScroll = r.top < 40 || r.bottom > window.innerHeight - 40 || (s.targetViewportY != null && Math.abs(r.top - desiredTop) > 24);
         if (needsScroll) {
-          window.scrollBy({ top: r.top - desiredTop, behavior: 'auto' });
+          const scroller = getScrollParent(el);
+          if (scroller === window) window.scrollBy({ top: r.top - desiredTop, behavior: 'auto' });
+          else (scroller as HTMLElement).scrollTop += r.top - desiredTop;
         }
         startTracking(el);
       } else if (tries++ < maxTries) {
@@ -297,7 +311,7 @@ export default function GuidedTour() {
     bottom: 24,
     width: tipW,
   };
-  if (r) {
+    if (r) {
     const placement: 'top' | 'bottom' =
       s.placement === 'auto' || !s.placement
         ? r.top + r.height / 2 < vh / 2
@@ -324,6 +338,9 @@ export default function GuidedTour() {
     let left = r.left + r.width / 2 - tipW / 2;
     left = Math.max(12, Math.min(left, vw - tipW - 12));
     tipStyle = { top, left, width: tipW };
+    if (s.pinnedTooltip === 'top') {
+      tipStyle = { top: Math.max(12, Math.min(72, r.top - TIP_ESTIMATED_H - 12)), left: (vw - tipW) / 2, width: tipW };
+    }
   }
 
   const dimBase: React.CSSProperties = {
