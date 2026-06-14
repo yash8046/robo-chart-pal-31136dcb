@@ -5,7 +5,7 @@ import TradingChart from '@/components/TradingChart';
 import CryptoChart from '@/components/CryptoChart';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { ChevronDown, Search, Maximize2, Minimize2, RotateCw, Columns2, X, GitCompareArrows } from 'lucide-react';
+import { ChevronDown, Search, Maximize2, Minimize2, RotateCw, X, GitCompareArrows } from 'lucide-react';
 import { loadChartType, saveChartType, type ChartType } from '@/lib/chartTypes';
 import ChartTypeMenu from '@/components/ChartTypeMenu';
 import ExplainChartButton from '@/components/ExplainChartButton';
@@ -79,7 +79,6 @@ export default function ChartsPage() {
   const [pane2Interval, setPane2Interval] = useState<string>('1h');
   const [isPhonePortrait, setIsPhonePortrait] = useState(false);
   const [viewportW, setViewportW] = useState<number>(() => typeof window !== 'undefined' ? window.innerWidth : 1024);
-  const [activePaneTab, setActivePaneTab] = useState<1 | 2>(1);
   const SPLIT_RATIO_KEY = 'algo.charts.splitRatio';
   const [splitRatio, setSplitRatio] = useState<number>(() => {
     if (typeof window === 'undefined') return 0.5;
@@ -114,10 +113,10 @@ export default function ChartsPage() {
     };
   }, []);
 
-  // Compare layout mode: tabs (<768 or phone portrait), fixed adaptive split (768-1100),
+  // Compare layout mode: stacked in portrait/narrow mobile, fixed adaptive split (768-1100),
   // resizable split with draggable divider (>=1100).
-  const compareLayout: 'tabs' | 'fixed' | 'resizable' =
-    (isPhonePortrait || viewportW < 768) ? 'tabs'
+  const compareLayout: 'stacked' | 'fixed' | 'resizable' =
+    (isPhonePortrait || viewportW < 768) ? 'stacked'
     : viewportW >= 1100 ? 'resizable'
     : 'fixed';
   // Effective ratio used for rendering. In fixed mode use 0.55 for primary emphasis.
@@ -130,7 +129,6 @@ export default function ChartsPage() {
     const maxR = 1 - minR;
     return Math.min(maxR, Math.max(minR, splitRatio));
   })();
-  const splitContainerRef = (typeof window !== 'undefined') ? undefined : undefined;
   const dragRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const startDrag = (e: React.PointerEvent) => {
@@ -330,6 +328,79 @@ export default function ChartsPage() {
       const item = CRYPTO_INTERVALS.find((i) => i.label === label);
       if (item) setSelectedInterval(item.value);
     }
+  };
+
+  const renderComparePaneHeader = (pane: 1 | 2) => {
+    const paneTimeframes = mode === 'stocks' ? STOCK_TIMEFRAMES : CRYPTO_INTERVALS.map((i) => i.label);
+    const paneLabel = pane === 1
+      ? currentSymbolDisplay
+      : mode === 'stocks'
+        ? (displayStockSymbol(pane2Symbol) !== pane2Symbol
+            ? displayStockSymbol(pane2Symbol)
+            : (pane2Region === 'US' ? pane2Symbol : `${pane2Symbol}.NS`))
+        : (CRYPTO_PAIRS.find((p) => p.symbol === pane2Pair)?.label || pane2Pair);
+    const activePaneTf = pane === 1
+      ? activeTf
+      : mode === 'stocks'
+        ? pane2Timeframe
+        : (CRYPTO_INTERVALS.find((i) => i.value === pane2Interval)?.label ?? pane2Interval);
+    const setPaneTf = (tf: string) => {
+      if (pane === 1) return setTf(tf);
+      if (mode === 'stocks') setPane2Timeframe(tf);
+      else {
+        const item = CRYPTO_INTERVALS.find((i) => i.label === tf);
+        if (item) setPane2Interval(item.value);
+      }
+    };
+
+    return (
+      <div
+        className="h-10 flex-shrink-0 flex items-center gap-1.5 px-2 border-b"
+        style={{ background: 'hsl(var(--panel-header))', borderColor: 'hsl(var(--border-color))' }}
+      >
+        <button
+          onClick={() => { setSearchTarget(pane); setSearchOpen(true); }}
+          className="flex items-center gap-1 px-2 h-7 rounded-md transition-colors active:scale-95 flex-shrink-0"
+          style={{
+            background: 'rgba(255,255,255,0.04)',
+            border: '1px solid rgba(255,255,255,0.06)',
+          }}
+        >
+          <span className="text-xs font-bold text-foreground truncate max-w-[120px]">
+            {paneLabel}
+          </span>
+          <ChevronDown className="w-3 h-3 text-muted-foreground/70" />
+        </button>
+        <div className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto scrollbar-thin">
+          {paneTimeframes.map((tf) => {
+            const active = activePaneTf === tf;
+            return (
+              <button
+                key={`${pane}-${tf}`}
+                onClick={() => setPaneTf(tf)}
+                className={`flex-shrink-0 px-2 h-6 rounded text-[10px] font-semibold whitespace-nowrap ${
+                  active ? 'text-white' : 'text-muted-foreground/70 hover:text-foreground hover:bg-white/5'
+                }`}
+                style={active ? { background: 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(205 78% 47%) 100%)' } : undefined}
+              >
+                {tf}
+              </button>
+            );
+          })}
+        </div>
+        {pane === 2 && (
+          <button
+            onClick={() => setCompareOn(false)}
+            className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground active:scale-90 flex-shrink-0"
+            style={{ background: 'hsl(var(--card-bg))', border: '1px solid hsl(var(--border-color))' }}
+            title="Close compare pane"
+            aria-label="Close compare pane"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+    );
   };
 
   // Detect landscape on small screens (phone) so we can collapse padding for tool dock visibility
@@ -571,7 +642,7 @@ export default function ChartsPage() {
       {/* TIMEFRAME BAR — 44px, docked directly below header.
           Hidden only in landscape fullscreen (immersive). In portrait fullscreen
           we keep it visible so users can still switch timeframes. */}
-      {!(fullscreen && isLandscapeSmall) && (
+      {!(fullscreen && isLandscapeSmall) && !(compareOn && compareLayout !== 'stacked') && (
         <div
           className={`${isLandscapeSmall ? 'h-9' : 'h-11'} chart-top-toolbar-debug flex-shrink-0 flex items-center px-2 gap-1 z-10 border-b overflow-x-auto scrollbar-thin`}
           style={{
@@ -618,72 +689,28 @@ export default function ChartsPage() {
           paddingBottom: 0,
         }}
       >
-        {/* Tab selector — only in tab mode while compare is on */}
-        {compareOn && compareLayout === 'tabs' && (
-          <div
-            className="flex-shrink-0 flex items-center gap-1 px-2 h-9 border-b"
-            style={{ background: 'hsl(var(--panel-header))', borderColor: 'hsl(var(--border-color))' }}
-          >
-            {[1, 2].map((n) => {
-              const isActive = activePaneTab === n;
-              const label = n === 1
-                ? (mode === 'stocks'
-                    ? (displayStockSymbol(selectedSymbol) !== selectedSymbol
-                        ? displayStockSymbol(selectedSymbol)
-                        : selectedSymbol)
-                    : (CRYPTO_PAIRS.find((p) => p.symbol === selectedPair)?.label || selectedPair))
-                : (mode === 'stocks'
-                    ? (displayStockSymbol(pane2Symbol) !== pane2Symbol
-                        ? displayStockSymbol(pane2Symbol)
-                        : (pane2Region === 'US' ? pane2Symbol : `${pane2Symbol}.NS`))
-                    : (CRYPTO_PAIRS.find((p) => p.symbol === pane2Pair)?.label || pane2Pair));
-              return (
-                <button
-                  key={n}
-                  onClick={() => setActivePaneTab(n as 1 | 2)}
-                  className={`flex-1 h-7 rounded-md text-xs font-bold truncate transition-all active:scale-[0.98] ${
-                    isActive ? 'text-white' : 'text-muted-foreground/80 hover:text-foreground'
-                  }`}
-                  style={isActive
-                    ? { background: 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(205 78% 47%) 100%)' }
-                    : { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}
-                >
-                  {label}
-                </button>
-              );
-            })}
-            <button
-              onClick={() => setCompareOn(false)}
-              className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground active:scale-90"
-              style={{ background: 'hsl(var(--card-bg))', border: '1px solid hsl(var(--border-color))' }}
-              title="Close compare"
-              aria-label="Close compare"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
         <div
           ref={containerRef}
           className={`flex-1 w-full min-w-0 min-h-0 relative flex ${
-            compareOn && compareLayout !== 'tabs' ? 'flex-row' : 'flex-col'
+            compareOn && compareLayout !== 'stacked' ? 'flex-row' : 'flex-col'
           }`}
           style={{ touchAction: 'none' }}
         >
           {/* Pane 1 (controlled by global header + timeframe bar) */}
           <div
-            className={`relative min-w-0 min-h-0 ${compareOn ? 'overflow-hidden' : 'flex-1'} ${
-              compareOn && compareLayout === 'tabs' && activePaneTab !== 1 ? 'hidden' : ''
-            }`}
+            className={`relative min-w-0 min-h-0 ${compareOn ? 'overflow-hidden flex flex-col' : 'flex-1'}`}
             style={
-              compareOn && compareLayout !== 'tabs'
+              compareOn && compareLayout !== 'stacked'
                 ? { flex: `${effectiveRatio} 1 0`, minWidth: 0 }
                 : compareOn ? { flex: '1 1 0', minWidth: 0, minHeight: 0 } : undefined
             }
           >
-            {mode === 'stocks'
-              ? <TradingChart toolbarLeft chartType={chartType} onChartTypeChange={handleChartTypeChange} smartPaneLabel={compareOn ? 'Main chart' : undefined} />
-              : <CryptoChart toolbarLeft chartType={chartType} onChartTypeChange={handleChartTypeChange} smartPaneLabel={compareOn ? 'Main chart' : undefined} />}
+            {compareOn && compareLayout !== 'stacked' && renderComparePaneHeader(1)}
+            <div className={compareOn ? 'flex-1 min-h-0 relative' : 'h-full'}>
+              {mode === 'stocks'
+                ? <TradingChart toolbarLeft chartType={chartType} onChartTypeChange={handleChartTypeChange} smartPaneLabel={compareOn ? 'Main chart' : undefined} />
+                : <CryptoChart toolbarLeft chartType={chartType} onChartTypeChange={handleChartTypeChange} smartPaneLabel={compareOn ? 'Main chart' : undefined} />}
+            </div>
           </div>
 
           {/* Draggable divider — only in resizable split mode */}
@@ -711,76 +738,15 @@ export default function ChartsPage() {
           {compareOn && (
             <div
               className={`relative min-w-0 min-h-0 overflow-hidden flex flex-col ${
-                compareLayout === 'tabs' && activePaneTab !== 2 ? 'hidden' : ''
-              } ${compareLayout !== 'tabs' && compareLayout !== 'resizable' ? 'border-l' : ''} ${
-                compareLayout === 'tabs' ? '' : ''
+                compareLayout === 'stacked' ? 'border-t' : compareLayout === 'fixed' ? 'border-l' : ''
               }`}
               style={
-                compareLayout !== 'tabs'
+                compareLayout !== 'stacked'
                   ? { flex: `${1 - effectiveRatio} 1 0`, minWidth: 0, borderColor: 'hsl(var(--border-color))' }
                   : { flex: '1 1 0', minWidth: 0, minHeight: 0 }
               }
             >
-              {/* Pane 2 mini-header — hide close button in tabs mode (provided in tab strip) */}
-              <div
-                className="h-10 flex-shrink-0 flex items-center gap-1.5 px-2 border-b"
-                style={{ background: 'hsl(var(--panel-header))', borderColor: 'hsl(var(--border-color))' }}
-              >
-                <button
-                  onClick={() => { setSearchTarget(2); setSearchOpen(true); }}
-                  className="flex items-center gap-1 px-2 h-7 rounded-md transition-colors active:scale-95 flex-shrink-0"
-                  style={{
-                    background: 'rgba(255,255,255,0.04)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                  }}
-                >
-                  <span className="text-xs font-bold text-foreground truncate max-w-[120px]">
-                    {mode === 'stocks'
-                      ? (displayStockSymbol(pane2Symbol) !== pane2Symbol
-                          ? displayStockSymbol(pane2Symbol)
-                          : (pane2Region === 'US' ? pane2Symbol : `${pane2Symbol}.NS`))
-                      : (CRYPTO_PAIRS.find((p) => p.symbol === pane2Pair)?.label || pane2Pair)}
-                  </span>
-                  <ChevronDown className="w-3 h-3 text-muted-foreground/70" />
-                </button>
-                <div className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto scrollbar-thin">
-                  {(mode === 'stocks' ? STOCK_TIMEFRAMES : CRYPTO_INTERVALS.map((i) => i.label)).map((tf) => {
-                    const activePane2Tf = mode === 'stocks'
-                      ? pane2Timeframe
-                      : (CRYPTO_INTERVALS.find((i) => i.value === pane2Interval)?.label ?? pane2Interval);
-                    const active = activePane2Tf === tf;
-                    return (
-                      <button
-                        key={tf}
-                        onClick={() => {
-                          if (mode === 'stocks') setPane2Timeframe(tf);
-                          else {
-                            const item = CRYPTO_INTERVALS.find((i) => i.label === tf);
-                            if (item) setPane2Interval(item.value);
-                          }
-                        }}
-                        className={`flex-shrink-0 px-2 h-6 rounded text-[10px] font-semibold whitespace-nowrap ${
-                          active ? 'text-white' : 'text-muted-foreground/70 hover:text-foreground hover:bg-white/5'
-                        }`}
-                        style={active ? { background: 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(205 78% 47%) 100%)' } : undefined}
-                      >
-                        {tf}
-                      </button>
-                    );
-                  })}
-                </div>
-                {compareLayout !== 'tabs' && (
-                  <button
-                    onClick={() => setCompareOn(false)}
-                    className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground active:scale-90 flex-shrink-0"
-                    style={{ background: 'hsl(var(--card-bg))', border: '1px solid hsl(var(--border-color))' }}
-                    title="Close compare pane"
-                    aria-label="Close compare pane"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+              {renderComparePaneHeader(2)}
               <div className="flex-1 min-h-0 relative">
                 {mode === 'stocks' ? (
                   <TradingChart
