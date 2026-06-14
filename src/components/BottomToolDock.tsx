@@ -593,7 +593,7 @@ export default function BottomToolDock({
                   height: isLandscapeSmall ? 40 : 48,
                   borderRadius: 10,
                   background: isOver
-                    ? 'hsl(var(--primary) / 0.18)'
+                    ? 'hsl(var(--primary) / 0.22)'
                     : editMode
                       ? 'hsl(var(--accent) / 0.5)'
                       : 'transparent',
@@ -602,10 +602,11 @@ export default function BottomToolDock({
                     : editMode
                       ? '1px dashed hsl(var(--border-color))'
                       : '1px solid transparent',
-                  opacity: isMe ? 0.45 : (hidden ? 0.4 : 1),
+                  opacity: !isMe && dockReorder.isDragging
+                    ? 0.55
+                    : (hidden ? 0.4 : 1),
                   cursor: dockReorder.isDragging ? 'grabbing' : 'pointer',
-                  transition: 'background 150ms, border-color 150ms, opacity 150ms',
-                  ...(dragProps as any).style,
+                  ...dockReorder.dragStyle(idx),
                 }}
               >
                 <button
