@@ -205,3 +205,24 @@ export function formatAccountPriceFromInr(inrVal: number, opts: { decimals?: num
 export function formatAccountPriceFromUsd(usdVal: number, opts: { decimals?: number } = {}): string {
   return formatPrice(usdVal, 'USD', opts);
 }
+
+/**
+ * Format a value in an EXPLICIT currency, ignoring the user's current active
+ * display currency. Use this for notifications/toasts tied to an order that was
+ * placed in a specific currency — the alert must show the same currency the
+ * user saw at placement, even if they later switch region/display.
+ *
+ * `val` is interpreted as already being in `currency`. No FX conversion is done.
+ */
+export function formatInCurrency(
+  val: number,
+  currency: 'INR' | 'USD',
+  opts: { decimals?: number } = {},
+): string {
+  const sym = currency === 'USD' ? '$' : '₹';
+  const locale = currency === 'USD' ? 'en-US' : 'en-IN';
+  const d = opts.decimals ?? 2;
+  const safe = Number.isFinite(val) ? val : 0;
+  return sym + safe.toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: d });
+}
+

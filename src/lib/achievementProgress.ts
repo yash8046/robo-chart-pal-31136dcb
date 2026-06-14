@@ -3,7 +3,7 @@
  * Returns { current, target, percent } for a given achievement based on user stats.
  */
 import type { Achievement } from './gamificationEngine';
-import { getActiveCurrency } from './exchangeRate';
+import { getActiveCurrency, getCachedUsdToInrRate } from './exchangeRate';
 
 export interface AchievementStats {
   totalTrades: number;
@@ -216,8 +216,9 @@ export function formatProgressLabel(p: ProgressInfo): string {
   const fmt = (n: number) => {
     if (p.unit === '₹') {
       if (isUSD) {
-        // Convert INR amount to USD using cached rate (≈ 85.5 fallback handled in helper)
-        const rate = 85.5; // safe display approximation
+        // H4 fix: was hardcoded to 85.5, mis-evaluating USD thresholds when
+        // live FX diverged. Use the live cached rate.
+        const rate = getCachedUsdToInrRate();
         const usd = n / rate;
         if (usd >= 1e6) return `$${(usd / 1e6).toFixed(1)}M`;
         if (usd >= 1e3) return `$${(usd / 1e3).toFixed(1)}k`;

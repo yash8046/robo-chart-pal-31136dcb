@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { getUsdToInrRate, subscribeToRate, formatAccountPriceFromInr } from '@/lib/exchangeRate';
+import { getUsdToInrRate, subscribeToRate, formatAccountPriceFromInr, formatInCurrency } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { assertFreshStockQuote, isStockMarketOpen, isLikelyMarketHoliday, lastKnownStockPrice, logTradePrice, getMarketSession } from '@/lib/tradePriceSafety';
 import { displayStockSymbol } from '@/lib/displaySymbols';
@@ -13,6 +13,19 @@ import { requireAuth } from '@/lib/guestMode';
 // Notifications/toasts: format amounts in the user's account currency
 // (₹ for India accounts, $ for global accounts) instead of always ₹.
 const formatINR = (v: number) => formatAccountPriceFromInr(v, { decimals: 2 });
+// H1 fix: format a value in an EXPLICIT currency for notifications tied to an
+// order placed in a specific currency. Pass the order's `priceCurrency` snapshot
+// so the alert always shows the same currency the user saw at placement.
+const formatOrderPrice = (inrVal: number, priceCurrency?: 'INR' | 'USD', fxAtPlacement?: number | null) => {
+  if (priceCurrency === 'USD' && fxAtPlacement && fxAtPlacement > 0) {
+    return formatInCurrency(inrVal / fxAtPlacement, 'USD', { decimals: 2 });
+  }
+  if (priceCurrency === 'INR') {
+    return formatInCurrency(inrVal, 'INR', { decimals: 2 });
+  }
+  return formatINR(inrVal);
+};
+
 
 async function getFirstName(): Promise<string> {
   try {
@@ -99,13 +112,16 @@ async function notifyLimitFill(args: {
   limitPrice: number;
   fillPrice: number;
   orderId: string;
+  priceCurrency?: 'INR' | 'USD';
+  fxRateAtPlacement?: number | null;
 }) {
-  const { symbol, stockName, side, quantity, limitPrice, fillPrice, orderId } = args;
+  const { symbol, stockName, side, quantity, limitPrice, fillPrice, orderId, priceCurrency, fxRateAtPlacement } = args;
   const name = await getFirstName();
   const ticker = displayStockSymbol(symbol);
   const sideLabel = side === 'sell' ? 'Sell' : 'Buy';
   const title = `Hi ${name}, limit ${side === 'sell' ? 'sell' : 'buy'} filled: ${ticker}`;
-  const body = `${quantity} ${stockName ? `${stockName} ` : ''}${sideLabel} @ ${formatINR(fillPrice)} (target ${formatINR(limitPrice)})`;
+  const fmt = (v: number) => formatOrderPrice(v, priceCurrency, fxRateAtPlacement);
+  const body = `${quantity} ${stockName ? `${stockName} ` : ''}${sideLabel} @ ${fmt(fillPrice)} (target ${fmt(limitPrice)})`;
   try { toast.success(title, { description: body }); } catch {}
   await sendPush({
     title, body, category: 'price_alert',
@@ -114,6 +130,7 @@ async function notifyLimitFill(args: {
       quantity: String(quantity),
       limit_price: String(limitPrice),
       fill_price: String(fillPrice),
+      price_currency: priceCurrency || 'INR',
       dedupe_key: `limit_fill:${orderId}`,
       url: `/#/stocks/${encodeURIComponent(symbol)}`,
     },
@@ -123,24 +140,30 @@ async function notifyLimitFill(args: {
 async function notifyBracketFill(args: {
   symbol: string; leg: 'stop_loss' | 'target'; quantity: number;
   triggerPrice: number; fillPrice: number; pnl: number; orderId: string;
+  priceCurrency?: 'INR' | 'USD';
+  fxRateAtPlacement?: number | null;
 }) {
-  const { symbol, leg, quantity, triggerPrice, fillPrice, pnl, orderId } = args;
+  const { symbol, leg, quantity, triggerPrice, fillPrice, pnl, orderId, priceCurrency, fxRateAtPlacement } = args;
   const name = await getFirstName();
   const ticker = displayStockSymbol(symbol);
   const label = leg === 'stop_loss' ? 'Stop Loss' : 'Target Profit';
   const title = `Hi ${name}, ${label} triggered: ${ticker}`;
-  const body = `${quantity} share${quantity === 1 ? '' : 's'} exited @ ${formatINR(fillPrice)} (trigger ${formatINR(triggerPrice)}) · P&L: ${formatINR(pnl)}`;
+  const fmt = (v: number) => formatOrderPrice(v, priceCurrency, fxRateAtPlacement);
+  const body = `${quantity} share${quantity === 1 ? '' : 's'} exited @ ${fmt(fillPrice)} (trigger ${fmt(triggerPrice)}) · P&L: ${fmt(pnl)}`;
   await sendPush({
     title, body, category: 'price_alert',
     data: {
       type: leg === 'stop_loss' ? 'stop_loss_triggered' : 'target_triggered',
       symbol, quantity: String(quantity),
       trigger_price: String(triggerPrice), fill_price: String(fillPrice),
-      pnl: String(pnl), dedupe_key: `bracket_fill:${orderId}`,
+      pnl: String(pnl),
+      price_currency: priceCurrency || 'INR',
+      dedupe_key: `bracket_fill:${orderId}`,
       url: `/#/stocks/${encodeURIComponent(symbol)}`,
     },
   });
 }
+
 
 
 
@@ -214,7 +237,12 @@ export interface LimitOrder {
   targetPrice?: number;
   parentOrderId?: string;
   bracketGroupId?: string;
+  // C2/H1: snapshots captured at placement time so fills + notifications never
+  // drift with later FX or display-currency changes.
+  priceCurrency?: 'INR' | 'USD';
+  fxRateAtPlacement?: number | null;
 }
+
 
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
@@ -560,6 +588,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             targetPrice: o.target_price == null ? undefined : Number(o.target_price),
             parentOrderId: o.parent_order_id || undefined,
             bracketGroupId: o.bracket_group_id || undefined,
+            priceCurrency: (o.price_currency === 'USD' ? 'USD' : o.price_currency === 'INR' ? 'INR' : undefined),
+            fxRateAtPlacement: o.fx_rate_at_placement == null ? null : Number(o.fx_rate_at_placement),
         }));
 
         // Recalculate locked balance from actual pending orders to fix stale values
@@ -822,13 +852,20 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const orderIdForSnapshot = data?.order_id || data?.id;
     if (orderIdForSnapshot) {
       const placementCcy: 'INR' | 'USD' = isIndianYahooSymbol(yahooSymbol || symbol) ? 'INR' : 'USD';
-      (supabase as any).rpc('record_limit_order_currency', {
-        _user_id: userId,
-        _order_id: orderIdForSnapshot,
-        _price_currency: placementCcy,
-        _fx_rate: latestUsdToInr || null,
-      }).then(() => {}).catch(() => {});
+      // M1 fix: await the snapshot write so the cron (60s tick) can never
+      // race-fill the order before its price_currency/fx_rate are persisted.
+      try {
+        await (supabase as any).rpc('record_limit_order_currency', {
+          _user_id: userId,
+          _order_id: orderIdForSnapshot,
+          _price_currency: placementCcy,
+          _fx_rate: latestUsdToInr || null,
+        });
+      } catch (e) {
+        console.warn('[placeLimitBuyOrder] currency snapshot failed', e);
+      }
     }
+
 
     await get().loadFromDB();
     window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
@@ -873,17 +910,22 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     if (error) throw error;
     if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
 
-    // BUG-12/13 fix: see placeLimitBuyOrder above.
+    // BUG-12/13 + M1 fix: see placeLimitBuyOrder above.
     const orderIdForSnapshot = data?.order_id || data?.id;
     if (orderIdForSnapshot) {
       const placementCcy: 'INR' | 'USD' = isIndianYahooSymbol(yahooSymbol || symbol) ? 'INR' : 'USD';
-      (supabase as any).rpc('record_limit_order_currency', {
-        _user_id: userId,
-        _order_id: orderIdForSnapshot,
-        _price_currency: placementCcy,
-        _fx_rate: latestUsdToInr || null,
-      }).then(() => {}).catch(() => {});
+      try {
+        await (supabase as any).rpc('record_limit_order_currency', {
+          _user_id: userId,
+          _order_id: orderIdForSnapshot,
+          _price_currency: placementCcy,
+          _fx_rate: latestUsdToInr || null,
+        });
+      } catch (e) {
+        console.warn('[placeLimitSellOrder] currency snapshot failed', e);
+      }
     }
+
 
     await get().loadFromDB();
     notifyLimitPlaced({
@@ -1035,8 +1077,17 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       }
       const fresh = assertFreshStockQuote(data, order.yahooSymbol || data.symbol);
       const isUS = order.yahooSymbol ? !isIndianYahooSymbol(order.yahooSymbol) : false;
-      const currentPriceInr = isUS ? fresh.price * latestUsdToInr : fresh.price;
+      // BUG-C2 fix: for USD-priced orders, convert the live USD fill price to
+      // INR using the FX rate captured at placement time, NOT the live rate.
+      // Otherwise FX drift between placement and fill can push the INR-converted
+      // fill cost ABOVE the INR-locked amount, producing a negative refund and
+      // silently over-debiting the user.
+      const placementFx = (order.priceCurrency === 'USD' && order.fxRateAtPlacement && order.fxRateAtPlacement > 0)
+        ? order.fxRateAtPlacement
+        : latestUsdToInr;
+      const currentPriceInr = isUS ? fresh.price * placementFx : fresh.price;
       if (currentPriceInr <= 0) return false;
+
 
       // ── Bracket SL/TP legs use different trigger logic ──
       if (isBracketLeg) {
@@ -1074,6 +1125,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             fillPrice: currentPriceInr,
             pnl: Number(result?.pnl ?? 0),
             orderId: order.id,
+            priceCurrency: order.priceCurrency,
+            fxRateAtPlacement: order.fxRateAtPlacement,
           });
         }
         return filled;
@@ -1122,6 +1175,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
           symbol: order.symbol, stockName: order.stockName, side: order.side,
           quantity: order.quantity, limitPrice: order.limitPrice,
           fillPrice: currentPriceInr, orderId: order.id,
+          priceCurrency: order.priceCurrency,
+          fxRateAtPlacement: order.fxRateAtPlacement,
         });
       }
       return filled;

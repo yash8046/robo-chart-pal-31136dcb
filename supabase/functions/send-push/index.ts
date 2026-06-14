@@ -86,13 +86,31 @@ async function sendFcm(
   return { ok: res.ok, status: res.status, body: await res.text() };
 }
 
-function isQuietHourIST(startHour: number, endHour: number): boolean {
-  const istMinutes = (new Date().getUTCHours() * 60 + new Date().getUTCMinutes() + IST_OFFSET_MIN) % 1440;
-  const istHour = Math.floor(istMinutes / 60);
+// H2 fix: evaluate quiet hours in the USER's notification_timezone (from
+// profiles), not hardcoded IST. A Global user in NY had a 10.5h offset bug.
+function isQuietHourInZone(startHour: number, endHour: number, timeZone: string): boolean {
   if (startHour === endHour) return false;
-  if (startHour < endHour) return istHour >= startHour && istHour < endHour;
-  return istHour >= startHour || istHour < endHour;
+  let localHour: number;
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: timeZone || 'Asia/Kolkata',
+      hour: 'numeric',
+      hour12: false,
+    }).formatToParts(new Date());
+    const h = parts.find((p) => p.type === 'hour')?.value ?? '0';
+    localHour = parseInt(h, 10);
+    if (!Number.isFinite(localHour)) localHour = 0;
+    // Intl returns "24" for midnight in some locales — normalize.
+    if (localHour === 24) localHour = 0;
+  } catch {
+    // Fallback to IST if the timezone string is invalid.
+    const istMinutes = (new Date().getUTCHours() * 60 + new Date().getUTCMinutes() + IST_OFFSET_MIN) % 1440;
+    localHour = Math.floor(istMinutes / 60);
+  }
+  if (startHour < endHour) return localHour >= startHour && localHour < endHour;
+  return localHour >= startHour || localHour < endHour;
 }
+
 
 // ─── Deduplication: check broadcast_notifications or notifications ───
 async function isDuplicateBroadcast(
@@ -240,6 +258,17 @@ Deno.serve(async (req) => {
       .in('user_id', targetUserIds);
     const prefMap = new Map<string, any>((prefs || []).map((p: any) => [p.user_id, p]));
 
+    // H2 fix: also load per-user notification_timezone from profiles so quiet
+    // hours can be evaluated in the user's local zone (was hardcoded IST).
+    const { data: profileTzRows } = await admin
+      .from('profiles')
+      .select('id, notification_timezone')
+      .in('id', targetUserIds);
+    const tzMap = new Map<string, string>(
+      (profileTzRows || []).map((r: any) => [r.id, r.notification_timezone || 'Asia/Kolkata']),
+    );
+
+
     // ─── Filter by category opt-in ───
     if (category) {
       const catColumn: Record<string, string> = {
@@ -320,9 +349,11 @@ Deno.serve(async (req) => {
         const p = prefMap.get(id);
         const start = p?.quiet_hours_start ?? 22;
         const end = p?.quiet_hours_end ?? 7;
-        return !isQuietHourIST(start, end);
+        const tz = tzMap.get(id) || 'Asia/Kolkata';
+        return !isQuietHourInZone(start, end, tz);
       });
     }
+
 
     if (skip_push || !pushTargets.length) {
       console.log(`[send-push] ${category}/${phase || '-'}: center=${skip_center ? 0 : (isBroadcast ? '1 broadcast' : targetUserIds.length)}, push=0 (quiet/skip)`);

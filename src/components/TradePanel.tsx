@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { supabase } from '@/integrations/supabase/client';
-import { getUsdToInrRate, subscribeToRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
+import { getUsdToInrRate, subscribeToRate, VIRTUAL_USD_INR_RATE, getCachedUsdToInrRate } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { BookmarkPlus, BookmarkCheck, FlaskConical, TrendingUp, TrendingDown, Zap, Shield, Target, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -40,7 +40,7 @@ export default function TradePanel() {
   const [stopLossPrice, setStopLossPrice] = useState('');
   const [targetPrice, setTargetPrice] = useState('');
   const [addingToWatchlist, setAddingToWatchlist] = useState(false);
-  const [usdToInr, setUsdToInr] = useState(85.5);
+  const [usdToInr, setUsdToInr] = useState(() => getCachedUsdToInrRate());
   const activeCurrency = useActiveCurrency();
 
   useEffect(() => {
