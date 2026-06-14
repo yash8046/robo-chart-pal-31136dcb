@@ -260,7 +260,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
 
           {/* Sign out */}
           <button
-            onClick={() => { onClose(); signOut(); }}
+            onClick={() => setSignOutConfirm(true)}
             className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-xl text-loss/70 hover:text-loss hover:bg-loss/8 transition-all active:scale-[0.97]"
           >
             <div className="p-1.5 rounded-lg bg-loss/8">
@@ -270,6 +270,30 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
           </button>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={signOutConfirm}
+        onClose={() => { if (!signingOut) setSignOutConfirm(false); }}
+        onConfirm={async () => {
+          if (signingOut) return;
+          setSigningOut(true);
+          try {
+            await signOut();
+          } finally {
+            setSigningOut(false);
+            setSignOutConfirm(false);
+            onClose();
+          }
+        }}
+        title="Sign out of Algo Insight?"
+        description="You'll need to sign in again to access your portfolio, watchlists and trading history."
+        confirmLabel="Sign Out"
+        cancelLabel="Stay signed in"
+        tone="danger"
+        loading={signingOut}
+        icon={<LogOut className="h-7 w-7" strokeWidth={2.25} />}
+      />
+
     </>
   );
 }
