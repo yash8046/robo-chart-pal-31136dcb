@@ -79,6 +79,9 @@ function resetUserScopedState() {
     initialBalance: 10000000,
     positions: [],
     trades: [],
+    // L5 fix: clear stale limit/bracket orders so a guest's pending crypto
+    // orders never bleed into the next signed-in user's session.
+    limitOrders: [],
   } as any);
 }
 
