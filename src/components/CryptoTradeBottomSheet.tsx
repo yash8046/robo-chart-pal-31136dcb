@@ -427,7 +427,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                 <p className="text-[10px] text-muted-foreground/55 font-mono">
                   {/* Use the USD-anchored value via live FX so the preview matches exactly
                       what the user typed (no fixed-peg drift). */}
-                  Trigger: {formatPrice(limitPriceUsd, 'USD')} · ≈ ${limitPriceUsd.toFixed(2)} USD
+                  {formatPrice(limitPriceUsd, 'USD')}
                 </p>
               )}
             </div>
