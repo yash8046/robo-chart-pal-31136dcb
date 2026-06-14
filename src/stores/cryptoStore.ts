@@ -926,7 +926,10 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
         // Skip; will retry on next tick.
       }
     }
+    })().finally(() => { cryptoCheckInFlight = null; });
+    return cryptoCheckInFlight;
   },
+
 
 }), {
   name: 'crypto-store',
