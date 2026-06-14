@@ -330,6 +330,79 @@ export default function ChartsPage() {
     }
   };
 
+  const renderComparePaneHeader = (pane: 1 | 2) => {
+    const paneTimeframes = mode === 'stocks' ? STOCK_TIMEFRAMES : CRYPTO_INTERVALS.map((i) => i.label);
+    const paneLabel = pane === 1
+      ? currentSymbolDisplay
+      : mode === 'stocks'
+        ? (displayStockSymbol(pane2Symbol) !== pane2Symbol
+            ? displayStockSymbol(pane2Symbol)
+            : (pane2Region === 'US' ? pane2Symbol : `${pane2Symbol}.NS`))
+        : (CRYPTO_PAIRS.find((p) => p.symbol === pane2Pair)?.label || pane2Pair);
+    const activePaneTf = pane === 1
+      ? activeTf
+      : mode === 'stocks'
+        ? pane2Timeframe
+        : (CRYPTO_INTERVALS.find((i) => i.value === pane2Interval)?.label ?? pane2Interval);
+    const setPaneTf = (tf: string) => {
+      if (pane === 1) return setTf(tf);
+      if (mode === 'stocks') setPane2Timeframe(tf);
+      else {
+        const item = CRYPTO_INTERVALS.find((i) => i.label === tf);
+        if (item) setPane2Interval(item.value);
+      }
+    };
+
+    return (
+      <div
+        className="h-10 flex-shrink-0 flex items-center gap-1.5 px-2 border-b"
+        style={{ background: 'hsl(var(--panel-header))', borderColor: 'hsl(var(--border-color))' }}
+      >
+        <button
+          onClick={() => { setSearchTarget(pane); setSearchOpen(true); }}
+          className="flex items-center gap-1 px-2 h-7 rounded-md transition-colors active:scale-95 flex-shrink-0"
+          style={{
+            background: 'rgba(255,255,255,0.04)',
+            border: '1px solid rgba(255,255,255,0.06)',
+          }}
+        >
+          <span className="text-xs font-bold text-foreground truncate max-w-[120px]">
+            {paneLabel}
+          </span>
+          <ChevronDown className="w-3 h-3 text-muted-foreground/70" />
+        </button>
+        <div className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto scrollbar-thin">
+          {paneTimeframes.map((tf) => {
+            const active = activePaneTf === tf;
+            return (
+              <button
+                key={`${pane}-${tf}`}
+                onClick={() => setPaneTf(tf)}
+                className={`flex-shrink-0 px-2 h-6 rounded text-[10px] font-semibold whitespace-nowrap ${
+                  active ? 'text-white' : 'text-muted-foreground/70 hover:text-foreground hover:bg-white/5'
+                }`}
+                style={active ? { background: 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(205 78% 47%) 100%)' } : undefined}
+              >
+                {tf}
+              </button>
+            );
+          })}
+        </div>
+        {pane === 2 && (
+          <button
+            onClick={() => setCompareOn(false)}
+            className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground active:scale-90 flex-shrink-0"
+            style={{ background: 'hsl(var(--card-bg))', border: '1px solid hsl(var(--border-color))' }}
+            title="Close compare pane"
+            aria-label="Close compare pane"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+    );
+  };
+
   // Detect landscape on small screens (phone) so we can collapse padding for tool dock visibility
   const [isLandscapeSmall, setIsLandscapeSmall] = useState(false);
   useEffect(() => {
