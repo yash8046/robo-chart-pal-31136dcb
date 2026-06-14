@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, AlertTriangle, Flame, CalendarCheck, Gem, Sparkles, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, AlertTriangle, Flame, CalendarCheck, Gem, Sparkles, CheckCircle2, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
@@ -20,6 +20,11 @@ import { usePricing } from '@/hooks/usePricing';
 import { usePlayBillingPrices } from '@/hooks/usePlayBillingPrices';
 import { formatLocalPrice, PLAN_CODE_TO_SUBSCRIPTION, type PlanCode } from '@/lib/regionalPricing';
 import { pickBestOffer, type OfferSelection } from '@/lib/playOffers';
+import { useUserRegion } from '@/hooks/useUserRegion';
+import { useAuth } from '@/contexts/AuthContext';
+import { useTradingStore } from '@/stores/tradingStore';
+import { useCryptoStore } from '@/stores/cryptoStore';
+import { VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 
 const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', string[]> = {
   starter_plus: ['20 Monthly Credits', '5 Daily Credits', 'Basic AI Reports', 'Trade History', '10 SIP Limit', 'Ads Supported'],
