@@ -25,7 +25,7 @@ const STEPS: Step[] = [
     title: 'Search any market',
     body: 'Type a stock or crypto name to instantly see its chart, live price and AI Insight.',
     placement: 'bottom',
-    navDelay: 500,
+    navDelay: 200,
   },
   {
     route: '/',
@@ -33,7 +33,7 @@ const STEPS: Step[] = [
     title: 'Switch what you see',
     body: 'Toggle between Top Movers, your Watchlist and Holdings right from here.',
     placement: 'bottom',
-    navDelay: 500,
+    navDelay: 200,
   },
   {
     route: `/stock/${DEMO_SYMBOL}`,
@@ -41,7 +41,7 @@ const STEPS: Step[] = [
     title: 'Tap to get an AI Insight',
     body: 'Inside any stock or crypto, tap "Generate Insight". The AI reads the chart, indicators and patterns and gives a BULLISH / BEARISH / NEUTRAL bias with reasoning. Each insight costs 1 credit.',
     placement: 'top',
-    navDelay: 2500,
+    navDelay: 1200,
   },
   {
     route: '/credits',
@@ -49,7 +49,7 @@ const STEPS: Step[] = [
     title: 'Watch an ad, earn a credit',
     body: 'Out of credits? Tap "Watch Ads & Earn Credits" to get +1 credit per short ad — no daily limit. You also get free daily credits, missions, achievements and local-currency top-up packs.',
     placement: 'top',
-    navDelay: 900,
+    navDelay: 400,
   },
   {
     route: '/',
@@ -57,7 +57,7 @@ const STEPS: Step[] = [
     title: 'Explore the app',
     body: 'Jump between Home, Charts, Crypto, Portfolio and more. Sign in anytime from the profile icon to save your progress. You\'re all set!',
     placement: 'top',
-    navDelay: 700,
+    navDelay: 300,
   },
 ];
 
