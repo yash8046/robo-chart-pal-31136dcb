@@ -758,6 +758,7 @@ export default function ChartsPage() {
                     marketRegionOverride={pane2Region}
                     onTimeframeChange={setPane2Timeframe}
                     chartType={chartType}
+                    onChartTypeChange={handleChartTypeChange}
                     smartTarget="pane2"
                     smartPaneLabel="Compare pane"
                   />
