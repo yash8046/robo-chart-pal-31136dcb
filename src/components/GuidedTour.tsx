@@ -13,6 +13,12 @@ type Step = {
   placement?: 'top' | 'bottom' | 'auto';
   /** ms to wait after navigation before searching for the element */
   navDelay?: number;
+  /** Pin copy away from unstable scroll targets. */
+  pinnedTooltip?: 'top';
+  /** One-time viewport positioning for deep scroll targets. */
+  targetViewportY?: number;
+  /** Commit only stable rects to avoid jumpy spotlights during page mount. */
+  stableTarget?: boolean;
 };
 
 // Real demo symbol used to showcase the AI Insight flow on a live stock page.
@@ -42,6 +48,9 @@ const STEPS: Step[] = [
     body: 'Inside any stock or crypto, tap "Generate Insight". The AI reads the chart, indicators and patterns and gives a BULLISH / BEARISH / NEUTRAL bias with reasoning. Each insight costs 1 credit.',
     placement: 'top',
     navDelay: 0,
+    pinnedTooltip: 'top',
+    targetViewportY: 0.58,
+    stableTarget: true,
   },
   {
     route: '/credits',
@@ -119,7 +128,7 @@ export default function GuidedTour() {
     const target = STEPS[step].route;
     if (location.pathname !== target) {
       navigatedAtRef.current = Date.now();
-      navigate(target);
+      navigate(target, step === 2 ? { state: { guidedTourStep: 3 } } : undefined);
     } else {
       navigatedAtRef.current = Date.now();
     }
