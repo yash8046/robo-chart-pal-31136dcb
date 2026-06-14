@@ -524,7 +524,8 @@ export default function CryptoPage() {
 
 
         {/* Main content */}
-        <div className="flex-1 flex gap-4 min-h-0 overflow-hidden">
+        <div className="flex-1 flex gap-6 px-8 py-6 max-w-[1600px] mx-auto w-full min-h-0 overflow-hidden">
+
           {activeTab === 'explore' && (
             <div className="flex-1 overflow-y-auto scrollbar-thin space-y-5">
               <RecentlyViewedCrypto onSelect={goToDetail} />
