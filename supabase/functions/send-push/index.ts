@@ -258,6 +258,17 @@ Deno.serve(async (req) => {
       .in('user_id', targetUserIds);
     const prefMap = new Map<string, any>((prefs || []).map((p: any) => [p.user_id, p]));
 
+    // H2 fix: also load per-user notification_timezone from profiles so quiet
+    // hours can be evaluated in the user's local zone (was hardcoded IST).
+    const { data: profileTzRows } = await admin
+      .from('profiles')
+      .select('id, notification_timezone')
+      .in('id', targetUserIds);
+    const tzMap = new Map<string, string>(
+      (profileTzRows || []).map((r: any) => [r.id, r.notification_timezone || 'Asia/Kolkata']),
+    );
+
+
     // ─── Filter by category opt-in ───
     if (category) {
       const catColumn: Record<string, string> = {
