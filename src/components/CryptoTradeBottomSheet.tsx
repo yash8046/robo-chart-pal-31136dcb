@@ -148,6 +148,13 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const total = accountPriceInr * qty;
   const estimatedCharges = calculateCharges({ market: 'crypto', notional: total, mode: 'regular' });
   const cashImpact = isBuy ? total + estimatedCharges.total : total - estimatedCharges.total;
+  const cashDisplayFactor = activeCcy === 'USD' ? VIRTUAL_USD_INR_RATE : 1;
+  const roundForCashDisplay = (valueInr: number) => Math.round((valueInr / cashDisplayFactor) * 100) / 100 * cashDisplayFactor;
+  const displayedOrderValue = roundForCashDisplay(total);
+  const displayedCashImpact = roundForCashDisplay(cashImpact);
+  const displayedCharges = qty > 0
+    ? Math.max(roundForCashDisplay(estimatedCharges.total), Math.abs(displayedCashImpact - displayedOrderValue))
+    : estimatedCharges.total;
   const marketPriceText = formatPrice(priceUsd, 'USD');
 
   // Mirror stock UI: Buy = [market, limit]; Sell = [market, bracket] (SL+TP exit on holding).
@@ -569,18 +576,18 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
               <div className="space-y-2 rounded-xl bg-muted/10 p-4">
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground/50">Order Value</span>
-                  <span className="font-mono font-bold text-foreground">{formatCashINR(total)}</span>
+                  <span className="font-mono font-bold text-foreground">{formatCashINR(displayedOrderValue)}</span>
                 </div>
                 {qty > 0 && (
                   <div className="flex justify-between text-[11px]">
                     <span className="text-muted-foreground/50">Est. Charges (fee + slippage)</span>
-                    <span className="font-mono text-muted-foreground/70">{formatCashINR(estimatedCharges.total)}</span>
+                    <span className="font-mono text-muted-foreground/70">{formatCashINR(displayedCharges)}</span>
                   </div>
                 )}
                 {qty > 0 && (
                   <div className="flex justify-between text-xs pt-1 border-t border-border/10">
                     <span className="text-muted-foreground/60 font-semibold">{isBuy && orderType === 'limit' ? 'Total Locked' : isBuy ? 'Total Debit' : 'Net Credit'}</span>
-                    <span className={`font-mono font-bold ${isBuy ? 'text-loss/80' : 'text-gain'}`}>{formatCashINR(cashImpact)}</span>
+                    <span className={`font-mono font-bold ${isBuy ? 'text-loss/80' : 'text-gain'}`}>{formatCashINR(displayedCashImpact)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-xs">
