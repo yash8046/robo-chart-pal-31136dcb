@@ -229,6 +229,8 @@ interface CryptoState {
 
 }
 
+let cryptoCheckInFlight: Promise<void> | null = null;
+
 export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   balance: SIMULATION_INITIAL_BALANCE,
   initialBalance: SIMULATION_INITIAL_BALANCE,
