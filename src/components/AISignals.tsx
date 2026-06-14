@@ -598,16 +598,16 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour 
           )}
 
           {/* Market Regime */}
-          {result.regime && (
+          {tourResult.regime && (
             <GlassCard className="p-3 space-y-1.5">
               <div className="flex justify-between text-[10px]">
                 <span className="text-muted-foreground/70 uppercase tracking-wider font-semibold">Regime</span>
-                <span className="font-mono text-foreground/90 capitalize font-semibold">{result.regime.regime.replace('_', ' ')}</span>
+                <span className="font-mono text-foreground/90 capitalize font-semibold">{tourResult.regime.regime.replace('_', ' ')}</span>
               </div>
               <div className="flex justify-between text-[10px]">
                 <span className="text-muted-foreground/70 uppercase tracking-wider font-semibold">ADX</span>
-                <span className={`font-mono font-bold ${result.regime.adx > 25 ? 'text-gain' : 'text-muted-foreground'}`}>
-                  {result.regime.adx.toFixed(1)}
+                <span className={`font-mono font-bold ${tourResult.regime.adx > 25 ? 'text-gain' : 'text-muted-foreground'}`}>
+                  {tourResult.regime.adx.toFixed(1)}
                 </span>
               </div>
             </GlassCard>
@@ -621,9 +621,9 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour 
                 <span className="text-[10px] text-muted-foreground/80 uppercase tracking-wider font-semibold">Momentum</span>
               </div>
               <span className={`text-[11px] font-mono font-bold ${
-                result.prediction.direction === 'up' ? 'text-gain' : result.prediction.direction === 'down' ? 'text-loss' : 'text-muted-foreground'
+                tourResult.prediction.direction === 'up' ? 'text-gain' : tourResult.prediction.direction === 'down' ? 'text-loss' : 'text-muted-foreground'
               }`}>
-                {result.prediction.direction === 'up' ? '↑ Upward' : result.prediction.direction === 'down' ? '↓ Downward' : '→ Consolidating'}
+                {tourResult.prediction.direction === 'up' ? '↑ Upward' : tourResult.prediction.direction === 'down' ? '↓ Downward' : '→ Consolidating'}
               </span>
             </div>
           </GlassCard>
@@ -631,10 +631,10 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour 
           {/* Raw indicators tiles */}
           <div className="grid grid-cols-2 gap-2">
             {[
-              { label: 'RSI', value: result.indicators.rsi?.toFixed(1), warn: result.indicators.rsi > 70 || result.indicators.rsi < 30 },
-              { label: 'MACD', value: result.indicators.macd?.toFixed(4), warn: false },
-              { label: 'ATR', value: result.indicators.atr?.toFixed(2), warn: false },
-              { label: 'ADX', value: result.indicators.adx?.toFixed(1), warn: false },
+              { label: 'RSI', value: tourResult.indicators.rsi?.toFixed(1), warn: tourResult.indicators.rsi > 70 || tourResult.indicators.rsi < 30 },
+              { label: 'MACD', value: tourResult.indicators.macd?.toFixed(4), warn: false },
+              { label: 'ATR', value: tourResult.indicators.atr?.toFixed(2), warn: false },
+              { label: 'ADX', value: tourResult.indicators.adx?.toFixed(1), warn: false },
             ].map(ind => (
               <GlassCard key={ind.label} className="px-3 py-2.5">
                 <div className="flex items-center justify-between">
@@ -648,11 +648,11 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour 
             ))}
           </div>
 
-          <UpdatedAgo timestamp={result.timestamp} />
+          <UpdatedAgo timestamp={tourResult.timestamp} />
         </div>
       )}
 
-      {!result && !loading && (
+      {!tourResult && !tourLoading && (
         <GlassCard className="p-8 flex flex-col items-center justify-center gap-4">
           {/* Decorative orb */}
           <div className="relative">
@@ -680,7 +680,7 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour 
           <button
             data-tour="ai-insight"
             onClick={() => gateWithAd(refresh)}
-            disabled={loading}
+            disabled={tourLoading}
             className="group relative flex items-center gap-2 px-6 h-12 rounded-full overflow-hidden transition-all duration-300 active:scale-[0.97] hover:scale-[1.02] disabled:opacity-50"
             style={{
               background:
