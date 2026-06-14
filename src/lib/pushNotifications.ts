@@ -142,15 +142,8 @@ async function _initPushNotifications(userId: string, requestIfMissing: boolean)
         if (registrationFired) return;
         try {
           await PushNotifications.register();
-        } catch {}
-        if (registrationFired) return;
-        try {
-          const { FCM } = await import('@capacitor-community/fcm');
-          const r: any = await (FCM as any).getToken();
-          const tok = r?.token;
-          if (tok) await saveToken(userId, tok, platform);
         } catch (e) {
-          console.warn('[fcm] fallback token fetch failed', e);
+          console.warn('[fcm] retry register failed', e);
         }
       }, 2500);
 
