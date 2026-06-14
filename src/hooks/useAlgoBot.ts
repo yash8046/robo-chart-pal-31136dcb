@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits, adjustCreditsLocal, setCreditsLocal, refreshCredits } from '@/hooks/useCredits';
-import { buildPortfolioContext, summarizeContextForPrompt } from '@/lib/algoBotContext';
+import { buildPortfolioContext, summarizeContextForPrompt, buildUserContext, summarizeUserContextForPrompt, type BotFullUserContext } from '@/lib/algoBotContext';
 import { detectRedFlags } from '@/lib/redFlagDetector';
 import { classifyRequest, reconcileMode, COST_BY_MODE as CLASSIFIER_COST, type BotMode } from '@/lib/algoBotClassifier';
 import { toast } from 'sonner';
