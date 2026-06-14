@@ -1,20 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { X, ChevronRight, ChevronLeft } from 'lucide-react';
+import { X, ChevronRight, ChevronLeft, Sparkles, TrendingUp, BarChart3 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { isGuestMode, setGuestMode, subscribeGuestMode } from '@/lib/guestMode';
+import { useAuth } from '@/contexts/AuthContext';
+import { setOnboardingActive } from '@/services/adDecisionEngine';
 
 type Step = {
   route: string;
-  selector: string;
+  /** When set, this step shows an inline mock demo instead of spotlighting a real element. */
+  demo?: 'ai-insight';
+  selector?: string;
   title: string;
   body: string;
   placement?: 'top' | 'bottom' | 'auto';
-  // ms to wait after navigation before searching for the element
+  /** ms to wait after navigation before searching for the element */
   navDelay?: number;
 };
-
-// Demo symbol used to showcase the AI Insight button on the stock page.
-const DEMO_SYMBOL = 'RELIANCE.NS';
 
 const STEPS: Step[] = [
   {
@@ -23,6 +24,7 @@ const STEPS: Step[] = [
     title: 'Search any market',
     body: 'Type a stock or crypto name to instantly see its chart, live price and AI Insight.',
     placement: 'bottom',
+    navDelay: 500,
   },
   {
     route: '/',
@@ -30,22 +32,21 @@ const STEPS: Step[] = [
     title: 'Switch what you see',
     body: 'Toggle between Top Movers, your Watchlist and Holdings right from here.',
     placement: 'bottom',
+    navDelay: 500,
   },
   {
-    route: `/stock/${DEMO_SYMBOL}`,
-    selector: '[data-tour="ai-insight"]',
+    route: '/',
+    demo: 'ai-insight',
     title: 'Tap to get an AI Insight',
-    body: 'Inside any stock or crypto, tap “Generate Insight”. Our AI reads the chart, indicators and patterns and gives a bullish, bearish or neutral bias with reasoning. Each insight costs 1 credit.',
-    placement: 'top',
-    navDelay: 2200,
+    body: 'Inside any stock or crypto, tap "Generate Insight". Our AI reads the chart, indicators and patterns and gives a bullish, bearish or neutral bias with reasoning. Each insight costs 1 credit.',
   },
   {
     route: '/credits',
     selector: '[data-tour="watch-ads"]',
     title: 'Watch an ad, earn a credit',
-    body: 'Out of credits? Tap “Watch Ads & Earn Credits” to get +1 credit per short ad — no daily limit. You also get free daily credits, missions, achievements and local-currency top-up packs.',
+    body: 'Out of credits? Tap "Watch Ads & Earn Credits" to get +1 credit per short ad — no daily limit. You also get free daily credits, missions, achievements and local-currency top-up packs.',
     placement: 'top',
-    navDelay: 700,
+    navDelay: 800,
   },
   {
     route: '/',
@@ -53,16 +54,17 @@ const STEPS: Step[] = [
     title: 'Explore the app',
     body: 'Jump between Home, Charts, Crypto, Portfolio and more. Sign in anytime from the profile icon to save your progress. You\'re all set!',
     placement: 'top',
-    navDelay: 500,
+    navDelay: 600,
   },
 ];
 
 const PADDING = 8;
 const TIP_ESTIMATED_H = 220;
 const TIP_W = 340;
-const TOUR_KEY = 'tour_completed_v5';
+const TOUR_KEY = 'tour_completed_v6';
 
 export default function GuidedTour() {
+  const { user, loading: authLoading } = useAuth();
   const [active, setActive] = useState(false);
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
@@ -70,32 +72,48 @@ export default function GuidedTour() {
   const navigate = useNavigate();
   const location = useLocation();
   const prevStepRef = useRef<number>(-1);
+  const navigatedAtRef = useRef<number>(0);
 
-  // Keep guest flag in sync — tour must dismiss the moment the user signs in.
+  // Keep guest flag in sync.
   useEffect(() => {
     const unsub = subscribeGuestMode((on) => setGuest(on));
     return unsub;
   }, []);
 
+  // Decide when to run the tour. It runs:
+  //   • in guest mode (always, until completed)
+  //   • for signed-in users who haven't completed the tour yet
+  //   • whenever ?tour=1 is in the URL
   useEffect(() => {
+    if (authLoading) return;
     const forceTour = new URLSearchParams(window.location.search).get('tour') === '1';
-    if (forceTour && !guest) {
-      setGuestMode(true);
-      setGuest(true);
-      return;
+    const completed = !!localStorage.getItem(TOUR_KEY);
+    if (forceTour) {
+      setStep(0);
+      const t = setTimeout(() => setActive(true), 600);
+      return () => clearTimeout(t);
     }
-    if (!guest && !forceTour) { setActive(false); return; }
-    if (!forceTour && localStorage.getItem(TOUR_KEY)) return;
-    const t = setTimeout(() => setActive(true), 1200);
-    return () => clearTimeout(t);
-  }, [guest]);
+    if (completed) { setActive(false); return; }
+    // Any new visitor (guest or freshly signed-in) gets the tour.
+    if (guest || user) {
+      const t = setTimeout(() => setActive(true), 1200);
+      return () => clearTimeout(t);
+    }
+  }, [guest, user, authLoading]);
+
+  // Suppress all ads while in guest mode or while the tour is active.
+  useEffect(() => {
+    const on = active || guest;
+    setOnboardingActive(on);
+    return () => setOnboardingActive(false);
+  }, [active, guest]);
 
   // Navigate to the step's route whenever the step changes.
   useEffect(() => {
     if (!active) return;
     const target = STEPS[step].route;
-    // HashRouter pathname; navigate only if different.
     if (location.pathname !== target) {
+      navigatedAtRef.current = Date.now();
       navigate(target);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -108,15 +126,25 @@ export default function GuidedTour() {
     let raf = 0;
 
     const s = STEPS[step];
-    const onRoute = location.pathname === s.route;
-    // Clear spotlight while we wait for the target so we don't flash on the wrong element.
+
+    // Clear spotlight on step change so we never flash on the previous element.
     if (prevStepRef.current !== step) {
       setRect(null);
       prevStepRef.current = step;
     }
+
+    // Demo step doesn't measure any real element.
+    if (s.demo) return;
+
+    const onRoute = location.pathname === s.route;
     if (!onRoute) return; // wait for navigation; effect will re-run on location change
 
-    const initialDelay = s.navDelay ?? 0;
+    // Add a small post-navigation settling window so layout/scroll completes
+    // before we measure the target — prevents the spotlight from briefly
+    // landing on the wrong (e.g. bottom-nav) element.
+    const timeSinceNav = Date.now() - navigatedAtRef.current;
+    const baseDelay = Math.max(s.navDelay ?? 0, 350);
+    const initialDelay = Math.max(0, baseDelay - timeSinceNav);
 
     const waitStable = (el: HTMLElement, lastTop: number, stableCount: number) => {
       if (cancelled) return;
@@ -141,7 +169,7 @@ export default function GuidedTour() {
 
     const measure = () => {
       if (cancelled) return;
-      const el = document.querySelector<HTMLElement>(s.selector);
+      const el = document.querySelector<HTMLElement>(s.selector!);
       if (el) {
         waitStable(el, Number.NaN, 0);
       } else if (tries++ < 60) {
@@ -156,7 +184,7 @@ export default function GuidedTour() {
     const onUpdate = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        const el = document.querySelector<HTMLElement>(s.selector);
+        const el = document.querySelector<HTMLElement>(s.selector!);
         if (el && !cancelled) setRect(el.getBoundingClientRect());
       });
     };
@@ -190,6 +218,114 @@ export default function GuidedTour() {
   const s = STEPS[step];
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+
+  // ── Demo-step rendering (dummy stock + AI Insight) ──────────────────────
+  if (s.demo === 'ai-insight') {
+    const cardW = Math.min(320, vw - 32);
+    return (
+      <div className="fixed inset-0 z-[10000] animate-fade-in">
+        <div
+          onClick={finish}
+          className="absolute inset-0"
+          style={{
+            background: 'hsl(var(--background) / 0.82)',
+            backdropFilter: 'blur(4px)',
+            WebkitBackdropFilter: 'blur(4px)',
+          }}
+        />
+
+        {/* Dummy stock card centered */}
+        <div
+          className="absolute left-1/2 -translate-x-1/2 rounded-2xl border border-primary/40 bg-card/95 shadow-2xl p-4 animate-scale-in"
+          style={{
+            top: Math.max(80, vh / 2 - 240),
+            width: cardW,
+            boxShadow:
+              '0 0 0 4px hsl(var(--primary) / 0.15), 0 0 40px 6px hsl(var(--primary) / 0.45)',
+          }}
+        >
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Demo • NSE
+              </div>
+              <div className="text-base font-extrabold text-foreground mt-0.5">DEMOCO</div>
+              <div className="text-[11px] text-muted-foreground">Demo Industries Ltd</div>
+            </div>
+            <div className="text-right">
+              <div className="text-lg font-extrabold text-foreground tabular-nums">₹1,432.50</div>
+              <div className="text-[11px] font-bold text-emerald-400 flex items-center gap-1 justify-end">
+                <TrendingUp className="w-3 h-3" /> +1.85%
+              </div>
+            </div>
+          </div>
+
+          {/* Fake sparkline */}
+          <div className="mt-3 h-14 rounded-lg bg-background/60 border border-white/5 grid place-items-center overflow-hidden">
+            <svg viewBox="0 0 200 50" className="w-full h-full">
+              <defs>
+                <linearGradient id="tourSpark" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity="0.4" />
+                  <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M0,38 L20,32 L40,34 L60,26 L80,28 L100,20 L120,22 L140,14 L160,18 L180,10 L200,12 L200,50 L0,50 Z"
+                fill="url(#tourSpark)"
+              />
+              <path
+                d="M0,38 L20,32 L40,34 L60,26 L80,28 L100,20 L120,22 L140,14 L160,18 L180,10 L200,12"
+                stroke="hsl(var(--primary))"
+                strokeWidth="2"
+                fill="none"
+              />
+            </svg>
+          </div>
+
+          {/* Mock AI insight result */}
+          <div className="mt-3 rounded-xl border border-emerald-400/30 bg-emerald-400/5 p-3">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-emerald-400/15 grid place-items-center">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                  AI Insight • Sample
+                </div>
+                <div className="text-[13px] font-extrabold text-foreground">BULLISH BIAS · 68%</div>
+              </div>
+            </div>
+            <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+              Price holding above the 50-EMA with rising volume. RSI 58 — momentum building, no
+              overbought signal yet.
+            </p>
+          </div>
+
+          {/* Glowing CTA button (mock) */}
+          <div className="mt-3 h-11 rounded-xl bg-primary text-primary-foreground font-bold text-sm grid place-items-center animate-pulse">
+            <span className="flex items-center gap-1.5">
+              <BarChart3 className="w-4 h-4" /> Generate AI Insight · 1 credit
+            </span>
+          </div>
+        </div>
+
+        {/* Tooltip below the demo card */}
+        {renderTooltip({
+          s,
+          step,
+          totalSteps: STEPS.length,
+          tipStyle: {
+            left: Math.max(12, (vw - Math.min(TIP_W, vw - 24)) / 2),
+            bottom: 24,
+            width: Math.min(TIP_W, vw - 24),
+          },
+          next,
+          prev,
+          finish,
+        })}
+      </div>
+    );
+  }
 
   // Spotlight box (clamped)
   const r = rect
@@ -229,7 +365,6 @@ export default function GuidedTour() {
     } else if (spaceAbove >= TIP_ESTIMATED_H) {
       top = r.top - TIP_ESTIMATED_H - 4;
     } else {
-      // Doesn't fit either side – pin to bottom of viewport
       top = vh - TIP_ESTIMATED_H - 16;
     }
 
@@ -238,7 +373,6 @@ export default function GuidedTour() {
     tipStyle = { top, left, width: tipW };
   }
 
-  // 4 dim panels around the spotlight (avoids SVG mask quirks on mobile)
   const dimBase: React.CSSProperties = {
     position: 'fixed',
     background: 'hsl(var(--background) / 0.78)',
@@ -250,19 +384,15 @@ export default function GuidedTour() {
     <div className="fixed inset-0 z-[10000] animate-fade-in">
       {r ? (
         <>
-          {/* Top */}
           <div onClick={finish} style={{ ...dimBase, top: 0, left: 0, right: 0, height: r.top }} />
-          {/* Bottom */}
           <div
             onClick={finish}
             style={{ ...dimBase, top: r.top + r.height, left: 0, right: 0, bottom: 0 }}
           />
-          {/* Left */}
           <div
             onClick={finish}
             style={{ ...dimBase, top: r.top, left: 0, width: r.left, height: r.height }}
           />
-          {/* Right */}
           <div
             onClick={finish}
             style={{
@@ -273,7 +403,6 @@ export default function GuidedTour() {
               height: r.height,
             }}
           />
-          {/* Glow ring around spotlight */}
           <div
             className="pointer-events-none animate-pulse"
             style={{
@@ -293,58 +422,79 @@ export default function GuidedTour() {
         <div onClick={finish} style={{ ...dimBase, inset: 0 }} />
       )}
 
-      {/* Tooltip */}
-      <div
-        className="fixed rounded-2xl border border-white/10 bg-card/95 backdrop-blur-xl shadow-2xl p-4 animate-scale-in"
-        style={tipStyle}
+      {renderTooltip({ s, step, totalSteps: STEPS.length, tipStyle, next, prev, finish })}
+    </div>
+  );
+}
+
+function renderTooltip({
+  s,
+  step,
+  totalSteps,
+  tipStyle,
+  next,
+  prev,
+  finish,
+}: {
+  s: Step;
+  step: number;
+  totalSteps: number;
+  tipStyle: React.CSSProperties;
+  next: () => void;
+  prev: () => void;
+  finish: () => void;
+}) {
+  return (
+    <div
+      className="fixed rounded-2xl border border-white/10 bg-card/95 backdrop-blur-xl shadow-2xl p-4 animate-scale-in"
+      style={tipStyle}
+    >
+      <button
+        onClick={finish}
+        aria-label="Skip tour"
+        className="absolute top-2 right-2 grid place-items-center w-9 h-9 rounded-full hover:bg-white/10 active:scale-90 transition"
       >
+        <X className="w-4 h-4 text-foreground/70" />
+      </button>
+
+      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary mb-1">
+        Step {step + 1} of {totalSteps}
+      </div>
+      <h3 className="text-base font-bold text-foreground pr-8">{s.title}</h3>
+      <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{s.body}</p>
+
+      <div className="flex gap-1.5 mt-3">
+        {Array.from({ length: totalSteps }).map((_, i) => (
+          <span
+            key={i}
+            className={`h-1.5 rounded-full transition-all ${
+              i === step ? 'w-6 bg-primary' : 'w-1.5 bg-white/15'
+            }`}
+          />
+        ))}
+      </div>
+
+      <div className="flex items-center justify-between mt-3">
+        <button
+          onClick={prev}
+          disabled={step === 0}
+          className="flex items-center gap-1 h-10 px-3 rounded-lg text-xs font-semibold text-foreground/70 disabled:opacity-30 hover:bg-white/5 active:scale-95 transition"
+        >
+          <ChevronLeft className="w-4 h-4" /> Back
+        </button>
         <button
           onClick={finish}
-          aria-label="Skip tour"
-          className="absolute top-2 right-2 grid place-items-center w-9 h-9 rounded-full hover:bg-white/10 active:scale-90 transition"
+          className="text-[11px] text-muted-foreground hover:text-foreground transition px-2 py-1"
         >
-          <X className="w-4 h-4 text-foreground/70" />
+          Skip
         </button>
-
-        <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary mb-1">
-          Step {step + 1} of {STEPS.length}
-        </div>
-        <h3 className="text-base font-bold text-foreground pr-8">{s.title}</h3>
-        <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{s.body}</p>
-
-        <div className="flex gap-1.5 mt-3">
-          {STEPS.map((_, i) => (
-            <span
-              key={i}
-              className={`h-1.5 rounded-full transition-all ${
-                i === step ? 'w-6 bg-primary' : 'w-1.5 bg-white/15'
-              }`}
-            />
-          ))}
-        </div>
-
-        <div className="flex items-center justify-between mt-3">
-          <button
-            onClick={prev}
-            disabled={step === 0}
-            className="flex items-center gap-1 h-10 px-3 rounded-lg text-xs font-semibold text-foreground/70 disabled:opacity-30 hover:bg-white/5 active:scale-95 transition"
-          >
-            <ChevronLeft className="w-4 h-4" /> Back
-          </button>
-          <button
-            onClick={finish}
-            className="text-[11px] text-muted-foreground hover:text-foreground transition px-2 py-1"
-          >
-            Skip
-          </button>
-          <button
-            onClick={next}
-            className="flex items-center gap-1.5 h-10 px-4 rounded-lg text-xs font-bold text-primary-foreground bg-primary hover:bg-primary/90 active:scale-95 transition"
-          >
-            {step === STEPS.length - 1 ? 'Finish' : 'Next'}
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
+        <button
+          onClick={next}
+          className="flex items-center gap-1.5 h-10 px-4 rounded-lg text-xs font-bold text-primary-foreground bg-primary hover:bg-primary/90 active:scale-95 transition"
+        >
+          {step === totalSteps - 1 ? 'Finish' : 'Next'}
+          <ChevronRight className="w-4 h-4" />
+        </button>
       </div>
     </div>
   );
