@@ -17,7 +17,7 @@ const REGIONS = [
   },
   {
     code: 'US' as const,
-    flag: '🇺🇸',
+    flag: '🌍',
     title: 'Global',
     desc: 'Start paper trading with a virtual balance of',
     amount: '$1,00,000',
