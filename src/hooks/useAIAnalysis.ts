@@ -156,7 +156,7 @@ export function useAIAnalysis() {
         timestamp: Date.now(),
       };
 
-      cache.set(cacheKey, { result, expiry: Date.now() + CACHE_TTL });
+      writeCache(cacheKey, { result, expiry: Date.now() + CACHE_TTL });
       setAnalysis(result);
     } catch (e: any) {
       console.error('AI analysis error:', e);
@@ -191,7 +191,7 @@ export function useAIAnalysis() {
         volatilityCategory: null,
         timestamp: Date.now(),
       };
-      cache.set(cacheKey, { result: fallbackResult, expiry: Date.now() + CACHE_TTL });
+      writeCache(cacheKey, { result: fallbackResult, expiry: Date.now() + CACHE_TTL });
       setAnalysis(fallbackResult);
       setError('AI unavailable, showing rule-based analysis');
     } finally {
