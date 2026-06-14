@@ -1,6 +1,11 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { getCachedUsdToInrRate, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
+import { estimateExitCharges, type ChargeMarket } from '@/lib/tradingCharges';
+
+type DisplayCurrency = 'INR' | 'USD';
 
 export interface BotUserProfile {
   userId: string;
@@ -10,7 +15,7 @@ export interface BotUserProfile {
   country: string | null;
   accountCountry: string | null;
   region: 'IN' | 'US' | null;
-  displayCurrency: string | null;
+  displayCurrency: DisplayCurrency;
   language: string | null;
   gender: string | null;
   interests: string[];      // notification_markets e.g. ['indian_stocks','crypto']
@@ -24,7 +29,23 @@ export interface BotSipSummary {
   monthlyCommitment: number;
   holdingsCount: number;
   totalInvested: number;
-  topHoldings: { symbol: string; assetType: string; invested: number; qty: number; avg: number }[];
+  currentValue: number;
+  totalPnl: number;
+  totalPnlPct: number;
+  stockHoldings: number;
+  cryptoHoldings: number;
+  topHoldings: {
+    symbol: string;
+    assetType: string;
+    invested: number;
+    qty: number;
+    avg: number;
+    currentPrice: number;
+    currentValue: number;
+    pnl: number;
+    pnlPct: number;
+    charges: number;
+  }[];
 }
 
 export interface BotFullUserContext {
