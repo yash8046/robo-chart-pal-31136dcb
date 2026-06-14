@@ -28,7 +28,7 @@ export default function TopBar() {
     { to: '/strategy-builder', label: 'Strategy', icon: Blocks },
   ];
 
-  const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
+  const avatarPresetId = getCurrentAvatarPresetId(user);
   const avatarPreset = getAvatarPreset(avatarPresetId);
 
   return (

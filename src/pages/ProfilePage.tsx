@@ -43,7 +43,7 @@ export default function ProfilePage() {
   const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>({});
 
   const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
-  const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
+  const avatarPresetId = getCurrentAvatarPresetId(user);
   const avatarPreset = getAvatarPreset(avatarPresetId);
 
   const completedCount = unlockedAchievements.length;

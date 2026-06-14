@@ -176,7 +176,7 @@ const Index = () => {
   const watchlistMap = new Map(watchlist.map(w => [w.symbol, w]));
 
   const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
-  const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
+  const avatarPresetId = getCurrentAvatarPresetId(user);
   const avatarPreset = getAvatarPreset(avatarPresetId);
   const handleProfileClick = () => {
     if (!user || isGuest) {

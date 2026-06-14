@@ -24,7 +24,7 @@ export default function DesktopSidebar() {
   const { user, isGuest } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const cryptoEnabled = useFeatureEnabled('crypto_enabled');
-  const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
+  const avatarPresetId = getCurrentAvatarPresetId(user);
   const avatarPreset = getAvatarPreset(avatarPresetId);
 
   const groups = ['Markets', 'Analysis', 'Account'] as const;
