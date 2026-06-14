@@ -100,11 +100,11 @@ export default function PinnedQuickToolbar({
               e.preventDefault();
               if (!reorder.isDragging) onUnpin?.(mode);
             }}
-            className="pointer-events-auto w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-90"
+            className="pointer-events-auto w-9 h-9 rounded-full flex items-center justify-center active:scale-90"
             style={{
               background: active
                 ? 'linear-gradient(135deg, #22d3ee, #3b82f6)'
-                : isOver ? 'rgba(34, 211, 238, 0.45)' : 'rgba(15, 21, 37, 0.78)',
+                : isOver ? 'rgba(34, 211, 238, 0.55)' : 'rgba(15, 21, 37, 0.78)',
               border: isOver ? '1px dashed rgba(34, 211, 238, 0.95)' : '1px solid rgba(255,255,255,0.08)',
               backdropFilter: 'blur(10px)',
               WebkitBackdropFilter: 'blur(10px)',
@@ -112,8 +112,8 @@ export default function PinnedQuickToolbar({
                 ? '0 4px 14px rgba(34, 211, 238, 0.35)'
                 : '0 2px 8px rgba(0, 0, 0, 0.35)',
               color: active ? 'white' : 'rgba(220, 230, 245, 0.85)',
-              opacity: isMe ? 0.45 : 1,
-              ...(dragProps as any).style,
+              opacity: !isMe && reorder.isDragging ? 0.55 : 1,
+              ...reorder.dragStyle(idx),
             }}
             title={visible.length > 1 ? `${meta.label} — long-press to drag, right-click to unpin` : meta.label}
             aria-label={meta.label}
