@@ -55,6 +55,7 @@ export const COST_BY_MODE = CLASSIFIER_COST;
 export function useAlgoBot() {
   const { user } = useAuth();
   const { credits, fetchCredits } = useCredits();
+  const { holdings: sipHoldings } = useSipHoldingsLive();
   const lastSendRef = useRef<{ key: string; ts: number } | null>(null);
   const [messages, setMessages] = useState<BotMessage[]>(() => loadHistory(user?.id));
   const [streaming, setStreaming] = useState(false);
