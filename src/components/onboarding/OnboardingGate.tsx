@@ -4,7 +4,7 @@ import { setOnboardingActive } from '@/services/adDecisionEngine';
 
 const OnboardingFlow = lazy(() => import('./OnboardingFlow'));
 
-const TOUR_KEY = 'tour_completed_v6';
+const TOUR_KEY = 'tour_completed_v7';
 
 /**
  * Renders the first-time onboarding wizard above the app whenever the signed-in
