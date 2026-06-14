@@ -29,7 +29,7 @@ function jsonResponse(body: unknown, status = 200) {
 function fpToLog(fp: any) { return { ip_hash: fp.ipHash, ua_hash: fp.uaHash, fingerprint_hash: fp.fingerprintHash, country: fp.country }; }
 function fpToAbuse(fp: any) { return { ipHash: fp.ipHash, uaHash: fp.uaHash, fingerprintHash: fp.fingerprintHash, country: fp.country }; }
 
-const SYSTEM_PROMPT = `You are Algo Bot, the AI copilot inside Algo Insight — an Indian paper-trading and market research app.
+const SYSTEM_PROMPT = `You are Algo Bot, the AI copilot inside Algo Insight — a paper-trading and market research app for Indian stocks, US stocks, and crypto.
 
 ABSOLUTE COMPLIANCE RULES (never break):
 - You are NOT a financial advisor. You provide observational, educational AI insights only.
