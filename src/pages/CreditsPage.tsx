@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { CreditsHeaderTotal, DAILY_REWARD_AMOUNTS, getRewardDayIndexFromStreak, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import GlassPopup from '@/components/ui/glass-popup';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { haptics } from '@/lib/haptics';
 import { usePricing } from '@/hooks/usePricing';
 import { usePlayBillingPrices } from '@/hooks/usePlayBillingPrices';
