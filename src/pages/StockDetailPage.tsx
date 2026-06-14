@@ -563,35 +563,66 @@ const detailCache = new Map<string, { data: StockFundamentals; candles: YahooCan
 const DETAIL_KEY = (symbol: string, tf: string) => `detail:${symbol}:${tf}`;
 const DETAIL_TTL_MAX = 15 * 60_000; // never seed from anything older than 15 min
 
+const makeGuidedTourSeed = (routeSymbol: string): { data: StockFundamentals; candles: YahooCandle[]; ts: number } => {
+  const now = Math.floor(Date.now() / 1000);
+  const start = now - 48 * 300;
+  const candles = Array.from({ length: 48 }, (_, i) => {
+    const wave = Math.sin(i / 5) * 18;
+    const close = 2860 + wave + i * 0.8;
+    return { time: start + i * 300, open: close - 4, high: close + 10, low: close - 12, close, volume: 900000 + i * 2500 };
+  });
+  const last = candles[candles.length - 1];
+  const first = candles[0];
+  const symbol = decodeURIComponent(routeSymbol || 'RELIANCE.NS').replace(/\.NS$/i, '');
+  const data: StockFundamentals = {
+    name: 'Reliance Industries',
+    symbol,
+    yahooSymbol: `${symbol}.NS`,
+    price: last.close,
+    previousClose: first.open,
+    change: last.close - first.open,
+    changePercent: ((last.close - first.open) / first.open) * 100,
+    currency: 'INR',
+    exchange: 'NSE',
+    candles,
+    volume: last.volume,
+    avgVolume: 1200000,
+    dayHigh: Math.max(...candles.map((c) => c.high)),
+    dayLow: Math.min(...candles.map((c) => c.low)),
+  };
+  return { data, candles, ts: Date.now() };
+};
+
 export default function StockDetailPage() {
   const { symbol } = useParams<{ symbol: string }>();
   const navigate = useNavigate();
   const location = useLocation();
   const isMobile = useIsMobile();
+  const isGuidedTourStep = (location.state as { guidedTourStep?: number } | null)?.guidedTourStep === 3;
   // Fire a probability-gated interstitial when a stock detail page opens.
   useEffect(() => {
-    if (!symbol) return;
+    if (!symbol || isGuidedTourStep) return;
     syncNativeAppOpenSuppression().catch(() => {});
     const t = setTimeout(() => { trackStockDetailOpenForAd(symbol); }, 400);
     return () => {
       clearTimeout(t);
       syncNativeAppOpenSuppression().catch(() => {});
     };
-  }, [symbol]);
+  }, [symbol, isGuidedTourStep]);
 
   // Seed from cache synchronously so first paint already has the chart + price.
   const seed = useMemo(() => {
     if (!symbol) return null;
     const c = detailCache.get(DETAIL_KEY(symbol, '1D'));
-    if (!c) return null;
+    if (!c) return isGuidedTourStep ? makeGuidedTourSeed(symbol) : null;
     if (Date.now() - c.ts > DETAIL_TTL_MAX) return null;
     return c;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbol]);
+  }, [symbol, isGuidedTourStep]);
   const [data, setData] = useState<StockFundamentals | null>(seed?.data ?? null);
   const [loading, setLoading] = useState(!seed);
 
-  const hasLoadedRef = useRef(false);
+  const hasLoadedRef = useRef(!!seed);
   const [sipOpen, setSipOpen] = useState(false);
   useEffect(() => {
     const params = new URLSearchParams(location.search);
