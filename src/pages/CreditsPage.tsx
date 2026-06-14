@@ -357,6 +357,74 @@ export default function CreditsPage() {
     }
   };
 
+  // Watch a rewarded ad to top up VIRTUAL paper-trading cash. Credits BOTH the
+  // stock and crypto cash pools by the same INR amount, and bumps
+  // initial_balance by the exact same delta so the top-up never inflates
+  // realised/unrealised P&L on the dashboards.
+  const handleWatchAdForCash = async () => {
+    if (cashAdLoading || !Capacitor.isNativePlatform()) return;
+    if (!user) {
+      toast.error('Sign in to claim this reward.');
+      return;
+    }
+    setCashAdLoading(true);
+    try {
+      try {
+        const adResult = await showRewardedAd('CashBoost');
+        if (!adResult.granted || !adResult.adShown) {
+          toast.error('Rewarded ad is not ready. Please try again in a moment.');
+          return;
+        }
+      } catch {
+        toast.error('Rewarded ad failed to show. Please try again.');
+        return;
+      }
+
+      const delta = CASH_REWARD_INR;
+      const { data: rows, error: readErr } = await supabase
+        .from('portfolio_balance')
+        .select('market, balance, initial_balance')
+        .eq('user_id', user.id)
+        .in('market', ['stock', 'crypto']);
+      if (readErr) throw readErr;
+
+      const upserts = (['stock', 'crypto'] as const).map((market) => {
+        const row = rows?.find((r: any) => r.market === market);
+        const curBal = Number(row?.balance ?? 10_000_000);
+        const curInit = Number(row?.initial_balance ?? 10_000_000);
+        return {
+          user_id: user.id,
+          market,
+          balance: curBal + delta,
+          initial_balance: curInit + delta, // bump both so P&L is unchanged
+          currency: 'INR' as const,
+        };
+      });
+
+      const { error: upErr } = await supabase
+        .from('portfolio_balance')
+        .upsert(upserts, { onConflict: 'user_id,market' });
+      if (upErr) throw upErr;
+
+      // Refresh in-memory stores so dashboards reflect the new cash immediately.
+      await Promise.all([
+        useTradingStore.getState().loadFromDB(),
+        useCryptoStore.getState().loadFromDB(),
+      ]).catch(() => {});
+
+      haptics.success();
+      toast.success(`${cashRewardLabel} added to your trading cash!`);
+      setPurchaseCelebration({
+        title: 'Cash Topped Up',
+        subtitle: `${cashRewardLabel} added to your virtual trading balance.`,
+      });
+    } catch (e: any) {
+      toast.error(e?.message || 'Could not credit cash. Try again.');
+    } finally {
+      setCashAdLoading(false);
+    }
+  };
+
   const handleUpgrade = async (planId: PlanType, offerToken?: string) => {
     if (planId === 'starter' || planId === plan || billingLoading) return;
     const productId = billingCycle === 'yearly'
