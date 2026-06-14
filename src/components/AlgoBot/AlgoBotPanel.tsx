@@ -147,8 +147,8 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   const handleQuickAction = (a: QuickAction) => {
     if (streaming) return;
     const cards: BotCard[] = [];
-    if (a.attachHealth) cards.push({ type: 'health', data: buildPortfolioContext() });
-    if (a.attachRedFlags) cards.push({ type: 'redFlags', data: detectRedFlags(buildPortfolioContext()) });
+    if (a.attachHealth) cards.push({ type: 'health', data: buildPortfolioContext(sipHoldings) });
+    if (a.attachRedFlags) cards.push({ type: 'redFlags', data: detectRedFlags(buildPortfolioContext(sipHoldings)) });
     const finalMode = reconcileMode(a.mode, classifyRequest(a.prompt).mode);
     dispatchSend(a.prompt, finalMode, cards.length ? cards : undefined);
   };
