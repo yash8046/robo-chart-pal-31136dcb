@@ -1,21 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { X, ChevronRight, ChevronLeft, Sparkles, TrendingUp, BarChart3 } from 'lucide-react';
+import { X, ChevronRight, ChevronLeft } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { isGuestMode, setGuestMode, subscribeGuestMode } from '@/lib/guestMode';
+import { isGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 import { useAuth } from '@/contexts/AuthContext';
 import { setOnboardingActive } from '@/services/adDecisionEngine';
 
 type Step = {
   route: string;
-  /** When set, this step shows an inline mock demo instead of spotlighting a real element. */
-  demo?: 'ai-insight';
-  selector?: string;
+  selector: string;
   title: string;
   body: string;
   placement?: 'top' | 'bottom' | 'auto';
   /** ms to wait after navigation before searching for the element */
   navDelay?: number;
 };
+
+// Real demo symbol used to showcase the AI Insight flow on a live stock page.
+const DEMO_SYMBOL = 'RELIANCE.NS';
 
 const STEPS: Step[] = [
   {
@@ -35,10 +36,12 @@ const STEPS: Step[] = [
     navDelay: 500,
   },
   {
-    route: '/',
-    demo: 'ai-insight',
+    route: `/stock/${DEMO_SYMBOL}`,
+    selector: '[data-tour="ai-insight"]',
     title: 'Tap to get an AI Insight',
-    body: 'Inside any stock or crypto, tap "Generate Insight". Our AI reads the chart, indicators and patterns and gives a bullish, bearish or neutral bias with reasoning. Each insight costs 1 credit.',
+    body: 'Inside any stock or crypto, tap "Generate Insight". The AI reads the chart, indicators and patterns and gives a BULLISH / BEARISH / NEUTRAL bias with reasoning. Each insight costs 1 credit.',
+    placement: 'top',
+    navDelay: 2500,
   },
   {
     route: '/credits',
@@ -46,7 +49,7 @@ const STEPS: Step[] = [
     title: 'Watch an ad, earn a credit',
     body: 'Out of credits? Tap "Watch Ads & Earn Credits" to get +1 credit per short ad — no daily limit. You also get free daily credits, missions, achievements and local-currency top-up packs.',
     placement: 'top',
-    navDelay: 800,
+    navDelay: 900,
   },
   {
     route: '/',
@@ -54,24 +57,29 @@ const STEPS: Step[] = [
     title: 'Explore the app',
     body: 'Jump between Home, Charts, Crypto, Portfolio and more. Sign in anytime from the profile icon to save your progress. You\'re all set!',
     placement: 'top',
-    navDelay: 600,
+    navDelay: 700,
   },
 ];
 
 const PADDING = 8;
 const TIP_ESTIMATED_H = 220;
 const TIP_W = 340;
-const TOUR_KEY = 'tour_completed_v6';
+const TOUR_KEY = 'tour_completed_v7';
+
+interface RectInfo {
+  rect: DOMRect;
+  step: number;
+  path: string;
+}
 
 export default function GuidedTour() {
   const { user, loading: authLoading } = useAuth();
   const [active, setActive] = useState(false);
   const [step, setStep] = useState(0);
-  const [rect, setRect] = useState<DOMRect | null>(null);
+  const [rectInfo, setRectInfo] = useState<RectInfo | null>(null);
   const [guest, setGuest] = useState<boolean>(() => isGuestMode());
   const navigate = useNavigate();
   const location = useLocation();
-  const prevStepRef = useRef<number>(-1);
   const navigatedAtRef = useRef<number>(0);
 
   // Keep guest flag in sync.
@@ -80,28 +88,25 @@ export default function GuidedTour() {
     return unsub;
   }, []);
 
-  // Decide when to run the tour. It runs:
-  //   • in guest mode (always, until completed)
-  //   • for signed-in users who haven't completed the tour yet
-  //   • whenever ?tour=1 is in the URL
+  // Decide when to run the tour.
   useEffect(() => {
     if (authLoading) return;
     const forceTour = new URLSearchParams(window.location.search).get('tour') === '1';
     const completed = !!localStorage.getItem(TOUR_KEY);
     if (forceTour) {
       setStep(0);
+      setRectInfo(null);
       const t = setTimeout(() => setActive(true), 600);
       return () => clearTimeout(t);
     }
     if (completed) { setActive(false); return; }
-    // Any new visitor (guest or freshly signed-in) gets the tour.
     if (guest || user) {
       const t = setTimeout(() => setActive(true), 1200);
       return () => clearTimeout(t);
     }
   }, [guest, user, authLoading]);
 
-  // Suppress all ads while in guest mode or while the tour is active.
+  // Suppress all ads while guest mode or the tour is active.
   useEffect(() => {
     const on = active || guest;
     setOnboardingActive(on);
@@ -115,6 +120,9 @@ export default function GuidedTour() {
     if (location.pathname !== target) {
       navigatedAtRef.current = Date.now();
       navigate(target);
+    } else {
+      // Same route — mark "navigation time" as now so the settling window applies.
+      navigatedAtRef.current = Date.now();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, step]);
@@ -126,38 +134,45 @@ export default function GuidedTour() {
     let raf = 0;
 
     const s = STEPS[step];
-
-    // Clear spotlight on step change so we never flash on the previous element.
-    if (prevStepRef.current !== step) {
-      setRect(null);
-      prevStepRef.current = step;
-    }
-
-    // Demo step doesn't measure any real element.
-    if (s.demo) return;
-
     const onRoute = location.pathname === s.route;
-    if (!onRoute) return; // wait for navigation; effect will re-run on location change
+    if (!onRoute) return; // wait for navigation; effect re-runs on location change.
 
-    // Add a small post-navigation settling window so layout/scroll completes
-    // before we measure the target — prevents the spotlight from briefly
-    // landing on the wrong (e.g. bottom-nav) element.
+    // Post-navigation settling window. Stock-detail needs more time because
+    // chart + insight card mount asynchronously.
     const timeSinceNav = Date.now() - navigatedAtRef.current;
-    const baseDelay = Math.max(s.navDelay ?? 0, 350);
+    const baseDelay = Math.max(s.navDelay ?? 0, 400);
     const initialDelay = Math.max(0, baseDelay - timeSinceNav);
+
+    const visible = (el: HTMLElement) => {
+      const r = el.getBoundingClientRect();
+      const style = window.getComputedStyle(el);
+      return (
+        r.width > 4 &&
+        r.height > 4 &&
+        style.visibility !== 'hidden' &&
+        style.display !== 'none' &&
+        Number(style.opacity || '1') > 0.05
+      );
+    };
 
     const waitStable = (el: HTMLElement, lastTop: number, stableCount: number) => {
       if (cancelled) return;
+      if (!visible(el)) {
+        setTimeout(() => waitStable(el, Number.NaN, 0), 150);
+        return;
+      }
       const r = el.getBoundingClientRect();
       if (Math.abs(r.top - lastTop) < 1) {
         if (stableCount >= 2) {
-          if (r.top < 40 || r.bottom > window.innerHeight - 40) {
+          const commit = (rr: DOMRect) => {
+            if (cancelled) return;
+            setRectInfo({ rect: rr, step, path: location.pathname });
+          };
+          if (r.top < 60 || r.bottom > window.innerHeight - 60) {
             el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            setTimeout(() => {
-              if (!cancelled) setRect(el.getBoundingClientRect());
-            }, 450);
+            setTimeout(() => commit(el.getBoundingClientRect()), 500);
           } else {
-            setRect(r);
+            commit(r);
           }
           return;
         }
@@ -169,10 +184,12 @@ export default function GuidedTour() {
 
     const measure = () => {
       if (cancelled) return;
-      const el = document.querySelector<HTMLElement>(s.selector!);
-      if (el) {
+      const el = document.querySelector<HTMLElement>(s.selector);
+      // Wait up to ~15s — the AI Insight step needs the stock page to finish loading.
+      const maxTries = 100;
+      if (el && visible(el)) {
         waitStable(el, Number.NaN, 0);
-      } else if (tries++ < 60) {
+      } else if (tries++ < maxTries) {
         setTimeout(measure, 150);
       } else {
         if (step < STEPS.length - 1) setStep(step + 1);
@@ -184,8 +201,10 @@ export default function GuidedTour() {
     const onUpdate = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        const el = document.querySelector<HTMLElement>(s.selector!);
-        if (el && !cancelled) setRect(el.getBoundingClientRect());
+        const el = document.querySelector<HTMLElement>(s.selector);
+        if (el && !cancelled && visible(el)) {
+          setRectInfo({ rect: el.getBoundingClientRect(), step, path: location.pathname });
+        }
       });
     };
     window.addEventListener('resize', onUpdate);
@@ -203,9 +222,23 @@ export default function GuidedTour() {
   const finish = () => {
     localStorage.setItem(TOUR_KEY, 'true');
     setActive(false);
+    setRectInfo(null);
   };
-  const next = () => (step < STEPS.length - 1 ? setStep(step + 1) : finish());
-  const prev = () => step > 0 && setStep(step - 1);
+  // Clear rect synchronously so the next render never shows the previous
+  // step's spotlight under the new tooltip — kills the "teleport then settle"
+  // flash entirely.
+  const next = () => {
+    if (step < STEPS.length - 1) {
+      setRectInfo(null);
+      setStep(step + 1);
+    } else finish();
+  };
+  const prev = () => {
+    if (step > 0) {
+      setRectInfo(null);
+      setStep(step - 1);
+    }
+  };
 
   // Mark body while tour is active so other floating UI (Algo Bot bubble) can hide.
   useEffect(() => {
@@ -219,121 +252,20 @@ export default function GuidedTour() {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
 
-  // ── Demo-step rendering (dummy stock + AI Insight) ──────────────────────
-  if (s.demo === 'ai-insight') {
-    const cardW = Math.min(320, vw - 32);
-    return (
-      <div className="fixed inset-0 z-[10000] animate-fade-in">
-        <div
-          onClick={finish}
-          className="absolute inset-0"
-          style={{
-            background: 'hsl(var(--background) / 0.82)',
-            backdropFilter: 'blur(4px)',
-            WebkitBackdropFilter: 'blur(4px)',
-          }}
-        />
+  // Only render a spotlight if the captured rect corresponds to the CURRENT
+  // step + route. Otherwise show a plain dim overlay (no wrong-position flash).
+  const validRect =
+    rectInfo && rectInfo.step === step && rectInfo.path === location.pathname
+      ? rectInfo.rect
+      : null;
 
-        {/* Dummy stock card centered */}
-        <div
-          className="absolute left-1/2 -translate-x-1/2 rounded-2xl border border-primary/40 bg-card/95 shadow-2xl p-4 animate-scale-in"
-          style={{
-            top: Math.max(80, vh / 2 - 240),
-            width: cardW,
-            boxShadow:
-              '0 0 0 4px hsl(var(--primary) / 0.15), 0 0 40px 6px hsl(var(--primary) / 0.45)',
-          }}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Demo • NSE
-              </div>
-              <div className="text-base font-extrabold text-foreground mt-0.5">DEMOCO</div>
-              <div className="text-[11px] text-muted-foreground">Demo Industries Ltd</div>
-            </div>
-            <div className="text-right">
-              <div className="text-lg font-extrabold text-foreground tabular-nums">₹1,432.50</div>
-              <div className="text-[11px] font-bold text-emerald-400 flex items-center gap-1 justify-end">
-                <TrendingUp className="w-3 h-3" /> +1.85%
-              </div>
-            </div>
-          </div>
-
-          {/* Fake sparkline */}
-          <div className="mt-3 h-14 rounded-lg bg-background/60 border border-white/5 grid place-items-center overflow-hidden">
-            <svg viewBox="0 0 200 50" className="w-full h-full">
-              <defs>
-                <linearGradient id="tourSpark" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity="0.4" />
-                  <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M0,38 L20,32 L40,34 L60,26 L80,28 L100,20 L120,22 L140,14 L160,18 L180,10 L200,12 L200,50 L0,50 Z"
-                fill="url(#tourSpark)"
-              />
-              <path
-                d="M0,38 L20,32 L40,34 L60,26 L80,28 L100,20 L120,22 L140,14 L160,18 L180,10 L200,12"
-                stroke="hsl(var(--primary))"
-                strokeWidth="2"
-                fill="none"
-              />
-            </svg>
-          </div>
-
-          {/* Mock AI insight result */}
-          <div className="mt-3 rounded-xl border border-emerald-400/30 bg-emerald-400/5 p-3">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-emerald-400/15 grid place-items-center">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                  AI Insight • Sample
-                </div>
-                <div className="text-[13px] font-extrabold text-foreground">BULLISH BIAS · 68%</div>
-              </div>
-            </div>
-            <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-              Price holding above the 50-EMA with rising volume. RSI 58 — momentum building, no
-              overbought signal yet.
-            </p>
-          </div>
-
-          {/* Glowing CTA button (mock) */}
-          <div className="mt-3 h-11 rounded-xl bg-primary text-primary-foreground font-bold text-sm grid place-items-center animate-pulse">
-            <span className="flex items-center gap-1.5">
-              <BarChart3 className="w-4 h-4" /> Generate AI Insight · 1 credit
-            </span>
-          </div>
-        </div>
-
-        {/* Tooltip below the demo card */}
-        {renderTooltip({
-          s,
-          step,
-          totalSteps: STEPS.length,
-          tipStyle: {
-            left: Math.max(12, (vw - Math.min(TIP_W, vw - 24)) / 2),
-            bottom: 24,
-            width: Math.min(TIP_W, vw - 24),
-          },
-          next,
-          prev,
-          finish,
-        })}
-      </div>
-    );
-  }
-
-  // Spotlight box (clamped)
-  const r = rect
+  // Spotlight box (clamped) — based on the validated rect for the current step.
+  const r = validRect
     ? {
-        top: Math.max(8, rect.top - PADDING),
-        left: Math.max(8, rect.left - PADDING),
-        width: Math.min(vw - 16, rect.width + PADDING * 2),
-        height: Math.min(vh - 16, rect.height + PADDING * 2),
+        top: Math.max(8, validRect.top - PADDING),
+        left: Math.max(8, validRect.left - PADDING),
+        width: Math.min(vw - 16, validRect.width + PADDING * 2),
+        height: Math.min(vh - 16, validRect.height + PADDING * 2),
       }
     : null;
 
