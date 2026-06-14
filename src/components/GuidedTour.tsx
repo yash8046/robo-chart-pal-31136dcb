@@ -43,14 +43,14 @@ const STEPS: Step[] = [
   },
   {
     route: `/stock/${DEMO_SYMBOL}`,
-    selector: '[data-tour="ai-insight"]',
+    selector: 'button[data-tour="ai-insight"]',
     title: 'Tap to get an AI Insight',
     body: 'Inside any stock or crypto, tap "Generate Insight". The AI reads the chart, indicators and patterns and gives a BULLISH / BEARISH / NEUTRAL bias with reasoning. Each insight costs 1 credit.',
     placement: 'top',
     navDelay: 0,
     pinnedTooltip: 'top',
-    targetViewportY: 0.66,
-    stableTarget: true,
+    targetViewportY: 0.78,
+    stableTarget: false,
   },
   {
     route: '/credits',
@@ -167,6 +167,10 @@ export default function GuidedTour() {
     };
 
     const getScrollParent = (el: HTMLElement): HTMLElement | Window => {
+      if (step === 2) {
+        const stockScroller = document.querySelector<HTMLElement>('[data-tour-scroll="stock-detail"]');
+        if (stockScroller) return stockScroller;
+      }
       let node = el.parentElement;
       while (node && node !== document.body) {
         const style = window.getComputedStyle(node);
