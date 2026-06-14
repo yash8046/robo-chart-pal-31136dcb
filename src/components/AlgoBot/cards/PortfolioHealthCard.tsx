@@ -53,9 +53,12 @@ export default function PortfolioHealthCard({ ctx }: { ctx: BotPortfolioContext 
         <Stat label="Equity" value={fmt(ctx.equity)} />
         <Stat label="Cash" value={fmt(ctx.cash, 'cash')} icon={<Wallet className="w-3 h-3" />} />
         <Stat label="P&L" value={`${isUp ? '+' : ''}${fmt(ctx.totalPnl)}`} tone={isUp ? 'pos' : 'neg'} />
-        <Stat label="Positions" value={`${ctx.positionCount}`} />
+        <Stat label="Positions" value={`${ctx.positionCount}${ctx.sipCount ? ` (incl. ${ctx.sipCount} SIP)` : ''}`} />
         <Stat label="Top Holding" value={`${ctx.topHoldingPct.toFixed(0)}%`} />
         <Stat label="Region" value={ctx.region} />
+        {ctx.sipCount > 0 && (
+          <Stat label="SIP Value" value={fmt(ctx.sipCurrentValue)} />
+        )}
       </div>
     </div>
   );
