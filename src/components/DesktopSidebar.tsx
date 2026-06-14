@@ -15,14 +15,8 @@ const NAV_ITEMS = [
 
 export default function DesktopSidebar() {
   const location = useLocation();
-  const { user, isGuest } = useAuth();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const cryptoEnabled = useFeatureEnabled('crypto_enabled');
-  const avatarPresetId = getCurrentAvatarPresetId(user);
-  const avatarPreset = getAvatarPreset(avatarPresetId);
-
   const groups = ['Markets', 'Analysis', 'Account'] as const;
-  const displayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User';
 
   return (
     <>
