@@ -563,16 +563,31 @@ export default function BottomToolDock({
             // Render Candles as an inline ChartTypeMenu trigger so tapping it
             // opens the full chart-type picker (Candles / Hollow / Bars / Line / Area / Heikin Ashi…).
             if (id === 'candles' && !editMode && chartType && onChartTypeChange) {
+              const cIsOver = dockReorder.isDragOver(idx);
+              const cIsMe = dockReorder.isBeingDragged(idx);
+              const cDragProps = dockReorder.itemProps(idx);
               return (
                 <div
                   key={id}
+                  {...cDragProps}
                   className="flex items-center justify-center flex-shrink-0"
-                  style={{ height: isLandscapeSmall ? 40 : 48 }}
+                  style={{
+                    height: isLandscapeSmall ? 40 : 48,
+                    borderRadius: 10,
+                    background: cIsOver ? 'hsl(var(--primary) / 0.22)' : 'transparent',
+                    border: cIsOver ? '1px dashed hsl(var(--primary))' : '1px solid transparent',
+                    opacity: !cIsMe && dockReorder.isDragging ? 0.55 : 1,
+                    cursor: dockReorder.isDragging ? 'grabbing' : 'pointer',
+                    ...dockReorder.dragStyle(idx),
+                  }}
                 >
-                  <ChartTypeMenu chartType={chartType} onChange={onChartTypeChange} variant="dock" />
+                  <div style={{ pointerEvents: dockReorder.isDragging ? 'none' : undefined }}>
+                    <ChartTypeMenu chartType={chartType} onChange={onChartTypeChange} variant="dock" />
+                  </div>
                 </div>
               );
             }
+
 
             const meta = ITEM_META[id];
             const Icon = meta.icon;
