@@ -5,7 +5,7 @@ import { useSubscription } from '@/hooks/useSubscription';
 import { useTradingStore } from '@/stores/tradingStore';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Zap, X, Clock, Check, Sparkles } from 'lucide-react';
+import { Zap, X, Clock, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 interface Promo {
@@ -149,82 +149,72 @@ export default function PromoPopup() {
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) dismiss(); }}>
       <DialogContent
-        className="p-0 overflow-hidden border-0 max-w-[92vw] sm:max-w-md rounded-[28px] z-[200] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 duration-300"
+        className="p-0 overflow-hidden border-0 max-w-[92vw] sm:max-w-[400px] rounded-3xl z-[200] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 duration-300"
         style={{
-          background: 'linear-gradient(180deg, #111827 0%, #0B1220 100%)',
-          boxShadow: '0 0 0 1px rgba(45,212,191,0.18) inset, 0 24px 80px -12px rgba(45,212,191,0.25), 0 0 60px rgba(45,212,191,0.12)',
+          background: 'hsl(var(--card))',
+          boxShadow: '0 0 0 1px hsl(var(--border) / 0.6), 0 32px 64px -16px rgba(0,0,0,0.6)',
         }}
         onInteractOutside={(e) => e.preventDefault()}
       >
-        {/* Ambient glow accents */}
-        <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-48 w-48 rounded-full bg-primary/30 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 -right-12 h-48 w-48 rounded-full bg-primary/20 blur-3xl" />
-
         {/* Close */}
         <button
           onClick={dismiss}
           aria-label="Close"
-          className="absolute right-3 top-3 z-20 h-8 w-8 rounded-full bg-white/5 backdrop-blur-md border border-white/10 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 transition active:scale-90"
+          className="absolute right-3 top-3 z-20 h-8 w-8 rounded-full bg-black/40 backdrop-blur-md border border-white/10 flex items-center justify-center text-white/80 hover:text-white hover:bg-black/60 transition active:scale-90"
         >
           <X className="h-4 w-4" />
         </button>
 
-        {/* Hero — full image visible (contain), dark canvas */}
+        {/* Hero image */}
         {promo.image_url && (
-          <div
-            className="relative w-full aspect-[16/10] flex items-center justify-center overflow-hidden"
-            style={{ background: 'radial-gradient(ellipse at center, #0F1A26 0%, #0B0F14 100%)' }}
-          >
+          <div className="relative w-full aspect-[4/3] overflow-hidden bg-black">
             <img
               src={promo.image_url}
               alt=""
-              className="max-w-full max-h-full object-contain p-3"
+              className="w-full h-full object-cover"
             />
-            {/* Bottom blend into card */}
-            <div
-              className="absolute inset-x-0 bottom-0 h-20 pointer-events-none"
-              style={{ background: 'linear-gradient(180deg, transparent 0%, rgba(11,18,32,0.95) 100%)' }}
-            />
+            {/* Bottom vignette into card body */}
+            <div className="absolute inset-x-0 bottom-0 h-24 pointer-events-none bg-gradient-to-t from-hsl(var(--card)) to-transparent" />
           </div>
         )}
 
-        <div className="relative px-6 pt-5 pb-6 space-y-4">
-          {/* Limited offer badge + countdown grouped */}
+        <div className="relative px-6 pt-2 pb-6 space-y-4">
+          {/* Badge + countdown */}
           {(promo.badge || countdown) && (
-            <div className="flex flex-col items-start gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               {promo.badge && <PremiumBadge text={promo.badge} />}
               {countdown && countdown.parts && (
-                <div className="flex items-center gap-2 text-[11px] text-white/60">
-                  <Clock className="h-3.5 w-3.5 text-primary" />
+                <div className="flex items-center gap-1.5 text-[11px] text-foreground/60">
+                  <Clock className="h-3 w-3 text-primary" />
                   <span className="uppercase tracking-wider">Ends in</span>
                   <CountdownPills parts={countdown.parts} />
                 </div>
               )}
               {countdown && !countdown.parts && (
-                <div className="text-[11px] text-primary uppercase tracking-wider">{countdown.label}</div>
+                <span className="text-[11px] text-primary uppercase tracking-wider font-medium">{countdown.label}</span>
               )}
             </div>
           )}
 
-          {/* Title + body */}
-          <div className="space-y-2">
-            <h2 className="text-2xl font-bold tracking-tight text-white leading-tight">
-              {promo.title}
-            </h2>
-            {rest && (
-              <p className="text-sm text-white/65 leading-relaxed whitespace-pre-wrap">
-                {rest}
-              </p>
-            )}
-          </div>
+          {/* Title */}
+          <h2 className="text-xl font-semibold tracking-tight text-foreground leading-snug">
+            {promo.title}
+          </h2>
+
+          {/* Body */}
+          {rest && (
+            <p className="text-sm text-foreground/70 leading-relaxed whitespace-pre-wrap">
+              {rest}
+            </p>
+          )}
 
           {/* Feature chips */}
           {chips.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {chips.map((c, i) => (
                 <span
                   key={i}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium text-primary border border-primary/25 bg-primary/10"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium text-primary border border-primary/20 bg-primary/10"
                 >
                   <Sparkles className="h-3 w-3" />
                   {c}
@@ -233,43 +223,24 @@ export default function PromoPopup() {
             </div>
           )}
 
-          {/* Trust signals */}
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-white/55 pt-1">
-            <span className="inline-flex items-center gap-1"><Check className="h-3 w-3 text-primary" /> 10,000+ traders</span>
-            <span className="inline-flex items-center gap-1"><Check className="h-3 w-3 text-primary" /> AI powered</span>
-            <span className="inline-flex items-center gap-1"><Check className="h-3 w-3 text-primary" /> Cancel anytime</span>
-          </div>
-
           {/* CTAs */}
-          <div className="flex flex-col gap-2 pt-1">
+          <div className="flex flex-col gap-2.5 pt-1">
             {promo.cta_label && (
               <Button
                 onClick={handleCta}
-                className="h-12 w-full rounded-xl font-semibold text-base bg-gradient-to-r from-primary to-primary/80 text-primary-foreground hover:brightness-110 transition-all border-0"
-                style={{
-                  boxShadow: '0 0 24px rgba(45,212,191,0.35), 0 8px 24px -6px rgba(45,212,191,0.5)',
-                  animation: 'promo-cta-pulse 2.6s ease-in-out infinite',
-                }}
+                className="h-12 w-full rounded-xl font-semibold text-base btn-gradient-primary text-primary-foreground border-0"
               >
                 {promo.cta_label}
               </Button>
             )}
-            <Button
-              variant="ghost"
+            <button
               onClick={dismiss}
-              className="h-9 w-full text-white/50 hover:text-white/80 hover:bg-white/5 text-sm"
+              className="h-9 w-full text-sm text-foreground/40 hover:text-foreground/70 transition-colors"
             >
               Maybe later
-            </Button>
+            </button>
           </div>
         </div>
-
-        <style>{`
-          @keyframes promo-cta-pulse {
-            0%, 100% { box-shadow: 0 0 20px rgba(45,212,191,0.25), 0 8px 24px -6px rgba(45,212,191,0.45); }
-            50% { box-shadow: 0 0 32px rgba(45,212,191,0.55), 0 8px 28px -4px rgba(45,212,191,0.65); }
-          }
-        `}</style>
       </DialogContent>
     </Dialog>
   );
@@ -284,9 +255,9 @@ function CountdownPills({ parts }: { parts: { d: number; h: number; m: number; s
       {show.map((p, i) => (
         <span
           key={i}
-          className="inline-flex items-baseline gap-0.5 px-1.5 py-0.5 rounded-md bg-white/5 border border-white/10 text-white font-mono text-[11px] tabular-nums"
+          className="inline-flex items-baseline gap-0.5 px-1.5 py-0.5 rounded-md bg-secondary border border-border text-foreground font-mono text-[11px] tabular-nums"
         >
-          {pad(p.v)}<span className="text-white/40 text-[9px]">{p.l}</span>
+          {pad(p.v)}<span className="text-foreground/40 text-[9px]">{p.l}</span>
         </span>
       ))}
     </div>
@@ -295,14 +266,9 @@ function CountdownPills({ parts }: { parts: { d: number; h: number; m: number; s
 
 function PremiumBadge({ text }: { text: string }) {
   return (
-    <div className="relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-primary via-primary/90 to-primary/70 text-primary-foreground text-[11px] font-bold tracking-wide uppercase shadow-[0_4px_16px_-2px_hsl(var(--primary)/0.6)] overflow-hidden">
+    <div className="relative inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wide uppercase overflow-hidden text-primary-foreground bg-primary">
       <Zap className="h-3 w-3 fill-current" />
       <span className="relative z-10">{text}</span>
-      <span
-        className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/40 to-transparent"
-        style={{ animation: 'promo-shimmer 8s ease-in-out infinite' }}
-      />
-      <style>{`@keyframes promo-shimmer { 0%, 70% { transform: translateX(-100%); } 85%, 100% { transform: translateX(200%); } }`}</style>
     </div>
   );
 }
