@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { CreditsHeaderTotal, DAILY_REWARD_AMOUNTS, getRewardDayIndexFromStreak, RewardCountdownPill, RewardStreakCards } from '@/components/DailyRewardSystem';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import GlassPopup from '@/components/ui/glass-popup';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { haptics } from '@/lib/haptics';
 import { usePricing } from '@/hooks/usePricing';
 import { usePlayBillingPrices } from '@/hooks/usePlayBillingPrices';
@@ -150,6 +151,7 @@ export default function CreditsPage() {
   const planLimits = PLAN_LIMITS[plan];
   const [adLoading, setAdLoading] = useState(false);
   const [cashAdLoading, setCashAdLoading] = useState(false);
+  const [cashConfirmOpen, setCashConfirmOpen] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
@@ -623,6 +625,20 @@ export default function CreditsPage() {
         subtitle={purchaseCelebration?.subtitle ?? ''}
         creditsAdded={purchaseCelebration?.creditsAdded}
       />
+      <ConfirmDialog
+        open={cashConfirmOpen}
+        onClose={() => setCashConfirmOpen(false)}
+        onConfirm={async () => { setCashConfirmOpen(false); await handleWatchAdForCash(); }}
+        title="Top up trading cash?"
+        description={<>Watch a short rewarded ad to add <span className="font-semibold text-foreground">{cashRewardLabel}</span> of virtual paper-trading cash. This does <span className="font-semibold text-foreground">not</span> count as profit.</>}
+        highlight={`+ ${cashRewardLabel}`}
+        confirmLabel="Watch Ad"
+        cancelLabel="Not now"
+        tone="success"
+        loading={cashAdLoading}
+        icon={<Wallet className="h-7 w-7" strokeWidth={2.25} />}
+      />
+
       <div className="flex h-[calc(100dvh-1.75rem)] max-h-[calc(100dvh-1.75rem)] min-h-0 flex-col overflow-hidden overscroll-none">
         <div className="sticky top-0 z-40 md:hidden">
           <TopBar />
@@ -1003,7 +1019,7 @@ export default function CreditsPage() {
             {Capacitor.isNativePlatform() && (
               <GlassSection className="p-0">
                 <button
-                  onClick={handleWatchAdForCash}
+                  onClick={() => setCashConfirmOpen(true)}
                   disabled={cashAdLoading}
                   className="flex w-full items-center gap-3 rounded-3xl p-4 text-left transition-all duration-200 ease-material active:scale-[0.98] disabled:opacity-50"
                 >
