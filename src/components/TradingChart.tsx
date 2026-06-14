@@ -485,7 +485,9 @@ export default function TradingChart({
         if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
         observer.disconnect();
         window.removeEventListener('orientationchange', handleOrientationChange);
-        try { chart.remove(); } catch {}
+        window.requestAnimationFrame(() => {
+          try { chart.remove(); } catch {}
+        });
         setChartApi(null);
         setSeriesApi(null);
       };
