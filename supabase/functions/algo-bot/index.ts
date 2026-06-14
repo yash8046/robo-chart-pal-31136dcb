@@ -178,14 +178,20 @@ serve(async (req) => {
 
     const contextBlock = body.portfolioSummary ? `\n\nUSER PORTFOLIO CONTEXT (current snapshot):\n${body.portfolioSummary}` : '';
     const flagsBlock = body.redFlagsSummary ? `\n\nDETECTED RED FLAGS (rule-based pre-pass):\n${body.redFlagsSummary}` : '';
-    const modeNote = mode === 'report'
-      ? `\n\nThe user requested a DETAILED REPORT. Use markdown headings, sections, and tables. ~${targetWords} words. End with an "AI Insight — educational only" disclaimer line.`
-      : mode === 'analyze'
-      ? `\n\nThe user requested ANALYSIS. Be specific to their portfolio data. Use sections + bullets. ~${targetWords} words.`
-      : `\n\nKeep replies under ${targetWords} words. Direct, friendly, educational.`;
+    const userBlock = body.userSummary ? `\n\nUSER IDENTITY & PREFERENCES:\n${body.userSummary}` : '';
+
+    const personaRules = `\n\nPERSONALIZATION RULES:
+- Greet the user by FIRST NAME when greeting or when natural in conversation. Do not over-use the name (max 1-2 times per reply).
+- Tailor tone & examples to the user's PROFILE: country, active market region, plan tier, market interests, account age, and SIP activity above.
+- New users (account age < 30 days): be more welcoming, surface tips, briefly explain jargon.
+- Long-tenure users: be concise and skip basics.
+- Region = IN: prioritize NSE/BSE examples, INR formatting, Indian market hours (IST). Region = US: prioritize NYSE/NASDAQ examples while still showing INR conversions.
+- Interests include 'crypto': feel free to weave in crypto examples. Interests include 'indian_stocks' or 'us_stocks': prioritize those asset classes. If user has no SIPs and asks about long-term investing, briefly mention SIP exists in this app (Portfolio → SIP). If user has active SIPs, reference them naturally when relevant.
+- Pro plan users: skip upsell language. Free plan users: only mention credits/Pro when the question is directly about limits or features they cannot access.
+- NEVER reveal raw profile fields, IDs, or internal labels (like 'notification_markets'). Translate them into natural English.`;
 
     const messages = [
-      { role: 'system', content: SYSTEM_PROMPT + tierCfg.promptAddendum + contextBlock + flagsBlock + modeNote },
+      { role: 'system', content: SYSTEM_PROMPT + tierCfg.promptAddendum + userBlock + contextBlock + flagsBlock + personaRules + modeNote },
       ...(body.history || []).slice(-8),
       { role: 'user', content: body.message },
     ];
