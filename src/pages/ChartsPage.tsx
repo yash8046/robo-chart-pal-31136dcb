@@ -574,32 +574,18 @@ export default function ChartsPage() {
           {/* RIGHT: Explain/Compare + Smart + Fullscreen + Split + Landscape */}
           <div className="flex items-center gap-1.5">
             {compareOn ? (
-              <div className="flex items-center gap-1">
-                <div className="relative flex items-center">
-                  <span
-                    className="absolute -top-1 -left-1 z-10 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white pointer-events-none"
-                    style={{ background: 'hsl(var(--primary))', boxShadow: '0 0 6px hsl(var(--primary) / 0.6)' }}
-                  >1</span>
-                  <ExplainChartButton
-                    symbol={mode === 'stocks' ? selectedSymbol : selectedPair}
-                    mode={mode}
-                    timeframe={mode === 'stocks' ? selectedTimeframe : selectedInterval}
-                    compact
-                  />
-                </div>
-                <div className="relative flex items-center">
-                  <span
-                    className="absolute -top-1 -left-1 z-10 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white pointer-events-none"
-                    style={{ background: 'hsl(280 80% 60%)', boxShadow: '0 0 6px hsl(280 80% 60% / 0.6)' }}
-                  >2</span>
-                  <ExplainChartButton
-                    symbol={mode === 'stocks' ? pane2Symbol : pane2Pair}
-                    mode={mode}
-                    timeframe={mode === 'stocks' ? pane2Timeframe : pane2Interval}
-                    compact
-                  />
-                </div>
-              </div>
+              <ExplainChartChooser
+                pane1={{
+                  symbol: mode === 'stocks' ? selectedSymbol : selectedPair,
+                  mode,
+                  timeframe: mode === 'stocks' ? selectedTimeframe : selectedInterval,
+                }}
+                pane2={{
+                  symbol: mode === 'stocks' ? pane2Symbol : pane2Pair,
+                  mode,
+                  timeframe: mode === 'stocks' ? pane2Timeframe : pane2Interval,
+                }}
+              />
             ) : (
               <ExplainChartButton
                 symbol={mode === 'stocks' ? selectedSymbol : selectedPair}
