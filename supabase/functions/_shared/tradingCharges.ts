@@ -17,7 +17,7 @@ function rates(market: ChargeMarket, mode: ChargeMode, usdInr: number) {
     case "us_stock":
       return { brokerage: 0.0005, exchange: 0.0001, gst: 0, slippage: 0, minInr: 0.10 * usdInr };
     case "crypto":
-      return { brokerage: 0.001, exchange: 0, gst: 0, slippage: 0.0005, minInr: 0 };
+      return { brokerage: 0.001, exchange: 0, gst: 0, slippage: 0.0005, minInr: 1 };
   }
 }
 

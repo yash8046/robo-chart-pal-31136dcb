@@ -81,8 +81,9 @@ function rates(market: ChargeMarket, mode: ChargeMode) {
       // 0.05% platform + 0.01% SEC, min $0.10 (converted to INR)
       return { brokerage: 0.0005, exchange: 0.0001, gst: 0, slippage: 0, minInr: 0.10 * USD_TO_INR_HINT };
     case 'crypto':
-      // 0.10% trading + 0.05% spread/slippage
-      return { brokerage: 0.001, exchange: 0, gst: 0, slippage: 0.0005, minInr: 0 };
+      // 0.10% trading + 0.05% spread/slippage, min ₹1 so tiny trades don't
+      // display "₹0.00 charges" while the engine still debits the rounded total.
+      return { brokerage: 0.001, exchange: 0, gst: 0, slippage: 0.0005, minInr: 1 };
   }
 }
 
