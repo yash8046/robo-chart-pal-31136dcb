@@ -559,7 +559,11 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
     const displayCurrency = getActiveCurrency();
     const limitPriceInr = limitPriceUsd * state.usdToInr;
     const accountPriceInr = displayCurrency === 'USD' ? limitPriceUsd * VIRTUAL_USD_INR_RATE : limitPriceInr;
-    const lockedAmountInr = side === 'buy' ? accountPriceInr * quantity : 0;
+    const orderValueInr = accountPriceInr * quantity;
+    const estimatedCharges = side === 'buy'
+      ? calculateCharges({ market: 'crypto', notional: orderValueInr, mode: 'regular' }).total
+      : 0;
+    const lockedAmountInr = side === 'buy' ? orderValueInr + estimatedCharges : 0;
 
     // Cash-lock for BUY limit orders: deduct from shared trading balance AND
     // bump the locked-cash counter so the Portfolio "Locked" tile reflects it.
