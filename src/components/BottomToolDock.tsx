@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil, CandlestickChart, BarChart3, Bell, Magnet, Activity, Trash2, Eye, EyeOff, Check, RotateCcw, Pin, Wrench, X, Sparkles, Columns2 } from 'lucide-react';
 import { useDockOrder, type DockItemId } from '@/hooks/useDockOrder';
+import { useReorderDrag } from '@/hooks/useReorderDrag';
 import { usePinnedTools } from '@/hooks/usePinnedTools';
 import ToolBottomSheet from '@/components/ToolBottomSheet';
 import DrawingToolsSheet from '@/components/DrawingToolsSheet';
@@ -160,12 +161,7 @@ export default function BottomToolDock({
   const compact = false;
   const [fabOpen, setFabOpen] = useState(false);
 
-  // Drag state — dock items
-  const dragFromRef = useRef<number | null>(null);
-  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
-  // Drag state — pinned tools (separate so the two reorder zones don't interfere)
-  const pinnedDragFromRef = useRef<number | null>(null);
-  const [pinnedDragOverIdx, setPinnedDragOverIdx] = useState<number | null>(null);
+  // (drag state lives inside useReorderDrag — see dockReorder / pinnedReorder below)
 
   // Measure the dock's distance from the viewport bottom so the floating
   // shortcut rail can sit directly above it (handles in-flow dock layouts
@@ -218,6 +214,18 @@ export default function BottomToolDock({
   }, [isFullscreen, isLandscapeSmall, isLargeViewport]);
 
   const visibleOrder = editMode ? order : order.filter((id) => !isHidden(id));
+
+  // Long-press drag reordering — works the same on touch and mouse.
+  const dockReorder = useReorderDrag(visibleOrder.length, (from, to) => {
+    const fromId = visibleOrder[from];
+    const toId = visibleOrder[to];
+    const a = order.indexOf(fromId);
+    const b = order.indexOf(toId);
+    if (a !== -1 && b !== -1) reorder(a, b);
+  }, 'dock');
+  const pinnedReorder = useReorderDrag(pinnedTools.length, (from, to) => {
+    reorderPinned(from, to);
+  }, 'pinned');
   const pinnedToolMeta = useMemo(() => {
     const map = new Map<DrawingMode, { icon: any; label: string }>();
     for (const cat of categories) {
@@ -305,50 +313,32 @@ export default function BottomToolDock({
     if (!meta) return null;
     const Icon = meta.icon;
     const active = drawingMode === mode;
-    const canDrag = editMode && typeof pinnedIdx === 'number' && pinnedTools.length > 1 && isPinned(mode);
-    const isDragOver = canDrag && pinnedDragOverIdx === pinnedIdx;
+    const draggable = typeof pinnedIdx === 'number' && pinnedTools.length > 1 && isPinned(mode);
+    const dragProps = draggable ? pinnedReorder.itemProps(pinnedIdx!) : {};
+    const isOver = draggable && pinnedReorder.isDragOver(pinnedIdx!);
+    const isMe = draggable && pinnedReorder.isBeingDragged(pinnedIdx!);
     return (
       <button
         key={`${labelPrefix || 'pinned'}-${mode}`}
-        onClick={() => { if (!editMode) setDrawingMode(active ? 'none' : mode); }}
-        draggable={canDrag}
-        onDragStart={(e) => {
-          if (!canDrag) return;
-          pinnedDragFromRef.current = pinnedIdx!;
-          try { e.dataTransfer.effectAllowed = 'move'; } catch {}
-        }}
-        onDragOver={(e) => {
-          if (!canDrag) return;
-          e.preventDefault();
-          try { e.dataTransfer.dropEffect = 'move'; } catch {}
-          setPinnedDragOverIdx(pinnedIdx!);
-        }}
-        onDragLeave={() => { if (canDrag) setPinnedDragOverIdx(null); }}
-        onDrop={(e) => {
-          if (!canDrag) return;
-          e.preventDefault();
-          const from = pinnedDragFromRef.current;
-          if (from != null && from !== pinnedIdx) reorderPinned(from, pinnedIdx!);
-          pinnedDragFromRef.current = null;
-          setPinnedDragOverIdx(null);
-        }}
-        onDragEnd={() => {
-          pinnedDragFromRef.current = null;
-          setPinnedDragOverIdx(null);
+        {...dragProps}
+        onClick={() => {
+          if (pinnedReorder.isDragging) return;
+          setDrawingMode(active ? 'none' : mode);
         }}
         className="h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
         style={{
           color: active ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.78)',
-          background: isDragOver
-            ? 'hsl(var(--primary) / 0.22)'
+          background: isOver
+            ? 'hsl(var(--primary) / 0.28)'
             : active ? 'hsl(var(--primary) / 0.14)' : 'hsl(var(--foreground) / 0.04)',
-          border: canDrag
-            ? '1px dashed hsl(var(--primary) / 0.55)'
+          border: isOver
+            ? '1px dashed hsl(var(--primary))'
             : '1px solid hsl(var(--border) / 0.22)',
-          cursor: canDrag ? 'grab' : 'pointer',
+          opacity: isMe ? 0.45 : 1,
+          ...(dragProps as any).style,
         }}
         aria-label={meta.label}
-        title={canDrag ? `${meta.label} — drag to reorder` : meta.label}
+        title={draggable ? `${meta.label} — long-press to drag` : meta.label}
       >
         <Icon className="w-4 h-4" strokeWidth={active ? 2.4 : 2} />
       </button>
@@ -589,63 +579,40 @@ export default function BottomToolDock({
             const active = isItemActive(id);
             const badge = itemBadge(id);
             const hidden = isHidden(id);
-            const isDragOver = editMode && dragOverIdx === idx;
+            const isOver = dockReorder.isDragOver(idx);
+            const isMe = dockReorder.isBeingDragged(idx);
+            const dragProps = dockReorder.itemProps(idx);
 
             return (
               <div
                 key={id}
-                draggable={editMode}
-                onDragStart={(e) => {
-                  if (!editMode) return;
-                  dragFromRef.current = idx;
-                  e.dataTransfer.effectAllowed = 'move';
-                  try { e.dataTransfer.setData('text/plain', id); } catch {}
-                }}
-                onDragOver={(e) => {
-                  if (!editMode) return;
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = 'move';
-                  setDragOverIdx(idx);
-                }}
-                onDragLeave={() => {
-                  if (dragOverIdx === idx) setDragOverIdx(null);
-                }}
-                onDrop={(e) => {
-                  if (!editMode) return;
-                  e.preventDefault();
-                  const from = dragFromRef.current;
-                  if (from != null && from !== idx) reorder(from, idx);
-                  dragFromRef.current = null;
-                  setDragOverIdx(null);
-                }}
-                onDragEnd={() => {
-                  dragFromRef.current = null;
-                  setDragOverIdx(null);
-                }}
+                {...dragProps}
                 className="flex flex-col items-center justify-center flex-shrink-0"
                 style={{
                   width: isLandscapeSmall ? (editMode ? 56 : 50) : (editMode ? 64 : 56),
                   height: isLandscapeSmall ? 40 : 48,
                   borderRadius: 10,
-                  background: isDragOver
-                    ? 'rgba(34, 211, 238, 0.12)'
+                  background: isOver
+                    ? 'hsl(var(--primary) / 0.18)'
                     : editMode
                       ? 'hsl(var(--accent) / 0.5)'
                       : 'transparent',
-                  border: editMode
-                    ? `1px ${isDragOver ? 'solid' : 'dashed'} hsl(var(--border-color))`
-                    : '1px solid transparent',
-                  opacity: hidden ? 0.4 : 1,
-                  cursor: editMode ? 'grab' : 'pointer',
-                  transition: 'background 150ms, border-color 150ms',
+                  border: isOver
+                    ? '1px dashed hsl(var(--primary))'
+                    : editMode
+                      ? '1px dashed hsl(var(--border-color))'
+                      : '1px solid transparent',
+                  opacity: isMe ? 0.45 : (hidden ? 0.4 : 1),
+                  cursor: dockReorder.isDragging ? 'grabbing' : 'pointer',
+                  transition: 'background 150ms, border-color 150ms, opacity 150ms',
+                  ...(dragProps as any).style,
                 }}
               >
                 <button
-                  onClick={() => handleItemTap(id)}
-                  onPointerDown={() => { if (!editMode) startLongPress(); }}
-                  onPointerUp={clearLongPress}
-                  onPointerLeave={clearLongPress}
-                  onPointerCancel={clearLongPress}
+                  onClick={() => {
+                    if (dockReorder.isDragging) return;
+                    handleItemTap(id);
+                  }}
                   className="relative w-full h-full flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform"
                   style={{
                     color: active ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.82)',
