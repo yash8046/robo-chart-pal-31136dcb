@@ -1019,7 +1019,7 @@ export default function CreditsPage() {
             {Capacitor.isNativePlatform() && (
               <GlassSection className="p-0">
                 <button
-                  onClick={handleWatchAdForCash}
+                  onClick={() => setCashConfirmOpen(true)}
                   disabled={cashAdLoading}
                   className="flex w-full items-center gap-3 rounded-3xl p-4 text-left transition-all duration-200 ease-material active:scale-[0.98] disabled:opacity-50"
                 >
