@@ -37,7 +37,8 @@ export default function AlgoBotBubble() {
   useEffect(() => {
     const sync = () => setSheetOpen(
       document.body.classList.contains('sheet-open') ||
-      document.body.classList.contains('guided-tour-active')
+      document.body.classList.contains('guided-tour-active') ||
+      document.body.classList.contains('promo-open')
     );
     sync();
     const mo = new MutationObserver(sync);

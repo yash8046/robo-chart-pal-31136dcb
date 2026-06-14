@@ -31,7 +31,7 @@ interface Promo {
 }
 
 const EMPTY: Omit<Promo, 'id' | 'created_at'> = {
-  enabled: false,
+  enabled: true,
   title: '',
   body: '',
   image_url: '',
