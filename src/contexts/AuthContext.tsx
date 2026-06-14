@@ -86,14 +86,46 @@ function resetUserScopedState() {
  * On first sign-in (or for legacy accounts still on 'default'), pick a random
  * preset avatar so each account starts with a unique look. The user can change
  * it any time from the avatar picker.
+ *
+ * IMPORTANT: This must NEVER overwrite a user's explicit choice. We check
+ * (a) the localStorage override written by AvatarPicker, and (b) the persisted
+ * `profiles.avatar_preset` row, before falling back to a random pick.
  */
 async function assignRandomAvatarIfMissing(user: User | null) {
   if (!user) return;
   try {
-    const current = (user.user_metadata as { avatar_preset?: string } | null)?.avatar_preset;
-    if (current && current !== 'default') return;
+    const metaCurrent = (user.user_metadata as { avatar_preset?: string } | null)?.avatar_preset;
+    if (metaCurrent && metaCurrent !== 'default') return;
+
+    // Respect a local override (set immediately when user picks an avatar —
+    // survives stale cached JWT metadata after reload).
+    try {
+      const override = localStorage.getItem(`avatar_preset:${user.id}`);
+      if (override && override !== 'default') {
+        // Re-sync server-side metadata so future reads are consistent, but
+        // never clobber the user's choice.
+        supabase.auth.updateUser({ data: { avatar_preset: override } }).catch(() => {});
+        return;
+      }
+    } catch {}
+
+    // Check the profiles row before randomising — the user may have picked
+    // an avatar on a previous device/session.
+    const { data: prof } = await supabase
+      .from('profiles')
+      .select('avatar_preset')
+      .eq('id', user.id)
+      .maybeSingle();
+    const profCurrent = (prof as { avatar_preset?: string | null } | null)?.avatar_preset;
+    if (profCurrent && profCurrent !== 'default') {
+      try { localStorage.setItem(`avatar_preset:${user.id}`, profCurrent); } catch {}
+      supabase.auth.updateUser({ data: { avatar_preset: profCurrent } }).catch(() => {});
+      return;
+    }
+
     const { pickRandomAvatarPresetId } = await import('@/lib/gamificationEngine');
     const next = pickRandomAvatarPresetId(user.id);
+    try { localStorage.setItem(`avatar_preset:${user.id}`, next); } catch {}
     await supabase.auth.updateUser({ data: { avatar_preset: next } });
     await supabase.from('profiles').update({ avatar_preset: next }).eq('id', user.id);
   } catch {}
