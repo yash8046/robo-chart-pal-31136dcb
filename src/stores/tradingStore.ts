@@ -1163,6 +1163,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
           symbol: order.symbol, stockName: order.stockName, side: order.side,
           quantity: order.quantity, limitPrice: order.limitPrice,
           fillPrice: currentPriceInr, orderId: order.id,
+          priceCurrency: order.priceCurrency,
+          fxRateAtPlacement: order.fxRateAtPlacement,
         });
       }
       return filled;
