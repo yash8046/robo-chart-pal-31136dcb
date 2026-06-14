@@ -26,23 +26,37 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
   });
 }
 
+// M2 FIX: Use Intl.DateTimeFormat.formatToParts instead of locale-fragile
+// `new Date(toLocaleString(...))` — the latter mis-parses in non-US locales
+// and around DST boundaries, which can wrongly toggle market-open windows.
+function nowInTz(tz: string): { day: number; mins: number } {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz,
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date());
+  const wd = parts.find((p) => p.type === "weekday")?.value || "Mon";
+  const hour = Number(parts.find((p) => p.type === "hour")?.value || 0) % 24;
+  const minute = Number(parts.find((p) => p.type === "minute")?.value || 0);
+  const dayMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  return { day: dayMap[wd] ?? 1, mins: hour * 60 + minute };
+}
+
 function isIndianMarketOpen(): boolean {
   const now = Date.now();
   if (!isTradingDay(now, "IN")) return false;
-  const ist = new Date(new Date(now).toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
-  const day = ist.getDay();
+  const { day, mins } = nowInTz("Asia/Kolkata");
   if (day === 0 || day === 6) return false;
-  const mins = ist.getHours() * 60 + ist.getMinutes();
   return mins >= 555 && mins <= 930;
 }
 
 function isUSMarketOpen(): boolean {
   const now = Date.now();
   if (!isTradingDay(now, "US")) return false;
-  const et = new Date(new Date(now).toLocaleString("en-US", { timeZone: "America/New_York" }));
-  const day = et.getDay();
+  const { day, mins } = nowInTz("America/New_York");
   if (day === 0 || day === 6) return false;
-  const mins = et.getHours() * 60 + et.getMinutes();
   return mins >= 570 && mins <= 960;
 }
 
@@ -51,8 +65,9 @@ function isIndianSymbol(yahooSymbol: string): boolean {
 }
 
 function isCryptoSymbol(yahooSymbol: string): boolean {
-  // Yahoo crypto tickers look like BTC-USD, ETH-USD, etc.
-  return /-(USD|USDT|INR|EUR)$/i.test(yahooSymbol);
+  // L6 FIX: only treat USD-quoted crypto pairs as crypto. A `*-INR` pair would
+  // already be in INR and must not be FX-converted a second time downstream.
+  return /-(USD|USDT)$/i.test(yahooSymbol);
 }
 
 // Returns the epoch-ms of the start of the current trading day in the asset's
