@@ -162,6 +162,7 @@ export default function GuidedTour() {
     // mounting, fonts loading). Cheap because we only setState when the rect
     // actually changes.
     const startTracking = (el: HTMLElement) => {
+      let lastScrollAt = 0;
       const tick = () => {
         if (cancelled) return;
         if (!visible(el)) {
@@ -169,8 +170,13 @@ export default function GuidedTour() {
           return;
         }
         const r = el.getBoundingClientRect();
-        // Auto-scroll into view if the element is mostly off-screen.
-        if (r.bottom < 40 || r.top > window.innerHeight - 40) {
+        // Re-scroll into view only if significantly off-screen AND we haven't
+        // scrolled in the last 700ms — prevents a smooth-scroll feedback loop
+        // when layout shifts repeatedly (e.g. stock page mounting chart + AI card).
+        const offTop = r.bottom < 40;
+        const offBottom = r.top > window.innerHeight - 40;
+        if ((offTop || offBottom) && Date.now() - lastScrollAt > 700) {
+          lastScrollAt = Date.now();
           el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
         const key = `${Math.round(r.top)}|${Math.round(r.left)}|${Math.round(r.width)}|${Math.round(r.height)}`;
