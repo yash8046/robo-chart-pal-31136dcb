@@ -206,11 +206,12 @@ export default function ExploreStocks() {
   const inSection = inEnabled ? <MarketSection key="IN" market="IN" label="India" exchange="NSE" gainers={markets.IN.gainers} losers={markets.IN.losers} /> : null;
   const usSection = usEnabled ? <MarketSection key="US" market="US" label="US" exchange="NYSE · NASDAQ" gainers={markets.US.gainers} losers={markets.US.losers} /> : null;
 
-  // GLOBAL (US) accounts: show only US movers by default to keep Explore US-focused.
-  // INDIA accounts: keep both sections, India first.
+  // GLOBAL accounts: show US first, but still surface India movers below since
+  // Global users can hold both .NS and US tickers.
+  // INDIA accounts: India first, then US (if enabled).
   return (
     <div className="space-y-6">
-      {usFirst ? usSection : <>{inSection}{usSection}</>}
+      {usFirst ? <>{usSection}{inSection}</> : <>{inSection}{usSection}</>}
     </div>
   );
 }
