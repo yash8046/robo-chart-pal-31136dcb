@@ -132,6 +132,7 @@ export default function GuidedTour() {
     let cancelled = false;
     let tries = 0;
     let raf = 0;
+    let initialCommitted = false;
 
     const s = STEPS[step];
     const onRoute = location.pathname === s.route;
@@ -166,6 +167,7 @@ export default function GuidedTour() {
         if (stableCount >= 2) {
           const commit = (rr: DOMRect) => {
             if (cancelled) return;
+            initialCommitted = true;
             setRectInfo({ rect: rr, step, path: location.pathname });
           };
           if (r.top < 60 || r.bottom > window.innerHeight - 60) {
@@ -199,6 +201,7 @@ export default function GuidedTour() {
     const startId = setTimeout(measure, initialDelay);
 
     const onUpdate = () => {
+      if (!initialCommitted) return;
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const el = document.querySelector<HTMLElement>(s.selector);
