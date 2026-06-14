@@ -698,18 +698,19 @@ export default function ChartsPage() {
         >
           {/* Pane 1 (controlled by global header + timeframe bar) */}
           <div
-            className={`relative min-w-0 min-h-0 ${compareOn ? 'overflow-hidden' : 'flex-1'} ${
-              compareOn && compareLayout === 'tabs' && activePaneTab !== 1 ? 'hidden' : ''
-            }`}
+            className={`relative min-w-0 min-h-0 ${compareOn ? 'overflow-hidden flex flex-col' : 'flex-1'}`}
             style={
-              compareOn && compareLayout !== 'tabs'
+              compareOn && compareLayout !== 'stacked'
                 ? { flex: `${effectiveRatio} 1 0`, minWidth: 0 }
                 : compareOn ? { flex: '1 1 0', minWidth: 0, minHeight: 0 } : undefined
             }
           >
-            {mode === 'stocks'
-              ? <TradingChart toolbarLeft chartType={chartType} onChartTypeChange={handleChartTypeChange} smartPaneLabel={compareOn ? 'Main chart' : undefined} />
-              : <CryptoChart toolbarLeft chartType={chartType} onChartTypeChange={handleChartTypeChange} smartPaneLabel={compareOn ? 'Main chart' : undefined} />}
+            {compareOn && compareLayout !== 'stacked' && renderComparePaneHeader(1)}
+            <div className={compareOn ? 'flex-1 min-h-0 relative' : 'h-full'}>
+              {mode === 'stocks'
+                ? <TradingChart toolbarLeft chartType={chartType} onChartTypeChange={handleChartTypeChange} smartPaneLabel={compareOn ? 'Main chart' : undefined} />
+                : <CryptoChart toolbarLeft chartType={chartType} onChartTypeChange={handleChartTypeChange} smartPaneLabel={compareOn ? 'Main chart' : undefined} />}
+            </div>
           </div>
 
           {/* Draggable divider — only in resizable split mode */}
@@ -737,76 +738,15 @@ export default function ChartsPage() {
           {compareOn && (
             <div
               className={`relative min-w-0 min-h-0 overflow-hidden flex flex-col ${
-                compareLayout === 'tabs' && activePaneTab !== 2 ? 'hidden' : ''
-              } ${compareLayout !== 'tabs' && compareLayout !== 'resizable' ? 'border-l' : ''} ${
-                compareLayout === 'tabs' ? '' : ''
+                compareLayout === 'stacked' ? 'border-t' : compareLayout === 'fixed' ? 'border-l' : ''
               }`}
               style={
-                compareLayout !== 'tabs'
+                compareLayout !== 'stacked'
                   ? { flex: `${1 - effectiveRatio} 1 0`, minWidth: 0, borderColor: 'hsl(var(--border-color))' }
                   : { flex: '1 1 0', minWidth: 0, minHeight: 0 }
               }
             >
-              {/* Pane 2 mini-header — hide close button in tabs mode (provided in tab strip) */}
-              <div
-                className="h-10 flex-shrink-0 flex items-center gap-1.5 px-2 border-b"
-                style={{ background: 'hsl(var(--panel-header))', borderColor: 'hsl(var(--border-color))' }}
-              >
-                <button
-                  onClick={() => { setSearchTarget(2); setSearchOpen(true); }}
-                  className="flex items-center gap-1 px-2 h-7 rounded-md transition-colors active:scale-95 flex-shrink-0"
-                  style={{
-                    background: 'rgba(255,255,255,0.04)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                  }}
-                >
-                  <span className="text-xs font-bold text-foreground truncate max-w-[120px]">
-                    {mode === 'stocks'
-                      ? (displayStockSymbol(pane2Symbol) !== pane2Symbol
-                          ? displayStockSymbol(pane2Symbol)
-                          : (pane2Region === 'US' ? pane2Symbol : `${pane2Symbol}.NS`))
-                      : (CRYPTO_PAIRS.find((p) => p.symbol === pane2Pair)?.label || pane2Pair)}
-                  </span>
-                  <ChevronDown className="w-3 h-3 text-muted-foreground/70" />
-                </button>
-                <div className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto scrollbar-thin">
-                  {(mode === 'stocks' ? STOCK_TIMEFRAMES : CRYPTO_INTERVALS.map((i) => i.label)).map((tf) => {
-                    const activePane2Tf = mode === 'stocks'
-                      ? pane2Timeframe
-                      : (CRYPTO_INTERVALS.find((i) => i.value === pane2Interval)?.label ?? pane2Interval);
-                    const active = activePane2Tf === tf;
-                    return (
-                      <button
-                        key={tf}
-                        onClick={() => {
-                          if (mode === 'stocks') setPane2Timeframe(tf);
-                          else {
-                            const item = CRYPTO_INTERVALS.find((i) => i.label === tf);
-                            if (item) setPane2Interval(item.value);
-                          }
-                        }}
-                        className={`flex-shrink-0 px-2 h-6 rounded text-[10px] font-semibold whitespace-nowrap ${
-                          active ? 'text-white' : 'text-muted-foreground/70 hover:text-foreground hover:bg-white/5'
-                        }`}
-                        style={active ? { background: 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(205 78% 47%) 100%)' } : undefined}
-                      >
-                        {tf}
-                      </button>
-                    );
-                  })}
-                </div>
-                {compareLayout !== 'tabs' && (
-                  <button
-                    onClick={() => setCompareOn(false)}
-                    className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground active:scale-90 flex-shrink-0"
-                    style={{ background: 'hsl(var(--card-bg))', border: '1px solid hsl(var(--border-color))' }}
-                    title="Close compare pane"
-                    aria-label="Close compare pane"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+              {renderComparePaneHeader(2)}
               <div className="flex-1 min-h-0 relative">
                 {mode === 'stocks' ? (
                   <TradingChart
