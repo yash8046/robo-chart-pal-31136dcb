@@ -293,7 +293,7 @@ export async function buildUserContext(userId: string): Promise<BotFullUserConte
     const [profileRes, subRes, sipPlansRes, sipHoldingsRes] = await Promise.all([
       (supabase as any).from('profiles').select('*').eq('id', userId).maybeSingle(),
       (supabase as any).from('user_subscriptions').select('plan,status').eq('user_id', userId).maybeSingle(),
-      (supabase as any).from('sip_plans').select('symbol,asset_type,status,monthly_budget').eq('user_id', userId),
+      (supabase as any).from('sip_plans').select('symbol,asset_type,status,monthly_budget,strategy').eq('user_id', userId),
       (supabase as any).from('sip_holdings').select('symbol,asset_type,total_qty,total_invested,avg_price').eq('user_id', userId),
     ]);
 
@@ -301,20 +301,9 @@ export async function buildUserContext(userId: string): Promise<BotFullUserConte
     const sub = subRes?.data || null;
     const sipPlans = (sipPlansRes?.data || []) as any[];
     const sipHoldings = (sipHoldingsRes?.data || []) as any[];
-
-    const activePlans = sipPlans.filter((x) => (x.status || 'active') === 'active');
-    const monthlyCommitment = activePlans.reduce((s, x) => s + Number(x.monthly_budget || 0), 0);
-    const totalInvested = sipHoldings.reduce((s, x) => s + Number(x.total_invested || 0), 0);
-    const topHoldings = [...sipHoldings]
-      .sort((a, b) => Number(b.total_invested || 0) - Number(a.total_invested || 0))
-      .slice(0, 5)
-      .map((h) => ({
-        symbol: h.symbol,
-        assetType: h.asset_type,
-        invested: Number(h.total_invested || 0),
-        qty: Number(h.total_qty || 0),
-        avg: Number(h.avg_price || 0),
-      }));
+    const region = normalizeProfileRegion(p?.user_region);
+    const displayCurrency = displayCurrencyFor(region, p?.display_currency);
+    const sip = await buildSipSummary(sipPlans, sipHoldings, region);
 
     const joinedAt = p?.created_at || null;
     const accountAgeDays = joinedAt ? Math.max(0, Math.floor((Date.now() - new Date(joinedAt).getTime()) / 86400000)) : 0;
@@ -326,22 +315,14 @@ export async function buildUserContext(userId: string): Promise<BotFullUserConte
       email: p?.email || null,
       country: p?.country || p?.account_country || p?.billing_country || null,
       accountCountry: p?.account_country || null,
-      region: (p?.user_region as 'IN' | 'US') || null,
-      displayCurrency: p?.display_currency || null,
+      region,
+      displayCurrency,
       language: p?.preferred_language || null,
       gender: p?.gender || null,
       interests: Array.isArray(p?.notification_markets) ? p.notification_markets : [],
       plan: (sub?.status === 'active' && sub?.plan) ? sub.plan : 'free',
       accountAgeDays,
       joinedAt,
-    };
-
-    const sip: BotSipSummary = {
-      activePlans: activePlans.length,
-      monthlyCommitment,
-      holdingsCount: sipHoldings.length,
-      totalInvested,
-      topHoldings,
     };
 
     return { profile, sip };
