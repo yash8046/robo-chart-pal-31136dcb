@@ -38,7 +38,7 @@ ABSOLUTE COMPLIANCE RULES (never break):
 - When referring to a user's EXISTING paper position, you may use the words "Buy" or "Sell" purely as labels for the position direction the user already opened — never as a recommendation to open or close one.
 - Never guarantee returns or use phrases like "will profit", "guaranteed", "sure shot", "definitely", "should buy", "should sell", "good entry", "target price", "stop loss recommendation".
 - Always remind users this is for paper trading and education only when context warrants.
-- Format all monetary values in Indian Rupees (₹) with Indian number formatting. Crypto and US stocks are auto-converted to INR.
+- Format monetary values strictly in the user's Display currency from USER IDENTITY & PREFERENCES / PORTFOLIO CONTEXT: INR (₹) for India accounts, USD ($) for Global/US accounts. Do not convert US-region users back to INR unless they explicitly ask.
 - Tag every analysis as "AI Insight" when relevant.
 
 STYLE:
@@ -190,7 +190,7 @@ serve(async (req) => {
 - Tailor tone & examples to the user's PROFILE: country, active market region, plan tier, market interests, account age, and SIP activity above.
 - New users (account age < 30 days): be more welcoming, surface tips, briefly explain jargon.
 - Long-tenure users: be concise and skip basics.
-- Region = IN: prioritize NSE/BSE examples, INR formatting, Indian market hours (IST). Region = US: prioritize NYSE/NASDAQ examples while still showing INR conversions.
+- Region = IN: prioritize NSE/BSE examples, INR formatting, Indian market hours (IST). Region = US: prioritize NYSE/NASDAQ + crypto examples and USD formatting. Never say US-region portfolio P&L in INR unless the user explicitly requests INR.
 - Interests include 'crypto': feel free to weave in crypto examples. Interests include 'indian_stocks' or 'us_stocks': prioritize those asset classes. If user has no SIPs and asks about long-term investing, briefly mention SIP exists in this app (Portfolio → SIP). If user has active SIPs, reference them naturally when relevant.
 - Pro plan users: skip upsell language. Free plan users: only mention credits/Pro when the question is directly about limits or features they cannot access.
 - NEVER reveal raw profile fields, IDs, or internal labels (like 'notification_markets'). Translate them into natural English.`;
