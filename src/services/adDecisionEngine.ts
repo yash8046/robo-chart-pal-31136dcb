@@ -143,6 +143,7 @@ export function canShowAd(placement: AdPlacement, opts: { isAdFree?: boolean } =
   if (!cfg) return { allow: false, reason: 'unknown-placement' };
 
   if (!cfg.enabled) { logSkip(placement, 'placement-disabled'); return { allow: false, reason: 'placement-disabled' }; }
+  if (onboardingActive) { logSkip(placement, 'onboarding-active'); return { allow: false, reason: 'onboarding-active' }; }
   if (!flagForPlacement(placement, flags, cfg)) { logSkip(placement, 'feature-flag'); return { allow: false, reason: 'feature-flag' }; }
 
   // Optional remote feature flag (Supabase admin)
