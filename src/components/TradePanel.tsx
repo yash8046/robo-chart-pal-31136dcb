@@ -40,7 +40,7 @@ export default function TradePanel() {
   const [stopLossPrice, setStopLossPrice] = useState('');
   const [targetPrice, setTargetPrice] = useState('');
   const [addingToWatchlist, setAddingToWatchlist] = useState(false);
-  const [usdToInr, setUsdToInr] = useState(85.5);
+  const [usdToInr, setUsdToInr] = useState(() => getCachedUsdToInrRate());
   const activeCurrency = useActiveCurrency();
 
   useEffect(() => {
