@@ -179,6 +179,11 @@ serve(async (req) => {
     const contextBlock = body.portfolioSummary ? `\n\nUSER PORTFOLIO CONTEXT (current snapshot):\n${body.portfolioSummary}` : '';
     const flagsBlock = body.redFlagsSummary ? `\n\nDETECTED RED FLAGS (rule-based pre-pass):\n${body.redFlagsSummary}` : '';
     const userBlock = body.userSummary ? `\n\nUSER IDENTITY & PREFERENCES:\n${body.userSummary}` : '';
+    const modeNote = mode === 'report'
+      ? `\n\nThe user requested a DETAILED REPORT. Use markdown headings, sections, and tables. ~${targetWords} words. End with an "AI Insight — educational only" disclaimer line.`
+      : mode === 'analyze'
+      ? `\n\nThe user requested ANALYSIS. Be specific to their portfolio data. Use sections + bullets. ~${targetWords} words.`
+      : `\n\nKeep replies under ${targetWords} words. Direct, friendly, educational.`;
 
     const personaRules = `\n\nPERSONALIZATION RULES:
 - Greet the user by FIRST NAME when greeting or when natural in conversation. Do not over-use the name (max 1-2 times per reply).
