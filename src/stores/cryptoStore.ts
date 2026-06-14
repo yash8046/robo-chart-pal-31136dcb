@@ -845,7 +845,7 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
                 body: {
                   user_ids: [userId],
                   title: `${label}: ${order.pair}`,
-                  body: `${order.side === 'buy' ? 'Bought' : 'Sold'} ${order.quantity} @ ${getActiveCurrency() === 'USD' ? `$${fillPriceUsd.toFixed(2)}` : `₹${fillInr.toFixed(2)}`}`,
+                  body: `${order.side === 'buy' ? 'Bought' : 'Sold'} ${order.quantity} @ ${(order.displayCurrency || getActiveCurrency()) === 'USD' ? `$${fillPriceUsd.toFixed(2)}` : `₹${fillInr.toFixed(2)}`}`,
                   category: 'price_alert',
                   ignore_quiet_hours: true,
                   ignore_daily_cap: true,
@@ -865,15 +865,24 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
 
 
           // Bracket parent just filled → spawn SL + TP children.
+          // H3 FIX: snapshot the parent's FX ratio + displayCurrency into each child
+          // so their eventual fill math + notification currency don't drift with live FX.
           if (order.orderCategory === 'bracket' && order.bracketGroupId && order.stopLossPriceUsd && order.targetPriceUsd) {
             const ttl = order.expiresAt - order.createdAt;
             const expiresAt = Date.now() + ttl;
+            // Derive parent's locked FX ratio: accountPriceInr / limitPriceUsd. Falls back
+            // to live rate only if the parent somehow lacks the snapshot.
+            const parentFxRate = (order.accountPriceInr && order.limitPriceUsd > 0)
+              ? order.accountPriceInr / order.limitPriceUsd
+              : get().usdToInr;
+            const slAccountInr = order.stopLossPriceUsd * parentFxRate;
+            const tpAccountInr = order.targetPriceUsd * parentFxRate;
             const slChild: CryptoLimitOrder = {
               id: crypto.randomUUID(),
               pair: order.pair,
               side: 'sell',
               limitPriceUsd: order.stopLossPriceUsd,
-              limitPriceInr: order.stopLossPriceUsd * get().usdToInr,
+              limitPriceInr: slAccountInr,
               quantity: order.quantity,
               status: 'pending',
               createdAt: Date.now(),
@@ -881,13 +890,15 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
               orderCategory: 'stop_loss',
               bracketGroupId: order.bracketGroupId,
               parentOrderId: order.id,
+              accountPriceInr: slAccountInr,
+              displayCurrency: order.displayCurrency,
             };
             const tpChild: CryptoLimitOrder = {
               id: crypto.randomUUID(),
               pair: order.pair,
               side: 'sell',
               limitPriceUsd: order.targetPriceUsd,
-              limitPriceInr: order.targetPriceUsd * get().usdToInr,
+              limitPriceInr: tpAccountInr,
               quantity: order.quantity,
               status: 'pending',
               createdAt: Date.now(),
@@ -895,6 +906,8 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
               orderCategory: 'target',
               bracketGroupId: order.bracketGroupId,
               parentOrderId: order.id,
+              accountPriceInr: tpAccountInr,
+              displayCurrency: order.displayCurrency,
             };
             set((s) => ({ limitOrders: [slChild, tpChild, ...s.limitOrders] }));
           }
