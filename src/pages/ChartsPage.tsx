@@ -5,7 +5,7 @@ import TradingChart from '@/components/TradingChart';
 import CryptoChart from '@/components/CryptoChart';
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
-import { ChevronDown, Search, Maximize2, Minimize2, RotateCw, Columns2, X, GitCompareArrows } from 'lucide-react';
+import { ChevronDown, Search, Maximize2, Minimize2, RotateCw, X, GitCompareArrows } from 'lucide-react';
 import { loadChartType, saveChartType, type ChartType } from '@/lib/chartTypes';
 import ChartTypeMenu from '@/components/ChartTypeMenu';
 import ExplainChartButton from '@/components/ExplainChartButton';
@@ -79,7 +79,6 @@ export default function ChartsPage() {
   const [pane2Interval, setPane2Interval] = useState<string>('1h');
   const [isPhonePortrait, setIsPhonePortrait] = useState(false);
   const [viewportW, setViewportW] = useState<number>(() => typeof window !== 'undefined' ? window.innerWidth : 1024);
-  const [activePaneTab, setActivePaneTab] = useState<1 | 2>(1);
   const SPLIT_RATIO_KEY = 'algo.charts.splitRatio';
   const [splitRatio, setSplitRatio] = useState<number>(() => {
     if (typeof window === 'undefined') return 0.5;
@@ -114,10 +113,10 @@ export default function ChartsPage() {
     };
   }, []);
 
-  // Compare layout mode: tabs (<768 or phone portrait), fixed adaptive split (768-1100),
+  // Compare layout mode: stacked in portrait/narrow mobile, fixed adaptive split (768-1100),
   // resizable split with draggable divider (>=1100).
-  const compareLayout: 'tabs' | 'fixed' | 'resizable' =
-    (isPhonePortrait || viewportW < 768) ? 'tabs'
+  const compareLayout: 'stacked' | 'fixed' | 'resizable' =
+    (isPhonePortrait || viewportW < 768) ? 'stacked'
     : viewportW >= 1100 ? 'resizable'
     : 'fixed';
   // Effective ratio used for rendering. In fixed mode use 0.55 for primary emphasis.
@@ -130,7 +129,6 @@ export default function ChartsPage() {
     const maxR = 1 - minR;
     return Math.min(maxR, Math.max(minR, splitRatio));
   })();
-  const splitContainerRef = (typeof window !== 'undefined') ? undefined : undefined;
   const dragRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const startDrag = (e: React.PointerEvent) => {
