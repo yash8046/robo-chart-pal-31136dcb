@@ -579,63 +579,40 @@ export default function BottomToolDock({
             const active = isItemActive(id);
             const badge = itemBadge(id);
             const hidden = isHidden(id);
-            const isDragOver = editMode && dragOverIdx === idx;
+            const isOver = dockReorder.isDragOver(idx);
+            const isMe = dockReorder.isBeingDragged(idx);
+            const dragProps = dockReorder.itemProps(idx);
 
             return (
               <div
                 key={id}
-                draggable={editMode}
-                onDragStart={(e) => {
-                  if (!editMode) return;
-                  dragFromRef.current = idx;
-                  e.dataTransfer.effectAllowed = 'move';
-                  try { e.dataTransfer.setData('text/plain', id); } catch {}
-                }}
-                onDragOver={(e) => {
-                  if (!editMode) return;
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = 'move';
-                  setDragOverIdx(idx);
-                }}
-                onDragLeave={() => {
-                  if (dragOverIdx === idx) setDragOverIdx(null);
-                }}
-                onDrop={(e) => {
-                  if (!editMode) return;
-                  e.preventDefault();
-                  const from = dragFromRef.current;
-                  if (from != null && from !== idx) reorder(from, idx);
-                  dragFromRef.current = null;
-                  setDragOverIdx(null);
-                }}
-                onDragEnd={() => {
-                  dragFromRef.current = null;
-                  setDragOverIdx(null);
-                }}
+                {...dragProps}
                 className="flex flex-col items-center justify-center flex-shrink-0"
                 style={{
                   width: isLandscapeSmall ? (editMode ? 56 : 50) : (editMode ? 64 : 56),
                   height: isLandscapeSmall ? 40 : 48,
                   borderRadius: 10,
-                  background: isDragOver
-                    ? 'rgba(34, 211, 238, 0.12)'
+                  background: isOver
+                    ? 'hsl(var(--primary) / 0.18)'
                     : editMode
                       ? 'hsl(var(--accent) / 0.5)'
                       : 'transparent',
-                  border: editMode
-                    ? `1px ${isDragOver ? 'solid' : 'dashed'} hsl(var(--border-color))`
-                    : '1px solid transparent',
-                  opacity: hidden ? 0.4 : 1,
-                  cursor: editMode ? 'grab' : 'pointer',
-                  transition: 'background 150ms, border-color 150ms',
+                  border: isOver
+                    ? '1px dashed hsl(var(--primary))'
+                    : editMode
+                      ? '1px dashed hsl(var(--border-color))'
+                      : '1px solid transparent',
+                  opacity: isMe ? 0.45 : (hidden ? 0.4 : 1),
+                  cursor: dockReorder.isDragging ? 'grabbing' : 'pointer',
+                  transition: 'background 150ms, border-color 150ms, opacity 150ms',
+                  ...(dragProps as any).style,
                 }}
               >
                 <button
-                  onClick={() => handleItemTap(id)}
-                  onPointerDown={() => { if (!editMode) startLongPress(); }}
-                  onPointerUp={clearLongPress}
-                  onPointerLeave={clearLongPress}
-                  onPointerCancel={clearLongPress}
+                  onClick={() => {
+                    if (dockReorder.isDragging) return;
+                    handleItemTap(id);
+                  }}
                   className="relative w-full h-full flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform"
                   style={{
                     color: active ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.82)',
