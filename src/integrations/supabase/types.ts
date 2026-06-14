@@ -1186,6 +1186,7 @@ export type Database = {
           executed_price: number | null
           expires_at: string | null
           filled_quantity: number
+          fx_rate_at_placement: number | null
           id: string
           last_status_reason: string | null
           limit_price: number
@@ -1194,6 +1195,7 @@ export type Database = {
           order_category: string
           order_type: string
           parent_order_id: string | null
+          price_currency: string
           quantity: number
           remaining_quantity: number | null
           side: string
@@ -1218,6 +1220,7 @@ export type Database = {
           executed_price?: number | null
           expires_at?: string | null
           filled_quantity?: number
+          fx_rate_at_placement?: number | null
           id?: string
           last_status_reason?: string | null
           limit_price: number
@@ -1226,6 +1229,7 @@ export type Database = {
           order_category?: string
           order_type?: string
           parent_order_id?: string | null
+          price_currency?: string
           quantity: number
           remaining_quantity?: number | null
           side?: string
@@ -1250,6 +1254,7 @@ export type Database = {
           executed_price?: number | null
           expires_at?: string | null
           filled_quantity?: number
+          fx_rate_at_placement?: number | null
           id?: string
           last_status_reason?: string | null
           limit_price?: number
@@ -1258,6 +1263,7 @@ export type Database = {
           order_category?: string
           order_type?: string
           parent_order_id?: string | null
+          price_currency?: string
           quantity?: number
           remaining_quantity?: number | null
           side?: string
@@ -2459,6 +2465,24 @@ export type Database = {
           id?: string
           metadata?: Json | null
           reason?: string
+        }
+        Relationships: []
+      }
+      system_settings: {
+        Row: {
+          key: string
+          updated_at: string
+          value: Json
+        }
+        Insert: {
+          key: string
+          updated_at?: string
+          value: Json
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: Json
         }
         Relationships: []
       }
