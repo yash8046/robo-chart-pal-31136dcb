@@ -78,6 +78,14 @@ export default function ChartsPage() {
   const [pane2Pair, setPane2Pair] = useState<string>('ETHUSDT');
   const [pane2Interval, setPane2Interval] = useState<string>('1h');
   const [isPhonePortrait, setIsPhonePortrait] = useState(false);
+  const [viewportW, setViewportW] = useState<number>(() => typeof window !== 'undefined' ? window.innerWidth : 1024);
+  const [activePaneTab, setActivePaneTab] = useState<1 | 2>(1);
+  const SPLIT_RATIO_KEY = 'algo.charts.splitRatio';
+  const [splitRatio, setSplitRatio] = useState<number>(() => {
+    if (typeof window === 'undefined') return 0.5;
+    const v = parseFloat(window.localStorage.getItem(SPLIT_RATIO_KEY) || '');
+    return Number.isFinite(v) && v >= 0.2 && v <= 0.8 ? v : 0.5;
+  });
   const [chartType, setChartType] = useState<ChartType>(() => loadChartType());
   const handleChartTypeChange = (t: ChartType) => {
     setChartType(t);
@@ -88,10 +96,14 @@ export default function ChartsPage() {
     try { window.localStorage.setItem(CHART_MODE_STORAGE_KEY, mode); } catch {}
   }, [mode]);
   useEffect(() => {
+    try { window.localStorage.setItem(SPLIT_RATIO_KEY, String(splitRatio)); } catch {}
+  }, [splitRatio]);
+  useEffect(() => {
     const update = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
       setIsPhonePortrait(w <= 640 && h > w);
+      setViewportW(w);
     };
     update();
     window.addEventListener('resize', update);
@@ -101,6 +113,48 @@ export default function ChartsPage() {
       window.visualViewport?.removeEventListener('resize', update);
     };
   }, []);
+
+  // Compare layout mode: tabs (<768 or phone portrait), fixed adaptive split (768-1100),
+  // resizable split with draggable divider (>=1100).
+  const compareLayout: 'tabs' | 'fixed' | 'resizable' =
+    (isPhonePortrait || viewportW < 768) ? 'tabs'
+    : viewportW >= 1100 ? 'resizable'
+    : 'fixed';
+  // Effective ratio used for rendering. In fixed mode use 0.55 for primary emphasis.
+  // In resizable, enforce min chart width of 400px and snap to 30/70/50/70/30.
+  const effectiveRatio = (() => {
+    if (compareLayout === 'fixed') return 0.55;
+    if (compareLayout !== 'resizable') return 0.5;
+    const minPx = 400;
+    const minR = Math.min(0.5, minPx / Math.max(viewportW, 1));
+    const maxR = 1 - minR;
+    return Math.min(maxR, Math.max(minR, splitRatio));
+  })();
+  const splitContainerRef = (typeof window !== 'undefined') ? undefined : undefined;
+  const dragRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const startDrag = (e: React.PointerEvent) => {
+    if (compareLayout !== 'resizable' || !containerRef.current) return;
+    e.preventDefault();
+    const el = containerRef.current;
+    const rect = el.getBoundingClientRect();
+    const onMove = (ev: PointerEvent) => {
+      const x = ev.clientX - rect.left;
+      let r = x / rect.width;
+      // snap points
+      [0.3, 0.5, 0.7].forEach((s) => { if (Math.abs(r - s) < 0.025) r = s; });
+      r = Math.max(0.2, Math.min(0.8, r));
+      setSplitRatio(r);
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
 
   // Bridge: BottomToolDock dispatches `chart:toggle-compare` to flip split-screen.
   // We mirror current state back via `chart:compare-state` so the dock can
