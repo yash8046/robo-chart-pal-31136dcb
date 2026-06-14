@@ -392,7 +392,7 @@ export default function BottomToolDock({
         >
           <Pin className="w-[17px] h-[17px]" fill={pinnedTools.length > 0 ? 'currentColor' : 'none'} />
         </button>
-        {shortcutModes.map((mode) => renderToolShortcut(mode, pinnedTools.length > 0 ? 'pinned' : 'most-used'))}
+        {shortcutModes.map((mode, i) => renderToolShortcut(mode, pinnedTools.length > 0 ? 'pinned' : 'most-used', pinnedTools.length > 0 ? i : undefined))}
       </div>
     );
   };
@@ -418,7 +418,7 @@ export default function BottomToolDock({
         >
           <Pin className="w-[17px] h-[17px]" fill={pinnedTools.length > 0 ? 'currentColor' : 'none'} />
         </button>
-        {shortcutModes.map((mode) => renderToolShortcut(mode, pinnedTools.length > 0 ? 'pinned-bottom' : 'most-used-bottom'))}
+        {shortcutModes.map((mode, i) => renderToolShortcut(mode, pinnedTools.length > 0 ? 'pinned-bottom' : 'most-used-bottom', pinnedTools.length > 0 ? i : undefined))}
       </div>
     );
   };
