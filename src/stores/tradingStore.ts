@@ -1065,8 +1065,17 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
       }
       const fresh = assertFreshStockQuote(data, order.yahooSymbol || data.symbol);
       const isUS = order.yahooSymbol ? !isIndianYahooSymbol(order.yahooSymbol) : false;
-      const currentPriceInr = isUS ? fresh.price * latestUsdToInr : fresh.price;
+      // BUG-C2 fix: for USD-priced orders, convert the live USD fill price to
+      // INR using the FX rate captured at placement time, NOT the live rate.
+      // Otherwise FX drift between placement and fill can push the INR-converted
+      // fill cost ABOVE the INR-locked amount, producing a negative refund and
+      // silently over-debiting the user.
+      const placementFx = (order.priceCurrency === 'USD' && order.fxRateAtPlacement && order.fxRateAtPlacement > 0)
+        ? order.fxRateAtPlacement
+        : latestUsdToInr;
+      const currentPriceInr = isUS ? fresh.price * placementFx : fresh.price;
       if (currentPriceInr <= 0) return false;
+
 
       // ── Bracket SL/TP legs use different trigger logic ──
       if (isBracketLeg) {
