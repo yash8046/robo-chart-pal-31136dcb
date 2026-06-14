@@ -119,7 +119,7 @@ export default function GuestRegionPicker() {
         <DialogHeader>
           <DialogTitle>Choose your market</DialogTitle>
           <DialogDescription>
-            Pick the region you want to start paper trading in. You can switch any time.
+            This only sets your default currency and starting balance — you can trade in both Indian and US markets from anywhere in the app. Switch any time.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 mt-2">
