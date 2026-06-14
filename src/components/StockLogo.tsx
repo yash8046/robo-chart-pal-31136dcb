@@ -249,7 +249,7 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
 };
 
 const STORAGE_KEY = 'stock-logo-resolved-v23';
-const STORAGE_ASSET_VERSION = '20260612-restore-png-first';
+const STORAGE_ASSET_VERSION = '20260614-spcx-revert';
 const BUCKET = 'stock-logos';
 const ROOT_STORAGE_PRIORITY_SYMBOLS = new Set(['SBIN', 'BAJFINANCE', 'BAJAJ_AUTO', 'SUNPHARMA']);
 const LOCAL_MANUAL_LOGOS: Record<string, string> = {
