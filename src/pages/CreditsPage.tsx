@@ -1000,6 +1000,40 @@ export default function CreditsPage() {
               </GlassSection>
             )}
 
+            {Capacitor.isNativePlatform() && (
+              <GlassSection className="p-0">
+                <button
+                  onClick={handleWatchAdForCash}
+                  disabled={cashAdLoading}
+                  className="flex w-full items-center gap-3 rounded-3xl p-4 text-left transition-all duration-200 ease-material active:scale-[0.98] disabled:opacity-50"
+                >
+                  <span
+                    className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl"
+                    style={{
+                      background: 'linear-gradient(135deg, hsl(var(--primary) / 0.20), hsl(var(--gain) / 0.14))',
+                      boxShadow: '0 0 18px hsl(var(--primary) / 0.18)',
+                    }}
+                  >
+                    {cashAdLoading ? <Loader2 className="h-5 w-5 animate-spin text-primary" /> : <Wallet className="h-5 w-5 text-primary" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold text-foreground">Watch Ad for {cashRewardLabel} Cash</span>
+                    <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                      Adds virtual trading cash · doesn't count as profit
+                    </span>
+                  </span>
+                  <span
+                    className="grid h-8 shrink-0 items-center rounded-full border px-2.5 text-[10px] font-black text-primary"
+                    style={{ background: 'hsl(var(--primary) / 0.10)', borderColor: 'hsl(var(--primary) / 0.30)' }}
+                  >
+                    +{cashRewardLabel}
+                  </span>
+                </button>
+              </GlassSection>
+            )}
+
+
+
             <GlassSection className="p-3.5">
               <div className="mb-3 flex items-center justify-between gap-3 text-sm font-bold text-foreground">
                 <div className="flex items-center gap-2">
