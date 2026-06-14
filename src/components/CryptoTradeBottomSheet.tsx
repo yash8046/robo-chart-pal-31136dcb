@@ -152,9 +152,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const roundForCashDisplay = (valueInr: number) => Math.round((valueInr / cashDisplayFactor) * 100) / 100 * cashDisplayFactor;
   const displayedOrderValue = roundForCashDisplay(total);
   const displayedCashImpact = roundForCashDisplay(cashImpact);
-  const displayedCharges = qty > 0
-    ? Math.max(roundForCashDisplay(estimatedCharges.total), Math.abs(displayedCashImpact - displayedOrderValue))
-    : estimatedCharges.total;
+  const displayedCharges = qty > 0 ? Math.abs(displayedCashImpact - displayedOrderValue) : estimatedCharges.total;
   const marketPriceText = formatPrice(priceUsd, 'USD');
 
   // Mirror stock UI: Buy = [market, limit]; Sell = [market, bracket] (SL+TP exit on holding).
