@@ -15,6 +15,7 @@ type Prefs = {
   market_insights: boolean;
   education: boolean;
   watchlist_alerts: boolean;
+  portfolio_updates: boolean;
   quiet_hours_start: number;
   quiet_hours_end: number;
   daily_cap: number;
@@ -22,11 +23,12 @@ type Prefs = {
 
 const DEFAULTS: Prefs = {
   price_alerts: true, ai_insights: true, sip_updates: true, announcements: true,
-  market_insights: true, education: true, watchlist_alerts: true,
+  market_insights: true, education: true, watchlist_alerts: true, portfolio_updates: true,
   quiet_hours_start: 22, quiet_hours_end: 7, daily_cap: 4,
 };
 
 const ROWS: { key: keyof Prefs; label: string; desc: string }[] = [
+  { key: 'portfolio_updates', label: 'Portfolio movers', desc: 'When a holding (stock, crypto or SIP) moves ±3% or more' },
   { key: 'watchlist_alerts', label: 'Watchlist movers', desc: 'Hourly during market hours when a watchlist stock moves ±3% or more' },
   { key: 'market_insights', label: 'Market bells', desc: 'India: 9:15 AM & 3:30 PM IST · US: 7 PM & 11 PM IST' },
   { key: 'education',       label: 'Daily learning tips',   desc: '6:30 PM IST — one bite-sized concept per day' },
@@ -35,6 +37,7 @@ const ROWS: { key: keyof Prefs; label: string; desc: string }[] = [
   { key: 'sip_updates',     label: 'SIP & portfolio',       desc: 'SIP installments and portfolio milestones' },
   { key: 'announcements',   label: 'Announcements',         desc: 'New features and important updates' },
 ];
+
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const formatHour = (h: number) => `${(h % 12) || 12} ${h < 12 ? 'AM' : 'PM'}`;
