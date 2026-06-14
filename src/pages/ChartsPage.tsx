@@ -465,7 +465,7 @@ export default function ChartsPage() {
               }}
             >
               <span className="text-sm font-bold text-foreground truncate max-w-[180px] tracking-tight">
-                {currentSymbol}
+                {compareOn && compareLayout !== 'stacked' ? 'Compare' : currentSymbol}
               </span>
               <ChevronDown
                 className={`w-3.5 h-3.5 text-muted-foreground/70 flex-shrink-0 transition-transform duration-200 ${searchOpen ? 'rotate-180' : ''}`}
