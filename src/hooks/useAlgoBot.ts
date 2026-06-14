@@ -6,6 +6,7 @@ import { detectRedFlags } from '@/lib/redFlagDetector';
 import { classifyRequest, reconcileMode, COST_BY_MODE as CLASSIFIER_COST, type BotMode } from '@/lib/algoBotClassifier';
 import { toast } from 'sonner';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 
 export type { BotMode };
 export { classifyRequest, reconcileMode };
@@ -54,6 +55,7 @@ export const COST_BY_MODE = CLASSIFIER_COST;
 export function useAlgoBot() {
   const { user } = useAuth();
   const { credits, fetchCredits } = useCredits();
+  const { holdings: sipHoldings } = useSipHoldingsLive();
   const lastSendRef = useRef<{ key: string; ts: number } | null>(null);
   const [messages, setMessages] = useState<BotMessage[]>(() => loadHistory(user?.id));
   const [streaming, setStreaming] = useState(false);
@@ -146,7 +148,7 @@ export function useAlgoBot() {
         userSummary = summarizeUserContextForPrompt(uctx);
       } catch {}
 
-      const ctx = buildPortfolioContext();
+      const ctx = buildPortfolioContext(sipHoldings);
       const portfolioSummary = summarizeContextForPrompt(ctx, displayCurrency);
       const flags = detectRedFlags(ctx);
       const redFlagsSummary = flags.length

@@ -7,6 +7,7 @@ import { useCredits } from '@/hooks/useCredits';
 import MessageBubble from './MessageBubble';
 import QuickActions, { type QuickAction } from './QuickActions';
 import { buildPortfolioContext } from '@/lib/algoBotContext';
+import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { detectRedFlags } from '@/lib/redFlagDetector';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { useAuth } from '@/contexts/AuthContext';
@@ -16,6 +17,7 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   const { messages, send, streaming, cancel, clearHistory } = useAlgoBot();
   const { credits } = useCredits();
   const { user } = useAuth();
+  const { holdings: sipHoldings } = useSipHoldingsLive();
   const [input, setInput] = useState('');
   const [pickedMode, setPickedMode] = useState<BotMode>('chat');
   const [pendingConfirm, setPendingConfirm] = useState<null | { text: string; mode: BotMode; cards?: BotCard[] }>(null);
@@ -145,8 +147,8 @@ export default function AlgoBotPanel({ open, onClose }: { open: boolean; onClose
   const handleQuickAction = (a: QuickAction) => {
     if (streaming) return;
     const cards: BotCard[] = [];
-    if (a.attachHealth) cards.push({ type: 'health', data: buildPortfolioContext() });
-    if (a.attachRedFlags) cards.push({ type: 'redFlags', data: detectRedFlags(buildPortfolioContext()) });
+    if (a.attachHealth) cards.push({ type: 'health', data: buildPortfolioContext(sipHoldings) });
+    if (a.attachRedFlags) cards.push({ type: 'redFlags', data: detectRedFlags(buildPortfolioContext(sipHoldings)) });
     const finalMode = reconcileMode(a.mode, classifyRequest(a.prompt).mode);
     dispatchSend(a.prompt, finalMode, cards.length ? cards : undefined);
   };

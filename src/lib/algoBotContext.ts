@@ -79,9 +79,28 @@ export interface BotPortfolioContext {
   watchlistCount: number;
   cryptoCount: number;
   stockCount: number;
+  sipCount: number;
+  sipInvested: number;
+  sipCurrentValue: number;
+  sipPnl: number;
 }
 
-export function buildPortfolioContext(): BotPortfolioContext {
+/**
+ * Lightweight SIP slice consumable by `buildPortfolioContext`. Callers can
+ * pass the enriched holdings returned by `useSipHoldingsLive` directly.
+ */
+export interface SipHoldingForCtx {
+  symbol: string;
+  asset_type: 'stock' | 'crypto' | string;
+  total_qty: number;
+  total_invested: number;
+  avg_price?: number;
+  currentPrice?: number;
+  currentValue?: number;
+  pnl?: number;
+}
+
+export function buildPortfolioContext(sipHoldings: SipHoldingForCtx[] = []): BotPortfolioContext {
   const t = useTradingStore.getState();
   const c = useCryptoStore.getState();
 
@@ -121,7 +140,34 @@ export function buildPortfolioContext(): BotPortfolioContext {
     };
   });
 
-  const all = [...stockPositions, ...cryptoPositions];
+  // Fold SIP holdings into the position list so Equity, Invested, P&L,
+  // diversification weights and the position count all reflect the user's
+  // full simulated portfolio (direct trades + SIP). Each SIP holding is
+  // surfaced as a synthetic "SIP · SYMBOL" position so the algo bot can
+  // mention it by name without confusing it with a direct trade.
+  const sipPositions = sipHoldings.map((h) => {
+    const qty = Number(h.total_qty) || 0;
+    const cost = Number(h.total_invested) || 0;
+    const avg = qty > 0 ? cost / qty : Number(h.avg_price) || 0;
+    const currentPrice = Number(h.currentPrice ?? h.avg_price) || avg;
+    const value = Number(h.currentValue ?? currentPrice * qty);
+    const pnl = Number(h.pnl ?? value - cost);
+    const market: 'stock' | 'crypto' = h.asset_type === 'crypto' ? 'crypto' : 'stock';
+    return {
+      symbol: `SIP · ${h.symbol}`,
+      market,
+      side: 'long' as const,
+      qty,
+      entry: avg,
+      current: currentPrice,
+      pnl,
+      pnlPct: cost > 0 ? (pnl / cost) * 100 : 0,
+      weight: 0,
+      value,
+    };
+  });
+
+  const all = [...stockPositions, ...cryptoPositions, ...sipPositions];
   const invested = all.reduce((s, p) => s + p.value, 0);
   const cash = t.balance || c.balance || 0;
   const equity = cash + invested;
@@ -131,6 +177,10 @@ export function buildPortfolioContext(): BotPortfolioContext {
   const positions: BotPositionSnapshot[] = all
     .map(({ value, ...rest }) => ({ ...rest, weight: invested > 0 ? (value / invested) * 100 : 0 }))
     .sort((a, b) => b.weight - a.weight);
+
+  const sipInvested = sipPositions.reduce((s, p) => s + p.entry * p.qty, 0);
+  const sipCurrentValue = sipPositions.reduce((s, p) => s + p.value, 0);
+  const sipPnl = sipPositions.reduce((s, p) => s + p.pnl, 0);
 
   return {
     region: (t.marketRegion as 'IN' | 'US') || 'IN',
@@ -145,8 +195,13 @@ export function buildPortfolioContext(): BotPortfolioContext {
     watchlistCount: t.watchlist?.length ?? 0,
     cryptoCount: cryptoPositions.length,
     stockCount: stockPositions.length,
+    sipCount: sipPositions.length,
+    sipInvested,
+    sipCurrentValue,
+    sipPnl,
   };
 }
+
 
 export function summarizeContextForPrompt(ctx: BotPortfolioContext, currency: DisplayCurrency = ctx.region === 'US' ? 'USD' : 'INR'): string {
   const lines: string[] = [];
@@ -156,7 +211,10 @@ export function summarizeContextForPrompt(ctx: BotPortfolioContext, currency: Di
   lines.push(`Invested: ${money(ctx.invested, currency)}`);
   lines.push(`Equity: ${money(ctx.equity, currency)}`);
   lines.push(`Total P&L: ${money(ctx.totalPnl, currency)} (${ctx.totalPnlPct.toFixed(2)}%)`);
-  lines.push(`Positions: ${ctx.positionCount} (${ctx.stockCount} stocks, ${ctx.cryptoCount} crypto)`);
+  lines.push(`Positions: ${ctx.positionCount} (${ctx.stockCount} stocks, ${ctx.cryptoCount} crypto, ${ctx.sipCount} SIP)`);
+  if (ctx.sipCount > 0) {
+    lines.push(`SIP holdings: invested=${money(ctx.sipInvested, currency)} value=${money(ctx.sipCurrentValue, currency)} pnl=${money(ctx.sipPnl, currency)}`);
+  }
   if (ctx.positions.length > 0) {
     lines.push('Holdings:');
     ctx.positions.slice(0, 15).forEach((p) => {
