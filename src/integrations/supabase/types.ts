@@ -3648,6 +3648,15 @@ export type Database = {
         }
         Returns: Json
       }
+      record_limit_order_currency: {
+        Args: {
+          _fx_rate: number
+          _order_id: string
+          _price_currency: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       register_device_token: {
         Args: {
           _device_info?: Json
