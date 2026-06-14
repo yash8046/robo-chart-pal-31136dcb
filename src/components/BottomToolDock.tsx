@@ -325,7 +325,7 @@ export default function BottomToolDock({
           if (pinnedReorder.isDragging) return;
           setDrawingMode(active ? 'none' : mode);
         }}
-        className="h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
+        className="h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 active:scale-95"
         style={{
           color: active ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.78)',
           background: isOver
@@ -334,8 +334,8 @@ export default function BottomToolDock({
           border: isOver
             ? '1px dashed hsl(var(--primary))'
             : '1px solid hsl(var(--border) / 0.22)',
-          opacity: isMe ? 0.45 : 1,
-          ...(dragProps as any).style,
+          opacity: !isMe && pinnedReorder.isDragging ? 0.6 : 1,
+          ...(draggable ? pinnedReorder.dragStyle(pinnedIdx!) : {}),
         }}
         aria-label={meta.label}
         title={draggable ? `${meta.label} — long-press to drag` : meta.label}
