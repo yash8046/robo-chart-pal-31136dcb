@@ -1,13 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Activity, Bitcoin, CandlestickChart, Briefcase, FlaskConical, Blocks, Zap, BarChart3, CreditCard } from 'lucide-react';
-import { getAvatarPreset } from '@/lib/gamificationEngine';
-import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import { useAuth } from '@/contexts/AuthContext';
-import AchievementIcon from '@/components/AchievementIcon';
-import { useState } from 'react';
-import ProfileSidebar from '@/components/ProfileSidebar';
 import { useFeatureEnabled } from '@/lib/featureFlags';
-import { promptAuth } from '@/lib/guestMode';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Stocks', icon: Activity, group: 'Markets' },
