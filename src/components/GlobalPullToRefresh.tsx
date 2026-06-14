@@ -94,17 +94,19 @@ export default function GlobalPullToRefresh() {
       if (e.touches.length > 1) { activeRef.current = false; commitPull(0); return; }
       move(e.touches[0]?.clientY ?? 0, e);
     };
-    const onMouseDown = (e: MouseEvent) => start(e.clientY, e.target, false);
-    const onMouseMove = (e: MouseEvent) => move(e.clientY, e);
-    const onMouseUp = () => finish();
-
+    // NOTE: Pull-to-refresh is intentionally TOUCH-ONLY.
+    // Previously we also listened on mousedown/mousemove/mouseup, but on
+    // desktop that caused accidental full-page reloads: clicking near the
+    // top of the viewport (e.g. inside a centered popup header, a toast
+    // action button, or any promo dialog) and moving the mouse downward
+    // even a few px armed PTR and reloaded the whole site — users
+    // perceived this as "the website restarting for no reason" right
+    // after a popup appeared. Desktops have a real refresh button; PTR
+    // belongs on touch surfaces only.
     document.addEventListener('touchstart', onTouchStart, { passive: true });
     document.addEventListener('touchmove', onTouchMove, { passive: false });
     document.addEventListener('touchend', finish, { passive: true });
     document.addEventListener('touchcancel', finish, { passive: true });
-    document.addEventListener('mousedown', onMouseDown, { passive: true });
-    document.addEventListener('mousemove', onMouseMove, { passive: false });
-    document.addEventListener('mouseup', onMouseUp, { passive: true });
 
     return () => {
       document.documentElement.classList.remove('ptr-active');
@@ -113,9 +115,6 @@ export default function GlobalPullToRefresh() {
       document.removeEventListener('touchmove', onTouchMove);
       document.removeEventListener('touchend', finish);
       document.removeEventListener('touchcancel', finish);
-      document.removeEventListener('mousedown', onMouseDown);
-      document.removeEventListener('mousemove', onMouseMove);
-      document.removeEventListener('mouseup', onMouseUp);
     };
   }, [commitPull, finish, refreshing]);
 
