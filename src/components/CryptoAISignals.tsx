@@ -472,7 +472,7 @@ export default function CryptoAISignals() {
               label="Overall Insight Strength"
               size={130}
               bias={cfg.color === 'text-gain' ? 'bullish' : cfg.color === 'text-loss' ? 'bearish' : 'neutral'}
-              modelConfidence={showModelConfidence ? result.aiSignal?.confidence : undefined}
+              
             />
 
             <div className="flex items-center gap-1.5 mt-2 text-[9px] text-muted-foreground/70">
