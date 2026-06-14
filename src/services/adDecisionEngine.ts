@@ -36,6 +36,14 @@ let lastAnyAdAt = 0;
 let totalSessionAdCount = 0;
 let navCount = 0;
 let criticalActionDepth = 0;
+let onboardingActive = false;
+
+/**
+ * While true, all ads are suppressed — used during the guided tour and the
+ * first-run onboarding wizard (before the user picks an account region).
+ */
+export function setOnboardingActive(on: boolean) { onboardingActive = on; }
+export function isOnboardingActive() { return onboardingActive; }
 
 function statsFor(p: AdPlacement): PlacementStats {
   if (!stats[p]) stats[p] = { lastShownAt: 0, sessionCount: 0, hourTimestamps: [] };
@@ -135,6 +143,7 @@ export function canShowAd(placement: AdPlacement, opts: { isAdFree?: boolean } =
   if (!cfg) return { allow: false, reason: 'unknown-placement' };
 
   if (!cfg.enabled) { logSkip(placement, 'placement-disabled'); return { allow: false, reason: 'placement-disabled' }; }
+  if (onboardingActive) { logSkip(placement, 'onboarding-active'); return { allow: false, reason: 'onboarding-active' }; }
   if (!flagForPlacement(placement, flags, cfg)) { logSkip(placement, 'feature-flag'); return { allow: false, reason: 'feature-flag' }; }
 
   // Optional remote feature flag (Supabase admin)
