@@ -9,7 +9,7 @@ type Exchange = 'NSE' | 'BSE';
 
 const MARKETS = [
   { value: 'IN' as const, flag: '🇮🇳', label: 'India', full: 'Indian Market' },
-  { value: 'US' as const, flag: '🇺🇸', label: 'US', full: 'US Market' },
+  { value: 'US' as const, flag: '🌍', label: 'Global', full: 'Global Market' },
 ];
 
 export default function MarketRegionToggle() {
