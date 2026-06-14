@@ -97,7 +97,7 @@ export default function CryptoTradeHistory() {
                 onKeyDown={(e) => e.key === 'Enter' && navigate(`/crypto/${encodeURIComponent(trade.pair)}`, { state: { focus: 'fundamentals' } })}
                 className="flex items-center justify-between gap-3 px-4 py-3 active:bg-card/60 transition-colors duration-150 cursor-pointer"
               >
-                <CryptoLogo baseAsset={trade.pair.replace(/USDT$/i, '')} size={32} className="rounded-lg" neutralBackground />
+                <CryptoLogo baseAsset={trade.pair.replace(/USDT$/i, '')} size={32} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono text-[12px] font-semibold text-foreground/85">{pair?.label || trade.pair}</span>
