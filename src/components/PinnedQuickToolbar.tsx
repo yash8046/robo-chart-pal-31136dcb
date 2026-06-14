@@ -32,6 +32,9 @@ export default function PinnedQuickToolbar({
 
   const visible = pinnedTools.slice(0, MAX_VISIBLE);
   const hasActive = activeMode !== 'none';
+  const { reorderPinned } = usePinnedTools();
+  const dragFromRef = useRef<number | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
   // In landscape on phones the dock sits flush at viewport bottom (56px tall),
   // so lift the pinned toolbar above it to avoid overlap.
