@@ -89,9 +89,9 @@ export default function ConfidenceGauge({ value, label = 'Indicator Agreement', 
     <div className={`flex flex-col items-center rounded-lg p-2 ${bgColor}`}>
       <span className="text-[9px] text-muted-foreground font-mono uppercase tracking-wider mb-0.5">{label}</span>
       <svg width={size} height={size * 0.62} viewBox={`0 0 ${size} ${size * 0.62}`}>
-        <path d={arcPath(startDeg, seg1End)} fill="none" stroke="#ef4444" strokeWidth={strokeW} strokeLinecap="round" opacity={0.35} />
-        <path d={arcPath(seg1End, seg2End)} fill="none" stroke="#eab308" strokeWidth={strokeW} opacity={0.35} />
-        <path d={arcPath(seg2End, seg3End)} fill="none" stroke="#22c55e" strokeWidth={strokeW} strokeLinecap="round" opacity={0.35} />
+        {/* Uniform background track in the resolved bias color so the entire gauge
+            reads as a single sentiment (green=bullish, yellow=neutral, red=bearish). */}
+        <path d={arcPath(startDeg, seg3End)} fill="none" stroke={needleColor} strokeWidth={strokeW} strokeLinecap="round" opacity={0.25} />
 
         {pct > 0 && (
           <path d={arcPath(startDeg, needleDeg)} fill="none" stroke={needleColor} strokeWidth={strokeW} strokeLinecap="round" />

@@ -13,6 +13,7 @@ import { getUsdToInrRate, formatMoneyINR } from '@/lib/exchangeRate';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 import ConfidenceGauge from '@/components/ConfidenceGauge';
+import CryptoMultiTimeframeAnalysis from '@/components/CryptoMultiTimeframeAnalysis';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { generateTechnicalSummary, type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import type { OHLCV } from '@/lib/technicalIndicators';
@@ -510,6 +511,9 @@ export default function CryptoAISignals() {
 
           {/* Technical Summary */}
           <TechnicalSummarySection candles={candles} />
+
+          {/* Multi-Timeframe Analysis */}
+          <CryptoMultiTimeframeAnalysis symbol={selectedPair} currentTimeframe={selectedInterval} />
 
           {/* Sentiment */}
           {result.sentiment && <SentimentPanel sentiment={result.sentiment} />}
