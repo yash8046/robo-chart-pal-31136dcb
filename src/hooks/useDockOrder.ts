@@ -57,11 +57,19 @@ export function useDockOrder() {
   const [hidden, setHidden] = useState<DockItemId[]>(() => readHidden());
 
   useEffect(() => {
-    try { localStorage.setItem(ORDER_KEY, JSON.stringify(order)); } catch {}
+    try {
+      const json = JSON.stringify(order);
+      localStorage.setItem(ORDER_KEY, json);
+      window.dispatchEvent(new StorageEvent('storage', { key: ORDER_KEY, newValue: json }));
+    } catch {}
   }, [order]);
 
   useEffect(() => {
-    try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden)); } catch {}
+    try {
+      const json = JSON.stringify(hidden);
+      localStorage.setItem(HIDDEN_KEY, json);
+      window.dispatchEvent(new StorageEvent('storage', { key: HIDDEN_KEY, newValue: json }));
+    } catch {}
   }, [hidden]);
 
   const move = useCallback((id: DockItemId, direction: 'up' | 'down') => {
