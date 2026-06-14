@@ -211,7 +211,10 @@ export function summarizeContextForPrompt(ctx: BotPortfolioContext, currency: Di
   lines.push(`Invested: ${money(ctx.invested, currency)}`);
   lines.push(`Equity: ${money(ctx.equity, currency)}`);
   lines.push(`Total P&L: ${money(ctx.totalPnl, currency)} (${ctx.totalPnlPct.toFixed(2)}%)`);
-  lines.push(`Positions: ${ctx.positionCount} (${ctx.stockCount} stocks, ${ctx.cryptoCount} crypto)`);
+  lines.push(`Positions: ${ctx.positionCount} (${ctx.stockCount} stocks, ${ctx.cryptoCount} crypto, ${ctx.sipCount} SIP)`);
+  if (ctx.sipCount > 0) {
+    lines.push(`SIP holdings: invested=${money(ctx.sipInvested, currency)} value=${money(ctx.sipCurrentValue, currency)} pnl=${money(ctx.sipPnl, currency)}`);
+  }
   if (ctx.positions.length > 0) {
     lines.push('Holdings:');
     ctx.positions.slice(0, 15).forEach((p) => {
