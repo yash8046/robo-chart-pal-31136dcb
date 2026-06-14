@@ -170,9 +170,11 @@ export default function GuidedTour() {
     // element even when surrounding content shifts (images decoding, charts
     // mounting, fonts loading). Cheap because we only setState when the rect
     // actually changes.
-    const startTracking = (el: HTMLElement, initialScrolled: boolean) => {
-      // Seed the throttle so we don't re-scroll the same frame measure() did.
-      let lastScrollAt = initialScrolled ? Date.now() : 0;
+    const startTracking = (el: HTMLElement) => {
+      const freezeAfterCommit = !!s.stableTarget;
+      let committed = false;
+      let stableKey = '';
+      let stableFrames = 0;
       const tick = () => {
         if (cancelled) return;
         if (!visible(el)) {
@@ -180,20 +182,21 @@ export default function GuidedTour() {
           return;
         }
         const r = el.getBoundingClientRect();
-        // Re-scroll into view only if SIGNIFICANTLY off-screen AND it's been
-        // >900ms since the last scroll — gives the page time to settle and
-        // prevents fighting with concurrent smooth scrolls.
-        const offTop = r.bottom < 20;
-        const offBottom = r.top > window.innerHeight - 20;
-        if ((offTop || offBottom) && Date.now() - lastScrollAt > 900) {
-          lastScrollAt = Date.now();
-          el.scrollIntoView({ behavior: 'auto', block: 'center' });
-        }
         const key = `${Math.round(r.top)}|${Math.round(r.left)}|${Math.round(r.width)}|${Math.round(r.height)}`;
+        if (s.stableTarget && !committed) {
+          stableFrames = key === stableKey ? stableFrames + 1 : 0;
+          stableKey = key;
+          if (stableFrames < 2) {
+            rafTrack = requestAnimationFrame(tick);
+            return;
+          }
+        }
         if (key !== lastRectKey) {
           lastRectKey = key;
+          committed = true;
           setRectInfo({ rect: r, step, path: location.pathname });
         }
+        if (freezeAfterCommit && committed) return;
         rafTrack = requestAnimationFrame(tick);
       };
       rafTrack = requestAnimationFrame(tick);
@@ -204,14 +207,16 @@ export default function GuidedTour() {
       const el = document.querySelector<HTMLElement>(s.selector);
       const maxTries = 120; // ~9.6s at 80ms — plenty for the stock page
       if (el && visible(el)) {
-        // Instant scroll for the initial centering so the first spotlight
-        // lands exactly on the element — no smooth-scroll chase.
+        // One instant scroll only. Step 3 is pinned to a viewport band so the
+        // copy never chases or covers the Generate Insight button.
         const r = el.getBoundingClientRect();
-        const needsScroll = r.top < 40 || r.bottom > window.innerHeight - 40;
+        const targetY = s.targetViewportY != null ? window.innerHeight * s.targetViewportY : window.innerHeight / 2;
+        const desiredTop = targetY - r.height / 2;
+        const needsScroll = r.top < 40 || r.bottom > window.innerHeight - 40 || (s.targetViewportY != null && Math.abs(r.top - desiredTop) > 24);
         if (needsScroll) {
-          el.scrollIntoView({ behavior: 'auto', block: 'center' });
+          window.scrollBy({ top: r.top - desiredTop, behavior: 'auto' });
         }
-        startTracking(el, needsScroll);
+        startTracking(el);
       } else if (tries++ < maxTries) {
         pollId = window.setTimeout(measure, 60);
       } else {
