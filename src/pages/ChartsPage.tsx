@@ -618,39 +618,123 @@ export default function ChartsPage() {
           paddingBottom: 0,
         }}
       >
+        {/* Tab selector — only in tab mode while compare is on */}
+        {compareOn && compareLayout === 'tabs' && (
+          <div
+            className="flex-shrink-0 flex items-center gap-1 px-2 h-9 border-b"
+            style={{ background: 'hsl(var(--panel-header))', borderColor: 'hsl(var(--border-color))' }}
+          >
+            {[1, 2].map((n) => {
+              const isActive = activePaneTab === n;
+              const label = n === 1
+                ? (mode === 'stocks'
+                    ? (displayStockSymbol(selectedSymbol) !== selectedSymbol
+                        ? displayStockSymbol(selectedSymbol)
+                        : selectedSymbol)
+                    : (CRYPTO_PAIRS.find((p) => p.symbol === selectedPair)?.label || selectedPair))
+                : (mode === 'stocks'
+                    ? (displayStockSymbol(pane2Symbol) !== pane2Symbol
+                        ? displayStockSymbol(pane2Symbol)
+                        : (pane2Region === 'US' ? pane2Symbol : `${pane2Symbol}.NS`))
+                    : (CRYPTO_PAIRS.find((p) => p.symbol === pane2Pair)?.label || pane2Pair));
+              return (
+                <button
+                  key={n}
+                  onClick={() => setActivePaneTab(n as 1 | 2)}
+                  className={`flex-1 h-7 rounded-md text-xs font-bold truncate transition-all active:scale-[0.98] ${
+                    isActive ? 'text-white' : 'text-muted-foreground/80 hover:text-foreground'
+                  }`}
+                  style={isActive
+                    ? { background: 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(205 78% 47%) 100%)' }
+                    : { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+            <button
+              onClick={() => setCompareOn(false)}
+              className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground active:scale-90"
+              style={{ background: 'hsl(var(--card-bg))', border: '1px solid hsl(var(--border-color))' }}
+              title="Close compare"
+              aria-label="Close compare"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
         <div
-          className={`flex-1 w-full min-w-0 min-h-0 relative flex ${compareOn ? (isPhonePortrait ? 'flex-col' : 'flex-row') : 'flex-col'}`}
+          ref={containerRef}
+          className={`flex-1 w-full min-w-0 min-h-0 relative flex ${
+            compareOn && compareLayout !== 'tabs' ? 'flex-row' : 'flex-col'
+          }`}
           style={{ touchAction: 'none' }}
         >
           {/* Pane 1 (controlled by global header + timeframe bar) */}
-          <div className={`relative min-w-0 min-h-0 ${compareOn ? 'flex-1 basis-0 overflow-hidden' : 'flex-1'}`}>
+          <div
+            className={`relative min-w-0 min-h-0 ${compareOn ? 'overflow-hidden' : 'flex-1'} ${
+              compareOn && compareLayout === 'tabs' && activePaneTab !== 1 ? 'hidden' : ''
+            }`}
+            style={
+              compareOn && compareLayout !== 'tabs'
+                ? { flex: `${effectiveRatio} 1 0`, minWidth: 0 }
+                : compareOn ? { flex: '1 1 0', minWidth: 0, minHeight: 0 } : undefined
+            }
+          >
             {mode === 'stocks'
               ? <TradingChart toolbarLeft chartType={chartType} onChartTypeChange={handleChartTypeChange} smartPaneLabel={compareOn ? 'Main chart' : undefined} />
               : <CryptoChart toolbarLeft chartType={chartType} onChartTypeChange={handleChartTypeChange} smartPaneLabel={compareOn ? 'Main chart' : undefined} />}
           </div>
 
+          {/* Draggable divider — only in resizable split mode */}
+          {compareOn && compareLayout === 'resizable' && (
+            <div
+              ref={dragRef}
+              onPointerDown={startDrag}
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize compare panes"
+              className="relative flex-shrink-0 w-1.5 cursor-col-resize group flex items-center justify-center"
+              style={{ background: 'hsl(var(--border-color))', touchAction: 'none' }}
+            >
+              <div
+                className="absolute inset-y-0 -left-1 -right-1 group-hover:bg-primary/10 group-active:bg-primary/20 transition-colors"
+              />
+              <div
+                className="w-0.5 h-8 rounded-full opacity-60 group-hover:opacity-100"
+                style={{ background: 'hsl(var(--foreground) / 0.4)' }}
+              />
+            </div>
+          )}
+
           {/* Pane 2 — only when compare on */}
           {compareOn && (
             <div
-              className={`relative min-w-0 min-h-0 flex-1 basis-0 overflow-hidden flex flex-col ${
-                isPhonePortrait ? 'border-t' : 'border-l'
+              className={`relative min-w-0 min-h-0 overflow-hidden flex flex-col ${
+                compareLayout === 'tabs' && activePaneTab !== 2 ? 'hidden' : ''
+              } ${compareLayout !== 'tabs' && compareLayout !== 'resizable' ? 'border-l' : ''} ${
+                compareLayout === 'tabs' ? '' : ''
               }`}
-              style={{ borderColor: 'hsl(var(--border-color))' }}
+              style={
+                compareLayout !== 'tabs'
+                  ? { flex: `${1 - effectiveRatio} 1 0`, minWidth: 0, borderColor: 'hsl(var(--border-color))' }
+                  : { flex: '1 1 0', minWidth: 0, minHeight: 0 }
+              }
             >
-              {/* Pane 2 mini-header */}
+              {/* Pane 2 mini-header — hide close button in tabs mode (provided in tab strip) */}
               <div
                 className="h-10 flex-shrink-0 flex items-center gap-1.5 px-2 border-b"
                 style={{ background: 'hsl(var(--panel-header))', borderColor: 'hsl(var(--border-color))' }}
               >
                 <button
                   onClick={() => { setSearchTarget(2); setSearchOpen(true); }}
-                  className="flex items-center gap-1 px-2 h-7 rounded-md transition-colors active:scale-95"
+                  className="flex items-center gap-1 px-2 h-7 rounded-md transition-colors active:scale-95 flex-shrink-0"
                   style={{
                     background: 'rgba(255,255,255,0.04)',
                     border: '1px solid rgba(255,255,255,0.06)',
                   }}
                 >
-                  <span className="text-xs font-bold text-foreground truncate max-w-[140px]">
+                  <span className="text-xs font-bold text-foreground truncate max-w-[120px]">
                     {mode === 'stocks'
                       ? (displayStockSymbol(pane2Symbol) !== pane2Symbol
                           ? displayStockSymbol(pane2Symbol)
@@ -659,7 +743,7 @@ export default function ChartsPage() {
                   </span>
                   <ChevronDown className="w-3 h-3 text-muted-foreground/70" />
                 </button>
-                <div className="flex-1 flex items-center gap-1 overflow-x-auto scrollbar-thin">
+                <div className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto scrollbar-thin">
                   {(mode === 'stocks' ? STOCK_TIMEFRAMES : CRYPTO_INTERVALS.map((i) => i.label)).map((tf) => {
                     const activePane2Tf = mode === 'stocks'
                       ? pane2Timeframe
@@ -685,15 +769,17 @@ export default function ChartsPage() {
                     );
                   })}
                 </div>
-                <button
-                  onClick={() => setCompareOn(false)}
-                  className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground active:scale-90"
-                  style={{ background: 'hsl(var(--card-bg))', border: '1px solid hsl(var(--border-color))' }}
-                  title="Close compare pane"
-                  aria-label="Close compare pane"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+                {compareLayout !== 'tabs' && (
+                  <button
+                    onClick={() => setCompareOn(false)}
+                    className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground active:scale-90 flex-shrink-0"
+                    style={{ background: 'hsl(var(--card-bg))', border: '1px solid hsl(var(--border-color))' }}
+                    title="Close compare pane"
+                    aria-label="Close compare pane"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
               <div className="flex-1 min-h-0 relative">
                 {mode === 'stocks' ? (
@@ -722,6 +808,7 @@ export default function ChartsPage() {
             </div>
           )}
         </div>
+
         {!fullscreen && !isLandscapeSmall && mobileNavInset > 0 && (
           <div className="flex-shrink-0" style={{ height: mobileNavInset }} aria-hidden="true" />
         )}
