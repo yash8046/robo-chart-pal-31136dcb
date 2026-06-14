@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, AlertTriangle, Flame, CalendarCheck, Gem, Sparkles, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, AlertTriangle, Flame, CalendarCheck, Gem, Sparkles, CheckCircle2, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
@@ -20,6 +20,11 @@ import { usePricing } from '@/hooks/usePricing';
 import { usePlayBillingPrices } from '@/hooks/usePlayBillingPrices';
 import { formatLocalPrice, PLAN_CODE_TO_SUBSCRIPTION, type PlanCode } from '@/lib/regionalPricing';
 import { pickBestOffer, type OfferSelection } from '@/lib/playOffers';
+import { useUserRegion } from '@/hooks/useUserRegion';
+import { useAuth } from '@/contexts/AuthContext';
+import { useTradingStore } from '@/stores/tradingStore';
+import { useCryptoStore } from '@/stores/cryptoStore';
+import { VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 
 const COMPACT_FEATURES: Record<'starter_plus' | 'trader' | 'pro', string[]> = {
   starter_plus: ['20 Monthly Credits', '5 Daily Credits', 'Basic AI Reports', 'Trade History', '10 SIP Limit', 'Ads Supported'],
@@ -144,6 +149,7 @@ export default function CreditsPage() {
   } = useSubscription();
   const planLimits = PLAN_LIMITS[plan];
   const [adLoading, setAdLoading] = useState(false);
+  const [cashAdLoading, setCashAdLoading] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
@@ -151,6 +157,13 @@ export default function CreditsPage() {
   const [purchaseCelebration, setPurchaseCelebration] = useState<{ title: string; subtitle: string; creditsAdded?: number } | null>(null);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const { payload: pricingPayload, priceOf: priceOfPlan, creditPackOf } = usePricing();
+  const { user_region } = useUserRegion();
+  const { user } = useAuth();
+  const isGlobalRegion = user_region === 'GLOBAL';
+  // India: +₹25,000 cash. Global: +$2,500 cash (stored as INR via fixed peg
+  // so the displayed USD amount is exact, never drifts with live FX).
+  const cashRewardLabel = isGlobalRegion ? '$2,500' : '₹25,000';
+  const CASH_REWARD_INR = isGlobalRegion ? 2500 * VIRTUAL_USD_INR_RATE : 25_000;
 
   // Native Android: fetch localized prices from Google Play Billing so what we
   // show in the UI always matches what Google charges at checkout (which is
@@ -341,6 +354,74 @@ export default function CreditsPage() {
       toast.error('Something went wrong. Try again.');
     } finally {
       setAdLoading(false);
+    }
+  };
+
+  // Watch a rewarded ad to top up VIRTUAL paper-trading cash. Credits BOTH the
+  // stock and crypto cash pools by the same INR amount, and bumps
+  // initial_balance by the exact same delta so the top-up never inflates
+  // realised/unrealised P&L on the dashboards.
+  const handleWatchAdForCash = async () => {
+    if (cashAdLoading || !Capacitor.isNativePlatform()) return;
+    if (!user) {
+      toast.error('Sign in to claim this reward.');
+      return;
+    }
+    setCashAdLoading(true);
+    try {
+      try {
+        const adResult = await showRewardedAd('CashBoost');
+        if (!adResult.granted || !adResult.adShown) {
+          toast.error('Rewarded ad is not ready. Please try again in a moment.');
+          return;
+        }
+      } catch {
+        toast.error('Rewarded ad failed to show. Please try again.');
+        return;
+      }
+
+      const delta = CASH_REWARD_INR;
+      const { data: rows, error: readErr } = await supabase
+        .from('portfolio_balance')
+        .select('market, balance, initial_balance')
+        .eq('user_id', user.id)
+        .in('market', ['stock', 'crypto']);
+      if (readErr) throw readErr;
+
+      const upserts = (['stock', 'crypto'] as const).map((market) => {
+        const row = rows?.find((r: any) => r.market === market);
+        const curBal = Number(row?.balance ?? 10_000_000);
+        const curInit = Number(row?.initial_balance ?? 10_000_000);
+        return {
+          user_id: user.id,
+          market,
+          balance: curBal + delta,
+          initial_balance: curInit + delta, // bump both so P&L is unchanged
+          currency: 'INR' as const,
+        };
+      });
+
+      const { error: upErr } = await supabase
+        .from('portfolio_balance')
+        .upsert(upserts, { onConflict: 'user_id,market' });
+      if (upErr) throw upErr;
+
+      // Refresh in-memory stores so dashboards reflect the new cash immediately.
+      await Promise.all([
+        useTradingStore.getState().loadFromDB(),
+        useCryptoStore.getState().loadFromDB(),
+      ]).catch(() => {});
+
+      haptics.success();
+      toast.success(`${cashRewardLabel} added to your trading cash!`);
+      setPurchaseCelebration({
+        title: 'Cash Topped Up',
+        subtitle: `${cashRewardLabel} added to your virtual trading balance.`,
+      });
+    } catch (e: any) {
+      toast.error(e?.message || 'Could not credit cash. Try again.');
+    } finally {
+      setCashAdLoading(false);
     }
   };
 
@@ -918,6 +999,40 @@ export default function CreditsPage() {
                 </button>
               </GlassSection>
             )}
+
+            {Capacitor.isNativePlatform() && (
+              <GlassSection className="p-0">
+                <button
+                  onClick={handleWatchAdForCash}
+                  disabled={cashAdLoading}
+                  className="flex w-full items-center gap-3 rounded-3xl p-4 text-left transition-all duration-200 ease-material active:scale-[0.98] disabled:opacity-50"
+                >
+                  <span
+                    className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl"
+                    style={{
+                      background: 'linear-gradient(135deg, hsl(var(--primary) / 0.20), hsl(var(--gain) / 0.14))',
+                      boxShadow: '0 0 18px hsl(var(--primary) / 0.18)',
+                    }}
+                  >
+                    {cashAdLoading ? <Loader2 className="h-5 w-5 animate-spin text-primary" /> : <Wallet className="h-5 w-5 text-primary" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold text-foreground">Watch Ad for {cashRewardLabel} Cash</span>
+                    <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                      Adds virtual trading cash · doesn't count as profit
+                    </span>
+                  </span>
+                  <span
+                    className="grid h-8 shrink-0 items-center rounded-full border px-2.5 text-[10px] font-black text-primary"
+                    style={{ background: 'hsl(var(--primary) / 0.10)', borderColor: 'hsl(var(--primary) / 0.30)' }}
+                  >
+                    +{cashRewardLabel}
+                  </span>
+                </button>
+              </GlassSection>
+            )}
+
+
 
             <GlassSection className="p-3.5">
               <div className="mb-3 flex items-center justify-between gap-3 text-sm font-bold text-foreground">
