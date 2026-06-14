@@ -826,28 +826,6 @@ export default function ChartsPage() {
         />
       )}
 
-      {/* AI comparison modal — opens when Smart wand is clicked while split-screen is active */}
-      {compareOn && (
-        <CompareAnalysisModal
-          open={compareOpen}
-          onClose={() => setCompareOpen(false)}
-          a={{
-            symbol: mode === 'stocks' ? selectedSymbol : selectedPair,
-            mode,
-            label: currentSymbolDisplay,
-          }}
-          b={{
-            symbol: mode === 'stocks' ? pane2Symbol : pane2Pair,
-            mode,
-            label: mode === 'stocks'
-              ? (displayStockSymbol(pane2Symbol) !== pane2Symbol
-                  ? displayStockSymbol(pane2Symbol)
-                  : (pane2Region === 'US' ? pane2Symbol : `${pane2Symbol}.NS`))
-              : (CRYPTO_PAIRS.find((p) => p.symbol === pane2Pair)?.label || pane2Pair),
-          }}
-          timeframe={mode === 'stocks' ? (pane2Timeframe || selectedTimeframe) : (pane2Interval || selectedInterval)}
-        />
-      )}
     </div>
     </DesktopLayout>
   );
