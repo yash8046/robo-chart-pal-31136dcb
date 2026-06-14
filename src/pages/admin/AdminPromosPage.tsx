@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -10,7 +10,10 @@ import { Label } from '@/components/ui/label';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { Loader2, Plus, Trash2, Megaphone, Image as ImageIcon, ExternalLink } from 'lucide-react';
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from '@/components/ui/dialog';
+import { Loader2, Plus, Trash2, Megaphone, Image as ImageIcon, ExternalLink, Pencil, Check } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 
 interface Promo {
@@ -51,6 +54,9 @@ export default function AdminPromosPage() {
   const [list, setList] = useState<Promo[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState<Promo | null>(null);
+  const [editSaveState, setEditSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const editTimer = useRef<number | null>(null);
   const [draft, setDraft] = useState<typeof EMPTY>(() => {
     try {
       const raw = typeof window !== 'undefined' ? window.localStorage.getItem(DRAFT_KEY) : null;
@@ -125,6 +131,67 @@ export default function AdminPromosPage() {
     if (error) toast({ title: 'Delete failed', description: error.message, variant: 'destructive' });
     else { toast({ title: 'Deleted' }); load(); }
   };
+
+  // ---- Live edit (autosave with debounce) ----
+  const isoToLocalInput = (iso: string | null): string => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const openEdit = (p: Promo) => {
+    setEditing({
+      ...p,
+      starts_at: isoToLocalInput(p.starts_at),
+      ends_at: isoToLocalInput(p.ends_at),
+    } as any);
+    setEditSaveState('idle');
+  };
+
+  const patchEdit = (patch: Partial<Promo>) => {
+    setEditing((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...patch };
+      // Debounced autosave
+      if (editTimer.current) window.clearTimeout(editTimer.current);
+      setEditSaveState('saving');
+      editTimer.current = window.setTimeout(() => saveEdit(next), 500);
+      return next;
+    });
+  };
+
+  const saveEdit = async (p: Promo) => {
+    if (!p.id) return;
+    if (!p.title?.trim() || !p.body?.trim()) { setEditSaveState('idle'); return; }
+    const payload = {
+      enabled: p.enabled,
+      title: p.title,
+      body: p.body,
+      image_url: p.image_url || null,
+      badge: p.badge || null,
+      cta_label: p.cta_label || null,
+      cta_url: p.cta_url || null,
+      target_plan: p.target_plan,
+      target_region: p.target_region,
+      priority: Number(p.priority) || 0,
+      starts_at: localDateTimeToIso(p.starts_at as any),
+      ends_at: localDateTimeToIso(p.ends_at as any),
+    };
+    const { error } = await (supabase as any)
+      .from('promo_campaigns').update(payload).eq('id', p.id);
+    if (error) {
+      setEditSaveState('idle');
+      toast({ title: 'Save failed', description: error.message, variant: 'destructive' });
+      return;
+    }
+    setEditSaveState('saved');
+    // Refresh list in background so badges/status update
+    load();
+    window.setTimeout(() => setEditSaveState('idle'), 1200);
+  };
+
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-5xl mx-auto">
@@ -275,7 +342,10 @@ export default function AdminPromosPage() {
                 </div>
                 <div className="flex sm:flex-col items-center gap-2 shrink-0">
                   <Switch checked={p.enabled} onCheckedChange={() => toggle(p)} />
-                  <Button size="icon" variant="ghost" onClick={() => remove(p.id)}>
+                  <Button size="icon" variant="ghost" onClick={() => openEdit(p)} title="Edit">
+                    <Pencil className="h-4 w-4 text-primary" />
+                  </Button>
+                  <Button size="icon" variant="ghost" onClick={() => remove(p.id)} title="Delete">
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </div>
@@ -284,6 +354,119 @@ export default function AdminPromosPage() {
           </ul>
         )}
       </Card>
+
+      {/* Live-edit dialog */}
+      <Dialog open={!!editing} onOpenChange={(v) => { if (!v) setEditing(null); }}>
+        <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between gap-2 pr-6">
+              <span>Edit promo</span>
+              <span className="text-xs font-normal text-muted-foreground inline-flex items-center gap-1">
+                {editSaveState === 'saving' && (<><Loader2 className="h-3 w-3 animate-spin" /> Saving…</>)}
+                {editSaveState === 'saved' && (<><Check className="h-3 w-3 text-emerald-500" /> Saved</>)}
+                {editSaveState === 'idle' && 'Autosaves as you type'}
+              </span>
+            </DialogTitle>
+          </DialogHeader>
+
+          {editing && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label>Title *</Label>
+                  <Input value={editing.title} onChange={(e) => patchEdit({ title: e.target.value })} />
+                </div>
+                <div className="space-y-1">
+                  <Label>Badge</Label>
+                  <Input value={editing.badge || ''} onChange={(e) => patchEdit({ badge: e.target.value })} />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label>Body *</Label>
+                <Textarea rows={3} value={editing.body} onChange={(e) => patchEdit({ body: e.target.value })} />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="flex items-center gap-1"><ImageIcon className="h-3 w-3" /> Image URL</Label>
+                <Input value={editing.image_url || ''} onChange={(e) => patchEdit({ image_url: e.target.value })} />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label>CTA label</Label>
+                  <Input value={editing.cta_label || ''} onChange={(e) => patchEdit({ cta_label: e.target.value })} />
+                </div>
+                <div className="space-y-1">
+                  <Label>CTA URL / route</Label>
+                  <Input value={editing.cta_url || ''} onChange={(e) => patchEdit({ cta_url: e.target.value })} />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="space-y-1">
+                  <Label>Target plan</Label>
+                  <Select value={editing.target_plan} onValueChange={(v: any) => patchEdit({ target_plan: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All</SelectItem>
+                      <SelectItem value="free">Free only</SelectItem>
+                      <SelectItem value="pro">Pro only</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Target region</Label>
+                  <Select value={editing.target_region} onValueChange={(v: any) => patchEdit({ target_region: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All</SelectItem>
+                      <SelectItem value="IN">India</SelectItem>
+                      <SelectItem value="US">US</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Priority</Label>
+                  <Input type="number" value={editing.priority}
+                    onChange={(e) => patchEdit({ priority: Number(e.target.value) || 0 })} />
+                </div>
+                <div className="space-y-1 flex flex-col">
+                  <Label>Enabled</Label>
+                  <div className="flex items-center gap-2 pt-2">
+                    <Switch checked={editing.enabled} onCheckedChange={(c) => patchEdit({ enabled: c })} />
+                    <span className="text-xs text-muted-foreground">{editing.enabled ? 'On' : 'Off'}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label>Starts at (optional)</Label>
+                  <Input type="datetime-local" value={(editing.starts_at as any) || ''}
+                    onChange={(e) => patchEdit({ starts_at: (e.target.value || null) as any })} />
+                </div>
+                <div className="space-y-1">
+                  <Label>Ends at (optional)</Label>
+                  <Input type="datetime-local" value={(editing.ends_at as any) || ''}
+                    onChange={(e) => patchEdit({ ends_at: (e.target.value || null) as any })} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              onClick={() => editing && saveEdit(editing)}
+              disabled={editSaveState === 'saving'}
+            >
+              {editSaveState === 'saving' ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Check className="h-4 w-4 mr-2" />}
+              Save & close
+            </Button>
+            <Button variant="ghost" onClick={() => setEditing(null)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
