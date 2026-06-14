@@ -479,15 +479,15 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour 
           <div>
             <div className="flex items-center gap-1.5">
               <div className="text-[13px] font-bold text-foreground tracking-tight">AI Market Insight</div>
-              <AiTierBadge tier={(result as any)?.aiTier ?? 'free'} showFreeHint={!!result} />
+              <AiTierBadge tier={(tourResult as any)?.aiTier ?? 'free'} showFreeHint={!!tourResult} />
             </div>
             <div className="text-[9px] text-muted-foreground/60 font-mono uppercase tracking-wider">{displaySymbol} · Observational · Non-Advisory</div>
           </div>
         </div>
-        {result && (
+        {tourResult && (
           <button
             onClick={() => gateWithAd(refresh)}
-            disabled={loading}
+            disabled={tourLoading}
             className="w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-95 disabled:opacity-40"
             style={{
               background: 'hsl(0 0% 100% / 0.04)',
@@ -496,26 +496,26 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour 
             }}
             title="Refresh analysis"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-muted-foreground ${loading ? 'animate-spin text-primary' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-muted-foreground ${tourLoading ? 'animate-spin text-primary' : ''}`} />
           </button>
         )}
       </div>
 
-      {loading && !result && <AnalysisSkeleton variant="insight" />}
+      {tourLoading && !tourResult && <AnalysisSkeleton variant="insight" />}
 
-      {error && (
+      {tourError && (
         <GlassCard className="p-3 flex items-center gap-2" glow="hsl(38 92% 50%)">
           <AlertTriangle className="w-3.5 h-3.5 text-warning flex-shrink-0" />
-          <span className="text-[10px] text-warning">{error}</span>
+          <span className="text-[10px] text-warning">{tourError}</span>
         </GlassCard>
       )}
 
-      {result && (
+      {tourResult && (
         <div className="space-y-3 animate-in fade-in duration-500">
           {/* HERO: Confidence Gauge */}
           <GlassCard className="p-5 flex flex-col items-center" glow={cfg.glow}>
             <ConfidenceGauge
-              value={result.confidence}
+              value={tourResult.confidence}
               label="Overall Insight Strength"
               size={130}
               bias={cfg.color === 'text-gain' ? 'bullish' : cfg.color === 'text-loss' ? 'bearish' : 'neutral'}
