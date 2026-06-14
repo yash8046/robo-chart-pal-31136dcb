@@ -58,6 +58,7 @@ export function useAlgoBot() {
   const [messages, setMessages] = useState<BotMessage[]>(() => loadHistory(user?.id));
   const [streaming, setStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const userCtxRef = useRef<{ ts: number; ctx: BotFullUserContext } | null>(null);
 
   useEffect(() => {
     setMessages(loadHistory(user?.id));
