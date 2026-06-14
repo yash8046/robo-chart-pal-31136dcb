@@ -852,13 +852,20 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     const orderIdForSnapshot = data?.order_id || data?.id;
     if (orderIdForSnapshot) {
       const placementCcy: 'INR' | 'USD' = isIndianYahooSymbol(yahooSymbol || symbol) ? 'INR' : 'USD';
-      (supabase as any).rpc('record_limit_order_currency', {
-        _user_id: userId,
-        _order_id: orderIdForSnapshot,
-        _price_currency: placementCcy,
-        _fx_rate: latestUsdToInr || null,
-      }).then(() => {}).catch(() => {});
+      // M1 fix: await the snapshot write so the cron (60s tick) can never
+      // race-fill the order before its price_currency/fx_rate are persisted.
+      try {
+        await (supabase as any).rpc('record_limit_order_currency', {
+          _user_id: userId,
+          _order_id: orderIdForSnapshot,
+          _price_currency: placementCcy,
+          _fx_rate: latestUsdToInr || null,
+        });
+      } catch (e) {
+        console.warn('[placeLimitBuyOrder] currency snapshot failed', e);
+      }
     }
+
 
     await get().loadFromDB();
     window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: get().balance, lockedBalance: get().lockedBalance } }));
