@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { getUsdToInrRate, subscribeToRate, formatAccountPriceFromInr } from '@/lib/exchangeRate';
+import { getUsdToInrRate, subscribeToRate, formatAccountPriceFromInr, formatInCurrency } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { assertFreshStockQuote, isStockMarketOpen, isLikelyMarketHoliday, lastKnownStockPrice, logTradePrice, getMarketSession } from '@/lib/tradePriceSafety';
 import { displayStockSymbol } from '@/lib/displaySymbols';
@@ -13,6 +13,19 @@ import { requireAuth } from '@/lib/guestMode';
 // Notifications/toasts: format amounts in the user's account currency
 // (₹ for India accounts, $ for global accounts) instead of always ₹.
 const formatINR = (v: number) => formatAccountPriceFromInr(v, { decimals: 2 });
+// H1 fix: format a value in an EXPLICIT currency for notifications tied to an
+// order placed in a specific currency. Pass the order's `priceCurrency` snapshot
+// so the alert always shows the same currency the user saw at placement.
+const formatOrderPrice = (inrVal: number, priceCurrency?: 'INR' | 'USD', fxAtPlacement?: number | null) => {
+  if (priceCurrency === 'USD' && fxAtPlacement && fxAtPlacement > 0) {
+    return formatInCurrency(inrVal / fxAtPlacement, 'USD', { decimals: 2 });
+  }
+  if (priceCurrency === 'INR') {
+    return formatInCurrency(inrVal, 'INR', { decimals: 2 });
+  }
+  return formatINR(inrVal);
+};
+
 
 async function getFirstName(): Promise<string> {
   try {
