@@ -41,7 +41,7 @@ const STEPS: Step[] = [
     title: 'Tap to get an AI Insight',
     body: 'Inside any stock or crypto, tap "Generate Insight". The AI reads the chart, indicators and patterns and gives a BULLISH / BEARISH / NEUTRAL bias with reasoning. Each insight costs 1 credit.',
     placement: 'top',
-    navDelay: 1200,
+    navDelay: 0,
   },
   {
     route: '/credits',
@@ -142,7 +142,7 @@ export default function GuidedTour() {
     // needs more time because the chart mounts async, but everything else is
     // near-instant.
     const timeSinceNav = Date.now() - navigatedAtRef.current;
-    const baseDelay = Math.max(s.navDelay ?? 0, 120);
+    const baseDelay = s.navDelay ?? 0;
     const initialDelay = Math.max(0, baseDelay - timeSinceNav);
 
     const visible = (el: HTMLElement) => {
@@ -161,8 +161,9 @@ export default function GuidedTour() {
     // element even when surrounding content shifts (images decoding, charts
     // mounting, fonts loading). Cheap because we only setState when the rect
     // actually changes.
-    const startTracking = (el: HTMLElement) => {
-      let lastScrollAt = 0;
+    const startTracking = (el: HTMLElement, initialScrolled: boolean) => {
+      // Seed the throttle so we don't re-scroll the same frame measure() did.
+      let lastScrollAt = initialScrolled ? Date.now() : 0;
       const tick = () => {
         if (cancelled) return;
         if (!visible(el)) {
@@ -170,14 +171,14 @@ export default function GuidedTour() {
           return;
         }
         const r = el.getBoundingClientRect();
-        // Re-scroll into view only if significantly off-screen AND we haven't
-        // scrolled in the last 700ms — prevents a smooth-scroll feedback loop
-        // when layout shifts repeatedly (e.g. stock page mounting chart + AI card).
-        const offTop = r.bottom < 40;
-        const offBottom = r.top > window.innerHeight - 40;
-        if ((offTop || offBottom) && Date.now() - lastScrollAt > 700) {
+        // Re-scroll into view only if SIGNIFICANTLY off-screen AND it's been
+        // >900ms since the last scroll — gives the page time to settle and
+        // prevents fighting with concurrent smooth scrolls.
+        const offTop = r.bottom < 20;
+        const offBottom = r.top > window.innerHeight - 20;
+        if ((offTop || offBottom) && Date.now() - lastScrollAt > 900) {
           lastScrollAt = Date.now();
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.scrollIntoView({ behavior: 'auto', block: 'center' });
         }
         const key = `${Math.round(r.top)}|${Math.round(r.left)}|${Math.round(r.width)}|${Math.round(r.height)}`;
         if (key !== lastRectKey) {
@@ -197,12 +198,13 @@ export default function GuidedTour() {
         // Instant scroll for the initial centering so the first spotlight
         // lands exactly on the element — no smooth-scroll chase.
         const r = el.getBoundingClientRect();
-        if (r.top < 40 || r.bottom > window.innerHeight - 40) {
+        const needsScroll = r.top < 40 || r.bottom > window.innerHeight - 40;
+        if (needsScroll) {
           el.scrollIntoView({ behavior: 'auto', block: 'center' });
         }
-        startTracking(el);
+        startTracking(el, needsScroll);
       } else if (tries++ < maxTries) {
-        pollId = window.setTimeout(measure, 80);
+        pollId = window.setTimeout(measure, 60);
       } else {
         if (step < STEPS.length - 1) setStep(step + 1);
         else finish();
