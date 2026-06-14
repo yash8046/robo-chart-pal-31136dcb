@@ -195,8 +195,57 @@ function isSimilarPrice(candidatePrice: number, recent: RecentlyViewedStock[]) {
 
 export type RegionPreference = 'IN' | 'US';
 
-export function getRecommendations(regionPref: RegionPreference = 'IN'): RecommendationStock[] {
-  const cacheKey = `${RECOMMENDATIONS_CACHE_KEY}:${regionPref}`;
+export interface RecommendationOptions {
+  /** Symbols the user has saved to their watchlist. Surfaced as a secondary tier. */
+  watchlistSymbols?: string[];
+  /** Symbols the user currently holds open positions in. Surfaced as a tertiary tier. */
+  holdingsSymbols?: string[];
+}
+
+function buildRecommendation(
+  candidate: Omit<RecommendationStock, 'reason' | 'tag' | 'score'>,
+  index: number,
+  recent: RecentlyViewedStock[],
+  topSectors: string[],
+  preferUs: boolean,
+): RecommendationStock {
+  const candidateIsUs = isUsCandidate(candidate.symbol);
+  const regionMatch = candidateIsUs === preferUs;
+  const sectorMatch = topSectors.includes(candidate.sector);
+  const highMomentum = Math.abs(candidate.changePercent) >= 2;
+  const similarPrice = isSimilarPrice(candidate.price, recent);
+  const explorationBoost = index % 3 === 0 ? 2 : 0;
+  const score =
+    (regionMatch ? 12 : 0) +
+    (sectorMatch ? 8 : 0) +
+    (similarPrice ? 4 : 0) +
+    momentumWeight(candidate.changePercent) +
+    explorationBoost +
+    ((candidate.volume || 0) > 5_000_000 ? 2 : 0);
+  const tag: RecommendationStock['tag'] = sectorMatch
+    ? `Popular in ${candidate.sector}`
+    : highMomentum
+      ? 'High movement today'
+      : explorationBoost
+        ? 'Trending'
+        : 'Based on your activity';
+  const reason = sectorMatch
+    ? `Because you viewed ${candidate.sector}`
+    : highMomentum
+      ? 'High movement today'
+      : similarPrice
+        ? 'Similar price range'
+        : 'Trending in your interest';
+  return { ...candidate, score, reason, tag };
+}
+
+export function getRecommendations(
+  regionPref: RegionPreference = 'IN',
+  options: RecommendationOptions = {},
+): RecommendationStock[] {
+  const watchlistSymbols = options.watchlistSymbols ?? [];
+  const holdingsSymbols = options.holdingsSymbols ?? [];
+  const cacheKey = `${RECOMMENDATIONS_CACHE_KEY}:${regionPref}:${watchlistSymbols.join(',')}|${holdingsSymbols.join(',')}`;
   try {
     const cached = sessionStorage.getItem(cacheKey);
     if (cached) return JSON.parse(cached);
@@ -206,49 +255,66 @@ export function getRecommendations(regionPref: RegionPreference = 'IN'): Recomme
   const recent = getRecentlyViewedStocks();
   const viewedSymbols = new Set(recent.map((stock) => stock.symbol));
   const topSectors = getTopSectors(recent);
-  // If the user has activity, infer their dominant region from views; otherwise honour the prop.
+  // Infer region from views when the user has activity; otherwise honour the prop.
   const recentUs = recent.filter((s) => isUsCandidate(s.symbol)).length;
   const recentIn = recent.length - recentUs;
   const preferUs = recent.length > 0 ? recentUs >= recentIn : regionPref === 'US';
 
-  const ranked = STOCK_CANDIDATES
-    .filter((candidate) => !viewedSymbols.has(candidate.symbol))
-    .map((candidate, index) => {
-      const candidateIsUs = isUsCandidate(candidate.symbol);
-      const regionMatch = candidateIsUs === preferUs;
-      const sectorMatch = topSectors.includes(candidate.sector);
-      const highMomentum = Math.abs(candidate.changePercent) >= 2;
-      const similarPrice = isSimilarPrice(candidate.price, recent);
-      const explorationBoost = index % 3 === 0 ? 2 : 0;
-      const score =
-        (regionMatch ? 12 : 0) +
-        (sectorMatch ? 8 : 0) +
-        (similarPrice ? 4 : 0) +
-        momentumWeight(candidate.changePercent) +
-        explorationBoost +
-        ((candidate.volume || 0) > 5_000_000 ? 2 : 0);
-      const tag: RecommendationStock['tag'] = sectorMatch
-        ? `Popular in ${candidate.sector}`
-        : highMomentum
-          ? 'High movement today'
-          : explorationBoost
-            ? 'Trending'
-            : 'Based on your activity';
-      const reason = sectorMatch
-        ? `Because you viewed ${candidate.sector}`
-        : highMomentum
-          ? 'High movement today'
-          : similarPrice
-            ? 'Similar price range'
-            : 'Trending in your interest';
-      return { ...candidate, score, reason, tag };
-    })
+  const watchSet = new Set(watchlistSymbols);
+  const holdSet = new Set(holdingsSymbols);
+
+  // Tier 1: NEW stocks — never viewed, not in watchlist, not in holdings.
+  // These let the user explore the market beyond what they already track.
+  const newCandidates = STOCK_CANDIDATES
+    .filter((c) => !viewedSymbols.has(c.symbol) && !watchSet.has(c.symbol) && !holdSet.has(c.symbol))
+    .map((c, i) => buildRecommendation(c, i, recent, topSectors, preferUs))
     .sort((a, b) => b.score - a.score);
 
-  // Within the preferred region first, then a sprinkle from the other region for discovery.
-  const preferred = ranked.filter((s) => isUsCandidate(s.symbol) === preferUs).slice(0, 5);
-  const other = ranked.filter((s) => isUsCandidate(s.symbol) !== preferUs).slice(0, 1);
-  const recommendations = [...preferred, ...other].slice(0, 6);
+  const preferredNew = newCandidates.filter((s) => isUsCandidate(s.symbol) === preferUs);
+  const otherNew = newCandidates.filter((s) => isUsCandidate(s.symbol) !== preferUs);
+
+  // Tier 2: watchlist symbols the user has saved but isn't actively viewing.
+  const watchlistRecs = watchlistSymbols
+    .map((sym) => STOCK_CANDIDATES.find((c) => c.symbol === sym))
+    .filter((c): c is Omit<RecommendationStock, 'reason' | 'tag' | 'score'> => Boolean(c))
+    .map((c, i) => ({
+      ...buildRecommendation(c, i, recent, topSectors, preferUs),
+      tag: 'Based on your activity' as const,
+      reason: 'From your watchlist',
+    }));
+
+  // Tier 3: holdings.
+  const holdingsRecs = holdingsSymbols
+    .filter((sym) => !watchSet.has(sym))
+    .map((sym) => STOCK_CANDIDATES.find((c) => c.symbol === sym))
+    .filter((c): c is Omit<RecommendationStock, 'reason' | 'tag' | 'score'> => Boolean(c))
+    .map((c, i) => ({
+      ...buildRecommendation(c, i, recent, topSectors, preferUs),
+      tag: 'Based on your activity' as const,
+      reason: 'From your holdings',
+    }));
+
+  // Mix: NEW stocks first (4 from preferred region, 1 from other for discovery),
+  // then 1 watchlist pick, then 1 holding — capped at 6 total. Falls back to
+  // pure new-stock list when the user has no watchlist/holdings yet.
+  const seen = new Set<string>();
+  const dedupe = (arr: RecommendationStock[]) => arr.filter((s) => {
+    if (seen.has(s.symbol)) return false;
+    seen.add(s.symbol);
+    return true;
+  });
+
+  const newSlice = dedupe([...preferredNew.slice(0, 4), ...otherNew.slice(0, 1)]);
+  const watchSlice = dedupe(watchlistRecs).slice(0, 1);
+  const holdSlice = dedupe(holdingsRecs).slice(0, 1);
+
+  let recommendations = [...newSlice, ...watchSlice, ...holdSlice];
+  // Backfill to 6 if watchlist/holdings were empty.
+  if (recommendations.length < 6) {
+    const fill = dedupe([...preferredNew, ...otherNew]).slice(0, 6 - recommendations.length);
+    recommendations = [...recommendations, ...fill];
+  }
+  recommendations = recommendations.slice(0, 6);
 
   try {
     sessionStorage.setItem(cacheKey, JSON.stringify(recommendations));

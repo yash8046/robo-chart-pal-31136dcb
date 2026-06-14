@@ -10,16 +10,16 @@ const REGIONS = [
   {
     code: 'IN' as const,
     flag: '🇮🇳',
-    title: 'India (NSE)',
-    desc: 'Trade Indian equities with a virtual balance of',
+    title: 'India',
+    desc: 'Start paper trading with a virtual balance of',
     amount: '₹1,00,00,000',
     balance: 10000000,
   },
   {
     code: 'US' as const,
     flag: '🇺🇸',
-    title: 'United States',
-    desc: 'Trade US equities with a virtual balance of',
+    title: 'Global',
+    desc: 'Start paper trading with a virtual balance of',
     amount: '$1,00,000',
     balance: 100000,
   },
@@ -119,7 +119,7 @@ export default function GuestRegionPicker() {
         <DialogHeader>
           <DialogTitle>Choose your market</DialogTitle>
           <DialogDescription>
-            Pick the region you want to start paper trading in. You can switch any time.
+            This only sets your default currency and starting balance — you can trade in both Indian and US markets from anywhere in the app. Switch any time.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 mt-2">
