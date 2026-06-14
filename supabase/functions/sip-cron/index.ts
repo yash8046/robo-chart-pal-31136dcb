@@ -327,9 +327,11 @@ async function processSip(
     const chargeMarket: ChargeMarket = assetType === "crypto"
       ? "crypto"
       : sipMarket === "US" ? "us_stock" : "in_stock";
+    // H6 fix: don't fall back to a hardcoded 85.5 — fetch live FX so US-stock
+    // SIPs use the actual rate, not a stale constant that drifts with markets.
     const usdInr = priceData.source?.startsWith("binance@")
-      ? Number(priceData.source.split("@")[1]) || 85.5
-      : 85.5;
+      ? Number(priceData.source.split("@")[1]) || await fetchUsdToInr()
+      : await fetchUsdToInr();
     const charges = calculateCharges({
       market: chargeMarket,
       mode: "sip",
