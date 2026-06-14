@@ -117,7 +117,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
     if (symbol !== lastSymbol.current) {
       lastSymbol.current = symbol;
       const cacheKey = `${symbol}-${yahooSymbol || ''}-${timeframe}-${marketRegion}`;
-      const cached = cache.get(cacheKey);
+      const cached = readCache(cacheKey);
       if (cached && cached.expiry > Date.now()) {
         setResult(cached.result);
         setError(null);
