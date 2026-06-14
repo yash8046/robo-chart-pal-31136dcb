@@ -70,7 +70,7 @@ export default function ChartsPage() {
 
   // Multi-chart compare state
   const [compareOn, setCompareOn] = useState(false);
-  const [compareOpen, setCompareOpen] = useState(false);
+  
   const [searchTarget, setSearchTarget] = useState<1 | 2>(1);
   const [pane2Symbol, setPane2Symbol] = useState<string>('^BSESN');
   const [pane2Region, setPane2Region] = useState<'IN' | 'US'>('IN');
