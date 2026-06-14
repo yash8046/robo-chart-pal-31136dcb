@@ -162,6 +162,7 @@ export default function GuidedTour() {
     // mounting, fonts loading). Cheap because we only setState when the rect
     // actually changes.
     const startTracking = (el: HTMLElement) => {
+      let lastScrollAt = 0;
       const tick = () => {
         if (cancelled) return;
         if (!visible(el)) {
@@ -169,8 +170,13 @@ export default function GuidedTour() {
           return;
         }
         const r = el.getBoundingClientRect();
-        // Auto-scroll into view if the element is mostly off-screen.
-        if (r.bottom < 40 || r.top > window.innerHeight - 40) {
+        // Re-scroll into view only if significantly off-screen AND we haven't
+        // scrolled in the last 700ms — prevents a smooth-scroll feedback loop
+        // when layout shifts repeatedly (e.g. stock page mounting chart + AI card).
+        const offTop = r.bottom < 40;
+        const offBottom = r.top > window.innerHeight - 40;
+        if ((offTop || offBottom) && Date.now() - lastScrollAt > 700) {
+          lastScrollAt = Date.now();
           el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
         const key = `${Math.round(r.top)}|${Math.round(r.left)}|${Math.round(r.width)}|${Math.round(r.height)}`;
@@ -188,11 +194,11 @@ export default function GuidedTour() {
       const el = document.querySelector<HTMLElement>(s.selector);
       const maxTries = 120; // ~9.6s at 80ms — plenty for the stock page
       if (el && visible(el)) {
-        // Commit immediately, then keep tracking — no artificial "stability"
-        // wait, the rAF loop handles ongoing layout shifts smoothly.
+        // Instant scroll for the initial centering so the first spotlight
+        // lands exactly on the element — no smooth-scroll chase.
         const r = el.getBoundingClientRect();
         if (r.top < 40 || r.bottom > window.innerHeight - 40) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.scrollIntoView({ behavior: 'auto', block: 'center' });
         }
         startTracking(el);
       } else if (tries++ < maxTries) {
