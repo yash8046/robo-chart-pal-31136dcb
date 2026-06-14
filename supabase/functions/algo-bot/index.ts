@@ -86,6 +86,7 @@ interface ReqBody {
   history?: { role: 'user' | 'assistant'; content: string }[];
   portfolioSummary?: string;
   redFlagsSummary?: string;
+  userSummary?: string;
 }
 
 const COST: Record<string, number> = { chat: 1, analyze: 2, report: 3 };
