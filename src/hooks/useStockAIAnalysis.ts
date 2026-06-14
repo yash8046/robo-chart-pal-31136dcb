@@ -138,8 +138,8 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
     }
 
     // Check cache first with smart TTL
-    const cached = cache.get(cacheKey);
-    if (cached && cached.expiry > Date.now()) {
+    const cached = readCache(cacheKey);
+    if (cached) {
       setResult(cached.result);
       // Cache hit still consumes a credit — signal caller to client-deduct.
       return true;
