@@ -7,6 +7,7 @@ import { useCredits } from '@/hooks/useCredits';
 import MessageBubble from './MessageBubble';
 import QuickActions, { type QuickAction } from './QuickActions';
 import { buildPortfolioContext } from '@/lib/algoBotContext';
+import { useSipHoldingsLive } from '@/hooks/useSipLivePrices';
 import { detectRedFlags } from '@/lib/redFlagDetector';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
 import { useAuth } from '@/contexts/AuthContext';
