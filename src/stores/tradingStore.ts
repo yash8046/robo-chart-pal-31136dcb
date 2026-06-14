@@ -112,13 +112,16 @@ async function notifyLimitFill(args: {
   limitPrice: number;
   fillPrice: number;
   orderId: string;
+  priceCurrency?: 'INR' | 'USD';
+  fxRateAtPlacement?: number | null;
 }) {
-  const { symbol, stockName, side, quantity, limitPrice, fillPrice, orderId } = args;
+  const { symbol, stockName, side, quantity, limitPrice, fillPrice, orderId, priceCurrency, fxRateAtPlacement } = args;
   const name = await getFirstName();
   const ticker = displayStockSymbol(symbol);
   const sideLabel = side === 'sell' ? 'Sell' : 'Buy';
   const title = `Hi ${name}, limit ${side === 'sell' ? 'sell' : 'buy'} filled: ${ticker}`;
-  const body = `${quantity} ${stockName ? `${stockName} ` : ''}${sideLabel} @ ${formatINR(fillPrice)} (target ${formatINR(limitPrice)})`;
+  const fmt = (v: number) => formatOrderPrice(v, priceCurrency, fxRateAtPlacement);
+  const body = `${quantity} ${stockName ? `${stockName} ` : ''}${sideLabel} @ ${fmt(fillPrice)} (target ${fmt(limitPrice)})`;
   try { toast.success(title, { description: body }); } catch {}
   await sendPush({
     title, body, category: 'price_alert',
@@ -127,6 +130,7 @@ async function notifyLimitFill(args: {
       quantity: String(quantity),
       limit_price: String(limitPrice),
       fill_price: String(fillPrice),
+      price_currency: priceCurrency || 'INR',
       dedupe_key: `limit_fill:${orderId}`,
       url: `/#/stocks/${encodeURIComponent(symbol)}`,
     },
@@ -136,24 +140,30 @@ async function notifyLimitFill(args: {
 async function notifyBracketFill(args: {
   symbol: string; leg: 'stop_loss' | 'target'; quantity: number;
   triggerPrice: number; fillPrice: number; pnl: number; orderId: string;
+  priceCurrency?: 'INR' | 'USD';
+  fxRateAtPlacement?: number | null;
 }) {
-  const { symbol, leg, quantity, triggerPrice, fillPrice, pnl, orderId } = args;
+  const { symbol, leg, quantity, triggerPrice, fillPrice, pnl, orderId, priceCurrency, fxRateAtPlacement } = args;
   const name = await getFirstName();
   const ticker = displayStockSymbol(symbol);
   const label = leg === 'stop_loss' ? 'Stop Loss' : 'Target Profit';
   const title = `Hi ${name}, ${label} triggered: ${ticker}`;
-  const body = `${quantity} share${quantity === 1 ? '' : 's'} exited @ ${formatINR(fillPrice)} (trigger ${formatINR(triggerPrice)}) · P&L: ${formatINR(pnl)}`;
+  const fmt = (v: number) => formatOrderPrice(v, priceCurrency, fxRateAtPlacement);
+  const body = `${quantity} share${quantity === 1 ? '' : 's'} exited @ ${fmt(fillPrice)} (trigger ${fmt(triggerPrice)}) · P&L: ${fmt(pnl)}`;
   await sendPush({
     title, body, category: 'price_alert',
     data: {
       type: leg === 'stop_loss' ? 'stop_loss_triggered' : 'target_triggered',
       symbol, quantity: String(quantity),
       trigger_price: String(triggerPrice), fill_price: String(fillPrice),
-      pnl: String(pnl), dedupe_key: `bracket_fill:${orderId}`,
+      pnl: String(pnl),
+      price_currency: priceCurrency || 'INR',
+      dedupe_key: `bracket_fill:${orderId}`,
       url: `/#/stocks/${encodeURIComponent(symbol)}`,
     },
   });
 }
+
 
 
 
