@@ -415,7 +415,7 @@ function UpdatedAgo({ timestamp }: { timestamp: number }) {
   );
 }
 
-export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?: string; yahooSymbol?: string } = {}) {
+export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour = false }: { symbol?: string; yahooSymbol?: string; guidedTour?: boolean } = {}) {
   const { selectedSymbol, selectedTimeframe, setSelectedTimeframe, marketRegion } = useTradingStore();
   useActiveCurrency(); // re-render when display currency toggles
   const analysisSymbol = symbolProp || selectedSymbol;
@@ -442,21 +442,24 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
   const lastTrackedTsRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!result || loading) return;
+    if (guidedTour || !result || loading) return;
     // Dedupe by result timestamp so cached re-renders / remounts don't double-count
     const ts = (result as any)?.timestamp ?? null;
     if (ts !== null && lastTrackedTsRef.current === ts) return;
     lastTrackedTsRef.current = ts;
 
     awardXP('AI_INSIGHT_USED');
-  }, [result, loading, awardXP, unlockAchievement]);
+  }, [guidedTour, result, loading, awardXP, unlockAchievement]);
 
-  const detailedKey = result?.detailedSignal || result?.signal || 'hold';
-  const cfg = signalConfig[detailedKey as keyof typeof signalConfig] || signalConfig[result?.signal as keyof typeof signalConfig] || signalConfig.hold;
+  const tourResult = guidedTour ? null : result;
+  const tourLoading = guidedTour ? false : loading;
+  const tourError = guidedTour ? null : error;
+  const detailedKey = tourResult?.detailedSignal || tourResult?.signal || 'hold';
+  const cfg = signalConfig[detailedKey as keyof typeof signalConfig] || signalConfig[tourResult?.signal as keyof typeof signalConfig] || signalConfig.hold;
   const Icon = cfg.icon;
-  const displayReasoning = result ? convertDollarTextToInr(result.reasoning, usdToInr) : '';
-  const displayPositiveFactors = result?.positiveFactors?.map(f => convertDollarTextToInr(f, usdToInr)) || [];
-  const displayNegativeFactors = result?.negativeFactors?.map(f => convertDollarTextToInr(f, usdToInr)) || [];
+  const displayReasoning = tourResult ? convertDollarTextToInr(tourResult.reasoning, usdToInr) : '';
+  const displayPositiveFactors = tourResult?.positiveFactors?.map(f => convertDollarTextToInr(f, usdToInr)) || [];
+  const displayNegativeFactors = tourResult?.negativeFactors?.map(f => convertDollarTextToInr(f, usdToInr)) || [];
 
   return (
     <div className="flex flex-col gap-3">
