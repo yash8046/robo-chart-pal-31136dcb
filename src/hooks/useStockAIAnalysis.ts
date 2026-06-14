@@ -224,7 +224,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         timestamp: Date.now(),
       };
 
-      cache.set(cacheKey, { result: newResult, expiry: Date.now() + ttl });
+      writeCache(cacheKey, { result: newResult, expiry: Date.now() + ttl });
       setResult(newResult);
     } catch (e: any) {
       console.error(`Stock AI analysis error (${symbol}):`, e);
