@@ -259,122 +259,13 @@ export default function GuidedTour() {
       ? rectInfo.rect
       : null;
 
-
-  // ── Demo-step rendering (dummy stock + AI Insight) ──────────────────────
-  if (s.demo === 'ai-insight') {
-    const cardW = Math.min(320, vw - 32);
-    return (
-      <div className="fixed inset-0 z-[10000] animate-fade-in">
-        <div
-          onClick={finish}
-          className="absolute inset-0"
-          style={{
-            background: 'hsl(var(--background) / 0.82)',
-            backdropFilter: 'blur(4px)',
-            WebkitBackdropFilter: 'blur(4px)',
-          }}
-        />
-
-        {/* Dummy stock card centered */}
-        <div
-          className="absolute left-1/2 -translate-x-1/2 rounded-2xl border border-primary/40 bg-card/95 shadow-2xl p-4 animate-scale-in"
-          style={{
-            top: Math.max(80, vh / 2 - 240),
-            width: cardW,
-            boxShadow:
-              '0 0 0 4px hsl(var(--primary) / 0.15), 0 0 40px 6px hsl(var(--primary) / 0.45)',
-          }}
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Demo • NSE
-              </div>
-              <div className="text-base font-extrabold text-foreground mt-0.5">DEMOCO</div>
-              <div className="text-[11px] text-muted-foreground">Demo Industries Ltd</div>
-            </div>
-            <div className="text-right">
-              <div className="text-lg font-extrabold text-foreground tabular-nums">₹1,432.50</div>
-              <div className="text-[11px] font-bold text-emerald-400 flex items-center gap-1 justify-end">
-                <TrendingUp className="w-3 h-3" /> +1.85%
-              </div>
-            </div>
-          </div>
-
-          {/* Fake sparkline */}
-          <div className="mt-3 h-14 rounded-lg bg-background/60 border border-white/5 grid place-items-center overflow-hidden">
-            <svg viewBox="0 0 200 50" className="w-full h-full">
-              <defs>
-                <linearGradient id="tourSpark" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity="0.4" />
-                  <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M0,38 L20,32 L40,34 L60,26 L80,28 L100,20 L120,22 L140,14 L160,18 L180,10 L200,12 L200,50 L0,50 Z"
-                fill="url(#tourSpark)"
-              />
-              <path
-                d="M0,38 L20,32 L40,34 L60,26 L80,28 L100,20 L120,22 L140,14 L160,18 L180,10 L200,12"
-                stroke="hsl(var(--primary))"
-                strokeWidth="2"
-                fill="none"
-              />
-            </svg>
-          </div>
-
-          {/* Mock AI insight result */}
-          <div className="mt-3 rounded-xl border border-emerald-400/30 bg-emerald-400/5 p-3">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-emerald-400/15 grid place-items-center">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                  AI Insight • Sample
-                </div>
-                <div className="text-[13px] font-extrabold text-foreground">BULLISH BIAS · 68%</div>
-              </div>
-            </div>
-            <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-              Price holding above the 50-EMA with rising volume. RSI 58 — momentum building, no
-              overbought signal yet.
-            </p>
-          </div>
-
-          {/* Glowing CTA button (mock) */}
-          <div className="mt-3 h-11 rounded-xl bg-primary text-primary-foreground font-bold text-sm grid place-items-center animate-pulse">
-            <span className="flex items-center gap-1.5">
-              <BarChart3 className="w-4 h-4" /> Generate AI Insight · 1 credit
-            </span>
-          </div>
-        </div>
-
-        {/* Tooltip below the demo card */}
-        {renderTooltip({
-          s,
-          step,
-          totalSteps: STEPS.length,
-          tipStyle: {
-            left: Math.max(12, (vw - Math.min(TIP_W, vw - 24)) / 2),
-            bottom: 24,
-            width: Math.min(TIP_W, vw - 24),
-          },
-          next,
-          prev,
-          finish,
-        })}
-      </div>
-    );
-  }
-
-  // Spotlight box (clamped)
-  const r = rect
+  // Spotlight box (clamped) — based on the validated rect for the current step.
+  const r = validRect
     ? {
-        top: Math.max(8, rect.top - PADDING),
-        left: Math.max(8, rect.left - PADDING),
-        width: Math.min(vw - 16, rect.width + PADDING * 2),
-        height: Math.min(vh - 16, rect.height + PADDING * 2),
+        top: Math.max(8, validRect.top - PADDING),
+        left: Math.max(8, validRect.left - PADDING),
+        width: Math.min(vw - 16, validRect.width + PADDING * 2),
+        height: Math.min(vh - 16, validRect.height + PADDING * 2),
       }
     : null;
 
