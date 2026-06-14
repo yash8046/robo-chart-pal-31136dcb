@@ -722,6 +722,12 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
   },
 
   checkLimitOrders: async () => {
+    // BUG-08 fix: serialize concurrent checkLimitOrders invocations.
+    // Multiple triggers (timer + post-place setTimeout + manual refresh) could
+    // overlap and race on the same `pending` order, causing double-fills.
+    // We use a module-level in-flight promise as a mutex.
+    if (cryptoCheckInFlight) return cryptoCheckInFlight;
+    cryptoCheckInFlight = (async () => {
     const state = get();
     const pending = state.limitOrders.filter((o) => o.status === 'pending');
     if (pending.length === 0) return;
