@@ -574,22 +574,32 @@ export default function ChartsPage() {
           {/* RIGHT: Explain/Compare + Smart + Fullscreen + Split + Landscape */}
           <div className="flex items-center gap-1.5">
             {compareOn ? (
-              <button
-                onClick={() => setCompareOpen(true)}
-                className="group relative flex items-center justify-center gap-1.5 h-9 px-2.5 min-w-[80px] rounded-xl overflow-hidden transition-all duration-300 active:scale-95"
-                style={{
-                  background: 'linear-gradient(135deg, hsl(280 80% 60% / 0.22) 0%, hsl(var(--primary) / 0.14) 100%)',
-                  border: '1px solid hsl(280 80% 60% / 0.45)',
-                  backdropFilter: 'blur(14px) saturate(160%)',
-                  WebkitBackdropFilter: 'blur(14px) saturate(160%)',
-                  boxShadow: '0 4px 16px -2px hsl(280 80% 60% / 0.35)',
-                }}
-                title="AI compares both charts side-by-side"
-                aria-label="Compare both charts with AI"
-              >
-                <GitCompareArrows className="w-3.5 h-3.5 text-primary drop-shadow-[0_0_6px_hsl(280_80%_60%/0.8)]" />
-                <span className="text-[11px] font-bold tracking-tight text-foreground">Compare</span>
-              </button>
+              <div className="flex items-center gap-1">
+                <div className="relative flex items-center">
+                  <span
+                    className="absolute -top-1 -left-1 z-10 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white pointer-events-none"
+                    style={{ background: 'hsl(var(--primary))', boxShadow: '0 0 6px hsl(var(--primary) / 0.6)' }}
+                  >1</span>
+                  <ExplainChartButton
+                    symbol={mode === 'stocks' ? selectedSymbol : selectedPair}
+                    mode={mode}
+                    timeframe={mode === 'stocks' ? selectedTimeframe : selectedInterval}
+                    compact
+                  />
+                </div>
+                <div className="relative flex items-center">
+                  <span
+                    className="absolute -top-1 -left-1 z-10 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white pointer-events-none"
+                    style={{ background: 'hsl(280 80% 60%)', boxShadow: '0 0 6px hsl(280 80% 60% / 0.6)' }}
+                  >2</span>
+                  <ExplainChartButton
+                    symbol={mode === 'stocks' ? pane2Symbol : pane2Pair}
+                    mode={mode}
+                    timeframe={mode === 'stocks' ? pane2Timeframe : pane2Interval}
+                    compact
+                  />
+                </div>
+              </div>
             ) : (
               <ExplainChartButton
                 symbol={mode === 'stocks' ? selectedSymbol : selectedPair}
