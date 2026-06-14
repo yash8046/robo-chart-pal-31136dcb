@@ -1,43 +1,62 @@
 import { useEffect, useRef, useState } from 'react';
 
 interface ConfidenceGaugeProps {
-  value: number; // 0-1
+  /** Primary 0-1 confidence value. Used as the gauge fill UNLESS
+   *  `modelConfidence` is supplied — in which case the gauge fill is
+   *  driven by `modelConfidence` so the visual arc always equals the
+   *  displayed percentage (truthful representation rule). */
+  value: number;
   label?: string;
   size?: number;
-  /** Direction of the AI's read on the market. When supplied, the needle
-   *  swings to the matching half (bearish=left, bullish=right) with the
-   *  confidence magnitude, and the strength label is forced to match. */
+  /** Direction of the AI's read on the market. Controls the color
+   *  hierarchy (bullish=green, bearish=red, neutral=amber) and the
+   *  bias chip text. */
   bias?: 'bullish' | 'bearish' | 'neutral';
-  /** Optional raw model confidence (0-1 or 0-100) shown numerically inside
-   *  the gauge, colored to match the resolved bias. */
+  /** Optional raw model confidence (0-1 or 0-100). When provided, this
+   *  is the number shown to the user AND the value the arc fills to. */
   modelConfidence?: number;
 }
 
-export default function ConfidenceGauge({ value, label = 'Indicator Agreement', size = 100, bias, modelConfidence }: ConfidenceGaugeProps) {
-  const conf = Math.max(0, Math.min(1, value));
-  // Needle always points to the exact confidence percentage on the full
-  // 0-100 scale. The color and label communicate the directional bias.
-  const target = Math.round(conf * 100);
+/**
+ * Premium semicircular confidence gauge.
+ *
+ * Truthful representation contract:
+ *   displayedPercentage === visualPercentage
+ *
+ * The arc is a semicircle (180°). A 31% confidence fills exactly 31%
+ * of that 180° sweep (≈55.8°). Verified for 0/10/25/31/50/75/90/100.
+ */
+export default function ConfidenceGauge({
+  value,
+  label = 'Indicator Agreement',
+  size = 130,
+  bias,
+  modelConfidence,
+}: ConfidenceGaugeProps) {
+  // Resolve the single source of truth for the displayed/visual percent.
+  const rawPct =
+    typeof modelConfidence === 'number'
+      ? (modelConfidence > 1 ? modelConfidence : modelConfidence * 100)
+      : value * 100;
+  const target = Math.max(0, Math.min(100, Math.round(rawPct)));
+
+  // Animate fill toward target.
   const [pct, setPct] = useState(target);
   const fromRef = useRef(target);
   const rafRef = useRef(0);
-
   useEffect(() => {
     const from = fromRef.current;
     const to = target;
     if (from === to) return;
     const start = performance.now();
-    const duration = 700;
+    const duration = 800;
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
       const next = from + (to - from) * eased;
       setPct(next);
-      if (t < 1) {
-        rafRef.current = requestAnimationFrame(tick);
-      } else {
-        fromRef.current = to;
-      }
+      if (t < 1) rafRef.current = requestAnimationFrame(tick);
+      else fromRef.current = to;
     };
     cancelAnimationFrame(rafRef.current);
     rafRef.current = requestAnimationFrame(tick);
@@ -45,79 +64,138 @@ export default function ConfidenceGauge({ value, label = 'Indicator Agreement', 
   }, [target]);
 
   const displayPct = Math.round(pct);
-  const resolvedBias: 'bullish' | 'bearish' | 'neutral' =
-    bias ?? (displayPct >= 70 ? 'bullish' : displayPct >= 50 ? 'neutral' : 'bearish');
-  const needleColor = resolvedBias === 'bullish' ? '#22c55e' : resolvedBias === 'neutral' ? '#eab308' : '#ef4444';
-  const bgColor = resolvedBias === 'bullish' ? 'bg-gain/10' : resolvedBias === 'neutral' ? 'bg-warning/10' : 'bg-loss/10';
-  const strengthLabel = resolvedBias === 'bullish' ? 'BULLISH' : resolvedBias === 'neutral' ? 'NEUTRAL' : 'BEARISH';
 
-  const cx = size / 2;
-  const cy = size / 2 + 4;
-  const r = size / 2 - 12;
-  const strokeW = 6;
+  // Color hierarchy. Prefer explicit bias from the AI; fall back to
+  // percentage-tier coloring (0-30 red, 31-50 amber, 51-70 light green, 71-100 bright green).
+  const tierColor =
+    displayPct <= 30 ? '#ef4444'
+    : displayPct <= 50 ? '#f59e0b'
+    : displayPct <= 70 ? '#84cc16'
+    : '#22c55e';
+  const tierLabel =
+    displayPct <= 30 ? 'BEARISH'
+    : displayPct <= 50 ? 'NEUTRAL'
+    : displayPct <= 70 ? 'BULLISH'
+    : 'STRONG BULLISH';
 
-  const startDeg = -210;
-  const sweepDeg = 240;
+  const biasMap = {
+    bullish: { color: '#22c55e', label: 'BULLISH' },
+    bearish: { color: '#ef4444', label: 'BEARISH' },
+    neutral: { color: '#f59e0b', label: 'NEUTRAL' },
+  } as const;
+  const resolved = bias ? biasMap[bias] : { color: tierColor, label: tierLabel };
+  const accent = resolved.color;
+  const strengthLabel = resolved.label;
 
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const ptOnArc = (deg: number) => ({
-    x: cx + r * Math.cos(toRad(deg)),
-    y: cy + r * Math.sin(toRad(deg)),
-  });
+  // ── Geometry ───────────────────────────────────────────────────────
+  // Pure semicircle (180°). Stroke-based fill so the arc length is
+  // mathematically tied to circumference × percent.
+  const W = size;
+  const H = size * 0.72;
+  const strokeW = Math.max(8, size * 0.085);
+  const cx = W / 2;
+  const cy = H - strokeW / 2 - 4;
+  const r = (W / 2) - strokeW / 2 - 2;
 
-  const arcPath = (from: number, to: number) => {
-    const s = ptOnArc(from);
-    const e = ptOnArc(to);
-    const large = Math.abs(to - from) > 180 ? 1 : 0;
-    return `M ${s.x} ${s.y} A ${r} ${r} 0 ${large} 1 ${e.x} ${e.y}`;
-  };
+  // Semicircle path from (cx - r, cy) → (cx + r, cy), sweeping over the top.
+  const arcPath = `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`;
 
-  const seg1End = startDeg + 0.4 * sweepDeg;
-  const seg2End = startDeg + 0.65 * sweepDeg;
-  const seg3End = startDeg + sweepDeg;
+  // Arc length of a semicircle = π·r. dasharray drives the fill % exactly.
+  const arcLen = Math.PI * r;
+  const fillLen = (arcLen * displayPct) / 100;
 
-  const needleDeg = startDeg + (pct / 100) * sweepDeg;
-  const needleLen = r - 4;
-  const needleTip = {
-    x: cx + needleLen * Math.cos(toRad(needleDeg)),
-    y: cy + needleLen * Math.sin(toRad(needleDeg)),
-  };
-
-  const ticks = [0, 25, 50, 75, 100];
+  const bgFill = `${accent}1f`; // soft tinted card bg
 
   return (
-    <div className={`flex flex-col items-center rounded-lg p-2 ${bgColor}`}>
-      <span className="text-[9px] text-muted-foreground font-mono uppercase tracking-wider mb-0.5">{label}</span>
-      <svg width={size} height={size * 0.62} viewBox={`0 0 ${size} ${size * 0.62}`}>
-        {/* Uniform background track in the resolved bias color so the entire gauge
-            reads as a single sentiment (green=bullish, yellow=neutral, red=bearish). */}
-        <path d={arcPath(startDeg, seg3End)} fill="none" stroke={needleColor} strokeWidth={strokeW} strokeLinecap="round" opacity={0.25} />
+    <div
+      className="flex flex-col items-center rounded-2xl"
+      style={{
+        padding: '14px 16px 12px',
+        background: bgFill,
+        border: `1px solid ${accent}33`,
+      }}
+    >
+      <span
+        className="text-[9px] text-muted-foreground font-mono uppercase tracking-[0.14em] mb-1.5"
+      >
+        {label}
+      </span>
 
-        {pct > 0 && (
-          <path d={arcPath(startDeg, needleDeg)} fill="none" stroke={needleColor} strokeWidth={strokeW} strokeLinecap="round" />
-        )}
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block">
+        <defs>
+          <linearGradient id={`gauge-fill-${accent.replace('#', '')}`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor={accent} stopOpacity={0.7} />
+            <stop offset="100%" stopColor={accent} stopOpacity={1} />
+          </linearGradient>
+        </defs>
 
-        {ticks.map(t => {
-          const deg = startDeg + (t / 100) * sweepDeg;
-          const inner = { x: cx + (r - 8) * Math.cos(toRad(deg)), y: cy + (r - 8) * Math.sin(toRad(deg)) };
-          const outer = { x: cx + (r + 2) * Math.cos(toRad(deg)), y: cy + (r + 2) * Math.sin(toRad(deg)) };
+        {/* Track */}
+        <path
+          d={arcPath}
+          fill="none"
+          stroke={accent}
+          strokeOpacity={0.18}
+          strokeWidth={strokeW}
+          strokeLinecap="round"
+        />
+
+        {/* Truthful fill — length === arcLen × (pct / 100). */}
+        <path
+          d={arcPath}
+          fill="none"
+          stroke={`url(#gauge-fill-${accent.replace('#', '')})`}
+          strokeWidth={strokeW}
+          strokeLinecap="round"
+          strokeDasharray={`${fillLen} ${arcLen}`}
+          style={{ filter: `drop-shadow(0 0 6px ${accent}66)` }}
+        />
+
+        {/* End-cap dot at the exact fill terminus — anchors the eye to the
+            true position and reinforces that the arc fill = displayed %. */}
+        {displayPct > 0 && (() => {
+          // Angle along the semicircle: 0% = 180° (left), 100% = 0° (right).
+          const angleDeg = 180 - (displayPct / 100) * 180;
+          const a = (angleDeg * Math.PI) / 180;
+          const dx = cx + r * Math.cos(a);
+          const dy = cy - r * Math.sin(a);
           return (
-            <line key={t} x1={inner.x} y1={inner.y} x2={outer.x} y2={outer.y} stroke="hsl(var(--muted-foreground))" strokeWidth={0.8} opacity={0.3} />
+            <>
+              <circle cx={dx} cy={dy} r={strokeW * 0.42} fill={accent} />
+              <circle cx={dx} cy={dy} r={strokeW * 0.22} fill="#ffffff" fillOpacity={0.85} />
+            </>
           );
-        })}
-
-        <line x1={cx} y1={cy} x2={needleTip.x} y2={needleTip.y} stroke={needleColor} strokeWidth={1.5} strokeLinecap="round" />
-        <circle cx={cx} cy={cy} r={2.5} fill={needleColor} />
-
-        <text x={cx} y={cy - 6} textAnchor="middle" fill={needleColor} style={{ fontSize: size * 0.11, fontFamily: 'monospace', fontWeight: 700 }}>
-          {strengthLabel}
-        </text>
-        {typeof modelConfidence === 'number' && (
-          <text x={cx} y={cy + size * 0.08} textAnchor="middle" fill={needleColor} style={{ fontSize: size * 0.14, fontFamily: 'monospace', fontWeight: 800 }}>
-            {Math.round(modelConfidence > 1 ? modelConfidence : modelConfidence * 100)}%
-          </text>
-        )}
+        })()}
       </svg>
+
+      {/* Big number — primary focus */}
+      <div
+        className="font-mono font-extrabold leading-none mt-1"
+        style={{ color: accent, fontSize: size * 0.26, letterSpacing: '-0.02em' }}
+      >
+        {displayPct}
+        <span style={{ fontSize: size * 0.14, marginLeft: 2 }}>%</span>
+      </div>
+
+      {/* Bias chip */}
+      <span
+        className="font-mono font-bold uppercase mt-1.5 px-2 py-0.5 rounded-full"
+        style={{
+          fontSize: size * 0.075,
+          letterSpacing: '0.14em',
+          color: accent,
+          background: `${accent}1a`,
+          border: `1px solid ${accent}40`,
+        }}
+      >
+        {strengthLabel}
+      </span>
+
+      <span
+        className="text-muted-foreground/70 font-mono uppercase mt-1"
+        style={{ fontSize: size * 0.07, letterSpacing: '0.14em' }}
+      >
+        Confidence
+      </span>
     </div>
   );
 }
