@@ -453,24 +453,26 @@ export default function ChartsPage() {
             paddingRight: `calc(0.75rem + ${safeRightInset})`,
           }}
         >
-          {/* LEFT: Symbol + dropdown */}
+          {/* LEFT: Symbol + dropdown — hidden in side-by-side compare (pane headers own it) */}
           <div className="relative flex items-center h-full">
-            <button
-              onClick={() => { setSearchTarget(1); setSearchOpen(!searchOpen); }}
-              className="flex items-center gap-1.5 px-2.5 h-9 rounded-lg transition-colors active:scale-95"
-              style={{
-                background: searchOpen ? 'rgba(94, 234, 212, 0.08)' : 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(255, 255, 255, 0.06)',
-                fontFamily: '"Inter", -apple-system, system-ui, sans-serif',
-              }}
-            >
-              <span className="text-sm font-bold text-foreground truncate max-w-[180px] tracking-tight">
-                {compareOn && compareLayout !== 'stacked' ? 'Compare' : currentSymbol}
-              </span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 text-muted-foreground/70 flex-shrink-0 transition-transform duration-200 ${searchOpen ? 'rotate-180' : ''}`}
-              />
-            </button>
+            {!(compareOn && compareLayout !== 'stacked') && (
+              <button
+                onClick={() => { setSearchTarget(1); setSearchOpen(!searchOpen); }}
+                className="flex items-center gap-1.5 px-2.5 h-9 rounded-lg transition-colors active:scale-95"
+                style={{
+                  background: searchOpen ? 'rgba(94, 234, 212, 0.08)' : 'rgba(255, 255, 255, 0.04)',
+                  border: '1px solid rgba(255, 255, 255, 0.06)',
+                  fontFamily: '"Inter", -apple-system, system-ui, sans-serif',
+                }}
+              >
+                <span className="text-sm font-bold text-foreground truncate max-w-[180px] tracking-tight">
+                  {currentSymbol}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-muted-foreground/70 flex-shrink-0 transition-transform duration-200 ${searchOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+            )}
 
             {/* Dropdown */}
             {searchOpen && (
