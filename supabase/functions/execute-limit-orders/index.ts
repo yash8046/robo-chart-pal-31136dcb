@@ -327,7 +327,7 @@ Deno.serve(async (req) => {
     results.push(`Found ${pendingCount} active order(s)`);
     await trace({ stage: "pending_orders_loaded", pending_count: pendingCount });
 
-    if (!orders?.length) {
+    if (!orders.length) {
       await supabase.from("order_execution_runs").update({
         finished_at: new Date().toISOString(),
         pending_count: 0,
