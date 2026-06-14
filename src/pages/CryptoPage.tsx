@@ -26,6 +26,7 @@ import DailyMissionsButton from '@/components/DailyMissionsButton';
 
 import AchievementIcon from '@/components/AchievementIcon';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
+import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
 import RecentlyViewedCrypto from '@/components/RecentlyViewedCrypto';
 import CryptoRecommendedForYou from '@/components/CryptoRecommendedForYou';
@@ -172,7 +173,7 @@ export default function CryptoPage() {
   const { credits } = useCredits();
   const isLowCredits = credits !== null && credits <= 4;
   const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
-  const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
+  const avatarPresetId = getCurrentAvatarPresetId(user);
   const avatarPreset = getAvatarPreset(avatarPresetId);
   const handleProfileClick = () => {
     if (!user || isGuest) {

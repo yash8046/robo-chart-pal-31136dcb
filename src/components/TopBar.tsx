@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useCredits } from '@/hooks/useCredits';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
+import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import AchievementIcon from '@/components/AchievementIcon';
 import ProfileSidebar from '@/components/ProfileSidebar';
 import NotificationCenter from '@/components/NotificationCenter';
@@ -27,7 +28,7 @@ export default function TopBar() {
     { to: '/strategy-builder', label: 'Strategy', icon: Blocks },
   ];
 
-  const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
+  const avatarPresetId = getCurrentAvatarPresetId(user);
   const avatarPreset = getAvatarPreset(avatarPresetId);
 
   return (

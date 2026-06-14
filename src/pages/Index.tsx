@@ -36,6 +36,7 @@ import DailyMissionsButton from '@/components/DailyMissionsButton';
 import AchievementIcon from '@/components/AchievementIcon';
 import DesktopLayout from '@/components/DesktopLayout';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
+import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import { supabase } from '@/integrations/supabase/client';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { useAndroidStatusBar } from '@/hooks/useAndroidStatusBar';
@@ -175,7 +176,7 @@ const Index = () => {
   const watchlistMap = new Map(watchlist.map(w => [w.symbol, w]));
 
   const userInitial = user?.email?.charAt(0).toUpperCase() || 'U';
-  const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
+  const avatarPresetId = getCurrentAvatarPresetId(user);
   const avatarPreset = getAvatarPreset(avatarPresetId);
   const handleProfileClick = () => {
     if (!user || isGuest) {

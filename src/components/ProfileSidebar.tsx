@@ -18,6 +18,7 @@ import { useSipTransactions } from '@/hooks/useSipData';
 import { useCredits } from '@/hooks/useCredits';
 import { PLAN_LIMITS, useSubscription } from '@/hooks/useSubscription';
 import { getAvatarPreset } from '@/lib/gamificationEngine';
+import { getCurrentAvatarPresetId } from '@/lib/currentAvatar';
 import { calculateTradingProfit } from '@/lib/tradingProfit';
 import AchievementIcon from '@/components/AchievementIcon';
 
@@ -60,7 +61,7 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
 
   const userName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Trader';
   const userEmail = user?.email || '';
-  const avatarPresetId = user?.user_metadata?.avatar_preset || 'default';
+  const avatarPresetId = getCurrentAvatarPresetId(user);
   const avatarPreset = getAvatarPreset(avatarPresetId);
   const planLabel = PLAN_LIMITS[plan]?.label || 'Free';
   const planBadgeClass = getPlanBadgeClass(plan);

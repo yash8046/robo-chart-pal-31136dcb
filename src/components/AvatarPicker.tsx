@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import AchievementIcon from '@/components/AchievementIcon';
 import { useGamificationContext } from '@/contexts/GamificationContext';
 import { toast } from 'sonner';
+import { getCurrentAvatarPresetId, setCurrentAvatarPresetId } from '@/lib/currentAvatar';
 
 interface Props {
   onClose: () => void;
@@ -14,7 +15,7 @@ interface Props {
 export default function AvatarPicker({ onClose }: Props) {
   const { user } = useAuth();
   const { trackFeatureUse } = useGamificationContext();
-  const currentId = user?.user_metadata?.avatar_preset || 'default';
+  const currentId = getCurrentAvatarPresetId(user);
   const [selected, setSelected] = useState(currentId);
   const [saving, setSaving] = useState(false);
 
@@ -44,17 +45,19 @@ export default function AvatarPicker({ onClose }: Props) {
       return;
     }
 
-    // Pull the fresh user from the server so the cached session has the new metadata
-    // BEFORE we reload — otherwise the next render uses stale localStorage data.
+    // Persist locally so EVERY consumer (TopBar, ProfileSidebar, DesktopSidebar,
+    // Index, CryptoPage, ProfilePage) shows the new avatar immediately AND after
+    // reload — even though the cached JWT in localStorage still holds the OLD
+    // user_metadata until the access token actually refreshes.
+    setCurrentAvatarPresetId(user.id, selected);
+
+    // Best-effort: refresh the session so user_metadata catches up server-side.
     try { await supabase.auth.refreshSession(); } catch {}
-    try { await supabase.auth.getUser(); } catch {}
 
     trackFeatureUse('avatar_changed').catch(() => {});
     toast.success('Avatar updated');
     setSaving(false);
     onClose();
-    // Hard reload guarantees every consumer (TopBar, ProfileSidebar, DesktopSidebar)
-    // picks up the new metadata in one frame without stale-closure issues.
     setTimeout(() => window.location.reload(), 50);
   };
 
