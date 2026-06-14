@@ -25,15 +25,29 @@ const REGIONS = [
   },
 ];
 
+const TOUR_KEY = 'tour_completed_v7';
+
 export default function GuestRegionPicker() {
   const [open, setOpen] = useState(false);
   const setMarketRegion = useTradingStore((s) => s.setMarketRegion);
 
   useEffect(() => {
-    const check = () => {
+    // Tour is "blocking" if the body class is set OR the tour hasn't been
+    // completed yet (covers the brief window before GuidedTour mounts and
+    // applies the class — otherwise we'd flash the region dialog underneath).
+    const isTourBlocking = () => {
       try {
         const tourPreview = new URLSearchParams(window.location.search).get('tour') === '1';
-        if (tourPreview || document.body.classList.contains('guided-tour-active')) {
+        if (tourPreview) return true;
+        if (document.body.classList.contains('guided-tour-active')) return true;
+        if (!localStorage.getItem(TOUR_KEY)) return true;
+      } catch {}
+      return false;
+    };
+
+    const check = () => {
+      try {
+        if (isTourBlocking()) {
           setOpen(false);
           return false;
         }
@@ -45,16 +59,21 @@ export default function GuestRegionPicker() {
       } catch {}
       return false;
     };
-    // Run several times — handles cases where guest flag is set just after mount
-    // (e.g. landing-page "Get Started" or first-launch native auto-guest).
+
     check();
-    const t1 = setTimeout(check, 150);
-    const t2 = setTimeout(check, 800);
+    // Re-check whenever the guided-tour body class is toggled — this fires
+    // the moment the tour finishes so the dialog appears immediately after.
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    // Light interval as a belt-and-braces for the localStorage flag write
+    // (no storage event fires in the same tab).
+    const poll = window.setInterval(check, 600);
     const unsub = subscribeGuestMode((on) => { if (on) check(); });
     const onFocus = () => check();
     window.addEventListener('focus', onFocus);
     return () => {
-      clearTimeout(t1); clearTimeout(t2);
+      observer.disconnect();
+      window.clearInterval(poll);
       unsub();
       window.removeEventListener('focus', onFocus);
     };
