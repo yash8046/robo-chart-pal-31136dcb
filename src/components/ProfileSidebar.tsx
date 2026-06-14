@@ -202,7 +202,15 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
             />
           </div>
 
-          <div className="h-px bg-border/60" />
+          <div
+            aria-hidden
+            style={{
+              height: '1px',
+              background: 'hsl(var(--border-color))',
+              transform: 'translateZ(0)',
+              backfaceVisibility: 'hidden',
+            }}
+          />
 
           {/* Menu items */}
           <div className="space-y-0.5">
