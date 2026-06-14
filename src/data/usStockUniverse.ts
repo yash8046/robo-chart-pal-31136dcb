@@ -348,6 +348,7 @@ export const US_STOCK_UNIVERSE: UsStockEntry[] = [
   { symbol: 'KKR', name: 'KKR', sector: 'Financials', domain: 'kkr.com' },
   { symbol: 'APO', name: 'Apollo Global Management', sector: 'Financials', domain: 'apollo.com' },
   { symbol: 'ARES', name: 'Ares Management', sector: 'Financials', domain: 'aresmgmt.com' },
+  { symbol: 'SPCX', name: 'Cambria SPAC & New Issue ETF', sector: 'Financials', domain: 'cambriafunds.com' },
 ];
 
 export const US_STOCK_SET = new Set<string>(US_STOCK_UNIVERSE.map((s) => s.symbol));

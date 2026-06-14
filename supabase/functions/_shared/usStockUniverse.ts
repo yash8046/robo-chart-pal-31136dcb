@@ -167,6 +167,7 @@ export const US_STOCK_POOL: UsStockMini[] = [
   { symbol: "AAL", name: "American Airlines" }, { symbol: "LUV", name: "Southwest" },
   { symbol: "BX", name: "Blackstone" }, { symbol: "KKR", name: "KKR" },
   { symbol: "APO", name: "Apollo" }, { symbol: "ARES", name: "Ares Management" },
+  { symbol: "SPCX", name: "Cambria SPAC & New Issue ETF" },
 ];
 
 export const US_POOL: string[] = US_STOCK_POOL.map((s) => s.symbol);
