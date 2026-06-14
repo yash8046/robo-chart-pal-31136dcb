@@ -178,6 +178,115 @@ function firstNameFrom(full: string | null | undefined, email: string | null | u
   return null;
 }
 
+function normalizeProfileRegion(raw: unknown): 'IN' | 'US' | null {
+  const value = String(raw || '').toUpperCase();
+  if (value === 'GLOBAL' || value === 'US' || value === 'USA' || value === 'UNITED_STATES') return 'US';
+  if (value === 'INDIA' || value === 'IN') return 'IN';
+  return null;
+}
+
+function displayCurrencyFor(region: 'IN' | 'US' | null, raw?: unknown): DisplayCurrency {
+  const value = String(raw || '').toUpperCase();
+  if (value === 'USD' || region === 'US') return 'USD';
+  return 'INR';
+}
+
+function money(valueInInr: number, currency: DisplayCurrency, decimals = 0): string {
+  const safe = Number.isFinite(valueInInr) ? valueInInr : 0;
+  if (currency === 'USD') {
+    const usd = safe / VIRTUAL_USD_INR_RATE;
+    const sign = usd < 0 ? '-' : '';
+    return `${sign}$${Math.abs(usd).toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+  }
+  const sign = safe < 0 ? '-' : '';
+  return `${sign}₹${Math.abs(safe).toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+}
+
+function inferSipMarket(symbol: string, assetType: string, plans: any[], profileRegion: 'IN' | 'US' | null): 'IN' | 'US' {
+  if (assetType === 'crypto') return 'US';
+  const plan = plans.find((p) => p.symbol === symbol && (p.asset_type || 'stock') === assetType);
+  const strategy = String(plan?.strategy || '');
+  if (strategy.includes('market:US')) return 'US';
+  if (strategy.includes('market:IN')) return 'IN';
+  if (symbol.includes('.NS') || symbol.includes('.BO') || symbol.startsWith('^')) return 'IN';
+  return profileRegion === 'US' ? 'US' : 'IN';
+}
+
+async function fetchSipCurrentPriceInr(symbol: string, assetType: string, market: 'IN' | 'US'): Promise<number> {
+  try {
+    if (assetType === 'crypto') {
+      const pair = symbol.endsWith('USDT') ? symbol : `${symbol}USDT`;
+      const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${pair}`);
+      if (!r.ok) return 0;
+      const d = await r.json();
+      const usdPrice = Number(d.price) || 0;
+      if (usdPrice <= 0) return 0;
+      const usdToInr = await getUsdToInrRate().catch(() => getCachedUsdToInrRate());
+      return usdPrice * usdToInr;
+    }
+
+    const yahooSymbol = symbol.includes('.') || symbol.startsWith('^') ? symbol : market === 'US' ? symbol : `${symbol}.NS`;
+    const data = await fetchYahooFinanceData(yahooSymbol, '1D', false, market, true, true);
+    const live = Number(data.regularMarketPrice || data.candles?.[data.candles.length - 1]?.close || 0);
+    if (live <= 0) return 0;
+    const sourceCurrency = String(data.currency || '').toUpperCase();
+    if (sourceCurrency === 'USD' || market === 'US') {
+      const usdToInr = await getUsdToInrRate().catch(() => getCachedUsdToInrRate());
+      return live * usdToInr;
+    }
+    return live;
+  } catch {
+    return 0;
+  }
+}
+
+async function buildSipSummary(sipPlans: any[], sipHoldings: any[], profileRegion: 'IN' | 'US' | null): Promise<BotSipSummary> {
+  const activePlans = sipPlans.filter((x) => (x.status || 'active') === 'active');
+  const monthlyCommitment = activePlans.reduce((s, x) => s + Number(x.monthly_budget || 0), 0);
+  const rawHoldings = await Promise.all(sipHoldings.map(async (h) => {
+    const assetType = h.asset_type === 'crypto' ? 'crypto' : 'stock';
+    const market = inferSipMarket(h.symbol, assetType, sipPlans, profileRegion);
+    const qty = Number(h.total_qty || 0);
+    const invested = Number(h.total_invested || 0);
+    const avg = Number(h.avg_price || 0);
+    const currentPrice = await fetchSipCurrentPriceInr(h.symbol, assetType, market);
+    const effectivePrice = currentPrice > 0 ? currentPrice : avg;
+    const currentValue = effectivePrice * qty;
+    const chargeMarket: ChargeMarket = assetType === 'crypto' ? 'crypto' : market === 'US' ? 'us_stock' : 'in_stock';
+    const exitFee = estimateExitCharges(chargeMarket, currentValue);
+    const pnl = currentValue - invested - exitFee;
+    const pnlPct = invested > 0 ? (pnl / invested) * 100 : 0;
+    return {
+      symbol: h.symbol,
+      assetType,
+      invested,
+      qty,
+      avg,
+      currentPrice: effectivePrice,
+      currentValue,
+      pnl,
+      pnlPct,
+      charges: exitFee,
+    };
+  }));
+
+  const totalInvested = rawHoldings.reduce((s, h) => s + h.invested, 0);
+  const currentValue = rawHoldings.reduce((s, h) => s + h.currentValue, 0);
+  const totalPnl = rawHoldings.reduce((s, h) => s + h.pnl, 0);
+  return {
+    activePlans: activePlans.length,
+    monthlyCommitment,
+    holdingsCount: sipHoldings.length,
+    totalInvested,
+    currentValue,
+    totalPnl,
+    totalPnlPct: totalInvested > 0 ? (totalPnl / totalInvested) * 100 : 0,
+    stockHoldings: rawHoldings.filter((h) => h.assetType === 'stock').length,
+    cryptoHoldings: rawHoldings.filter((h) => h.assetType === 'crypto').length,
+    topHoldings: rawHoldings.sort((a, b) => Math.abs(b.pnl) - Math.abs(a.pnl)).slice(0, 5),
+  };
+}
+
 export async function buildUserContext(userId: string): Promise<BotFullUserContext> {
   if (!userId) return { profile: null, sip: null };
   try {
