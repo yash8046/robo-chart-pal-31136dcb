@@ -132,6 +132,67 @@ export default function AdminPromosPage() {
     else { toast({ title: 'Deleted' }); load(); }
   };
 
+  // ---- Live edit (autosave with debounce) ----
+  const isoToLocalInput = (iso: string | null): string => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const openEdit = (p: Promo) => {
+    setEditing({
+      ...p,
+      starts_at: isoToLocalInput(p.starts_at),
+      ends_at: isoToLocalInput(p.ends_at),
+    } as any);
+    setEditSaveState('idle');
+  };
+
+  const patchEdit = (patch: Partial<Promo>) => {
+    setEditing((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...patch };
+      // Debounced autosave
+      if (editTimer.current) window.clearTimeout(editTimer.current);
+      setEditSaveState('saving');
+      editTimer.current = window.setTimeout(() => saveEdit(next), 500);
+      return next;
+    });
+  };
+
+  const saveEdit = async (p: Promo) => {
+    if (!p.id) return;
+    if (!p.title?.trim() || !p.body?.trim()) { setEditSaveState('idle'); return; }
+    const payload = {
+      enabled: p.enabled,
+      title: p.title,
+      body: p.body,
+      image_url: p.image_url || null,
+      badge: p.badge || null,
+      cta_label: p.cta_label || null,
+      cta_url: p.cta_url || null,
+      target_plan: p.target_plan,
+      target_region: p.target_region,
+      priority: Number(p.priority) || 0,
+      starts_at: localDateTimeToIso(p.starts_at as any),
+      ends_at: localDateTimeToIso(p.ends_at as any),
+    };
+    const { error } = await (supabase as any)
+      .from('promo_campaigns').update(payload).eq('id', p.id);
+    if (error) {
+      setEditSaveState('idle');
+      toast({ title: 'Save failed', description: error.message, variant: 'destructive' });
+      return;
+    }
+    setEditSaveState('saved');
+    // Refresh list in background so badges/status update
+    load();
+    window.setTimeout(() => setEditSaveState('idle'), 1200);
+  };
+
+
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-5xl mx-auto">
       <div className="flex items-center gap-2">
