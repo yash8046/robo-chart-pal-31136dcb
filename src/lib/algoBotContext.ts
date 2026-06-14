@@ -191,10 +191,10 @@ function displayCurrencyFor(region: 'IN' | 'US' | null, raw?: unknown): DisplayC
   return 'INR';
 }
 
-function money(valueInInr: number, currency: DisplayCurrency, decimals = 0): string {
+function money(valueInInr: number, currency: DisplayCurrency, decimals = 0, kind: 'market' | 'cash' = 'market'): string {
   const safe = Number.isFinite(valueInInr) ? valueInInr : 0;
   if (currency === 'USD') {
-    const usd = safe / VIRTUAL_USD_INR_RATE;
+    const usd = safe / (kind === 'cash' ? VIRTUAL_USD_INR_RATE : getCachedUsdToInrRate());
     const sign = usd < 0 ? '-' : '';
     return `${sign}$${Math.abs(usd).toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
   }
