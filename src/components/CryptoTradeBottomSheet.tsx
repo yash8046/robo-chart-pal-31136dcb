@@ -146,6 +146,8 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   const orderPriceInr = orderPriceUsd * usdToInr;
   const accountPriceInr = activeCcy === 'USD' ? orderPriceUsd * VIRTUAL_USD_INR_RATE : orderPriceInr;
   const total = accountPriceInr * qty;
+  const estimatedCharges = calculateCharges({ market: 'crypto', notional: total, mode: 'regular' });
+  const cashImpact = isBuy ? total + estimatedCharges.total : total - estimatedCharges.total;
   const marketPriceText = formatPrice(priceUsd, 'USD');
 
   // Mirror stock UI: Buy = [market, limit]; Sell = [market, bracket] (SL+TP exit on holding).
@@ -160,7 +162,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
     orderType === 'bracket'
       ? !isBuy && heldQty > 0 && qty <= heldQty && bracketValid
       : isBuy
-        ? orderPriceInr > 0 && total <= balance
+        ? orderPriceInr > 0 && cashImpact <= balance
         : (heldQty > 0 && qty <= heldQty && orderPriceInr > 0)
   );
 
@@ -169,7 +171,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
     orderType === 'bracket' && heldQty === 0 ? `No ${baseAsset} to close` :
     orderType === 'bracket' && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
     orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0 ? getBracketErrorMessage(bracketCalc.validSL, bracketCalc.validTP) :
-    isBuy && total > balance ? 'Insufficient balance' :
+    isBuy && cashImpact > balance ? 'Insufficient balance' :
     !isBuy && orderType !== 'bracket' && heldQty === 0 ? `No ${baseAsset} to close` :
     !isBuy && orderType !== 'bracket' && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
     null
@@ -563,24 +565,22 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
           </div>
 
           {(() => {
-            const charges = calculateCharges({ market: 'crypto', notional: total, mode: 'regular' });
-            const totalDebit = isBuy ? total + charges.total : total - charges.total;
             return (
               <div className="space-y-2 rounded-xl bg-muted/10 p-4">
                 <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground/50">{orderType === 'limit' && isBuy ? 'Locked Amount' : 'Order Value'}</span>
-                  <span className="font-mono font-bold text-foreground">{formatINR(total)}</span>
+                  <span className="text-muted-foreground/50">Order Value</span>
+                  <span className="font-mono font-bold text-foreground">{formatCashINR(total)}</span>
                 </div>
                 {qty > 0 && (
                   <div className="flex justify-between text-[11px]">
                     <span className="text-muted-foreground/50">Est. Charges (fee + slippage)</span>
-                    <span className="font-mono text-muted-foreground/70">{formatINR(charges.total)}</span>
+                    <span className="font-mono text-muted-foreground/70">{formatCashINR(estimatedCharges.total)}</span>
                   </div>
                 )}
                 {qty > 0 && (
                   <div className="flex justify-between text-xs pt-1 border-t border-border/10">
-                    <span className="text-muted-foreground/60 font-semibold">{isBuy ? 'Total Debit' : 'Net Credit'}</span>
-                    <span className={`font-mono font-bold ${isBuy ? 'text-loss/80' : 'text-gain'}`}>{formatINR(totalDebit)}</span>
+                    <span className="text-muted-foreground/60 font-semibold">{isBuy && orderType === 'limit' ? 'Total Locked' : isBuy ? 'Total Debit' : 'Net Credit'}</span>
+                    <span className={`font-mono font-bold ${isBuy ? 'text-loss/80' : 'text-gain'}`}>{formatCashINR(cashImpact)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-xs">
@@ -590,7 +590,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                 {isBuy && qty > 0 && (
                   <div className="flex justify-between text-xs">
                     <span className="text-muted-foreground/50">Balance After</span>
-                    <span className={`font-mono font-semibold ${totalDebit > balance ? 'text-loss' : 'text-foreground/70'}`}>{formatCashINR(balance - totalDebit)}</span>
+                    <span className={`font-mono font-semibold ${cashImpact > balance ? 'text-loss' : 'text-foreground/70'}`}>{formatCashINR(balance - cashImpact)}</span>
                   </div>
                 )}
               </div>
