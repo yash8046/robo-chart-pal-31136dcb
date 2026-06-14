@@ -49,7 +49,7 @@ const STEPS: Step[] = [
     placement: 'top',
     navDelay: 0,
     pinnedTooltip: 'top',
-    targetViewportY: 0.66,
+    targetViewportY: 0.78,
     stableTarget: false,
   },
   {
