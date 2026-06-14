@@ -204,7 +204,7 @@ Deno.serve(async (req) => {
   }
 
   const CRYPTO_SLOTS: { id: string; minute: number; title: string; body: string }[] = [
-    { id: "morning_brief", minute:  9 * 60, title: "₿ Crypto morning brief", body: "Top movers and your watchlist overnight." },
+    { id: "morning_brief", minute:  9 * 60, title: "₿ Crypto morning brief", body: "Overnight movers in crypto." },
     { id: "midday",        minute: 12 * 60, title: "₿ Crypto midday summary", body: "Halfway through the day — see what's moving." },
     { id: "eod_summary",   minute: 21 * 60, title: "₿ Crypto end-of-day summary", body: "Tap to see today's biggest moves." },
   ];
