@@ -618,7 +618,7 @@ export default function BottomToolDock({
                   aria-label={meta.label}
                 >
                   <div className="relative">
-                    <Icon className={isLandscapeSmall ? 'w-4 h-4' : 'w-[18px] h-[18px]'} strokeWidth={active ? 2.4 : 2} />
+                    <Icon className={`${isLandscapeSmall ? 'w-4 h-4' : 'w-[18px] h-[18px]'} ${id === 'split' && !isLargeViewport ? 'rotate-90' : ''}`} strokeWidth={active ? 2.4 : 2} />
                     {badge != null && (
                       <span
                         className="absolute -top-1.5 -right-2 min-w-[14px] h-[14px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center text-white"
