@@ -148,7 +148,7 @@ export function useAlgoBot() {
         userSummary = summarizeUserContextForPrompt(uctx);
       } catch {}
 
-      const ctx = buildPortfolioContext();
+      const ctx = buildPortfolioContext(sipHoldings);
       const portfolioSummary = summarizeContextForPrompt(ctx, displayCurrency);
       const flags = detectRedFlags(ctx);
       const redFlagsSummary = flags.length
