@@ -41,7 +41,11 @@ async function pushRemote() {
 
   const { error } = await supabase
     .from('ad_system_config')
-    .update({ config: config as any, updated_at: new Date().toISOString() })
+    .update({
+      config: config as any,
+      updated_at: new Date().toISOString(),
+      version: ((await supabase.from('ad_system_config').select('version').eq('id', 1).maybeSingle()).data?.version ?? 0) + 1,
+    } as any)
     .eq('id', 1);
 
   if (error) {
