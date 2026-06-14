@@ -72,6 +72,18 @@ export function useDockOrder() {
     } catch {}
   }, [hidden]);
 
+  // Pick up external updates (cross-device sync writes to localStorage and
+  // dispatches a `storage` event). Without this the running view would still
+  // show the old arrangement until reload.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === ORDER_KEY) setOrder(readOrder());
+      else if (e.key === HIDDEN_KEY) setHidden(readHidden());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const move = useCallback((id: DockItemId, direction: 'up' | 'down') => {
     setOrder((prev) => {
       const idx = prev.indexOf(id);
