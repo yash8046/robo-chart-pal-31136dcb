@@ -323,7 +323,7 @@ Deno.serve(async (req) => {
       return jsonResponse({ message: "No pending orders", run_id: runId, results: [] });
     }
 
-    const usdToInr = await fetchUsdToInr();
+    const usdToInr = await fetchUsdToInr(supabase);
     results.push(`USD/INR rate: ${usdToInr}`);
     await trace({ stage: "fx_rate", symbol: "USDINR=X", current_price: usdToInr });
 
@@ -474,17 +474,30 @@ Deno.serve(async (req) => {
           const isBracket = order.order_category === "stop_loss" || order.order_category === "target";
           const label = order.order_category === "stop_loss" ? "Stop Loss" : order.order_category === "target" ? "Target Profit" : "Order";
           const title = isBracket ? `${label} Hit: ${order.stock_name || order.symbol}` : `Order Executed: ${order.stock_name || order.symbol}`;
-          // Format amounts in the user's account currency (₹ INDIA, $ GLOBAL)
-          // so notifications reflect the user's region instead of always ₹.
-          const { data: prof } = await supabase
-            .from("profiles")
-            .select("display_currency")
-            .eq("id", order.user_id)
-            .maybeSingle();
-          const isUsd = (prof?.display_currency || "INR") === "USD";
+          // BUG-12/13 fix: prefer the FX rate snapshotted ON THIS ORDER at
+          // placement time, so the user sees the same $ amount in the
+          // notification as they entered. Only fall back to the user's current
+          // display_currency preference if the order has no snapshot (legacy
+          // rows placed before the snapshot column existed).
+          const orderCcy = (order.price_currency || "").toUpperCase();
+          const fxAtPlacement = Number(order.fx_rate_at_placement) || 0;
+          let isUsd: boolean;
+          let fxForFmt: number;
+          if (orderCcy === "USD" || orderCcy === "INR") {
+            isUsd = orderCcy === "USD";
+            fxForFmt = fxAtPlacement > 50 && fxAtPlacement < 200 ? fxAtPlacement : usdToInr;
+          } else {
+            const { data: prof } = await supabase
+              .from("profiles")
+              .select("display_currency")
+              .eq("id", order.user_id)
+              .maybeSingle();
+            isUsd = (prof?.display_currency || "INR") === "USD";
+            fxForFmt = usdToInr;
+          }
           const fmt = (inr: number) =>
             isUsd
-              ? `$${(inr / usdToInr).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+              ? `$${(inr / fxForFmt).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
               : `₹${inr.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
           const body = isBracket
             ? `${label} triggered at ${fmt(fillPrice)} for ${order.quantity} units${result?.pnl != null ? ` | P&L: ${fmt(Number(result.pnl))}` : ""}`
