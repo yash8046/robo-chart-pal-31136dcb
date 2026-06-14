@@ -192,10 +192,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       const newUserId = session?.user?.id ?? null;
 
-      // Reset state on signout, or when switching to a different user
+      // Reset state on signout, user-switch, OR guest → signed-in transition.
+      // BUG-16 fix: previously a guest who placed orders / accumulated balance
+      // in localStorage would carry that state into their first sign-in render
+      // because prevUserId was null and isUserSwitch evaluated false. We now
+      // also reset when entering an authenticated session from guest mode so
+      // the new account starts clean before loadFromDB hydrates it.
       const isUserSwitch = !!(newUserId && prevUserId && newUserId !== prevUserId);
+      const wasGuest = isGuestMode();
+      const isFirstSignIn = event === 'SIGNED_IN' && !prevUserId && wasGuest;
       let detachPromise: Promise<void> | null = null;
-      if (event === 'SIGNED_OUT' || isUserSwitch) {
+      if (event === 'SIGNED_OUT' || isUserSwitch || isFirstSignIn) {
         const oldUserId = prevUserId;
         supabase.removeAllChannels();
         detachPromise = import('@/lib/pushNotifications')
