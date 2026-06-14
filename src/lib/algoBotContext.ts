@@ -360,12 +360,14 @@ export function summarizeUserContextForPrompt(ctx: BotFullUserContext): string {
     if (s.activePlans === 0 && s.holdingsCount === 0) {
       lines.push('- No active SIPs and no SIP holdings.');
     } else {
-      lines.push(`- Active SIP plans: ${s.activePlans} (monthly commitment ≈ ₹${Math.round(s.monthlyCommitment).toLocaleString('en-IN')})`);
-      lines.push(`- SIP holdings: ${s.holdingsCount} (total invested ≈ ₹${Math.round(s.totalInvested).toLocaleString('en-IN')})`);
+      const currency = p?.displayCurrency || 'INR';
+      lines.push(`- Active SIP plans: ${s.activePlans} (monthly commitment ≈ ${money(s.monthlyCommitment, currency)})`);
+      lines.push(`- SIP holdings: ${s.holdingsCount} (${s.stockHoldings} stock, ${s.cryptoHoldings} crypto)`);
+      lines.push(`- SIP invested: ${money(s.totalInvested, currency)}; current value: ${money(s.currentValue, currency)}; unrealized P&L: ${money(s.totalPnl, currency)} (${s.totalPnlPct.toFixed(2)}%)`);
       if (s.topHoldings.length) {
-        lines.push('- Top SIP holdings:');
+        lines.push('- Top SIP holdings by P&L impact:');
         s.topHoldings.forEach((h) => {
-          lines.push(`  • ${h.symbol} [${h.assetType}] qty=${h.qty} avg=₹${h.avg.toFixed(2)} invested=₹${Math.round(h.invested).toLocaleString('en-IN')}`);
+          lines.push(`  • ${h.symbol} [${h.assetType}] qty=${h.qty} avg=${money(h.avg, currency, 2)} now=${money(h.currentPrice, currency, 2)} invested=${money(h.invested, currency)} value=${money(h.currentValue, currency)} P&L=${money(h.pnl, currency)} (${h.pnlPct.toFixed(2)}%)`);
         });
       }
     }
