@@ -132,6 +132,7 @@ export default function GuidedTour() {
     let cancelled = false;
     let tries = 0;
     let raf = 0;
+    let initialCommitted = false;
 
     const s = STEPS[step];
     const onRoute = location.pathname === s.route;
@@ -166,6 +167,7 @@ export default function GuidedTour() {
         if (stableCount >= 2) {
           const commit = (rr: DOMRect) => {
             if (cancelled) return;
+            initialCommitted = true;
             setRectInfo({ rect: rr, step, path: location.pathname });
           };
           if (r.top < 60 || r.bottom > window.innerHeight - 60) {
@@ -199,6 +201,7 @@ export default function GuidedTour() {
     const startId = setTimeout(measure, initialDelay);
 
     const onUpdate = () => {
+      if (!initialCommitted) return;
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const el = document.querySelector<HTMLElement>(s.selector);
@@ -268,6 +271,11 @@ export default function GuidedTour() {
         height: Math.min(vh - 16, validRect.height + PADDING * 2),
       }
     : null;
+
+  // Do not render the tooltip until the current step's target is measured.
+  // This prevents the first frame from appearing at the bottom, then jumping
+  // to the real highlighted element once async page content settles.
+  const ready = !!r;
 
   // Tooltip placement
   const tipW = Math.min(TIP_W, vw - 24);
@@ -351,10 +359,10 @@ export default function GuidedTour() {
           />
         </>
       ) : (
-        <div onClick={finish} style={{ ...dimBase, inset: 0 }} />
+        <div style={{ ...dimBase, inset: 0 }} />
       )}
 
-      {renderTooltip({ s, step, totalSteps: STEPS.length, tipStyle, next, prev, finish })}
+      {ready && renderTooltip({ s, step, totalSteps: STEPS.length, tipStyle, next, prev, finish })}
     </div>
   );
 }
