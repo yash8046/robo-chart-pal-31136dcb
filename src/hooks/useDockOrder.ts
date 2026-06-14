@@ -13,8 +13,8 @@ export type DockItemId =
 
 export const DEFAULT_DOCK_ORDER: DockItemId[] = [
   'draw',
-  'candles',
   'smart',
+  'candles',
   'split',
   'indicators',
   'alerts',
@@ -24,9 +24,9 @@ export const DEFAULT_DOCK_ORDER: DockItemId[] = [
 ];
 export const DEFAULT_DOCK_HIDDEN: DockItemId[] = [];
 
-// v7 — Candles and Smart positions swapped (Candles before Smart).
-const ORDER_KEY = 'chart-dock-order-v7';
-const HIDDEN_KEY = 'chart-dock-hidden-v7';
+// v8 — Smart positioned immediately to the right of Draw.
+const ORDER_KEY = 'chart-dock-order-v8';
+const HIDDEN_KEY = 'chart-dock-hidden-v8';
 
 function readOrder(): DockItemId[] {
   try {
