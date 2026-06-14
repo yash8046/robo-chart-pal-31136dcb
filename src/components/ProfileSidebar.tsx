@@ -41,6 +41,8 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
   const { plan, subscription } = useSubscription();
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
+  const [signOutConfirm, setSignOutConfirm] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   const isLowCredits = credits !== null && credits <= 4;
   const totalTrades = trades.length + cryptoTrades.length + sipTransactions.length;
