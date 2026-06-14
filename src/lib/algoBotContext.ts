@@ -247,10 +247,14 @@ async function buildSipSummary(sipPlans: any[], sipHoldings: any[], profileRegio
   const rawHoldings = await Promise.all(sipHoldings.map(async (h) => {
     const assetType = h.asset_type === 'crypto' ? 'crypto' : 'stock';
     const market = inferSipMarket(h.symbol, assetType, sipPlans, profileRegion);
-    const qty = Number(h.total_qty || 0);
     const invested = Number(h.total_invested || 0);
-    const avg = Number(h.avg_price || 0);
+    const storedQty = Number(h.total_qty || 0);
+    const storedAvg = Number(h.avg_price || 0);
     const currentPrice = await fetchSipCurrentPriceInr(h.symbol, assetType, market);
+    const fx = getCachedUsdToInrRate();
+    const avgLooksUsd = assetType === 'stock' && market === 'US' && currentPrice > 0 && storedAvg > 0 && storedAvg < currentPrice * 0.2;
+    const avg = avgLooksUsd ? storedAvg * fx : storedAvg;
+    const qty = avgLooksUsd && invested > 0 && avg > 0 ? invested / avg : storedQty;
     const effectivePrice = currentPrice > 0 ? currentPrice : avg;
     const currentValue = effectivePrice * qty;
     const chargeMarket: ChargeMarket = assetType === 'crypto' ? 'crypto' : market === 'US' ? 'us_stock' : 'in_stock';
