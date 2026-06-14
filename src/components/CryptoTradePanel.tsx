@@ -10,6 +10,7 @@ import { useSipTransactions } from '@/hooks/useSipData';
 import { trackActionForAd } from '@/lib/adService';
 import { haptics } from '@/lib/haptics';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
+import { calculateCharges } from '@/lib/tradingCharges';
 
 interface Props {
   forcedSide?: 'buy' | 'sell';
@@ -57,6 +58,8 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
   const orderPriceUsd = orderType === 'limit' && side === 'buy' ? limitUsd : livePrice;
   const orderPriceINR = activeCcy === 'USD' ? orderPriceUsd * VIRTUAL_USD_INR_RATE : orderPriceUsd * usdToInr;
   const total = orderPriceINR * qtyNum;
+  const estimatedCharges = calculateCharges({ market: 'crypto', notional: total, mode: 'regular' });
+  const buyCashRequired = total + estimatedCharges.total;
 
   // Auto-suggest SL/TP when switching into bracket mode.
   useEffect(() => {
@@ -70,8 +73,8 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
   const bracketValid = orderType !== 'bracket' || (slPriceUsd > 0 && tpPriceUsd > 0 && slPriceUsd < livePrice && livePrice < tpPriceUsd);
   const availableOrderTypes: OrderMode[] = side === 'buy' ? ['market', 'limit'] : ['market', 'bracket'];
 
-  const canBuyMarket = livePrice > 0 && qtyNum > 0 && total <= balance;
-  const canBuyLimit = limitUsd > 0 && qtyNum > 0 && (limitUsd * qtyNum * (activeCcy === 'USD' ? VIRTUAL_USD_INR_RATE : usdToInr)) <= balance;
+  const canBuyMarket = livePrice > 0 && qtyNum > 0 && buyCashRequired <= balance;
+  const canBuyLimit = limitUsd > 0 && qtyNum > 0 && buyCashRequired <= balance;
   const canSellMarket = heldQty > 0 && qtyNum > 0 && qtyNum <= heldQty && livePrice > 0;
   const canSellBracket = canSellMarket && bracketValid;
 
