@@ -227,12 +227,21 @@ const inferYahooSymbol = (symbol: string, state: Pick<TradingState, 'watchlist' 
   if (symbol.includes('.') || symbol.startsWith('^')) return symbol;
   return state.marketRegion === 'US' ? symbol : `${symbol}.NS`;
 };
+// BUG-01 fix: removed the absolute `value < 5000` heuristic that miscategorized
+// high-priced US stocks (e.g. BRK.A at ~$620k) as INR-stored and mangled them.
+// We now only normalize when we have a live INR reference price to compare
+// against; if the stored value is dramatically smaller than the live INR price
+// (ratio < 0.2), it's almost certainly a legacy USD value and we convert it.
+// Without a reference price, we trust the stored value as-is — going forward,
+// all paper-position prices are written in INR (account currency).
 const normalizeStoredStockPrice = (value: number, yahooSymbol?: string, referenceInrPrice?: number) => {
   if (!Number.isFinite(value) || value <= 0) return value;
   const isUSStock = !!yahooSymbol && !isIndianYahooSymbol(yahooSymbol);
   if (!isUSStock) return value;
-  if (referenceInrPrice && value < referenceInrPrice * 0.2) return value * latestUsdToInr;
-  return value < 5000 ? value * latestUsdToInr : value;
+  if (referenceInrPrice && referenceInrPrice > 0 && value < referenceInrPrice * 0.2) {
+    return value * latestUsdToInr;
+  }
+  return value;
 };
 
 let latestUsdToInr = 85.5;
