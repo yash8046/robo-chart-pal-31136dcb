@@ -214,6 +214,18 @@ export default function BottomToolDock({
   }, [isFullscreen, isLandscapeSmall, isLargeViewport]);
 
   const visibleOrder = editMode ? order : order.filter((id) => !isHidden(id));
+
+  // Long-press drag reordering — works the same on touch and mouse.
+  const dockReorder = useReorderDrag(visibleOrder.length, (from, to) => {
+    const fromId = visibleOrder[from];
+    const toId = visibleOrder[to];
+    const a = order.indexOf(fromId);
+    const b = order.indexOf(toId);
+    if (a !== -1 && b !== -1) reorder(a, b);
+  }, 'dock');
+  const pinnedReorder = useReorderDrag(pinnedTools.length, (from, to) => {
+    reorderPinned(from, to);
+  }, 'pinned');
   const pinnedToolMeta = useMemo(() => {
     const map = new Map<DrawingMode, { icon: any; label: string }>();
     for (const cat of categories) {
