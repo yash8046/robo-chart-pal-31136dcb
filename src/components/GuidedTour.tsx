@@ -43,14 +43,14 @@ const STEPS: Step[] = [
   },
   {
     route: `/stock/${DEMO_SYMBOL}`,
-    selector: '[data-tour="ai-insight"]',
+    selector: 'button[data-tour="ai-insight"]',
     title: 'Tap to get an AI Insight',
     body: 'Inside any stock or crypto, tap "Generate Insight". The AI reads the chart, indicators and patterns and gives a BULLISH / BEARISH / NEUTRAL bias with reasoning. Each insight costs 1 credit.',
     placement: 'top',
     navDelay: 0,
     pinnedTooltip: 'top',
     targetViewportY: 0.66,
-    stableTarget: true,
+    stableTarget: false,
   },
   {
     route: '/credits',
