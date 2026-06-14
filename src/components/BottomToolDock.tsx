@@ -691,7 +691,7 @@ export default function BottomToolDock({
             );
           })}
           </div>
-          {bottomPinnedLayout && !editMode && renderBottomPinnedTools()}
+          {bottomPinnedLayout && renderBottomPinnedTools()}
           {/* Smart tools moved to header. Chart-type picker is now integrated as the "Candles" dock item. */}
         </div>
       </div>
