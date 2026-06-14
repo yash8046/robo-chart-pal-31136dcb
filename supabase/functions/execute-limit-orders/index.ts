@@ -302,19 +302,32 @@ Deno.serve(async (req) => {
 
 
 
-    const { data: orders, error: fetchErr } = await supabase
-      .from("limit_orders")
-      .select("*")
-      .in("status", ["pending", "open", "triggered"])
-      .order("created_at", { ascending: true })
-      .limit(500);
-
-    if (fetchErr) throw fetchErr;
-    pendingCount = orders?.length ?? 0;
+    // BUG-06 fix: paginate through all active orders instead of capping at 500.
+    // Previously, orders beyond #500 (sorted by created_at ASC) would starve
+    // and never fill. We now loop in pages until exhausted.
+    const PAGE_SIZE = 500;
+    const HARD_CAP = 10000; // safety upper bound per cron run
+    const allOrders: any[] = [];
+    let pageFrom = 0;
+    while (allOrders.length < HARD_CAP) {
+      const { data: page, error: fetchErr } = await supabase
+        .from("limit_orders")
+        .select("*")
+        .in("status", ["pending", "open", "triggered"])
+        .order("created_at", { ascending: true })
+        .range(pageFrom, pageFrom + PAGE_SIZE - 1);
+      if (fetchErr) throw fetchErr;
+      if (!page || page.length === 0) break;
+      allOrders.push(...page);
+      if (page.length < PAGE_SIZE) break;
+      pageFrom += PAGE_SIZE;
+    }
+    const orders = allOrders;
+    pendingCount = orders.length;
     results.push(`Found ${pendingCount} active order(s)`);
     await trace({ stage: "pending_orders_loaded", pending_count: pendingCount });
 
-    if (!orders?.length) {
+    if (!orders.length) {
       await supabase.from("order_execution_runs").update({
         finished_at: new Date().toISOString(),
         pending_count: 0,
