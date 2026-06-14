@@ -304,7 +304,9 @@ export default function CryptoChart({
         disposed = true;
         if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
         observer.disconnect();
-        try { chart.remove(); } catch {}
+        window.requestAnimationFrame(() => {
+          try { chart.remove(); } catch {}
+        });
         setChartApi(null);
         setSeriesApi(null);
       };
