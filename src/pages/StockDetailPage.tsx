@@ -615,7 +615,7 @@ export default function StockDetailPage() {
     if (!symbol) return null;
     const c = detailCache.get(DETAIL_KEY(symbol, '1D'));
     if (!c) return isGuidedTourStep ? makeGuidedTourSeed(symbol) : null;
-    if (Date.now() - c.ts > DETAIL_TTL_MAX) return null;
+    if (Date.now() - c.ts > DETAIL_TTL_MAX) return isGuidedTourStep ? makeGuidedTourSeed(symbol) : null;
     return c;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol, isGuidedTourStep]);
