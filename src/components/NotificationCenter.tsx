@@ -48,6 +48,7 @@ const CATEGORY_META: Record<string, { icon: any; color: string; label: string; g
   price_alert: { icon: AlertTriangle, color: 'text-warning', label: 'Alert', glow: 'bg-warning/10 border-warning/20' },
   sip: { icon: Wallet, color: 'text-gain', label: 'SIP', glow: 'bg-gain/10 border-gain/20' },
   announcement: { icon: Megaphone, color: 'text-foreground', label: 'News', glow: 'bg-card/50 border-border/20' },
+  portfolio_update: { icon: Wallet, color: 'text-primary', label: 'Portfolio', glow: 'bg-primary/10 border-primary/25' },
   gainers: { icon: ArrowUpRight, color: 'text-gain', label: 'Gainers', glow: 'bg-gain/10 border-gain/25' },
   losers: { icon: ArrowDownRight, color: 'text-loss', label: 'Losers', glow: 'bg-loss/10 border-loss/25' },
   trending: { icon: Flame, color: 'text-warning', label: 'Trending', glow: 'bg-warning/10 border-warning/25' },
