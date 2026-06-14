@@ -161,10 +161,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const newUserId = session?.user?.id ?? null;
 
       // Reset state on signout, or when switching to a different user
-      if (event === 'SIGNED_OUT' || (newUserId && prevUserId && newUserId !== prevUserId)) {
+      const isUserSwitch = !!(newUserId && prevUserId && newUserId !== prevUserId);
+      let detachPromise: Promise<void> | null = null;
+      if (event === 'SIGNED_OUT' || isUserSwitch) {
         const oldUserId = prevUserId;
         supabase.removeAllChannels();
-        import('@/lib/pushNotifications').then(m => m.detachPushNotifications(oldUserId)).catch(() => {});
+        detachPromise = import('@/lib/pushNotifications')
+          .then(m => m.detachPushNotifications(oldUserId))
+          .catch(() => {});
         resetUserScopedState();
       }
 
@@ -182,11 +186,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           import('@/lib/adService').then(m => {
             m.setAuthenticatedForAds(true);
             m.suppressAdsFor(3_000);
-            // Short skip so the startup interstitial still gets to fire after
-            // the configured startup delay (default ~8s) on fresh sign-in.
             m.skipStartupAdsFor(4_000);
           }).catch(() => {});
-          import('@/lib/pushNotifications').then(m => m.initPushNotifications(newUserId)).catch(() => {});
+          // Ensure prior user's token detach completes BEFORE we re-register
+          // for this new user — otherwise listeners can be torn down right
+          // after the new register() call and the FCM token is never saved.
+          (async () => {
+            try { if (detachPromise) await detachPromise; } catch {}
+            try {
+              const m = await import('@/lib/pushNotifications');
+              await m.initPushNotifications(newUserId);
+            } catch {}
+          })();
           import('@/lib/analytics').then(m => m.setAnalyticsUserId(newUserId)).catch(() => {});
           assignRandomAvatarIfMissing(session?.user ?? null);
         }, 0);
