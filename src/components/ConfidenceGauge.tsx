@@ -129,15 +129,37 @@ export default function ConfidenceGauge({
           </linearGradient>
         </defs>
 
-        {/* Track */}
+        {/* Track — always-visible meter base */}
         <path
           d={arcPath}
           fill="none"
-          stroke={accent}
-          strokeOpacity={0.18}
+          stroke="hsl(var(--foreground))"
+          strokeOpacity={0.12}
           strokeWidth={strokeW}
           strokeLinecap="round"
         />
+
+        {/* Tick marks at 0 / 25 / 50 / 75 / 100 */}
+        {[0, 25, 50, 75, 100].map((p) => {
+          const angleDeg = 180 - (p / 100) * 180;
+          const a = (angleDeg * Math.PI) / 180;
+          const inner = r - strokeW / 2 - 2;
+          const outer = r + strokeW / 2 + 2;
+          const x1 = cx + inner * Math.cos(a);
+          const y1 = cy - inner * Math.sin(a);
+          const x2 = cx + outer * Math.cos(a);
+          const y2 = cy - outer * Math.sin(a);
+          return (
+            <line
+              key={p}
+              x1={x1} y1={y1} x2={x2} y2={y2}
+              stroke="hsl(var(--foreground))"
+              strokeOpacity={0.28}
+              strokeWidth={1.2}
+              strokeLinecap="round"
+            />
+          );
+        })}
 
         {/* Truthful fill — length === arcLen × (pct / 100). */}
         <path
@@ -149,6 +171,7 @@ export default function ConfidenceGauge({
           strokeDasharray={`${fillLen} ${arcLen}`}
           style={{ filter: `drop-shadow(0 0 6px ${accent}66)` }}
         />
+
 
         {/* End-cap dot at the exact fill terminus — anchors the eye to the
             true position and reinforces that the arc fill = displayed %. */}
