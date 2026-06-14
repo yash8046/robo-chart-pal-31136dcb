@@ -9,7 +9,7 @@ import { ChevronDown, Search, Maximize2, Minimize2, RotateCw, X } from 'lucide-r
 import { loadChartType, saveChartType, type ChartType } from '@/lib/chartTypes';
 import ChartTypeMenu from '@/components/ChartTypeMenu';
 import ExplainChartButton from '@/components/ExplainChartButton';
-import CompareAnalysisModal from '@/components/CompareAnalysisModal';
+
 import { Capacitor } from '@capacitor/core';
 import { enterFullscreenStatusBar, exitFullscreenStatusBar } from '@/lib/statusBarHelper';
 import { supabase } from '@/integrations/supabase/client';
