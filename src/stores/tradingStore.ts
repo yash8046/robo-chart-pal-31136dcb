@@ -588,6 +588,8 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
             targetPrice: o.target_price == null ? undefined : Number(o.target_price),
             parentOrderId: o.parent_order_id || undefined,
             bracketGroupId: o.bracket_group_id || undefined,
+            priceCurrency: (o.price_currency === 'USD' ? 'USD' : o.price_currency === 'INR' ? 'INR' : undefined),
+            fxRateAtPlacement: o.fx_rate_at_placement == null ? null : Number(o.fx_rate_at_placement),
         }));
 
         // Recalculate locked balance from actual pending orders to fix stale values
