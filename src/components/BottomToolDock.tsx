@@ -313,50 +313,32 @@ export default function BottomToolDock({
     if (!meta) return null;
     const Icon = meta.icon;
     const active = drawingMode === mode;
-    const canDrag = editMode && typeof pinnedIdx === 'number' && pinnedTools.length > 1 && isPinned(mode);
-    const isDragOver = canDrag && pinnedDragOverIdx === pinnedIdx;
+    const draggable = typeof pinnedIdx === 'number' && pinnedTools.length > 1 && isPinned(mode);
+    const dragProps = draggable ? pinnedReorder.itemProps(pinnedIdx!) : {};
+    const isOver = draggable && pinnedReorder.isDragOver(pinnedIdx!);
+    const isMe = draggable && pinnedReorder.isBeingDragged(pinnedIdx!);
     return (
       <button
         key={`${labelPrefix || 'pinned'}-${mode}`}
-        onClick={() => { if (!editMode) setDrawingMode(active ? 'none' : mode); }}
-        draggable={canDrag}
-        onDragStart={(e) => {
-          if (!canDrag) return;
-          pinnedDragFromRef.current = pinnedIdx!;
-          try { e.dataTransfer.effectAllowed = 'move'; } catch {}
-        }}
-        onDragOver={(e) => {
-          if (!canDrag) return;
-          e.preventDefault();
-          try { e.dataTransfer.dropEffect = 'move'; } catch {}
-          setPinnedDragOverIdx(pinnedIdx!);
-        }}
-        onDragLeave={() => { if (canDrag) setPinnedDragOverIdx(null); }}
-        onDrop={(e) => {
-          if (!canDrag) return;
-          e.preventDefault();
-          const from = pinnedDragFromRef.current;
-          if (from != null && from !== pinnedIdx) reorderPinned(from, pinnedIdx!);
-          pinnedDragFromRef.current = null;
-          setPinnedDragOverIdx(null);
-        }}
-        onDragEnd={() => {
-          pinnedDragFromRef.current = null;
-          setPinnedDragOverIdx(null);
+        {...dragProps}
+        onClick={() => {
+          if (pinnedReorder.isDragging) return;
+          setDrawingMode(active ? 'none' : mode);
         }}
         className="h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
         style={{
           color: active ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.78)',
-          background: isDragOver
-            ? 'hsl(var(--primary) / 0.22)'
+          background: isOver
+            ? 'hsl(var(--primary) / 0.28)'
             : active ? 'hsl(var(--primary) / 0.14)' : 'hsl(var(--foreground) / 0.04)',
-          border: canDrag
-            ? '1px dashed hsl(var(--primary) / 0.55)'
+          border: isOver
+            ? '1px dashed hsl(var(--primary))'
             : '1px solid hsl(var(--border) / 0.22)',
-          cursor: canDrag ? 'grab' : 'pointer',
+          opacity: isMe ? 0.45 : 1,
+          ...(dragProps as any).style,
         }}
         aria-label={meta.label}
-        title={canDrag ? `${meta.label} — drag to reorder` : meta.label}
+        title={draggable ? `${meta.label} — long-press to drag` : meta.label}
       >
         <Icon className="w-4 h-4" strokeWidth={active ? 2.4 : 2} />
       </button>
