@@ -48,7 +48,16 @@ export function useUserRegion() {
       };
       setState(next);
       setActiveCurrency(next.display_currency);
-      useTradingStore.setState({ marketRegion: userRegion === 'GLOBAL' ? 'US' : 'IN' });
+      // M5 fix: GLOBAL users can hold both .NS and US tickers. Forcing
+      // marketRegion='US' made inferYahooSymbol treat bare symbols (e.g.
+      // "RELIANCE") as US tickers, causing Yahoo to return wrong prices and
+      // the fill engine to wrongly USD→INR convert. Only force 'IN' for
+      // regional India accounts; for GLOBAL, leave marketRegion at its current
+      // value (defaults to 'IN') and let symbol suffix / explicit toggle drive
+      // resolution.
+      if (userRegion === 'INDIA') {
+        useTradingStore.setState({ marketRegion: 'IN' });
+      }
       if (data.display_currency !== displayCurrency) {
         (supabase as any).from('profiles').update({ display_currency: displayCurrency }).eq('id', user.id);
       }
