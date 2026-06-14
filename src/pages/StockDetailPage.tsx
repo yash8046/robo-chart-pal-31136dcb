@@ -933,7 +933,10 @@ export default function StockDetailPage() {
     }
   }, [symbol, marketRegion, usMarketEnabled]);
 
-  useEffect(() => { fetchData(chartTf); }, [symbol]);
+  useEffect(() => {
+    if (isGuidedTourStep) return;
+    fetchData(chartTf);
+  }, [symbol, isGuidedTourStep]);
 
   useEffect(() => {
     if (!data || (location.state as { focus?: string } | null)?.focus !== 'fundamentals') return;
