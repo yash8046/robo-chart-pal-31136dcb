@@ -435,8 +435,6 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour 
       getUsdToInrRate().then(rate => setUsdToInr(rate)).catch(() => setUsdToInr(getCachedUsdToInrRate()));
       const unsub = subscribeToRate((rate) => setUsdToInr(rate));
       return unsub;
-      const unsub = subscribeToRate((rate) => setUsdToInr(rate));
-      return unsub;
     } else {
       setUsdToInr(1);
     }
