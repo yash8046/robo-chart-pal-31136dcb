@@ -267,13 +267,12 @@ Deno.serve(async (req) => {
   for (const { market, slot, userIds } of stockBuckets.values()) {
     if (!userIds.length) continue;
     tasks.push((async () => {
-      // Always try a live snapshot so every notification has real data; fall
-      // back to the slot's static body if the movers fetch fails.
       let body = slot.body;
       const snap = await buildMarketSnapshot(supabase, market);
       if (snap?.body) body = `${slot.body} ${snap.body}`;
+      const title = dynamicTitle(slot.title, snap);
       await supabase.functions.invoke("send-push", {
-        body: { user_ids: userIds, title: slot.title, body, category: "market_session",
+        body: { user_ids: userIds, title, body, category: "market_session",
                 data: { market, slot: slot.id, dedupe_key: `${market}_${slot.id}_${dateKey}` } },
       });
       pushed += userIds.length;
@@ -284,9 +283,10 @@ Deno.serve(async (req) => {
     if (!userIds.length) continue;
     tasks.push((async () => {
       const snap = await buildMarketSnapshot(supabase, market);
-      const body = snap?.body || "Tap to see the latest movers and your watchlist.";
+      const body = snap?.body || "Tap to see the latest movers.";
+      const baseTitle = `${MARKETS[market].emoji} ${MARKETS[market].label} • Top movers`;
       await supabase.functions.invoke("send-push", {
-        body: { user_ids: userIds, title: `${MARKETS[market].emoji} ${MARKETS[market].label} • Top movers`, body, category: "market_session",
+        body: { user_ids: userIds, title: dynamicTitle(baseTitle, snap), body, category: "market_session",
                 data: { market, slot: "hourly", dedupe_key: `${market}_hourly_${dateKey}_${bucket}` } },
       });
       pushed += userIds.length;
@@ -296,11 +296,11 @@ Deno.serve(async (req) => {
   for (const { slot, userIds } of cryptoBuckets.values()) {
     if (!userIds.length) continue;
     tasks.push((async () => {
-      // Pull live Binance top gainers/losers so crypto briefs carry real data.
       const snap = await buildCryptoSnapshot();
       const body = snap?.body ? `${slot.body} ${snap.body}` : slot.body;
+      const title = dynamicTitle(slot.title, snap);
       await supabase.functions.invoke("send-push", {
-        body: { user_ids: userIds, title: slot.title, body, category: "market_session",
+        body: { user_ids: userIds, title, body, category: "market_session",
                 data: { market: "CRYPTO", slot: slot.id, dedupe_key: `CRYPTO_${slot.id}_${dateKey}` } },
       });
       pushed += userIds.length;
