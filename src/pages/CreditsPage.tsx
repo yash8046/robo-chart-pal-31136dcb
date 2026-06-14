@@ -149,6 +149,7 @@ export default function CreditsPage() {
   } = useSubscription();
   const planLimits = PLAN_LIMITS[plan];
   const [adLoading, setAdLoading] = useState(false);
+  const [cashAdLoading, setCashAdLoading] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
@@ -156,6 +157,13 @@ export default function CreditsPage() {
   const [purchaseCelebration, setPurchaseCelebration] = useState<{ title: string; subtitle: string; creditsAdded?: number } | null>(null);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const { payload: pricingPayload, priceOf: priceOfPlan, creditPackOf } = usePricing();
+  const { user_region } = useUserRegion();
+  const { user } = useAuth();
+  const isGlobalRegion = user_region === 'GLOBAL';
+  // India: +₹25,000 cash. Global: +$2,500 cash (stored as INR via fixed peg
+  // so the displayed USD amount is exact, never drifts with live FX).
+  const cashRewardLabel = isGlobalRegion ? '$2,500' : '₹25,000';
+  const CASH_REWARD_INR = isGlobalRegion ? 2500 * VIRTUAL_USD_INR_RATE : 25_000;
 
   // Native Android: fetch localized prices from Google Play Billing so what we
   // show in the UI always matches what Google charges at checkout (which is
