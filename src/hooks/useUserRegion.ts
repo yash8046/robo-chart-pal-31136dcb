@@ -76,7 +76,16 @@ export function useUserRegion() {
   ) => {
     if (!user) return;
     const display_currency: DisplayCurrency = region === 'GLOBAL' ? 'USD' : 'INR';
-    const tz = region === 'GLOBAL' ? 'America/New_York' : 'Asia/Kolkata';
+    // BUG-10 fix: respect the user's actual device timezone instead of hardcoding
+    // NY/Kolkata. A Global user in London or an India user in Singapore should
+    // get notifications at their local times, not arbitrarily ET/IST.
+    let tz: string;
+    try {
+      tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+        || (region === 'GLOBAL' ? 'America/New_York' : 'Asia/Kolkata');
+    } catch {
+      tz = region === 'GLOBAL' ? 'America/New_York' : 'Asia/Kolkata';
+    }
     const patch = {
       user_region: region,
       display_currency,
