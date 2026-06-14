@@ -642,7 +642,7 @@ export default function ChartsPage() {
       {/* TIMEFRAME BAR — 44px, docked directly below header.
           Hidden only in landscape fullscreen (immersive). In portrait fullscreen
           we keep it visible so users can still switch timeframes. */}
-      {!(fullscreen && isLandscapeSmall) && (
+      {!(fullscreen && isLandscapeSmall) && !(compareOn && compareLayout !== 'stacked') && (
         <div
           className={`${isLandscapeSmall ? 'h-9' : 'h-11'} chart-top-toolbar-debug flex-shrink-0 flex items-center px-2 gap-1 z-10 border-b overflow-x-auto scrollbar-thin`}
           style={{
@@ -689,55 +689,10 @@ export default function ChartsPage() {
           paddingBottom: 0,
         }}
       >
-        {/* Tab selector — only in tab mode while compare is on */}
-        {compareOn && compareLayout === 'tabs' && (
-          <div
-            className="flex-shrink-0 flex items-center gap-1 px-2 h-9 border-b"
-            style={{ background: 'hsl(var(--panel-header))', borderColor: 'hsl(var(--border-color))' }}
-          >
-            {[1, 2].map((n) => {
-              const isActive = activePaneTab === n;
-              const label = n === 1
-                ? (mode === 'stocks'
-                    ? (displayStockSymbol(selectedSymbol) !== selectedSymbol
-                        ? displayStockSymbol(selectedSymbol)
-                        : selectedSymbol)
-                    : (CRYPTO_PAIRS.find((p) => p.symbol === selectedPair)?.label || selectedPair))
-                : (mode === 'stocks'
-                    ? (displayStockSymbol(pane2Symbol) !== pane2Symbol
-                        ? displayStockSymbol(pane2Symbol)
-                        : (pane2Region === 'US' ? pane2Symbol : `${pane2Symbol}.NS`))
-                    : (CRYPTO_PAIRS.find((p) => p.symbol === pane2Pair)?.label || pane2Pair));
-              return (
-                <button
-                  key={n}
-                  onClick={() => setActivePaneTab(n as 1 | 2)}
-                  className={`flex-1 h-7 rounded-md text-xs font-bold truncate transition-all active:scale-[0.98] ${
-                    isActive ? 'text-white' : 'text-muted-foreground/80 hover:text-foreground'
-                  }`}
-                  style={isActive
-                    ? { background: 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(205 78% 47%) 100%)' }
-                    : { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}
-                >
-                  {label}
-                </button>
-              );
-            })}
-            <button
-              onClick={() => setCompareOn(false)}
-              className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground/80 hover:text-foreground active:scale-90"
-              style={{ background: 'hsl(var(--card-bg))', border: '1px solid hsl(var(--border-color))' }}
-              title="Close compare"
-              aria-label="Close compare"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
         <div
           ref={containerRef}
           className={`flex-1 w-full min-w-0 min-h-0 relative flex ${
-            compareOn && compareLayout !== 'tabs' ? 'flex-row' : 'flex-col'
+            compareOn && compareLayout !== 'stacked' ? 'flex-row' : 'flex-col'
           }`}
           style={{ touchAction: 'none' }}
         >
