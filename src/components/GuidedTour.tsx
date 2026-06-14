@@ -13,6 +13,12 @@ type Step = {
   placement?: 'top' | 'bottom' | 'auto';
   /** ms to wait after navigation before searching for the element */
   navDelay?: number;
+  /** Pin copy away from unstable scroll targets. */
+  pinnedTooltip?: 'top';
+  /** One-time viewport positioning for deep scroll targets. */
+  targetViewportY?: number;
+  /** Commit only stable rects to avoid jumpy spotlights during page mount. */
+  stableTarget?: boolean;
 };
 
 // Real demo symbol used to showcase the AI Insight flow on a live stock page.
@@ -42,6 +48,9 @@ const STEPS: Step[] = [
     body: 'Inside any stock or crypto, tap "Generate Insight". The AI reads the chart, indicators and patterns and gives a BULLISH / BEARISH / NEUTRAL bias with reasoning. Each insight costs 1 credit.',
     placement: 'top',
     navDelay: 0,
+    pinnedTooltip: 'top',
+    targetViewportY: 0.66,
+    stableTarget: true,
   },
   {
     route: '/credits',
@@ -119,7 +128,7 @@ export default function GuidedTour() {
     const target = STEPS[step].route;
     if (location.pathname !== target) {
       navigatedAtRef.current = Date.now();
-      navigate(target);
+      navigate(target, step === 2 ? { state: { guidedTourStep: 3 } } : undefined);
     } else {
       navigatedAtRef.current = Date.now();
     }
@@ -157,13 +166,27 @@ export default function GuidedTour() {
       );
     };
 
+    const getScrollParent = (el: HTMLElement): HTMLElement | Window => {
+      let node = el.parentElement;
+      while (node && node !== document.body) {
+        const style = window.getComputedStyle(node);
+        if (/(auto|scroll)/.test(`${style.overflowY}${style.overflow}`) && node.scrollHeight > node.clientHeight) {
+          return node;
+        }
+        node = node.parentElement;
+      }
+      return window;
+    };
+
     // Continuous tracking via rAF loop — keeps the spotlight glued to the
     // element even when surrounding content shifts (images decoding, charts
     // mounting, fonts loading). Cheap because we only setState when the rect
     // actually changes.
-    const startTracking = (el: HTMLElement, initialScrolled: boolean) => {
-      // Seed the throttle so we don't re-scroll the same frame measure() did.
-      let lastScrollAt = initialScrolled ? Date.now() : 0;
+    const startTracking = (el: HTMLElement) => {
+      const freezeAfterCommit = !!s.stableTarget;
+      let committed = false;
+      let stableKey = '';
+      let stableFrames = 0;
       const tick = () => {
         if (cancelled) return;
         if (!visible(el)) {
@@ -171,20 +194,21 @@ export default function GuidedTour() {
           return;
         }
         const r = el.getBoundingClientRect();
-        // Re-scroll into view only if SIGNIFICANTLY off-screen AND it's been
-        // >900ms since the last scroll — gives the page time to settle and
-        // prevents fighting with concurrent smooth scrolls.
-        const offTop = r.bottom < 20;
-        const offBottom = r.top > window.innerHeight - 20;
-        if ((offTop || offBottom) && Date.now() - lastScrollAt > 900) {
-          lastScrollAt = Date.now();
-          el.scrollIntoView({ behavior: 'auto', block: 'center' });
-        }
         const key = `${Math.round(r.top)}|${Math.round(r.left)}|${Math.round(r.width)}|${Math.round(r.height)}`;
+        if (s.stableTarget && !committed) {
+          stableFrames = key === stableKey ? stableFrames + 1 : 0;
+          stableKey = key;
+          if (stableFrames < 2) {
+            rafTrack = requestAnimationFrame(tick);
+            return;
+          }
+        }
         if (key !== lastRectKey) {
           lastRectKey = key;
+          committed = true;
           setRectInfo({ rect: r, step, path: location.pathname });
         }
+        if (freezeAfterCommit && committed) return;
         rafTrack = requestAnimationFrame(tick);
       };
       rafTrack = requestAnimationFrame(tick);
@@ -195,14 +219,18 @@ export default function GuidedTour() {
       const el = document.querySelector<HTMLElement>(s.selector);
       const maxTries = 120; // ~9.6s at 80ms — plenty for the stock page
       if (el && visible(el)) {
-        // Instant scroll for the initial centering so the first spotlight
-        // lands exactly on the element — no smooth-scroll chase.
+        // One instant scroll only. Step 3 is pinned to a viewport band so the
+        // copy never chases or covers the Generate Insight button.
         const r = el.getBoundingClientRect();
-        const needsScroll = r.top < 40 || r.bottom > window.innerHeight - 40;
+        const targetY = s.targetViewportY != null ? window.innerHeight * s.targetViewportY : window.innerHeight / 2;
+        const desiredTop = targetY - r.height / 2;
+        const needsScroll = r.top < 40 || r.bottom > window.innerHeight - 40 || (s.targetViewportY != null && Math.abs(r.top - desiredTop) > 24);
         if (needsScroll) {
-          el.scrollIntoView({ behavior: 'auto', block: 'center' });
+          const scroller = getScrollParent(el);
+          if (scroller === window) window.scrollBy({ top: r.top - desiredTop, behavior: 'auto' });
+          else (scroller as HTMLElement).scrollTop += r.top - desiredTop;
         }
-        startTracking(el, needsScroll);
+        startTracking(el);
       } else if (tries++ < maxTries) {
         pollId = window.setTimeout(measure, 60);
       } else {
@@ -283,7 +311,7 @@ export default function GuidedTour() {
     bottom: 24,
     width: tipW,
   };
-  if (r) {
+    if (r) {
     const placement: 'top' | 'bottom' =
       s.placement === 'auto' || !s.placement
         ? r.top + r.height / 2 < vh / 2
@@ -310,6 +338,9 @@ export default function GuidedTour() {
     let left = r.left + r.width / 2 - tipW / 2;
     left = Math.max(12, Math.min(left, vw - tipW - 12));
     tipStyle = { top, left, width: tipW };
+    if (s.pinnedTooltip === 'top') {
+      tipStyle = { top: Math.max(12, Math.min(72, r.top - TIP_ESTIMATED_H - 12)), left: (vw - tipW) / 2, width: tipW };
+    }
   }
 
   const dimBase: React.CSSProperties = {
