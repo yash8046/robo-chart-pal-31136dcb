@@ -54,6 +54,9 @@ export default function AdminPromosPage() {
   const [list, setList] = useState<Promo[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState<Promo | null>(null);
+  const [editSaveState, setEditSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const editTimer = useRef<number | null>(null);
   const [draft, setDraft] = useState<typeof EMPTY>(() => {
     try {
       const raw = typeof window !== 'undefined' ? window.localStorage.getItem(DRAFT_KEY) : null;
