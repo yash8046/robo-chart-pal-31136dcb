@@ -36,6 +36,14 @@ let lastAnyAdAt = 0;
 let totalSessionAdCount = 0;
 let navCount = 0;
 let criticalActionDepth = 0;
+let onboardingActive = false;
+
+/**
+ * While true, all ads are suppressed — used during the guided tour and the
+ * first-run onboarding wizard (before the user picks an account region).
+ */
+export function setOnboardingActive(on: boolean) { onboardingActive = on; }
+export function isOnboardingActive() { return onboardingActive; }
 
 function statsFor(p: AdPlacement): PlacementStats {
   if (!stats[p]) stats[p] = { lastShownAt: 0, sessionCount: 0, hourTimestamps: [] };
