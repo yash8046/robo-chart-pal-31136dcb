@@ -910,17 +910,22 @@ export const useTradingStore = create<TradingState>()(persist((set, get) => ({
     if (error) throw error;
     if (data?.error) throw new Error(String(data.error).replace(/_/g, ' '));
 
-    // BUG-12/13 fix: see placeLimitBuyOrder above.
+    // BUG-12/13 + M1 fix: see placeLimitBuyOrder above.
     const orderIdForSnapshot = data?.order_id || data?.id;
     if (orderIdForSnapshot) {
       const placementCcy: 'INR' | 'USD' = isIndianYahooSymbol(yahooSymbol || symbol) ? 'INR' : 'USD';
-      (supabase as any).rpc('record_limit_order_currency', {
-        _user_id: userId,
-        _order_id: orderIdForSnapshot,
-        _price_currency: placementCcy,
-        _fx_rate: latestUsdToInr || null,
-      }).then(() => {}).catch(() => {});
+      try {
+        await (supabase as any).rpc('record_limit_order_currency', {
+          _user_id: userId,
+          _order_id: orderIdForSnapshot,
+          _price_currency: placementCcy,
+          _fx_rate: latestUsdToInr || null,
+        });
+      } catch (e) {
+        console.warn('[placeLimitSellOrder] currency snapshot failed', e);
+      }
     }
+
 
     await get().loadFromDB();
     notifyLimitPlaced({
