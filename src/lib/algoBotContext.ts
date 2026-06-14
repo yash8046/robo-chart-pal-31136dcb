@@ -1,6 +1,11 @@
 import { useTradingStore } from '@/stores/tradingStore';
 import { useCryptoStore } from '@/stores/cryptoStore';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchYahooFinanceData } from '@/lib/yahooFinance';
+import { getCachedUsdToInrRate, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
+import { estimateExitCharges, type ChargeMarket } from '@/lib/tradingCharges';
+
+export type DisplayCurrency = 'INR' | 'USD';
 
 export interface BotUserProfile {
   userId: string;
@@ -10,7 +15,7 @@ export interface BotUserProfile {
   country: string | null;
   accountCountry: string | null;
   region: 'IN' | 'US' | null;
-  displayCurrency: string | null;
+  displayCurrency: DisplayCurrency;
   language: string | null;
   gender: string | null;
   interests: string[];      // notification_markets e.g. ['indian_stocks','crypto']
@@ -24,7 +29,23 @@ export interface BotSipSummary {
   monthlyCommitment: number;
   holdingsCount: number;
   totalInvested: number;
-  topHoldings: { symbol: string; assetType: string; invested: number; qty: number; avg: number }[];
+  currentValue: number;
+  totalPnl: number;
+  totalPnlPct: number;
+  stockHoldings: number;
+  cryptoHoldings: number;
+  topHoldings: {
+    symbol: string;
+    assetType: string;
+    invested: number;
+    qty: number;
+    avg: number;
+    currentPrice: number;
+    currentValue: number;
+    pnl: number;
+    pnlPct: number;
+    charges: number;
+  }[];
 }
 
 export interface BotFullUserContext {
@@ -127,19 +148,20 @@ export function buildPortfolioContext(): BotPortfolioContext {
   };
 }
 
-export function summarizeContextForPrompt(ctx: BotPortfolioContext): string {
+export function summarizeContextForPrompt(ctx: BotPortfolioContext, currency: DisplayCurrency = ctx.region === 'US' ? 'USD' : 'INR'): string {
   const lines: string[] = [];
   lines.push(`Region: ${ctx.region}`);
-  lines.push(`Cash: ₹${Math.round(ctx.cash).toLocaleString('en-IN')}`);
-  lines.push(`Invested: ₹${Math.round(ctx.invested).toLocaleString('en-IN')}`);
-  lines.push(`Equity: ₹${Math.round(ctx.equity).toLocaleString('en-IN')}`);
-  lines.push(`Total P&L: ₹${Math.round(ctx.totalPnl).toLocaleString('en-IN')} (${ctx.totalPnlPct.toFixed(2)}%)`);
+  lines.push(`Display currency: ${currency}`);
+  lines.push(`Cash: ${money(ctx.cash, currency, 0, 'cash')}`);
+  lines.push(`Invested: ${money(ctx.invested, currency)}`);
+  lines.push(`Equity: ${money(ctx.equity, currency)}`);
+  lines.push(`Total P&L: ${money(ctx.totalPnl, currency)} (${ctx.totalPnlPct.toFixed(2)}%)`);
   lines.push(`Positions: ${ctx.positionCount} (${ctx.stockCount} stocks, ${ctx.cryptoCount} crypto)`);
   if (ctx.positions.length > 0) {
     lines.push('Holdings:');
     ctx.positions.slice(0, 15).forEach((p) => {
       lines.push(
-        `  - ${p.symbol} [${p.market}] ${p.side.toUpperCase()} qty=${p.qty} entry=${p.entry.toFixed(2)} now=${p.current.toFixed(2)} pnl=${p.pnl.toFixed(0)} (${p.pnlPct.toFixed(2)}%) weight=${p.weight.toFixed(1)}%`,
+        `  - ${p.symbol} [${p.market}] ${p.side.toUpperCase()} qty=${p.qty} entry=${money(p.entry, currency, 2)} now=${money(p.current, currency, 2)} pnl=${money(p.pnl, currency)} (${p.pnlPct.toFixed(2)}%) weight=${p.weight.toFixed(1)}%`,
       );
     });
   } else {
@@ -157,13 +179,126 @@ function firstNameFrom(full: string | null | undefined, email: string | null | u
   return null;
 }
 
+function normalizeProfileRegion(raw: unknown): 'IN' | 'US' | null {
+  const value = String(raw || '').toUpperCase();
+  if (value === 'GLOBAL' || value === 'US' || value === 'USA' || value === 'UNITED_STATES') return 'US';
+  if (value === 'INDIA' || value === 'IN') return 'IN';
+  return null;
+}
+
+function displayCurrencyFor(region: 'IN' | 'US' | null, raw?: unknown): DisplayCurrency {
+  const value = String(raw || '').toUpperCase();
+  if (value === 'USD' || region === 'US') return 'USD';
+  return 'INR';
+}
+
+function money(valueInInr: number, currency: DisplayCurrency, decimals = 0, kind: 'market' | 'cash' = 'market'): string {
+  const safe = Number.isFinite(valueInInr) ? valueInInr : 0;
+  if (currency === 'USD') {
+    const usd = safe / (kind === 'cash' ? VIRTUAL_USD_INR_RATE : getCachedUsdToInrRate());
+    const sign = usd < 0 ? '-' : '';
+    return `${sign}$${Math.abs(usd).toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+  }
+  const sign = safe < 0 ? '-' : '';
+  return `${sign}₹${Math.abs(safe).toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+}
+
+function inferSipMarket(symbol: string, assetType: string, plans: any[], profileRegion: 'IN' | 'US' | null): 'IN' | 'US' {
+  if (assetType === 'crypto') return 'US';
+  const plan = plans.find((p) => p.symbol === symbol && (p.asset_type || 'stock') === assetType);
+  const strategy = String(plan?.strategy || '');
+  if (strategy.includes('market:US')) return 'US';
+  if (strategy.includes('market:IN')) return 'IN';
+  if (symbol.includes('.NS') || symbol.includes('.BO') || symbol.startsWith('^')) return 'IN';
+  return profileRegion === 'US' ? 'US' : 'IN';
+}
+
+async function fetchSipCurrentPriceInr(symbol: string, assetType: string, market: 'IN' | 'US'): Promise<number> {
+  try {
+    if (assetType === 'crypto') {
+      const pair = symbol.endsWith('USDT') ? symbol : `${symbol}USDT`;
+      const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${pair}`);
+      if (!r.ok) return 0;
+      const d = await r.json();
+      const usdPrice = Number(d.price) || 0;
+      if (usdPrice <= 0) return 0;
+      const usdToInr = await getUsdToInrRate().catch(() => getCachedUsdToInrRate());
+      return usdPrice * usdToInr;
+    }
+
+    const yahooSymbol = symbol.includes('.') || symbol.startsWith('^') ? symbol : market === 'US' ? symbol : `${symbol}.NS`;
+    const data = await fetchYahooFinanceData(yahooSymbol, '1D', false, market, true, true);
+    const live = Number(data.regularMarketPrice || data.candles?.[data.candles.length - 1]?.close || 0);
+    if (live <= 0) return 0;
+    const sourceCurrency = String(data.currency || '').toUpperCase();
+    if (sourceCurrency === 'USD' || market === 'US') {
+      const usdToInr = await getUsdToInrRate().catch(() => getCachedUsdToInrRate());
+      return live * usdToInr;
+    }
+    return live;
+  } catch {
+    return 0;
+  }
+}
+
+async function buildSipSummary(sipPlans: any[], sipHoldings: any[], profileRegion: 'IN' | 'US' | null): Promise<BotSipSummary> {
+  const activePlans = sipPlans.filter((x) => (x.status || 'active') === 'active');
+  const monthlyCommitment = activePlans.reduce((s, x) => s + Number(x.monthly_budget || 0), 0);
+  const rawHoldings = await Promise.all(sipHoldings.map(async (h) => {
+    const assetType = h.asset_type === 'crypto' ? 'crypto' : 'stock';
+    const market = inferSipMarket(h.symbol, assetType, sipPlans, profileRegion);
+    const invested = Number(h.total_invested || 0);
+    const storedQty = Number(h.total_qty || 0);
+    const storedAvg = Number(h.avg_price || 0);
+    const currentPrice = await fetchSipCurrentPriceInr(h.symbol, assetType, market);
+    const fx = getCachedUsdToInrRate();
+    const avgLooksUsd = assetType === 'stock' && market === 'US' && currentPrice > 0 && storedAvg > 0 && storedAvg < currentPrice * 0.2;
+    const avg = avgLooksUsd ? storedAvg * fx : storedAvg;
+    const qty = avgLooksUsd && invested > 0 && avg > 0 ? invested / avg : storedQty;
+    const effectivePrice = currentPrice > 0 ? currentPrice : avg;
+    const currentValue = effectivePrice * qty;
+    const chargeMarket: ChargeMarket = assetType === 'crypto' ? 'crypto' : market === 'US' ? 'us_stock' : 'in_stock';
+    const exitFee = estimateExitCharges(chargeMarket, currentValue);
+    const pnl = currentValue - invested - exitFee;
+    const pnlPct = invested > 0 ? (pnl / invested) * 100 : 0;
+    return {
+      symbol: h.symbol,
+      assetType,
+      invested,
+      qty,
+      avg,
+      currentPrice: effectivePrice,
+      currentValue,
+      pnl,
+      pnlPct,
+      charges: exitFee,
+    };
+  }));
+
+  const totalInvested = rawHoldings.reduce((s, h) => s + h.invested, 0);
+  const currentValue = rawHoldings.reduce((s, h) => s + h.currentValue, 0);
+  const totalPnl = rawHoldings.reduce((s, h) => s + h.pnl, 0);
+  return {
+    activePlans: activePlans.length,
+    monthlyCommitment,
+    holdingsCount: sipHoldings.length,
+    totalInvested,
+    currentValue,
+    totalPnl,
+    totalPnlPct: totalInvested > 0 ? (totalPnl / totalInvested) * 100 : 0,
+    stockHoldings: rawHoldings.filter((h) => h.assetType === 'stock').length,
+    cryptoHoldings: rawHoldings.filter((h) => h.assetType === 'crypto').length,
+    topHoldings: rawHoldings.sort((a, b) => Math.abs(b.pnl) - Math.abs(a.pnl)).slice(0, 5),
+  };
+}
+
 export async function buildUserContext(userId: string): Promise<BotFullUserContext> {
   if (!userId) return { profile: null, sip: null };
   try {
     const [profileRes, subRes, sipPlansRes, sipHoldingsRes] = await Promise.all([
       (supabase as any).from('profiles').select('*').eq('id', userId).maybeSingle(),
       (supabase as any).from('user_subscriptions').select('plan,status').eq('user_id', userId).maybeSingle(),
-      (supabase as any).from('sip_plans').select('symbol,asset_type,status,monthly_budget').eq('user_id', userId),
+      (supabase as any).from('sip_plans').select('symbol,asset_type,status,monthly_budget,strategy').eq('user_id', userId),
       (supabase as any).from('sip_holdings').select('symbol,asset_type,total_qty,total_invested,avg_price').eq('user_id', userId),
     ]);
 
@@ -171,20 +306,9 @@ export async function buildUserContext(userId: string): Promise<BotFullUserConte
     const sub = subRes?.data || null;
     const sipPlans = (sipPlansRes?.data || []) as any[];
     const sipHoldings = (sipHoldingsRes?.data || []) as any[];
-
-    const activePlans = sipPlans.filter((x) => (x.status || 'active') === 'active');
-    const monthlyCommitment = activePlans.reduce((s, x) => s + Number(x.monthly_budget || 0), 0);
-    const totalInvested = sipHoldings.reduce((s, x) => s + Number(x.total_invested || 0), 0);
-    const topHoldings = [...sipHoldings]
-      .sort((a, b) => Number(b.total_invested || 0) - Number(a.total_invested || 0))
-      .slice(0, 5)
-      .map((h) => ({
-        symbol: h.symbol,
-        assetType: h.asset_type,
-        invested: Number(h.total_invested || 0),
-        qty: Number(h.total_qty || 0),
-        avg: Number(h.avg_price || 0),
-      }));
+    const region = normalizeProfileRegion(p?.user_region);
+    const displayCurrency = displayCurrencyFor(region, p?.display_currency);
+    const sip = await buildSipSummary(sipPlans, sipHoldings, region);
 
     const joinedAt = p?.created_at || null;
     const accountAgeDays = joinedAt ? Math.max(0, Math.floor((Date.now() - new Date(joinedAt).getTime()) / 86400000)) : 0;
@@ -196,22 +320,14 @@ export async function buildUserContext(userId: string): Promise<BotFullUserConte
       email: p?.email || null,
       country: p?.country || p?.account_country || p?.billing_country || null,
       accountCountry: p?.account_country || null,
-      region: (p?.user_region as 'IN' | 'US') || null,
-      displayCurrency: p?.display_currency || null,
+      region,
+      displayCurrency,
       language: p?.preferred_language || null,
       gender: p?.gender || null,
       interests: Array.isArray(p?.notification_markets) ? p.notification_markets : [],
       plan: (sub?.status === 'active' && sub?.plan) ? sub.plan : 'free',
       accountAgeDays,
       joinedAt,
-    };
-
-    const sip: BotSipSummary = {
-      activePlans: activePlans.length,
-      monthlyCommitment,
-      holdingsCount: sipHoldings.length,
-      totalInvested,
-      topHoldings,
     };
 
     return { profile, sip };
@@ -248,12 +364,14 @@ export function summarizeUserContextForPrompt(ctx: BotFullUserContext): string {
     if (s.activePlans === 0 && s.holdingsCount === 0) {
       lines.push('- No active SIPs and no SIP holdings.');
     } else {
-      lines.push(`- Active SIP plans: ${s.activePlans} (monthly commitment ≈ ₹${Math.round(s.monthlyCommitment).toLocaleString('en-IN')})`);
-      lines.push(`- SIP holdings: ${s.holdingsCount} (total invested ≈ ₹${Math.round(s.totalInvested).toLocaleString('en-IN')})`);
+      const currency = p?.displayCurrency || 'INR';
+      lines.push(`- Active SIP plans: ${s.activePlans} (monthly commitment ≈ ${money(s.monthlyCommitment, currency)})`);
+      lines.push(`- SIP holdings: ${s.holdingsCount} (${s.stockHoldings} stock, ${s.cryptoHoldings} crypto)`);
+      lines.push(`- SIP invested: ${money(s.totalInvested, currency)}; current value: ${money(s.currentValue, currency)}; unrealized P&L: ${money(s.totalPnl, currency)} (${s.totalPnlPct.toFixed(2)}%)`);
       if (s.topHoldings.length) {
-        lines.push('- Top SIP holdings:');
+        lines.push('- Top SIP holdings by P&L impact:');
         s.topHoldings.forEach((h) => {
-          lines.push(`  • ${h.symbol} [${h.assetType}] qty=${h.qty} avg=₹${h.avg.toFixed(2)} invested=₹${Math.round(h.invested).toLocaleString('en-IN')}`);
+          lines.push(`  • ${h.symbol} [${h.assetType}] qty=${h.qty} avg=${money(h.avg, currency, 2)} now=${money(h.currentPrice, currency, 2)} invested=${money(h.invested, currency)} value=${money(h.currentValue, currency)} P&L=${money(h.pnl, currency)} (${h.pnlPct.toFixed(2)}%)`);
         });
       }
     }
