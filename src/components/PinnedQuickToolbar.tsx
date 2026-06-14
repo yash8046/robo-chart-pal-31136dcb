@@ -77,11 +77,13 @@ export default function PinnedQuickToolbar({
         </button>
       )}
 
-      {visible.map((mode) => {
+      {visible.map((mode, idx) => {
         const meta = allTools.get(mode);
         if (!meta) return null;
         const Icon = meta.icon;
         const active = activeMode === mode;
+        const canDrag = visible.length > 1;
+        const isOver = dragOverIdx === idx;
         return (
           <button
             key={mode}
@@ -90,20 +92,43 @@ export default function PinnedQuickToolbar({
               e.preventDefault();
               onUnpin?.(mode);
             }}
+            draggable={canDrag}
+            onDragStart={(e) => {
+              if (!canDrag) return;
+              dragFromRef.current = idx;
+              try { e.dataTransfer.effectAllowed = 'move'; } catch {}
+            }}
+            onDragOver={(e) => {
+              if (!canDrag) return;
+              e.preventDefault();
+              try { e.dataTransfer.dropEffect = 'move'; } catch {}
+              setDragOverIdx(idx);
+            }}
+            onDragLeave={() => setDragOverIdx(null)}
+            onDrop={(e) => {
+              if (!canDrag) return;
+              e.preventDefault();
+              const from = dragFromRef.current;
+              if (from != null && from !== idx) reorderPinned(from, idx);
+              dragFromRef.current = null;
+              setDragOverIdx(null);
+            }}
+            onDragEnd={() => { dragFromRef.current = null; setDragOverIdx(null); }}
             className="pointer-events-auto w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-90"
             style={{
               background: active
                 ? 'linear-gradient(135deg, #22d3ee, #3b82f6)'
-                : 'rgba(15, 21, 37, 0.78)',
-              border: '1px solid rgba(255,255,255,0.08)',
+                : isOver ? 'rgba(34, 211, 238, 0.35)' : 'rgba(15, 21, 37, 0.78)',
+              border: isOver ? '1px dashed rgba(34, 211, 238, 0.9)' : '1px solid rgba(255,255,255,0.08)',
               backdropFilter: 'blur(10px)',
               WebkitBackdropFilter: 'blur(10px)',
               boxShadow: active
                 ? '0 4px 14px rgba(34, 211, 238, 0.35)'
                 : '0 2px 8px rgba(0, 0, 0, 0.35)',
               color: active ? 'white' : 'rgba(220, 230, 245, 0.85)',
+              cursor: canDrag ? 'grab' : 'pointer',
             }}
-            title={meta.label}
+            title={canDrag ? `${meta.label} — drag to reorder, right-click to unpin` : meta.label}
             aria-label={meta.label}
           >
             <Icon className="w-4 h-4" />
