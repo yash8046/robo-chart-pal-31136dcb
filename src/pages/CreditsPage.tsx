@@ -151,6 +151,7 @@ export default function CreditsPage() {
   const planLimits = PLAN_LIMITS[plan];
   const [adLoading, setAdLoading] = useState(false);
   const [cashAdLoading, setCashAdLoading] = useState(false);
+  const [cashConfirmOpen, setCashConfirmOpen] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [claimedDay, setClaimedDay] = useState<number | null>(null);
   const [billingLoading, setBillingLoading] = useState<string | null>(null);
