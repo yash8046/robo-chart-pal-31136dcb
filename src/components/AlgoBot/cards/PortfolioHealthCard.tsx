@@ -1,10 +1,21 @@
 import { TrendingUp, TrendingDown, Wallet } from 'lucide-react';
 import type { BotPortfolioContext } from '@/lib/algoBotContext';
+import { getCachedUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 
 export default function PortfolioHealthCard({ ctx }: { ctx: BotPortfolioContext }) {
   const score = computeHealthScore(ctx);
   const isUp = ctx.totalPnl >= 0;
-  const fmt = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+  // Region-aware formatter. INR values are stored internally; convert to USD
+  // for Global/US accounts using live FX for market values and the fixed peg
+  // (1 USD = 100 INR) for cash so the virtual balance stays stable.
+  const isUSD = ctx.region === 'US';
+  const fmt = (n: number, kind: 'market' | 'cash' = 'market') => {
+    if (!isUSD) return `₹${Math.round(n).toLocaleString('en-IN')}`;
+    const rate = kind === 'cash' ? VIRTUAL_USD_INR_RATE : getCachedUsdToInrRate();
+    const usd = n / rate;
+    const sign = usd < 0 ? '-' : '';
+    return `${sign}$${Math.round(Math.abs(usd)).toLocaleString('en-US')}`;
+  };
 
   return (
     <div className="rounded-xl border border-border/60 bg-card/60 backdrop-blur p-3 space-y-3">
@@ -40,7 +51,7 @@ export default function PortfolioHealthCard({ ctx }: { ctx: BotPortfolioContext 
 
       <div className="grid grid-cols-2 gap-2 text-[11px]">
         <Stat label="Equity" value={fmt(ctx.equity)} />
-        <Stat label="Cash" value={fmt(ctx.cash)} icon={<Wallet className="w-3 h-3" />} />
+        <Stat label="Cash" value={fmt(ctx.cash, 'cash')} icon={<Wallet className="w-3 h-3" />} />
         <Stat label="P&L" value={`${isUp ? '+' : ''}${fmt(ctx.totalPnl)}`} tone={isUp ? 'pos' : 'neg'} />
         <Stat label="Positions" value={`${ctx.positionCount}`} />
         <Stat label="Top Holding" value={`${ctx.topHoldingPct.toFixed(0)}%`} />
