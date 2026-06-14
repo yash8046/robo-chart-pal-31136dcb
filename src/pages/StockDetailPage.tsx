@@ -1090,7 +1090,7 @@ export default function StockDetailPage() {
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto pb-28 lg:pb-32">
+      <div data-tour-scroll="stock-detail" className="flex-1 overflow-y-auto pb-28 lg:pb-32">
         {/* Price Hero */}
         <div className="px-5 pt-3 pb-4">
           <div className="flex items-baseline gap-3">
