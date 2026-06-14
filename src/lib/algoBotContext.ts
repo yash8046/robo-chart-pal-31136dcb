@@ -5,7 +5,7 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { getCachedUsdToInrRate, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { estimateExitCharges, type ChargeMarket } from '@/lib/tradingCharges';
 
-type DisplayCurrency = 'INR' | 'USD';
+export type DisplayCurrency = 'INR' | 'USD';
 
 export interface BotUserProfile {
   userId: string;
@@ -148,19 +148,20 @@ export function buildPortfolioContext(): BotPortfolioContext {
   };
 }
 
-export function summarizeContextForPrompt(ctx: BotPortfolioContext): string {
+export function summarizeContextForPrompt(ctx: BotPortfolioContext, currency: DisplayCurrency = ctx.region === 'US' ? 'USD' : 'INR'): string {
   const lines: string[] = [];
   lines.push(`Region: ${ctx.region}`);
-  lines.push(`Cash: ₹${Math.round(ctx.cash).toLocaleString('en-IN')}`);
-  lines.push(`Invested: ₹${Math.round(ctx.invested).toLocaleString('en-IN')}`);
-  lines.push(`Equity: ₹${Math.round(ctx.equity).toLocaleString('en-IN')}`);
-  lines.push(`Total P&L: ₹${Math.round(ctx.totalPnl).toLocaleString('en-IN')} (${ctx.totalPnlPct.toFixed(2)}%)`);
+  lines.push(`Display currency: ${currency}`);
+  lines.push(`Cash: ${money(ctx.cash, currency, 0, 'cash')}`);
+  lines.push(`Invested: ${money(ctx.invested, currency)}`);
+  lines.push(`Equity: ${money(ctx.equity, currency)}`);
+  lines.push(`Total P&L: ${money(ctx.totalPnl, currency)} (${ctx.totalPnlPct.toFixed(2)}%)`);
   lines.push(`Positions: ${ctx.positionCount} (${ctx.stockCount} stocks, ${ctx.cryptoCount} crypto)`);
   if (ctx.positions.length > 0) {
     lines.push('Holdings:');
     ctx.positions.slice(0, 15).forEach((p) => {
       lines.push(
-        `  - ${p.symbol} [${p.market}] ${p.side.toUpperCase()} qty=${p.qty} entry=${p.entry.toFixed(2)} now=${p.current.toFixed(2)} pnl=${p.pnl.toFixed(0)} (${p.pnlPct.toFixed(2)}%) weight=${p.weight.toFixed(1)}%`,
+        `  - ${p.symbol} [${p.market}] ${p.side.toUpperCase()} qty=${p.qty} entry=${money(p.entry, currency, 2)} now=${money(p.current, currency, 2)} pnl=${money(p.pnl, currency)} (${p.pnlPct.toFixed(2)}%) weight=${p.weight.toFixed(1)}%`,
       );
     });
   } else {
