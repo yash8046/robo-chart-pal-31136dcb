@@ -70,7 +70,26 @@ const fallbackSentiment: SentimentData = {
 };
 
 // Cache: reuse results within 5 minutes
+// Persisted to localStorage so confidence stays stable across reloads
+// (the AI model is non-deterministic — without this, values drift on every refresh).
+const LS_PREFIX = 'aiCache:crypto:v1:';
 const cache = new Map<string, { result: AIAnalysisResult; expiry: number }>();
+function readCache(key: string): { result: AIAnalysisResult; expiry: number } | null {
+  const mem = cache.get(key);
+  if (mem && mem.expiry > Date.now()) return mem;
+  try {
+    const raw = localStorage.getItem(LS_PREFIX + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.expiry || parsed.expiry <= Date.now()) return null;
+    cache.set(key, parsed);
+    return parsed;
+  } catch { return null; }
+}
+function writeCache(key: string, entry: { result: AIAnalysisResult; expiry: number }) {
+  cache.set(key, entry);
+  try { localStorage.setItem(LS_PREFIX + key, JSON.stringify(entry)); } catch {}
+}
 const CACHE_TTL = 10 * 60 * 1000; // 10 min (was 5m)
 
 export function useAIAnalysis() {
