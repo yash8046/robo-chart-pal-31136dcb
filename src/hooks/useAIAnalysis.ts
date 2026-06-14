@@ -106,8 +106,8 @@ export function useAIAnalysis() {
     // Check cache (language-scoped so different langs don't collide)
     const lang = getCurrentLang();
     const cacheKey = `${pair}-${timeframe}-${lang}`;
-    const cached = cache.get(cacheKey);
-    if (cached && cached.expiry > Date.now()) {
+    const cached = readCache(cacheKey);
+    if (cached) {
       setAnalysis(cached.result);
       // Cache hit still consumes a credit — signal caller to client-deduct.
       return true;
