@@ -232,10 +232,7 @@ export default function GuidedTour() {
         if (needsScroll) {
           const scroller = getScrollParent(el);
           if (scroller === window) window.scrollBy({ top: r.top - desiredTop, behavior: 'auto' });
-          else {
-            const sr = (scroller as HTMLElement).getBoundingClientRect();
-            (scroller as HTMLElement).scrollTop += r.top - (sr.top + desiredTop);
-          }
+          else (scroller as HTMLElement).scrollTop += r.top - desiredTop;
         }
         startTracking(el);
       } else if (tries++ < maxTries) {
