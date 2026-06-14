@@ -220,20 +220,14 @@ function Toggle({ on, onChange, label, sub, info }: {
       <button
         onClick={() => onChange(!on)}
         aria-pressed={on}
-        className="w-11 h-6 rounded-full transition-colors shrink-0 relative border"
+        className="shrink-0 px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wide transition-colors border"
         style={{
-          background: on ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground) / 0.35)',
-          borderColor: on ? 'hsl(var(--primary))' : 'hsl(var(--border))',
+          background: on ? 'hsl(var(--primary) / 0.12)' : 'hsl(var(--muted) / 0.6)',
+          color: on ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
+          borderColor: on ? 'hsl(var(--primary) / 0.4)' : 'hsl(var(--border))',
         }}
       >
-        <div
-          className="absolute top-0.5 w-5 h-5 rounded-full transition-all"
-          style={{
-            left: on ? '22px' : '2px',
-            background: '#ffffff',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.35)',
-          }}
-        />
+        {on ? 'ON' : 'OFF'}
       </button>
     </div>
   );
