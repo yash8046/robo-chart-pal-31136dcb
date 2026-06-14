@@ -625,6 +625,20 @@ export default function CreditsPage() {
         subtitle={purchaseCelebration?.subtitle ?? ''}
         creditsAdded={purchaseCelebration?.creditsAdded}
       />
+      <ConfirmDialog
+        open={cashConfirmOpen}
+        onClose={() => setCashConfirmOpen(false)}
+        onConfirm={async () => { setCashConfirmOpen(false); await handleWatchAdForCash(); }}
+        title="Top up trading cash?"
+        description={<>Watch a short rewarded ad to add <span className="font-semibold text-foreground">{cashRewardLabel}</span> of virtual paper-trading cash. This does <span className="font-semibold text-foreground">not</span> count as profit.</>}
+        highlight={`+ ${cashRewardLabel}`}
+        confirmLabel="Watch Ad"
+        cancelLabel="Not now"
+        tone="success"
+        loading={cashAdLoading}
+        icon={<Wallet className="h-7 w-7" strokeWidth={2.25} />}
+      />
+
       <div className="flex h-[calc(100dvh-1.75rem)] max-h-[calc(100dvh-1.75rem)] min-h-0 flex-col overflow-hidden overscroll-none">
         <div className="sticky top-0 z-40 md:hidden">
           <TopBar />
