@@ -237,7 +237,12 @@ export interface LimitOrder {
   targetPrice?: number;
   parentOrderId?: string;
   bracketGroupId?: string;
+  // C2/H1: snapshots captured at placement time so fills + notifications never
+  // drift with later FX or display-currency changes.
+  priceCurrency?: 'INR' | 'USD';
+  fxRateAtPlacement?: number | null;
 }
+
 
 
 const INDIAN_INDICES = ['^NSEI', '^BSESN', '^NSEBANK'];
