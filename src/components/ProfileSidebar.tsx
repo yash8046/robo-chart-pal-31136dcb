@@ -245,7 +245,15 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
             <MenuItem icon={FileText} label="Terms of Use" color="text-gain" onClick={() => go('/terms')} />
           </div>
 
-          <div className="h-px bg-border/60" />
+          <div
+            aria-hidden
+            style={{
+              height: '1px',
+              background: 'hsl(var(--border-color))',
+              transform: 'translateZ(0)',
+              backfaceVisibility: 'hidden',
+            }}
+          />
 
           {/* Sign out */}
           <button
