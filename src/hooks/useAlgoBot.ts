@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits, adjustCreditsLocal, setCreditsLocal, refreshCredits } from '@/hooks/useCredits';
-import { buildPortfolioContext, summarizeContextForPrompt, buildUserContext, summarizeUserContextForPrompt, type BotFullUserContext } from '@/lib/algoBotContext';
+import { buildPortfolioContext, summarizeContextForPrompt, buildUserContext, summarizeUserContextForPrompt, type BotFullUserContext, type DisplayCurrency } from '@/lib/algoBotContext';
 import { detectRedFlags } from '@/lib/redFlagDetector';
 import { classifyRequest, reconcileMode, COST_BY_MODE as CLASSIFIER_COST, type BotMode } from '@/lib/algoBotClassifier';
 import { toast } from 'sonner';
@@ -134,22 +134,24 @@ export function useAlgoBot() {
       setMessages((prev) => [...prev, userMsg, assistantStub]);
       setStreaming(true);
 
-      const ctx = buildPortfolioContext();
-      const portfolioSummary = summarizeContextForPrompt(ctx);
-      const flags = detectRedFlags(ctx);
-      const redFlagsSummary = flags.length
-        ? flags.map((f) => `- [${f.severity.toUpperCase()}] ${f.title}: ${f.description}`).join('\n')
-        : '';
-
       // Resolve + cache user profile/SIP context for this session (refreshes every 5 min).
       let userSummary = '';
+      let displayCurrency: DisplayCurrency | undefined;
       try {
         const cached = userCtxRef.current;
         const fresh = cached && Date.now() - cached.ts < 5 * 60 * 1000 ? cached.ctx : null;
         const uctx: BotFullUserContext = fresh ?? (user?.id ? await buildUserContext(user.id) : { profile: null, sip: null });
         if (!fresh && user?.id) userCtxRef.current = { ts: Date.now(), ctx: uctx };
+        displayCurrency = uctx.profile?.displayCurrency;
         userSummary = summarizeUserContextForPrompt(uctx);
       } catch {}
+
+      const ctx = buildPortfolioContext();
+      const portfolioSummary = summarizeContextForPrompt(ctx, displayCurrency);
+      const flags = detectRedFlags(ctx);
+      const redFlagsSummary = flags.length
+        ? flags.map((f) => `- [${f.severity.toUpperCase()}] ${f.title}: ${f.description}`).join('\n')
+        : '';
 
       const history = messages
         .filter((m) => m.role !== 'system')
