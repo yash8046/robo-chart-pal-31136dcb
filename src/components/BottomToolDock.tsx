@@ -446,7 +446,7 @@ export default function BottomToolDock({
                   title={meta.label}
                   aria-label={meta.label}
                 >
-                  <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.4 : 2} />
+                  <Icon className={`w-[18px] h-[18px] ${id === 'split' && !isLargeViewport ? 'rotate-90' : ''}`} strokeWidth={active ? 2.4 : 2} />
                   {badge != null && (
                     <span
                       className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center text-white"
