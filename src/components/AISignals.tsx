@@ -671,7 +671,6 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol }: { symbol?
 
           <div className="text-center space-y-1">
             <div className="text-[14px] font-bold text-foreground tracking-tight">Ready to analyze</div>
-            <div className="text-[10px] text-muted-foreground/70">{displaySymbol} · {selectedTimeframe}</div>
           </div>
 
           {/* PREMIUM Generate Insight button */}
