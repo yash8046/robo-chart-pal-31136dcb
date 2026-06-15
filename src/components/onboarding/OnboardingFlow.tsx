@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTheme } from 'next-themes';
 import {
-  Zap, ArrowRight, Check, TrendingUp,
-  BellRing, Sun, Moon, Smartphone, Sparkles, Bell, ChevronLeft, BarChart3, Globe,
+ Zap, ArrowRight, Check,
+ BellRing, Sun, Moon, Smartphone, Sparkles, Bell, ChevronLeft, BarChart3, Globe,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -768,8 +768,6 @@ function StockMarketCard({
   const ROWS: Array<[string, string, string]> = [
     ['open',         'Market Open Alert',  fmtLocal(open) + ' local'],
     ['close',        'Market Close Alert', fmtLocal(close) + ' local'],
-    ['midday',       'Top Gainers',        'Midway through session'],
-    ['pre_close_60', 'Top Losers',         '1 hour before close'],
     ['eod_summary',  'Market Summary',     'End-of-day recap'],
   ];
 
@@ -887,10 +885,8 @@ function StepNotificationPermission({
   onEnable, onSkip,
 }: { onEnable: () => void; onSkip: () => void }) {
   const benefits = [
-    { icon: TrendingUp, text: 'Get top gainers and losers instantly' },
     { icon: BellRing,   text: 'Receive market open and close alerts' },
     { icon: BarChart3,  text: 'Track watchlist movements' },
-    { icon: Sparkles,   text: 'Receive AI-generated market insights' },
   ];
 
   return (

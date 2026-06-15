@@ -12,7 +12,6 @@ import {
   getMarketOpenCloseUtc,
   getCryptoScheduledSlots,
   CRYPTO_EVENT_SLOTS,
-  TOP_MOVERS_FREQUENCIES,
   allTimezones,
   COMMON_TIMEZONES,
 } from '@/lib/marketHours';
@@ -22,8 +21,6 @@ type Prefs = {
   notifications_enabled: boolean;
   selected_notification_markets: MarketId[];
   market_schedule_preferences: Record<string, Record<string, boolean>>;
-  top_gainers_frequency: string;
-  top_losers_frequency: string;
 };
 
 const DEFAULTS: Prefs = {
@@ -38,8 +35,6 @@ const DEFAULTS: Prefs = {
       limit_executed: true, stop_loss_hit: true, take_profit_hit: true,
     },
   },
-  top_gainers_frequency: 'open_close',
-  top_losers_frequency: 'off',
 };
 
 export default function NotificationsMarketsSection() {
@@ -197,11 +192,7 @@ export default function NotificationsMarketsSection() {
           market={m}
           userTz={prefs.user_timezone}
           slotPrefs={prefs.market_schedule_preferences[m] || {}}
-          gainers={prefs.top_gainers_frequency}
-          losers={prefs.top_losers_frequency}
           onToggleSlot={(slot, v) => toggleSlot(m, slot, v)}
-          onGainers={(v) => save({ top_gainers_frequency: v })}
-          onLosers={(v) => save({ top_losers_frequency: v })}
         />
       ))}
     </section>
@@ -209,17 +200,13 @@ export default function NotificationsMarketsSection() {
 }
 
 function MarketScheduleCard({
-  market, userTz, slotPrefs, gainers, losers,
-  onToggleSlot, onGainers, onLosers,
+  market, userTz, slotPrefs,
+  onToggleSlot,
 }: {
   market: MarketId;
   userTz: string;
   slotPrefs: Record<string, boolean>;
-  gainers: string;
-  losers: string;
   onToggleSlot: (slot: string, v: boolean) => void;
-  onGainers: (v: string) => void;
-  onLosers: (v: string) => void;
 }) {
   const meta = MARKET_LABELS[market];
 
@@ -266,11 +253,6 @@ function MarketScheduleCard({
               />
             </div>
           ))}
-        </div>
-
-        <div className="pt-2 mt-1 border-t border-border/15 space-y-2">
-          <FrequencyRow label="Top gainers" value={gainers} onChange={onGainers} />
-          <FrequencyRow label="Top losers"  value={losers}  onChange={onLosers} />
         </div>
       </div>
     );
@@ -320,27 +302,7 @@ function MarketScheduleCard({
           </div>
         ))}
       </div>
-
-      {/* Frequency selects */}
-      <div className="pt-2 mt-1 border-t border-border/15 space-y-2">
-        <FrequencyRow label="Top gainers" value={gainers} onChange={onGainers} />
-        <FrequencyRow label="Top losers"  value={losers}  onChange={onLosers} />
-      </div>
     </div>
   );
 }
 
-function FrequencyRow({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-[11px] font-semibold text-foreground">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="text-[11px] bg-background/60 border border-border/30 rounded-md px-2 py-1 text-foreground"
-      >
-        {TOP_MOVERS_FREQUENCIES.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
-      </select>
-    </div>
-  );
-}
