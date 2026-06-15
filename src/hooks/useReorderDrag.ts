@@ -3,10 +3,22 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 /**
  * Long-press drag-to-reorder with a real "lift" feel:
  *   • Long-press → strong haptic, item scales up, lifts with shadow.
- *   • Item follows the finger/cursor 1:1.
+ *   • Item follows the finger/cursor 1:1 (rAF-throttled for 60fps on Android).
  *   • Other items dim/show a drop indicator on the target slot.
  *   • Drop on a sibling → reorder.
  *   • Drop elsewhere → item animates back to its origin.
+ *
+ * Android notes:
+ *   • `touch-action: none` on draggable items is mandatory — otherwise the
+ *     WebView starts a horizontal/vertical scroll on the parent overflow
+ *     container and the long-press never fires (or fires then drops the
+ *     pointer mid-drag, producing the "can't rearrange" + jitter the user
+ *     reported on the pinned rail).
+ *   • `contextmenu` is swallowed so the WebView's edit/reset bubble can't
+ *     appear during the long-press.
+ *   • `pointermove` is coalesced into a single per-frame update via rAF —
+ *     React state updates on every raw pointer event are what made it
+ *     "choppy/jittery" on slower devices.
  */
 export function useReorderDrag(
   count: number,
@@ -23,19 +35,25 @@ export function useReorderDrag(
   const startPos = useRef<{ x: number; y: number } | null>(null);
   const draggingRef = useRef<number | null>(null);
   const overRef = useRef<number | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const pendingPoint = useRef<{ x: number; y: number } | null>(null);
 
   const clearTimer = () => {
     if (pressTimer.current) { window.clearTimeout(pressTimer.current); pressTimer.current = null; }
   };
 
+  const cancelRaf = () => {
+    if (rafRef.current != null) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
+    pendingPoint.current = null;
+  };
+
   const finish = useCallback(() => {
+    cancelRaf();
     const from = draggingRef.current;
     const to = overRef.current;
     const didReorder = from != null && to != null && from !== to;
 
     if (didReorder) {
-      // Success — snap into place. Re-render places the button in its new slot;
-      // setting offset to 0 with no transition keeps it visually stable.
       try { (navigator as any).vibrate?.(20); } catch {}
       onReorder(from!, to!);
       draggingRef.current = null;
@@ -45,7 +63,6 @@ export function useReorderDrag(
       setOffset({ x: 0, y: 0 });
       setReturning(false);
     } else if (from != null) {
-      // Animate back to origin
       try { (navigator as any).vibrate?.(8); } catch {}
       setReturning(true);
       setOffset({ x: 0, y: 0 });
@@ -61,22 +78,34 @@ export function useReorderDrag(
     clearTimer();
   }, [onReorder]);
 
-  // Global pointer listeners while dragging
+  // Global pointer listeners while dragging — coalesced into rAF for perf.
   useEffect(() => {
     if (draggingFrom === null || returning) return;
+
+    const flush = () => {
+      rafRef.current = null;
+      const p = pendingPoint.current;
+      pendingPoint.current = null;
+      if (!p || !startPos.current) return;
+      setOffset({ x: p.x - startPos.current.x, y: p.y - startPos.current.y });
+
+      const el = document.elementFromPoint(p.x, p.y) as HTMLElement | null;
+      const target = el?.closest(`[data-reorder-group="${groupKey}"]`) as HTMLElement | null;
+      if (!target) {
+        if (overRef.current !== null) { overRef.current = null; setOverIdx(null); }
+        return;
+      }
+      const idx = Number(target.dataset.reorderIdx);
+      if (!Number.isNaN(idx) && overRef.current !== idx) {
+        overRef.current = idx;
+        setOverIdx(idx);
+      }
+    };
+
     const onMove = (e: PointerEvent) => {
       e.preventDefault();
-      if (startPos.current) {
-        setOffset({
-          x: e.clientX - startPos.current.x,
-          y: e.clientY - startPos.current.y,
-        });
-      }
-      const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
-      const target = el?.closest(`[data-reorder-group="${groupKey}"]`) as HTMLElement | null;
-      if (!target) { overRef.current = null; setOverIdx(null); return; }
-      const idx = Number(target.dataset.reorderIdx);
-      if (!Number.isNaN(idx)) { overRef.current = idx; setOverIdx(idx); }
+      pendingPoint.current = { x: e.clientX, y: e.clientY };
+      if (rafRef.current == null) rafRef.current = requestAnimationFrame(flush);
     };
     const onUp = () => finish();
     window.addEventListener('pointermove', onMove, { passive: false });
@@ -86,6 +115,7 @@ export function useReorderDrag(
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
+      cancelRaf();
     };
   }, [draggingFrom, returning, groupKey, finish]);
 
@@ -106,7 +136,6 @@ export function useReorderDrag(
         setOverIdx(index);
         setOffset({ x: 0, y: 0 });
         setReturning(false);
-        // Strong "lifted" haptic pattern
         try { (navigator as any).vibrate?.([12, 40, 18]); } catch {}
       }, longPressMs);
     },
@@ -134,18 +163,22 @@ export function useReorderDrag(
     const isMe = draggingFrom === index;
     if (!isMe) {
       return {
-        touchAction: draggingFrom !== null ? 'none' : 'manipulation',
+        // CRITICAL on Android: 'none' (not 'manipulation') so parent overflow
+        // containers don't steal the pointer for scrolling. Without this the
+        // pinned rail intercepts touches and reorder never starts.
+        touchAction: 'none',
         userSelect: 'none',
         WebkitUserSelect: 'none',
         WebkitTouchCallout: 'none',
+        WebkitTapHighlightColor: 'transparent',
         transition: draggingFrom === null ? 'transform 200ms ease, opacity 200ms ease' : undefined,
       };
     }
     return {
-      transform: `translate(${offset.x}px, ${offset.y}px) scale(${returning ? 1 : 1.15})`,
+      transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${returning ? 1 : 1.15})`,
       transition: returning
         ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)'
-        : 'transform 80ms ease-out',
+        : 'none',
       zIndex: 9999,
       filter: returning ? undefined : 'drop-shadow(0 12px 22px rgba(0,0,0,0.45))',
       pointerEvents: 'none',
@@ -153,6 +186,7 @@ export function useReorderDrag(
       userSelect: 'none',
       WebkitUserSelect: 'none',
       WebkitTouchCallout: 'none',
+      WebkitTapHighlightColor: 'transparent',
       willChange: 'transform',
     };
   }, [draggingFrom, offset, returning]);
