@@ -5,6 +5,7 @@ import { isGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 import { useAuth } from '@/contexts/AuthContext';
 import { setOnboardingActive } from '@/services/adDecisionEngine';
 import { haptics } from '@/lib/haptics';
+import { IS_NATIVE } from '@/lib/isNative';
 
 type Step = {
   route: string;
