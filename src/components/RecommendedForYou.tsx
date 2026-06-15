@@ -5,6 +5,9 @@ import { usePersonalization } from '@/hooks/usePersonalization';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { useAuth } from '@/contexts/AuthContext';
+import { useTradingStore } from '@/stores/tradingStore';
+
 
 type RecommendationGridStock = {
   symbol: string;
@@ -28,18 +31,33 @@ function downsample(values: number[], maxPoints = 32): number[] {
 export default function RecommendedForYou() {
   const navigate = useNavigate();
   const { recommendations } = usePersonalization();
+  const { user, isGuest } = useAuth();
+  const marketRegion = useTradingStore((s) => s.marketRegion);
   const usMarketEnabled = useFeatureEnabled('us_market_enabled');
   const inMarketEnabled = useFeatureEnabled('india_market_enabled', true);
   const [liveStocks, setLiveStocks] = useState<RecommendationGridStock[]>([]);
 
+  // Guests in Global mode should see US picks first, then Indian.
+  const preferUsFirst = (!user || isGuest) && marketRegion === 'US';
+
   const visibleRecommendations = useMemo(
-    () => recommendations.filter((stock) => {
-      const isUs = US_RECOMMENDATION_SYMBOLS.has(stock.symbol.toUpperCase());
-      if (isUs) return usMarketEnabled;
-      return inMarketEnabled;
-    }),
-    [recommendations, usMarketEnabled, inMarketEnabled],
+    () => {
+      const filtered = recommendations.filter((stock) => {
+        const isUs = US_RECOMMENDATION_SYMBOLS.has(stock.symbol.toUpperCase());
+        if (isUs) return usMarketEnabled || preferUsFirst;
+        return inMarketEnabled;
+      });
+      if (!preferUsFirst) return filtered;
+      // Stable sort: US first, then IN — preserves original order within each group.
+      return [...filtered].sort((a, b) => {
+        const aUs = US_RECOMMENDATION_SYMBOLS.has(a.symbol.toUpperCase()) ? 0 : 1;
+        const bUs = US_RECOMMENDATION_SYMBOLS.has(b.symbol.toUpperCase()) ? 0 : 1;
+        return aUs - bUs;
+      });
+    },
+    [recommendations, usMarketEnabled, inMarketEnabled, preferUsFirst],
   );
+
 
   const fallbackStocks = useMemo<RecommendationGridStock[]>(() => visibleRecommendations.map((stock) => ({
     symbol: stock.symbol,
