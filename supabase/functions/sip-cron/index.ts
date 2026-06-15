@@ -374,7 +374,7 @@ async function processSip(
               body: `Insufficient balance for ${fmtMoney(monthlyBudget)} SIP. Please add funds.`,
               category: "sip",
               ignore_daily_cap: true,
-              data: { type: "sip_failed", symbol, reason: "insufficient_balance", dedupe_key: `sip_fail:${planId}:${new Date().toISOString().slice(0, 10)}` },
+              data: { type: "sip_failed", symbol, reason: "insufficient_balance", dedupe_key: `sip_fail:${planId}:${currentTargetYmd}` },
             },
           });
         } catch (e) { console.error("failure notification error", e); }
