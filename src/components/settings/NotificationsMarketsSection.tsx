@@ -13,7 +13,7 @@ import {
   getStockMarketSlots,
   getMarketOpenCloseUtc,
   getCryptoScheduledSlots,
-  CRYPTO_EVENT_SLOTS,
+  
   allTimezones,
   COMMON_TIMEZONES,
 } from '@/lib/marketHours';
