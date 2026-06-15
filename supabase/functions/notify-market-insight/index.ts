@@ -271,7 +271,7 @@ async function aiSummary(phase: Phase, region: Region, movers: any) {
     const gainersList = movers.gainers.map((g: any) => `${g.name} ${g.change >= 0 ? '+' : ''}${g.change.toFixed(2)}%`).join(', ');
     const losersList = movers.losers.map((l: any) => `${l.name} ${l.change.toFixed(2)}%`).join(', ');
 
-    const prompt = `You are a non-advisory market commentator for ${marketName} stocks. Write ONE high-retention push notification.
+    const prompt = `You are a non-advisory market commentator for ${marketName} stocks. Write ONE high-retention push notification that maximises tap-rate.
 Phase: ${titlePrefix} (${region})
 ${idx1Txt}
 ${idx2Txt}
@@ -279,10 +279,11 @@ Top gainers: ${gainersList}
 Top losers: ${losersList}
 
 Return STRICT JSON: {"title":"...","body":"..."}
-- title: max 55 chars. MUST start with "${flag} 🔔 ${titlePrefix} for {name}" exactly. Keep the literal token {name} — do NOT replace it.
-- body: max 170 chars. MUST include real ${idx1Name} and ${idx2Name} levels AND mention the top gainer "${topGain?.name ?? ''}" and top loser "${topLose?.name ?? ''}" by their REAL names and REAL % values shown above.
-- ABSOLUTELY FORBIDDEN in title or body: square brackets like [Top Gainer Name], the strings "X.XX", "Y.YY", "Top Gainer Name", "Top Loser Name", or any other placeholder tokens. Use the actual values only.
-- Observational tone, no advice, no buy/sell/target words.`;
+- title: max 55 chars. MUST contain the literal token {name} (no replacement). Lead with one standout name or a curiosity hook (e.g. "${star?.name ?? ''} stealing the spotlight", "${idx1Name} kicks off the bell"). Include the ${flag} flag emoji and one bell emoji 🔔.
+- body: max 160 chars, single sentence. Mention ONE standout (prefer "${star?.name ?? ''}") with its REAL % move plus one index level (${idx1Name} OR ${idx2Name}). End with a curiosity tail like "See what's driving the move." Avoid listing more than 2 names.
+- ABSOLUTELY FORBIDDEN: square brackets like [Top Gainer Name], the strings "X.XX", "Y.YY", "Top Gainer Name", "Top Loser Name", or any other placeholder tokens. Use real values only.
+- Observational tone. No advice, no buy/sell/target/stop verbs, no profit promises.`;
+
 
     const r = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
