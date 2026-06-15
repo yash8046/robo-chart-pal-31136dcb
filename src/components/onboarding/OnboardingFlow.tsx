@@ -786,7 +786,7 @@ function Row({
         <p className="text-[12px] font-semibold text-foreground">{label}</p>
         {desc && <p className="text-[10px] text-muted-foreground/70 leading-snug">{desc}</p>}
       </div>
-      <Switch checked={checked} onCheckedChange={onChange} />
+      <Switch checked={checked} onCheckedChange={(v) => { haptics.light(); onChange(v); }} />
     </div>
   );
 }
