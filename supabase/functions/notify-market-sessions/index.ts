@@ -10,6 +10,7 @@
 //   - quiet_hours_start / quiet_hours_end (in user_timezone)
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { marketSlotCopy, hourlyMoversCopy, cryptoSlotCopy } from "../_shared/notificationCopy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
