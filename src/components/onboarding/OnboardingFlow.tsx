@@ -17,6 +17,7 @@ import {
 } from '@/lib/marketHours';
 import { requestPushPermission } from '@/lib/pushNotifications';
 import { COUNTRIES_193 } from '@/lib/countries';
+import { haptics } from '@/lib/haptics';
 
 const COUNTRIES = COUNTRIES_193;
 
