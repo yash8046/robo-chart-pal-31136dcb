@@ -475,7 +475,7 @@ async function processSip(
             symbol,
             price: String(price),
             quantity: String(quantity),
-            dedupe_key: `sip_exec:${planId}:${new Date().toISOString().slice(0, 10)}`,
+            dedupe_key: `sip_exec:${planId}:${currentTargetYmd}`,
           },
         },
       });
