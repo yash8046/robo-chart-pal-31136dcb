@@ -163,8 +163,8 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     }
   };
 
-  const goNext = () => setStep(s => Math.min(s + 1, TOTAL_STEPS - 1));
-  const goBack = () => setStep(s => Math.max(s - 1, 0));
+  const goNext = () => { haptics.medium(); setStep(s => Math.min(s + 1, TOTAL_STEPS - 1)); };
+  const goBack = () => { haptics.medium(); setStep(s => Math.max(s - 1, 0)); };
 
   const phoneDigits = profile.contact_number.replace(/\D/g, '');
   const canAdvance = (() => {
