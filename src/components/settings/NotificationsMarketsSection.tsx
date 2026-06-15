@@ -12,7 +12,6 @@ import {
   getMarketOpenCloseUtc,
   getCryptoScheduledSlots,
   CRYPTO_EVENT_SLOTS,
-  TOP_MOVERS_FREQUENCIES,
   allTimezones,
   COMMON_TIMEZONES,
 } from '@/lib/marketHours';
@@ -22,8 +21,6 @@ type Prefs = {
   notifications_enabled: boolean;
   selected_notification_markets: MarketId[];
   market_schedule_preferences: Record<string, Record<string, boolean>>;
-  top_gainers_frequency: string;
-  top_losers_frequency: string;
 };
 
 const DEFAULTS: Prefs = {
@@ -38,8 +35,6 @@ const DEFAULTS: Prefs = {
       limit_executed: true, stop_loss_hit: true, take_profit_hit: true,
     },
   },
-  top_gainers_frequency: 'open_close',
-  top_losers_frequency: 'off',
 };
 
 export default function NotificationsMarketsSection() {
