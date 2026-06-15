@@ -217,7 +217,6 @@ export default function NotificationsMarketsSection() {
               <Switch
                 checked={pushPrefs[key] as boolean}
                 onCheckedChange={(v) => updatePushPref({ [key]: v } as any)}
-                disabled={permission !== 'granted'}
               />
             </div>
           ))}
