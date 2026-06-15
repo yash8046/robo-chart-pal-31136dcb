@@ -220,10 +220,6 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          {/* Push & quiet hours (existing component) */}
-          <section className="pt-6">
-            <NotificationSettings />
-          </section>
         </main>
 
         {/* Confirm switch modal */}
