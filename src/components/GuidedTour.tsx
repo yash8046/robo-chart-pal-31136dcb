@@ -63,6 +63,7 @@ const STEPS: Step[] = [
     body: 'Out of credits? Tap "Watch Ads & Earn Credits" to get +1 credit per short ad — no daily limit. You also get free daily credits, missions, achievements and local-currency top-up packs.',
     placement: 'top',
     navDelay: 400,
+    nativeOnly: true,
   },
   {
     route: '/',
@@ -71,8 +72,14 @@ const STEPS: Step[] = [
     body: 'Jump between Home, Charts, Crypto, Portfolio and more. Sign in anytime from the profile icon to save your progress. You\'re all set!',
     placement: 'top',
     navDelay: 300,
+    nativeOnly: true,
   },
 ];
+
+// On web/desktop, skip native-only steps (rewarded-ads CTA and the mobile
+// bottom nav don't exist in the web shell, so they would silently stall the
+// tour and block the user from entering the app).
+const ACTIVE_STEPS: Step[] = STEPS.filter(s => IS_NATIVE || !s.nativeOnly);
 
 const PADDING = 8;
 const TIP_ESTIMATED_H = 220;
