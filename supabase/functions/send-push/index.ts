@@ -206,12 +206,33 @@ Deno.serve(async (req) => {
     }
 
     // F-07: only service role may broadcast or push to arbitrary user_ids.
-    // Anon/user callers can only send to themselves (single-user push from the
-    // client — currently unused but kept open for parity).
-    if (!isServiceRole && (all_users || (Array.isArray(user_ids) && user_ids.length > 0))) {
-      return new Response(JSON.stringify({ error: 'service role required for cross-user push' }), {
-        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    // Authenticated users (bearer = user JWT) may only push to themselves.
+    if (!isServiceRole) {
+      if (all_users) {
+        return new Response(JSON.stringify({ error: 'service role required for broadcast push' }), {
+          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      if (Array.isArray(user_ids) && user_ids.length > 0) {
+        // Verify the bearer is a real user JWT and matches the target user id.
+        try {
+          const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            global: { headers: { Authorization: `Bearer ${bearer}` } },
+          });
+          const { data: ures } = await userClient.auth.getUser();
+          const uid = ures?.user?.id;
+          const onlySelf = uid && user_ids.length === 1 && user_ids[0] === uid;
+          if (!onlySelf) {
+            return new Response(JSON.stringify({ error: 'can only push to self without service role' }), {
+              status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            });
+          }
+        } catch {
+          return new Response(JSON.stringify({ error: 'invalid user token' }), {
+            status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+      }
     }
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
