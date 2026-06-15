@@ -108,7 +108,6 @@ export default function NotificationSettings() {
             <Switch
               checked={prefs[key] as boolean}
               onCheckedChange={(v) => update({ [key]: v } as any)}
-              disabled={permission !== 'granted'}
             />
           </div>
         ))}
