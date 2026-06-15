@@ -246,6 +246,44 @@ export default function NotificationsMarketsSection() {
           onToggleSlot={(slot, v) => toggleSlot(m, slot, v)}
         />
       ))}
+
+      {/* Push notification toggles */}
+      <div className="rounded-2xl p-4 bg-card border border-border">
+        <div className="flex items-center gap-2 mb-3">
+          {permission === 'granted' ? <Bell className="w-4 h-4 text-primary" /> : <BellOff className="w-4 h-4 text-muted-foreground" />}
+          <p className="text-xs font-bold text-foreground">Push notifications</p>
+        </div>
+
+        {permission !== 'granted' && (
+          <button
+            onClick={enablePush}
+            className="w-full mb-3 py-2 rounded-lg bg-primary/15 border border-primary/25 text-[11px] font-bold text-primary active:scale-[0.98] transition-transform"
+          >
+            {permission === 'denied' ? 'Permission denied — open settings' : 'Enable push notifications'}
+          </button>
+        )}
+
+        {permission === 'granted' && (
+          <p className="mb-3 text-[10px] text-muted-foreground/70">
+            Push notifications are enabled on this device.
+          </p>
+        )}
+
+        <div className="space-y-2.5">
+          {PUSH_ROWS.map(({ key, label, desc }) => (
+            <div key={key} className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-foreground">{label}</p>
+                <p className="text-[9px] text-muted-foreground/60 leading-snug">{desc}</p>
+              </div>
+              <Switch
+                checked={pushPrefs[key] as boolean}
+                onCheckedChange={(v) => updatePushPref({ [key]: v } as any)}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
     </section>
   );
 }
