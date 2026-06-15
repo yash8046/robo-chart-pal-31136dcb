@@ -768,11 +768,6 @@ export default function CreditsPage() {
                   <h2 className="text-[22px] font-black leading-tight tracking-tight text-foreground">
                     Choose the plan that matches<br />your investing journey
                   </h2>
-                  {pricingPayload?.country && (
-                    <p className="pt-1 text-[10px] font-semibold text-muted-foreground">
-                      Localized for {pricingPayload.country.country_name} · {pricingPayload.country.currency_code}
-                    </p>
-                  )}
                 </div>
 
                 {/* Segmented toggle */}
