@@ -1302,7 +1302,7 @@ export default function StockDetailPage() {
       {/* Sticky Bottom Actions — hidden for untradeable assets (indices, metals) */}
       {!isUntradeable(data.symbol, data.yahooSymbol) && (
         <div className="fixed bottom-0 left-0 right-0 z-30 bg-background/80 backdrop-blur-xl border-t border-border/20 safe-area-bottom">
-          <div className="grid grid-cols-[0.72fr_1fr_1fr] gap-2.5 p-3.5 max-w-md lg:max-w-2xl xl:max-w-3xl mx-auto">
+          <div className="grid grid-cols-[0.72fr_1fr_1fr] gap-2.5 p-3.5 max-w-md mx-auto lg:grid-cols-3 lg:max-w-none lg:mx-0 lg:px-4">
             <button
               onClick={() => setSipOpen(true)}
               className="h-[52px] lg:h-14 px-4 rounded-2xl text-sm lg:text-base font-bold flex items-center justify-center gap-1.5 bg-gradient-to-r from-primary to-blue-500 text-white shadow-lg shadow-primary/20 active:scale-[0.97] transition-transform"
