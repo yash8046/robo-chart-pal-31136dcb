@@ -530,7 +530,11 @@ export default function BottomToolDock({
           // Don't hijack long-press on draggable items — that gesture is
           // reserved for drag-to-reorder (matches web behavior on Android).
           const t = e.target as HTMLElement;
-          if (t.closest('[data-reorder-group]')) return;
+          if (dockReorder.isDragging || pinnedReorder.isDragging || t.closest('[data-reorder-group]')) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
           if (!editMode) {
             e.preventDefault();
             setEditMode(true);
