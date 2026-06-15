@@ -768,8 +768,6 @@ function StockMarketCard({
   const ROWS: Array<[string, string, string]> = [
     ['open',         'Market Open Alert',  fmtLocal(open) + ' local'],
     ['close',        'Market Close Alert', fmtLocal(close) + ' local'],
-    ['midday',       'Top Gainers',        'Midway through session'],
-    ['pre_close_60', 'Top Losers',         '1 hour before close'],
     ['eod_summary',  'Market Summary',     'End-of-day recap'],
   ];
 
