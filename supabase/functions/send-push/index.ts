@@ -205,6 +205,15 @@ Deno.serve(async (req) => {
       });
     }
 
+    // F-07: only service role may broadcast or push to arbitrary user_ids.
+    // Anon/user callers can only send to themselves (single-user push from the
+    // client — currently unused but kept open for parity).
+    if (!isServiceRole && (all_users || (Array.isArray(user_ids) && user_ids.length > 0))) {
+      return new Response(JSON.stringify({ error: 'service role required for cross-user push' }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const { data: pushFlag } = await admin
       .from('feature_flags')
