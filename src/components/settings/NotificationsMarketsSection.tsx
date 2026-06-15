@@ -77,9 +77,12 @@ export default function NotificationsMarketsSection() {
     if (!user) return;
     let cancelled = false;
     (async () => {
+      const perm = await getNotificationPermissionStatus();
+      if (!cancelled) setPermission(perm);
+
       const { data } = await (supabase as any)
         .from('notification_preferences')
-        .select('user_timezone, notifications_enabled, selected_notification_markets, market_schedule_preferences, top_gainers_frequency, top_losers_frequency')
+        .select('user_timezone, notifications_enabled, selected_notification_markets, market_schedule_preferences, portfolio_updates, watchlist_alerts, market_insights, education, price_alerts, sip_updates, announcements')
         .eq('user_id', user.id)
         .maybeSingle();
       if (cancelled) return;
@@ -103,6 +106,7 @@ export default function NotificationsMarketsSection() {
       }
 
       setPrefs(merged);
+      setPushPrefs({ ...PUSH_DEFAULTS, ...(data || {}) });
       setLoaded(true);
     })();
     return () => { cancelled = true; };
