@@ -885,10 +885,8 @@ function StepNotificationPermission({
   onEnable, onSkip,
 }: { onEnable: () => void; onSkip: () => void }) {
   const benefits = [
-    { icon: TrendingUp, text: 'Get top gainers and losers instantly' },
     { icon: BellRing,   text: 'Receive market open and close alerts' },
     { icon: BarChart3,  text: 'Track watchlist movements' },
-    { icon: Sparkles,   text: 'Receive AI-generated market insights' },
   ];
 
   return (
