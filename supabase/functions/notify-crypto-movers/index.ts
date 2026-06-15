@@ -113,10 +113,8 @@ Deno.serve(async (req) => {
       });
     }
 
-    const emoji = type === "gainers" ? "🚀" : "📉";
-    const label = type === "gainers" ? "Crypto Gainers" : "Crypto Losers";
-    const title = `${emoji} Top ${label} (24h)`;
-    const bodyText = formatList(top, type);
+    const { title, body: bodyText } = cryptoMoversCopy(type, top.map(t => ({ base: t.base, change: t.change })));
+
 
     // Standout = best gainer or worst loser (top[0] after sort)
     const star = top[0];
