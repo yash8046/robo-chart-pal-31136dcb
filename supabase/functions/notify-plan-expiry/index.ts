@@ -80,12 +80,12 @@ Deno.serve(async (req) => {
 
     for (const ent of justExpired || []) {
       try {
-        const planName = ent.plan.charAt(0).toUpperCase() + ent.plan.slice(1);
+        const { title: expTitle, body: expBody } = planExpiredCopy(ent.plan);
         await supabase.functions.invoke("send-push", {
           body: {
             user_ids: [ent.user_id],
-            title: `❌ ${planName} Plan Expired`,
-            body: `Your ${planName} plan has expired. Renew now to restore premium features.`,
+            title: expTitle,
+            body: expBody,
             category: "announcement",
             ignore_daily_cap: true,
             data: {
