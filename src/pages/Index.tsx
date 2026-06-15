@@ -187,11 +187,6 @@ const Index = () => {
   // First-time region/profile/notification setup is handled by <OnboardingGate>
   // mounted in App.tsx, which renders the new OnboardingFlow wizard.
 
-  const legacyBanner = showLegacyCard ? (
-    <div className="fixed left-0 right-0 z-[150]" style={{ top: 'calc(env(safe-area-inset-top, 0px) + 56px)' }}>
-      <RegionInfoCard onClose={() => setLegacyCardDismissed(true)} />
-    </div>
-  ) : null;
 
   if (!isMobile) {
     return (
