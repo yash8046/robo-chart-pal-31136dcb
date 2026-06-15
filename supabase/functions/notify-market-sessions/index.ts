@@ -193,16 +193,16 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
-  const CRYPTO_SLOTS: { id: string; minute: number; title: string; body: string }[] = [
-    { id: "morning_brief", minute:  9 * 60, title: "₿ Crypto morning brief", body: "Overnight movers in crypto." },
-    { id: "midday",        minute: 12 * 60, title: "₿ Crypto midday summary", body: "Halfway through the day — see what's moving." },
-    { id: "eod_summary",   minute: 21 * 60, title: "₿ Crypto end-of-day summary", body: "Tap to see today's biggest moves." },
+  const CRYPTO_SLOTS: { id: string; minute: number }[] = [
+    { id: "morning_brief", minute:  9 * 60 },
+    { id: "midday",        minute: 12 * 60 },
+    { id: "eod_summary",   minute: 21 * 60 },
   ];
 
   // Group eligible recipients per (market, slot). One send-push call per group.
   const stockBuckets = new Map<string, { market: Market; slot: Slot; userIds: string[] }>();
   const hourlyBuckets = new Map<string, { market: Market; bucket: number; userIds: string[] }>();
-  const cryptoBuckets = new Map<string, { slot: { id: string; title: string; body: string }; userIds: string[] }>();
+  const cryptoBuckets = new Map<string, { slot: { id: string; minute: number }; userIds: string[] }>();
 
   // Date string (UTC) for dedupe-key uniqueness across days.
   const dateKey = new Date(now).toISOString().slice(0, 10);
@@ -257,10 +257,8 @@ Deno.serve(async (req) => {
   for (const { market, slot, userIds } of stockBuckets.values()) {
     if (!userIds.length) continue;
     tasks.push((async () => {
-      let body = slot.body;
       const snap = await buildMarketSnapshot(supabase, market);
-      if (snap?.body) body = `${slot.body} ${snap.body}`;
-      const title = dynamicTitle(slot.title, snap);
+      const { title, body } = marketSlotCopy(slot.id, MARKETS[market], snapToMover(snap));
       await supabase.functions.invoke("send-push", {
         body: { user_ids: userIds, title, body, category: "market_session",
                 data: { market, slot: slot.id, dedupe_key: `${market}_${slot.id}_${dateKey}` } },
@@ -273,10 +271,9 @@ Deno.serve(async (req) => {
     if (!userIds.length) continue;
     tasks.push((async () => {
       const snap = await buildMarketSnapshot(supabase, market);
-      const body = snap?.body || "Tap to see the latest movers.";
-      const baseTitle = `${MARKETS[market].emoji} ${MARKETS[market].label} • Top movers`;
+      const { title, body } = hourlyMoversCopy(MARKETS[market], snapToMover(snap));
       await supabase.functions.invoke("send-push", {
-        body: { user_ids: userIds, title: dynamicTitle(baseTitle, snap), body, category: "market_session",
+        body: { user_ids: userIds, title, body, category: "market_session",
                 data: { market, slot: "hourly", dedupe_key: `${market}_hourly_${dateKey}_${bucket}` } },
       });
       pushed += userIds.length;
@@ -287,8 +284,7 @@ Deno.serve(async (req) => {
     if (!userIds.length) continue;
     tasks.push((async () => {
       const snap = await buildCryptoSnapshot();
-      const body = snap?.body ? `${slot.body} ${snap.body}` : slot.body;
-      const title = dynamicTitle(slot.title, snap);
+      const { title, body } = cryptoSlotCopy(slot.id, snapToMover(snap));
       await supabase.functions.invoke("send-push", {
         body: { user_ids: userIds, title, body, category: "market_session",
                 data: { market: "CRYPTO", slot: slot.id, dedupe_key: `CRYPTO_${slot.id}_${dateKey}` } },
@@ -296,6 +292,7 @@ Deno.serve(async (req) => {
       pushed += userIds.length;
     })().catch((e) => console.error("[nms] crypto bucket err", slot.id, String(e))));
   }
+
 
   await Promise.all(tasks);
 
