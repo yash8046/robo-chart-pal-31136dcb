@@ -257,7 +257,7 @@ export default function SettingsPage() {
                   Cancel
                 </button>
                 <button
-                  disabled={switching || !previewRate}
+                  disabled={switching}
                   onClick={() => switchRegion(confirmSwitch)}
                   className="flex-[2] py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold active:scale-[0.98] disabled:opacity-60"
                 >
