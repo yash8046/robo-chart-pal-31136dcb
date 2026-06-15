@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Clock, Globe2, BellRing, BellOff } from 'lucide-react';
+import { Clock, Globe2, BellRing, BellOff, Bell } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { initPushNotifications, getNotificationPermissionStatus } from '@/lib/pushNotifications';
+import { toast } from 'sonner';
 import {
   MARKET_LABELS,
   MARKET_SESSIONS,
