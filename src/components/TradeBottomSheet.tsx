@@ -149,7 +149,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const inputYahooSymbol = yahooSymbol || watchlist.find(w => w.symbol === symbol)?.yahooSymbol || position?.yahooSymbol;
   const isUsStockInput = inputYahooSymbol ? !isIndianYahooSymbol(inputYahooSymbol) : marketRegion === 'US';
   const toInternalPrice = useCallback((value: number) => (
-    activeCurrency === 'USD' ? value * VIRTUAL_USD_INR_RATE : value
+    activeCurrency === 'USD' ? value * getCachedUsdToInrRate() : value
   ), [activeCurrency]);
 
   // Hide bottom nav while the sheet is open so the Confirm button isn't covered.
