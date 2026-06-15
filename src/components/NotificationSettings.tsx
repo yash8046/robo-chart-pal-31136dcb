@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { initPushNotifications, getNotificationPermissionStatus } from '@/lib/pushNotifications';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
-import { IS_NATIVE } from '@/lib/isNative';
+
 
 type Prefs = {
   price_alerts: boolean;
@@ -82,10 +82,6 @@ export default function NotificationSettings() {
   };
 
   if (loading) return null;
-  // Push notifications are only delivered on the native Android app. On the web
-  // build the browser permission prompt is a dead-end ("Permission denied — open
-  // settings"), so hide the entire panel there.
-  if (!IS_NATIVE) return null;
 
   return (
     <div className="mx-4 mb-3 rounded-2xl p-4 bg-card border border-border">
@@ -105,33 +101,9 @@ export default function NotificationSettings() {
       )}
 
       {permission === 'granted' && (
-        <button
-          onClick={async () => {
-            if (!user) return;
-            const t = toast.loading('Sending test notification…');
-            try {
-              const { data, error } = await supabase.functions.invoke('send-push', {
-                body: {
-                  user_ids: [user.id],
-                  category: 'announcement',
-                  title: 'Test notification',
-                  body: 'This is a test push from Algo Insight — your notifications are working.',
-                  ignore_quiet_hours: true,
-                  ignore_daily_cap: true,
-                },
-              });
-              if (error) throw error;
-              const sent = (data as any)?.sent ?? 0;
-              if (sent > 0) toast.success(`Sent! Check your notifications.`, { id: t });
-              else toast.error(`No device registered yet — open the app on your phone first.`, { id: t });
-            } catch (e: any) {
-              toast.error(`Failed: ${e?.message || 'unknown error'}`, { id: t });
-            }
-          }}
-          className="w-full mb-3 py-2 rounded-lg bg-card/40 border border-border/30 text-[11px] font-bold text-foreground active:scale-[0.98] transition-transform"
-        >
-          Send test notification
-        </button>
+        <p className="mb-3 text-[10px] text-muted-foreground/70">
+          Push notifications are enabled on this device.
+        </p>
       )}
 
 
