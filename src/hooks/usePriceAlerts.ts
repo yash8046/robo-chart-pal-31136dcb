@@ -72,8 +72,13 @@ export function usePriceAlerts() {
 
           // Deliver via FCM (push + in-app notification center) to the signed-in user.
           // Falls back to a local browser Notification if not signed in.
-          const title = `Price Alert: ${symbol}`;
-          const body = `${symbol} is now ${alert.condition === 'above' ? 'above' : 'below'} ${alert.price.toFixed(2)} (Current: ${currentPrice.toFixed(2)})`;
+          const cleanSym = symbol.replace(/\.NS$|\.BO$/i, '').replace(/USDT$|USDC$/i, '');
+          const title = alert.condition === 'above'
+            ? `🔔 ${cleanSym} crossed your alert`
+            : `🔔 ${cleanSym} dipped below your alert`;
+          const body = alert.condition === 'above'
+            ? `Now at ${currentPrice.toFixed(2)}, above your ${alert.price.toFixed(2)} level. Tap to see the move.`
+            : `Now at ${currentPrice.toFixed(2)}, under your ${alert.price.toFixed(2)} level. Tap to see what's happening.`;
           (async () => {
             try {
               const { data: { user } } = await supabase.auth.getUser();
