@@ -7,6 +7,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { isTradingDay, type MarketRegion } from "../_shared/tradingCalendar.ts";
+import { portfolioCopy } from "../_shared/notificationCopy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
