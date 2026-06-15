@@ -39,6 +39,31 @@ const DEFAULTS: Prefs = {
   },
 };
 
+type PushPrefs = {
+  price_alerts: boolean;
+  sip_updates: boolean;
+  announcements: boolean;
+  market_insights: boolean;
+  education: boolean;
+  watchlist_alerts: boolean;
+  portfolio_updates: boolean;
+};
+
+const PUSH_DEFAULTS: PushPrefs = {
+  price_alerts: true, sip_updates: true, announcements: true,
+  market_insights: true, education: true, watchlist_alerts: true, portfolio_updates: true,
+};
+
+const PUSH_ROWS: { key: keyof PushPrefs; label: string; desc: string }[] = [
+  { key: 'portfolio_updates', label: 'Portfolio movers', desc: 'When a holding (stock, crypto or SIP) moves ±3% or more' },
+  { key: 'watchlist_alerts', label: 'Watchlist movers', desc: 'Hourly during market hours when a watchlist stock moves ±3% or more' },
+  { key: 'market_insights', label: 'Market bells', desc: 'India: 9:15 AM & 3:30 PM IST · US: 7 PM & 11 PM IST' },
+  { key: 'education',       label: 'Daily learning tips',   desc: '6:30 PM IST — one bite-sized concept per day' },
+  { key: 'price_alerts',    label: 'Price alerts',          desc: 'When a watched stock crosses your threshold' },
+  { key: 'sip_updates',     label: 'SIP & portfolio',       desc: 'SIP installments and portfolio milestones' },
+  { key: 'announcements',   label: 'Announcements',         desc: 'New features and important updates' },
+];
+
 export default function NotificationsMarketsSection() {
   const { user } = useAuth();
   const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
