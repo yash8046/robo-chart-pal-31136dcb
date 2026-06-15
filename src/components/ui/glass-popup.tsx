@@ -166,6 +166,7 @@ export default function GlassPopup({
           transform: cardTransform,
           transition: `transform ${visible ? ENTER_MS : EXIT_MS}ms ${EASE}, opacity ${visible ? ENTER_MS : EXIT_MS}ms ease-out`,
           willChange: 'transform, opacity',
+          pointerEvents: 'auto',
         }}
         onClick={e => e.stopPropagation()}
         onTouchStart={onTouchStart}
