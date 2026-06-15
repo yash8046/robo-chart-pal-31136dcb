@@ -648,7 +648,7 @@ function StepMarkets({
           return (
             <button
               key={opt.id}
-              onClick={() => onToggle(opt.id)}
+              onClick={() => { haptics.selection(); onToggle(opt.id); }}
               className={`w-full text-left flex items-center gap-3 p-4 rounded-2xl border transition-all active:scale-[0.99] ${
                 active ? 'border-[#2DD4BF]/60 bg-card/80' : 'border-border/50 bg-card/60'
               }`}
