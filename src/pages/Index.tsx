@@ -29,7 +29,6 @@ import ProfileSidebar from '@/components/ProfileSidebar';
 import { promptAuth } from '@/lib/guestMode';
 
 // RegionOnboarding removed — region selection now lives inside OnboardingFlow.
-import RegionInfoCard from '@/components/onboarding/RegionInfoCard';
 import { useUserRegion } from '@/hooks/useUserRegion';
 import NotificationCenter from '@/components/NotificationCenter';
 import DailyMissionsButton from '@/components/DailyMissionsButton';
@@ -117,9 +116,8 @@ const Index = () => {
   const usMarketEnabled = useFeatureEnabled('us_market_enabled');
   const isLowCredits = credits !== null && credits <= 4;
   const userRegion = useUserRegion();
-  const [legacyCardDismissed, setLegacyCardDismissed] = useState(false);
+  
   const needsOnboarding = !userRegion.loading && !userRegion.region_chosen_at && trades.length === 0 && positions.length === 0;
-  const showLegacyCard = !userRegion.loading && !userRegion.region_chosen_at && (trades.length > 0 || positions.length > 0) && !legacyCardDismissed;
 
   useEffect(() => {
     loadFromDB();
@@ -189,16 +187,10 @@ const Index = () => {
   // First-time region/profile/notification setup is handled by <OnboardingGate>
   // mounted in App.tsx, which renders the new OnboardingFlow wizard.
 
-  const legacyBanner = showLegacyCard ? (
-    <div className="fixed left-0 right-0 z-[150]" style={{ top: 'calc(env(safe-area-inset-top, 0px) + 56px)' }}>
-      <RegionInfoCard onClose={() => setLegacyCardDismissed(true)} />
-    </div>
-  ) : null;
 
   if (!isMobile) {
     return (
       <DesktopLayout>
-        {legacyBanner}
         <div className="flex-1 flex flex-col h-full overflow-hidden">
           {/* ── Header ── */}
           <div className="flex-shrink-0 px-8 pt-6 pb-4 border-b border-border/10">
@@ -386,7 +378,7 @@ const Index = () => {
 
   return (
     <div className="flex flex-col h-[100dvh] overflow-hidden bg-background">
-      {legacyBanner}
+      
       <div className="flex-shrink-0 sticky top-0 z-30 glass-card-strong border-0 border-b border-border/10 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="px-4 pb-2 pt-1">
           <div className="flex items-center justify-between mb-2.5">
