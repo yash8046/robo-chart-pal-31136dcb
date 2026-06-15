@@ -4,6 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { isGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 import { useAuth } from '@/contexts/AuthContext';
 import { setOnboardingActive } from '@/services/adDecisionEngine';
+import { haptics } from '@/lib/haptics';
 
 type Step = {
   route: string;
