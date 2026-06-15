@@ -143,6 +143,7 @@ export default function GlassPopup({
           opacity: visible ? 1 : 0,
           transition: `opacity ${visible ? ENTER_MS : EXIT_MS}ms ease-out`,
           willChange: 'opacity',
+          pointerEvents: 'auto',
         }}
         onClick={closeOnBackdrop ? onClose : undefined}
       />
