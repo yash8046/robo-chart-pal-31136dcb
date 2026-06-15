@@ -7,6 +7,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { isTradingDay, type MarketRegion } from "../_shared/tradingCalendar.ts";
+import { portfolioCopy } from "../_shared/notificationCopy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -195,18 +196,11 @@ Deno.serve(async (req) => {
 
     movers.sort((a, b) => Math.abs(b.changePct) - Math.abs(a.changePct));
     const top = movers.slice(0, PER_USER_MAX);
-    const gainers = top.filter((m) => m.changePct > 0);
-    const losers = top.filter((m) => m.changePct < 0);
-    const titleParts: string[] = [];
-    if (gainers.length) titleParts.push(`▲ ${gainers.length} up`);
-    if (losers.length) titleParts.push(`▼ ${losers.length} down`);
-    const title = `Portfolio moving: ${titleParts.join(" · ")}`;
-    const body = top
-      .map((m) => `${m.display} ${m.changePct > 0 ? "+" : ""}${m.changePct.toFixed(2)}%`)
-      .join(" · ");
+    const { title, body } = portfolioCopy(top.map((m) => ({ display: m.display, changePct: m.changePct })));
 
     await sendPush(admin, userId, title, body, "/#/portfolio", `portfolio_movers:${yyyymmddHH}`);
     usersNotified++;
+
   }
 
   return new Response(JSON.stringify({ ok: true, users: usersNotified }), {

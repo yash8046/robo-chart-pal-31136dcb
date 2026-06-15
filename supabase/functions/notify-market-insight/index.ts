@@ -217,7 +217,7 @@ async function fetchMovers(region: Region) {
 
 async function aiSummary(phase: Phase, region: Region, movers: any) {
   const apiKey = Deno.env.get('LOVABLE_API_KEY');
-  const titlePrefix = phase === 'open' ? 'Opening Bell' : 'Closing Bell';
+  const titlePrefix = phase === 'open' ? 'Opening bell' : 'Closing bell';
   const flag = region === 'US' ? '🇺🇸' : '🇮🇳';
   const idx1Name = region === 'US' ? 'S&P 500' : 'NIFTY';
   const idx2Name = region === 'US' ? 'NASDAQ' : 'SENSEX';
@@ -230,25 +230,28 @@ async function aiSummary(phase: Phase, region: Region, movers: any) {
   const idx2Txt = movers.idx2Change !== null
     ? `${idx2Name} ${fmtIdx(movers.idx2Price)} (${movers.idx2Change >= 0 ? '+' : ''}${movers.idx2Change.toFixed(2)}%)`
     : `${idx2Name} ${fmtIdx(movers.idx2Price)}`;
-  const bellBody = `${idx1Txt} · ${idx2Txt}`;
   const primaryChange = movers.idx1Change ?? movers.idx2Change;
   const topGain = movers.gainers[0];
   const topLose = movers.losers[0];
   const symbols = [topGain?.symbol, topLose?.symbol].filter(Boolean);
 
-  const gainerTxt = topGain ? `${topGain.name} (+${topGain.change.toFixed(2)}%)` : null;
-  const loserTxt = topLose ? `${topLose.name} (${topLose.change.toFixed(2)}%)` : null;
-
-  // Fallback body always uses REAL data — never placeholders.
-  const moversTxt = gainerTxt && loserTxt
-    ? ` Top gainer: ${gainerTxt}. Top loser: ${loserTxt}.`
-    : gainerTxt ? ` Top gainer: ${gainerTxt}.`
-    : loserTxt ? ` Top loser: ${loserTxt}.`
-    : '';
+  // High-retention fallback: one standout instead of dense list.
+  const star = topGain && topLose
+    ? (Math.abs(topGain.change) >= Math.abs(topLose.change) ? topGain : topLose)
+    : (topGain || topLose);
+  const starName = star?.name || star?.symbol || '';
+  const starCh = star?.change ?? 0;
+  const starSign = starCh >= 0 ? '+' : '';
+  const fallbackTitle = phase === 'open'
+    ? (starName ? `${flag} 🔔 ${starName} kicks off the bell for {name}` : `${flag} 🔔 ${titlePrefix} for {name}`)
+    : (starName ? `${flag} 🔔 ${starName} closes loud for {name}` : `${flag} 🔔 ${titlePrefix} for {name}`);
+  const fallbackBody = star
+    ? `${starName} ${starSign}${starCh.toFixed(2)}% · ${idx1Name} ${movers.idx1Change !== null ? `${movers.idx1Change >= 0 ? '+' : ''}${movers.idx1Change.toFixed(2)}%` : 'flat'}. Tap to see what's driving it.`
+    : `${idx1Txt} · ${idx2Txt}.`;
 
   const fallback = {
-    title: `${flag} 🔔 ${titlePrefix} for {name}`,
-    body: (bellBody + '.' + moversTxt).slice(0, 178),
+    title: fallbackTitle.slice(0, 70),
+    body: fallbackBody.slice(0, 178),
     change: typeof primaryChange === 'number' ? primaryChange : null,
     badge: phase === 'open' ? 'Open' : 'Close',
     importance: Math.min(99, Math.max(60, Math.round(Math.abs(primaryChange ?? 0) * 16 + 60))),
@@ -268,7 +271,7 @@ async function aiSummary(phase: Phase, region: Region, movers: any) {
     const gainersList = movers.gainers.map((g: any) => `${g.name} ${g.change >= 0 ? '+' : ''}${g.change.toFixed(2)}%`).join(', ');
     const losersList = movers.losers.map((l: any) => `${l.name} ${l.change.toFixed(2)}%`).join(', ');
 
-    const prompt = `You are a non-advisory market commentator for ${marketName} stocks. Write ONE high-retention push notification.
+    const prompt = `You are a non-advisory market commentator for ${marketName} stocks. Write ONE high-retention push notification that maximises tap-rate.
 Phase: ${titlePrefix} (${region})
 ${idx1Txt}
 ${idx2Txt}
@@ -276,10 +279,11 @@ Top gainers: ${gainersList}
 Top losers: ${losersList}
 
 Return STRICT JSON: {"title":"...","body":"..."}
-- title: max 55 chars. MUST start with "${flag} 🔔 ${titlePrefix} for {name}" exactly. Keep the literal token {name} — do NOT replace it.
-- body: max 170 chars. MUST include real ${idx1Name} and ${idx2Name} levels AND mention the top gainer "${topGain?.name ?? ''}" and top loser "${topLose?.name ?? ''}" by their REAL names and REAL % values shown above.
-- ABSOLUTELY FORBIDDEN in title or body: square brackets like [Top Gainer Name], the strings "X.XX", "Y.YY", "Top Gainer Name", "Top Loser Name", or any other placeholder tokens. Use the actual values only.
-- Observational tone, no advice, no buy/sell/target words.`;
+- title: max 55 chars. MUST contain the literal token {name} (no replacement). Lead with one standout name or a curiosity hook (e.g. "${star?.name ?? ''} stealing the spotlight", "${idx1Name} kicks off the bell"). Include the ${flag} flag emoji and one bell emoji 🔔.
+- body: max 160 chars, single sentence. Mention ONE standout (prefer "${star?.name ?? ''}") with its REAL % move plus one index level (${idx1Name} OR ${idx2Name}). End with a curiosity tail like "See what's driving the move." Avoid listing more than 2 names.
+- ABSOLUTELY FORBIDDEN: square brackets like [Top Gainer Name], the strings "X.XX", "Y.YY", "Top Gainer Name", "Top Loser Name", or any other placeholder tokens. Use real values only.
+- Observational tone. No advice, no buy/sell/target/stop verbs, no profit promises.`;
+
 
     const r = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',

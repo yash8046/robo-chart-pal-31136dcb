@@ -10,6 +10,7 @@
 //   - quiet_hours_start / quiet_hours_end (in user_timezone)
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { marketSlotCopy, hourlyMoversCopy, cryptoSlotCopy } from "../_shared/notificationCopy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -61,21 +62,21 @@ function isWeekend(weekday: string) {
   return weekday === "Sat" || weekday === "Sun";
 }
 
-interface Slot { id: string; minute: number; title: string; body: string; }
+interface Slot { id: string; minute: number; }
 
 function slotsForMarket(m: Market): Slot[] {
-  const { openH, openM, closeH, closeM, label, emoji } = MARKETS[m];
+  const { openH, openM, closeH, closeM } = MARKETS[m];
   const open = openH * 60 + openM;
   const close = closeH * 60 + closeM;
   const midday = Math.floor((open + close) / 2);
   return [
-    { id: "pre_open_15",  minute: open - 15,    title: `${emoji} ${label} opens soon`,    body: "Market opens in 15 minutes." },
-    { id: "open",         minute: open,         title: `${emoji} ${label} is open`,       body: "Trading session has started." },
-    { id: "post_open_30", minute: open + 30,    title: `${emoji} ${label} • 30 min in`,   body: "First 30 minutes recap available in-app." },
-    { id: "midday",       minute: midday,       title: `${emoji} ${label} midday`,        body: "Halfway through the session." },
-    { id: "pre_close_60", minute: close - 60,   title: `${emoji} ${label} closes in 1h`,  body: "Market closes in 1 hour." },
-    { id: "close",        minute: close,        title: `${emoji} ${label} closed`,        body: "Session has ended." },
-    { id: "eod_summary",  minute: close + 30,   title: `${emoji} ${label} • End-of-day summary`, body: "Tap to see today's recap." },
+    { id: "pre_open_15",  minute: open - 15 },
+    { id: "open",         minute: open },
+    { id: "post_open_30", minute: open + 30 },
+    { id: "midday",       minute: midday },
+    { id: "pre_close_60", minute: close - 60 },
+    { id: "close",        minute: close },
+    { id: "eod_summary",  minute: close + 30 },
   ];
 }
 
@@ -101,12 +102,12 @@ function inQuietHours(localHour: number, qStart: number, qEnd: number): boolean 
 // --- Live market snapshot used for hourly/midday/eod push bodies ----------
 // Fetches once per invocation per market and reuses across all users so we
 // don't hammer the movers function with N parallel calls.
-type MarketSnapshot = { body: string; topSymbol?: string; topChange?: number };
-const snapshotCache = new Map<Market, Promise<MarketSnapshot | null>>();
+type Snap = { topSymbol?: string; topChange?: number };
+const snapshotCache = new Map<Market, Promise<Snap | null>>();
 
-async function buildMarketSnapshot(supabase: any, market: Market): Promise<MarketSnapshot | null> {
+async function buildMarketSnapshot(supabase: any, market: Market): Promise<Snap | null> {
   if (snapshotCache.has(market)) return snapshotCache.get(market)!;
-  const p = (async (): Promise<MarketSnapshot | null> => {
+  const p = (async (): Promise<Snap | null> => {
     try {
       const { data, error } = await supabase.functions.invoke("market-movers", {
         body: { region: market },
@@ -118,17 +119,13 @@ async function buildMarketSnapshot(supabase: any, market: Market): Promise<Marke
         const ch = typeof raw === "number" ? raw : Number(raw || 0);
         return { sym, ch };
       };
-      const fmt = (n: { sym: string; ch: number }) => `${n.sym} ${n.ch >= 0 ? "+" : ""}${n.ch.toFixed(2)}%`;
       const gainers = (data.gainers || []).slice(0, 3).map(norm);
       const losers = (data.losers || []).slice(0, 3).map(norm);
       if (!gainers.length && !losers.length) return null;
-      const parts: string[] = [];
-      if (gainers.length) parts.push(`▲ ${gainers.map(fmt).join(", ")}`);
-      if (losers.length) parts.push(`▼ ${losers.map(fmt).join(", ")}`);
       const top = gainers[0] && losers[0]
         ? (Math.abs(gainers[0].ch) >= Math.abs(losers[0].ch) ? gainers[0] : losers[0])
         : (gainers[0] || losers[0]);
-      return { body: parts.join(" · "), topSymbol: top?.sym, topChange: top?.ch };
+      return { topSymbol: top?.sym, topChange: top?.ch };
     } catch {
       return null;
     }
@@ -138,7 +135,7 @@ async function buildMarketSnapshot(supabase: any, market: Market): Promise<Marke
 }
 
 // --- Live crypto snapshot (Binance public 24h ticker) ---------------------
-let cryptoSnapshotPromise: Promise<MarketSnapshot | null> | null = null;
+let cryptoSnapshotPromise: Promise<Snap | null> | null = null;
 const ALLOWED_CRYPTO_BASES = new Set([
   "BTC","ETH","BNB","SOL","XRP","ADA","DOGE","TRX","TON","AVAX",
   "LINK","DOT","MATIC","SHIB","LTC","BCH","NEAR","UNI","ATOM","ICP",
@@ -146,33 +143,28 @@ const ALLOWED_CRYPTO_BASES = new Set([
   "PEPE","WIF","BONK","FLOKI","JUP","PYTH","ORDI",
 ]);
 
-async function buildCryptoSnapshot(): Promise<MarketSnapshot | null> {
+async function buildCryptoSnapshot(): Promise<Snap | null> {
   if (cryptoSnapshotPromise) return cryptoSnapshotPromise;
-  cryptoSnapshotPromise = (async (): Promise<MarketSnapshot | null> => {
+  cryptoSnapshotPromise = (async (): Promise<Snap | null> => {
     try {
       const res = await fetch("https://api.binance.com/api/v3/ticker/24hr");
       if (!res.ok) return null;
       const data = await res.json();
-      const movers: { base: string; change: number; price: number }[] = [];
+      const movers: { base: string; change: number }[] = [];
       for (const t of data) {
         const sym = String(t.symbol || "");
         if (!sym.endsWith("USDT")) continue;
         const base = sym.slice(0, -4);
         if (!ALLOWED_CRYPTO_BASES.has(base)) continue;
         const change = parseFloat(t.priceChangePercent);
-        const price = parseFloat(t.lastPrice);
-        if (!isFinite(change) || !isFinite(price)) continue;
-        movers.push({ base, change, price });
+        if (!isFinite(change)) continue;
+        movers.push({ base, change });
       }
       if (!movers.length) return null;
-      const gainers = [...movers].sort((a, b) => b.change - a.change).slice(0, 3);
-      const losers = [...movers].sort((a, b) => a.change - b.change).slice(0, 3);
-      const fmt = (m: { base: string; change: number }) => `${m.base} ${m.change >= 0 ? "+" : ""}${m.change.toFixed(2)}%`;
-      const parts: string[] = [];
-      parts.push(`▲ ${gainers.map(fmt).join(", ")}`);
-      parts.push(`▼ ${losers.map(fmt).join(", ")}`);
+      const gainers = [...movers].sort((a, b) => b.change - a.change);
+      const losers = [...movers].sort((a, b) => a.change - b.change);
       const top = Math.abs(gainers[0].change) >= Math.abs(losers[0].change) ? gainers[0] : losers[0];
-      return { body: parts.join(" · "), topSymbol: top.base, topChange: top.change };
+      return { topSymbol: top.base, topChange: top.change };
     } catch {
       return null;
     }
@@ -180,11 +172,9 @@ async function buildCryptoSnapshot(): Promise<MarketSnapshot | null> {
   return cryptoSnapshotPromise;
 }
 
-function dynamicTitle(baseTitle: string, snap: MarketSnapshot | null): string {
-  if (!snap?.topSymbol || snap.topChange === undefined) return baseTitle;
-  const sign = snap.topChange >= 0 ? "+" : "";
-  const arrow = snap.topChange >= 0 ? "▲" : "▼";
-  return `${baseTitle} · ${arrow} ${snap.topSymbol} ${sign}${snap.topChange.toFixed(2)}%`;
+function snapToMover(s: Snap | null) {
+  if (!s?.topSymbol || s.topChange === undefined) return null;
+  return { sym: s.topSymbol, ch: s.topChange };
 }
 
 Deno.serve(async (req) => {
@@ -203,16 +193,16 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
-  const CRYPTO_SLOTS: { id: string; minute: number; title: string; body: string }[] = [
-    { id: "morning_brief", minute:  9 * 60, title: "₿ Crypto morning brief", body: "Overnight movers in crypto." },
-    { id: "midday",        minute: 12 * 60, title: "₿ Crypto midday summary", body: "Halfway through the day — see what's moving." },
-    { id: "eod_summary",   minute: 21 * 60, title: "₿ Crypto end-of-day summary", body: "Tap to see today's biggest moves." },
+  const CRYPTO_SLOTS: { id: string; minute: number }[] = [
+    { id: "morning_brief", minute:  9 * 60 },
+    { id: "midday",        minute: 12 * 60 },
+    { id: "eod_summary",   minute: 21 * 60 },
   ];
 
   // Group eligible recipients per (market, slot). One send-push call per group.
   const stockBuckets = new Map<string, { market: Market; slot: Slot; userIds: string[] }>();
   const hourlyBuckets = new Map<string, { market: Market; bucket: number; userIds: string[] }>();
-  const cryptoBuckets = new Map<string, { slot: { id: string; title: string; body: string }; userIds: string[] }>();
+  const cryptoBuckets = new Map<string, { slot: { id: string; minute: number }; userIds: string[] }>();
 
   // Date string (UTC) for dedupe-key uniqueness across days.
   const dateKey = new Date(now).toISOString().slice(0, 10);
@@ -267,10 +257,8 @@ Deno.serve(async (req) => {
   for (const { market, slot, userIds } of stockBuckets.values()) {
     if (!userIds.length) continue;
     tasks.push((async () => {
-      let body = slot.body;
       const snap = await buildMarketSnapshot(supabase, market);
-      if (snap?.body) body = `${slot.body} ${snap.body}`;
-      const title = dynamicTitle(slot.title, snap);
+      const { title, body } = marketSlotCopy(slot.id, MARKETS[market], snapToMover(snap));
       await supabase.functions.invoke("send-push", {
         body: { user_ids: userIds, title, body, category: "market_session",
                 data: { market, slot: slot.id, dedupe_key: `${market}_${slot.id}_${dateKey}` } },
@@ -283,10 +271,9 @@ Deno.serve(async (req) => {
     if (!userIds.length) continue;
     tasks.push((async () => {
       const snap = await buildMarketSnapshot(supabase, market);
-      const body = snap?.body || "Tap to see the latest movers.";
-      const baseTitle = `${MARKETS[market].emoji} ${MARKETS[market].label} • Top movers`;
+      const { title, body } = hourlyMoversCopy(MARKETS[market], snapToMover(snap));
       await supabase.functions.invoke("send-push", {
-        body: { user_ids: userIds, title: dynamicTitle(baseTitle, snap), body, category: "market_session",
+        body: { user_ids: userIds, title, body, category: "market_session",
                 data: { market, slot: "hourly", dedupe_key: `${market}_hourly_${dateKey}_${bucket}` } },
       });
       pushed += userIds.length;
@@ -297,8 +284,7 @@ Deno.serve(async (req) => {
     if (!userIds.length) continue;
     tasks.push((async () => {
       const snap = await buildCryptoSnapshot();
-      const body = snap?.body ? `${slot.body} ${snap.body}` : slot.body;
-      const title = dynamicTitle(slot.title, snap);
+      const { title, body } = cryptoSlotCopy(slot.id, snapToMover(snap));
       await supabase.functions.invoke("send-push", {
         body: { user_ids: userIds, title, body, category: "market_session",
                 data: { market: "CRYPTO", slot: slot.id, dedupe_key: `CRYPTO_${slot.id}_${dateKey}` } },
@@ -306,6 +292,7 @@ Deno.serve(async (req) => {
       pushed += userIds.length;
     })().catch((e) => console.error("[nms] crypto bucket err", slot.id, String(e))));
   }
+
 
   await Promise.all(tasks);
 

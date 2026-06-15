@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { topMoversCopy, topMoversClosingHint } from "../_shared/notificationCopy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -143,14 +144,9 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      const currency = task.region === "IN" ? "₹" : "$";
       const market = task.region === "IN" ? "Indian" : "US";
-      const emoji = task.type === "gainers" ? "🔥" : "📉";
-      const label = task.type === "gainers" ? "Gainers" : "Losers";
-      const closingSuffix = getClosingBellSuffix(task.region, istHour);
-
-      const title = `${emoji} Top ${market} ${label}`;
-      const bodyText = formatMoversList(movers, currency, task.type) + closingSuffix;
+      const closingHint = topMoversClosingHint(task.region, istHour);
+      const { title, body: bodyText } = topMoversCopy(task.region, task.type, movers, closingHint);
 
       // Pick the standout mover for deep link:
       // - Gainers: highest % change (most profitable)
@@ -160,9 +156,8 @@ Deno.serve(async (req) => {
       );
       const star = sorted[0];
       const deepLink = star?.symbol ? `/stock/${encodeURIComponent(star.symbol)}` : undefined;
-      const ctaLabel = task.type === "gainers"
-        ? `Tap to view ${star.name} analysis`
-        : `Tap to view ${star.name} analysis`;
+      const ctaLabel = `Tap to view ${star.name} analysis`;
+
 
       const { data: pushResult, error } = await supabase.functions.invoke("send-push", {
         body: {

@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { planExpiringCopy, planExpiredCopy } from "../_shared/notificationCopy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -42,15 +43,8 @@ Deno.serve(async (req) => {
       const hoursLeft = Math.round((expiryDate.getTime() - now.getTime()) / (1000 * 60 * 60));
       const daysLeft = Math.ceil(hoursLeft / 24);
 
-      const isUrgent = expiryDate.getTime() <= new Date(in1Day).getTime();
-      const emoji = isUrgent ? "🚨" : "⏰";
-      const timeText = daysLeft <= 1 ? `${hoursLeft} hours` : `${daysLeft} days`;
-      const planName = ent.plan.charAt(0).toUpperCase() + ent.plan.slice(1);
+      const { title, body } = planExpiringCopy(ent.plan, hoursLeft, daysLeft);
 
-      const title = `${emoji} ${planName} Plan Expiring`;
-      const body = isUrgent
-        ? `Your ${planName} plan expires in ${timeText}! Renew now to keep your premium features.`
-        : `Your ${planName} plan expires in ${timeText}. Renew to continue enjoying premium features.`;
 
       try {
         await supabase.functions.invoke("send-push", {
@@ -86,12 +80,12 @@ Deno.serve(async (req) => {
 
     for (const ent of justExpired || []) {
       try {
-        const planName = ent.plan.charAt(0).toUpperCase() + ent.plan.slice(1);
+        const { title: expTitle, body: expBody } = planExpiredCopy(ent.plan);
         await supabase.functions.invoke("send-push", {
           body: {
             user_ids: [ent.user_id],
-            title: `❌ ${planName} Plan Expired`,
-            body: `Your ${planName} plan has expired. Renew now to restore premium features.`,
+            title: expTitle,
+            body: expBody,
             category: "announcement",
             ignore_daily_cap: true,
             data: {
