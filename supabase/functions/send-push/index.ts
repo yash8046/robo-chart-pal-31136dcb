@@ -205,6 +205,8 @@ Deno.serve(async (req) => {
       });
     }
 
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+
     // F-07: only service role (or admin user) may broadcast or push to
     // arbitrary user_ids. Authenticated users may only push to themselves.
     if (!isServiceRole) {
@@ -237,7 +239,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+
     const { data: pushFlag } = await admin
       .from('feature_flags')
       .select('enabled')
