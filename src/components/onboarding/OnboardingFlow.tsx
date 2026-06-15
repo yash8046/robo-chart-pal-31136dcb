@@ -139,6 +139,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
 
   const finish = async () => {
     if (!user || saving) return;
+    haptics.success();
     setSaving(true);
     try {
       // Ensure region is persisted even if user back-tracked.
