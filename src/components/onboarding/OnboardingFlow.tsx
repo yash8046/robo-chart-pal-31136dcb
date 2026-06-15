@@ -516,7 +516,7 @@ function StepProfile({
               return (
                 <button
                   key={g.value}
-                  onClick={() => onChange({ gender: g.value })}
+                  onClick={() => { haptics.selection(); onChange({ gender: g.value }); }}
                   className={`h-11 rounded-xl border text-[12px] font-semibold transition-all active:scale-[0.98] ${
                     active
                       ? 'border-[#2DD4BF] bg-[#2DD4BF]/12 text-foreground'
