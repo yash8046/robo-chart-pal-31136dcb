@@ -12,7 +12,7 @@ import { haptics } from '@/lib/haptics';
 import { supabase } from '@/integrations/supabase/client';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { generateRuleBasedSignal, type OHLCV } from '@/lib/technicalIndicators';
-import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, formatCashINR, getUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
+import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, formatCashINR, getUsdToInrRate, getCachedUsdToInrRate, VIRTUAL_USD_INR_RATE } from '@/lib/exchangeRate';
 import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
 import { useRewardedAd } from '@/hooks/useRewardedAd';
 import CreditConfirmPopup from '@/components/CreditConfirmPopup';
@@ -149,7 +149,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   const inputYahooSymbol = yahooSymbol || watchlist.find(w => w.symbol === symbol)?.yahooSymbol || position?.yahooSymbol;
   const isUsStockInput = inputYahooSymbol ? !isIndianYahooSymbol(inputYahooSymbol) : marketRegion === 'US';
   const toInternalPrice = useCallback((value: number) => (
-    activeCurrency === 'USD' ? value * VIRTUAL_USD_INR_RATE : value
+    activeCurrency === 'USD' ? value * getCachedUsdToInrRate() : value
   ), [activeCurrency]);
 
   // Hide bottom nav while the sheet is open so the Confirm button isn't covered.
