@@ -112,6 +112,25 @@ export default function NotificationsMarketsSection() {
     return () => { cancelled = true; };
   }, [user]);
 
+  // Listen for cascading updates from the Notification Types section so the
+  // per-market schedule toggles re-render immediately when a top-level
+  // category (e.g. Market open reminder, Limit order filled) is flipped.
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent).detail || {};
+      setPrefs(p => ({
+        ...p,
+        ...detail,
+        market_schedule_preferences: {
+          ...p.market_schedule_preferences,
+          ...(detail.market_schedule_preferences || {}),
+        },
+      }));
+    };
+    window.addEventListener('notification-prefs-updated', handler);
+    return () => window.removeEventListener('notification-prefs-updated', handler);
+  }, []);
+
   const save = async (patch: Partial<Prefs>) => {
     if (!user) return;
     setPrefs(p => ({ ...p, ...patch }));
