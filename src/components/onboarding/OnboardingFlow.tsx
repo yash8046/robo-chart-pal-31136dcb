@@ -892,8 +892,12 @@ function StepNotificationPermission({
       </motion.div>
 
       <h1 className="text-[26px] font-black text-foreground tracking-tight">Stay ahead of the market</h1>
-      <p className="text-[13px] text-muted-foreground mt-2 max-w-[300px]">
+      <p className="text-[13px] text-muted-foreground mt-2 max-w-[320px]">
         Enable notifications to get timely, personalized market intelligence.
+        {' '}
+        {typeof window !== 'undefined' && (window as any).Capacitor?.isNativePlatform?.()
+          ? 'Your phone will ask for permission next.'
+          : 'Your browser will ask for permission next.'}
       </p>
 
       <div className="w-full max-w-sm mt-7 space-y-2.5">
