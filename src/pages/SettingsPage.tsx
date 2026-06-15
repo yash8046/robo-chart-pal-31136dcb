@@ -6,7 +6,6 @@ import { useUserRegion, type UserRegion } from '@/hooks/useUserRegion';
 import { supabase } from '@/integrations/supabase/client';
 import DesktopLayout from '@/components/DesktopLayout';
 import TopBar from '@/components/TopBar';
-import NotificationSettings from '@/components/NotificationSettings';
 import NotificationsMarketsSection from '@/components/settings/NotificationsMarketsSection';
 import ProfileSettingsSection from '@/components/settings/ProfileSettingsSection';
 
