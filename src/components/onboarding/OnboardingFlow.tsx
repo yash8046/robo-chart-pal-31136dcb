@@ -262,9 +262,33 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
               <StepNotificationPermission
                 onEnable={async () => {
                   if (!user) return;
+                  const isNative = typeof window !== 'undefined' && (window as any).Capacitor?.isNativePlatform?.();
+                  const inIframe = typeof window !== 'undefined' && window.self !== window.top;
+                  // Browsers block Notification.requestPermission() inside cross-origin iframes
+                  // (e.g. the Lovable in-editor preview). Detect & explain instead of failing silently.
+                  if (!isNative && inIframe) {
+                    toast.message('Preview limitation', {
+                      description: 'Notification permission can\'t be requested inside the editor preview. Open your published site to enable it.',
+                    });
+                    setPrefs(p => ({ ...p, notifications_enabled: false }));
+                    goNext();
+                    return;
+                  }
                   const ok = await requestPushPermission(user.id);
                   setPrefs(p => ({ ...p, notifications_enabled: ok }));
-                  if (!ok) toast.message('You can enable notifications anytime from Settings.');
+                  if (!ok) {
+                    const denied = typeof Notification !== 'undefined' && Notification.permission === 'denied';
+                    toast.message(
+                      denied ? 'Notifications blocked' : 'Not enabled',
+                      {
+                        description: denied
+                          ? (isNative
+                              ? 'Enable notifications for Algo Insight in your phone\'s system settings.'
+                              : 'You\'ve blocked notifications. Enable them in your browser\'s site settings, then try again from Settings.')
+                          : 'You can enable notifications anytime from Settings.',
+                      }
+                    );
+                  }
                   goNext();
                 }}
                 onSkip={() => {
