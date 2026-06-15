@@ -810,7 +810,7 @@ function StepTheme({
           return (
             <button
               key={opt.value}
-              onClick={() => onChange(opt.value)}
+              onClick={() => { haptics.selection(); onChange(opt.value); }}
               className={`w-full flex items-center gap-3 p-4 rounded-2xl border transition-all active:scale-[0.99] ${
                 active ? 'border-[#2DD4BF]/60 bg-[#2DD4BF]/8' : 'border-border/50 bg-card/60'
               }`}
