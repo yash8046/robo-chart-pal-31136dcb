@@ -383,29 +383,29 @@ export default function CreditsPage() {
       }
 
       const delta = CASH_REWARD_INR;
+      // portfolio_balance has a single shared cash pool keyed by market='stock'
+      // (a DB trigger rejects market='crypto'). Crypto trading reads the same
+      // row, so topping up 'stock' tops up both surfaces.
       const { data: rows, error: readErr } = await supabase
         .from('portfolio_balance')
         .select('market, balance, initial_balance')
         .eq('user_id', user.id)
-        .in('market', ['stock', 'crypto']);
+        .eq('market', 'stock');
       if (readErr) throw readErr;
 
-      const upserts = (['stock', 'crypto'] as const).map((market) => {
-        const row = rows?.find((r: any) => r.market === market);
-        const curBal = Number(row?.balance ?? 10_000_000);
-        const curInit = Number(row?.initial_balance ?? 10_000_000);
-        return {
-          user_id: user.id,
-          market,
-          balance: curBal + delta,
-          initial_balance: curInit + delta, // bump both so P&L is unchanged
-          currency: 'INR' as const,
-        };
-      });
+      const row = rows?.[0];
+      const curBal = Number(row?.balance ?? 10_000_000);
+      const curInit = Number(row?.initial_balance ?? 10_000_000);
 
       const { error: upErr } = await supabase
         .from('portfolio_balance')
-        .upsert(upserts, { onConflict: 'user_id,market' });
+        .upsert([{
+          user_id: user.id,
+          market: 'stock',
+          balance: curBal + delta,
+          initial_balance: curInit + delta, // bump both so P&L is unchanged
+          currency: 'INR' as const,
+        }], { onConflict: 'user_id,market' });
       if (upErr) throw upErr;
 
       // Refresh in-memory stores so dashboards reflect the new cash immediately.
