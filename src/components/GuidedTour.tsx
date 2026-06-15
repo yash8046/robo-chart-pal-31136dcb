@@ -4,6 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { isGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 import { useAuth } from '@/contexts/AuthContext';
 import { setOnboardingActive } from '@/services/adDecisionEngine';
+import { haptics } from '@/lib/haptics';
 
 type Step = {
   route: string;
@@ -254,6 +255,7 @@ export default function GuidedTour() {
   }, [active, step, location.pathname]);
 
   const finish = () => {
+    haptics.success();
     localStorage.setItem(TOUR_KEY, 'true');
     setActive(false);
     setRectInfo(null);
@@ -262,12 +264,14 @@ export default function GuidedTour() {
   // step's spotlight under the new tooltip — kills the "teleport then settle"
   // flash entirely.
   const next = () => {
+    haptics.medium();
     if (step < STEPS.length - 1) {
       setRectInfo(null);
       setStep(step + 1);
     } else finish();
   };
   const prev = () => {
+    haptics.medium();
     if (step > 0) {
       setRectInfo(null);
       setStep(step - 1);

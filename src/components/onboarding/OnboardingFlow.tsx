@@ -17,6 +17,7 @@ import {
 } from '@/lib/marketHours';
 import { requestPushPermission } from '@/lib/pushNotifications';
 import { COUNTRIES_193 } from '@/lib/countries';
+import { haptics } from '@/lib/haptics';
 
 const COUNTRIES = COUNTRIES_193;
 
@@ -138,6 +139,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
 
   const finish = async () => {
     if (!user || saving) return;
+    haptics.success();
     setSaving(true);
     try {
       // Ensure region is persisted even if user back-tracked.
@@ -162,8 +164,8 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     }
   };
 
-  const goNext = () => setStep(s => Math.min(s + 1, TOTAL_STEPS - 1));
-  const goBack = () => setStep(s => Math.max(s - 1, 0));
+  const goNext = () => { haptics.medium(); setStep(s => Math.min(s + 1, TOTAL_STEPS - 1)); };
+  const goBack = () => { haptics.medium(); setStep(s => Math.max(s - 1, 0)); };
 
   const phoneDigits = profile.contact_number.replace(/\D/g, '');
   const canAdvance = (() => {
@@ -407,7 +409,7 @@ function StepWelcome({ onContinue }: { onContinue: () => void }) {
       </div>
 
       <button
-        onClick={onContinue}
+        onClick={() => { haptics.medium(); onContinue(); }}
         className="mt-10 w-full max-w-sm h-12 rounded-2xl font-bold text-[14px] text-[#0B0F1A] active:scale-[0.98] flex items-center justify-center gap-2"
         style={{
           background: 'linear-gradient(135deg, #2DD4BF 0%, #22D3EE 100%)',
@@ -441,10 +443,10 @@ function StepRegion({
         {opts.map(opt => {
           const active = region === opt.v;
           return (
-            <button
-              key={opt.v}
-              onClick={() => onChange(opt.v)}
-              className={`w-full text-left p-4 rounded-2xl border-2 transition-all active:scale-[0.98] ${
+              <button
+                  key={opt.v}
+                  onClick={() => { haptics.selection(); onChange(opt.v); }}
+                  className={`w-full text-left p-4 rounded-2xl border-2 transition-all active:scale-[0.98] ${
                 active
                   ? 'border-[#2DD4BF] bg-[#2DD4BF]/10 shadow-[0_0_24px_rgba(45,212,191,0.18)]'
                   : 'border-border/50 bg-card/60'
@@ -515,7 +517,7 @@ function StepProfile({
               return (
                 <button
                   key={g.value}
-                  onClick={() => onChange({ gender: g.value })}
+                  onClick={() => { haptics.selection(); onChange({ gender: g.value }); }}
                   className={`h-11 rounded-xl border text-[12px] font-semibold transition-all active:scale-[0.98] ${
                     active
                       ? 'border-[#2DD4BF] bg-[#2DD4BF]/12 text-foreground'
@@ -647,7 +649,7 @@ function StepMarkets({
           return (
             <button
               key={opt.id}
-              onClick={() => onToggle(opt.id)}
+              onClick={() => { haptics.selection(); onToggle(opt.id); }}
               className={`w-full text-left flex items-center gap-3 p-4 rounded-2xl border transition-all active:scale-[0.99] ${
                 active ? 'border-[#2DD4BF]/60 bg-card/80' : 'border-border/50 bg-card/60'
               }`}
@@ -784,7 +786,7 @@ function Row({
         <p className="text-[12px] font-semibold text-foreground">{label}</p>
         {desc && <p className="text-[10px] text-muted-foreground/70 leading-snug">{desc}</p>}
       </div>
-      <Switch checked={checked} onCheckedChange={onChange} />
+      <Switch checked={checked} onCheckedChange={(v) => { haptics.light(); onChange(v); }} />
     </div>
   );
 }
@@ -809,7 +811,7 @@ function StepTheme({
           return (
             <button
               key={opt.value}
-              onClick={() => onChange(opt.value)}
+              onClick={() => { haptics.selection(); onChange(opt.value); }}
               className={`w-full flex items-center gap-3 p-4 rounded-2xl border transition-all active:scale-[0.99] ${
                 active ? 'border-[#2DD4BF]/60 bg-[#2DD4BF]/8' : 'border-border/50 bg-card/60'
               }`}
@@ -912,7 +914,7 @@ function StepNotificationPermission({
       </div>
 
       <button
-        onClick={onEnable}
+        onClick={() => { haptics.medium(); onEnable(); }}
         className="mt-8 w-full max-w-sm h-12 rounded-2xl font-bold text-[14px] text-[#0B0F1A] active:scale-[0.98] flex items-center justify-center gap-2"
         style={{
           background: 'linear-gradient(135deg, #2DD4BF 0%, #22D3EE 100%)',
@@ -922,7 +924,7 @@ function StepNotificationPermission({
         <BellRing className="h-4 w-4" /> Enable Notifications
       </button>
       <button
-        onClick={onSkip}
+        onClick={() => { haptics.light(); onSkip(); }}
         className="mt-3 text-[12px] font-semibold text-muted-foreground active:text-foreground"
       >
         Maybe Later
