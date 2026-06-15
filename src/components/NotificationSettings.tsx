@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellOff, Moon } from 'lucide-react';
+import { Bell, BellOff } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { initPushNotifications, getNotificationPermissionStatus } from '@/lib/pushNotifications';
@@ -9,22 +9,17 @@ import { toast } from 'sonner';
 
 type Prefs = {
   price_alerts: boolean;
-  ai_insights: boolean;
   sip_updates: boolean;
   announcements: boolean;
   market_insights: boolean;
   education: boolean;
   watchlist_alerts: boolean;
   portfolio_updates: boolean;
-  quiet_hours_start: number;
-  quiet_hours_end: number;
-  daily_cap: number;
 };
 
 const DEFAULTS: Prefs = {
-  price_alerts: true, ai_insights: true, sip_updates: true, announcements: true,
+  price_alerts: true, sip_updates: true, announcements: true,
   market_insights: true, education: true, watchlist_alerts: true, portfolio_updates: true,
-  quiet_hours_start: 22, quiet_hours_end: 7, daily_cap: 4,
 };
 
 const ROWS: { key: keyof Prefs; label: string; desc: string }[] = [
@@ -33,14 +28,10 @@ const ROWS: { key: keyof Prefs; label: string; desc: string }[] = [
   { key: 'market_insights', label: 'Market bells', desc: 'India: 9:15 AM & 3:30 PM IST · US: 7 PM & 11 PM IST' },
   { key: 'education',       label: 'Daily learning tips',   desc: '6:30 PM IST — one bite-sized concept per day' },
   { key: 'price_alerts',    label: 'Price alerts',          desc: 'When a watched stock crosses your threshold' },
-  { key: 'ai_insights',     label: 'AI market signals',     desc: 'New AI insights for your watchlist' },
   { key: 'sip_updates',     label: 'SIP & portfolio',       desc: 'SIP installments and portfolio milestones' },
   { key: 'announcements',   label: 'Announcements',         desc: 'New features and important updates' },
 ];
 
-
-const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const formatHour = (h: number) => `${(h % 12) || 12} ${h < 12 ? 'AM' : 'PM'}`;
 
 export default function NotificationSettings() {
   const { user } = useAuth();
@@ -121,48 +112,6 @@ export default function NotificationSettings() {
             />
           </div>
         ))}
-      </div>
-
-      {/* Quiet hours */}
-      <div className="mt-4 pt-3 border-t border-border/10">
-        <div className="flex items-center gap-2 mb-2">
-          <Moon className="w-3.5 h-3.5 text-muted-foreground" />
-          <p className="text-[11px] font-bold text-foreground">Quiet hours</p>
-          <span className="text-[9px] text-muted-foreground/60">No push between</span>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <select
-            value={prefs.quiet_hours_start}
-            onChange={(e) => update({ quiet_hours_start: Number(e.target.value) })}
-            className="text-[11px] bg-background/60 border border-border/30 rounded-md px-2 py-1.5 text-foreground"
-            disabled={permission !== 'granted'}
-          >
-            {HOURS.map((h) => <option key={h} value={h}>{formatHour(h)}</option>)}
-          </select>
-          <select
-            value={prefs.quiet_hours_end}
-            onChange={(e) => update({ quiet_hours_end: Number(e.target.value) })}
-            className="text-[11px] bg-background/60 border border-border/30 rounded-md px-2 py-1.5 text-foreground"
-            disabled={permission !== 'granted'}
-          >
-            {HOURS.map((h) => <option key={h} value={h}>{formatHour(h)}</option>)}
-          </select>
-        </div>
-
-        <div className="flex items-center justify-between mt-3">
-          <div>
-            <p className="text-[11px] font-semibold text-foreground">Daily cap</p>
-            <p className="text-[9px] text-muted-foreground/60">Max push notifications per day</p>
-          </div>
-          <select
-            value={prefs.daily_cap}
-            onChange={(e) => update({ daily_cap: Number(e.target.value) })}
-            className="text-[11px] bg-background/60 border border-border/30 rounded-md px-2 py-1.5 text-foreground"
-            disabled={permission !== 'granted'}
-          >
-            {[3,5,7,10,15,20].map((n) => <option key={n} value={n}>{n}/day</option>)}
-          </select>
-        </div>
       </div>
     </div>
   );
