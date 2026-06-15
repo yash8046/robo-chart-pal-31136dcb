@@ -5,6 +5,9 @@ import { usePersonalization } from '@/hooks/usePersonalization';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { useFeatureEnabled } from '@/lib/featureFlags';
+import { useAuth } from '@/contexts/AuthContext';
+import { useTradingStore } from '@/stores/tradingStore';
+
 
 type RecommendationGridStock = {
   symbol: string;
