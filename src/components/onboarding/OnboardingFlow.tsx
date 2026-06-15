@@ -914,7 +914,7 @@ function StepNotificationPermission({
       </div>
 
       <button
-        onClick={onEnable}
+        onClick={() => { haptics.medium(); onEnable(); }}
         className="mt-8 w-full max-w-sm h-12 rounded-2xl font-bold text-[14px] text-[#0B0F1A] active:scale-[0.98] flex items-center justify-center gap-2"
         style={{
           background: 'linear-gradient(135deg, #2DD4BF 0%, #22D3EE 100%)',
@@ -924,7 +924,7 @@ function StepNotificationPermission({
         <BellRing className="h-4 w-4" /> Enable Notifications
       </button>
       <button
-        onClick={onSkip}
+        onClick={() => { haptics.light(); onSkip(); }}
         className="mt-3 text-[12px] font-semibold text-muted-foreground active:text-foreground"
       >
         Maybe Later
