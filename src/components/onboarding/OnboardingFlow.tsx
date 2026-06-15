@@ -408,7 +408,7 @@ function StepWelcome({ onContinue }: { onContinue: () => void }) {
       </div>
 
       <button
-        onClick={onContinue}
+        onClick={() => { haptics.medium(); onContinue(); }}
         className="mt-10 w-full max-w-sm h-12 rounded-2xl font-bold text-[14px] text-[#0B0F1A] active:scale-[0.98] flex items-center justify-center gap-2"
         style={{
           background: 'linear-gradient(135deg, #2DD4BF 0%, #22D3EE 100%)',
