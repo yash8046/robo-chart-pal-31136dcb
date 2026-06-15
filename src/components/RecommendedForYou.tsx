@@ -33,13 +33,17 @@ export default function RecommendedForYou() {
   const navigate = useNavigate();
   const { recommendations } = usePersonalization();
   const { user, isGuest } = useAuth();
+  const { user_region } = useUserRegion();
   const marketRegion = useTradingStore((s) => s.marketRegion);
   const usMarketEnabled = useFeatureEnabled('us_market_enabled');
   const inMarketEnabled = useFeatureEnabled('india_market_enabled', true);
   const [liveStocks, setLiveStocks] = useState<RecommendationGridStock[]>([]);
 
-  // Guests in Global mode should see US picks first, then Indian.
-  const preferUsFirst = (!user || isGuest) && marketRegion === 'US';
+  // Global accounts (guest or logged-in) should see US picks first, then Indian.
+  const isGlobalAccount = (!user || isGuest)
+    ? marketRegion === 'US'
+    : user_region === 'GLOBAL';
+  const preferUsFirst = isGlobalAccount;
 
   const visibleRecommendations = useMemo(
     () => {
