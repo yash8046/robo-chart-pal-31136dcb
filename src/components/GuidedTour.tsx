@@ -21,6 +21,8 @@ type Step = {
   targetViewportY?: number;
   /** Commit only stable rects to avoid jumpy spotlights during page mount. */
   stableTarget?: boolean;
+  /** Skip this step on web/desktop — only applies inside the native shell. */
+  nativeOnly?: boolean;
 };
 
 // Real demo symbol used to showcase the AI Insight flow on a live stock page.
