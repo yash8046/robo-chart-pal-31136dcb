@@ -501,8 +501,6 @@ Deno.serve(async (req) => {
 
         try {
           const isBracket = order.order_category === "stop_loss" || order.order_category === "target";
-          const label = order.order_category === "stop_loss" ? "Stop Loss" : order.order_category === "target" ? "Target Profit" : "Order";
-          const title = isBracket ? `${label} Hit: ${order.stock_name || order.symbol}` : `Order Executed: ${order.stock_name || order.symbol}`;
           // BUG-12/13 fix: prefer the FX rate snapshotted ON THIS ORDER at
           // placement time, so the user sees the same $ amount in the
           // notification as they entered. Only fall back to the user's current
@@ -528,9 +526,16 @@ Deno.serve(async (req) => {
             isUsd
               ? `$${(inr / fxForFmt).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
               : `₹${inr.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-          const body = isBracket
-            ? `${label} triggered at ${fmt(fillPrice)} for ${order.quantity} units${result?.pnl != null ? ` | P&L: ${fmt(Number(result.pnl))}` : ""}`
-            : `Your ${order.side === "sell" ? "Sell" : "Buy"} order for ${order.quantity} units filled at ${fmt(fillPrice)}`;
+          const pnlText = result?.pnl != null ? fmt(Number(result.pnl)) : null;
+          const { title, body } = orderFillCopy({
+            category: order.order_category as any,
+            symbol: order.stock_name || order.symbol,
+            side: order.side,
+            quantity: order.quantity,
+            fillPriceText: fmt(fillPrice),
+            pnlText,
+          });
+
 
           // NOTE: Do NOT insert into `notifications` here — `send-push` writes
           // the in-app center row itself. Inserting twice produced DUPLICATE
