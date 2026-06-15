@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Clock, Globe2, BellRing, BellOff } from 'lucide-react';
+import { Clock, Globe2, BellRing, BellOff, Bell } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { initPushNotifications, getNotificationPermissionStatus } from '@/lib/pushNotifications';
+import { toast } from 'sonner';
 import {
   MARKET_LABELS,
   MARKET_SESSIONS,
@@ -37,10 +39,37 @@ const DEFAULTS: Prefs = {
   },
 };
 
+type PushPrefs = {
+  price_alerts: boolean;
+  sip_updates: boolean;
+  announcements: boolean;
+  market_insights: boolean;
+  education: boolean;
+  watchlist_alerts: boolean;
+  portfolio_updates: boolean;
+};
+
+const PUSH_DEFAULTS: PushPrefs = {
+  price_alerts: true, sip_updates: true, announcements: true,
+  market_insights: true, education: true, watchlist_alerts: true, portfolio_updates: true,
+};
+
+const PUSH_ROWS: { key: keyof PushPrefs; label: string; desc: string }[] = [
+  { key: 'portfolio_updates', label: 'Portfolio movers', desc: 'When a holding (stock, crypto or SIP) moves ±3% or more' },
+  { key: 'watchlist_alerts', label: 'Watchlist movers', desc: 'Hourly during market hours when a watchlist stock moves ±3% or more' },
+  { key: 'market_insights', label: 'Market bells', desc: 'India: 9:15 AM & 3:30 PM IST · US: 7 PM & 11 PM IST' },
+  { key: 'education',       label: 'Daily learning tips',   desc: '6:30 PM IST — one bite-sized concept per day' },
+  { key: 'price_alerts',    label: 'Price alerts',          desc: 'When a watched stock crosses your threshold' },
+  { key: 'sip_updates',     label: 'SIP & portfolio',       desc: 'SIP installments and portfolio milestones' },
+  { key: 'announcements',   label: 'Announcements',         desc: 'New features and important updates' },
+];
+
 export default function NotificationsMarketsSection() {
   const { user } = useAuth();
   const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
   const [loaded, setLoaded] = useState(false);
+  const [pushPrefs, setPushPrefs] = useState<PushPrefs>(PUSH_DEFAULTS);
+  const [permission, setPermission] = useState<string>('default');
   const tzList = useMemo(() => allTimezones(), []);
 
   // Load + auto-detect timezone on mount
@@ -48,9 +77,12 @@ export default function NotificationsMarketsSection() {
     if (!user) return;
     let cancelled = false;
     (async () => {
+      const perm = await getNotificationPermissionStatus();
+      if (!cancelled) setPermission(perm);
+
       const { data } = await (supabase as any)
         .from('notification_preferences')
-        .select('user_timezone, notifications_enabled, selected_notification_markets, market_schedule_preferences, top_gainers_frequency, top_losers_frequency')
+        .select('user_timezone, notifications_enabled, selected_notification_markets, market_schedule_preferences, portfolio_updates, watchlist_alerts, market_insights, education, price_alerts, sip_updates, announcements')
         .eq('user_id', user.id)
         .maybeSingle();
       if (cancelled) return;
@@ -74,6 +106,7 @@ export default function NotificationsMarketsSection() {
       }
 
       setPrefs(merged);
+      setPushPrefs({ ...PUSH_DEFAULTS, ...(data || {}) });
       setLoaded(true);
     })();
     return () => { cancelled = true; };
@@ -91,6 +124,24 @@ export default function NotificationsMarketsSection() {
     const set = new Set(prefs.selected_notification_markets);
     set.has(m) ? set.delete(m) : set.add(m);
     save({ selected_notification_markets: Array.from(set) as MarketId[] });
+  };
+
+  const enablePush = async () => {
+    if (!user) return;
+    await initPushNotifications(user.id);
+    const perm = await getNotificationPermissionStatus();
+    setPermission(perm);
+    if (perm === 'granted') toast.success('Push notifications enabled');
+    else if (perm === 'denied') toast.error('Permission denied — enable in browser/system settings');
+  };
+
+  const updatePushPref = async (patch: Partial<PushPrefs>) => {
+    if (!user) return;
+    const next = { ...pushPrefs, ...patch };
+    setPushPrefs(next);
+    await (supabase as any)
+      .from('notification_preferences')
+      .upsert({ user_id: user.id, ...patch }, { onConflict: 'user_id' });
   };
 
   const toggleSlot = (market: MarketId, slot: string, value: boolean) => {
@@ -132,6 +183,45 @@ export default function NotificationsMarketsSection() {
           </p>
         </div>
         <Switch checked={prefs.notifications_enabled} onCheckedChange={(v) => save({ notifications_enabled: v })} />
+      </div>
+
+      {/* Push notification toggles */}
+      <div className="rounded-2xl p-4 bg-card border border-border">
+        <div className="flex items-center gap-2 mb-3">
+          {permission === 'granted' ? <Bell className="w-4 h-4 text-primary" /> : <BellOff className="w-4 h-4 text-muted-foreground" />}
+          <p className="text-xs font-bold text-foreground">Push notifications</p>
+        </div>
+
+        {permission !== 'granted' && (
+          <button
+            onClick={enablePush}
+            className="w-full mb-3 py-2 rounded-lg bg-primary/15 border border-primary/25 text-[11px] font-bold text-primary active:scale-[0.98] transition-transform"
+          >
+            {permission === 'denied' ? 'Permission denied — open settings' : 'Enable push notifications'}
+          </button>
+        )}
+
+        {permission === 'granted' && (
+          <p className="mb-3 text-[10px] text-muted-foreground/70">
+            Push notifications are enabled on this device.
+          </p>
+        )}
+
+        <div className="space-y-2.5">
+          {PUSH_ROWS.map(({ key, label, desc }) => (
+            <div key={key} className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-foreground">{label}</p>
+                <p className="text-[9px] text-muted-foreground/60 leading-snug">{desc}</p>
+              </div>
+              <Switch
+                checked={pushPrefs[key] as boolean}
+                onCheckedChange={(v) => updatePushPref({ [key]: v } as any)}
+                disabled={permission !== 'granted'}
+              />
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Timezone */}
