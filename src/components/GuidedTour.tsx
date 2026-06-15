@@ -5,6 +5,7 @@ import { isGuestMode, subscribeGuestMode } from '@/lib/guestMode';
 import { useAuth } from '@/contexts/AuthContext';
 import { setOnboardingActive } from '@/services/adDecisionEngine';
 import { haptics } from '@/lib/haptics';
+import { IS_NATIVE } from '@/lib/isNative';
 
 type Step = {
   route: string;
@@ -20,6 +21,8 @@ type Step = {
   targetViewportY?: number;
   /** Commit only stable rects to avoid jumpy spotlights during page mount. */
   stableTarget?: boolean;
+  /** Skip this step on web/desktop — only applies inside the native shell. */
+  nativeOnly?: boolean;
 };
 
 // Real demo symbol used to showcase the AI Insight flow on a live stock page.
@@ -60,6 +63,7 @@ const STEPS: Step[] = [
     body: 'Out of credits? Tap "Watch Ads & Earn Credits" to get +1 credit per short ad — no daily limit. You also get free daily credits, missions, achievements and local-currency top-up packs.',
     placement: 'top',
     navDelay: 400,
+    nativeOnly: true,
   },
   {
     route: '/',
@@ -68,8 +72,14 @@ const STEPS: Step[] = [
     body: 'Jump between Home, Charts, Crypto, Portfolio and more. Sign in anytime from the profile icon to save your progress. You\'re all set!',
     placement: 'top',
     navDelay: 300,
+    nativeOnly: true,
   },
 ];
+
+// On web/desktop, skip native-only steps (rewarded-ads CTA and the mobile
+// bottom nav don't exist in the web shell, so they would silently stall the
+// tour and block the user from entering the app).
+const ACTIVE_STEPS: Step[] = STEPS.filter(s => IS_NATIVE || !s.nativeOnly);
 
 const PADDING = 8;
 const TIP_ESTIMATED_H = 220;
@@ -126,7 +136,7 @@ export default function GuidedTour() {
   // Navigate to the step's route whenever the step changes.
   useEffect(() => {
     if (!active) return;
-    const target = STEPS[step].route;
+    const target = ACTIVE_STEPS[step].route;
     if (location.pathname !== target) {
       navigatedAtRef.current = Date.now();
       navigate(target, step === 2 ? { state: { guidedTourStep: 3 } } : undefined);
@@ -144,7 +154,7 @@ export default function GuidedTour() {
     let rafTrack = 0;
     let lastRectKey = '';
 
-    const s = STEPS[step];
+    const s = ACTIVE_STEPS[step];
     const onRoute = location.pathname === s.route;
     if (!onRoute) return;
 
@@ -239,7 +249,7 @@ export default function GuidedTour() {
       } else if (tries++ < maxTries) {
         pollId = window.setTimeout(measure, 60);
       } else {
-        if (step < STEPS.length - 1) setStep(step + 1);
+        if (step < ACTIVE_STEPS.length - 1) setStep(step + 1);
         else finish();
       }
     };
@@ -265,7 +275,7 @@ export default function GuidedTour() {
   // flash entirely.
   const next = () => {
     haptics.medium();
-    if (step < STEPS.length - 1) {
+    if (step < ACTIVE_STEPS.length - 1) {
       setRectInfo(null);
       setStep(step + 1);
     } else finish();
@@ -286,7 +296,7 @@ export default function GuidedTour() {
   }, [active]);
 
   if (!active) return null;
-  const s = STEPS[step];
+  const s = ACTIVE_STEPS[step];
   const vw = window.innerWidth;
   const vh = window.innerHeight;
 
@@ -400,7 +410,7 @@ export default function GuidedTour() {
         <div style={{ ...dimBase, inset: 0 }} />
       )}
 
-      {ready && renderTooltip({ s, step, totalSteps: STEPS.length, tipStyle, next, prev, finish })}
+      {ready && renderTooltip({ s, step, totalSteps: ACTIVE_STEPS.length, tipStyle, next, prev, finish })}
     </div>
   );
 }
