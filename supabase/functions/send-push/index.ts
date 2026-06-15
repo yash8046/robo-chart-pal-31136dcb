@@ -205,31 +205,33 @@ Deno.serve(async (req) => {
       });
     }
 
-    // F-07: only service role may broadcast or push to arbitrary user_ids.
-    // Authenticated users (bearer = user JWT) may only push to themselves.
+    // F-07: only service role (or admin user) may broadcast or push to
+    // arbitrary user_ids. Authenticated users may only push to themselves.
     if (!isServiceRole) {
-      if (all_users) {
-        return new Response(JSON.stringify({ error: 'service role required for broadcast push' }), {
+      let callerUid: string | null = null;
+      let callerIsAdmin = false;
+      try {
+        const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          global: { headers: { Authorization: `Bearer ${bearer}` } },
+        });
+        const { data: ures } = await userClient.auth.getUser();
+        callerUid = ures?.user?.id || null;
+        if (callerUid) {
+          const { data: roleOk } = await admin.rpc('has_role', { _user_id: callerUid, _role: 'admin' });
+          callerIsAdmin = !!roleOk;
+        }
+      } catch { /* ignore — handled below */ }
+
+      if (all_users && !callerIsAdmin) {
+        return new Response(JSON.stringify({ error: 'admin required for broadcast push' }), {
           status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
-      if (Array.isArray(user_ids) && user_ids.length > 0) {
-        // Verify the bearer is a real user JWT and matches the target user id.
-        try {
-          const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-            global: { headers: { Authorization: `Bearer ${bearer}` } },
-          });
-          const { data: ures } = await userClient.auth.getUser();
-          const uid = ures?.user?.id;
-          const onlySelf = uid && user_ids.length === 1 && user_ids[0] === uid;
-          if (!onlySelf) {
-            return new Response(JSON.stringify({ error: 'can only push to self without service role' }), {
-              status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-            });
-          }
-        } catch {
-          return new Response(JSON.stringify({ error: 'invalid user token' }), {
-            status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      if (Array.isArray(user_ids) && user_ids.length > 0 && !callerIsAdmin) {
+        const onlySelf = callerUid && user_ids.length === 1 && user_ids[0] === callerUid;
+        if (!onlySelf) {
+          return new Response(JSON.stringify({ error: 'can only push to self without service role' }), {
+            status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
           });
         }
       }
