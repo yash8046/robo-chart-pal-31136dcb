@@ -442,10 +442,10 @@ function StepRegion({
         {opts.map(opt => {
           const active = region === opt.v;
           return (
-            <button
-              key={opt.v}
-              onClick={() => onChange(opt.v)}
-              className={`w-full text-left p-4 rounded-2xl border-2 transition-all active:scale-[0.98] ${
+              <button
+                  key={opt.v}
+                  onClick={() => { haptics.selection(); onChange(opt.v); }}
+                  className={`w-full text-left p-4 rounded-2xl border-2 transition-all active:scale-[0.98] ${
                 active
                   ? 'border-[#2DD4BF] bg-[#2DD4BF]/10 shadow-[0_0_24px_rgba(45,212,191,0.18)]'
                   : 'border-border/50 bg-card/60'
