@@ -328,22 +328,6 @@ function MarketScheduleCard({
           ))}
         </div>
 
-        {/* Event-driven toggles */}
-        <div className="space-y-1.5 pt-2 border-t border-border/15">
-          <p className="text-[10px] font-bold text-foreground/80">Order events <span className="text-muted-foreground/60 font-normal">— instant</span></p>
-          {CRYPTO_EVENT_SLOTS.map((s) => (
-            <div key={s.id} className="flex items-center justify-between gap-3 py-1.5 border-b border-border/10 last:border-0">
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-foreground truncate">{s.label}</p>
-                <p className="text-[9.5px] text-muted-foreground/70">{s.desc}</p>
-              </div>
-              <Switch
-                checked={slotPrefs[s.id] !== false}
-                onCheckedChange={(v) => onToggleSlot(s.id, v)}
-              />
-            </div>
-          ))}
-        </div>
       </div>
     );
   }
