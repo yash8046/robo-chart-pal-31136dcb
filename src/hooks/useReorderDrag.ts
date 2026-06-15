@@ -92,9 +92,11 @@ export function useReorderDrag(
   const itemProps = useCallback((index: number) => ({
     'data-reorder-group': groupKey,
     'data-reorder-idx': index,
+    draggable: false,
     onPointerDown: (e: React.PointerEvent) => {
       if (count <= 1) return;
       if (e.button !== undefined && e.button !== 0) return;
+      e.currentTarget.setPointerCapture?.(e.pointerId);
       startPos.current = { x: e.clientX, y: e.clientY };
       clearTimer();
       pressTimer.current = window.setTimeout(() => {
@@ -120,7 +122,10 @@ export function useReorderDrag(
     onPointerLeave: () => { if (draggingRef.current === null) clearTimer(); },
     onPointerCancel: () => { if (draggingRef.current === null) clearTimer(); },
     onContextMenu: (e: React.MouseEvent) => {
-      if (draggingRef.current !== null || pressTimer.current) e.preventDefault();
+      // Android WebView emits a native contextmenu during long-press. Always
+      // swallow it for draggable toolbar items so it cannot open edit/reset UI.
+      e.preventDefault();
+      e.stopPropagation();
     },
   }), [count, groupKey, longPressMs]);
 
@@ -129,7 +134,10 @@ export function useReorderDrag(
     const isMe = draggingFrom === index;
     if (!isMe) {
       return {
-        touchAction: draggingFrom !== null ? 'none' : undefined,
+        touchAction: draggingFrom !== null ? 'none' : 'manipulation',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        WebkitTouchCallout: 'none',
         transition: draggingFrom === null ? 'transform 200ms ease, opacity 200ms ease' : undefined,
       };
     }
@@ -142,6 +150,9 @@ export function useReorderDrag(
       filter: returning ? undefined : 'drop-shadow(0 12px 22px rgba(0,0,0,0.45))',
       pointerEvents: 'none',
       touchAction: 'none',
+      userSelect: 'none',
+      WebkitUserSelect: 'none',
+      WebkitTouchCallout: 'none',
       willChange: 'transform',
     };
   }, [draggingFrom, offset, returning]);
