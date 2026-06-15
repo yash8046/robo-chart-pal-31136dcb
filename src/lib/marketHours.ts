@@ -125,7 +125,7 @@ export const TOP_MOVERS_FREQUENCIES: { value: string; label: string }[] = [
  * Slot ids are stored under `market_schedule_preferences.CRYPTO` as booleans.
  */
 export const CRYPTO_SCHEDULED_SLOTS: { id: string; hour: number; minute: number; label: string }[] = [
-  { id: 'morning_brief', hour: 9,  minute: 0, label: 'Morning brief' },
+  { id: 'morning_brief', hour: 8,  minute: 30, label: 'Morning brief' },
   { id: 'midday',        hour: 12, minute: 0, label: 'Midday summary' },
   { id: 'eod_summary',   hour: 21, minute: 0, label: 'End-of-day summary' },
 ];
