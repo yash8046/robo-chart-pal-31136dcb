@@ -66,44 +66,20 @@ export default function SettingsPage() {
     setSwitching(true);
     try {
       const newCurrency: 'INR' | 'USD' = next === 'GLOBAL' ? 'USD' : 'INR';
-      const rate = await getUsdToInrRate();
 
-      // CASH-ONLY FIXED CONVERSION: per product rule, when the user switches
-      // account region, only the available cash balance is converted at the
-      // fixed reference rate 1 USD = 100 INR. Everything else (positions,
-      // trade history, prices) keeps using the live FX rate via formatters.
+      // CASH PEG: Cash Available is rendered via formatCashINR which applies
+      // a FIXED 1 USD = ₹100 peg directly to the stored INR value. That means
+      // the same stored INR (e.g. ₹1 Cr) automatically displays as $100,000
+      // in Global mode and ₹1,00,00,000 in India mode — perfectly symmetric
+      // in both directions WITHOUT rewriting the stored balance.
       //
-      // All balances are stored in INR internally and formatters divide by
-      // the live rate to render USD. To make the displayed cash reflect the
-      // fixed 100:1 ratio, we must rewrite the stored INR value:
-      //   INDIA  -> GLOBAL : displayed_usd = stored_inr / 100
-      //                      new_stored_inr = (stored_inr / 100) * live_rate
-      //   GLOBAL -> INDIA : displayed_usd_before = stored_inr / live_rate
-      //                      displayed_inr_after  = displayed_usd_before * 100
-      //                      new_stored_inr = stored_inr * 100 / live_rate
-      const prev = region.user_region;
-      const { data: cashRow } = await (supabase as any)
-        .from('portfolio_balance')
-        .select('balance')
-        .eq('user_id', user.id)
-        .eq('market', 'stock')
-        .maybeSingle();
-
-      if (cashRow && prev !== next) {
-        const cur = Number(cashRow.balance) || 0;
-        let nextInr = cur;
-        if (prev === 'INDIA' && next === 'GLOBAL') {
-          nextInr = (cur / 100) * rate;
-        } else if (prev === 'GLOBAL' && next === 'INDIA') {
-          nextInr = (cur * 100) / rate;
-        }
-        await (supabase as any)
-          .from('portfolio_balance')
-          .update({ balance: nextInr })
-          .eq('user_id', user.id)
-          .eq('market', 'stock');
-        window.dispatchEvent(new CustomEvent('portfolio-balance-updated', { detail: { balance: nextInr } }));
-      }
+      // Previously we rewrote stored balance using the live FX rate, which
+      // (a) was redundant given the peg formatter and (b) made the round-trip
+      // asymmetric for users who started in Global, because the live rate
+      // changes between switches. So we now simply flip the region/currency
+      // and leave the stored INR balance untouched. The cash display updates
+      // instantly because the formatter reacts to display_currency.
+      window.dispatchEvent(new CustomEvent('portfolio-balance-updated'));
 
       await region.update({
         user_region: next,
@@ -242,14 +218,12 @@ export default function SettingsPage() {
 
               {/* New cash available preview */}
               <div className="mt-3 rounded-xl border border-border/30 bg-card/40 p-3">
-                {cashBalance !== null && (region.user_region !== 'GLOBAL' || confirmSwitch !== 'INDIA' || previewRate) ? (() => {
-                  const prev = region.user_region;
+                {cashBalance !== null ? (() => {
                   const toSym = confirmSwitch === 'GLOBAL' ? '$' : '₹';
                   const locale = confirmSwitch === 'GLOBAL' ? 'en-US' : 'en-IN';
                   const fmt = (v: number) => toSym + v.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                  let displayed = cashBalance;
-                  if (prev === 'INDIA' && confirmSwitch === 'GLOBAL') displayed = cashBalance / 100;
-                  else if (prev === 'GLOBAL' && confirmSwitch === 'INDIA' && previewRate) displayed = (cashBalance / previewRate) * 100;
+                  // Cash uses the fixed 1 USD = ₹100 peg (symmetric in both directions).
+                  const displayed = confirmSwitch === 'GLOBAL' ? cashBalance / 100 : cashBalance;
                   return (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-[11px]">
@@ -257,8 +231,8 @@ export default function SettingsPage() {
                         <span className="font-mono font-bold text-foreground">{fmt(displayed)}</span>
                       </div>
                       <div className="flex items-center justify-between text-[11px] pt-2 border-t border-border/15">
-                        <span className="text-muted-foreground">Exchange rate</span>
-                        <span className="font-mono font-bold text-foreground">1 USD = ₹{previewRate ? previewRate.toFixed(2) : '—'}</span>
+                        <span className="text-muted-foreground">Reference rate</span>
+                        <span className="font-mono font-bold text-foreground">1 USD = ₹100</span>
                       </div>
                     </div>
                   );
@@ -283,7 +257,7 @@ export default function SettingsPage() {
                   Cancel
                 </button>
                 <button
-                  disabled={switching || !previewRate}
+                  disabled={switching}
                   onClick={() => switchRegion(confirmSwitch)}
                   className="flex-[2] py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold active:scale-[0.98] disabled:opacity-60"
                 >
