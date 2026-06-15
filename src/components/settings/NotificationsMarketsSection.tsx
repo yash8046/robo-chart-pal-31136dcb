@@ -68,6 +68,8 @@ export default function NotificationsMarketsSection() {
   const { user } = useAuth();
   const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
   const [loaded, setLoaded] = useState(false);
+  const [pushPrefs, setPushPrefs] = useState<PushPrefs>(PUSH_DEFAULTS);
+  const [permission, setPermission] = useState<string>('default');
   const tzList = useMemo(() => allTimezones(), []);
 
   // Load + auto-detect timezone on mount
