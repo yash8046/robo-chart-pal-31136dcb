@@ -7,6 +7,7 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTradingStore } from '@/stores/tradingStore';
+import { useUserRegion } from '@/hooks/useUserRegion';
 
 
 type RecommendationGridStock = {
