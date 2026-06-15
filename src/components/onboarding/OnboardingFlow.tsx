@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTheme } from 'next-themes';
 import {
-  Zap, ArrowRight, Check, TrendingUp,
-  BellRing, Sun, Moon, Smartphone, Sparkles, Bell, ChevronLeft, BarChart3, Globe,
+ Zap, ArrowRight, Check,
+ BellRing, Sun, Moon, Smartphone, Sparkles, Bell, ChevronLeft, BarChart3, Globe,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
