@@ -205,17 +205,13 @@ export default function NotificationsMarketsSection() {
 }
 
 function MarketScheduleCard({
-  market, userTz, slotPrefs, gainers, losers,
-  onToggleSlot, onGainers, onLosers,
+  market, userTz, slotPrefs,
+  onToggleSlot,
 }: {
   market: MarketId;
   userTz: string;
   slotPrefs: Record<string, boolean>;
-  gainers: string;
-  losers: string;
   onToggleSlot: (slot: string, v: boolean) => void;
-  onGainers: (v: string) => void;
-  onLosers: (v: string) => void;
 }) {
   const meta = MARKET_LABELS[market];
 
@@ -262,11 +258,6 @@ function MarketScheduleCard({
               />
             </div>
           ))}
-        </div>
-
-        <div className="pt-2 mt-1 border-t border-border/15 space-y-2">
-          <FrequencyRow label="Top gainers" value={gainers} onChange={onGainers} />
-          <FrequencyRow label="Top losers"  value={losers}  onChange={onLosers} />
         </div>
       </div>
     );
@@ -315,12 +306,6 @@ function MarketScheduleCard({
             />
           </div>
         ))}
-      </div>
-
-      {/* Frequency selects */}
-      <div className="pt-2 mt-1 border-t border-border/15 space-y-2">
-        <FrequencyRow label="Top gainers" value={gainers} onChange={onGainers} />
-        <FrequencyRow label="Top losers"  value={losers}  onChange={onLosers} />
       </div>
     </div>
   );
