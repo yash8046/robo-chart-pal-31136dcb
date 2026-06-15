@@ -306,17 +306,3 @@ function MarketScheduleCard({
   );
 }
 
-function FrequencyRow({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-[11px] font-semibold text-foreground">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="text-[11px] bg-background/60 border border-border/30 rounded-md px-2 py-1 text-foreground"
-      >
-        {TOP_MOVERS_FREQUENCIES.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
-      </select>
-    </div>
-  );
-}
