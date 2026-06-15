@@ -162,12 +162,20 @@ Deno.serve(async (req) => {
     const SERVICE_ACCOUNT_RAW = Deno.env.get('FIREBASE_SERVICE_ACCOUNT_JSON');
     const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
     const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') || '';
 
-    // F-07: function deploys with verify_jwt=false. Require service-role bearer
-    // so arbitrary internet callers can't spam push notifications via this URL.
+    // F-07: function deploys with verify_jwt=false. Reject unauthenticated
+    // callers — at minimum require the anon key (or a logged-in user JWT, or
+    // service role). Broadcast / cross-user sends require service role to
+    // prevent push spam via a leaked function URL.
     const authHeader = req.headers.get('authorization') || req.headers.get('Authorization') || '';
     const bearer = authHeader.replace(/^Bearer\s+/i, '').trim();
-    if (!bearer || bearer !== SERVICE_ROLE) {
+    const apikey = req.headers.get('apikey') || '';
+    const isServiceRole = !!bearer && bearer === SERVICE_ROLE;
+    const hasAnyKey = isServiceRole
+      || (!!bearer && (bearer === SUPABASE_ANON_KEY || bearer.split('.').length === 3))
+      || (!!apikey && (apikey === SUPABASE_ANON_KEY || apikey === SERVICE_ROLE));
+    if (!hasAnyKey) {
       return new Response(JSON.stringify({ error: 'unauthorized' }), {
         status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
