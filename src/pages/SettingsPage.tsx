@@ -53,12 +53,36 @@ export default function SettingsPage() {
     })();
   }, [user]);
 
+  // Map a top-level "Notification type" key to the per-market schedule slots
+  // it covers. When the user toggles one of these, cascade the same value to
+  // every matching slot across all markets so the behavior is consistent.
+  const CATEGORY_SLOT_MAP: Record<string, Partial<Record<'IN' | 'US' | 'CRYPTO', string[]>>> = {
+    market_open:   { IN: ['pre_open_15', 'open', 'post_open_30'], US: ['pre_open_15', 'open', 'post_open_30'], CRYPTO: ['morning_brief'] },
+    market_close:  { IN: ['pre_close_60', 'close'], US: ['pre_close_60', 'close'] },
+    daily_summary: { IN: ['midday', 'eod_summary'], US: ['midday', 'eod_summary'], CRYPTO: ['midday', 'eod_summary'] },
+  };
+
   const updatePref = async (key: string, value: any) => {
     if (!user) return;
-    setPrefs((p) => ({ ...p, [key]: value }));
+    const slotMap = CATEGORY_SLOT_MAP[key];
+    let patch: Record<string, any> = { [key]: value };
+
+    if (slotMap) {
+      const currentSchedule = (prefs as any).market_schedule_preferences || {};
+      const nextSchedule: Record<string, Record<string, boolean>> = { ...currentSchedule };
+      for (const [market, slots] of Object.entries(slotMap)) {
+        nextSchedule[market] = { ...(currentSchedule[market] || {}) };
+        for (const slot of slots || []) {
+          nextSchedule[market][slot] = !!value;
+        }
+      }
+      patch.market_schedule_preferences = nextSchedule;
+    }
+
+    setPrefs((p) => ({ ...p, ...patch }));
     await (supabase as any)
       .from('notification_preferences')
-      .upsert({ user_id: user.id, [key]: value }, { onConflict: 'user_id' });
+      .upsert({ user_id: user.id, ...patch }, { onConflict: 'user_id' });
   };
 
   const switchRegion = async (next: UserRegion) => {
