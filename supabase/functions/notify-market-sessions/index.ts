@@ -61,21 +61,21 @@ function isWeekend(weekday: string) {
   return weekday === "Sat" || weekday === "Sun";
 }
 
-interface Slot { id: string; minute: number; title: string; body: string; }
+interface Slot { id: string; minute: number; }
 
 function slotsForMarket(m: Market): Slot[] {
-  const { openH, openM, closeH, closeM, label, emoji } = MARKETS[m];
+  const { openH, openM, closeH, closeM } = MARKETS[m];
   const open = openH * 60 + openM;
   const close = closeH * 60 + closeM;
   const midday = Math.floor((open + close) / 2);
   return [
-    { id: "pre_open_15",  minute: open - 15,    title: `${emoji} ${label} opens soon`,    body: "Market opens in 15 minutes." },
-    { id: "open",         minute: open,         title: `${emoji} ${label} is open`,       body: "Trading session has started." },
-    { id: "post_open_30", minute: open + 30,    title: `${emoji} ${label} • 30 min in`,   body: "First 30 minutes recap available in-app." },
-    { id: "midday",       minute: midday,       title: `${emoji} ${label} midday`,        body: "Halfway through the session." },
-    { id: "pre_close_60", minute: close - 60,   title: `${emoji} ${label} closes in 1h`,  body: "Market closes in 1 hour." },
-    { id: "close",        minute: close,        title: `${emoji} ${label} closed`,        body: "Session has ended." },
-    { id: "eod_summary",  minute: close + 30,   title: `${emoji} ${label} • End-of-day summary`, body: "Tap to see today's recap." },
+    { id: "pre_open_15",  minute: open - 15 },
+    { id: "open",         minute: open },
+    { id: "post_open_30", minute: open + 30 },
+    { id: "midday",       minute: midday },
+    { id: "pre_close_60", minute: close - 60 },
+    { id: "close",        minute: close },
+    { id: "eod_summary",  minute: close + 30 },
   ];
 }
 
