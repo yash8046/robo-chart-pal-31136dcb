@@ -218,14 +218,12 @@ export default function SettingsPage() {
 
               {/* New cash available preview */}
               <div className="mt-3 rounded-xl border border-border/30 bg-card/40 p-3">
-                {cashBalance !== null && (region.user_region !== 'GLOBAL' || confirmSwitch !== 'INDIA' || previewRate) ? (() => {
-                  const prev = region.user_region;
+                {cashBalance !== null ? (() => {
                   const toSym = confirmSwitch === 'GLOBAL' ? '$' : '₹';
                   const locale = confirmSwitch === 'GLOBAL' ? 'en-US' : 'en-IN';
                   const fmt = (v: number) => toSym + v.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                  let displayed = cashBalance;
-                  if (prev === 'INDIA' && confirmSwitch === 'GLOBAL') displayed = cashBalance / 100;
-                  else if (prev === 'GLOBAL' && confirmSwitch === 'INDIA' && previewRate) displayed = (cashBalance / previewRate) * 100;
+                  // Cash uses the fixed 1 USD = ₹100 peg (symmetric in both directions).
+                  const displayed = confirmSwitch === 'GLOBAL' ? cashBalance / 100 : cashBalance;
                   return (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-[11px]">
@@ -233,8 +231,8 @@ export default function SettingsPage() {
                         <span className="font-mono font-bold text-foreground">{fmt(displayed)}</span>
                       </div>
                       <div className="flex items-center justify-between text-[11px] pt-2 border-t border-border/15">
-                        <span className="text-muted-foreground">Exchange rate</span>
-                        <span className="font-mono font-bold text-foreground">1 USD = ₹{previewRate ? previewRate.toFixed(2) : '—'}</span>
+                        <span className="text-muted-foreground">Reference rate</span>
+                        <span className="font-mono font-bold text-foreground">1 USD = ₹100</span>
                       </div>
                     </div>
                   );
