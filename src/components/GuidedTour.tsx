@@ -136,7 +136,7 @@ export default function GuidedTour() {
   // Navigate to the step's route whenever the step changes.
   useEffect(() => {
     if (!active) return;
-    const target = STEPS[step].route;
+    const target = ACTIVE_STEPS[step].route;
     if (location.pathname !== target) {
       navigatedAtRef.current = Date.now();
       navigate(target, step === 2 ? { state: { guidedTourStep: 3 } } : undefined);
@@ -154,7 +154,7 @@ export default function GuidedTour() {
     let rafTrack = 0;
     let lastRectKey = '';
 
-    const s = STEPS[step];
+    const s = ACTIVE_STEPS[step];
     const onRoute = location.pathname === s.route;
     if (!onRoute) return;
 
@@ -249,7 +249,7 @@ export default function GuidedTour() {
       } else if (tries++ < maxTries) {
         pollId = window.setTimeout(measure, 60);
       } else {
-        if (step < STEPS.length - 1) setStep(step + 1);
+        if (step < ACTIVE_STEPS.length - 1) setStep(step + 1);
         else finish();
       }
     };
@@ -275,7 +275,7 @@ export default function GuidedTour() {
   // flash entirely.
   const next = () => {
     haptics.medium();
-    if (step < STEPS.length - 1) {
+    if (step < ACTIVE_STEPS.length - 1) {
       setRectInfo(null);
       setStep(step + 1);
     } else finish();
@@ -296,7 +296,7 @@ export default function GuidedTour() {
   }, [active]);
 
   if (!active) return null;
-  const s = STEPS[step];
+  const s = ACTIVE_STEPS[step];
   const vw = window.innerWidth;
   const vh = window.innerHeight;
 
@@ -410,7 +410,7 @@ export default function GuidedTour() {
         <div style={{ ...dimBase, inset: 0 }} />
       )}
 
-      {ready && renderTooltip({ s, step, totalSteps: STEPS.length, tipStyle, next, prev, finish })}
+      {ready && renderTooltip({ s, step, totalSteps: ACTIVE_STEPS.length, tipStyle, next, prev, finish })}
     </div>
   );
 }
