@@ -126,6 +126,24 @@ export default function NotificationsMarketsSection() {
     save({ selected_notification_markets: Array.from(set) as MarketId[] });
   };
 
+  const enablePush = async () => {
+    if (!user) return;
+    await initPushNotifications(user.id);
+    const perm = await getNotificationPermissionStatus();
+    setPermission(perm);
+    if (perm === 'granted') toast.success('Push notifications enabled');
+    else if (perm === 'denied') toast.error('Permission denied — enable in browser/system settings');
+  };
+
+  const updatePushPref = async (patch: Partial<PushPrefs>) => {
+    if (!user) return;
+    const next = { ...pushPrefs, ...patch };
+    setPushPrefs(next);
+    await (supabase as any)
+      .from('notification_preferences')
+      .upsert({ user_id: user.id, ...patch }, { onConflict: 'user_id' });
+  };
+
   const toggleSlot = (market: MarketId, slot: string, value: boolean) => {
     const next = {
       ...prefs.market_schedule_preferences,
