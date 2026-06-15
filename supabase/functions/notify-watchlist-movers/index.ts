@@ -150,18 +150,13 @@ Deno.serve(async (req) => {
 
     if (movers.length === 0) continue;
 
-    const gainers = movers.filter((m) => m.changePct > 0);
-    const losers = movers.filter((m) => m.changePct < 0);
-    const titleParts: string[] = [];
-    if (gainers.length) titleParts.push(`▲ ${gainers.length} up`);
-    if (losers.length) titleParts.push(`▼ ${losers.length} down`);
-    const title = `Watchlist moving: ${titleParts.join(" · ")}`;
-    const body = movers
-      .map((m) => `${m.symbol.replace(/\.NS$|\.BO$/, "")} ${m.changePct > 0 ? "+" : ""}${m.changePct.toFixed(2)}%`)
-      .join(" · ");
+    const { title, body } = watchlistCopy(
+      movers.map((m) => ({ display: m.symbol, changePct: m.changePct })),
+    );
 
     await sendPush(admin, userId, title, body, "/", `watchlist_movers:${yyyymmddHH}`);
     usersNotified++;
+
   }
 
   return new Response(JSON.stringify({ ok: true, users: usersNotified }), {
