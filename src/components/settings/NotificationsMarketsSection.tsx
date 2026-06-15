@@ -197,11 +197,7 @@ export default function NotificationsMarketsSection() {
           market={m}
           userTz={prefs.user_timezone}
           slotPrefs={prefs.market_schedule_preferences[m] || {}}
-          gainers={prefs.top_gainers_frequency}
-          losers={prefs.top_losers_frequency}
           onToggleSlot={(slot, v) => toggleSlot(m, slot, v)}
-          onGainers={(v) => save({ top_gainers_frequency: v })}
-          onLosers={(v) => save({ top_losers_frequency: v })}
         />
       ))}
     </section>
