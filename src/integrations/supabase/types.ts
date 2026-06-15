@@ -2669,6 +2669,30 @@ export type Database = {
         }
         Relationships: []
       }
+      user_milestones: {
+        Row: {
+          achieved_at: string
+          id: string
+          milestone_key: string
+          user_id: string
+          value_inr: number
+        }
+        Insert: {
+          achieved_at?: string
+          id?: string
+          milestone_key: string
+          user_id: string
+          value_inr?: number
+        }
+        Update: {
+          achieved_at?: string
+          id?: string
+          milestone_key?: string
+          user_id?: string
+          value_inr?: number
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           granted_at: string
