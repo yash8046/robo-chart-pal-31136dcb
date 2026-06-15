@@ -162,6 +162,25 @@ Deno.serve(async (req) => {
     const SERVICE_ACCOUNT_RAW = Deno.env.get('FIREBASE_SERVICE_ACCOUNT_JSON');
     const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
     const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') || '';
+
+    // F-07: function deploys with verify_jwt=false. Reject unauthenticated
+    // callers — at minimum require the anon key (or a logged-in user JWT, or
+    // service role). Broadcast / cross-user sends require service role to
+    // prevent push spam via a leaked function URL.
+    const authHeader = req.headers.get('authorization') || req.headers.get('Authorization') || '';
+    const bearer = authHeader.replace(/^Bearer\s+/i, '').trim();
+    const apikey = req.headers.get('apikey') || '';
+    const isServiceRole = !!bearer && bearer === SERVICE_ROLE;
+    const hasAnyKey = isServiceRole
+      || (!!bearer && (bearer === SUPABASE_ANON_KEY || bearer.split('.').length === 3))
+      || (!!apikey && (apikey === SUPABASE_ANON_KEY || apikey === SERVICE_ROLE));
+    if (!hasAnyKey) {
+      return new Response(JSON.stringify({ error: 'unauthorized' }), {
+        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     if (!SERVICE_ACCOUNT_RAW) throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON not set');
 
     let serviceAccountText = SERVICE_ACCOUNT_RAW.trim();
@@ -187,6 +206,40 @@ Deno.serve(async (req) => {
     }
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+
+    // F-07: only service role (or admin user) may broadcast or push to
+    // arbitrary user_ids. Authenticated users may only push to themselves.
+    if (!isServiceRole) {
+      let callerUid: string | null = null;
+      let callerIsAdmin = false;
+      try {
+        const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          global: { headers: { Authorization: `Bearer ${bearer}` } },
+        });
+        const { data: ures } = await userClient.auth.getUser();
+        callerUid = ures?.user?.id || null;
+        if (callerUid) {
+          const { data: roleOk } = await admin.rpc('has_role', { _user_id: callerUid, _role: 'admin' });
+          callerIsAdmin = !!roleOk;
+        }
+      } catch { /* ignore — handled below */ }
+
+      if (all_users && !callerIsAdmin) {
+        return new Response(JSON.stringify({ error: 'admin required for broadcast push' }), {
+          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      if (Array.isArray(user_ids) && user_ids.length > 0 && !callerIsAdmin) {
+        const onlySelf = callerUid && user_ids.length === 1 && user_ids[0] === callerUid;
+        if (!onlySelf) {
+          return new Response(JSON.stringify({ error: 'can only push to self without service role' }), {
+            status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+      }
+    }
+
+
     const { data: pushFlag } = await admin
       .from('feature_flags')
       .select('enabled')
