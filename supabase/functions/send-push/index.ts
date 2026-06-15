@@ -335,9 +335,12 @@ Deno.serve(async (req) => {
       const col = catColumn[category];
 
       if (col) {
+        // F-06: require an explicit pref row with the category opted-in.
+        // Missing row = no explicit consent → suppress (defense-in-depth;
+        // token registration auto-creates the row with all-true defaults).
         targetUserIds = targetUserIds.filter((id) => {
           const p = prefMap.get(id);
-          return !p || p[col] === true;
+          return !!p && p[col] === true;
         });
       }
     }
