@@ -45,6 +45,19 @@ type NotifPrefs = {
   breaking_news: boolean;
   major_price_moves: boolean;
   daily_summary: boolean;
+  // Trading & account alerts (added v5.0)
+  price_alerts: boolean;
+  watchlist_alerts: boolean;
+  portfolio_updates: boolean;
+  limit_filled: boolean;
+  stop_loss_hit: boolean;
+  take_profit_hit: boolean;
+  sip_updates: boolean;
+  // Insight & content alerts
+  ai_insights: boolean;
+  market_insights: boolean;
+  education: boolean;
+  announcements: boolean;
 };
 
 const DEFAULT_PREFS: NotifPrefs = {
@@ -60,6 +73,17 @@ const DEFAULT_PREFS: NotifPrefs = {
   breaking_news: false,
   major_price_moves: true,
   daily_summary: true,
+  price_alerts: true,
+  watchlist_alerts: true,
+  portfolio_updates: true,
+  limit_filled: true,
+  stop_loss_hit: true,
+  take_profit_hit: true,
+  sip_updates: true,
+  ai_insights: true,
+  market_insights: true,
+  education: false,
+  announcements: true,
 };
 
 const TOTAL_STEPS = 8; // Welcome, Region, Profile, Markets, NotifConfig, Theme, Permission, Complete
@@ -126,6 +150,17 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       breaking_news: next.breaking_news,
       major_price_moves: next.major_price_moves,
       daily_summary: next.daily_summary,
+      price_alerts: next.price_alerts,
+      watchlist_alerts: next.watchlist_alerts,
+      portfolio_updates: next.portfolio_updates,
+      limit_filled: next.limit_filled,
+      stop_loss_hit: next.stop_loss_hit,
+      take_profit_hit: next.take_profit_hit,
+      sip_updates: next.sip_updates,
+      ai_insights: next.ai_insights,
+      market_insights: next.market_insights,
+      education: next.education,
+      announcements: next.announcements,
     }, { onConflict: 'user_id' });
   };
 
@@ -729,6 +764,33 @@ function StepNotificationConfig({
       />
 
       <div className="space-y-3">
+        {/* Trading & account alerts (v5.0) — these fire from your own positions/orders */}
+        <div className="rounded-2xl border border-border/50 p-4 bg-card/60">
+          <div className="flex items-center gap-2 mb-3">
+            <span className="text-lg">⚡</span>
+            <p className="text-[13px] font-bold text-foreground">Trading & account alerts</p>
+          </div>
+          <Row label="Price alerts" desc="When a symbol crosses your set price" checked={prefs.price_alerts} onChange={(v) => onPrefs({ price_alerts: v })} />
+          <Row label="Watchlist movers" desc="Any watchlist symbol moving ≥3% today" checked={prefs.watchlist_alerts} onChange={(v) => onPrefs({ watchlist_alerts: v })} />
+          <Row label="Portfolio movers" desc="A holding moves ≥3% today" checked={prefs.portfolio_updates} onChange={(v) => onPrefs({ portfolio_updates: v })} />
+          <Row label="Limit order filled" desc="Your limit BUY/SELL order executes" checked={prefs.limit_filled} onChange={(v) => onPrefs({ limit_filled: v })} />
+          <Row label="Stop-loss hit" desc="A stop-loss order triggers" checked={prefs.stop_loss_hit} onChange={(v) => onPrefs({ stop_loss_hit: v })} />
+          <Row label="Target / take-profit hit" desc="A take-profit order fills" checked={prefs.take_profit_hit} onChange={(v) => onPrefs({ take_profit_hit: v })} />
+          <Row label="SIP updates" desc="SIP allocation executed or failed" checked={prefs.sip_updates} onChange={(v) => onPrefs({ sip_updates: v })} last />
+        </div>
+
+        {/* Insights, education & announcements */}
+        <div className="rounded-2xl border border-border/50 p-4 bg-card/60">
+          <div className="flex items-center gap-2 mb-3">
+            <span className="text-lg">💡</span>
+            <p className="text-[13px] font-bold text-foreground">Insights & updates</p>
+          </div>
+          <Row label="AI insights" desc="Observational chart & pattern insights" checked={prefs.ai_insights} onChange={(v) => onPrefs({ ai_insights: v })} />
+          <Row label="Market insights" desc="Top gainers, losers, crypto movers" checked={prefs.market_insights} onChange={(v) => onPrefs({ market_insights: v })} />
+          <Row label="Learning tips" desc="Daily educational nuggets" checked={prefs.education} onChange={(v) => onPrefs({ education: v })} />
+          <Row label="App announcements" desc="New features & important updates" checked={prefs.announcements} onChange={(v) => onPrefs({ announcements: v })} last />
+        </div>
+
         {prefs.selected_notification_markets.includes('IN') && (
           <StockMarketCard market="IN" timezone={timezone} slots={prefs.market_schedule_preferences['IN'] || {}} onSlot={(s, v) => setSlot('IN', s, v)} />
         )}
