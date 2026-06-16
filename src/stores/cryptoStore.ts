@@ -845,12 +845,19 @@ export const useCryptoStore = create<CryptoState>()(persist((set, get) => ({
                 : cat === 'target' ? 'Take profit hit'
                 : 'Limit order executed';
               const fillInr = fillAccountPriceInr;
+              // Map to the user-facing preference column so each Settings
+              // toggle ("Limit order filled" / "Stop loss" / "Take profit")
+              // independently gates delivery.
+              const pushCategory =
+                cat === 'stop_loss' ? 'stop_loss_hit'
+                  : cat === 'target' ? 'take_profit_hit'
+                  : 'limit_filled';
               supabase.functions.invoke('send-push', {
                 body: {
                   user_ids: [userId],
                   title: `${label}: ${order.pair}`,
                   body: `${order.side === 'buy' ? 'Bought' : 'Sold'} ${order.quantity} @ ${(order.displayCurrency || getActiveCurrency()) === 'USD' ? `$${fillPriceUsd.toFixed(2)}` : `₹${fillInr.toFixed(2)}`}`,
-                  category: 'price_alert',
+                  category: pushCategory,
                   ignore_quiet_hours: true,
                   ignore_daily_cap: true,
                   data: {

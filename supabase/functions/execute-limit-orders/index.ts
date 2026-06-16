@@ -541,12 +541,19 @@ Deno.serve(async (req) => {
           // the in-app center row itself. Inserting twice produced DUPLICATE
           // notifications. `ignore_quiet_hours` ensures order fills (a direct
           // user action) are always delivered, even at night.
+          // Map order_category → the user-facing preference column so the
+          // user's Settings toggle ("Limit order filled" / "Stop loss
+          // triggered" / "Take profit triggered") actually gates delivery.
+          const pushCategory =
+            order.order_category === "stop_loss" ? "stop_loss_hit"
+              : order.order_category === "target" ? "take_profit_hit"
+              : "limit_filled";
           const { data: pushResult, error: pushError } = await supabase.functions.invoke("send-push", {
             body: {
               user_ids: [order.user_id],
               title,
               body,
-              category: "price_alert",
+              category: pushCategory,
               ignore_daily_cap: true,
               ignore_quiet_hours: true,
               dedupe_window_minutes: 60,
