@@ -35,7 +35,9 @@ type Profile = {
   contact_number: string;
   country: string;
   timezone: string;
+  age: string; // free-form input; defaults to 18 if left blank
 };
+
 
 type NotifPrefs = {
   notifications_enabled: boolean;
@@ -107,7 +109,9 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     contact_number: '',
     country: 'India',
     timezone: detectUserTimezone(),
+    age: '',
   });
+
 
   const [prefs, setPrefs] = useState<NotifPrefs>(DEFAULT_PREFS);
   const [theme, setLocalTheme] = useState<'system' | 'dark' | 'light'>('system');
@@ -129,14 +133,18 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     if (!user) return;
     const next = { ...profile, ...patch };
     setProfile(next);
+    const parsedAge = parseInt(String(next.age ?? '').replace(/[^\d]/g, ''), 10);
+    const safeAge = Number.isFinite(parsedAge) && parsedAge >= 1 && parsedAge <= 120 ? parsedAge : 18;
     await supabase.from('profiles').update({
       full_name: next.full_name?.trim() || null,
       gender: next.gender || null,
       contact_number: next.contact_number?.trim() || null,
       country: next.country || null,
       notification_timezone: next.timezone,
+      age: safeAge,
     } as any).eq('id', user.id);
   };
+
 
   const persistPrefs = async (patch: Partial<NotifPrefs>) => {
     if (!user) return;
@@ -611,6 +619,20 @@ function StepProfile({
             className="onb-input"
           />
         </Field>
+
+        <Field label="Age" hint="Optional — defaults to 18 if skipped">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={120}
+            value={profile.age}
+            onChange={(e) => onChange({ age: e.target.value.replace(/[^\d]/g, '').slice(0, 3) })}
+            placeholder="e.g. 24"
+            className="onb-input"
+          />
+        </Field>
+
 
         <Field label="Country">
           <select
