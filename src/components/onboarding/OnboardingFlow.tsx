@@ -214,12 +214,15 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
   const goBack = () => { haptics.medium(); setStep(s => Math.max(s - 1, 0)); };
 
   const phoneDigits = profile.contact_number.replace(/\D/g, '');
+  const ageNum = parseInt(String(profile.age ?? '').replace(/[^\d]/g, ''), 10);
+  const ageValid = Number.isFinite(ageNum) && ageNum >= 1 && ageNum <= 120;
   const canAdvance = (() => {
     if (step === 1) return region !== null;
     if (step === 2) {
       return profile.full_name.trim().length >= 2
         && profile.gender !== ''
-        && phoneDigits.length >= 10;
+        && phoneDigits.length >= 10
+        && ageValid;
     }
     if (step === 3) return prefs.selected_notification_markets.length > 0;
     return true;
