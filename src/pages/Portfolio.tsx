@@ -200,11 +200,13 @@ export default function Portfolio() {
 
         {/* ─── Tab Toggle ─── */}
           <div className="px-4 pb-3 space-y-2">
-          <div className="flex gap-1 bg-card/40 rounded-xl p-1">
+          <div className="flex gap-1 bg-card/40 rounded-xl p-1 border border-border/30 backdrop-blur-md">
             <button
               onClick={() => setActiveTab('positions')}
               className={`flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === 'positions' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                activeTab === 'positions'
+                  ? 'bg-primary/25 text-primary-foreground backdrop-blur-md border border-primary/40 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.12)]'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               Positions
@@ -212,7 +214,9 @@ export default function Portfolio() {
             <button
               onClick={() => setActiveTab('sips')}
               className={`flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
-                activeTab === 'sips' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                activeTab === 'sips'
+                  ? 'bg-primary/25 text-primary-foreground backdrop-blur-md border border-primary/40 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.12)]'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               <Calendar className="w-3 h-3" />
