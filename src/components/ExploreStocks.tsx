@@ -57,7 +57,13 @@ export default function ExploreStocks() {
   const usEnabled = useFeatureEnabled('us_market_enabled');
   const inEnabled = useFeatureEnabled('india_market_enabled', true);
   const { user_region } = useUserRegion();
-  const usFirst = user_region === 'GLOBAL';
+  const { user, isGuest } = useAuth();
+  const marketRegion = useTradingStore((s) => s.marketRegion);
+  // Guests have no user_region in DB — honour their active market region from
+  // the trading store so a guest in "Global" mode sees US movers first.
+  const usFirst = (!user || isGuest)
+    ? marketRegion === 'US'
+    : user_region === 'GLOBAL';
   const [markets, setMarkets] = useState<Record<MarketKey, MarketMovers>>({
     IN: { gainers: [], losers: [] },
     US: { gainers: [], losers: [] },
