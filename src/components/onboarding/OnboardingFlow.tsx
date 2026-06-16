@@ -806,13 +806,7 @@ function StepNotificationConfig({
           <StockMarketCard market="US" timezone={timezone} slots={prefs.market_schedule_preferences['US'] || {}} onSlot={(s, v) => setSlot('US', s, v)} />
         )}
         {prefs.selected_notification_markets.includes('CRYPTO') && (
-          <div className="rounded-2xl border border-border/50 p-4 bg-card/60">
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-lg">₿</span>
-              <p className="text-[13px] font-bold text-foreground">Crypto · 24/7 Market</p>
-            </div>
-            <Row label="Daily summary" desc="One end-of-day recap of top movers" checked={prefs.daily_summary} onChange={(v) => onPrefs({ daily_summary: v })} last />
-          </div>
+          <CryptoMarketCard timezone={timezone} slots={prefs.market_schedule_preferences['CRYPTO'] || {}} onSlot={(s, v) => setSlot('CRYPTO', s, v)} />
         )}
       </div>
     </div>
@@ -832,12 +826,7 @@ function StockMarketCard({
   const { open, close } = getMarketOpenCloseUtc(market);
   const fmtLocal = (utcMs: number) =>
     new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(utcMs));
-
-  const ROWS: Array<[string, string, string]> = [
-    ['open',         'Market Open Alert',  fmtLocal(open) + ' local'],
-    ['close',        'Market Close Alert', fmtLocal(close) + ' local'],
-    ['eod_summary',  'Market Summary',     'End-of-day recap'],
-  ];
+  const slotList = useMemo(() => getStockMarketSlots(market, timezone), [market, timezone]);
 
   return (
     <div className="rounded-2xl border border-border/50 p-4 bg-card/60">
@@ -853,14 +842,45 @@ function StockMarketCard({
           </p>
         </div>
       </div>
-      {ROWS.map((r, i) => (
+      {slotList.map((s, i) => (
         <Row
-          key={r[0]}
-          label={r[1]}
-          desc={r[2]}
-          checked={!!slots[r[0]]}
-          onChange={(v) => onSlot(r[0], v)}
-          last={i === ROWS.length - 1}
+          key={s.id}
+          label={s.label}
+          desc={s.localTime}
+          checked={!!slots[s.id]}
+          onChange={(v) => onSlot(s.id, v)}
+          last={i === slotList.length - 1}
+        />
+      ))}
+    </div>
+  );
+}
+
+function CryptoMarketCard({
+  timezone, slots, onSlot,
+}: {
+  timezone: string;
+  slots: Record<string, boolean>;
+  onSlot: (slot: string, v: boolean) => void;
+}) {
+  const slotList = useMemo(() => getCryptoScheduledSlots(timezone), [timezone]);
+  return (
+    <div className="rounded-2xl border border-border/50 p-4 bg-card/60">
+      <div className="flex items-center gap-2 mb-3">
+        <span className="text-lg">₿</span>
+        <p className="text-[13px] font-bold text-foreground">Crypto · 24/7 Market</p>
+      </div>
+      <p className="text-[10px] text-muted-foreground/70 mb-2 -mt-1">
+        Crypto trades 24/7. Daily summaries fire at your local time below.
+      </p>
+      {slotList.map((s, i) => (
+        <Row
+          key={s.id}
+          label={s.label}
+          desc={`${s.localTime} · ${timezone}`}
+          checked={slots[s.id] !== false}
+          onChange={(v) => onSlot(s.id, v)}
+          last={i === slotList.length - 1}
         />
       ))}
     </div>
