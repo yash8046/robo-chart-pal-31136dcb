@@ -14,6 +14,7 @@ import AppSkeleton from "@/components/AppSkeleton";
 import SplashOverlay from "@/components/SplashOverlay";
 import OnboardingGate from "@/components/onboarding/OnboardingGate";
 import ForceUpdateGate from "@/components/ForceUpdateGate";
+import UpdateGate from "@/components/UpdateGate";
 import NativeThemeSync from "@/components/NativeThemeSync";
 import PageTransition from "@/components/PageTransition";
 import { Capacitor } from "@capacitor/core";
