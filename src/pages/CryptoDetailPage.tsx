@@ -177,8 +177,10 @@ function CryptoChartPanel({ pair, interval, onIntervalChange, onOpenFullChart }:
         <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto scrollbar-thin pr-2">
           {INTERVALS.map(tf => (
             <button key={tf} onClick={() => onIntervalChange(tf)}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all ${
-                interval === tf ? 'bg-primary text-primary-foreground' : 'text-muted-foreground/60 hover:bg-muted/20'
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all border ${
+                interval === tf
+                  ? 'bg-primary/20 backdrop-blur-md border-primary/40 text-primary shadow-[inset_0_1px_0_hsl(0_0%_100%/0.12)]'
+                  : 'border-transparent text-muted-foreground/60 hover:bg-muted/20'
               }`}>{tf.toUpperCase()}</button>
           ))}
         </div>
