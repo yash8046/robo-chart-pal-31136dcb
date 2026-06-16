@@ -439,17 +439,9 @@ Deno.serve(async (req) => {
       }
     }
 
-    // ─── Quiet hours: skip push ───
-    let pushTargets = targetUserIds;
-    if (!ignore_quiet_hours) {
-      pushTargets = targetUserIds.filter((id) => {
-        const p = prefMap.get(id);
-        const start = p?.quiet_hours_start ?? 22;
-        const end = p?.quiet_hours_end ?? 7;
-        const tz = tzMap.get(id) || 'Asia/Kolkata';
-        return !isQuietHourInZone(start, end, tz);
-      });
-    }
+    // ─── Quiet hours: feature removed from the app, no longer enforced. ───
+    const pushTargets = targetUserIds;
+
 
 
     if (skip_push || !pushTargets.length) {

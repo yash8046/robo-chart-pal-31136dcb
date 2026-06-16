@@ -219,7 +219,7 @@ Deno.serve(async (req) => {
     if (!stockMarkets.length && !wantsCrypto) continue;
     const userTz = u.user_timezone || "Asia/Kolkata";
     const userLocal = getZoneInfo(now, userTz);
-    if (inQuietHours(userLocal.hour, u.quiet_hours_start ?? 22, u.quiet_hours_end ?? 7)) continue;
+    // Quiet hours feature was removed from the app — no longer enforced here.
 
     for (const m of stockMarkets) {
       const info = getZoneInfo(now, MARKETS[m].zone);
