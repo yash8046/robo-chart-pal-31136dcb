@@ -755,7 +755,7 @@ export default function CreditsPage() {
               </div>
             </GlassSection>
 
-            <section className="overflow-x-hidden">
+            <section>
               {/* Intro */}
               <div className="mb-6 flex flex-col items-center gap-4 text-center">
                 <div className="space-y-1.5">
