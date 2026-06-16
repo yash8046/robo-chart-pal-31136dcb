@@ -5,7 +5,7 @@ import { US_POOL as US_POOL_SHARED, US_NAMES as US_NAMES_SHARED } from "../_shar
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+    "authorization, x-client-info, apikey, content-type, x-app-version, x-app-build, x-app-platform, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
 const jsonResponse = (body: Record<string, unknown>, status = 200) =>
