@@ -339,7 +339,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       {/* Sticky CTA — hidden on steps that have their own */}
       {step !== 0 && step !== 6 && (
         <div
-          className="relative px-5 pt-3 pb-5 border-t border-border/40 bg-background/85 backdrop-blur-xl"
+          className="relative px-5 pt-3 pb-5 border-t border-border/40 bg-background"
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}
         >
           <button
