@@ -243,6 +243,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
 
   useEffect(() => {
     if (open) {
+      haptics.prepare();
       setQuantity('1');
       setOrderType('market');
       setLimitPrice('');
