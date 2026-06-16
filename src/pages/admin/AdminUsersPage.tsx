@@ -24,6 +24,19 @@ const ASSIGNABLE_ROLES: { key: AppRole; label: string; description: string }[] =
   { key: 'analyst', label: 'Analyst', description: 'Analytics & dashboards' },
 ];
 
+function ageGroup(age: number | null | undefined): string {
+  const n = Number(age);
+  if (!Number.isFinite(n) || n <= 0) return '18–25';
+  if (n < 18) return 'Under 18';
+  if (n <= 25) return '18–25';
+  if (n <= 32) return '26–32';
+  if (n <= 40) return '33–40';
+  if (n <= 50) return '41–50';
+  if (n <= 60) return '51–60';
+  return '60+';
+}
+
+
 interface UserRow {
   id: string;
   email: string;
