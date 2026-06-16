@@ -1029,12 +1029,18 @@ export default function CreditsPage() {
                   <div className="relative px-5 pt-5 pb-4">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
-                          style={{ background: 'hsl(var(--warning) / 0.10)' }}
-                        >
-                          <Lock className="h-[18px] w-[18px] text-warning" />
-                        </div>
+                        {(() => {
+                          const meta = CURRENT_PLAN_ICON[plan] || CURRENT_PLAN_ICON.starter;
+                          const PlanIcon = meta.icon;
+                          return (
+                            <div
+                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+                              style={{ background: meta.bg }}
+                            >
+                              <PlanIcon className="h-[18px] w-[18px]" style={{ color: meta.color }} />
+                            </div>
+                          );
+                        })()}
                         <div className="min-w-0">
                           <h3 className="text-[20px] font-bold leading-tight tracking-tight text-foreground">
                             {planLimits.label} Plan
