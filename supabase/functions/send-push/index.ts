@@ -404,19 +404,18 @@ Deno.serve(async (req) => {
       const notifPayload = Object.keys(notifData).length ? notifData : null;
       // F-DEDUPE: defense-in-depth — a unique partial index on
       // (user_id, category, data->>'dedupe_key') (and the broadcast equivalent)
-      // makes parallel writers with the same dedupe_key idempotent. We use
-      // upsert with ignoreDuplicates so concurrent send-push invocations can
-      // never duplicate the same notification.
+      // makes parallel writers with the same dedupe_key idempotent. We swallow
+      // unique-violation (23505) so the second concurrent invocation is a
+      // silent no-op instead of an error.
+      const isUniqueViolation = (err: any) => err?.code === '23505';
       if (isBroadcast) {
-        // Single row in broadcast_notifications — clients read this table
-        // directly via useNotifications and merge with per-user rows.
-        await admin.from('broadcast_notifications').insert({
+        const { error: insErr } = await admin.from('broadcast_notifications').insert({
           category: category || 'announcement',
           title, body,
           data: notifPayload,
         });
+        if (insErr && !isUniqueViolation(insErr)) console.warn('[send-push] broadcast insert err', insErr);
       } else {
-        // Per-user rows in notifications
         const rows = targetUserIds.map((uid) => ({
           user_id: uid,
           category: category || 'announcement',
@@ -425,14 +424,16 @@ Deno.serve(async (req) => {
         }));
         for (let i = 0; i < rows.length; i += 500) {
           const slice = rows.slice(i, i + 500);
-          const hasDedupe = notifPayload && typeof notifPayload === 'object' && 'dedupe_key' in notifPayload;
-          if (hasDedupe) {
-            // ON CONFLICT DO NOTHING via upsert+ignoreDuplicates.
-            await admin
-              .from('notifications')
-              .upsert(slice, { onConflict: 'user_id,category,(data->>dedupe_key)', ignoreDuplicates: true } as any);
-          } else {
-            await admin.from('notifications').insert(slice);
+          const { error: insErr } = await admin.from('notifications').insert(slice);
+          if (insErr && isUniqueViolation(insErr)) {
+            // One or more rows in the batch were duplicates. Retry one-by-one
+            // so the non-duplicate rows still land.
+            for (const row of slice) {
+              const { error: rowErr } = await admin.from('notifications').insert(row);
+              if (rowErr && !isUniqueViolation(rowErr)) console.warn('[send-push] notif insert err', rowErr);
+            }
+          } else if (insErr) {
+            console.warn('[send-push] notif insert err', insErr);
           }
         }
       }
