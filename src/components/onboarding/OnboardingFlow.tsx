@@ -218,14 +218,13 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     <div
       className="fixed inset-0 z-[300] flex flex-col bg-background text-foreground overflow-hidden"
     >
-      {/* Ambient gradient background — subtle in both themes */}
+      {/* Ambient gradient background — subtle, single layer for perf on Android */}
       <div
         aria-hidden
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(circle at 20% 0%, rgba(45,212,191,0.14) 0%, transparent 50%),' +
-            'radial-gradient(circle at 80% 100%, rgba(34,211,238,0.10) 0%, transparent 55%)',
+            'radial-gradient(circle at 20% 0%, rgba(45,212,191,0.10) 0%, transparent 55%)',
         }}
       />
 
@@ -258,10 +257,10 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={step}
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16, ease: 'linear' }}
             className="px-5 py-6 max-w-md mx-auto w-full"
           >
             {step === 0 && <StepWelcome onContinue={goNext} />}
@@ -340,7 +339,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       {/* Sticky CTA — hidden on steps that have their own */}
       {step !== 0 && step !== 6 && (
         <div
-          className="relative px-5 pt-3 pb-5 border-t border-border/40 bg-background/85 backdrop-blur-xl"
+          className="relative px-5 pt-3 pb-5 border-t border-border/40 bg-background"
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}
         >
           <button
@@ -577,13 +576,20 @@ function StepProfile({
                 <button
                   key={g.value}
                   onClick={() => { haptics.selection(); onChange({ gender: g.value }); }}
-                  className={`h-11 rounded-xl border text-[12px] font-semibold transition-all active:scale-[0.98] ${
+                  className={`h-11 px-3 rounded-xl border text-[12px] font-semibold transition-colors active:scale-[0.98] flex items-center gap-2 ${
                     active
                       ? 'border-[#2DD4BF] bg-[#2DD4BF]/12 text-foreground'
                       : 'border-border/50 bg-card/60 text-muted-foreground'
                   }`}
                 >
-                  {g.label}
+                  <span
+                    className={`shrink-0 grid place-items-center h-4 w-4 rounded-full border-2 transition-colors ${
+                      active ? 'border-[#2DD4BF]' : 'border-muted-foreground/40'
+                    }`}
+                  >
+                    {active && <span className="h-2 w-2 rounded-full bg-[#2DD4BF]" />}
+                  </span>
+                  <span className="flex-1 text-left">{g.label}</span>
                 </button>
               );
             })}
@@ -785,7 +791,6 @@ function StepNotificationConfig({
             <span className="text-lg">💡</span>
             <p className="text-[13px] font-bold text-foreground">Insights & updates</p>
           </div>
-          <Row label="AI insights" desc="Observational chart & pattern insights" checked={prefs.ai_insights} onChange={(v) => onPrefs({ ai_insights: v })} />
           <Row label="Market insights" desc="Top gainers, losers, crypto movers" checked={prefs.market_insights} onChange={(v) => onPrefs({ market_insights: v })} />
           <Row label="Learning tips" desc="Daily educational nuggets" checked={prefs.education} onChange={(v) => onPrefs({ education: v })} />
           <Row label="App announcements" desc="New features & important updates" checked={prefs.announcements} onChange={(v) => onPrefs({ announcements: v })} last />
@@ -803,9 +808,7 @@ function StepNotificationConfig({
               <span className="text-lg">₿</span>
               <p className="text-[13px] font-bold text-foreground">Crypto · 24/7 Market</p>
             </div>
-            <Row label="Daily summary" desc="One end-of-day recap of top movers" checked={prefs.daily_summary} onChange={(v) => onPrefs({ daily_summary: v })} />
-            <Row label="Major price movements" desc="Anything moving >5%" checked={prefs.major_price_moves} onChange={(v) => onPrefs({ major_price_moves: v })} />
-            <Row label="Breaking news" desc="Market-moving headlines" checked={prefs.breaking_news} onChange={(v) => onPrefs({ breaking_news: v })} last />
+            <Row label="Daily summary" desc="One end-of-day recap of top movers" checked={prefs.daily_summary} onChange={(v) => onPrefs({ daily_summary: v })} last />
           </div>
         )}
       </div>
