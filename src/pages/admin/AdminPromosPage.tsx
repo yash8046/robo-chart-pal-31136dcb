@@ -335,10 +335,13 @@ export default function AdminPromosPage() {
                       const now = Date.now();
                       const starts = p.starts_at ? new Date(p.starts_at).getTime() : null;
                       const ends = p.ends_at ? new Date(p.ends_at).getTime() : null;
-                      let status: 'PAUSED' | 'EXPIRED' | 'SCHEDULED' | 'LIVE';
+                      let status: string;
                       let cls = '';
-                      if (!p.enabled) { status = 'PAUSED'; cls = 'bg-muted text-muted-foreground'; }
-                      else if (ends && ends < now) { status = 'EXPIRED'; cls = 'bg-destructive/15 text-destructive border-destructive/30'; }
+                      if (ends && ends < now) {
+                        // Expired takes priority — even if also auto-paused, surface the real reason.
+                        status = p.enabled ? 'EXPIRED' : 'PAUSED · EXPIRED';
+                        cls = 'bg-destructive/15 text-destructive border-destructive/30';
+                      } else if (!p.enabled) { status = 'PAUSED'; cls = 'bg-muted text-muted-foreground'; }
                       else if (starts && starts > now) { status = 'SCHEDULED'; cls = 'bg-amber-500/15 text-amber-500 border-amber-500/30'; }
                       else { status = 'LIVE'; cls = 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'; }
                       return <Badge variant="outline" className={`text-[10px] ${cls}`}>{status}</Badge>;
