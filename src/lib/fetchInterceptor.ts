@@ -1,0 +1,75 @@
+// Global fetch interceptor — zero-trust update enforcement.
+//
+// On EVERY outbound request, we inject x-app-version/x-app-build/x-app-platform
+// headers so the backend can decide whether to allow or block the call.
+//
+// If the server responds with HTTP 426 (Upgrade Required), we mark the update
+// store as server-blocked. The mandatory UpdateGate will then render and block
+// every protected route immediately.
+//
+// This file is initialised once at boot from `src/main.tsx`.
+
+import { appVersionHeaders } from '@/lib/appVersion';
+import { useUpdateStore } from '@/stores/updateStore';
+import { trackUpdateEvent } from '@/lib/updateAnalytics';
+
+let installed = false;
+
+export function installFetchInterceptor() {
+  if (installed) return;
+  installed = true;
+
+  const originalFetch = window.fetch.bind(window);
+
+  window.fetch = async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    // Only inject our headers on calls that look like Supabase / our backend.
+    const url =
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : (input as Request).url;
+
+    const isOurBackend =
+      url.includes('.supabase.co') ||
+      url.includes('.supabase.in') ||
+      url.includes('/functions/v1/');
+
+    let nextInit = init;
+    if (isOurBackend) {
+      const baseHeaders = appVersionHeaders();
+      const headers = new Headers(init.headers || (typeof input !== 'string' && !(input instanceof URL) ? (input as Request).headers : undefined));
+      for (const [k, v] of Object.entries(baseHeaders)) headers.set(k, v);
+      nextInit = { ...init, headers };
+    }
+
+    let response: Response;
+    try {
+      response = await originalFetch(input as any, nextInit);
+    } catch (err) {
+      throw err;
+    }
+
+    if (response.status === 426) {
+      // Read once, then return a clone so the caller can still consume.
+      try {
+        const cloned = response.clone();
+        const data: any = await cloned.json().catch(() => ({}));
+        useUpdateStore.getState().markServerBlocked({
+          minimum_supported_build: data?.minimum_supported_build,
+          build_number: data?.latest_build,
+          update_type: data?.update_type || 'mandatory',
+          store_url: data?.store_url || '',
+          release_notes: data?.release_notes || '',
+        } as any);
+        trackUpdateEvent('backend_update_rejection', {
+          latest_build: data?.latest_build ?? null,
+          update_type: data?.update_type ?? 'mandatory',
+          metadata: { url },
+        });
+      } catch { /* swallow */ }
+    }
+
+    return response;
+  };
+}

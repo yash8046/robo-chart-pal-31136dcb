@@ -1,0 +1,96 @@
+import { create } from 'zustand';
+import type { AppPlatform } from '@/lib/appVersion';
+
+export type UpdateSeverity = 'none' | 'optional' | 'recommended' | 'mandatory';
+
+export interface ActiveRelease {
+  platform: AppPlatform;
+  version: string;
+  build_number: number;
+  update_type: 'optional' | 'recommended' | 'mandatory';
+  force_update: boolean;
+  minimum_supported_build: number;
+  release_notes: string;
+  activation_date: string;
+  store_url: string;
+}
+
+interface UpdateState {
+  severity: UpdateSeverity;
+  release: ActiveRelease | null;
+  /** Server returned 426 — hard block regardless of severity field. */
+  serverBlocked: boolean;
+  /** Last successful check (epoch ms). */
+  lastCheckedAt: number;
+  /** Build numbers the user dismissed in this session/storage. */
+  dismissedBuilds: Set<number>;
+  setFromRelease: (release: ActiveRelease | null, clientBuild: number) => void;
+  markServerBlocked: (release: Partial<ActiveRelease> | null) => void;
+  dismiss: (buildNumber: number) => void;
+  reset: () => void;
+}
+
+const DISMISS_KEY = 'algoinsight.update.dismissed_builds';
+
+function loadDismissed(): Set<number> {
+  try {
+    const raw = localStorage.getItem(DISMISS_KEY);
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    if (Array.isArray(arr)) return new Set(arr.map((n) => Number(n)).filter(Number.isFinite));
+  } catch { /* ignore */ }
+  return new Set();
+}
+
+function saveDismissed(s: Set<number>) {
+  try { localStorage.setItem(DISMISS_KEY, JSON.stringify(Array.from(s))); } catch { /* ignore */ }
+}
+
+export const useUpdateStore = create<UpdateState>((set, get) => ({
+  severity: 'none',
+  release: null,
+  serverBlocked: false,
+  lastCheckedAt: 0,
+  dismissedBuilds: loadDismissed(),
+
+  setFromRelease: (release, clientBuild) => {
+    if (!release) {
+      set({ severity: 'none', release: null, lastCheckedAt: Date.now() });
+      return;
+    }
+    const needsMandatory =
+      clientBuild < release.minimum_supported_build ||
+      (release.force_update && clientBuild < release.build_number) ||
+      release.update_type === 'mandatory';
+    const isCurrent = clientBuild >= release.build_number && !release.force_update;
+
+    let severity: UpdateSeverity = 'none';
+    if (needsMandatory && !isCurrent) severity = 'mandatory';
+    else if (!isCurrent) severity = release.update_type === 'recommended' ? 'recommended' : 'optional';
+
+    set({ severity, release, lastCheckedAt: Date.now() });
+  },
+
+  markServerBlocked: (partial) => {
+    set({
+      serverBlocked: true,
+      severity: 'mandatory',
+      release: partial ? ({ ...(get().release || ({} as any)), ...partial } as ActiveRelease) : get().release,
+    });
+  },
+
+  dismiss: (buildNumber) => {
+    const next = new Set(get().dismissedBuilds);
+    next.add(buildNumber);
+    saveDismissed(next);
+    set({ dismissedBuilds: next });
+  },
+
+  reset: () => set({ severity: 'none', release: null, serverBlocked: false, lastCheckedAt: 0 }),
+}));
+
+/** Helper used by interceptors: blocking when mandatory or server-rejected. */
+export function isUpdateBlocking(): boolean {
+  const { severity, serverBlocked } = useUpdateStore.getState();
+  return serverBlocked || severity === 'mandatory';
+}
