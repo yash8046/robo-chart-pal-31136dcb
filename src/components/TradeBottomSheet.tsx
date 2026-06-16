@@ -352,6 +352,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
            setProcessing(false);
            return;
          }
+         haptics.success();
          toast.success('Limit order placed successfully.');
          setTimeout(() => { onClose(); }, 500);
          return;
