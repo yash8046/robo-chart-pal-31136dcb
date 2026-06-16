@@ -133,9 +133,6 @@ export default function AdminUpdatesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">App Updates</h1>
-          <p className="text-xs text-muted-foreground">
-            Backend is the sole source of truth — clients send their build on every request and are blocked server-side if unsupported.
-          </p>
         </div>
         <Button onClick={() => setEditing({ ...EMPTY, platform })}>
           <Plus className="mr-2 h-4 w-4" /> New release
