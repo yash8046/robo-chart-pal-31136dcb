@@ -1269,14 +1269,14 @@ export default function StockDetailPage() {
                   <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/10">
                     <button
                       onClick={() => setTradeSheet({ open: true, side: 'sell' })}
-                      className="min-h-11 rounded-xl bg-loss/10 text-xs font-bold text-loss active:scale-[0.97] transition-transform disabled:opacity-30 disabled:cursor-not-allowed"
+                      className="min-h-11 rounded-xl bg-loss/10 backdrop-blur-md border border-loss/25 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.08)] text-xs font-bold text-loss active:scale-[0.97] transition-transform disabled:opacity-30 disabled:cursor-not-allowed"
                       disabled={!currentPosition || currentPosition.quantity <= 0}
                     >
                       Sell
                     </button>
                     <button
                       onClick={() => setTradeSheet({ open: true, side: 'buy' })}
-                      className="min-h-11 rounded-xl bg-gain/10 text-xs font-bold text-gain active:scale-[0.97] transition-transform"
+                      className="min-h-11 rounded-xl bg-gain/10 backdrop-blur-md border border-gain/25 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.08)] text-xs font-bold text-gain active:scale-[0.97] transition-transform"
                     >
                       Buy
                     </button>
