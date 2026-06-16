@@ -347,6 +347,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
           <button
             disabled={!canAdvance || saving}
             onClick={async () => {
+              haptics.medium();
               if (step === 1) await persistRegion();
               if (step === 2) await persistProfile({});
               if (step === 3 || step === 4) await persistPrefs({});
