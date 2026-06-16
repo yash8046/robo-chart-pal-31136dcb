@@ -145,6 +145,7 @@ export default function TradePanel() {
         if (!placed) return;
         setQuantity('1');
         setLimitPrice('');
+        haptics.success();
         toast.success('Limit buy order placed — funds locked');
       } catch (err: any) {
         toast.error(err?.message || 'Limit order failed');
@@ -173,8 +174,10 @@ export default function TradePanel() {
           : outcome.reason === 'weekend'
             ? `${verb} order queued — markets closed for the weekend. Will execute when they reopen.`
             : `${verb} order queued — will execute when market opens.`;
+        haptics.medium();
         toast.success(msg);
       } else {
+        haptics.success();
         toast.success(`${side === 'buy' ? 'Long' : 'Short'} simulated`);
       }
       trackActionForAd("order");

@@ -46,7 +46,8 @@ interface Props {
 }
 
 function triggerHaptic() {
-  try { haptics.heavy(); } catch {}
+  // Subtle premium double-tick — no motor buzz on Android.
+  try { haptics.success(); } catch {}
 }
 
 // Confetti particle component
@@ -351,6 +352,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
            setProcessing(false);
            return;
          }
+         haptics.success();
          toast.success('Limit order placed successfully.');
          setTimeout(() => { onClose(); }, 500);
          return;
