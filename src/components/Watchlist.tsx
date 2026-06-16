@@ -77,13 +77,26 @@ export default function Watchlist() {
   // entries from TODAY, and a session that loads a different account starts
   // fresh.
   const istDateStr = () => new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  // Sanity guard: if implied intraday change exceeds this threshold, the
-  // previousClose is almost certainly stale split/bonus-unadjusted data
-  // (e.g. HDFCBANK.NS after the 2025 bonus issue made Yahoo's 6mo-range
-  // chartPreviousClose ~₹994 vs today's ~₹785 → spurious -21%). Reject those.
-  const MAX_SANE_INTRADAY_PCT = 25;
-  const isSanePair = (price: number, prev: number) =>
-    prev > 0 && price > 0 && Math.abs(((price - prev) / prev) * 100) <= MAX_SANE_INTRADAY_PCT;
+  // Sanity guard: persisted watchlist state/localStorage can survive account
+  // switches and keep split-unadjusted prevClose values (HDFCBANK: ₹994 vs
+  // ₹777 → fake -21.06%). Clear those immediately, then refresh from 2-day
+  // intraday quote data below.
+  const MAX_STALE_PERSISTED_PCT = 20;
+  const MAX_SANE_FETCH_PCT = 40;
+  const pctChange = (price: number, prev: number) => ((price - prev) / prev) * 100;
+  const isSanePair = (price: number, prev: number, maxPct = MAX_SANE_FETCH_PCT) =>
+    prev > 0 && price > 0 && Math.abs(pctChange(price, prev)) <= maxPct;
+
+  const selectReliablePrevClose = (price: number, reportedPrev: number, candles?: { close?: number | null }[]) => {
+    const lastCandleClose = [...(candles || [])].reverse().find(c => Number(c?.close) > 0)?.close;
+    if (price > 0 && reportedPrev > 0 && lastCandleClose && lastCandleClose > 0) {
+      const reportedPct = Math.abs(pctChange(price, reportedPrev));
+      const candlePct = Math.abs(pctChange(price, lastCandleClose));
+      const prevVsCandlePct = Math.abs(pctChange(reportedPrev, lastCandleClose));
+      if (reportedPct > 15 && candlePct < 15 && prevVsCandlePct > 5) return lastCandleClose;
+    }
+    return reportedPrev;
+  };
 
   useEffect(() => {
     if (watchlist.length === 0) return;
@@ -97,13 +110,17 @@ export default function Watchlist() {
       for (const k of Object.keys(cache)) {
         const entry = cache[k];
         if (!entry) continue;
-        if (entry.date !== today || !isSanePair(entry.price, entry.prevClose)) {
+        if (entry.date !== today || !isSanePair(entry.price, entry.prevClose, MAX_STALE_PERSISTED_PCT)) {
           delete cache[k];
           mutated = true;
         }
       }
       if (mutated) localStorage.setItem('watchlist_price_cache', JSON.stringify(cache));
       watchlist.forEach(item => {
+        if (isIndianSymbol(item.yahooSymbol) && item.price > 0 && Math.abs(item.changePercent) > MAX_STALE_PERSISTED_PCT) {
+          updatePrice(item.symbol, item.price, item.price);
+          return;
+        }
         if (item.price === 0 && cache[item.symbol]?.price && cache[item.symbol].prevClose > 0) {
           updatePrice(item.symbol, cache[item.symbol].price, cache[item.symbol].prevClose);
         }
@@ -126,20 +143,22 @@ export default function Watchlist() {
               // a totally different prevClose, giving absurd ±% values.
               const fetchSym = item.yahooSymbol || item.symbol;
               const isYahoo = !!item.yahooSymbol && (item.yahooSymbol.includes('.') || item.yahooSymbol.startsWith('^'));
-              const data = await fetchYahooFinanceData(fetchSym, '1D', false, undefined, false, isYahoo);
-              if (data.regularMarketPrice && data.previousClose && data.previousClose > 0) {
-                const prev = data.previousClose;
+              const data = await fetchYahooFinanceData(fetchSym, 'SD_1D', false, undefined, false, isYahoo);
+              const price = Number(data.regularMarketPrice);
+              const prev = selectReliablePrevClose(price, Number(data.previousClose), data.candles);
+              if (price && prev && prev > 0) {
                 // Sanity guard against stale split-unadjusted prevClose from
                 // wide-range fallback (e.g. 6mo) that would render -21% etc.
-                if (!isSanePair(data.regularMarketPrice, prev)) {
-                  console.warn(`[watchlist] rejecting insane %change for ${item.symbol}: price=${data.regularMarketPrice} prev=${prev}`);
+                if (!isSanePair(price, prev, MAX_SANE_FETCH_PCT)) {
+                  console.warn(`[watchlist] rejecting stale %change for ${item.symbol}: price=${price} prev=${prev}`);
+                  updatePrice(item.symbol, price, price);
                   return;
                 }
-                updatePrice(item.symbol, data.regularMarketPrice, prev);
+                updatePrice(item.symbol, price, prev);
                 try {
                   const raw = localStorage.getItem('watchlist_price_cache');
                   const cache = raw ? JSON.parse(raw) : {};
-                  cache[item.symbol] = { price: data.regularMarketPrice, prevClose: prev, date: today };
+                  cache[item.symbol] = { price, prevClose: prev, date: today };
                   localStorage.setItem('watchlist_price_cache', JSON.stringify(cache));
                 } catch {}
               }
