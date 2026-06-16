@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { enforceVersionGate } from "../_shared/versionGate.ts";
 import {
   dailyClaimIdempotencyKey,
   requestHash,
@@ -15,6 +16,15 @@ const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  // Zero-trust update gate (server-side enforcement)
+  try {
+    const _gateAdmin = (await import("https://esm.sh/@supabase/supabase-js@2.45.4")).createClient(
+      Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      { auth: { persistSession: false } });
+    const _blocked = await enforceVersionGate(req, _gateAdmin as any);
+    if (_blocked) return _blocked;
+  } catch { /* never block on gate errors */ }
 
   try {
     const authHeader = req.headers.get("Authorization");
