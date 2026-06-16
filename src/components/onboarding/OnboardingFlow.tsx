@@ -584,6 +584,20 @@ function StepProfile({
           />
         </Field>
 
+        <Field label="Age" required hint="Must be 1–120">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={120}
+            value={profile.age}
+            onChange={(e) => onChange({ age: e.target.value.replace(/[^\d]/g, '').slice(0, 3) })}
+            placeholder="e.g. 24"
+            className="onb-input"
+            autoFocus={!profile.age}
+          />
+        </Field>
+
         <Field label="Gender" required>
           <div className="grid grid-cols-2 gap-2">
             {GENDERS.map(g => {
@@ -623,18 +637,6 @@ function StepProfile({
           />
         </Field>
 
-        <Field label="Age" required hint="Must be 1–120">
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={120}
-            value={profile.age}
-            onChange={(e) => onChange({ age: e.target.value.replace(/[^\d]/g, '').slice(0, 3) })}
-            placeholder="e.g. 24"
-            className="onb-input"
-          />
-        </Field>
 
 
         <Field label="Country">
