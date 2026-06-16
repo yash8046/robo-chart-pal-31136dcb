@@ -36,10 +36,20 @@ Deno.serve(async (req) => {
     const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
     const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
-    const now = new Date();
-    const start = Date.UTC(now.getUTCFullYear(), 0, 0);
-    const dayOfYear = Math.floor((now.getTime() - start) / 86_400_000);
+    // F-12: day-of-year in IST (cron fires at 13:00 UTC = 18:30 IST). Using
+    // UTC would shift the tip index by 1 every Dec 31 UTC / Jan 1 IST.
+    const istParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric", month: "2-digit", day: "2-digit",
+    }).formatToParts(new Date());
+    const ist = Object.fromEntries(istParts.map((p) => [p.type, p.value])) as Record<string, string>;
+    const istYear = Number(ist.year);
+    const istMonth = Number(ist.month) - 1;
+    const istDay = Number(ist.day);
+    const start = Date.UTC(istYear, 0, 0);
+    const dayOfYear = Math.floor((Date.UTC(istYear, istMonth, istDay) - start) / 86_400_000);
     const tip = TIPS[dayOfYear % TIPS.length];
+    const now = new Date();
 
     console.log(`[notify-education] day=${dayOfYear} tip="${tip.title}" ts=${now.toISOString()}`);
 
