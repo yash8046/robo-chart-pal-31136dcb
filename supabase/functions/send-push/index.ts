@@ -402,11 +402,14 @@ Deno.serve(async (req) => {
     const notifData = { ...(data || {}), ...(phase ? { phase } : {}) };
     if (!skip_center) {
       const notifPayload = Object.keys(notifData).length ? notifData : null;
+      // F-DEDUPE: defense-in-depth — a unique partial index on
+      // (user_id, category, data->>'dedupe_key') (and the broadcast equivalent)
+      // makes parallel writers with the same dedupe_key idempotent. We use
+      // upsert with ignoreDuplicates so concurrent send-push invocations can
+      // never duplicate the same notification.
       if (isBroadcast) {
         // Single row in broadcast_notifications — clients read this table
         // directly via useNotifications and merge with per-user rows.
-        // (Removed legacy per-user shadow-write that was duplicating every
-        // broadcast in the bell and inflating the unread count to 99+.)
         await admin.from('broadcast_notifications').insert({
           category: category || 'announcement',
           title, body,
@@ -421,7 +424,16 @@ Deno.serve(async (req) => {
           data: notifPayload,
         }));
         for (let i = 0; i < rows.length; i += 500) {
-          await admin.from('notifications').insert(rows.slice(i, i + 500));
+          const slice = rows.slice(i, i + 500);
+          const hasDedupe = notifPayload && typeof notifPayload === 'object' && 'dedupe_key' in notifPayload;
+          if (hasDedupe) {
+            // ON CONFLICT DO NOTHING via upsert+ignoreDuplicates.
+            await admin
+              .from('notifications')
+              .upsert(slice, { onConflict: 'user_id,category,(data->>dedupe_key)', ignoreDuplicates: true } as any);
+          } else {
+            await admin.from('notifications').insert(slice);
+          }
         }
       }
     }
