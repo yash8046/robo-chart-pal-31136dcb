@@ -193,8 +193,11 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
+  // Must match src/lib/marketHours.ts CRYPTO_SCHEDULED_SLOTS exactly.
+  // Anchored in IST below, so 8:30 IST → morning brief at the user-facing
+  // time advertised in Settings / Onboarding.
   const CRYPTO_SLOTS: { id: string; minute: number }[] = [
-    { id: "morning_brief", minute:  9 * 60 },
+    { id: "morning_brief", minute:  8 * 60 + 30 },
     { id: "midday",        minute: 12 * 60 },
     { id: "eod_summary",   minute: 21 * 60 },
   ];

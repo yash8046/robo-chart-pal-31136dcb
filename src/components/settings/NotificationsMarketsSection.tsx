@@ -30,8 +30,8 @@ const DEFAULTS: Prefs = {
   notifications_enabled: true,
   selected_notification_markets: ['IN', 'US', 'CRYPTO'],
   market_schedule_preferences: {
-    IN: { pre_open_15: true, open: true, post_open_30: false, hourly: false, midday: true, pre_close_60: true, close: true, eod_summary: true },
-    US: { pre_open_15: true, open: true, post_open_30: false, hourly: false, midday: false, pre_close_60: true, close: true, eod_summary: true },
+    IN: { pre_open_15: false, open: true, post_open_30: false, hourly: false, midday: true, pre_close_60: false, close: true, eod_summary: true },
+    US: { pre_open_15: false, open: true, post_open_30: false, hourly: false, midday: false, pre_close_60: false, close: true, eod_summary: true },
     CRYPTO: {
       morning_brief: true, midday: true, eod_summary: true,
       limit_executed: true, stop_loss_hit: true, take_profit_hit: true,
