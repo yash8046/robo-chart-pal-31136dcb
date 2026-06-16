@@ -139,14 +139,14 @@ export default function Portfolio() {
         <div className="px-4 pb-5">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {/* P&L */}
-            <div className="rounded-2xl bg-card/50 p-3.5 space-y-1">
+            <div className="rounded-2xl bg-card/80 p-3.5 space-y-1 border border-border/40">
               <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider">P&L</p>
               <p className={`font-mono text-base font-bold ${totalPnl >= 0 ? 'text-gain' : 'text-loss'}`}>
                 {totalPnl >= 0 ? '+' : ''}{formatCompact(totalPnl)}
               </p>
             </div>
             {/* Win Rate */}
-            <div className="rounded-2xl bg-card/50 p-3.5 space-y-1">
+            <div className="rounded-2xl bg-card/80 p-3.5 space-y-1 border border-border/40">
               <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider">Win Rate</p>
               <p className={`font-mono text-base font-bold ${winRate >= 50 ? 'text-gain' : totalTrades > 0 ? 'text-loss' : 'text-muted-foreground'}`}>
                 {totalTrades > 0 ? `${winRate.toFixed(0)}%` : '—'}
@@ -156,14 +156,14 @@ export default function Portfolio() {
               )}
             </div>
             {/* Available Cash */}
-            <div className="rounded-2xl bg-card/50 p-3.5 space-y-1">
+            <div className="rounded-2xl bg-card/80 p-3.5 space-y-1 border border-border/40">
               <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider leading-tight">Cash available</p>
               <p className="font-mono text-base font-bold text-foreground">
                 {formatCashINR(availableCash)}
               </p>
             </div>
             {/* Invested */}
-            <div className="rounded-2xl bg-card/50 p-3.5 space-y-1">
+            <div className="rounded-2xl bg-card/80 p-3.5 space-y-1 border border-border/40">
               <p className="text-[9px] text-muted-foreground/50 font-medium uppercase tracking-wider">Invested</p>
               <p className="font-mono text-base font-bold text-foreground">
                 {formatCompact(totalInvested)}
