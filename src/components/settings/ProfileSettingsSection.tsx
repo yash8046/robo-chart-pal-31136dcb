@@ -124,6 +124,15 @@ export default function ProfileSettingsSection({
             <input className="ps-input" value={row.full_name || ''} maxLength={80}
               onChange={(e) => setRow(r => ({ ...r, full_name: e.target.value }))} />
           </Field>
+          <Field label="Age">
+            <input className="ps-input" type="number" inputMode="numeric" min={1} max={120}
+              value={row.age ?? ''}
+              onChange={(e) => {
+                const v = e.target.value.replace(/[^\d]/g, '').slice(0, 3);
+                const n = v === '' ? null : Math.min(120, Math.max(1, parseInt(v, 10)));
+                setRow(r => ({ ...r, age: n }));
+              }} />
+          </Field>
           <Field label="Gender">
             <select className="ps-input" value={row.gender || ''}
               onChange={(e) => setRow(r => ({ ...r, gender: e.target.value }))}>
