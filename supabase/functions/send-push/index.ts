@@ -494,12 +494,27 @@ Deno.serve(async (req) => {
           failed++;
           if (r.status === 404 || r.status === 410 || /UNREGISTERED|INVALID_ARGUMENT/.test(r.body)) {
             stale.push(batch[idx].id);
+          } else if (r.status === 0 || r.status >= 500 || r.status === 429) {
+            // F-17: transient (network / server / rate-limit) — queue for retry.
+            transient.push({ token_id: batch[idx].id, error: `${r.status}: ${r.body?.slice(0, 200) || ''}` });
           }
         }
       });
     }
 
     if (stale.length) await admin.from('device_tokens').delete().in('id', stale);
+
+    if (transient.length) {
+      const rows = transient.map((t) => ({
+        token_id: t.token_id,
+        title, body,
+        data: stringData,
+        next_retry_at: new Date(Date.now() + 60_000).toISOString(),
+        last_error: t.error,
+      }));
+      try { await admin.from('pending_push_notifications').insert(rows); }
+      catch (e) { console.warn('[send-push] failed to queue retries', e); }
+    }
 
     console.log(`[send-push] ${category}/${phase || '-'}: sent=${sent} failed=${failed} stale=${stale.length} center=${skip_center ? 0 : (isBroadcast ? '1 broadcast' : targetUserIds.length)} users=${targetUserIds.length} ts=${new Date().toISOString()}`);
 
