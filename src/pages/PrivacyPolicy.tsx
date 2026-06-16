@@ -17,7 +17,7 @@ export default function PrivacyPolicy() {
               <Shield className="w-5 h-5 text-primary" />
               <h1 className="text-xl font-bold text-foreground">Privacy Policy</h1>
             </div>
-            <p className="text-xs text-muted-foreground">Last updated: June 2, 2026</p>
+            <p className="text-xs text-muted-foreground">Last updated: June 16, 2026</p>
 
             <div className="bg-card rounded-lg border border-border p-5 sm:p-6 space-y-5 text-sm text-muted-foreground leading-relaxed">
               <Section title="1. Who we are">
@@ -63,7 +63,7 @@ export default function PrivacyPolicy() {
                 <p>We share the minimum required data with the following processors:</p>
                 <ul className="list-disc list-inside space-y-1 mt-2 text-xs">
                   <li><strong className="text-foreground">AI providers</strong> (Google Gemini, OpenAI) — only the OHLC/indicator snapshot needed to generate the chart analysis. Requests are sent server-to-server through our edge functions.</li>
-                  <li><strong className="text-foreground">Yahoo Finance & Binance</strong> — market-data lookups (symbol only, no personal data).</li>
+                  <li><strong className="text-foreground">Public market-data providers</strong> — anonymous symbol/timeframe lookups for quotes, charts and fundamentals (no personal data is sent).</li>
                   <li><strong className="text-foreground">Razorpay / Google Play</strong> — payment processing.</li>
                   <li><strong className="text-foreground">Firebase</strong> — push delivery, anonymized analytics and crash reporting.</li>
                   <li><strong className="text-foreground">Google AdMob</strong> — serving rewarded and interstitial ads.</li>
