@@ -890,16 +890,24 @@ export default function CreditsPage() {
                           <h3 className="text-[13px] font-bold leading-none tracking-tight text-foreground sm:text-[17px]">{p.name}</h3>
                         </div>
 
-                        {/* Price block */}
-                        <div className="mt-3 flex min-h-0 flex-col items-center justify-center text-center sm:mt-5 sm:min-h-[88px]">
-                          {p.offerBadge && (
+                        {/* Offer badge — absolutely positioned so price stays aligned across cards */}
+                        {p.offerBadge && !isPopular && (
+                          <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap">
                             <span
-                              className="mb-1 inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider sm:mb-1.5 sm:px-2.5 sm:py-1 sm:text-[11px]"
-                              style={{ background: 'hsl(var(--gain) / 0.18)', color: 'hsl(var(--gain))' }}
+                              className="inline-flex items-center rounded-full px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.12em] sm:px-2.5 sm:py-1 sm:text-[9px]"
+                              style={{
+                                background: 'hsl(var(--gain))',
+                                color: 'hsl(var(--background))',
+                                boxShadow: '0 4px 14px -2px hsl(var(--gain) / 0.55), 0 0 0 3px hsl(var(--background))',
+                              }}
                             >
                               {p.offerBadge}
                             </span>
-                          )}
+                          </div>
+                        )}
+
+                        {/* Price block */}
+                        <div className="mt-3 flex min-h-[72px] flex-col items-center justify-center text-center sm:mt-5 sm:min-h-[88px]">
                           {p.originalPrice && (
                             <span className="text-[10px] font-medium text-muted-foreground line-through leading-none sm:text-xs">
                               {p.originalPrice}
