@@ -1,3 +1,4 @@
+import { isGuestMode, promptAuth } from '@/lib/guestMode';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles, Info, Shield, Target, AlertTriangle, Brain } from 'lucide-react';
@@ -269,7 +270,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   })();
 
   const errorMsg = qty > 0 ? (
-    !tradingEnabled ? 'Paper trading is temporarily disabled'
+    isGuestMode() ? 'Please sign in to place orders'
+      : !tradingEnabled ? 'Paper trading is temporarily disabled'
       : orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0
       ? getBracketErrorMessage(bracketCalc.validSL, bracketCalc.validTP)
       : orderType === 'bracket' && heldQty === 0 ? 'No shares to sell'
@@ -305,6 +307,11 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   if (!open) return null;
 
   const handleConfirm = async () => {
+    if (isGuestMode()) {
+      toast.error('Please sign in to place orders');
+      promptAuth('Paper Trading', 'Sign in to place paper trades and track your portfolio.');
+      return;
+    }
     if (!tradingEnabled) {
       toast.error('Paper trading is temporarily disabled.');
       return;

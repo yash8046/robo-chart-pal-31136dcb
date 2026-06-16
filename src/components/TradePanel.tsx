@@ -1,3 +1,4 @@
+import { isGuestMode, promptAuth } from '@/lib/guestMode';
 import { useState, useEffect, useMemo } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { supabase } from '@/integrations/supabase/client';
@@ -95,6 +96,11 @@ export default function TradePanel() {
   const availableOrderTypes: OrderMode[] = side === 'buy' ? ['market', 'limit'] : ['market', 'bracket'];
 
   const handleTrade = async () => {
+    if (isGuestMode()) {
+      toast.error('Please sign in to place orders');
+      promptAuth('Paper Trading', 'Sign in to place paper trades and track your portfolio.');
+      return;
+    }
     if (Number(quantity) <= 0 || price <= 0) return;
 
     if (orderType === 'bracket') {
