@@ -425,7 +425,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
               onClick={() => onTimeframeChange(tf)}
               className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all border ${
                 timeframe === tf
-                  ? 'bg-primary/20 backdrop-blur-md border-primary/40 text-primary shadow-[inset_0_1px_0_hsl(0_0%_100%/0.12)]'
+                  ? 'bg-primary/40 backdrop-blur-md border-primary/60 text-primary shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)]'
                   : 'border-transparent text-muted-foreground/60 hover:bg-muted/20'
               }`}
             >
@@ -1269,14 +1269,14 @@ export default function StockDetailPage() {
                   <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/10">
                     <button
                       onClick={() => setTradeSheet({ open: true, side: 'sell' })}
-                      className="min-h-11 rounded-xl bg-loss/10 backdrop-blur-md border border-loss/25 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.08)] text-xs font-bold text-loss active:scale-[0.97] transition-transform disabled:opacity-30 disabled:cursor-not-allowed"
+                      className="min-h-11 rounded-xl bg-loss/25 backdrop-blur-md border border-loss/45 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.10)] text-xs font-bold text-loss active:scale-[0.97] transition-transform disabled:opacity-30 disabled:cursor-not-allowed"
                       disabled={!currentPosition || currentPosition.quantity <= 0}
                     >
                       Sell
                     </button>
                     <button
                       onClick={() => setTradeSheet({ open: true, side: 'buy' })}
-                      className="min-h-11 rounded-xl bg-gain/10 backdrop-blur-md border border-gain/25 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.08)] text-xs font-bold text-gain active:scale-[0.97] transition-transform"
+                      className="min-h-11 rounded-xl bg-gain/25 backdrop-blur-md border border-gain/45 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.10)] text-xs font-bold text-gain active:scale-[0.97] transition-transform"
                     >
                       Buy
                     </button>
