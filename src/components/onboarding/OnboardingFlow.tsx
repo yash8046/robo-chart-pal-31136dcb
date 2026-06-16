@@ -123,6 +123,8 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
   // Apply theme live so the wizard reflects the user's choice immediately.
   useEffect(() => { setTheme(theme); }, [theme, setTheme]);
 
+  useEffect(() => { haptics.prepare(); }, []);
+
   const persistProfile = async (patch: Partial<Profile>) => {
     if (!user) return;
     const next = { ...profile, ...patch };
