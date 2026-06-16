@@ -204,8 +204,8 @@ export default function Portfolio() {
             <button
               onClick={() => setActiveTab('positions')}
               className={`flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === 'positions'
-                  ? 'bg-primary/50 text-primary-foreground backdrop-blur-md border border-primary/60 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)]'
+               activeTab === 'positions'
+                  ? 'bg-primary/70 text-primary-foreground backdrop-blur-md border border-primary/80 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.18)]'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -215,7 +215,7 @@ export default function Portfolio() {
               onClick={() => setActiveTab('sips')}
               className={`flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
                 activeTab === 'sips'
-                  ? 'bg-primary/50 text-primary-foreground backdrop-blur-md border border-primary/60 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)]'
+                  ? 'bg-primary/70 text-primary-foreground backdrop-blur-md border border-primary/80 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.18)]'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -358,7 +358,7 @@ export default function Portfolio() {
                           <button
                             type="button"
                             onClick={(e) => { e.preventDefault(); e.stopPropagation(); navigate('/sip'); }}
-                            className="min-h-11 rounded-xl bg-gain/25 backdrop-blur-md border border-gain/45 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.10)] py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform"
+                            className="min-h-11 rounded-xl bg-gain/40 backdrop-blur-md border border-gain/60 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)] py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform"
                           >
                             Buy more
                           </button>
@@ -422,8 +422,8 @@ export default function Portfolio() {
                           </div>
                         </div>
                         <div className="mt-3 grid grid-cols-2 gap-2">
-                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setCryptoTrade({ side: 'buy', pair: pos.pair, priceUsd: cryptoStoredPriceToUsd(pos.currentPrice, pos.displayCurrency, usdToInr), baseAsset: pos.pair.replace('USDT', '') }); }} className="min-h-11 rounded-xl bg-gain/25 backdrop-blur-md border border-gain/45 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.10)] py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">Buy more</button>
-                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setCryptoTrade({ side: 'sell', pair: pos.pair, priceUsd: cryptoStoredPriceToUsd(pos.currentPrice, pos.displayCurrency, usdToInr), baseAsset: pos.pair.replace('USDT', '') }); }} className="min-h-11 rounded-xl bg-loss/25 backdrop-blur-md border border-loss/45 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.10)] py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>
+                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setCryptoTrade({ side: 'buy', pair: pos.pair, priceUsd: cryptoStoredPriceToUsd(pos.currentPrice, pos.displayCurrency, usdToInr), baseAsset: pos.pair.replace('USDT', '') }); }} className="min-h-11 rounded-xl bg-gain/40 backdrop-blur-md border border-gain/60 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)] py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">Buy more</button>
+                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setCryptoTrade({ side: 'sell', pair: pos.pair, priceUsd: cryptoStoredPriceToUsd(pos.currentPrice, pos.displayCurrency, usdToInr), baseAsset: pos.pair.replace('USDT', '') }); }} className="min-h-11 rounded-xl bg-loss/40 backdrop-blur-md border border-loss/60 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)] py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>
                         </div>
                       </div>
                     );
@@ -460,8 +460,8 @@ export default function Portfolio() {
                     <button
                       onClick={() => setSipView('value')}
                       className={`flex-1 py-1.5 rounded-md text-[10px] font-semibold transition-all ${
-                        sipView === 'value'
-                          ? 'bg-primary/40 text-foreground backdrop-blur-md border border-primary/50 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.12)]'
+                       sipView === 'value'
+                          ? 'bg-primary/60 text-foreground backdrop-blur-md border border-primary/70 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.16)]'
                           : 'text-muted-foreground/60'
                       }`}
                     >
@@ -471,7 +471,7 @@ export default function Portfolio() {
                       onClick={() => setSipView('profit')}
                       className={`flex-1 py-1.5 rounded-md text-[10px] font-semibold transition-all ${
                         sipView === 'profit'
-                          ? 'bg-primary/40 text-foreground backdrop-blur-md border border-primary/50 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.12)]'
+                          ? 'bg-primary/60 text-foreground backdrop-blur-md border border-primary/70 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.16)]'
                           : 'text-muted-foreground/60'
                       }`}
                     >
