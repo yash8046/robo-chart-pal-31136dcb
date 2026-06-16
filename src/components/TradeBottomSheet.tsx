@@ -1,3 +1,4 @@
+import { isGuestMode, promptAuth } from '@/lib/guestMode';
 import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles, Info, Shield, Target, AlertTriangle, Brain } from 'lucide-react';

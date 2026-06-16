@@ -1,3 +1,4 @@
+import { isGuestMode, promptAuth } from '@/lib/guestMode';
 import { useEffect, useMemo, useState } from 'react';
 import { useCryptoStore, CRYPTO_PAIRS } from '@/stores/cryptoStore';
 import { useCryptoData } from '@/hooks/useCryptoData';

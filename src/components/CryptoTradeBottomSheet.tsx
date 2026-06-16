@@ -1,3 +1,4 @@
+import { isGuestMode, promptAuth } from '@/lib/guestMode';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Loader2, Sparkles, Brain, Shield, Target, Info } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';

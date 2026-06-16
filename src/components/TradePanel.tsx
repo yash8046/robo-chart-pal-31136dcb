@@ -1,3 +1,4 @@
+import { isGuestMode, promptAuth } from '@/lib/guestMode';
 import { useState, useEffect, useMemo } from 'react';
 import { useTradingStore } from '@/stores/tradingStore';
 import { supabase } from '@/integrations/supabase/client';
