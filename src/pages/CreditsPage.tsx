@@ -725,6 +725,46 @@ export default function CreditsPage() {
               </div>
             </GlassSection>
 
+            <GlassSection className="p-0 shadow-2xl">
+              <div className="relative overflow-hidden p-5" style={{ background: 'linear-gradient(145deg, hsl(var(--card) / 0.74), hsl(var(--primary) / 0.14), hsl(var(--gain) / 0.10), hsl(190 90% 72% / 0.08))' }}>
+                <div className="pointer-events-none absolute -right-10 -top-14 h-32 w-32 rounded-full blur-3xl" style={{ background: 'hsl(var(--primary) / 0.24)' }} />
+                <div className="mb-4 flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="flex items-center gap-2 text-xl font-black tracking-normal text-foreground">
+                      <span className="grid h-10 w-10 place-items-center rounded-2xl" style={{ background: 'linear-gradient(135deg, hsl(var(--primary) / 0.22), hsl(var(--gain) / 0.16))', boxShadow: '0 0 24px hsl(var(--primary) / 0.16)' }}>
+                        <Gift className="h-4 w-4 text-gain" />
+                      </span>
+                      Daily Rewards
+                    </h2>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black text-foreground" style={{ background: 'hsl(var(--background) / 0.34)', borderColor: 'hsl(var(--warning) / 0.24)' }}>
+                        <Flame className="h-3.5 w-3.5 text-warning" /> {displayStreak} Day Streak
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black text-foreground" style={{ background: 'hsl(var(--background) / 0.34)', borderColor: 'hsl(var(--primary) / 0.24)' }}>
+                        <Gift className="h-3.5 w-3.5 text-primary" /> Next Reward: +{DAILY_REWARD_AMOUNTS[streakDay]}
+                      </span>
+                    </div>
+                  </div>
+                  <RewardCountdownPill countdown={countdown} canClaimDaily={canClaimDaily} />
+                </div>
+
+                <RewardStreakCards currentDayIndex={streakDay} canClaimDaily={canClaimDaily} claimedDay={claimedDay} layout="popup" onClaim={handleClaimDaily} claiming={claiming} />
+
+                <div className="mt-4 h-2 overflow-hidden rounded-full" style={{ background: 'hsl(var(--background) / 0.42)' }}>
+                  <div className="h-full rounded-full transition-all duration-700" style={{ width: `${(displayStreak / 7) * 100}%`, background: 'linear-gradient(90deg, hsl(var(--primary)), hsl(var(--gain)), hsl(var(--warning)))' }} />
+                </div>
+
+                <button
+                  onClick={handleClaimDaily}
+                  disabled={!canClaimDaily || claiming}
+                  className="reward-claim-button mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-primary-foreground transition-all active:scale-[0.98] disabled:opacity-75"
+                >
+                  {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : canClaimDaily ? <Gift className="h-4 w-4" /> : <CalendarCheck className="h-4 w-4" />}
+                  {claiming ? 'Claiming…' : canClaimDaily ? 'Claim Reward' : `Next reward in ${countdown}`}
+                </button>
+              </div>
+            </GlassSection>
+
             <section>
 
               {/* Intro */}
@@ -1186,45 +1226,6 @@ export default function CreditsPage() {
               </div>
             </GlassSection>
 
-            <GlassSection className="p-0 shadow-2xl">
-              <div className="relative overflow-hidden p-5" style={{ background: 'linear-gradient(145deg, hsl(var(--card) / 0.74), hsl(var(--primary) / 0.14), hsl(var(--gain) / 0.10), hsl(190 90% 72% / 0.08))' }}>
-                <div className="pointer-events-none absolute -right-10 -top-14 h-32 w-32 rounded-full blur-3xl" style={{ background: 'hsl(var(--primary) / 0.24)' }} />
-                <div className="mb-4 flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h2 className="flex items-center gap-2 text-xl font-black tracking-normal text-foreground">
-                      <span className="grid h-10 w-10 place-items-center rounded-2xl" style={{ background: 'linear-gradient(135deg, hsl(var(--primary) / 0.22), hsl(var(--gain) / 0.16))', boxShadow: '0 0 24px hsl(var(--primary) / 0.16)' }}>
-                        <Gift className="h-4 w-4 text-gain" />
-                      </span>
-                      Daily Rewards
-                    </h2>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black text-foreground" style={{ background: 'hsl(var(--background) / 0.34)', borderColor: 'hsl(var(--warning) / 0.24)' }}>
-                        <Flame className="h-3.5 w-3.5 text-warning" /> {displayStreak} Day Streak
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black text-foreground" style={{ background: 'hsl(var(--background) / 0.34)', borderColor: 'hsl(var(--primary) / 0.24)' }}>
-                        <Gift className="h-3.5 w-3.5 text-primary" /> Next Reward: +{DAILY_REWARD_AMOUNTS[streakDay]}
-                      </span>
-                    </div>
-                  </div>
-                  <RewardCountdownPill countdown={countdown} canClaimDaily={canClaimDaily} />
-                </div>
-
-                <RewardStreakCards currentDayIndex={streakDay} canClaimDaily={canClaimDaily} claimedDay={claimedDay} layout="popup" onClaim={handleClaimDaily} claiming={claiming} />
-
-                <div className="mt-4 h-2 overflow-hidden rounded-full" style={{ background: 'hsl(var(--background) / 0.42)' }}>
-                  <div className="h-full rounded-full transition-all duration-700" style={{ width: `${(displayStreak / 7) * 100}%`, background: 'linear-gradient(90deg, hsl(var(--primary)), hsl(var(--gain)), hsl(var(--warning)))' }} />
-                </div>
-
-              <button
-                onClick={handleClaimDaily}
-                disabled={!canClaimDaily || claiming}
-                className="reward-claim-button mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-primary-foreground transition-all active:scale-[0.98] disabled:opacity-75"
-              >
-                {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : canClaimDaily ? <Gift className="h-4 w-4" /> : <CalendarCheck className="h-4 w-4" />}
-                {claiming ? 'Claiming…' : canClaimDaily ? 'Claim Reward' : `Next reward in ${countdown}`}
-              </button>
-              </div>
-            </GlassSection>
           </div>
         </main>
       </div>

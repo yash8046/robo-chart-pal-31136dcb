@@ -6,6 +6,7 @@ import { haptics } from '@/lib/haptics';
 const THRESHOLD = 78;
 const MAX_PULL = 154;
 const DAMPING = 0.48;
+const START_DELTA = 12;
 
 function findScrollableAncestor(el: Element | null): HTMLElement {
   let node: Element | null = el;
@@ -21,7 +22,7 @@ function findScrollableAncestor(el: Element | null): HTMLElement {
 function canStartFrom(target: EventTarget | null) {
   const el = target instanceof Element ? target : null;
   if (!el) return false;
-  if (el.closest('input, textarea, select, [contenteditable="true"], [role="slider"], [data-no-pull-refresh], .chart-gpu, canvas')) return false;
+  if (el.closest('button, a, input, textarea, select, [contenteditable="true"], [role="button"], [role="slider"], [data-no-pull-refresh], .chart-gpu, canvas')) return false;
   const scroller = findScrollableAncestor(el);
   return scroller.scrollTop <= 1;
 }
@@ -69,12 +70,13 @@ export default function GlobalPullToRefresh() {
     const move = (clientY: number, event: Event) => {
       if (!activeRef.current || refreshing) return;
       const delta = clientY - startYRef.current;
-      if (delta <= 0) {
+      if (delta <= START_DELTA) {
         commitPull(0);
         return;
       }
       document.documentElement.classList.add('ptr-active');
-      const eased = Math.min(MAX_PULL, Math.pow(delta, 0.88) * DAMPING + delta * 0.18);
+      const pullDelta = delta - START_DELTA;
+      const eased = Math.min(MAX_PULL, Math.pow(pullDelta, 0.88) * DAMPING + pullDelta * 0.18);
       commitPull(eased);
       if (!armedRef.current && eased >= THRESHOLD) {
         armedRef.current = true;

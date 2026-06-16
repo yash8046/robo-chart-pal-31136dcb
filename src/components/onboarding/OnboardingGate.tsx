@@ -55,10 +55,12 @@ export default function OnboardingGate() {
   // is pending — covers the entire pre-region-selection window.
   useEffect(() => {
     if (needsOnboarding) {
+      document.body.classList.add('onboarding-flow-active');
       setOnboardingActive(true);
       // Block the native AppOpenAd from popping over the wizard on Android.
       syncAppOpenAdFree(true).catch(() => {});
       return () => {
+        document.body.classList.remove('onboarding-flow-active');
         setOnboardingActive(false);
         syncAppOpenAdFree(false).catch(() => {});
       };
