@@ -60,8 +60,14 @@ function formatList(movers: Mover[], type: "gainers" | "losers"): string {
 }
 
 function getISTNow(): { hour: number; day: number } {
-  const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
-  return { hour: ist.getHours(), day: ist.getDay() };
+  // F-14: locale-stable IST parts.
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit", hour12: false, weekday: "short",
+  }).formatToParts(new Date());
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value])) as Record<string, string>;
+  const wdMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  return { hour: Number(map.hour) % 24, day: wdMap[map.weekday] ?? 0 };
 }
 
 /**
