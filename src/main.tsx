@@ -5,8 +5,16 @@ import "./i18n"; // Initialise translations (auto-detects from localStorage / na
 import { initAdMob, showResumeInterstitialAd, suppressAdsFor, recordAppBackgrounded } from "./lib/adService";
 import { initBilling, recoverPendingPurchases } from "./lib/billingService";
 import { initAdConfigRemote } from "./services/adConfigRemote";
+import { installFetchInterceptor } from "./lib/fetchInterceptor";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
+
+// Zero-trust update enforcement: install BEFORE any fetch is fired so every
+// outbound API call carries x-app-version/x-app-build/x-app-platform headers
+// and any 426 Upgrade Required response immediately puts the app into
+// mandatory-update mode.
+installFetchInterceptor();
+
 
 // Tag <html> so CSS can swap expensive effects for cheap fallbacks on Android/iOS WebView.
 // This is THE single biggest perceived-perf win for Capacitor: kills backdrop-blur,
