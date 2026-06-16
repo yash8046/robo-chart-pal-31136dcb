@@ -130,50 +130,62 @@ Deno.serve(async (req) => {
   const yyyymmddHH = new Date().toISOString().slice(0, 13);
   let usersNotified = 0;
 
+  // Pre-fetch ALL holdings in one query per table, then aggregate symbols
+  // globally so we hit Yahoo / Binance only ONCE total — not once per user.
+  // Per-user fan-out previously tripped yahoo-finance's rate limiter and the
+  // function returned zero movers for everyone.
+  const userIds = (prefs as any[]).map((p) => p.user_id);
+  const [{ data: allPos }, { data: allSip }] = await Promise.all([
+    admin.from("paper_positions").select("user_id, symbol, market").in("user_id", userIds),
+    admin.from("sip_holdings").select("user_id, symbol, asset_type").in("user_id", userIds),
+  ]);
+
+  const holdingsByUser = new Map<string, { stocks: Set<string>; crypto: Set<string> }>();
+  const ensure = (uid: string) => {
+    let h = holdingsByUser.get(uid);
+    if (!h) { h = { stocks: new Set(), crypto: new Set() }; holdingsByUser.set(uid, h); }
+    return h;
+  };
+  const addHolding = (uid: string, sym: string, kind: string) => {
+    if (!sym) return;
+    const h = ensure(uid);
+    if (kind === "crypto") {
+      const base = sym.endsWith("USDT") ? sym.slice(0, -4) : sym.toUpperCase();
+      h.crypto.add(base);
+    } else {
+      h.stocks.add(sym);
+    }
+  };
+  for (const r of (allPos || [])) addHolding(r.user_id, r.symbol, r.market);
+  for (const r of (allSip || [])) addHolding(r.user_id, r.symbol, r.asset_type);
+
+  // Build the global symbol universe.
+  const allStocks = new Set<string>();
+  const allCrypto = new Set<string>();
+  for (const h of holdingsByUser.values()) {
+    for (const s of h.stocks) allStocks.add(s);
+    for (const c of h.crypto) allCrypto.add(c);
+  }
+
+  const stockCandidates: string[] = [];
+  for (const s of allStocks) { stockCandidates.push(s); stockCandidates.push(`${s}.NS`); }
+  const [stockQuoteMap, cryptoQuotes] = await Promise.all([
+    stockCandidates.length ? fetchYahooQuotes(stockCandidates) : Promise.resolve(new Map<string, Quote>()),
+    allCrypto.size ? fetchBinanceQuotes([...allCrypto]) : Promise.resolve(new Map<string, Quote>()),
+  ]);
+
   for (const p of prefs as any[]) {
     const userId = p.user_id;
     const markets: string[] = p.selected_notification_markets || ["IN", "US", "CRYPTO"];
-
-    const [{ data: pos }, { data: sip }] = await Promise.all([
-      admin.from("paper_positions").select("symbol, market").eq("user_id", userId),
-      admin.from("sip_holdings").select("symbol, asset_type").eq("user_id", userId),
-    ]);
-
-    // Aggregate unique holdings into stock / crypto buckets.
-    const stockSyms = new Set<string>();
-    const cryptoBases = new Set<string>();
-    const collect = (sym: string, kind: string) => {
-      if (!sym) return;
-      if (kind === "crypto") {
-        const base = sym.endsWith("USDT") ? sym.slice(0, -4) : sym.toUpperCase();
-        cryptoBases.add(base);
-      } else {
-        stockSyms.add(sym);
-      }
-    };
-    for (const r of (pos || [])) collect(r.symbol, r.market);
-    for (const r of (sip || [])) collect(r.symbol, r.asset_type);
-
-    // Crypto fetch (skip if user disabled CRYPTO market).
-    const cryptoQuotes = markets.includes("CRYPTO") ? await fetchBinanceQuotes([...cryptoBases]) : new Map<string, Quote>();
-
-    // Stock fetch — try as-is and with .NS suffix, then keep whichever resolved.
-    const stockList = [...stockSyms];
-    const candidates: string[] = [];
-    for (const s of stockList) {
-      if (markets.includes("US")) candidates.push(s);
-      if (markets.includes("IN")) candidates.push(`${s}.NS`);
-    }
-    const stockQuoteMap = await fetchYahooQuotes(candidates);
+    const h = holdingsByUser.get(userId);
+    if (!h) continue;
 
     type Mover = { display: string; changePct: number; region: "IN" | "US" | "CRYPTO" };
     const movers: Mover[] = [];
 
-    for (const s of stockList) {
-      const us = stockQuoteMap.get(s);
-      const inq = stockQuoteMap.get(`${s}.NS`);
-      // Prefer Indian match when both — Indian symbols rarely clash with US tickers,
-      // but if both resolve, take the one with movement above threshold first, else IN.
+    for (const s of h.stocks) {
+      const us = markets.includes("US") ? stockQuoteMap.get(s) : undefined;
+      const inq = markets.includes("IN") ? stockQuoteMap.get(`${s}.NS`) : undefined;
       const pick = (inq && Math.abs(inq.changePct) >= MOVE_THRESHOLD) ? { q: inq, region: "IN" as const }
         : (us && Math.abs(us.changePct) >= MOVE_THRESHOLD) ? { q: us, region: "US" as const }
         : inq ? { q: inq, region: "IN" as const }
@@ -185,11 +197,13 @@ Deno.serve(async (req) => {
       if (Math.abs(pick.q.changePct) < MOVE_THRESHOLD) continue;
       movers.push({ display: s, changePct: pick.q.changePct, region: pick.region });
     }
-    for (const base of cryptoBases) {
-      const q = cryptoQuotes.get(base);
-      if (!q) continue;
-      if (Math.abs(q.changePct) < MOVE_THRESHOLD) continue;
-      movers.push({ display: base, changePct: q.changePct, region: "CRYPTO" });
+    if (markets.includes("CRYPTO")) {
+      for (const base of h.crypto) {
+        const q = cryptoQuotes.get(base);
+        if (!q) continue;
+        if (Math.abs(q.changePct) < MOVE_THRESHOLD) continue;
+        movers.push({ display: base, changePct: q.changePct, region: "CRYPTO" });
+      }
     }
 
     if (!movers.length) continue;
@@ -200,7 +214,6 @@ Deno.serve(async (req) => {
 
     await sendPush(admin, userId, title, body, "/#/portfolio", `portfolio_movers:${yyyymmddHH}`);
     usersNotified++;
-
   }
 
   return new Response(JSON.stringify({ ok: true, users: usersNotified }), {
