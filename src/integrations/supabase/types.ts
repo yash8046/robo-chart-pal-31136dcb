@@ -386,6 +386,93 @@ export type Database = {
         }
         Relationships: []
       }
+      app_releases: {
+        Row: {
+          activation_date: string
+          active: boolean
+          build_number: number
+          created_at: string
+          force_update: boolean
+          id: string
+          minimum_supported_build: number
+          platform: string
+          release_notes: string | null
+          store_url: string | null
+          update_type: string
+          updated_at: string
+          version: string
+        }
+        Insert: {
+          activation_date?: string
+          active?: boolean
+          build_number: number
+          created_at?: string
+          force_update?: boolean
+          id?: string
+          minimum_supported_build?: number
+          platform: string
+          release_notes?: string | null
+          store_url?: string | null
+          update_type?: string
+          updated_at?: string
+          version: string
+        }
+        Update: {
+          activation_date?: string
+          active?: boolean
+          build_number?: number
+          created_at?: string
+          force_update?: boolean
+          id?: string
+          minimum_supported_build?: number
+          platform?: string
+          release_notes?: string | null
+          store_url?: string | null
+          update_type?: string
+          updated_at?: string
+          version?: string
+        }
+        Relationships: []
+      }
+      app_update_events: {
+        Row: {
+          client_build: number | null
+          client_version: string | null
+          created_at: string
+          event: string
+          id: string
+          latest_build: number | null
+          metadata: Json | null
+          platform: string | null
+          update_type: string | null
+          user_id: string | null
+        }
+        Insert: {
+          client_build?: number | null
+          client_version?: string | null
+          created_at?: string
+          event: string
+          id?: string
+          latest_build?: number | null
+          metadata?: Json | null
+          platform?: string | null
+          update_type?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          client_build?: number | null
+          client_version?: string | null
+          created_at?: string
+          event?: string
+          id?: string
+          latest_build?: number | null
+          metadata?: Json | null
+          platform?: string | null
+          update_type?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       broadcast_notification_reads: {
         Row: {
           broadcast_id: string
@@ -2877,6 +2964,27 @@ export type Database = {
           razorpay_subscription_status?: string | null
           subscription_cancel_at_cycle_end?: boolean
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_update_dismissals: {
+        Row: {
+          build_number: number
+          dismissed_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          build_number: number
+          dismissed_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          build_number?: number
+          dismissed_at?: string
+          id?: string
           user_id?: string
         }
         Relationships: []

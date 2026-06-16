@@ -1,77 +1,110 @@
-# Plan: First-launch guest, multi-language support, share-link fix
+# Zero-Trust Update Management — Implementation Plan
 
-## 1. First-launch → guest mode automatically
+## 1. Build-time version injection (client)
 
-**Where:** `src/contexts/AuthContext.tsx`
+Add to `vite.config.ts`:
+- `define.__APP_VERSION__` and `__BUILD_NUMBER__`, sourced from env (`VITE_APP_VERSION`, `VITE_BUILD_NUMBER`) with package.json fallback.
+- New file `src/lib/appVersion.ts` exports `APP_VERSION`, `BUILD_NUMBER`, `PLATFORM` ("web" | "android" | "ios" via Capacitor.getPlatform), `ENVIRONMENT` (`import.meta.env.MODE`).
+- Initial values: `APP_VERSION="5.0.0"`, `BUILD_NUMBER=120`. Admin sets the next release.
 
-On cold start, after `getSession()` resolves: if there is **no** session **and** no `algoinsight_guest_mode` flag **and** no prior sign-in marker (`localStorage.algoinsight_seen_before`), call `enterGuestMode()` automatically and set the `seen_before` marker. Users who actively signed out before still go to the auth screen (we set `seen_before` on first sign-in too).
+## 2. Database (one migration)
 
-Result: brand-new installs land directly in the app as a guest. Sign-in is reached via gated actions or the profile menu.
+New tables in `public`:
 
-## 2. Multi-language support (11 languages)
+**`app_releases`** — every release row, only ONE row may be active per platform at a time
+- `version` text, `build_number` int, `platform` text ('android'|'ios'|'web'), `update_type` text ('optional'|'recommended'|'mandatory'), `force_update` bool, `minimum_supported_build` int, `release_notes` text, `activation_date` timestamptz, `active` bool, `store_url` text
 
-Languages: **English, Hindi, Tamil, Telugu, Marathi, Bengali, Gujarati, Kannada, Malayalam, Punjabi, German, Spanish, Portuguese.**
-Scope: **UI shell + AI insights.**
+**`app_update_events`** — analytics
+- `user_id` (nullable), `event` text, `platform` text, `client_build` int, `latest_build` int, `update_type` text, `metadata` jsonb
 
-### 2a. Library & wiring
-- Add `i18next`, `react-i18next`, `i18next-browser-languagedetector`.
-- New `src/i18n/index.ts` initialises i18next with all 13 locales, English as fallback, detector order: `localStorage('algoinsight_lang') → navigator → 'en'`.
-- Import once from `src/main.tsx`.
+**`user_update_dismissals`** — per-user "show again later" for optional updates
+- `user_id`, `build_number`, `dismissed_at`
 
-### 2b. Translation files
-- `src/i18n/locales/{en,hi,ta,te,mr,bn,gu,kn,ml,pa,de,es,pt}.json`.
-- Single namespace, flat keys grouped by area: `common.*`, `nav.*`, `auth.*`, `onboarding.*`, `dashboard.*`, `watchlist.*`, `trade.*`, `ai.*`, `settings.*`, `share.*`, `errors.*`.
-- v1 ships **~250 high-traffic keys** covering: bottom nav, top bar, onboarding, auth screen, settings, profile, watchlist empty states, buy/sell sheet labels, AI Insight headings, error toasts, share UI, daily reward modal. Long-tail screens fall back to English until later passes.
-- Translations authored by me using standard product wording for each language (reviewed strings, not machine MT).
+RLS + GRANTs:
+- `app_releases`: `SELECT` to anon + authenticated (publicly readable — never trust client anyway), `ALL` to admins via `has_role(uid,'admin')`.
+- `app_update_events`: `INSERT` to authenticated + anon, `SELECT` to admins.
+- `user_update_dismissals`: per-user `ALL`.
 
-### 2c. Language picker in onboarding
-- Add a **new first step** to `src/components/onboarding/OnboardingFlow.tsx` titled "Choose your language" — flag + native name list, scrollable. Selection writes to `localStorage.algoinsight_lang` and to `profiles.preferred_language` (new column).
-- Also expose the same picker in **Settings → Language** for later changes.
+Partial unique index ensures at most one `active=true` row per `platform`.
 
-### 2d. Persist on the profile
-- Migration: `alter table public.profiles add column preferred_language text default 'en';` (no policy change — existing self-update policy covers it).
-- Onboarding + settings write to both `localStorage` and the profile row.
+## 3. Server-side enforcement (the zero-trust core)
 
-### 2e. AI insights in user's language
-- Pass `lang` through to edge functions: `ai-analysis`, `explain-chart`, `compare-charts`, `algo-bot`, `explain-trade`.
-- Each function appends a system instruction: *"Respond entirely in {languageName}. Keep ticker symbols, numbers and the disclaimer in English."* — keeps compliance disclaimer wording intact.
-- AI cache key (`ai_insights_cache`) gains a `lang` suffix so different languages don't collide.
+New shared helper `supabase/functions/_shared/versionGate.ts`:
+```ts
+// Returns null if request is allowed; returns a Response (HTTP 426) if blocked.
+export async function enforceVersionGate(req: Request, admin: SupabaseClient): Promise<Response | null>
+```
+It reads from request headers:
+- `x-app-build` (int)
+- `x-app-version` (string)
+- `x-app-platform` ('android'|'ios'|'web')
 
-## 3. Share-link 404 fix
+Looks up the single active release for that platform from `app_releases`:
+- If `client_build < minimum_supported_build` OR (`force_update=true` AND `client_build < build_number`) → return 426 with `{ requires_update:true, update_type, minimum_supported_build, latest_build, store_url, release_notes }`.
+- Missing headers on a protected function → treat as build 0 → blocked.
+- Cached in-memory per cold start for 60s to avoid extra DB hits.
 
-The route `/r/:kind/:id` already exists in `src/App.tsx` and `ShareRedirectPage.tsx` is correct. The 404 on `algoinsight.in` is because **the live deployment is older than this code** — the route hasn't been published yet.
+Apply to every protected edge function. Specifically wire into:
+- send-push, retry-push, notify-* (skip — server-triggered, no client headers)
+- execute-limit-orders, crypto-limit-check (server-triggered, skip)
+- **Client-callable functions** (will retrofit):
+  - all `ai-*` analysis functions
+  - `sip-execute-now`, `sip-cancel`, `sip-pause`
+  - `place-paper-trade`, `close-paper-position` (if present — will grep)
+  - `yahoo-quote`, `binance-*` quote endpoints
+  - `purchase-*`, `credit-*` endpoints
+  - any function the React client calls directly
 
-Action:
-- Verify no leftover crash in `ShareRedirectPage` (quick read).
-- Add `<meta>` Open Graph tags so WhatsApp/Twitter previews don't look broken.
-- After the changes above are merged, **republish** so `algoinsight.in` picks up the new route. (You click Publish — I'll prompt you when ready.)
+(I will grep `supabase.functions.invoke(` in `src/` to enumerate and retrofit exactly that set; non-public/internal cron functions are exempt.)
 
-## Files touched
+Also create a small **`version-check`** edge function the client polls on app boot + every 15 min + on visibility-change, returning the active release (no auth needed, public-readable table).
 
-**New**
-- `src/i18n/index.ts`
-- `src/i18n/locales/*.json` (13 files)
-- `src/components/LanguagePicker.tsx`
-- `supabase/migrations/<ts>_add_preferred_language.sql`
+## 4. Client integration
 
-**Edited**
-- `src/main.tsx` (import i18n)
-- `src/contexts/AuthContext.tsx` (first-launch guest)
-- `src/components/onboarding/OnboardingFlow.tsx` (language step)
-- `src/pages/SettingsPage.tsx` (language entry)
-- `src/pages/ShareRedirectPage.tsx` (i18n + tighten)
-- Top-traffic UI components: TopBar, BottomNav, AuthPage, DailyRewardSystem, WatchlistSheet headings, AI Insight modal, error toasts (≈15 files migrated to `t('…')`).
-- `supabase/functions/{ai-analysis,explain-chart,compare-charts,algo-bot,explain-trade}/index.ts` (accept `lang`, inject instruction, cache by lang).
-- Client hooks that call those functions (`useAIAnalysis`, `useStockAIAnalysis`, etc.) pass current language.
+- `src/lib/supabaseFetchHook.ts` — wrap `supabase.functions.invoke` and `supabase` global fetch with an interceptor that:
+  - Injects `x-app-build`, `x-app-version`, `x-app-platform` on every outgoing request.
+  - On any `426` response, dispatches `useUpdateStore.setRequired(payload)` and rejects the call.
+- `src/stores/updateStore.ts` (Zustand) — holds current update state: `none | optional | recommended | mandatory_blocking`.
+- `src/hooks/useUpdateCheck.ts` — on mount, on visibility change, every 15 min: calls `version-check`, computes state.
+- `src/components/UpdateGate.tsx` — mounted in `App.tsx` above the router:
+  - **Mandatory**: full-screen blocking modal, no skip/back/close, captures Android back button via Capacitor, shows version/build/release notes + "Update Now" → opens store URL.
+  - **Recommended**: dismissible banner that returns next launch.
+  - **Optional**: dismissible banner, suppressed for N hours via `user_update_dismissals`.
 
-## Out of scope for v1 (call out)
-- Translating every long-tail screen (admin pages, deep settings sub-screens) — they stay English with a fallback. I'll migrate them in a follow-up pass.
-- Translating user-generated content (strategy names, custom alerts).
-- RTL languages (none selected — none of the chosen languages are RTL).
+## 5. Admin panel
 
-## Notes
-- All chosen languages are LTR, so no layout flipping needed.
-- AI tokens-per-response will rise modestly in Indian-script languages (≈1.3×). Acceptable on flash model.
-- Disclaimer + "AI Insight" label stay English to keep SEBI wording exact — compliance memory respected.
+New page `src/pages/admin/AdminUpdatesPage.tsx` (linked from `AdminSidebar`):
+- List of `app_releases` with filters per platform.
+- Form fields exactly matching the spec: version, build_number, release_notes (markdown), update_type, force_update, minimum_supported_build, activation_date, active toggle, store_url.
+- Actions: Create, Edit, Disable, Schedule (set activation_date in future), Promote (Optional → Recommended → Mandatory dropdown).
+- Toggling `active=true` on a row auto-deactivates other rows for the same platform (via DB trigger).
+- Live preview of how it will look on the client.
 
-Approve and I'll implement in this order: i18n scaffolding → onboarding step + settings → migrate top-traffic UI → AI edge function lang plumbing → first-launch guest → share-page polish → ask you to publish.
+## 6. Analytics events
+
+Insert into `app_update_events` from both client and server:
+- Client (via direct supabase insert): `update_prompt_shown`, `update_prompt_dismissed`, `update_started`, `update_completed`, `update_check_failed`
+- Server (from versionGate): `mandatory_update_blocked`, `backend_update_rejection`
+
+## 7. Edge cases handled
+
+- **Offline launch**: `version-check` failure → keep last known good in `sessionStorage` (NOT for enforcement, only for showing banner); enforcement still happens server-side on every call.
+- **Stale sessions**: every API call carries headers → server re-validates each time.
+- **Multiple tabs**: BroadcastChannel sync of update state.
+- **Bypass attempts**: server is sole gatekeeper; tampering with headers just lowers the reported build and still blocks.
+- **Rollback**: admin sets older row `active=true`; trigger flips the previously-active one off.
+- **Multiple active configs**: prevented by partial unique index `WHERE active`.
+
+## Out of scope (will not change)
+- Server-triggered cron edge functions (notify-*, sip-cron, retry-push, execute-limit-orders) — these never receive client traffic, so no gate.
+- Capacitor native version detection — explicitly excluded per requirements.
+
+## Sequencing
+1. Migration (tables + RLS + GRANTs + trigger + seed initial release row at build 120).
+2. Build-time injection + appVersion module.
+3. `version-check` edge function + shared `versionGate.ts`.
+4. Retrofit gate into client-callable edge functions.
+5. Client: invoke interceptor, update store, UpdateGate UI.
+6. Admin page + sidebar entry.
+
+After approval I'll execute steps 1–6 sequentially.
