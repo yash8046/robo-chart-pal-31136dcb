@@ -134,7 +134,7 @@ export default function AdminUpdatesPage() {
         <div>
           <h1 className="text-xl font-bold">App Updates</h1>
           <p className="text-xs text-muted-foreground">
-            Zero-trust update enforcement. Backend is the sole source of truth — clients send their build on every request and are blocked server-side if unsupported.
+            Backend is the sole source of truth — clients send their build on every request and are blocked server-side if unsupported.
           </p>
         </div>
         <Button onClick={() => setEditing({ ...EMPTY, platform })}>
