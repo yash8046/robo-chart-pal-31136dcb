@@ -380,7 +380,8 @@ export default function AdminStatisticsPage() {
               {(boards?.recent_trades || []).length === 0 ? (
                 <tr><td colSpan={7} className="px-2 py-6 text-center text-muted-foreground">No trades yet.</td></tr>
               ) : paginate(boards?.recent_trades || [], 'recent_trades').map((t: any) => {
-                const pnl = t.realized_pnl == null ? null : Number(t.realized_pnl);
+                // Realized P&L only applies to closing (sell) trades. Buys open a position → always show "—".
+                const pnl = t.side === 'buy' || t.realized_pnl == null ? null : Number(t.realized_pnl);
                 return (
                   <tr key={t.id} className="border-b border-white/5 last:border-0">
                     <td className="px-2 py-2">
