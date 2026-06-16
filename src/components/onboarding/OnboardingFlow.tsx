@@ -590,7 +590,7 @@ function StepProfile({
           </div>
         </Field>
 
-        <Field label="Contact number" required hint={phoneValid ? undefined : 'Enter a valid number'}>
+        <Field label="Contact number" required>
           <input
             type="tel"
             inputMode="tel"
