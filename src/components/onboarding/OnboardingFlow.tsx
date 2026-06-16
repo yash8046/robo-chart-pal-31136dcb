@@ -577,13 +577,20 @@ function StepProfile({
                 <button
                   key={g.value}
                   onClick={() => { haptics.selection(); onChange({ gender: g.value }); }}
-                  className={`h-11 rounded-xl border text-[12px] font-semibold transition-all active:scale-[0.98] ${
+                  className={`h-11 px-3 rounded-xl border text-[12px] font-semibold transition-colors active:scale-[0.98] flex items-center gap-2 ${
                     active
                       ? 'border-[#2DD4BF] bg-[#2DD4BF]/12 text-foreground'
                       : 'border-border/50 bg-card/60 text-muted-foreground'
                   }`}
                 >
-                  {g.label}
+                  <span
+                    className={`shrink-0 grid place-items-center h-4 w-4 rounded-full border-2 transition-colors ${
+                      active ? 'border-[#2DD4BF]' : 'border-muted-foreground/40'
+                    }`}
+                  >
+                    {active && <span className="h-2 w-2 rounded-full bg-[#2DD4BF]" />}
+                  </span>
+                  <span className="flex-1 text-left">{g.label}</span>
                 </button>
               );
             })}
