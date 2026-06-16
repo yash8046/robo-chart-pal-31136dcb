@@ -358,7 +358,7 @@ export default function Portfolio() {
                           <button
                             type="button"
                             onClick={(e) => { e.preventDefault(); e.stopPropagation(); navigate('/sip'); }}
-                            className="min-h-11 rounded-xl bg-gain/25 backdrop-blur-md border border-gain/45 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.10)] py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform"
+                            className="min-h-11 rounded-xl bg-gain/40 backdrop-blur-md border border-gain/60 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)] py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform"
                           >
                             Buy more
                           </button>
