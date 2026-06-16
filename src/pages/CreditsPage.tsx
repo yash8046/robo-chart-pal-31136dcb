@@ -767,46 +767,134 @@ export default function CreditsPage() {
 
             <section>
               {/* Current plan status */}
-              <GlassSection className="mb-5 p-4">
-                <div className="flex items-center gap-2 mb-2.5">
-                  <Lock className="h-4 w-4 text-warning" />
-                  <span className="text-sm font-bold text-foreground">Plan: {planLimits.label}</span>
-                  {plan === 'pro' && <span className="ml-auto text-[10px] font-bold text-gain uppercase tracking-wide">All Unlocked</span>}
-                </div>
+              <div className="group mb-6">
+                <section
+                  className="relative overflow-hidden rounded-[22px] border backdrop-blur-xl transition-all duration-300"
+                  style={{
+                    background: 'linear-gradient(145deg, hsl(var(--card) / 0.82), hsl(var(--background) / 0.55))',
+                    borderColor: 'hsl(var(--border) / 0.40)',
+                    boxShadow: '0 4px 24px hsl(var(--foreground) / 0.04), inset 0 1px 0 hsl(var(--background) / 0.35)',
+                  }}
+                >
+                  {/* Hover glow */}
+                  <div
+                    className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+                    style={{ boxShadow: 'inset 0 0 60px hsl(var(--primary) / 0.05), 0 0 40px hsl(var(--primary) / 0.06)' }}
+                  />
 
-                {plan !== 'pro' && (
-                  <>
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-1.5">Not Included</p>
-                    <div className="flex flex-wrap gap-1 mb-3">
-                      {plan === 'starter' && ['Unlimited SIPs','Full Trade History','Detailed AI','US Backtests','Ad-Free'].map((f) => (
-                        <span key={f} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium text-muted-foreground" style={{ borderColor: 'hsl(var(--warning)/0.22)', background: 'hsl(var(--warning)/0.06)' }}>
-                          <X className="h-2.5 w-2.5 text-warning" />{f}
-                        </span>
-                      ))}
-                      {plan === 'starter_plus' && ['Unlimited SIPs','Full Trade History','Detailed AI','US Backtests','Ad-Free'].map((f) => (
-                        <span key={f} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium text-muted-foreground" style={{ borderColor: 'hsl(var(--warning)/0.22)', background: 'hsl(var(--warning)/0.06)' }}>
-                          <X className="h-2.5 w-2.5 text-warning" />{f}
-                        </span>
-                      ))}
-                      {plan === 'trader' && ['Advanced AI','Export Reports','Smart Alerts','Strategy Comparison'].map((f) => (
-                        <span key={f} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium text-muted-foreground" style={{ borderColor: 'hsl(var(--warning)/0.22)', background: 'hsl(var(--warning)/0.06)' }}>
-                          <X className="h-2.5 w-2.5 text-warning" />{f}
-                        </span>
-                      ))}
+                  {/* Header */}
+                  <div className="relative px-5 pt-5 pb-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+                          style={{ background: 'hsl(var(--warning) / 0.10)' }}
+                        >
+                          <Lock className="h-[18px] w-[18px] text-warning" />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="text-[20px] font-bold leading-tight tracking-tight text-foreground">
+                            {planLimits.label} Plan
+                          </h3>
+                        </div>
+                      </div>
+                      <span
+                        className="shrink-0 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider"
+                        style={{
+                          background: 'hsl(var(--primary) / 0.12)',
+                          color: 'hsl(var(--primary))',
+                        }}
+                      >
+                        Current Plan
+                      </span>
                     </div>
-                  </>
-                )}
+                  </div>
 
-                <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-1.5">Your Limits</p>
-                <div className="flex flex-wrap gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold" style={{ borderColor: 'hsl(var(--border)/0.5)', background: 'hsl(var(--background)/0.4)' }}>
-                    Active SIPs: max {planLimits.maxSips === Infinity ? 'Unlimited' : planLimits.maxSips}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold" style={{ borderColor: 'hsl(var(--border)/0.5)', background: 'hsl(var(--background)/0.4)' }}>
-                    Trade History: {planLimits.fullHistory ? 'Full' : 'Last 7 days'}
-                  </span>
-                </div>
-              </GlassSection>
+                  {/* Unavailable Features */}
+                  {unavailableFeatures.length > 0 && (
+                    <>
+                      <div className="mx-5 h-px" style={{ background: 'hsl(var(--border) / 0.25)' }} />
+                      <div className="relative px-5 py-4">
+                        <p className="mb-1 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground/60">
+                          Unavailable Features
+                        </p>
+                        <div className="flex flex-col">
+                          {unavailableFeatures.map((feature) => (
+                            <div
+                              key={feature}
+                              className="flex h-11 items-center gap-3 border-b last:border-b-0"
+                              style={{ borderColor: 'hsl(var(--border) / 0.15)' }}
+                            >
+                              <X className="h-4 w-4 shrink-0 text-loss/60" strokeWidth={2.5} />
+                              <span className="text-[14px] font-medium text-foreground/80">{feature}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  {/* All unlocked state for Pro */}
+                  {plan === 'pro' && (
+                    <>
+                      <div className="mx-5 h-px" style={{ background: 'hsl(var(--border) / 0.25)' }} />
+                      <div className="relative px-5 py-4">
+                        <p className="mb-1 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground/60">
+                          Features
+                        </p>
+                        <div className="flex h-11 items-center gap-3">
+                          <Check className="h-4 w-4 shrink-0 text-gain" strokeWidth={2.5} />
+                          <span className="text-[14px] font-medium text-foreground/80">All features unlocked</span>
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  {/* Current Limits */}
+                  <div className="mx-5 h-px" style={{ background: 'hsl(var(--border) / 0.25)' }} />
+                  <div className="relative px-5 py-4">
+                    <p className="mb-3 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground/60">
+                      Current Limits
+                    </p>
+                    <div className="grid grid-cols-2 gap-3">
+                      {/* Active SIPs */}
+                      <div
+                        className="flex flex-col gap-1 rounded-2xl p-3.5"
+                        style={{
+                          background: 'hsl(var(--background) / 0.50)',
+                          border: '1px solid hsl(var(--border) / 0.22)',
+                        }}
+                      >
+                        <TrendingUp className="h-4 w-4 text-primary mb-0.5" />
+                        <span className="text-[12px] font-medium text-muted-foreground">Active SIPs</span>
+                        <span className="text-[17px] font-semibold text-foreground">
+                          {planLimits.maxSips === Infinity ? 'Unlimited' : planLimits.maxSips}
+                        </span>
+                        <span className="text-[11px] font-medium text-muted-foreground/60">
+                          {planLimits.maxSips === Infinity ? 'No maximum' : 'Maximum allowed'}
+                        </span>
+                      </div>
+                      {/* Trade History */}
+                      <div
+                        className="flex flex-col gap-1 rounded-2xl p-3.5"
+                        style={{
+                          background: 'hsl(var(--background) / 0.50)',
+                          border: '1px solid hsl(var(--border) / 0.22)',
+                        }}
+                      >
+                        <History className="h-4 w-4 text-primary mb-0.5" />
+                        <span className="text-[12px] font-medium text-muted-foreground">Trade History</span>
+                        <span className="text-[17px] font-semibold text-foreground">
+                          {planLimits.fullHistory ? 'Full' : '7 Days'}
+                        </span>
+                        <span className="text-[11px] font-medium text-muted-foreground/60">
+                          {planLimits.fullHistory ? 'Unlimited access' : 'Rolling window'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              </div>
 
               {/* Intro */}
               <div className="mb-6 flex flex-col items-center gap-4 text-center">
