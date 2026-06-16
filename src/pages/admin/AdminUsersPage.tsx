@@ -24,6 +24,19 @@ const ASSIGNABLE_ROLES: { key: AppRole; label: string; description: string }[] =
   { key: 'analyst', label: 'Analyst', description: 'Analytics & dashboards' },
 ];
 
+function ageGroup(age: number | null | undefined): string {
+  const n = Number(age);
+  if (!Number.isFinite(n) || n <= 0) return '18–25';
+  if (n < 18) return 'Under 18';
+  if (n <= 25) return '18–25';
+  if (n <= 32) return '26–32';
+  if (n <= 40) return '33–40';
+  if (n <= 50) return '41–50';
+  if (n <= 60) return '51–60';
+  return '60+';
+}
+
+
 interface UserRow {
   id: string;
   email: string;
@@ -698,8 +711,14 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
                   <Stat label="Language" value={detail.profile.preferred_language || '—'} icon={<Languages className="h-3 w-3" />} />
                   <Stat label="Contact" value={detail.profile.contact_number || '—'} />
                   <Stat label="Gender" value={detail.profile.gender || '—'} />
+                  <Stat
+                    label="Age"
+                    value={detail.profile.age != null ? String(detail.profile.age) : '18'}
+                    hint={ageGroup(detail.profile.age ?? 18)}
+                  />
                   <Stat label="Theme" value={detail.profile.theme_preference || '—'} />
                   <Stat label="Timezone" value={detail.profile.notification_timezone || '—'} />
+
                   <Stat
                     label="Onboarded"
                     value={detail.profile.onboarding_completed ? 'Yes' : 'No'}
