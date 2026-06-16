@@ -127,6 +127,7 @@ const adminImports = {
   promos: () => import("./pages/admin/AdminPromosPage.tsx"),
   
   pricing: () => import("./pages/admin/AdminPricingPage.tsx"),
+  updates: () => import("./pages/admin/AdminUpdatesPage.tsx"),
 };
 
 let adminPreloaded = false;
@@ -159,6 +160,7 @@ const AdminStatisticsPage = lazyWithRetry(adminImports.statistics);
 const AdminAnalyticsPage = lazyWithRetry(adminImports.analytics);
 const AdminPromosPage = lazyWithRetry(adminImports.promos);
 const AdminPricingPage = lazyWithRetry(adminImports.pricing);
+const AdminUpdatesPage = lazyWithRetry(adminImports.updates);
 const ResetPasswordPage = lazyWithRetry(() => import("./pages/ResetPasswordPage.tsx"));
 const AuthCallbackPage = lazyWithRetry(() => import("./pages/AuthCallbackPage.tsx"));
 const NativeAuthRelay = lazyWithRetry(() => import("./pages/NativeAuthRelay.tsx"));
@@ -487,6 +489,7 @@ const App = () => {
                 <Route path="api-keys" element={<AdminGuard require="super_admin"><AdminApiKeysPage /></AdminGuard>} />
                 <Route path="notification-schedules" element={<AdminGuard require="super_admin"><AdminNotificationsPage /></AdminGuard>} />
                 <Route path="ai-models" element={<AdminGuard require="super_admin"><AdminAIModelsPage /></AdminGuard>} />
+                <Route path="updates" element={<AdminGuard require="admin"><AdminUpdatesPage /></AdminGuard>} />
                 <Route path="diagnostics" element={<AdminGuard require={["admin", "support"]}><AdminDiagnosticsPage /></AdminGuard>} />
               </Route>
               <Route path="/disclaimer" element={<DisclaimerPage />} />
@@ -512,6 +515,7 @@ const App = () => {
           <PromoPopup />
           <AuthGatePrompt />
           <GuidedTour />
+          <UpdateGate />
         </HashRouter>
         )}
           </GamificationProvider>
