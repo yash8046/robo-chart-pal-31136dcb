@@ -336,6 +336,18 @@ Deno.serve(async (req) => {
         market_insight: 'market_insights',
         education: 'education',
         portfolio_update: 'portfolio_updates',
+        market_session: 'market_open',
+        watchlist: 'watchlist_alerts',
+        top_gainers: 'market_insights',
+        top_losers: 'market_insights',
+        crypto_movers: 'market_insights',
+        ai_insight: 'ai_insights',
+        breaking_news: 'breaking_news',
+        major_price_move: 'major_price_moves',
+        daily_summary: 'daily_summary',
+        limit_filled: 'limit_filled',
+        stop_loss_hit: 'stop_loss_hit',
+        take_profit_hit: 'take_profit_hit',
       };
       const col = catColumn[category];
 
@@ -352,8 +364,17 @@ Deno.serve(async (req) => {
 
     // ─── Daily cap (for personal notifications only) ───
     if (!ignore_daily_cap && !isBroadcast && targetUserIds.length) {
-      const startOfDay = new Date();
-      startOfDay.setUTCHours(0, 0, 0, 0);
+      // NEW-04 fix: anchor day boundary to IST (Asia/Kolkata), not UTC, so the
+      // cap doesn't reset between 00:00–05:30 UTC mid-IST-day.
+      const istParts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+      }).formatToParts(new Date());
+      const y = istParts.find(p => p.type === 'year')!.value;
+      const m = istParts.find(p => p.type === 'month')!.value;
+      const d = istParts.find(p => p.type === 'day')!.value;
+      // IST midnight = 18:30 UTC previous day
+      const startOfDay = new Date(`${y}-${m}-${d}T00:00:00+05:30`);
       const { data: todayCounts } = await admin
         .from('notifications')
         .select('user_id')
