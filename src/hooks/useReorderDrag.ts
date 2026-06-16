@@ -107,14 +107,28 @@ export function useReorderDrag(
       pendingPoint.current = { x: e.clientX, y: e.clientY };
       if (rafRef.current == null) rafRef.current = requestAnimationFrame(flush);
     };
+    // Android WebView dispatches touch events independently of pointer events
+    // for pull-to-refresh. Without preventing them, dragging a pinned tool
+    // downward triggers the page's pull-to-refresh. Lock both vectors while
+    // a reorder drag is active.
+    const onTouchMove = (e: TouchEvent) => { e.preventDefault(); };
     const onUp = () => finish();
     window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
+
+    // Also disable the browser's native overscroll/pull-to-refresh on the
+    // root for the duration of the drag, as a belt-and-braces guard.
+    const prevOverscroll = document.documentElement.style.overscrollBehaviorY;
+    document.documentElement.style.overscrollBehaviorY = 'none';
+
     return () => {
       window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
+      document.documentElement.style.overscrollBehaviorY = prevOverscroll;
       cancelRaf();
     };
   }, [draggingFrom, returning, groupKey, finish]);
