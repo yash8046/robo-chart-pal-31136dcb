@@ -474,6 +474,7 @@ Deno.serve(async (req) => {
 
     let sent = 0, failed = 0;
     const stale: string[] = [];
+    const transient: { token_id: string; error: string }[] = [];
     const stringData: Record<string, string> = {};
     for (const [k, v] of Object.entries(notifData)) stringData[k] = String(v);
     if (category) stringData.category = category;
