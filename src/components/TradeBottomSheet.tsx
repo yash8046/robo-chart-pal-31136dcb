@@ -46,7 +46,8 @@ interface Props {
 }
 
 function triggerHaptic() {
-  try { haptics.heavy(); } catch {}
+  // Subtle premium double-tick — no motor buzz on Android.
+  try { haptics.success(); } catch {}
 }
 
 // Confetti particle component
