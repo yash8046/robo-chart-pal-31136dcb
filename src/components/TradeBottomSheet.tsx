@@ -292,6 +292,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
 
   useEffect(() => {
     if (open) {
+      haptics.prepare();
       setQuantity('1');
       setOrderType('market');
       setLimitPrice('');
@@ -352,7 +353,7 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
            setProcessing(false);
            return;
          }
-         haptics.success();
+         triggerHaptic();
          toast.success('Limit order placed successfully.');
          setTimeout(() => { onClose(); }, 500);
          return;
