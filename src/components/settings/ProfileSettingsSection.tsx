@@ -22,6 +22,7 @@ const GENDERS = [
 
 type ProfileRow = {
   full_name: string | null;
+  age: number | null;
   gender: string | null;
   contact_number: string | null;
   country: string | null;
@@ -32,13 +33,14 @@ type ProfileRow = {
 type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
 
 const EMPTY: ProfileRow = {
-  full_name: '', gender: '', contact_number: '', country: 'India',
+  full_name: '', age: null, gender: '', contact_number: '', country: 'India',
   notification_timezone: detectUserTimezone(), theme_preference: 'system',
 };
 
 function isEqual(a: ProfileRow, b: ProfileRow) {
-  return (['full_name','gender','contact_number','country','notification_timezone'] as const)
-    .every(k => (a[k] || '') === (b[k] || ''));
+  const strKeys = ['full_name','gender','contact_number','country','notification_timezone'] as const;
+  if (!strKeys.every(k => (a[k] || '') === (b[k] || ''))) return false;
+  return (a.age ?? null) === (b.age ?? null);
 }
 
 export default function ProfileSettingsSection({
