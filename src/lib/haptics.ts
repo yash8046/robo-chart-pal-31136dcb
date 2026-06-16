@@ -13,11 +13,18 @@ import { Capacitor } from '@capacitor/core';
  * All calls are fire-and-forget and throttled to prevent stacking buzzes
  * when the same action fires multiple times in quick succession.
  */
-const isNative = Capacitor.isNativePlatform();
-const platform = isNative ? Capacitor.getPlatform() : 'web';
-
 let lastFiredAt = 0;
-const MIN_GAP_MS = 35; // suppress rapid double-taps that stack into a buzz
+const MIN_GAP_MS = 45; // suppress rapid double-taps that stack into a buzz
+let hapticsModulePromise: Promise<typeof import('@capacitor/haptics')> | null = null;
+
+function canUseNativeHaptics() {
+  return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable?.('Haptics') !== false;
+}
+
+function loadHaptics() {
+  hapticsModulePromise ||= import('@capacitor/haptics');
+  return hapticsModulePromise;
+}
 
 function shouldFire() {
   const now = performance.now();
@@ -27,30 +34,37 @@ function shouldFire() {
 }
 
 async function tick() {
-  if (!isNative || !shouldFire()) return;
+  if (!canUseNativeHaptics() || !shouldFire()) return;
   try {
-    const mod = await import('@capacitor/haptics');
-    const { Haptics, ImpactStyle } = mod;
-    // Android: selectionChanged → CLOCK_TICK (single snappy tick, no buzz).
-    // iOS: Light impact via the Taptic Engine (subtle, premium).
-    if (platform === 'android') {
-      await Haptics.selectionChanged();
-    } else {
-      await Haptics.impact({ style: ImpactStyle.Light });
-    }
+    const { Haptics, ImpactStyle } = await loadHaptics();
+    // Light impact is the most reliable cross-platform tactile response.
+    await Haptics.impact({ style: ImpactStyle.Light });
   } catch { /* noop */ }
 }
 
 async function doubleTick() {
-  if (!isNative) return;
+  if (!canUseNativeHaptics()) return;
   await tick();
   // Slight gap so the two ticks read as a confirmation, not a buzz.
-  await new Promise((r) => setTimeout(r, 70));
+  await new Promise((r) => setTimeout(r, 65));
   lastFiredAt = 0; // allow the second tick through
   await tick();
 }
 
+async function successTick() {
+  if (!canUseNativeHaptics() || !shouldFire()) return;
+  try {
+    const { Haptics, NotificationType } = await loadHaptics();
+    await Haptics.notification({ type: NotificationType.Success });
+  } catch {
+    lastFiredAt = 0;
+    await doubleTick();
+  }
+}
+
 export const haptics = {
+  /** Warm native plugin import after a screen opens so first real tap is instant. */
+  prepare: () => { if (canUseNativeHaptics()) void loadHaptics(); },
   /** Subtle tap — pin/unpin, toggle, swipe between items. */
   light: () => tick(),
   /** Confirm — button press, selection. Same crisp tick (no buzz). */
@@ -58,7 +72,7 @@ export const haptics = {
   /** Strong / destructive — two crisp ticks instead of a long motor buzz. */
   heavy: () => doubleTick(),
   /** Order filled, mission complete, price alert. */
-  success: () => doubleTick(),
+  success: () => successTick(),
   warning: () => tick(),
   error: () => doubleTick(),
   /** Quick selection feedback while scrolling pickers. */

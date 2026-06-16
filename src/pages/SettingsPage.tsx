@@ -57,8 +57,8 @@ export default function SettingsPage() {
   // it covers. When the user toggles one of these, cascade the same value to
   // every matching slot across all markets so the behavior is consistent.
   const CATEGORY_SLOT_MAP: Record<string, Partial<Record<'IN' | 'US' | 'CRYPTO', string[]>>> = {
-    market_open:     { IN: ['pre_open_15', 'open', 'post_open_30'], US: ['pre_open_15', 'open', 'post_open_30'], CRYPTO: ['morning_brief'] },
-    market_close:    { IN: ['pre_close_60', 'close'], US: ['pre_close_60', 'close'] },
+    market_open:     { IN: ['open'], US: ['open'], CRYPTO: ['morning_brief'] },
+    market_close:    { IN: ['close'], US: ['close'] },
     daily_summary:   { IN: ['midday', 'eod_summary'], US: ['midday', 'eod_summary'], CRYPTO: ['midday', 'eod_summary'] },
     limit_filled:    { IN: ['limit_executed'], US: ['limit_executed'], CRYPTO: ['limit_executed'] },
     stop_loss_hit:   { IN: ['stop_loss_hit'], US: ['stop_loss_hit'], CRYPTO: ['stop_loss_hit'] },

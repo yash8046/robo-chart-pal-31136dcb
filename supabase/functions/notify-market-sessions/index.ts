@@ -182,7 +182,9 @@ Deno.serve(async (req) => {
 
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE);
   const now = Date.now();
-  const TOLERANCE = 15; // minutes — must be >= half the cron interval (*/30)
+  // Cron now runs every 5 minutes. Keep tolerance tight so a slot labelled
+  // 8:30 fires around 8:30 — never at the neighbouring 9:00/9:15 slot.
+  const TOLERANCE = 2; // minutes
 
   const { data: users, error } = await supabase
     .from("notification_preferences")
