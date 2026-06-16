@@ -79,6 +79,13 @@ const PRODUCT_TO_PLAN: Record<string, { plan: string; monthly: number; daily: nu
   algo_499_yearly: { plan: "pro", monthly: 250, daily: 5 },
 };
 
+/** Fallback expiry for subscription products when Google verification is unavailable. */
+function fallbackSubExpiry(productId: string, purchaseTime: string | null): string {
+  const base = purchaseTime ? new Date(purchaseTime) : new Date();
+  const days = productId.endsWith("_yearly") ? 365 : 30;
+  return new Date(base.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
+}
+
 const TOPUP_CREDITS: Record<string, number> = {
   credits_25: 25,
   credits_60: 60,
@@ -436,7 +443,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       _purchase_state: "pending_verification",
       _acknowledged: false,
       _consumed: false,
-      _expires_at: null,
+      _expires_at: input.productType === "subs" ? fallbackSubExpiry(input.productId, normalizePurchaseTime(input.purchaseTime)) : null,
       _credits: fallbackCredits,
       _plan: fallbackPlan?.plan ?? null,
       _monthly_credits: fallbackPlan?.monthly ?? null,
@@ -535,7 +542,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       _purchase_state: "pending_verification",
       _acknowledged: false,
       _consumed: false,
-      _expires_at: null,
+      _expires_at: input.productType === "subs" ? fallbackSubExpiry(input.productId, normalizePurchaseTime(input.purchaseTime)) : null,
       _credits: fallbackCredits,
       _plan: fallbackPlan?.plan ?? null,
       _monthly_credits: fallbackPlan?.monthly ?? null,
