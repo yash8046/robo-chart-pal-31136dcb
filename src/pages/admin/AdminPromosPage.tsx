@@ -76,8 +76,28 @@ export default function AdminPromosPage() {
       .from('promo_campaigns')
       .select('*')
       .order('created_at', { ascending: false });
-    if (error) toast({ title: 'Failed to load promos', description: error.message, variant: 'destructive' });
-    else setList((data as Promo[]) || []);
+    if (error) {
+      toast({ title: 'Failed to load promos', description: error.message, variant: 'destructive' });
+      setLoading(false);
+      return;
+    }
+    let rows = (data as Promo[]) || [];
+    // Auto-disable any promo whose ends_at has passed but is still enabled.
+    const now = Date.now();
+    const expired = rows.filter(
+      (p) => p.enabled && p.ends_at && new Date(p.ends_at).getTime() < now,
+    );
+    if (expired.length > 0) {
+      const ids = expired.map((p) => p.id);
+      const { error: upErr } = await (supabase as any)
+        .from('promo_campaigns')
+        .update({ enabled: false })
+        .in('id', ids);
+      if (!upErr) {
+        rows = rows.map((p) => (ids.includes(p.id) ? { ...p, enabled: false } : p));
+      }
+    }
+    setList(rows);
     setLoading(false);
   };
 
