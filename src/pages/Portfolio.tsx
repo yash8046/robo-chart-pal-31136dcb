@@ -542,7 +542,7 @@ export default function Portfolio() {
                                 setStockTrade({ side: 'buy', symbol: holding.symbol, price: holding.currentPrice });
                               }
                             }}
-                            className="min-h-10 rounded-xl bg-gain/25 backdrop-blur-md border border-gain/45 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.10)] py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform"
+                            className="min-h-10 rounded-xl bg-gain/50 backdrop-blur-md border border-gain/70 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)] py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform"
                           >
                             Buy more
                           </button>
@@ -576,7 +576,7 @@ export default function Portfolio() {
                 </div>
               </>
             ) : (
-              <div className="rounded-2xl bg-card/30 p-8 text-center space-y-3">
+              <div className="rounded-2xl bg-card/60 p-8 text-center space-y-3 border border-border/30">
                 <Calendar className="w-10 h-10 text-muted-foreground/15 mx-auto" />
                 <p className="text-sm font-semibold text-foreground/70">No active SIPs</p>
                 <p className="text-[11px] text-muted-foreground/40">Start a SIP to automate your investments</p>
@@ -618,7 +618,7 @@ export default function Portfolio() {
                 </span>
               </div>
             </div>
-            <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/20">
+            <div className="rounded-2xl bg-card/75 overflow-hidden divide-y divide-border/40 border border-border/30">
               {visibleTrades.map(t => {
                 const isCryptoTrade = t.market === 'Crypto';
                 const tradeBaseAsset = isCryptoTrade ? t.symbol.replace('USDT', '') : t.symbol;
@@ -673,7 +673,7 @@ export default function Portfolio() {
 
         {/* Empty state */}
         {activeTab === 'positions' && !hasHoldings && recentTrades.length === 0 && (
-          <div className="mx-4 mt-4 rounded-2xl bg-card/30 p-8 text-center space-y-4">
+          <div className="mx-4 mt-4 rounded-2xl bg-card/60 p-8 text-center space-y-4 border border-border/30">
             <Target className="w-14 h-14 text-muted-foreground/15 mx-auto" />
             <div>
               <p className="text-sm font-semibold text-foreground/80">Start Your Trading Journey</p>
