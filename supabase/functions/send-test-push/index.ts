@@ -7,7 +7,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const TARGET_USER_ID = "bcda3638-bdc8-4d98-8d0a-c7fd9b732a15";
+const TARGET_USER_ID = "e4db4540-30c0-4e46-88f9-888e2749faf0";
 
 interface Sample {
   category: string;
