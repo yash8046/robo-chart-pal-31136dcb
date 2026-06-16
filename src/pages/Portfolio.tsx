@@ -456,11 +456,13 @@ export default function Portfolio() {
                     </div>
                     <Link to="/sip" className="text-[10px] text-primary/80 font-medium px-2 py-1 rounded-lg bg-primary/10">Manage</Link>
                   </div>
-                  <div className="flex gap-1 bg-background/40 rounded-lg p-0.5">
+                  <div className="flex gap-1 bg-background/40 rounded-lg p-0.5 border border-border/20 backdrop-blur-md">
                     <button
                       onClick={() => setSipView('value')}
                       className={`flex-1 py-1.5 rounded-md text-[10px] font-semibold transition-all ${
-                        sipView === 'value' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground/60'
+                        sipView === 'value'
+                          ? 'bg-primary/20 text-foreground backdrop-blur-md border border-primary/30 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.1)]'
+                          : 'text-muted-foreground/60'
                       }`}
                     >
                       Units & Value
@@ -468,7 +470,9 @@ export default function Portfolio() {
                     <button
                       onClick={() => setSipView('profit')}
                       className={`flex-1 py-1.5 rounded-md text-[10px] font-semibold transition-all ${
-                        sipView === 'profit' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground/60'
+                        sipView === 'profit'
+                          ? 'bg-primary/20 text-foreground backdrop-blur-md border border-primary/30 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.1)]'
+                          : 'text-muted-foreground/60'
                       }`}
                     >
                       Profit / Loss
