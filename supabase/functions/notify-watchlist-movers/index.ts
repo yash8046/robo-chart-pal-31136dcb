@@ -128,43 +128,83 @@ Deno.serve(async (req) => {
   const yyyymmddHH = new Date().toISOString().slice(0, 13); // dedupe per hour
   let usersNotified = 0;
 
+  // Aggregate watchlist symbols across ALL users with a single fetch — the
+  // per-user fan-out was tripping yahoo-finance's rate limiter so every call
+  // returned 0 movers and no pushes were ever delivered. Also resolve to the
+  // proper Yahoo symbol (e.g. HDFCBANK -> HDFCBANK.NS) so we don't accidentally
+  // match a US ADR with a completely different prevClose.
+  const userIds = prefs.map((p: any) => p.user_id);
+  const { data: allWl } = await admin
+    .from("user_watchlist")
+    .select("user_id, symbol")
+    .in("user_id", userIds);
+
+  // Resolve raw symbol -> Yahoo symbol via watchlist_stocks (only for rows
+  // that aren't already a Yahoo-formatted ticker).
+  const rawSymbols = Array.from(new Set(
+    (allWl || [])
+      .map((r: any) => (typeof r.symbol === "string" ? r.symbol.trim().toUpperCase() : ""))
+      .filter(Boolean)
+  ));
+  const needsResolve = rawSymbols.filter((s) => !s.includes(".") && !s.startsWith("^"));
+  const yahooMap = new Map<string, string>(); // raw -> yahoo
+  if (needsResolve.length) {
+    const { data: meta } = await admin
+      .from("watchlist_stocks")
+      .select("symbol, yahoo_symbol")
+      .in("symbol", needsResolve);
+    for (const m of (meta || [])) {
+      if (m.yahoo_symbol) yahooMap.set(m.symbol, m.yahoo_symbol);
+    }
+  }
+  const toYahoo = (raw: string) => yahooMap.get(raw) || raw;
+
+  // Build per-user open-market symbol lists + the global fetch list.
+  const userOpenSymbols = new Map<string, string[]>(); // userId -> [yahoo syms]
+  const globalSet = new Set<string>();
+  const byUser = new Map<string, Set<string>>();
+  for (const row of (allWl || [])) {
+    const raw = typeof row.symbol === "string" ? row.symbol.trim().toUpperCase() : "";
+    if (!raw) continue;
+    let s = byUser.get(row.user_id);
+    if (!s) { s = new Set(); byUser.set(row.user_id, s); }
+    s.add(raw);
+  }
+  for (const [uid, syms] of byUser) {
+    const open: string[] = [];
+    for (const raw of syms) {
+      const ys = toYahoo(raw);
+      const r = symbolRegion(ys);
+      if (r === "IN" ? inOpen : usOpen) {
+        open.push(ys);
+        globalSet.add(ys);
+      }
+    }
+    if (open.length) userOpenSymbols.set(uid, open);
+  }
+
+  const allQuotes = globalSet.size ? await fetchQuotes([...globalSet]) : [];
+  const quoteMap = new Map<string, Quote>();
+  for (const q of allQuotes) quoteMap.set(q.symbol, q);
+
   for (const p of prefs) {
     const userId = p.user_id;
-    const { data: wl } = await admin
-      .from("user_watchlist")
-      .select("symbol")
-      .eq("user_id", userId);
-    // F-09: normalize casing + dedupe before quoting so the same ticker
-    // listed in multiple watchlists (or with mixed case) only appears once.
-    const symbols = Array.from(
-      new Set(
-        (wl || [])
-          .map((r: any) => (typeof r.symbol === "string" ? r.symbol.trim().toUpperCase() : ""))
-          .filter(Boolean),
-      ),
-    );
-    // Filter to symbols whose market is currently open.
-    const open = symbols.filter((s: string) => {
-      const r = symbolRegion(s);
-      return r === "IN" ? inOpen : usOpen;
-    });
-    if (open.length === 0) continue;
-
-    const quotes = await fetchQuotes(open);
-    const movers = quotes
-      .filter((q) => Math.abs(q.changePct) >= MOVE_THRESHOLD)
+    const open = userOpenSymbols.get(userId);
+    if (!open?.length) continue;
+    const movers = open
+      .map((sym) => quoteMap.get(sym))
+      .filter((q): q is Quote => !!q && Math.abs(q.changePct) >= MOVE_THRESHOLD)
       .sort((a, b) => Math.abs(b.changePct) - Math.abs(a.changePct))
       .slice(0, PER_USER_MAX);
 
     if (movers.length === 0) continue;
 
     const { title, body } = watchlistCopy(
-      movers.map((m) => ({ display: m.symbol, changePct: m.changePct })),
+      movers.map((m) => ({ display: m.symbol.replace(/\.NS$|\.BO$/i, ""), changePct: m.changePct })),
     );
 
     await sendPush(admin, userId, title, body, "/", `watchlist_movers:${yyyymmddHH}`);
     usersNotified++;
-
   }
 
   return new Response(JSON.stringify({ ok: true, users: usersNotified }), {
