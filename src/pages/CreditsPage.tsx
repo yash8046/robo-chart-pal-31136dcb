@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, AlertTriangle, Flame, CalendarCheck, Gem, Sparkles, CheckCircle2, Wallet } from 'lucide-react';
+import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, X, Lock, AlertTriangle, Flame, CalendarCheck, Gem, Sparkles, CheckCircle2, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
@@ -756,6 +756,51 @@ export default function CreditsPage() {
             </GlassSection>
 
             <section>
+              {/* Current plan status */}
+              <GlassSection className="mb-5 p-4">
+                <div className="flex items-center gap-2 mb-2.5">
+                  <Lock className="h-4 w-4 text-warning" />
+                  <span className="text-sm font-bold text-foreground">Plan: {planLimits.label}</span>
+                  {plan === 'pro' && <span className="ml-auto text-[10px] font-bold text-gain uppercase tracking-wide">All Unlocked</span>}
+                </div>
+
+                {plan !== 'pro' && (
+                  <>
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-1.5">Not Included</p>
+                    <div className="flex flex-wrap gap-1 mb-3">
+                      {plan === 'starter' && ['Monthly Credits','Daily Credits','Detailed AI','US Backtests','Ad-Free','Unlimited SIPs'].map((f) => (
+                        <span key={f} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium text-muted-foreground" style={{ borderColor: 'hsl(var(--warning)/0.22)', background: 'hsl(var(--warning)/0.06)' }}>
+                          <X className="h-2.5 w-2.5 text-warning" />{f}
+                        </span>
+                      ))}
+                      {plan === 'starter_plus' && ['Detailed AI','US Backtests','Ad-Free','Unlimited SIPs'].map((f) => (
+                        <span key={f} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium text-muted-foreground" style={{ borderColor: 'hsl(var(--warning)/0.22)', background: 'hsl(var(--warning)/0.06)' }}>
+                          <X className="h-2.5 w-2.5 text-warning" />{f}
+                        </span>
+                      ))}
+                      {plan === 'trader' && ['Advanced AI','Export Reports','Smart Alerts','Strategy Comparison'].map((f) => (
+                        <span key={f} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium text-muted-foreground" style={{ borderColor: 'hsl(var(--warning)/0.22)', background: 'hsl(var(--warning)/0.06)' }}>
+                          <X className="h-2.5 w-2.5 text-warning" />{f}
+                        </span>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-1.5">Limits</p>
+                <div className="flex flex-wrap gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold" style={{ borderColor: 'hsl(var(--border)/0.5)', background: 'hsl(var(--background)/0.4)' }}>
+                    Insights: {subscription?.daily_insight_count ?? 0}/{planLimits.maxDailyInsights === Infinity ? '∞' : planLimits.maxDailyInsights}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold" style={{ borderColor: 'hsl(var(--border)/0.5)', background: 'hsl(var(--background)/0.4)' }}>
+                    Backtests: {subscription?.daily_backtest_count ?? 0}/{planLimits.maxDailyBacktests === Infinity ? '∞' : planLimits.maxDailyBacktests}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold" style={{ borderColor: 'hsl(var(--border)/0.5)', background: 'hsl(var(--background)/0.4)' }}>
+                    Monthly: {subscription?.monthly_credits_used ?? 0}/{planLimits.monthlyCredits || 0}
+                  </span>
+                </div>
+              </GlassSection>
+
               {/* Intro */}
               <div className="mb-6 flex flex-col items-center gap-4 text-center">
                 <div className="space-y-1.5">
