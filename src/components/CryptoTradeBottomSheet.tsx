@@ -173,6 +173,7 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   );
 
   const errorMsg = qty > 0 ? (
+    isGuestMode() ? 'Please sign in to place orders' :
     orderType === 'limit' && limitPriceValue <= 0 ? 'Enter a valid limit price' :
     orderType === 'bracket' && heldQty === 0 ? `No ${baseAsset} to close` :
     orderType === 'bracket' && qty > heldQty ? `Max ${heldQty} ${baseAsset} available` :
