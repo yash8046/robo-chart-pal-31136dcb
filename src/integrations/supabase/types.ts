@@ -1959,6 +1959,7 @@ export type Database = {
         Row: {
           account_country: string | null
           account_country_locked_at: string | null
+          age: number | null
           avatar_preset: string | null
           billing_country: string | null
           chart_ui_prefs: Json
@@ -1983,6 +1984,7 @@ export type Database = {
         Insert: {
           account_country?: string | null
           account_country_locked_at?: string | null
+          age?: number | null
           avatar_preset?: string | null
           billing_country?: string | null
           chart_ui_prefs?: Json
@@ -2007,6 +2009,7 @@ export type Database = {
         Update: {
           account_country?: string | null
           account_country_locked_at?: string | null
+          age?: number | null
           avatar_preset?: string | null
           billing_country?: string | null
           chart_ui_prefs?: Json
