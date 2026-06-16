@@ -430,13 +430,6 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
                 })()}
                 className="w-full bg-muted/20 rounded-xl px-4 py-3 font-mono text-lg font-bold text-foreground border border-border/20 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
               />
-              {limitPriceValue > 0 && usdToInr > 0 && (
-                <p className="text-[10px] text-muted-foreground/55 font-mono">
-                  {/* Use the USD-anchored value via live FX so the preview matches exactly
-                      what the user typed (no fixed-peg drift). */}
-                  {formatPrice(limitPriceUsd, 'USD')}
-                </p>
-              )}
             </div>
           )}
 
