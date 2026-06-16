@@ -818,8 +818,8 @@ export default function CreditsPage() {
                 </div>
               </div>
 
-              {/* Cards — horizontal scroll on mobile, 3-col grid on desktop */}
-              <div className="grid grid-cols-3 gap-3 sm:gap-5">
+              {/* Cards — equal-width 3-col grid on all viewports; negative margin reclaims page padding for more usable card width on narrow phones */}
+              <div className="-mx-2 grid grid-cols-3 gap-1.5 sm:mx-0 sm:gap-5">
                 {(billingCycle === 'monthly' ? PLAN_CARDS : YEARLY_PLAN_CARDS).map((p) => {
                   const isCurrent = p.id === plan;
                   const isPopular = p.id === 'trader';
@@ -833,7 +833,7 @@ export default function CreditsPage() {
                     <article
                       key={p.id}
                       className={cn(
-                        'group relative flex flex-col rounded-[22px] backdrop-blur-xl transition-all duration-300 ease-material',
+                        'group relative flex min-w-0 flex-col rounded-2xl backdrop-blur-xl transition-all duration-300 ease-material',
                         isPopular ? 'sm:z-10 sm:-my-2 sm:scale-[1.04]' : ''
                       )}
                       style={{
@@ -851,7 +851,7 @@ export default function CreditsPage() {
                       {isPopular && (
                         <span
                           aria-hidden
-                          className="pointer-events-none absolute inset-x-0 top-0 h-px rounded-t-[22px]"
+                          className="pointer-events-none absolute inset-x-0 top-0 h-px rounded-t-2xl"
                           style={{
                             background: 'linear-gradient(90deg, transparent, hsl(var(--primary) / 0.45), transparent)',
                           }}
@@ -860,24 +860,40 @@ export default function CreditsPage() {
 
                       {/* Floating popular badge */}
                       {isPopular && (
-                        <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap">
+                        <div className="absolute -top-2.5 left-1/2 w-[calc(100%-12px)] -translate-x-1/2 flex justify-center">
                           <span
-                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.14em] text-primary-foreground sm:px-2.5 sm:py-1 sm:text-[9px]"
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.12em] text-primary-foreground sm:px-2.5 sm:py-1 sm:text-[10px] whitespace-nowrap"
                             style={{
                               background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(190 90% 55%))',
                               boxShadow: '0 4px 14px -2px hsl(var(--primary) / 0.55), 0 0 0 3px hsl(var(--background))',
                             }}
                           >
-                            <Sparkles className="h-2 w-2" /> <span className="hidden sm:inline">Best Value</span><span className="sm:hidden">Best</span>
+                            <Sparkles className="h-2.5 w-2.5" /> Best
                           </span>
                         </div>
                       )}
 
-                      <div className="flex flex-1 flex-col p-4 pt-4 sm:p-6">
+                      {/* Offer badge — auto-sizes, wraps to 2 lines if needed, never overflows card */}
+                      {p.offerBadge && !isPopular && (
+                        <div className="absolute -top-2.5 left-1/2 w-[calc(100%-8px)] -translate-x-1/2 flex justify-center pointer-events-none">
+                          <span
+                            className="inline-block max-w-full text-center rounded-full px-2 py-0.5 text-[9px] font-black uppercase leading-[1.15] tracking-[0.08em] break-words sm:px-2.5 sm:py-1 sm:text-[10px]"
+                            style={{
+                              background: 'hsl(var(--gain))',
+                              color: 'hsl(var(--background))',
+                              boxShadow: '0 4px 14px -2px hsl(var(--gain) / 0.55), 0 0 0 3px hsl(var(--background))',
+                            }}
+                          >
+                            {p.offerBadge}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex min-w-0 flex-1 flex-col p-3 pt-5 sm:p-6 sm:pt-6">
                         {/* Header */}
                         <div className="flex flex-col items-center text-center">
                           <div
-                            className="mb-2.5 grid h-9 w-9 place-items-center rounded-xl sm:mb-3.5 sm:h-12 sm:w-12 sm:rounded-2xl"
+                            className="mb-2 grid h-9 w-9 place-items-center rounded-xl sm:mb-3.5 sm:h-12 sm:w-12 sm:rounded-2xl"
                             style={{
                               background: isPopular
                                 ? 'linear-gradient(135deg, hsl(var(--primary) / 0.30), hsl(190 90% 55% / 0.18))'
@@ -887,27 +903,11 @@ export default function CreditsPage() {
                           >
                             <Icon className={cn('h-5 w-5 sm:h-6 sm:w-6', isPopular ? 'text-primary' : 'text-muted-foreground')} />
                           </div>
-                          <h3 className="text-[13px] font-bold leading-none tracking-tight text-foreground sm:text-[17px]">{p.name}</h3>
+                          <h3 className="text-[15px] font-bold leading-none tracking-tight text-foreground sm:text-[17px]">{p.name}</h3>
                         </div>
 
-                        {/* Offer badge — absolutely positioned so price stays aligned across cards */}
-                        {p.offerBadge && !isPopular && (
-                          <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap">
-                            <span
-                              className="inline-flex items-center rounded-full px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.12em] sm:px-2.5 sm:py-1 sm:text-[9px]"
-                              style={{
-                                background: 'hsl(var(--gain))',
-                                color: 'hsl(var(--background))',
-                                boxShadow: '0 4px 14px -2px hsl(var(--gain) / 0.55), 0 0 0 3px hsl(var(--background))',
-                              }}
-                            >
-                              {p.offerBadge}
-                            </span>
-                          </div>
-                        )}
-
                         {/* Price block */}
-                        <div className="mt-3 flex min-h-[72px] flex-col items-center justify-center text-center sm:mt-5 sm:min-h-[88px]">
+                        <div className="mt-3 flex min-h-[64px] flex-col items-center justify-center text-center sm:mt-5 sm:min-h-[88px]">
                           {p.originalPrice && (
                             <span className="text-[10px] font-medium text-muted-foreground line-through leading-none sm:text-xs">
                               {p.originalPrice}
@@ -916,14 +916,14 @@ export default function CreditsPage() {
                           <div className="mt-1 flex items-baseline justify-center gap-0.5">
                             <span
                               className={cn(
-                                'font-black leading-none tracking-tight text-foreground',
-                                isPopular ? 'text-[17px] sm:text-[32px]' : 'text-[17px] sm:text-[28px]'
+                                'font-black leading-none tracking-tight text-foreground whitespace-nowrap',
+                                isPopular ? 'text-[22px] sm:text-[32px]' : 'text-[20px] sm:text-[28px]'
                               )}
                             >
                               {p.price}
                             </span>
                           </div>
-                          <span className="mt-1 text-[10px] font-medium text-muted-foreground leading-none sm:mt-1.5 sm:text-xs">
+                          <span className="mt-1 text-[11px] font-medium text-muted-foreground leading-none sm:mt-1.5 sm:text-xs">
                             {p.period}
                           </span>
                         </div>
@@ -935,11 +935,11 @@ export default function CreditsPage() {
                         />
 
                         {/* Features */}
-                        <ul className="flex flex-1 flex-col gap-2 sm:gap-3">
+                        <ul className="flex flex-1 flex-col gap-1.5 sm:gap-3">
                           {p.features.map((feature) => (
-                            <li key={feature} className="flex items-start gap-2 sm:gap-2.5">
+                            <li key={feature} className="flex items-start gap-1.5 sm:gap-2.5">
                               <span
-                                className="mt-0.5 grid h-3 w-3 shrink-0 place-items-center rounded-full sm:h-4 sm:w-4"
+                                className="mt-[3px] grid h-3 w-3 shrink-0 place-items-center rounded-full sm:h-4 sm:w-4"
                                 style={{
                                   background: isPopular ? 'hsl(var(--primary) / 0.18)' : 'hsl(var(--gain) / 0.15)',
                                 }}
@@ -949,17 +949,17 @@ export default function CreditsPage() {
                                   strokeWidth={3.5}
                                 />
                               </span>
-                              <span className="text-[10px] font-medium leading-snug text-foreground/85 sm:text-[13px]">{feature}</span>
+                              <span className="min-w-0 text-[11.5px] font-medium leading-[1.25] text-foreground/85 sm:text-[13px]">{feature}</span>
                             </li>
                           ))}
                         </ul>
 
-                        {/* CTA */}
+                        {/* CTA — fixed height, single-line label, never wraps */}
                         <button
                           onClick={() => handleUpgrade(p.id, p.offerToken)}
                           disabled={isCurrent || loadingThis}
                           className={cn(
-                            'mt-4 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg px-3 text-[10px] font-bold tracking-wide transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 sm:mt-6 sm:h-9 sm:text-[12px]',
+                            'mt-4 flex h-11 w-full items-center justify-center gap-1.5 rounded-xl px-2 text-[12px] font-bold tracking-wide transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap sm:mt-6 sm:h-11 sm:text-[13px]',
                             isPopular ? 'text-primary-foreground' : isCurrent ? 'text-muted-foreground' : 'border text-foreground'
                           )}
                           style={
@@ -973,11 +973,11 @@ export default function CreditsPage() {
                           }
                         >
                           {loadingThis ? (
-                            <Loader2 className="h-3 w-3 animate-spin sm:h-3.5 sm:w-3.5" />
+                            <Loader2 className="h-3.5 w-3.5 animate-spin sm:h-4 sm:w-4" />
                           ) : isCurrent ? (
                             'Active'
                           ) : (
-                            p.ctaLabel
+                            <span className="truncate">{p.ctaLabel}</span>
                           )}
                         </button>
 
