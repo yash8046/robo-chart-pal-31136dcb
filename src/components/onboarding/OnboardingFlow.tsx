@@ -792,7 +792,6 @@ function StepNotificationConfig({
             <span className="text-lg">💡</span>
             <p className="text-[13px] font-bold text-foreground">Insights & updates</p>
           </div>
-          <Row label="AI insights" desc="Observational chart & pattern insights" checked={prefs.ai_insights} onChange={(v) => onPrefs({ ai_insights: v })} />
           <Row label="Market insights" desc="Top gainers, losers, crypto movers" checked={prefs.market_insights} onChange={(v) => onPrefs({ market_insights: v })} />
           <Row label="Learning tips" desc="Daily educational nuggets" checked={prefs.education} onChange={(v) => onPrefs({ education: v })} />
           <Row label="App announcements" desc="New features & important updates" checked={prefs.announcements} onChange={(v) => onPrefs({ announcements: v })} last />
@@ -810,9 +809,7 @@ function StepNotificationConfig({
               <span className="text-lg">₿</span>
               <p className="text-[13px] font-bold text-foreground">Crypto · 24/7 Market</p>
             </div>
-            <Row label="Daily summary" desc="One end-of-day recap of top movers" checked={prefs.daily_summary} onChange={(v) => onPrefs({ daily_summary: v })} />
-            <Row label="Major price movements" desc="Anything moving >5%" checked={prefs.major_price_moves} onChange={(v) => onPrefs({ major_price_moves: v })} />
-            <Row label="Breaking news" desc="Market-moving headlines" checked={prefs.breaking_news} onChange={(v) => onPrefs({ breaking_news: v })} last />
+            <Row label="Daily summary" desc="One end-of-day recap of top movers" checked={prefs.daily_summary} onChange={(v) => onPrefs({ daily_summary: v })} last />
           </div>
         )}
       </div>
