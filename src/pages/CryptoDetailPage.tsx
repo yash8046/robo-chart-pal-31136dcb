@@ -569,21 +569,21 @@ export default function CryptoDetailPage() {
         <div className="flex gap-2.5 p-3.5 max-w-md mx-auto">
           <button
             onClick={() => setSipOpen(true)}
-            className="h-[52px] px-5 rounded-2xl text-sm font-bold flex items-center justify-center gap-1.5 bg-gradient-to-r from-primary to-blue-500 text-white shadow-lg shadow-primary/20 active:scale-[0.97] transition-transform"
+            className="h-[52px] px-5 rounded-2xl text-sm font-bold flex items-center justify-center gap-1.5 bg-gradient-to-br from-primary/40 to-blue-500/25 backdrop-blur-xl border border-primary/40 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.18),0_8px_24px_-8px_hsl(var(--primary)/0.4)] text-white active:scale-[0.97] transition-transform"
           >
             <Repeat className="w-4 h-4" />
             SIP
           </button>
           <button
             onClick={() => setTradeSheet({ open: true, side: 'sell' })}
-            className="flex-1 h-[52px] rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-loss to-rose-500 text-white shadow-lg shadow-loss/20 active:scale-[0.97] transition-transform"
+            className="flex-1 h-[52px] rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-gradient-to-br from-loss/40 to-rose-500/25 backdrop-blur-xl border border-loss/40 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.18),0_8px_24px_-8px_hsl(var(--loss)/0.4)] text-white active:scale-[0.97] transition-transform"
           >
             <TrendingDown className="w-4 h-4" />
             Sell
           </button>
           <button
             onClick={() => setTradeSheet({ open: true, side: 'buy' })}
-            className="flex-1 h-[52px] rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-gain to-emerald-500 text-white shadow-lg shadow-gain/20 active:scale-[0.97] transition-transform"
+            className="flex-1 h-[52px] rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-gradient-to-br from-gain/40 to-emerald-500/25 backdrop-blur-xl border border-gain/40 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.18),0_8px_24px_-8px_hsl(var(--gain)/0.4)] text-white active:scale-[0.97] transition-transform"
           >
             <TrendingUp className="w-4 h-4" />
             Buy
