@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import {
   MARKET_LABELS, type MarketId, detectUserTimezone,
   getMarketOpenCloseUtc, MARKET_SESSIONS,
+  getStockMarketSlots, getCryptoScheduledSlots,
   COMMON_TIMEZONES, allTimezones,
 } from '@/lib/marketHours';
 import { requestPushPermission } from '@/lib/pushNotifications';
