@@ -261,8 +261,10 @@ export default function SettingsPage() {
                         <span className="font-mono font-bold text-foreground">{fmt(displayed)}</span>
                       </div>
                       <div className="flex items-center justify-between text-[11px] pt-2 border-t border-border/15">
-                        <span className="text-muted-foreground">Reference rate</span>
-                        <span className="font-mono font-bold text-foreground">1 USD = ₹100</span>
+                        <span className="text-muted-foreground">Holdings FX rate (live)</span>
+                        <span className="font-mono font-bold text-foreground">
+                          {previewRate ? `1 USD = ₹${previewRate.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
+                        </span>
                       </div>
                     </div>
                   );
