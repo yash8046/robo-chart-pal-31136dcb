@@ -402,18 +402,20 @@ Deno.serve(async (req) => {
     const notifData = { ...(data || {}), ...(phase ? { phase } : {}) };
     if (!skip_center) {
       const notifPayload = Object.keys(notifData).length ? notifData : null;
+      // F-DEDUPE: defense-in-depth — a unique partial index on
+      // (user_id, category, data->>'dedupe_key') (and the broadcast equivalent)
+      // makes parallel writers with the same dedupe_key idempotent. We swallow
+      // unique-violation (23505) so the second concurrent invocation is a
+      // silent no-op instead of an error.
+      const isUniqueViolation = (err: any) => err?.code === '23505';
       if (isBroadcast) {
-        // Single row in broadcast_notifications — clients read this table
-        // directly via useNotifications and merge with per-user rows.
-        // (Removed legacy per-user shadow-write that was duplicating every
-        // broadcast in the bell and inflating the unread count to 99+.)
-        await admin.from('broadcast_notifications').insert({
+        const { error: insErr } = await admin.from('broadcast_notifications').insert({
           category: category || 'announcement',
           title, body,
           data: notifPayload,
         });
+        if (insErr && !isUniqueViolation(insErr)) console.warn('[send-push] broadcast insert err', insErr);
       } else {
-        // Per-user rows in notifications
         const rows = targetUserIds.map((uid) => ({
           user_id: uid,
           category: category || 'announcement',
@@ -421,7 +423,18 @@ Deno.serve(async (req) => {
           data: notifPayload,
         }));
         for (let i = 0; i < rows.length; i += 500) {
-          await admin.from('notifications').insert(rows.slice(i, i + 500));
+          const slice = rows.slice(i, i + 500);
+          const { error: insErr } = await admin.from('notifications').insert(slice);
+          if (insErr && isUniqueViolation(insErr)) {
+            // One or more rows in the batch were duplicates. Retry one-by-one
+            // so the non-duplicate rows still land.
+            for (const row of slice) {
+              const { error: rowErr } = await admin.from('notifications').insert(row);
+              if (rowErr && !isUniqueViolation(rowErr)) console.warn('[send-push] notif insert err', rowErr);
+            }
+          } else if (insErr) {
+            console.warn('[send-push] notif insert err', insErr);
+          }
         }
       }
     }
