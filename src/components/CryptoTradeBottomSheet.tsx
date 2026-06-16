@@ -98,13 +98,11 @@ function ConfettiCanvas({ active }: { active: boolean }) {
   return <canvas ref={canvasRef} className="absolute inset-0 z-20 h-full w-full pointer-events-none" />;
 }
 
+import { haptics } from '@/lib/haptics';
+
 async function triggerHaptic() {
-  if (Capacitor.isNativePlatform()) {
-    try {
-      const { Haptics, ImpactStyle } = await import('@capacitor/haptics');
-      await Haptics.impact({ style: ImpactStyle.Heavy });
-    } catch {}
-  }
+  // Subtle, premium double-tick (no motor buzz) — used after successful trade execution.
+  haptics.success();
 }
 
 export default function CryptoTradeBottomSheet({ open, onClose, side, pair, priceUsd, cryptoName, baseAsset }: Props) {
