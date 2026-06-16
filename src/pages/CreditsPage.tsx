@@ -789,8 +789,8 @@ export default function CreditsPage() {
                 </div>
               </div>
 
-              {/* Cards — equal-width 3-col grid on all viewports; negative margin reclaims page padding for more usable card width on narrow phones */}
-              <div className="-mx-2 grid grid-cols-3 gap-1.5 sm:mx-0 sm:gap-5">
+              {/* Cards — equal-width 3-col grid; small gap on phones, generous on tablet+. No negative margin so the rounded edges never get clipped by the page's overflow-x-hidden container. */}
+              <div className="grid grid-cols-3 gap-2 sm:gap-5">
                 {(billingCycle === 'monthly' ? PLAN_CARDS : YEARLY_PLAN_CARDS).map((p) => {
                   const isCurrent = p.id === plan;
                   const isPopular = p.id === 'trader';
@@ -925,12 +925,14 @@ export default function CreditsPage() {
                           ))}
                         </ul>
 
-                        {/* CTA — fixed height, single-line label, never wraps */}
+                        {/* CTA — auto-grows vertically so "Start Free Trial" (or any longer label
+                            from Play Store offers) wraps cleanly to two lines instead of being
+                            truncated. Minimum height preserves the 44pt touch target. */}
                         <button
                           onClick={() => handleUpgrade(p.id, p.offerToken)}
                           disabled={isCurrent || loadingThis}
                           className={cn(
-                            'mt-4 flex h-11 w-full items-center justify-center gap-1.5 rounded-xl px-2 text-[12px] font-bold tracking-wide transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap sm:mt-6 sm:h-11 sm:text-[13px]',
+                            'mt-4 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-[11.5px] font-bold leading-tight tracking-tight transition-all duration-200 ease-material active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 text-center sm:mt-6 sm:min-h-11 sm:text-[13px]',
                             isPopular ? 'text-primary-foreground' : isCurrent ? 'text-muted-foreground' : 'border text-foreground'
                           )}
                           style={
@@ -948,7 +950,7 @@ export default function CreditsPage() {
                           ) : isCurrent ? (
                             'Active'
                           ) : (
-                            <span className="truncate">{p.ctaLabel}</span>
+                            <span className="block break-words">{p.ctaLabel}</span>
                           )}
                         </button>
 

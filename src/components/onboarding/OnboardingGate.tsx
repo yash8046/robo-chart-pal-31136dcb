@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useOnboardingStatus } from '@/hooks/useOnboardingStatus';
+import { useAuth } from '@/contexts/AuthContext';
 import { setOnboardingActive } from '@/services/adDecisionEngine';
 import { syncAppOpenAdFree } from '@/lib/adService';
 
@@ -18,12 +19,25 @@ const TOUR_KEY = 'tour_completed_v7';
  *     OS-driven app-open interstitial can render over the wizard during cold
  *     start, making the onboarding screen appear frozen until the user
  *     pull-to-refreshes / dismisses.
+ *   • force a clean remount per user (key={user.id}) so signing out of one
+ *     account and into another never leaves stale `saving`/step state from
+ *     the previous session — which was making the Continue button appear
+ *     dead on the second user's first attempt.
  */
 export default function OnboardingGate() {
+  const { user } = useAuth();
   const { needsOnboarding, refetch } = useOnboardingStatus();
   const [tourDone, setTourDone] = useState<boolean>(
     () => !!localStorage.getItem(TOUR_KEY),
   );
+
+  // Re-evaluate the tour flag whenever the signed-in user changes. The flag
+  // is per-device (localStorage), so a second user on the same device should
+  // not be forced through the tour again, but we still re-read it defensively
+  // in case the previous session toggled it mid-flight.
+  useEffect(() => {
+    setTourDone(!!localStorage.getItem(TOUR_KEY));
+  }, [user?.id]);
 
   // Poll for tour completion (the tour writes localStorage on finish).
   useEffect(() => {
@@ -55,8 +69,10 @@ export default function OnboardingGate() {
   if (!tourDone) return null; // wait for the guided tour to complete first
   return (
     <Suspense fallback={null}>
-      <OnboardingFlow onComplete={refetch} />
+      {/* key={user.id} guarantees a fresh component tree per account, so the
+          new user never inherits the previous user's saving/step/profile
+          state (which previously left the Continue button frozen). */}
+      <OnboardingFlow key={user?.id || 'anon'} onComplete={refetch} />
     </Suspense>
   );
 }
-
