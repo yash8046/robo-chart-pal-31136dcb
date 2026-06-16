@@ -460,8 +460,8 @@ export default function Portfolio() {
                     <button
                       onClick={() => setSipView('value')}
                       className={`flex-1 py-1.5 rounded-md text-[10px] font-semibold transition-all ${
-                        sipView === 'value'
-                          ? 'bg-primary/40 text-foreground backdrop-blur-md border border-primary/50 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.12)]'
+                       sipView === 'value'
+                          ? 'bg-primary/60 text-foreground backdrop-blur-md border border-primary/70 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.16)]'
                           : 'text-muted-foreground/60'
                       }`}
                     >
@@ -471,7 +471,7 @@ export default function Portfolio() {
                       onClick={() => setSipView('profit')}
                       className={`flex-1 py-1.5 rounded-md text-[10px] font-semibold transition-all ${
                         sipView === 'profit'
-                          ? 'bg-primary/40 text-foreground backdrop-blur-md border border-primary/50 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.12)]'
+                          ? 'bg-primary/60 text-foreground backdrop-blur-md border border-primary/70 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.16)]'
                           : 'text-muted-foreground/60'
                       }`}
                     >
