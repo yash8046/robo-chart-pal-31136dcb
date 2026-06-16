@@ -216,7 +216,8 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
 
   return (
     <div
-      className="fixed inset-0 z-[300] flex flex-col bg-background text-foreground overflow-hidden"
+      data-no-pull-refresh="true"
+      className="fixed inset-0 z-[10050] flex flex-col overflow-hidden bg-background text-foreground pointer-events-auto"
     >
       {/* Ambient gradient background — subtle, single layer for perf on Android */}
       <div
