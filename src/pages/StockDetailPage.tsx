@@ -425,7 +425,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
               onClick={() => onTimeframeChange(tf)}
               className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all border ${
                 timeframe === tf
-                  ? 'bg-primary/20 backdrop-blur-md border-primary/40 text-primary shadow-[inset_0_1px_0_hsl(0_0%_100%/0.12)]'
+                  ? 'bg-primary/40 backdrop-blur-md border-primary/60 text-primary shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)]'
                   : 'border-transparent text-muted-foreground/60 hover:bg-muted/20'
               }`}
             >
