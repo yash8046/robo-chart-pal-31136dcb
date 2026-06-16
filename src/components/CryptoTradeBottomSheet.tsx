@@ -265,6 +265,11 @@ export default function CryptoTradeBottomSheet({ open, onClose, side, pair, pric
   if (!open) return null;
 
   const handleConfirm = async () => {
+    if (isGuestMode()) {
+      toast.error('Please sign in to place orders');
+      promptAuth('Crypto Trading', 'Sign in to place crypto paper trades.');
+      return;
+    }
     if (!canExecute || processing) return;
     setProcessing(true);
     try {

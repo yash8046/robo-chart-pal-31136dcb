@@ -84,6 +84,11 @@ export default function CryptoTradePanel({ forcedSide, hideHeader }: Props = {})
     : (orderType === 'bracket' ? !canSellBracket : !canSellMarket);
 
   const handleTrade = async () => {
+    if (isGuestMode()) {
+      toast.error('Please sign in to place orders');
+      promptAuth('Crypto Trading', 'Sign in to place crypto paper trades.');
+      return;
+    }
     // BUY market
     if (side === 'buy' && orderType === 'market') {
       if (!canBuyMarket) { toast.error(total > balance ? 'Insufficient balance' : 'Invalid order'); return; }

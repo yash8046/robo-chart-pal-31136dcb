@@ -306,6 +306,11 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   if (!open) return null;
 
   const handleConfirm = async () => {
+    if (isGuestMode()) {
+      toast.error('Please sign in to place orders');
+      promptAuth('Paper Trading', 'Sign in to place paper trades and track your portfolio.');
+      return;
+    }
     if (!tradingEnabled) {
       toast.error('Paper trading is temporarily disabled.');
       return;
