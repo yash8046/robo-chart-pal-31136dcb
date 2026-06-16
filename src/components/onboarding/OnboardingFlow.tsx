@@ -208,7 +208,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     if (step === 2) {
       return profile.full_name.trim().length >= 2
         && profile.gender !== ''
-        && phoneDigits.length >= 7;
+        && phoneDigits.length >= 10;
     }
     if (step === 3) return prefs.selected_notification_markets.length > 0;
     return true;
@@ -270,7 +270,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
             {step === 2 && (
               <StepProfile
                 profile={profile}
-                phoneValid={phoneDigits.length >= 7}
+                phoneValid={phoneDigits.length >= 10}
                 onChange={(patch) => setProfile(p => ({ ...p, ...patch }))}
               />
             )}
