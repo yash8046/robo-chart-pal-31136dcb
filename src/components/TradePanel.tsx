@@ -145,6 +145,7 @@ export default function TradePanel() {
         if (!placed) return;
         setQuantity('1');
         setLimitPrice('');
+        haptics.success();
         toast.success('Limit buy order placed — funds locked');
       } catch (err: any) {
         toast.error(err?.message || 'Limit order failed');
