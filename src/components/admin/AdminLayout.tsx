@@ -5,7 +5,7 @@ import { preloadAdminChunks } from '@/App';
 import { useTheme } from 'next-themes';
 import {
   LayoutDashboard, Users, Flag, Brain, CreditCard, BarChart3, FlaskConical,
-  Bell, Shield, Activity, Settings, Menu, X, Search, ArrowLeft, LogOut, Sun, Moon, Megaphone, KeyRound, Clock, Cpu, PieChart,
+  Bell, Shield, Activity, Settings, Menu, X, Search, ArrowLeft, LogOut, Sun, Moon, Megaphone, KeyRound, Clock, Cpu, PieChart, ArrowUpCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAdminRole, type AppRole } from '@/hooks/useAdminRole';
@@ -31,6 +31,7 @@ const NAV: Array<{ to: string; label: string; icon: any; end?: boolean; require?
   { to: '/admin/security', label: 'Security & Audit', icon: Shield, require: ['admin', 'moderator'] },
   { to: '/admin/health', label: 'System Health', icon: Activity, require: ['admin', 'analyst'] },
   { to: '/admin/api-keys', label: 'API Keys', icon: KeyRound, require: 'super_admin' },
+  { to: '/admin/updates', label: 'App Updates', icon: ArrowUpCircle, require: 'admin' },
   { to: '/admin/diagnostics', label: 'Order Diagnostics', icon: Settings, require: ['admin', 'support'] },
 ];
 
