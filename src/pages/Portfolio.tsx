@@ -181,7 +181,7 @@ export default function Portfolio() {
                 key={item.path}
                 type="button"
                 onClick={() => navigate(item.path)}
-                className="flex min-h-14 w-full items-center justify-between rounded-2xl border border-border/50 bg-card/50 px-4 text-left active:scale-[0.98] transition-transform"
+                className="flex min-h-14 w-full items-center justify-between rounded-2xl border border-border/70 bg-card/80 px-4 text-left active:scale-[0.98] transition-transform"
               >
                 <span className="flex min-w-0 items-center gap-3">
                   <span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary/10">
@@ -200,12 +200,12 @@ export default function Portfolio() {
 
         {/* ─── Tab Toggle ─── */}
           <div className="px-4 pb-3 space-y-2">
-          <div className="flex gap-1 bg-card/40 rounded-xl p-1 border border-border/30 backdrop-blur-md">
+          <div className="flex gap-1 bg-card/75 rounded-xl p-1 border border-border/50 backdrop-blur-md">
             <button
               onClick={() => setActiveTab('positions')}
               className={`flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all ${
                activeTab === 'positions'
-                  ? 'bg-primary/70 text-primary-foreground backdrop-blur-md border border-primary/80 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.18)]'
+                  ? 'bg-primary/90 text-primary-foreground backdrop-blur-md border border-primary shadow-[inset_0_1px_0_hsl(0_0%_100%/0.18)]'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -215,7 +215,7 @@ export default function Portfolio() {
               onClick={() => setActiveTab('sips')}
               className={`flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
                 activeTab === 'sips'
-                  ? 'bg-primary/70 text-primary-foreground backdrop-blur-md border border-primary/80 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.18)]'
+                  ? 'bg-primary/90 text-primary-foreground backdrop-blur-md border border-primary shadow-[inset_0_1px_0_hsl(0_0%_100%/0.18)]'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -262,7 +262,7 @@ export default function Portfolio() {
                     {stockPnl >= 0 ? '+' : ''}{formatCompact(stockPnl)}
                   </span>
                 </div>
-                <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/30">
+                <div className="rounded-2xl bg-card/75 overflow-hidden divide-y divide-border/50 border border-border/30">
                   {availablePositions.map(pos => {
                     const displayQty = pos.displayQuantity;
                     const reserved = pos.reservedQuantity;
@@ -276,7 +276,7 @@ export default function Portfolio() {
                         tabIndex={0}
                         onClick={() => navigate(`/stock/${encodeURIComponent(pos.symbol)}`, { state: { focus: 'fundamentals' } })}
                         onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(pos.symbol)}`, { state: { focus: 'fundamentals' } })}
-                        className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/60"
+                        className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/70"
                       >
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -298,8 +298,8 @@ export default function Portfolio() {
                           </div>
                         </div>
                         <div className="mt-3 grid grid-cols-2 gap-2">
-                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setStockTrade({ side: 'buy', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 rounded-xl bg-gain/25 backdrop-blur-md border border-gain/45 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.10)] py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">Buy more</button>
-                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setStockTrade({ side: 'sell', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 rounded-xl bg-loss/25 backdrop-blur-md border border-loss/45 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.10)] py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>
+                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setStockTrade({ side: 'buy', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 rounded-xl bg-gain/50 backdrop-blur-md border border-gain/70 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)] py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">Buy more</button>
+                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setStockTrade({ side: 'sell', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 rounded-xl bg-loss/50 backdrop-blur-md border border-loss/70 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)] py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>
                         </div>
                       </div>
                     );
@@ -321,7 +321,7 @@ export default function Portfolio() {
                     {sipPnl >= 0 ? '+' : ''}{formatCompact(sipPnl)}
                   </span>
                 </div>
-                <div className="rounded-2xl bg-card/40 overflow-hidden divide-y divide-border/30">
+                <div className="rounded-2xl bg-card/75 overflow-hidden divide-y divide-border/50 border border-border/30">
                   {sipHoldings.map(holding => {
                     const hasUnits = holding.total_qty > 0;
                     return (
@@ -331,7 +331,7 @@ export default function Portfolio() {
                         tabIndex={0}
                         onClick={() => navigate(`/stock/${encodeURIComponent(holding.symbol)}`, { state: { focus: 'fundamentals' } })}
                         onKeyDown={(event) => event.key === 'Enter' && navigate(`/stock/${encodeURIComponent(holding.symbol)}`, { state: { focus: 'fundamentals' } })}
-                        className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/60"
+                        className="cursor-pointer px-4 py-3.5 transition-colors active:bg-card/70"
                       >
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -358,7 +358,7 @@ export default function Portfolio() {
                           <button
                             type="button"
                             onClick={(e) => { e.preventDefault(); e.stopPropagation(); navigate('/sip'); }}
-                            className="min-h-11 rounded-xl bg-gain/40 backdrop-blur-md border border-gain/60 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)] py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform"
+                            className="min-h-11 rounded-xl bg-gain/55 backdrop-blur-md border border-gain/75 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.16)] py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform"
                           >
                             Buy more
                           </button>
