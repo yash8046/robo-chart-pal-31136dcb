@@ -71,14 +71,27 @@ export default function Watchlist() {
   }, []);
 
   // Hydrate from localStorage cache so values don't flash to ₹0/$0 while loading.
+  // IMPORTANT: cache entries are stamped with the IST trading date. A stale
+  // prevClose from yesterday (or from a previously signed-in account) produces
+  // wildly wrong ±% (e.g. HDFCBANK showing -21%). We only rehydrate cache
+  // entries from TODAY, and a session that loads a different account starts
+  // fresh.
+  const istDateStr = () => new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
   useEffect(() => {
     if (watchlist.length === 0) return;
     try {
+      const today = istDateStr();
       const raw = localStorage.getItem('watchlist_price_cache');
       if (!raw) return;
-      const cache = JSON.parse(raw) as Record<string, { price: number; prevClose: number }>;
+      const cache = JSON.parse(raw) as Record<string, { price: number; prevClose: number; date?: string }>;
+      // Drop stale entries (different IST trading day) so they can't be used.
+      let mutated = false;
+      for (const k of Object.keys(cache)) {
+        if (cache[k]?.date !== today) { delete cache[k]; mutated = true; }
+      }
+      if (mutated) localStorage.setItem('watchlist_price_cache', JSON.stringify(cache));
       watchlist.forEach(item => {
-        if (item.price === 0 && cache[item.symbol]?.price) {
+        if (item.price === 0 && cache[item.symbol]?.price && cache[item.symbol].prevClose > 0) {
           updatePrice(item.symbol, cache[item.symbol].price, cache[item.symbol].prevClose);
         }
       });
@@ -89,6 +102,7 @@ export default function Watchlist() {
   useEffect(() => {
     if (watchlist.length === 0) return;
     const fetchAll = async () => {
+      const today = istDateStr();
       for (let i = 0; i < watchlist.length; i += 5) {
         const batch = watchlist.slice(i, i + 5);
         await Promise.allSettled(
@@ -106,7 +120,7 @@ export default function Watchlist() {
                 try {
                   const raw = localStorage.getItem('watchlist_price_cache');
                   const cache = raw ? JSON.parse(raw) : {};
-                  cache[item.symbol] = { price: data.regularMarketPrice, prevClose: prev };
+                  cache[item.symbol] = { price: data.regularMarketPrice, prevClose: prev, date: today };
                   localStorage.setItem('watchlist_price_cache', JSON.stringify(cache));
                 } catch {}
               }

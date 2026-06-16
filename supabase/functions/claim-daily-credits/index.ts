@@ -96,13 +96,19 @@ Deno.serve(async (req) => {
     const yesterdayIstDate = new Date(now.getTime() + istOffset - 24 * 60 * 60 * 1000)
       .toISOString().slice(0, 10);
     const previousStreak = Number(sub?.daily_reward_streak ?? 0);
-    const fallbackStreak =
-      sub?.last_daily_claim === yesterdayIstDate && previousStreak > 0
-        ? previousStreak + 1
-        : (previousStreak > 0 ? previousStreak : 1);
-    // Never reset a real streak down — take the highest signal across
-    // gamification (login streak) and the user_subscriptions reward streak.
-    const nextStreak = Math.max(gamificationStreak, fallbackStreak, 1);
+    // If the last claim was yesterday, continue the streak. Otherwise the
+    // streak is BROKEN — reset to 1. We previously fell back to the old
+    // previousStreak value here, which kept granting day-7 rewards forever
+    // after a single missed day or after an account switch.
+    const continuesStreak = sub?.last_daily_claim === yesterdayIstDate && previousStreak > 0;
+    const fallbackStreak = continuesStreak ? previousStreak + 1 : 1;
+    // Gamification streak (user_streaks) is the canonical login-streak signal
+    // since it auto-updates on every app open. Use it as the upper bound only
+    // when it agrees the streak is still alive; never let a stale
+    // subscription.daily_reward_streak drag the value back up.
+    const nextStreak = continuesStreak
+      ? Math.max(gamificationStreak, fallbackStreak, 1)
+      : Math.max(gamificationStreak, 1);
     const DAILY_REWARD_AMOUNTS = [1, 1, 2, 2, 2, 3, 5] as const;
     const DAILY_REWARD = DAILY_REWARD_AMOUNTS[(nextStreak - 1) % DAILY_REWARD_AMOUNTS.length];
 
