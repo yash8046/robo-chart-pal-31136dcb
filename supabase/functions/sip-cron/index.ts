@@ -379,6 +379,22 @@ async function processSip(
           });
         } catch (e) { console.error("failure notification error", e); }
       }
+      // BUG FIX: when the rpc returns "duplicate" (this cycle's transaction
+      // already exists), it does NOT advance next_run_at / next_target_date.
+      // Without an explicit bump here the plan stays pinned to the same
+      // due-date forever and every subsequent cron run keeps hitting the
+      // same execution_key. Force the plan forward to the next cycle.
+      if (allocation?.result === "duplicate") {
+        try {
+          await supabase.from("sip_plans").update({
+            next_run_at: nextRunAt,
+            next_target_date: nextTargetDateYmd,
+            last_execution_status: "duplicate_skipped",
+            updated_at: new Date().toISOString(),
+          }).eq("id", planId);
+          console.log(`[SIP ${planId}] duplicate cycle — advanced to ${nextTargetDateYmd}`);
+        } catch (e) { console.error(`[SIP ${planId}] duplicate advance failed`, e); }
+      }
       console.log(`[SIP ${planId}] ${allocation?.result}: ${allocation?.reason || "unknown"}`);
       return { result: allocation?.result === "duplicate" ? "success" : "failed", reason: allocation?.reason };
     }
