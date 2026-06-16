@@ -204,8 +204,8 @@ export default function Portfolio() {
             <button
               onClick={() => setActiveTab('positions')}
               className={`flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === 'positions'
-                  ? 'bg-primary/50 text-primary-foreground backdrop-blur-md border border-primary/60 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)]'
+               activeTab === 'positions'
+                  ? 'bg-primary/70 text-primary-foreground backdrop-blur-md border border-primary/80 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.18)]'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -215,7 +215,7 @@ export default function Portfolio() {
               onClick={() => setActiveTab('sips')}
               className={`flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
                 activeTab === 'sips'
-                  ? 'bg-primary/50 text-primary-foreground backdrop-blur-md border border-primary/60 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.14)]'
+                  ? 'bg-primary/70 text-primary-foreground backdrop-blur-md border border-primary/80 shadow-[inset_0_1px_0_hsl(0_0%_100%/0.18)]'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
