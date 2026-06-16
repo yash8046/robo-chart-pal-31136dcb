@@ -337,6 +337,8 @@ Deno.serve(async (req) => {
         education: 'education',
         portfolio_update: 'portfolio_updates',
         market_session: 'market_open',
+        market_open: 'market_open',
+        market_close: 'market_close',
         watchlist: 'watchlist_alerts',
         top_gainers: 'market_insights',
         top_losers: 'market_insights',

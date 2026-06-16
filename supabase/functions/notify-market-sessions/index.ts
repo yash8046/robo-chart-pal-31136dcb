@@ -255,6 +255,19 @@ Deno.serve(async (req) => {
     }
   }
 
+  // Map a per-slot id to the top-level Notification-types preference column
+  // so each Settings toggle (Market open reminder / Market close reminder /
+  // Daily market summary) independently gates delivery. The cron has already
+  // enforced the per-slot toggle in `market_schedule_preferences`; this
+  // secondary gate makes sure disabling a category in Settings also stops
+  // the corresponding slots from going out.
+  const slotCategory = (slotId: string): string => {
+    if (slotId === "pre_close_60" || slotId === "close") return "market_close";
+    if (slotId === "midday" || slotId === "eod_summary") return "daily_summary";
+    // pre_open_15, open, post_open_30, morning_brief, hourly
+    return "market_open";
+  };
+
   // Fan out — one invoke per bucket, all in parallel.
   const tasks: Promise<any>[] = [];
   let pushed = 0;
@@ -265,7 +278,7 @@ Deno.serve(async (req) => {
       const snap = await buildMarketSnapshot(supabase, market);
       const { title, body } = marketSlotCopy(slot.id, MARKETS[market], snapToMover(snap));
       await supabase.functions.invoke("send-push", {
-        body: { user_ids: userIds, title, body, category: "market_session",
+        body: { user_ids: userIds, title, body, category: slotCategory(slot.id),
                 data: { market, slot: slot.id, dedupe_key: `${market}_${slot.id}_${dateKey}` } },
       });
       pushed += userIds.length;
@@ -278,7 +291,7 @@ Deno.serve(async (req) => {
       const snap = await buildMarketSnapshot(supabase, market);
       const { title, body } = hourlyMoversCopy(MARKETS[market], snapToMover(snap));
       await supabase.functions.invoke("send-push", {
-        body: { user_ids: userIds, title, body, category: "market_session",
+        body: { user_ids: userIds, title, body, category: "market_open",
                 data: { market, slot: "hourly", dedupe_key: `${market}_hourly_${dateKey}_${bucket}` } },
       });
       pushed += userIds.length;
@@ -291,7 +304,7 @@ Deno.serve(async (req) => {
       const snap = await buildCryptoSnapshot();
       const { title, body } = cryptoSlotCopy(slot.id, snapToMover(snap));
       await supabase.functions.invoke("send-push", {
-        body: { user_ids: userIds, title, body, category: "market_session",
+        body: { user_ids: userIds, title, body, category: slotCategory(slot.id),
                 data: { market: "CRYPTO", slot: slot.id, dedupe_key: `CRYPTO_${slot.id}_${dateKey}` } },
       });
       pushed += userIds.length;
