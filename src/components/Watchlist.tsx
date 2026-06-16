@@ -77,6 +77,14 @@ export default function Watchlist() {
   // entries from TODAY, and a session that loads a different account starts
   // fresh.
   const istDateStr = () => new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  // Sanity guard: if implied intraday change exceeds this threshold, the
+  // previousClose is almost certainly stale split/bonus-unadjusted data
+  // (e.g. HDFCBANK.NS after the 2025 bonus issue made Yahoo's 6mo-range
+  // chartPreviousClose ~₹994 vs today's ~₹785 → spurious -21%). Reject those.
+  const MAX_SANE_INTRADAY_PCT = 25;
+  const isSanePair = (price: number, prev: number) =>
+    prev > 0 && price > 0 && Math.abs(((price - prev) / prev) * 100) <= MAX_SANE_INTRADAY_PCT;
+
   useEffect(() => {
     if (watchlist.length === 0) return;
     try {
@@ -84,10 +92,15 @@ export default function Watchlist() {
       const raw = localStorage.getItem('watchlist_price_cache');
       if (!raw) return;
       const cache = JSON.parse(raw) as Record<string, { price: number; prevClose: number; date?: string }>;
-      // Drop stale entries (different IST trading day) so they can't be used.
+      // Drop stale entries (different IST trading day OR insane % swing) so they can't be used.
       let mutated = false;
       for (const k of Object.keys(cache)) {
-        if (cache[k]?.date !== today) { delete cache[k]; mutated = true; }
+        const entry = cache[k];
+        if (!entry) continue;
+        if (entry.date !== today || !isSanePair(entry.price, entry.prevClose)) {
+          delete cache[k];
+          mutated = true;
+        }
       }
       if (mutated) localStorage.setItem('watchlist_price_cache', JSON.stringify(cache));
       watchlist.forEach(item => {
@@ -116,6 +129,12 @@ export default function Watchlist() {
               const data = await fetchYahooFinanceData(fetchSym, '1D', false, undefined, false, isYahoo);
               if (data.regularMarketPrice && data.previousClose && data.previousClose > 0) {
                 const prev = data.previousClose;
+                // Sanity guard against stale split-unadjusted prevClose from
+                // wide-range fallback (e.g. 6mo) that would render -21% etc.
+                if (!isSanePair(data.regularMarketPrice, prev)) {
+                  console.warn(`[watchlist] rejecting insane %change for ${item.symbol}: price=${data.regularMarketPrice} prev=${prev}`);
+                  return;
+                }
                 updatePrice(item.symbol, data.regularMarketPrice, prev);
                 try {
                   const raw = localStorage.getItem('watchlist_price_cache');
