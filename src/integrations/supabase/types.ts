@@ -1666,6 +1666,53 @@ export type Database = {
         }
         Relationships: []
       }
+      pending_push_notifications: {
+        Row: {
+          attempts: number
+          body: string
+          created_at: string
+          data: Json
+          id: string
+          last_error: string | null
+          max_attempts: number
+          next_retry_at: string
+          title: string
+          token_id: string
+        }
+        Insert: {
+          attempts?: number
+          body: string
+          created_at?: string
+          data?: Json
+          id?: string
+          last_error?: string | null
+          max_attempts?: number
+          next_retry_at?: string
+          title: string
+          token_id: string
+        }
+        Update: {
+          attempts?: number
+          body?: string
+          created_at?: string
+          data?: Json
+          id?: string
+          last_error?: string | null
+          max_attempts?: number
+          next_retry_at?: string
+          title?: string
+          token_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pending_push_notifications_token_id_fkey"
+            columns: ["token_id"]
+            isOneToOne: false
+            referencedRelation: "device_tokens"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       plan_prices: {
         Row: {
           active: boolean
