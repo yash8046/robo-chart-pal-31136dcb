@@ -147,10 +147,16 @@ export function DailyRewardPopup() {
   const [spark, setSpark] = useState(false);
 
   const today = useMemo(() => istToday(), []);
-  const effectiveStreak = Math.max(
-    Number(subscription?.daily_reward_streak ?? 0),
-    Number(gamificationStreak?.currentStreak ?? 0),
-  );
+  // Gamification's user_streaks.current_streak is the canonical login-streak
+  // signal (auto-updates on every app open). Trust it as the source of truth
+  // and only fall back to the subscription mirror when gamification is 0
+  // (very first session before the streak hook has reported). Previously we
+  // took Math.max(subscription, gamification), which let a stale
+  // subscription.daily_reward_streak (e.g. 28 from before an account switch)
+  // grant a day-7 reward to a user actually on a 4-day streak.
+  const gamStreak = Number(gamificationStreak?.currentStreak ?? 0);
+  const subStreak = Number(subscription?.daily_reward_streak ?? 0);
+  const effectiveStreak = gamStreak > 0 ? gamStreak : subStreak;
   const currentDayIndex = getRewardDayIndexFromStreak(canClaimDaily, subscription?.last_daily_claim, effectiveStreak);
   const displayStreak = getDisplayStreak(canClaimDaily, subscription?.last_daily_claim, effectiveStreak);
   const seenKey = user ? `daily_reward_popup_seen:${user.id}:${today}` : '';
