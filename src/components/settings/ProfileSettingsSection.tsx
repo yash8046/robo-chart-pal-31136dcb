@@ -59,7 +59,7 @@ export default function ProfileSettingsSection({
     (async () => {
       const { data } = await supabase
         .from('profiles')
-        .select('full_name,gender,contact_number,country,notification_timezone,theme_preference')
+        .select('full_name,age,gender,contact_number,country,notification_timezone,theme_preference')
         .eq('id', user.id).maybeSingle();
       if (data) {
         const merged = { ...EMPTY, ...data };
