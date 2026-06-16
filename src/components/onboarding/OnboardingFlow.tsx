@@ -218,14 +218,13 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
     <div
       className="fixed inset-0 z-[300] flex flex-col bg-background text-foreground overflow-hidden"
     >
-      {/* Ambient gradient background — subtle in both themes */}
+      {/* Ambient gradient background — subtle, single layer for perf on Android */}
       <div
         aria-hidden
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(circle at 20% 0%, rgba(45,212,191,0.14) 0%, transparent 50%),' +
-            'radial-gradient(circle at 80% 100%, rgba(34,211,238,0.10) 0%, transparent 55%)',
+            'radial-gradient(circle at 20% 0%, rgba(45,212,191,0.10) 0%, transparent 55%)',
         }}
       />
 
