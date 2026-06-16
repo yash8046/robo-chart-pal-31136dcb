@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Zap, LogIn } from 'lucide-react';
 import { subscribeRequireAuth, setGuestMode, type RequireAuthDetail } from '@/lib/guestMode';
+import { supabase } from '@/integrations/supabase/client';
 
 /**
  * Global modal that appears when a guest tries to perform a gated action
@@ -17,6 +18,21 @@ export default function AuthGatePrompt() {
       setOpen(true);
     });
   }, []);
+
+  // CRITICAL: auto-close the gate the moment a real session exists, otherwise
+  // the z-[300] backdrop lingers above OnboardingFlow (also z-[300]) and
+  // swallows every tap on Continue — the user can only recover by pull-to-refresh.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!cancelled && data.session) setOpen(false);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      if (session) setOpen(false);
+    });
+    return () => { cancelled = true; sub.subscription.unsubscribe(); };
+  }, [open]);
 
   if (!open) return null;
 
