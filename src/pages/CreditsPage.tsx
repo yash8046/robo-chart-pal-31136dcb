@@ -768,12 +768,12 @@ export default function CreditsPage() {
                   <>
                     <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-1.5">Not Included</p>
                     <div className="flex flex-wrap gap-1 mb-3">
-                      {plan === 'starter' && ['Monthly Credits','Daily Credits','Detailed AI','US Backtests','Ad-Free','Unlimited SIPs'].map((f) => (
+                      {plan === 'starter' && ['Unlimited SIPs','Full Trade History','Detailed AI','US Backtests','Ad-Free'].map((f) => (
                         <span key={f} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium text-muted-foreground" style={{ borderColor: 'hsl(var(--warning)/0.22)', background: 'hsl(var(--warning)/0.06)' }}>
                           <X className="h-2.5 w-2.5 text-warning" />{f}
                         </span>
                       ))}
-                      {plan === 'starter_plus' && ['Detailed AI','US Backtests','Ad-Free','Unlimited SIPs'].map((f) => (
+                      {plan === 'starter_plus' && ['Unlimited SIPs','Full Trade History','Detailed AI','US Backtests','Ad-Free'].map((f) => (
                         <span key={f} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium text-muted-foreground" style={{ borderColor: 'hsl(var(--warning)/0.22)', background: 'hsl(var(--warning)/0.06)' }}>
                           <X className="h-2.5 w-2.5 text-warning" />{f}
                         </span>
@@ -787,16 +787,13 @@ export default function CreditsPage() {
                   </>
                 )}
 
-                <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-1.5">Limits</p>
+                <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-1.5">Your Limits</p>
                 <div className="flex flex-wrap gap-2">
                   <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold" style={{ borderColor: 'hsl(var(--border)/0.5)', background: 'hsl(var(--background)/0.4)' }}>
-                    Insights: {subscription?.daily_insight_count ?? 0}/{planLimits.maxDailyInsights === Infinity ? '∞' : planLimits.maxDailyInsights}
+                    Active SIPs: max {planLimits.maxSips === Infinity ? 'Unlimited' : planLimits.maxSips}
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold" style={{ borderColor: 'hsl(var(--border)/0.5)', background: 'hsl(var(--background)/0.4)' }}>
-                    Backtests: {subscription?.daily_backtest_count ?? 0}/{planLimits.maxDailyBacktests === Infinity ? '∞' : planLimits.maxDailyBacktests}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold" style={{ borderColor: 'hsl(var(--border)/0.5)', background: 'hsl(var(--background)/0.4)' }}>
-                    Monthly: {subscription?.monthly_credits_used ?? 0}/{planLimits.monthlyCredits || 0}
+                    Trade History: {planLimits.fullHistory ? 'Full' : 'Last 7 days'}
                   </span>
                 </div>
               </GlassSection>
