@@ -623,7 +623,7 @@ function StepProfile({
           />
         </Field>
 
-        <Field label="Age" hint="Optional — defaults to 18 if skipped">
+        <Field label="Age" required hint="Must be 1–120">
           <input
             type="number"
             inputMode="numeric"
