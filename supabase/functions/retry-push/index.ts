@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
       .from("pending_push_notifications")
       .select("id, token_id, title, body, data, attempts, max_attempts")
       .lte("next_retry_at", new Date().toISOString())
-      .lt("attempts", 3)
+      .filter("attempts", "lt", "max_attempts")
       .order("next_retry_at", { ascending: true })
       .limit(200);
 
