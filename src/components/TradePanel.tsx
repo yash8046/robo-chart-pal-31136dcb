@@ -174,8 +174,10 @@ export default function TradePanel() {
           : outcome.reason === 'weekend'
             ? `${verb} order queued — markets closed for the weekend. Will execute when they reopen.`
             : `${verb} order queued — will execute when market opens.`;
+        haptics.medium();
         toast.success(msg);
       } else {
+        haptics.success();
         toast.success(`${side === 'buy' ? 'Long' : 'Short'} simulated`);
       }
       trackActionForAd("order");
