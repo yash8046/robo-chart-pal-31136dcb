@@ -257,10 +257,10 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={step}
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16, ease: 'linear' }}
             className="px-5 py-6 max-w-md mx-auto w-full"
           >
             {step === 0 && <StepWelcome onContinue={goNext} />}
