@@ -54,6 +54,13 @@ const PLAN_META: Record<PlanCode, { name: string; icon: typeof Zap; tone: 'start
 };
 const PLAN_ORDER: PlanCode[] = ['basic', 'pro', 'elite'];
 
+const CURRENT_PLAN_ICON: Record<PlanType, { icon: typeof Zap; bg: string; color: string }> = {
+  starter: { icon: Sparkles, bg: 'hsl(var(--primary) / 0.10)', color: 'hsl(var(--primary))' },
+  starter_plus: { icon: Zap, bg: 'hsl(var(--warning) / 0.12)', color: 'hsl(var(--warning))' },
+  trader: { icon: Star, bg: 'hsl(var(--primary) / 0.12)', color: 'hsl(var(--primary))' },
+  pro: { icon: Crown, bg: 'hsl(var(--gain) / 0.12)', color: 'hsl(var(--gain))' },
+};
+
 const CREDIT_PACK_DEFS = [
   { credits: 25,  planCode: 'credits_25'  as const, productId: PLAY_PRODUCT_IDS.topups.credits_25,  best: false },
   { credits: 60,  planCode: 'credits_60'  as const, productId: PLAY_PRODUCT_IDS.topups.credits_60,  best: true  },
