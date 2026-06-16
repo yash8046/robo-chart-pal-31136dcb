@@ -134,7 +134,15 @@ Deno.serve(async (req) => {
       .from("user_watchlist")
       .select("symbol")
       .eq("user_id", userId);
-    const symbols = (wl || []).map((r: any) => r.symbol).filter(Boolean);
+    // F-09: normalize casing + dedupe before quoting so the same ticker
+    // listed in multiple watchlists (or with mixed case) only appears once.
+    const symbols = Array.from(
+      new Set(
+        (wl || [])
+          .map((r: any) => (typeof r.symbol === "string" ? r.symbol.trim().toUpperCase() : ""))
+          .filter(Boolean),
+      ),
+    );
     // Filter to symbols whose market is currently open.
     const open = symbols.filter((s: string) => {
       const r = symbolRegion(s);
