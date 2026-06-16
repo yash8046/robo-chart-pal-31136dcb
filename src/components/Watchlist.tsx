@@ -94,9 +94,14 @@ export default function Watchlist() {
         await Promise.allSettled(
           batch.map(async (item) => {
             try {
-              const data = await fetchYahooFinanceData(item.symbol, '1D');
-              if (data.regularMarketPrice) {
-                const prev = data.previousClose || data.regularMarketPrice;
+              // Use the resolved Yahoo symbol (e.g. HDFCBANK.NS) instead of the
+              // raw watchlist symbol — otherwise Yahoo can match a US ADR with
+              // a totally different prevClose, giving absurd ±% values.
+              const fetchSym = item.yahooSymbol || item.symbol;
+              const isYahoo = !!item.yahooSymbol && (item.yahooSymbol.includes('.') || item.yahooSymbol.startsWith('^'));
+              const data = await fetchYahooFinanceData(fetchSym, '1D', false, undefined, false, isYahoo);
+              if (data.regularMarketPrice && data.previousClose && data.previousClose > 0) {
+                const prev = data.previousClose;
                 updatePrice(item.symbol, data.regularMarketPrice, prev);
                 try {
                   const raw = localStorage.getItem('watchlist_price_cache');
