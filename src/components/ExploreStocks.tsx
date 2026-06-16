@@ -4,6 +4,8 @@ import { supabase } from '@/integrations/supabase/client';
 import StockGridSection, { type StockGridItem } from '@/components/StockGridSection';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useUserRegion } from '@/hooks/useUserRegion';
+import { useAuth } from '@/contexts/AuthContext';
+import { useTradingStore } from '@/stores/tradingStore';
 import { getMarketOpenCloseUtc, detectUserTimezone } from '@/lib/marketHours';
 
 // Render today's session hours in the device's local timezone, e.g.
