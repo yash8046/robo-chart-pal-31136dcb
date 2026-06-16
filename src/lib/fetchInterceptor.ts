@@ -30,13 +30,20 @@ export function installFetchInterceptor() {
           ? input.toString()
           : (input as Request).url;
 
-    const isOurBackend =
-      url.includes('.supabase.co') ||
-      url.includes('.supabase.in') ||
-      url.includes('/functions/v1/');
+    // Only inject version headers on calls to OUR version-check endpoint.
+    //
+    // Why narrow: each Supabase Edge Function hard-codes its
+    // `Access-Control-Allow-Headers` list. Adding `x-app-*` to a function
+    // that doesn't advertise those headers makes the browser block the
+    // request after CORS preflight — which broke market-movers,
+    // yahoo-finance and everything else (empty movers, $0 prices). Only
+    // version-check is configured to accept these headers. Server-side
+    // enforcement still works: version-check returns 426 → UpdateGate
+    // blocks the entire UI.
+    const isVersionCheck = url.includes('/functions/v1/version-check');
 
     let nextInit = init;
-    if (isOurBackend) {
+    if (isVersionCheck) {
       const baseHeaders = appVersionHeaders();
       const headers = new Headers(init.headers || (typeof input !== 'string' && !(input instanceof URL) ? (input as Request).headers : undefined));
       for (const [k, v] of Object.entries(baseHeaders)) headers.set(k, v);
