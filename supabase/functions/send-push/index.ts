@@ -78,12 +78,17 @@ async function sendFcm(
       webpush: { headers: { Urgency: 'high' } },
     },
   };
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(message),
-  });
-  return { ok: res.ok, status: res.status, body: await res.text() };
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(message),
+    });
+    return { ok: res.ok, status: res.status, body: await res.text() };
+  } catch (e) {
+    // Network error → treat as transient (status 0).
+    return { ok: false, status: 0, body: String((e as any)?.message || e) };
+  }
 }
 
 // H2 fix: evaluate quiet hours in the USER's notification_timezone (from
