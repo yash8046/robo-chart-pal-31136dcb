@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import DesktopLayout from '@/components/DesktopLayout';
-import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, X, Lock, AlertTriangle, Flame, CalendarCheck, Gem, Sparkles, CheckCircle2, Wallet, TrendingUp, History } from 'lucide-react';
+import { ArrowLeft, Crown, Zap, Star, Play, ShoppingCart, Gift, Loader2, Check, X, AlertTriangle, Flame, CalendarCheck, Gem, Sparkles, CheckCircle2, Wallet, TrendingUp, History } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopBar from '@/components/TopBar';
 import { useCredits } from '@/hooks/useCredits';
@@ -53,6 +53,13 @@ const PLAN_META: Record<PlanCode, { name: string; icon: typeof Zap; tone: 'start
   elite: { name: 'Elite', icon: Crown, tone: 'pro',     ctaLabel: 'Go Elite',    featuresKey: 'pro' },
 };
 const PLAN_ORDER: PlanCode[] = ['basic', 'pro', 'elite'];
+
+const CURRENT_PLAN_ICON: Record<PlanType, { icon: typeof Zap; bg: string; color: string }> = {
+  starter: { icon: Sparkles, bg: 'hsl(var(--primary) / 0.10)', color: 'hsl(var(--primary))' },
+  starter_plus: { icon: Zap, bg: 'hsl(var(--warning) / 0.12)', color: 'hsl(var(--warning))' },
+  trader: { icon: Star, bg: 'hsl(var(--primary) / 0.12)', color: 'hsl(var(--primary))' },
+  pro: { icon: Crown, bg: 'hsl(var(--gain) / 0.12)', color: 'hsl(var(--gain))' },
+};
 
 const CREDIT_PACK_DEFS = [
   { credits: 25,  planCode: 'credits_25'  as const, productId: PLAY_PRODUCT_IDS.topups.credits_25,  best: false },
@@ -1022,12 +1029,18 @@ export default function CreditsPage() {
                   <div className="relative px-5 pt-5 pb-4">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
-                          style={{ background: 'hsl(var(--warning) / 0.10)' }}
-                        >
-                          <Lock className="h-[18px] w-[18px] text-warning" />
-                        </div>
+                        {(() => {
+                          const meta = CURRENT_PLAN_ICON[plan] || CURRENT_PLAN_ICON.starter;
+                          const PlanIcon = meta.icon;
+                          return (
+                            <div
+                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+                              style={{ background: meta.bg }}
+                            >
+                              <PlanIcon className="h-[18px] w-[18px]" style={{ color: meta.color }} />
+                            </div>
+                          );
+                        })()}
                         <div className="min-w-0">
                           <h3 className="text-[20px] font-bold leading-tight tracking-tight text-foreground">
                             {planLimits.label} Plan
