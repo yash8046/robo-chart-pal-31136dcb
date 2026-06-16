@@ -270,7 +270,8 @@ export default function TradeBottomSheet({ open, onClose, side, symbol, yahooSym
   })();
 
   const errorMsg = qty > 0 ? (
-    !tradingEnabled ? 'Paper trading is temporarily disabled'
+    isGuestMode() ? 'Please sign in to place orders'
+      : !tradingEnabled ? 'Paper trading is temporarily disabled'
       : orderType === 'bracket' && !bracketValid && slValue > 0 && tpValue > 0
       ? getBracketErrorMessage(bracketCalc.validSL, bracketCalc.validTP)
       : orderType === 'bracket' && heldQty === 0 ? 'No shares to sell'
