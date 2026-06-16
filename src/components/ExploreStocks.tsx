@@ -4,8 +4,6 @@ import { supabase } from '@/integrations/supabase/client';
 import StockGridSection, { type StockGridItem } from '@/components/StockGridSection';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { useUserRegion } from '@/hooks/useUserRegion';
-import { useAuth } from '@/contexts/AuthContext';
-import { useTradingStore } from '@/stores/tradingStore';
 import { getMarketOpenCloseUtc, detectUserTimezone } from '@/lib/marketHours';
 
 // Render today's session hours in the device's local timezone, e.g.
@@ -36,37 +34,6 @@ interface MarketMovers {
   losers: MarketStock[];
 }
 
-const FALLBACK_MOVERS: Record<MarketKey, MarketMovers> = {
-  US: {
-    gainers: [
-      { symbol: 'NVDA', name: 'NVIDIA', price: 0, change: 0 },
-      { symbol: 'AAPL', name: 'Apple', price: 0, change: 0 },
-      { symbol: 'MSFT', name: 'Microsoft', price: 0, change: 0 },
-      { symbol: 'GOOGL', name: 'Alphabet', price: 0, change: 0 },
-    ],
-    losers: [
-      { symbol: 'TSLA', name: 'Tesla', price: 0, change: 0 },
-      { symbol: 'META', name: 'Meta', price: 0, change: 0 },
-      { symbol: 'AMZN', name: 'Amazon', price: 0, change: 0 },
-      { symbol: 'NFLX', name: 'Netflix', price: 0, change: 0 },
-    ],
-  },
-  IN: {
-    gainers: [
-      { symbol: 'RELIANCE', name: 'Reliance', price: 0, change: 0 },
-      { symbol: 'TCS', name: 'TCS', price: 0, change: 0 },
-      { symbol: 'HDFCBANK', name: 'HDFC Bank', price: 0, change: 0 },
-      { symbol: 'INFY', name: 'Infosys', price: 0, change: 0 },
-    ],
-    losers: [
-      { symbol: 'SBIN', name: 'SBI', price: 0, change: 0 },
-      { symbol: 'ICICIBANK', name: 'ICICI Bank', price: 0, change: 0 },
-      { symbol: 'LT', name: 'L&T', price: 0, change: 0 },
-      { symbol: 'MARUTI', name: 'Maruti Suzuki', price: 0, change: 0 },
-    ],
-  },
-};
-
 // Hydrate in-memory cache from localStorage on module load
 // v2 key: previous cache lacked `spark` arrays — bump to invalidate stale entries.
 const MOVERS_CACHE_KEY = 'explore-movers-cache-v2';
@@ -85,17 +52,10 @@ function persistMoversCache() {
 
 export default function ExploreStocks() {
   const navigate = useNavigate();
-  const usFlagEnabled = useFeatureEnabled('us_market_enabled');
+  const usEnabled = useFeatureEnabled('us_market_enabled');
   const inEnabled = useFeatureEnabled('india_market_enabled', true);
   const { user_region } = useUserRegion();
-  const { user, isGuest } = useAuth();
-  const marketRegion = useTradingStore((s) => s.marketRegion);
-  // Guests have no user_region in DB — honour their active market region from
-  // the trading store so a guest in "Global" mode sees US movers first.
-  const usFirst = (!user || isGuest)
-    ? marketRegion === 'US'
-    : user_region === 'GLOBAL';
-  const usEnabled = usFlagEnabled || usFirst;
+  const usFirst = user_region === 'GLOBAL';
   const [markets, setMarkets] = useState<Record<MarketKey, MarketMovers>>({
     IN: { gainers: [], losers: [] },
     US: { gainers: [], losers: [] },
@@ -155,7 +115,6 @@ export default function ExploreStocks() {
 
       if (!inHasData && !usHasData) {
         console.warn('market-movers: empty response for both markets, keeping cached data');
-        setMarkets({ IN: moversCache.IN?.data || FALLBACK_MOVERS.IN, US: moversCache.US?.data || FALLBACK_MOVERS.US });
       }
     } catch (e) {
       console.warn('Failed to fetch market movers (keeping cached):', e);
@@ -172,10 +131,7 @@ export default function ExploreStocks() {
 
   (ExploreStocks as any).__refresh = () => fetchMovers(true);
 
-  const visibleMarkets = {
-    IN: (markets.IN.gainers.length || markets.IN.losers.length) ? markets.IN : FALLBACK_MOVERS.IN,
-    US: (markets.US.gainers.length || markets.US.losers.length) ? markets.US : FALLBACK_MOVERS.US,
-  };
+  if (!loading && Object.values(markets).every((market) => market.gainers.length === 0 && market.losers.length === 0)) return null;
 
   const SkeletonCards = () => (
     <div className="grid grid-cols-2 gap-3">
@@ -247,8 +203,8 @@ export default function ExploreStocks() {
     </div>
   );
 
-  const inSection = inEnabled ? <MarketSection key="IN" market="IN" label="India" exchange="NSE" gainers={visibleMarkets.IN.gainers} losers={visibleMarkets.IN.losers} /> : null;
-  const usSection = usEnabled ? <MarketSection key="US" market="US" label="US" exchange="NYSE · NASDAQ" gainers={visibleMarkets.US.gainers} losers={visibleMarkets.US.losers} /> : null;
+  const inSection = inEnabled ? <MarketSection key="IN" market="IN" label="India" exchange="NSE" gainers={markets.IN.gainers} losers={markets.IN.losers} /> : null;
+  const usSection = usEnabled ? <MarketSection key="US" market="US" label="US" exchange="NYSE · NASDAQ" gainers={markets.US.gainers} losers={markets.US.losers} /> : null;
 
   // GLOBAL accounts: show US first, but still surface India movers below since
   // Global users can hold both .NS and US tickers.

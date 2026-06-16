@@ -65,7 +65,7 @@ async function recordPurchaseLedger(
 
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version, x-google-play-webhook-token, x-app-version, x-app-build, x-app-platform, x-app-env",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version, x-google-play-webhook-token",
 };
 
 const PACKAGE_NAME = "com.algo.insight";
