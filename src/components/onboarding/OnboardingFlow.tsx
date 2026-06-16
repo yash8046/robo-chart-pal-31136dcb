@@ -596,7 +596,7 @@ function StepProfile({
           </div>
         </Field>
 
-        <Field label="Contact number" required>
+        <Field label="Contact number" required hint={!phoneValid && profile.contact_number ? 'Enter at least 10 digits' : undefined}>
           <input
             type="tel"
             inputMode="tel"
