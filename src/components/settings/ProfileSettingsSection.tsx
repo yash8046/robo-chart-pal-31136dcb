@@ -82,6 +82,7 @@ export default function ProfileSettingsSection({
     setSaving(true);
     const payload: ProfileUpdate = {
       full_name: row.full_name?.trim() || null,
+      age: row.age ?? null,
       gender: row.gender || null,
       contact_number: row.contact_number?.trim() || null,
       country: row.country || null,
