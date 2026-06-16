@@ -22,6 +22,7 @@ const GENDERS = [
 
 type ProfileRow = {
   full_name: string | null;
+  age: number | null;
   gender: string | null;
   contact_number: string | null;
   country: string | null;
@@ -32,13 +33,14 @@ type ProfileRow = {
 type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
 
 const EMPTY: ProfileRow = {
-  full_name: '', gender: '', contact_number: '', country: 'India',
+  full_name: '', age: null, gender: '', contact_number: '', country: 'India',
   notification_timezone: detectUserTimezone(), theme_preference: 'system',
 };
 
 function isEqual(a: ProfileRow, b: ProfileRow) {
-  return (['full_name','gender','contact_number','country','notification_timezone'] as const)
-    .every(k => (a[k] || '') === (b[k] || ''));
+  const strKeys = ['full_name','gender','contact_number','country','notification_timezone'] as const;
+  if (!strKeys.every(k => (a[k] || '') === (b[k] || ''))) return false;
+  return (a.age ?? null) === (b.age ?? null);
 }
 
 export default function ProfileSettingsSection({
@@ -57,7 +59,7 @@ export default function ProfileSettingsSection({
     (async () => {
       const { data } = await supabase
         .from('profiles')
-        .select('full_name,gender,contact_number,country,notification_timezone,theme_preference')
+        .select('full_name,age,gender,contact_number,country,notification_timezone,theme_preference')
         .eq('id', user.id).maybeSingle();
       if (data) {
         const merged = { ...EMPTY, ...data };
@@ -80,6 +82,7 @@ export default function ProfileSettingsSection({
     setSaving(true);
     const payload: ProfileUpdate = {
       full_name: row.full_name?.trim() || null,
+      age: row.age ?? null,
       gender: row.gender || null,
       contact_number: row.contact_number?.trim() || null,
       country: row.country || null,
@@ -120,6 +123,15 @@ export default function ProfileSettingsSection({
           <Field label="Full name">
             <input className="ps-input" value={row.full_name || ''} maxLength={80}
               onChange={(e) => setRow(r => ({ ...r, full_name: e.target.value }))} />
+          </Field>
+          <Field label="Age">
+            <input className="ps-input" type="number" inputMode="numeric" min={1} max={120}
+              value={row.age ?? ''}
+              onChange={(e) => {
+                const v = e.target.value.replace(/[^\d]/g, '').slice(0, 3);
+                const n = v === '' ? null : Math.min(120, Math.max(1, parseInt(v, 10)));
+                setRow(r => ({ ...r, age: n }));
+              }} />
           </Field>
           <Field label="Gender">
             <select className="ps-input" value={row.gender || ''}
