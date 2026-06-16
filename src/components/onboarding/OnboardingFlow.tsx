@@ -764,6 +764,33 @@ function StepNotificationConfig({
       />
 
       <div className="space-y-3">
+        {/* Trading & account alerts (v5.0) — these fire from your own positions/orders */}
+        <div className="rounded-2xl border border-border/50 p-4 bg-card/60">
+          <div className="flex items-center gap-2 mb-3">
+            <span className="text-lg">⚡</span>
+            <p className="text-[13px] font-bold text-foreground">Trading & account alerts</p>
+          </div>
+          <Row label="Price alerts" desc="When a symbol crosses your set price" checked={prefs.price_alerts} onChange={(v) => onPrefs({ price_alerts: v })} />
+          <Row label="Watchlist movers" desc="Any watchlist symbol moving ≥3% today" checked={prefs.watchlist_alerts} onChange={(v) => onPrefs({ watchlist_alerts: v })} />
+          <Row label="Portfolio movers" desc="A holding moves ≥3% today" checked={prefs.portfolio_updates} onChange={(v) => onPrefs({ portfolio_updates: v })} />
+          <Row label="Limit order filled" desc="Your limit BUY/SELL order executes" checked={prefs.limit_filled} onChange={(v) => onPrefs({ limit_filled: v })} />
+          <Row label="Stop-loss hit" desc="A stop-loss order triggers" checked={prefs.stop_loss_hit} onChange={(v) => onPrefs({ stop_loss_hit: v })} />
+          <Row label="Target / take-profit hit" desc="A take-profit order fills" checked={prefs.take_profit_hit} onChange={(v) => onPrefs({ take_profit_hit: v })} />
+          <Row label="SIP updates" desc="SIP allocation executed or failed" checked={prefs.sip_updates} onChange={(v) => onPrefs({ sip_updates: v })} last />
+        </div>
+
+        {/* Insights, education & announcements */}
+        <div className="rounded-2xl border border-border/50 p-4 bg-card/60">
+          <div className="flex items-center gap-2 mb-3">
+            <span className="text-lg">💡</span>
+            <p className="text-[13px] font-bold text-foreground">Insights & updates</p>
+          </div>
+          <Row label="AI insights" desc="Observational chart & pattern insights" checked={prefs.ai_insights} onChange={(v) => onPrefs({ ai_insights: v })} />
+          <Row label="Market insights" desc="Top gainers, losers, crypto movers" checked={prefs.market_insights} onChange={(v) => onPrefs({ market_insights: v })} />
+          <Row label="Learning tips" desc="Daily educational nuggets" checked={prefs.education} onChange={(v) => onPrefs({ education: v })} />
+          <Row label="App announcements" desc="New features & important updates" checked={prefs.announcements} onChange={(v) => onPrefs({ announcements: v })} last />
+        </div>
+
         {prefs.selected_notification_markets.includes('IN') && (
           <StockMarketCard market="IN" timezone={timezone} slots={prefs.market_schedule_preferences['IN'] || {}} onSlot={(s, v) => setSlot('IN', s, v)} />
         )}
