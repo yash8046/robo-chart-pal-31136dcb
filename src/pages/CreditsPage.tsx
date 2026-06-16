@@ -597,6 +597,16 @@ export default function CreditsPage() {
   const isLowCredits = totalCredits <= 2;
   const currentPlanLabel = planLimits.label === 'Free' ? 'Free Plan' : `${planLimits.label} Plan`;
   const isPaidPlan = plan !== 'starter';
+
+  const unavailableFeatures = useMemo(() => {
+    const map: Record<PlanType, string[]> = {
+      starter: ['Unlimited SIPs', 'Full Trade History', 'Detailed AI', 'US Backtests', 'Ad-Free'],
+      starter_plus: ['Unlimited SIPs', 'Detailed AI', 'US Backtests', 'Ad-Free'],
+      trader: ['Advanced AI', 'Export Reports', 'Smart Alerts', 'Strategy Comparison'],
+      pro: [],
+    };
+    return map[plan] || [];
+  }, [plan]);
   const billingEnd = subscription?.billing_cycle_end ? new Date(subscription.billing_cycle_end) : null;
   const planExpiryInfo = isPaidPlan && billingEnd
     ? (() => {
