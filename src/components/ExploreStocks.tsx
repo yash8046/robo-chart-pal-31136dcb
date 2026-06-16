@@ -57,7 +57,13 @@ export default function ExploreStocks() {
   const usEnabled = useFeatureEnabled('us_market_enabled');
   const inEnabled = useFeatureEnabled('india_market_enabled', true);
   const { user_region } = useUserRegion();
-  const usFirst = user_region === 'GLOBAL';
+  const { user, isGuest } = useAuth();
+  const marketRegion = useTradingStore((s) => s.marketRegion);
+  // Guests don't have a server-side user_region; use their chosen marketRegion
+  // (set by GuestRegionPicker) to decide ordering.
+  const usFirst = (!user || isGuest)
+    ? marketRegion === 'US'
+    : user_region === 'GLOBAL';
   const [markets, setMarkets] = useState<Record<MarketKey, MarketMovers>>({
     IN: { gainers: [], losers: [] },
     US: { gainers: [], losers: [] },
