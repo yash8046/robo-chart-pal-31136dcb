@@ -45,6 +45,19 @@ type NotifPrefs = {
   breaking_news: boolean;
   major_price_moves: boolean;
   daily_summary: boolean;
+  // Trading & account alerts (added v5.0)
+  price_alerts: boolean;
+  watchlist_alerts: boolean;
+  portfolio_updates: boolean;
+  limit_filled: boolean;
+  stop_loss_hit: boolean;
+  take_profit_hit: boolean;
+  sip_updates: boolean;
+  // Insight & content alerts
+  ai_insights: boolean;
+  market_insights: boolean;
+  education: boolean;
+  announcements: boolean;
 };
 
 const DEFAULT_PREFS: NotifPrefs = {
@@ -60,6 +73,17 @@ const DEFAULT_PREFS: NotifPrefs = {
   breaking_news: false,
   major_price_moves: true,
   daily_summary: true,
+  price_alerts: true,
+  watchlist_alerts: true,
+  portfolio_updates: true,
+  limit_filled: true,
+  stop_loss_hit: true,
+  take_profit_hit: true,
+  sip_updates: true,
+  ai_insights: true,
+  market_insights: true,
+  education: false,
+  announcements: true,
 };
 
 const TOTAL_STEPS = 8; // Welcome, Region, Profile, Markets, NotifConfig, Theme, Permission, Complete
@@ -126,6 +150,17 @@ export default function OnboardingFlow({ onComplete }: { onComplete: () => void 
       breaking_news: next.breaking_news,
       major_price_moves: next.major_price_moves,
       daily_summary: next.daily_summary,
+      price_alerts: next.price_alerts,
+      watchlist_alerts: next.watchlist_alerts,
+      portfolio_updates: next.portfolio_updates,
+      limit_filled: next.limit_filled,
+      stop_loss_hit: next.stop_loss_hit,
+      take_profit_hit: next.take_profit_hit,
+      sip_updates: next.sip_updates,
+      ai_insights: next.ai_insights,
+      market_insights: next.market_insights,
+      education: next.education,
+      announcements: next.announcements,
     }, { onConflict: 'user_id' });
   };
 
