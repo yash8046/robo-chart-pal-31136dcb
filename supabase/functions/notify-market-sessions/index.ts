@@ -239,10 +239,15 @@ Deno.serve(async (req) => {
     }
 
     if (wantsCrypto) {
+      // F-05: crypto is 24x7 and global — anchor slots to a fixed reference
+      // timezone (IST) instead of each user's local zone. Otherwise the same
+      // user who travels (or whose device TZ changes) gets a second
+      // `morning_brief` in the same calendar day.
+      const cryptoLocal = getZoneInfo(now, "Asia/Kolkata");
       const cryptoPrefs = (u.market_schedule_preferences || {}).CRYPTO || {};
       for (const s of CRYPTO_SLOTS) {
         if (cryptoPrefs[s.id] === false) continue;
-        if (Math.abs(userLocal.minutesOfDay - s.minute) > TOLERANCE) continue;
+        if (Math.abs(cryptoLocal.minutesOfDay - s.minute) > TOLERANCE) continue;
         const key = `CRYPTO__${s.id}`;
         if (!cryptoBuckets.has(key)) cryptoBuckets.set(key, { slot: s, userIds: [] });
         cryptoBuckets.get(key)!.userIds.push(u.user_id);
