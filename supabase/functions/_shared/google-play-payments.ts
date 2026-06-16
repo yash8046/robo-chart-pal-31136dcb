@@ -443,7 +443,7 @@ export async function verifyAndProcessGooglePlayPurchase(input: {
       _purchase_state: "pending_verification",
       _acknowledged: false,
       _consumed: false,
-      _expires_at: null,
+      _expires_at: input.productType === "subs" ? fallbackSubExpiry(input.productId, normalizePurchaseTime(input.purchaseTime)) : null,
       _credits: fallbackCredits,
       _plan: fallbackPlan?.plan ?? null,
       _monthly_credits: fallbackPlan?.monthly ?? null,
