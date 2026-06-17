@@ -299,7 +299,7 @@ export default function Portfolio() {
                         </div>
                         <div className="mt-3 grid grid-cols-2 gap-2">
                           <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setStockTrade({ side: 'buy', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 rounded-xl bg-gain/10 py-2 text-[11px] font-bold text-gain active:scale-95 transition-transform">Buy more</button>
-                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setStockTrade({ side: 'sell', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell</button>
+                          <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setStockTrade({ side: 'sell', symbol: pos.symbol, price: pos.currentPrice }); }} className="min-h-11 rounded-xl bg-loss/10 py-2 text-[11px] font-bold text-loss active:scale-95 transition-transform">Sell more</button>
                         </div>
                       </div>
                     );
