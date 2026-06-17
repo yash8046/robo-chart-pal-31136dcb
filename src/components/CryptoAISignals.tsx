@@ -617,7 +617,7 @@ export default function CryptoAISignals() {
 
           <div className="text-center space-y-1">
             <div className="text-[14px] font-bold text-foreground tracking-tight">Ready to analyze</div>
-            <div className="text-[10px] text-muted-foreground/70">{selectedPair} · {selectedInterval}</div>
+            <div className="text-[10px] text-muted-foreground/70">{selectedPair}</div>
           </div>
 
           {/* PREMIUM Generate Insight button */}
