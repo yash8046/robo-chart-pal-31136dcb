@@ -243,7 +243,7 @@ export default function CreditsPage() {
       const playMonthly = period === 'yearly' ? playPrices.get(monthlyProductId) : null;
       let priceLabel: string;
       if (isNative) {
-        priceLabel = play?.formattedPrice || PRICE_SKELETON;
+        priceLabel = cleanPlayPrice(play?.formattedPrice) || PRICE_SKELETON;
       } else {
         priceLabel = row ? formatLocalPrice(row.amount, symbol, currency) : PRICE_SKELETON;
       }
