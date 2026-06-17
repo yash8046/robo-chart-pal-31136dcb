@@ -392,8 +392,26 @@ Deno.serve(async (req) => {
       });
     }
 
+    // For broadcasts, write the notification-center row unconditionally —
+    // the in-app feed (broadcast_notifications) is a global feed shown to all
+    // users regardless of per-user category opt-in or daily cap. Per-user
+    // filtering below only gates the FCM push fan-out, not the stored row.
+    if (isBroadcast && !skip_center) {
+      const notifData0 = { ...(data || {}), ...(phase ? { phase } : {}) };
+      const notifPayload0 = Object.keys(notifData0).length ? notifData0 : null;
+      const { error: insErr0 } = await admin.from('broadcast_notifications').insert({
+        category: category || 'announcement',
+        title, body,
+        data: notifPayload0,
+      });
+      // 23505 = unique violation from the dedupe partial index — safe to ignore.
+      if (insErr0 && (insErr0 as any).code !== '23505') {
+        console.warn('[send-push] broadcast insert err (early)', insErr0);
+      }
+    }
+
     if (!targetUserIds.length) {
-      return new Response(JSON.stringify({ sent: 0, skipped: 'opt-out or capped' }), {
+      return new Response(JSON.stringify({ sent: 0, skipped: 'opt-out or capped', broadcast_stored: isBroadcast }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
