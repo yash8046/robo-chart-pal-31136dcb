@@ -613,10 +613,40 @@ export default function CreditsPage() {
 
   const unavailableFeatures = useMemo(() => {
     const map: Record<PlanType, string[]> = {
-      starter: ['Unlimited SIPs', 'Full Trade History', 'Detailed AI', 'US Backtests', 'Ad-Free'],
+      starter: [],
       starter_plus: ['Unlimited SIPs', 'Detailed AI', 'US Backtests', 'Ad-Free'],
-      trader: ['Advanced AI', 'Export Reports', 'Smart Alerts', 'Strategy Comparison'],
+      trader: [],
       pro: [],
+    };
+    return map[plan] || [];
+  }, [plan]);
+
+  // Full feature list shown on the "current plan" card for paid Pro / Elite users.
+  const availableFeatures = useMemo(() => {
+    const map: Record<PlanType, string[]> = {
+      starter: [],
+      starter_plus: [],
+      trader: [
+        'Unlimited SIPs',
+        'Full Trade History',
+        'Detailed AI Reports',
+        'Priority Analysis',
+        'Ad-Free Experience',
+        'US Stock Backtests',
+        '100 Monthly Credits',
+      ],
+      pro: [
+        'Unlimited SIPs',
+        'Full Trade History',
+        'Advanced AI Reports',
+        'Priority Processing',
+        'Ad-Free Experience',
+        'US Stock Backtests',
+        'Export Reports',
+        'Smart Alerts',
+        'Strategy Comparison',
+        '250 Monthly Credits',
+      ],
     };
     return map[plan] || [];
   }, [plan]);
