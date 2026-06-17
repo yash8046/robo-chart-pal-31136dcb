@@ -111,7 +111,7 @@ async function buildMarketSnapshot(supabase: any, market: Market): Promise<Snap 
   const p = (async (): Promise<Snap | null> => {
     try {
       const { data, error } = await supabase.functions.invoke("market-movers", {
-        body: { region: market },
+        body: { market },
       });
       if (error || !data) return null;
       const norm = (s: any) => {
