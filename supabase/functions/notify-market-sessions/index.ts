@@ -273,6 +273,17 @@ Deno.serve(async (req) => {
     return "market_open";
   };
 
+  const sessionData = (market: Market | "CRYPTO", slotId: string, dedupeKey: string) => {
+    const preferenceCategory = slotCategory(slotId);
+    return {
+      market,
+      slot: slotId,
+      preference_category: preferenceCategory,
+      type: preferenceCategory,
+      dedupe_key: dedupeKey,
+    };
+  };
+
   // Fan out — one invoke per bucket, all in parallel.
   const tasks: Promise<any>[] = [];
   let pushed = 0;
@@ -282,9 +293,10 @@ Deno.serve(async (req) => {
     tasks.push((async () => {
       const snap = await buildMarketSnapshot(supabase, market);
       const { title, body } = marketSlotCopy(slot.id, MARKETS[market], snapToMover(snap));
+      const dedupeKey = `${market}_${slot.id}_${dateKey}`;
       await supabase.functions.invoke("send-push", {
-        body: { user_ids: userIds, title, body, category: slotCategory(slot.id),
-                data: { market, slot: slot.id, dedupe_key: `${market}_${slot.id}_${dateKey}` } },
+        body: { user_ids: userIds, title, body, category: "market_session",
+                data: sessionData(market, slot.id, dedupeKey) },
       });
       pushed += userIds.length;
     })().catch((e) => console.error("[nms] stock bucket err", market, slot.id, String(e))));
@@ -295,9 +307,10 @@ Deno.serve(async (req) => {
     tasks.push((async () => {
       const snap = await buildMarketSnapshot(supabase, market);
       const { title, body } = hourlyMoversCopy(MARKETS[market], snapToMover(snap));
+      const dedupeKey = `${market}_hourly_${dateKey}_${bucket}`;
       await supabase.functions.invoke("send-push", {
-        body: { user_ids: userIds, title, body, category: "market_open",
-                data: { market, slot: "hourly", dedupe_key: `${market}_hourly_${dateKey}_${bucket}` } },
+        body: { user_ids: userIds, title, body, category: "market_session",
+                data: sessionData(market, "hourly", dedupeKey) },
       });
       pushed += userIds.length;
     })().catch((e) => console.error("[nms] hourly bucket err", market, bucket, String(e))));
@@ -308,9 +321,10 @@ Deno.serve(async (req) => {
     tasks.push((async () => {
       const snap = await buildCryptoSnapshot();
       const { title, body } = cryptoSlotCopy(slot.id, snapToMover(snap));
+      const dedupeKey = `CRYPTO_${slot.id}_${dateKey}`;
       await supabase.functions.invoke("send-push", {
-        body: { user_ids: userIds, title, body, category: slotCategory(slot.id),
-                data: { market: "CRYPTO", slot: slot.id, dedupe_key: `CRYPTO_${slot.id}_${dateKey}` } },
+        body: { user_ids: userIds, title, body, category: "market_session",
+                data: sessionData("CRYPTO", slot.id, dedupeKey) },
       });
       pushed += userIds.length;
     })().catch((e) => console.error("[nms] crypto bucket err", slot.id, String(e))));
