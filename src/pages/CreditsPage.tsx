@@ -188,6 +188,11 @@ export default function CreditsPage() {
   // On native, Google Play is the source of truth — never show DB/hardcoded
   // numbers. While Play is loading or failed, show a skeleton placeholder.
   const PRICE_SKELETON = '…';
+  // Play returns formattedPrice like "₹999.00" / "₹2,999.00". Strip trailing
+  // ".00" or ",00" so prices stay compact and don't overflow plan cards.
+  const cleanPlayPrice = (s?: string) =>
+    s ? s.replace(/([.,])00(\D|$)/g, '$2').trim() : s;
+
 
   const CREDIT_PACKS = useMemo(() => {
     const symbol = pricingPayload?.country.currency_symbol || '₹';
@@ -200,7 +205,7 @@ export default function CreditsPage() {
       let amountMajor = 0; // major-unit amount (e.g. 49.00) for backend
       if (isNative) {
         if (play?.formattedPrice && play.priceAmountMicros) {
-          price = play.formattedPrice;
+          price = cleanPlayPrice(play.formattedPrice)!;
           priceReady = true;
           amountMajor = Number(play.priceAmountMicros) / 1_000_000;
         } else {
@@ -238,7 +243,7 @@ export default function CreditsPage() {
       const playMonthly = period === 'yearly' ? playPrices.get(monthlyProductId) : null;
       let priceLabel: string;
       if (isNative) {
-        priceLabel = play?.formattedPrice || PRICE_SKELETON;
+        priceLabel = cleanPlayPrice(play?.formattedPrice) || PRICE_SKELETON;
       } else {
         priceLabel = row ? formatLocalPrice(row.amount, symbol, currency) : PRICE_SKELETON;
       }
