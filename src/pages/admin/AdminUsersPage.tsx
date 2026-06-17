@@ -837,10 +837,10 @@ function UserDrawer({ user, onClose, onMutated }: { user: UserRow; onClose: () =
             </p>
             <div className="grid grid-cols-2 gap-2">
               {[
-                { key: 'starter', label: 'Starter', variant: 'outline' as const },
-                { key: 'starter_plus', label: 'Starter (₹99)', variant: 'outline' as const },
-                { key: 'trader', label: 'Trader (₹299)', variant: 'outline' as const },
-                { key: 'pro', label: 'Pro (₹499)', variant: 'default' as const },
+                { key: 'starter', label: 'Free', variant: 'outline' as const },
+                { key: 'starter_plus', label: 'Basic (₹99)', variant: 'outline' as const },
+                { key: 'trader', label: 'Pro (₹299)', variant: 'outline' as const },
+                { key: 'pro', label: 'Elite (₹499)', variant: 'default' as const },
               ].map((p) => {
                 const current = normalizePlan(detail?.subscription?.plan ?? user.plan) === p.key;
                 return (
