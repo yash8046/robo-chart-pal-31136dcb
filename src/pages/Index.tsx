@@ -297,7 +297,7 @@ const Index = () => {
                         layoutId="desktop-tab-pill"
                         transition={{ type: 'tween', duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
                         style={{ willChange: 'transform' }}
-                        className="absolute inset-0 rounded-full bg-primary/15 ring-1 ring-primary/25 -z-10"
+                        className="absolute inset-0 rounded-full bg-primary/90 border border-primary shadow-[inset_0_1px_0_hsl(0_0%_100%/0.18)] -z-10"
                       />
                     )}
                     <tab.icon className="w-4 h-4" />
@@ -497,7 +497,7 @@ const Index = () => {
                         layoutId="home-tab-pill"
                         transition={{ type: 'tween', duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
                         style={{ willChange: 'transform' }}
-                        className="absolute inset-0 rounded-full bg-primary/15 ring-1 ring-primary/25 -z-10"
+                        className="absolute inset-0 rounded-full bg-primary/90 border border-primary shadow-[inset_0_1px_0_hsl(0_0%_100%/0.18)] -z-10"
                       />
                     )}
                     <tab.icon className="w-3.5 h-3.5" />
