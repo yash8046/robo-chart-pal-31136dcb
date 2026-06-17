@@ -427,12 +427,8 @@ Deno.serve(async (req) => {
       // silent no-op instead of an error.
       const isUniqueViolation = (err: any) => err?.code === '23505';
       if (isBroadcast) {
-        const { error: insErr } = await admin.from('broadcast_notifications').insert({
-          category: category || 'announcement',
-          title, body,
-          data: notifPayload,
-        });
-        if (insErr && !isUniqueViolation(insErr)) console.warn('[send-push] broadcast insert err', insErr);
+        // Already written unconditionally above — skip to avoid a duplicate row
+        // (the unique partial index would reject it anyway).
       } else {
         const rows = targetUserIds.map((uid) => ({
           user_id: uid,
