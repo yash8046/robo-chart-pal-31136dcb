@@ -316,7 +316,8 @@ Deno.serve(async (req) => {
       const deepLink = stockDeepLink(market, snap);
       await supabase.functions.invoke("send-push", {
         body: { user_ids: userIds, title, body, category: "market_session",
-                data: sessionData(market, slot.id, dedupeKey, deepLink) },
+                data: sessionData(market, slot.id, dedupeKey, deepLink),
+                ignore_daily_cap: true },
       });
       pushed += userIds.length;
     })().catch((e) => console.error("[nms] stock bucket err", market, slot.id, String(e))));
@@ -331,7 +332,8 @@ Deno.serve(async (req) => {
       const deepLink = stockDeepLink(market, snap);
       await supabase.functions.invoke("send-push", {
         body: { user_ids: userIds, title, body, category: "market_session",
-                data: sessionData(market, "hourly", dedupeKey, deepLink) },
+                data: sessionData(market, "hourly", dedupeKey, deepLink),
+                ignore_daily_cap: true },
       });
       pushed += userIds.length;
     })().catch((e) => console.error("[nms] hourly bucket err", market, bucket, String(e))));
@@ -346,11 +348,13 @@ Deno.serve(async (req) => {
       const deepLink = cryptoDeepLink(snap);
       await supabase.functions.invoke("send-push", {
         body: { user_ids: userIds, title, body, category: "market_session",
-                data: sessionData("CRYPTO", slot.id, dedupeKey, deepLink) },
+                data: sessionData("CRYPTO", slot.id, dedupeKey, deepLink),
+                ignore_daily_cap: true },
       });
       pushed += userIds.length;
     })().catch((e) => console.error("[nms] crypto bucket err", slot.id, String(e))));
   }
+
 
 
 
