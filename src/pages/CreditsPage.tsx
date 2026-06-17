@@ -188,10 +188,11 @@ export default function CreditsPage() {
   // On native, Google Play is the source of truth — never show DB/hardcoded
   // numbers. While Play is loading or failed, show a skeleton placeholder.
   const PRICE_SKELETON = '…';
-  // Play returns formattedPrice like "₹999.00" / "₹2,999.00". Strip trailing
-  // ".00" or ",00" so prices stay compact and don't overflow plan cards.
+  // Play returns formattedPrice like "₹999.00" / "₹2,999.00". Strip any
+  // trailing ".00" or ",00" fragment so prices stay compact and never show
+  // a useless decimal tail (works for both "₹2,999.00" and "2999.00").
   const cleanPlayPrice = (s?: string) =>
-    s ? s.replace(/([.,])00(\D|$)/g, '$2').trim() : s;
+    s ? s.replace(/[.,]00(?!\d)/g, '').trim() : s;
 
 
   const CREDIT_PACKS = useMemo(() => {
