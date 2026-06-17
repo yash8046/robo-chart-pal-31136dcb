@@ -62,7 +62,7 @@ const isUSStockRow = (stock: MasterStock) => !stock.yahoo_symbol.endsWith('.NS')
 
 const getHomeTabClass = (isActive: boolean, size: 'desktop' | 'mobile') => `relative flex items-center ${size === 'desktop' ? 'gap-2 px-5 py-2 text-[13px]' : 'gap-1.5 px-4 py-1.5 text-[12px]'} rounded-full font-semibold whitespace-nowrap transition-colors duration-200 ease-out z-10 active:scale-[0.98] ${
   isActive
-    ? 'text-primary'
+    ? 'text-primary-foreground'
     : 'text-muted-foreground hover:text-foreground'
 }`;
 
