@@ -351,7 +351,13 @@ Deno.serve(async (req) => {
         stop_loss_hit: 'stop_loss_hit',
         take_profit_hit: 'take_profit_hit',
       };
-      const col = catColumn[category];
+      let col = catColumn[category];
+      if (category === 'market_session') {
+        const sessionPref = typeof data?.preference_category === 'string' ? data.preference_category : undefined;
+        if (sessionPref && ['market_open', 'market_close', 'daily_summary'].includes(sessionPref)) {
+          col = sessionPref;
+        }
+      }
 
       if (col) {
         // F-06: require an explicit pref row with the category opted-in.
