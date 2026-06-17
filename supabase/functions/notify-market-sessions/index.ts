@@ -84,10 +84,9 @@ function hourlyShouldFire(market: Market, minutesOfDay: number): boolean {
   const { openH, openM, closeH, closeM } = MARKETS[market];
   const open = openH * 60 + openM;
   const close = closeH * 60 + closeM;
-  if (minutesOfDay <= open || minutesOfDay >= close) return false;
-  // Cron runs every 5 min. Fire only at the hourly anchor since market open
-  // (IN: :15, US: :30). The old 30-min window re-sent the same mover every
-  // 5 minutes until the bucket changed.
+  // Skip the opening window entirely — the "open" slot already covers it,
+  // otherwise users get the hourly + opening-bell pushes back-to-back.
+  if (minutesOfDay <= open + 5 || minutesOfDay >= close) return false;
   const diff = (minutesOfDay - open) % 60;
   return diff <= 2;
 }
@@ -274,15 +273,34 @@ Deno.serve(async (req) => {
     return "market_open";
   };
 
-  const sessionData = (market: Market | "CRYPTO", slotId: string, dedupeKey: string) => {
+  const sessionData = (market: Market | "CRYPTO", slotId: string, dedupeKey: string, deepLink?: string) => {
     const preferenceCategory = slotCategory(slotId);
-    return {
+    const base: Record<string, any> = {
       market,
       slot: slotId,
       preference_category: preferenceCategory,
       type: preferenceCategory,
       dedupe_key: dedupeKey,
     };
+    if (deepLink) {
+      base.deep_link = deepLink;
+      base.url = deepLink;
+    }
+    return base;
+  };
+
+  const stockDeepLink = (market: Market, snap: Snap | null): string => {
+    if (snap?.topSymbol) {
+      const sym = market === "IN" && !/\.NS$|\.BO$/i.test(snap.topSymbol)
+        ? `${snap.topSymbol}.NS`
+        : snap.topSymbol;
+      return `/stock/${encodeURIComponent(sym)}`;
+    }
+    return market === "US" ? "/stocks/us-market" : "/";
+  };
+  const cryptoDeepLink = (snap: Snap | null): string => {
+    if (snap?.topSymbol) return `/crypto/${encodeURIComponent(snap.topSymbol + "USDT")}`;
+    return "/crypto";
   };
 
   // Fan out — one invoke per bucket, all in parallel.
@@ -295,9 +313,10 @@ Deno.serve(async (req) => {
       const snap = await buildMarketSnapshot(supabase, market);
       const { title, body } = marketSlotCopy(slot.id, MARKETS[market], snapToMover(snap));
       const dedupeKey = `${market}_${slot.id}_${dateKey}`;
+      const deepLink = stockDeepLink(market, snap);
       await supabase.functions.invoke("send-push", {
         body: { user_ids: userIds, title, body, category: "market_session",
-                data: sessionData(market, slot.id, dedupeKey) },
+                data: sessionData(market, slot.id, dedupeKey, deepLink) },
       });
       pushed += userIds.length;
     })().catch((e) => console.error("[nms] stock bucket err", market, slot.id, String(e))));
@@ -309,9 +328,10 @@ Deno.serve(async (req) => {
       const snap = await buildMarketSnapshot(supabase, market);
       const { title, body } = hourlyMoversCopy(MARKETS[market], snapToMover(snap));
       const dedupeKey = `${market}_hourly_${dateKey}_${bucket}`;
+      const deepLink = stockDeepLink(market, snap);
       await supabase.functions.invoke("send-push", {
         body: { user_ids: userIds, title, body, category: "market_session",
-                data: sessionData(market, "hourly", dedupeKey) },
+                data: sessionData(market, "hourly", dedupeKey, deepLink) },
       });
       pushed += userIds.length;
     })().catch((e) => console.error("[nms] hourly bucket err", market, bucket, String(e))));
@@ -323,13 +343,15 @@ Deno.serve(async (req) => {
       const snap = await buildCryptoSnapshot();
       const { title, body } = cryptoSlotCopy(slot.id, snapToMover(snap));
       const dedupeKey = `CRYPTO_${slot.id}_${dateKey}`;
+      const deepLink = cryptoDeepLink(snap);
       await supabase.functions.invoke("send-push", {
         body: { user_ids: userIds, title, body, category: "market_session",
-                data: sessionData("CRYPTO", slot.id, dedupeKey) },
+                data: sessionData("CRYPTO", slot.id, dedupeKey, deepLink) },
       });
       pushed += userIds.length;
     })().catch((e) => console.error("[nms] crypto bucket err", slot.id, String(e))));
   }
+
 
 
   await Promise.all(tasks);

@@ -33,49 +33,65 @@ export function marketSlotCopy(
   top?: Mover | null,
 ): { title: string; body: string } {
   const star = top && Math.abs(top.ch) >= 0.01 ? top : null;
-  const starTxt = star ? `${cleanSym(star.sym)} ${pct(star.ch)}` : null;
+  const isUp = star ? star.ch >= 0 : false;
+  const absPct = star ? `${Math.abs(star.ch).toFixed(2)}%` : "";
+  const sym = star ? cleanSym(star.sym) : "";
 
   switch (slotId) {
     case "pre_open_15":
       return {
         title: `🔔 Opening bell in 15 minutes`,
         body: star
-          ? `${cleanSym(star.sym)} is already showing early momentum at ${pct(star.ch)}.`
+          ? (isUp
+              ? `${sym} is showing early strength, up ${absPct} pre-market.`
+              : `${sym} is under early pressure, down ${absPct} pre-market.`)
           : `${m.label} is about to open — today's movers are starting to emerge.`,
       };
     case "open":
       return {
         title: `${m.emoji} ${m.label} is live`,
         body: star
-          ? `${cleanSym(star.sym)} leads the early move at ${pct(star.ch)}.`
+          ? (isUp
+              ? `${sym} leads the early move, up ${absPct}.`
+              : `${sym} is the early laggard, down ${absPct}.`)
           : `Trading just started — see what's catching attention.`,
       };
     case "post_open_30":
       return {
-        title: star ? `⚡ ${cleanSym(star.sym)} stealing the spotlight` : `⚡ 30 minutes in`,
+        title: star
+          ? (isUp ? `⚡ ${sym} stealing the spotlight` : `📉 ${sym} under early pressure`)
+          : `⚡ 30 minutes in`,
         body: star
-          ? `Already ${pct(star.ch)} — see what traders are watching.`
+          ? (isUp
+              ? `Already up ${absPct} — see what traders are watching.`
+              : `Already down ${absPct} — see what's weighing on the tape.`)
           : `Early trends are forming. Tap to see today's standouts.`,
       };
     case "midday":
       return {
         title: `☀️ Midday check-in`,
         body: star
-          ? `${cleanSym(star.sym)} ${pct(star.ch)} is the name to watch right now.`
+          ? (isUp
+              ? `${sym} is leading the tape, up ${absPct}.`
+              : `${sym} is the biggest drag, down ${absPct}.`)
           : `Halfway through the session — see what's shifting.`,
       };
     case "pre_close_60":
       return {
         title: `⏳ Closing bell in 1 hour`,
         body: star
-          ? `${cleanSym(star.sym)} ${pct(star.ch)} is leading today's tape so far.`
+          ? (isUp
+              ? `${sym} is leading today's tape, up ${absPct}.`
+              : `${sym} is today's steepest fall, down ${absPct}.`)
           : `Final hour — moves often accelerate before the close.`,
       };
     case "close":
       return {
         title: `🔕 ${m.label} just closed`,
         body: star
-          ? `${cleanSym(star.sym)} ${pct(star.ch)} topped today's tape.`
+          ? (isUp
+              ? `${sym} topped today's tape, up ${absPct}.`
+              : `${sym} took the biggest hit, down ${absPct}.`)
           : `Session wrapped. Tap to see how the day finished.`,
       };
     case "eod_summary":
@@ -83,7 +99,9 @@ export function marketSlotCopy(
       return {
         title: `📊 Today's ${m.label} recap is ready`,
         body: star
-          ? `${cleanSym(star.sym)} ${pct(star.ch)} led the action. See the full story.`
+          ? (isUp
+              ? `${sym} led the action, up ${absPct}. See the full story.`
+              : `${sym} led the decliners, down ${absPct}. See the full story.`)
           : `See the day's biggest moves and what shaped the close.`,
       };
   }
@@ -96,10 +114,12 @@ export function hourlyMoversCopy(m: MarketLabel, top?: Mover | null) {
       body: `Fresh action this hour — tap to see the standouts.`,
     };
   }
-  const dir = top.ch >= 0 ? "up" : "down";
+  const isUp = top.ch >= 0;
+  const sym = cleanSym(top.sym);
+  const abs = Math.abs(top.ch).toFixed(2);
   return {
-    title: `⚡ ${cleanSym(top.sym)} stealing the spotlight`,
-    body: `${dir === "up" ? "Up" : "Down"} ${Math.abs(top.ch).toFixed(2)}% — the biggest move in ${m.label} this hour.`,
+    title: isUp ? `⚡ ${sym} stealing the spotlight` : `📉 ${sym} sliding fast`,
+    body: `${isUp ? "Up" : "Down"} ${abs}% — the biggest move in ${m.label} this hour.`,
   };
 }
 
