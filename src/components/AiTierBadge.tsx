@@ -45,6 +45,7 @@ const TIER_META = {
  * Visible indicator that the current AI response was produced by a
  * higher-quality model + deeper prompt. Free tier renders nothing by
  * default (set `showFreeHint` for an "Upgrade for deeper analysis" chip).
+ * Elite tier renders a single golden crown badge — no text label.
  */
 export default function AiTierBadge({ tier, size = 'sm', showFreeHint = false, className = '' }: Props) {
   if (!tier) return null;
@@ -69,6 +70,28 @@ export default function AiTierBadge({ tier, size = 'sm', showFreeHint = false, c
     );
   }
 
+  // Elite tier → just a golden crown, no text.
+  if (tier === 'advanced') {
+    const iconSize = size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4';
+    return (
+      <span
+        className={`inline-flex items-center justify-center rounded-full ${
+          size === 'sm' ? 'w-5 h-5' : 'w-6 h-6'
+        } ${className}`}
+        style={{
+          color: 'hsl(45 95% 60%)',
+          background: 'linear-gradient(135deg, hsl(45 95% 50% / 0.22), hsl(28 95% 55% / 0.12))',
+          border: '1px solid hsl(45 95% 60% / 0.4)',
+          boxShadow: '0 0 14px -2px hsl(45 95% 60% / 0.5)',
+        }}
+        title="Elite tier AI — deepest analysis"
+        aria-label="Elite tier"
+      >
+        <Crown className={iconSize} fill="currentColor" />
+      </span>
+    );
+  }
+
   const meta = TIER_META[tier];
   const Icon = meta.icon;
   return (
@@ -84,7 +107,7 @@ export default function AiTierBadge({ tier, size = 'sm', showFreeHint = false, c
       }}
       title={`${meta.label} tier AI — deeper model, richer analysis`}
     >
-      <Icon className={size === 'sm' ? 'w-2.5 h-2.5' : 'w-3 h-3'} fill={tier === 'advanced' ? 'currentColor' : 'none'} />
+      <Icon className={size === 'sm' ? 'w-2.5 h-2.5' : 'w-3 h-3'} />
       {meta.label}
     </span>
   );
