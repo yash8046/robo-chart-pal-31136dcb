@@ -85,10 +85,11 @@ function hourlyShouldFire(market: Market, minutesOfDay: number): boolean {
   const open = openH * 60 + openM;
   const close = closeH * 60 + closeM;
   if (minutesOfDay <= open || minutesOfDay >= close) return false;
-  // Cron runs every 30 min. Fire when within the 30-min window around each
-  // hour mark since open (e.g. open=9:15 → fires once per 9:15-10:15, 10:15-11:15...).
+  // Cron runs every 5 min. Fire only at the hourly anchor since market open
+  // (IN: :15, US: :30). The old 30-min window re-sent the same mover every
+  // 5 minutes until the bucket changed.
   const diff = (minutesOfDay - open) % 60;
-  return diff < 30;
+  return diff <= 2;
 }
 
 
