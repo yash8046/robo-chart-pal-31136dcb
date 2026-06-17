@@ -46,7 +46,7 @@ export const PLAN_LIMITS = {
     insightDepth: 'basic' as const,
   },
   starter_plus: {
-    label: 'Starter',
+    label: 'Basic',
     price: '₹99/mo',
     priceNum: 99,
     dailyCredits: 5,
@@ -67,7 +67,7 @@ export const PLAN_LIMITS = {
     insightDepth: 'basic' as const,
   },
   trader: {
-    label: 'Trader',
+    label: 'Pro',
     price: '₹299/mo',
     priceNum: 299,
     dailyCredits: 5,
@@ -88,7 +88,7 @@ export const PLAN_LIMITS = {
     insightDepth: 'standard' as const,
   },
   pro: {
-    label: 'Pro',
+    label: 'Elite',
     price: '₹499/mo',
     priceNum: 499,
     dailyCredits: 5,
