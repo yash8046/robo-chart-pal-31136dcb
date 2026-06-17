@@ -22,8 +22,8 @@ const TIER_META = {
     glow: 'transparent',
   },
   standard: {
-    // "Trader" tier
-    label: 'Trader',
+    // "Pro" tier
+    label: 'Pro',
     icon: Zap,
     color: 'hsl(199 89% 60%)',
     bg: 'linear-gradient(135deg, hsl(199 89% 50% / 0.18), hsl(199 89% 60% / 0.08))',
@@ -31,8 +31,8 @@ const TIER_META = {
     glow: '0 0 12px -2px hsl(199 89% 60% / 0.45)',
   },
   advanced: {
-    // "Pro" tier
-    label: 'Pro',
+    // "Elite" tier
+    label: 'Elite',
     icon: Crown,
     color: 'hsl(45 95% 60%)',
     bg: 'linear-gradient(135deg, hsl(45 95% 50% / 0.22), hsl(28 95% 55% / 0.12))',
