@@ -205,7 +205,7 @@ export default function Portfolio() {
               onClick={() => setActiveTab('positions')}
               className={`flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all ${
                activeTab === 'positions'
-                  ? 'bg-primary/90 text-primary-foreground backdrop-blur-md border border-primary shadow-[inset_0_1px_0_hsl(0_0%_100%/0.18)]'
+                  ? 'bg-primary/15 text-primary ring-1 ring-primary/25'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -215,7 +215,7 @@ export default function Portfolio() {
               onClick={() => setActiveTab('sips')}
               className={`flex-1 py-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
                 activeTab === 'sips'
-                  ? 'bg-primary/90 text-primary-foreground backdrop-blur-md border border-primary shadow-[inset_0_1px_0_hsl(0_0%_100%/0.18)]'
+                  ? 'bg-primary/15 text-primary ring-1 ring-primary/25'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -223,7 +223,7 @@ export default function Portfolio() {
               SIPs
               {sipPlans && sipPlans.length > 0 && (
                 <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-mono ${
-                  activeTab === 'sips' ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'
+                   activeTab === 'sips' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
                 }`}>
                   {sipPlans.filter(p => p.status === 'active').length}
                 </span>
