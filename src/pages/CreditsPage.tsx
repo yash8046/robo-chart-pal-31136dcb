@@ -205,7 +205,7 @@ export default function CreditsPage() {
       let amountMajor = 0; // major-unit amount (e.g. 49.00) for backend
       if (isNative) {
         if (play?.formattedPrice && play.priceAmountMicros) {
-          price = play.formattedPrice;
+          price = cleanPlayPrice(play.formattedPrice)!;
           priceReady = true;
           amountMajor = Number(play.priceAmountMicros) / 1_000_000;
         } else {
