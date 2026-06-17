@@ -188,10 +188,11 @@ export default function CreditsPage() {
   // On native, Google Play is the source of truth — never show DB/hardcoded
   // numbers. While Play is loading or failed, show a skeleton placeholder.
   const PRICE_SKELETON = '…';
-  // Play returns formattedPrice like "₹999.00" / "₹2,999.00". Strip trailing
-  // ".00" or ",00" so prices stay compact and don't overflow plan cards.
+  // Play returns formattedPrice like "₹999.00" / "₹2,999.00". Strip any
+  // trailing ".00" or ",00" fragment so prices stay compact and never show
+  // a useless decimal tail (works for both "₹2,999.00" and "2999.00").
   const cleanPlayPrice = (s?: string) =>
-    s ? s.replace(/([.,])00(\D|$)/g, '$2').trim() : s;
+    s ? s.replace(/[.,]00(?!\d)/g, '').trim() : s;
 
 
   const CREDIT_PACKS = useMemo(() => {
@@ -612,10 +613,40 @@ export default function CreditsPage() {
 
   const unavailableFeatures = useMemo(() => {
     const map: Record<PlanType, string[]> = {
-      starter: ['Unlimited SIPs', 'Full Trade History', 'Detailed AI', 'US Backtests', 'Ad-Free'],
+      starter: [],
       starter_plus: ['Unlimited SIPs', 'Detailed AI', 'US Backtests', 'Ad-Free'],
-      trader: ['Advanced AI', 'Export Reports', 'Smart Alerts', 'Strategy Comparison'],
+      trader: [],
       pro: [],
+    };
+    return map[plan] || [];
+  }, [plan]);
+
+  // Full feature list shown on the "current plan" card for paid Pro / Elite users.
+  const availableFeatures = useMemo(() => {
+    const map: Record<PlanType, string[]> = {
+      starter: [],
+      starter_plus: [],
+      trader: [
+        'Unlimited SIPs',
+        'Full Trade History',
+        'Detailed AI Reports',
+        'Priority Analysis',
+        'Ad-Free Experience',
+        'US Stock Backtests',
+        '100 Monthly Credits',
+      ],
+      pro: [
+        'Unlimited SIPs',
+        'Full Trade History',
+        'Advanced AI Reports',
+        'Priority Processing',
+        'Ad-Free Experience',
+        'US Stock Backtests',
+        'Export Reports',
+        'Smart Alerts',
+        'Strategy Comparison',
+        '250 Monthly Credits',
+      ],
     };
     return map[plan] || [];
   }, [plan]);
@@ -1064,8 +1095,32 @@ export default function CreditsPage() {
                     </div>
                   </div>
 
-                  {/* Unavailable Features */}
-                  {unavailableFeatures.length > 0 && (
+                  {/* Plan Features — full list for paid Pro / Elite users */}
+                  {availableFeatures.length > 0 && (
+                    <>
+                      <div className="mx-5 h-px" style={{ background: 'hsl(var(--border) / 0.25)' }} />
+                      <div className="relative px-5 py-4">
+                        <p className="mb-1 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground/60">
+                          Plan Features
+                        </p>
+                        <div className="flex flex-col">
+                          {availableFeatures.map((feature) => (
+                            <div
+                              key={feature}
+                              className="flex h-11 items-center gap-3 border-b last:border-b-0"
+                              style={{ borderColor: 'hsl(var(--border) / 0.15)' }}
+                            >
+                              <Check className="h-4 w-4 shrink-0 text-gain" strokeWidth={2.5} />
+                              <span className="text-[14px] font-medium text-foreground/90">{feature}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  {/* Unavailable Features — only for Basic plan */}
+                  {availableFeatures.length === 0 && unavailableFeatures.length > 0 && (
                     <>
                       <div className="mx-5 h-px" style={{ background: 'hsl(var(--border) / 0.25)' }} />
                       <div className="relative px-5 py-4">
@@ -1083,22 +1138,6 @@ export default function CreditsPage() {
                               <span className="text-[14px] font-medium text-foreground/80">{feature}</span>
                             </div>
                           ))}
-                        </div>
-                      </div>
-                    </>
-                  )}
-
-                  {/* All unlocked state for Pro */}
-                  {plan === 'pro' && (
-                    <>
-                      <div className="mx-5 h-px" style={{ background: 'hsl(var(--border) / 0.25)' }} />
-                      <div className="relative px-5 py-4">
-                        <p className="mb-1 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground/60">
-                          Features
-                        </p>
-                        <div className="flex h-11 items-center gap-3">
-                          <Check className="h-4 w-4 shrink-0 text-gain" strokeWidth={2.5} />
-                          <span className="text-[14px] font-medium text-foreground/80">All features unlocked</span>
                         </div>
                       </div>
                     </>
@@ -1145,6 +1184,25 @@ export default function CreditsPage() {
                           {planLimits.fullHistory ? 'Unlimited access' : 'Rolling window'}
                         </span>
                       </div>
+                      {/* Ad-Free — show on Free plan so user sees the limit clearly */}
+                      {plan === 'starter' && (
+                        <div
+                          className="col-span-2 flex flex-col gap-1 rounded-2xl p-3.5"
+                          style={{
+                            background: 'hsl(var(--background) / 0.50)',
+                            border: '1px solid hsl(var(--border) / 0.22)',
+                          }}
+                        >
+                          <Play className="h-4 w-4 text-primary mb-0.5" />
+                          <span className="text-[12px] font-medium text-muted-foreground">Ad-Free Experience</span>
+                          <span className="text-[17px] font-semibold text-foreground">
+                            {planLimits.noAds ? 'Yes' : 'No'}
+                          </span>
+                          <span className="text-[11px] font-medium text-muted-foreground/60">
+                            {planLimits.noAds ? 'No ads shown' : 'Ads supported plan'}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </section>

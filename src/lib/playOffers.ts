@@ -88,12 +88,16 @@ export function pickBestOffer(price: PlayProductPrice | undefined): OfferSelecti
   const trialPhase = best.intro.find(isFreeTrial);
   const introPhase = best.intro.find((p) => !isFreeTrial(p));
 
+  // Strip trailing ".00" / ",00" from Play's localized formatted price so
+  // badges read "₹2,999" instead of "₹2,999.00".
+  const cleanPrice = (s: string) => s.replace(/[.,]00(?!\d)/g, '').trim();
+
   let badge: string | null = null;
   if (trialPhase) {
     badge = `${periodLabel(trialPhase.billingPeriod)} free trial`;
   } else if (introPhase) {
     const cycles = introPhase.billingCycleCount || 1;
-    badge = `${introPhase.formattedPrice} for ${cycles} ${cycles === 1 ? periodLabel(introPhase.billingPeriod) : periodLabel(introPhase.billingPeriod) + 's'}`;
+    badge = `${cleanPrice(introPhase.formattedPrice)} for ${cycles} ${cycles === 1 ? periodLabel(introPhase.billingPeriod) : periodLabel(introPhase.billingPeriod) + 's'}`;
   }
 
   return {
