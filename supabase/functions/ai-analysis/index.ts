@@ -36,6 +36,17 @@ function jsonResponse(body: unknown, status = 200) {
 }
 function fpToLog(fp: any) { return { ip_hash: fp.ipHash, ua_hash: fp.uaHash, fingerprint_hash: fp.fingerprintHash, country: fp.country }; }
 function fpToAbuse(fp: any) { return { ipHash: fp.ipHash, uaHash: fp.uaHash, fingerprintHash: fp.fingerprintHash, country: fp.country }; }
+function round(n: any, d = 2): number {
+  if (typeof n !== "number" || !isFinite(n)) return 0;
+  const f = Math.pow(10, d);
+  return Math.round(n * f) / f;
+}
+async function sha1Short(input: string): Promise<string> {
+  try {
+    const buf = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(input));
+    return Array.from(new Uint8Array(buf)).slice(0, 6).map(b => b.toString(16).padStart(2, "0")).join("");
+  } catch { return "nohash"; }
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -104,8 +115,17 @@ serve(async (req) => {
     // Resolve user's plan tier — picks model + prompt depth. Free users keep current defaults.
     const tierCfg = await getAiTierForUser(userId);
 
-    // Cache key includes language so French/Hindi/etc. don't collide with English.
-    const cacheKey = `${pair}-${timeframe}-${currencySymbol}-${tierCfg.tier}-${langCode}`;
+    // Cache key includes language AND a hash of the indicator snapshot so
+    // different market states never collide (and identical states reuse cache).
+    const indicatorHash = await sha1Short(JSON.stringify({
+      p: round(indicators.price, 2), rsi: round(indicators.rsi, 1),
+      macd: round(indicators.macd, 4), s20: round(indicators.sma20, 2),
+      s50: round(indicators.sma50, 2), bbU: round(indicators.bbUpper, 2),
+      bbL: round(indicators.bbLower, 2), atr: round(indicators.atr, 4),
+      adx: round(indicators.adx, 1), rs: ruleSignal.signal,
+      rc: round(ruleSignal.confidence, 2),
+    }));
+    const cacheKey = `${pair}-${timeframe}-${currencySymbol}-${tierCfg.tier}-${langCode}-${indicatorHash}`;
     const { data: cached } = await supabase
       .from('ai_insights_cache')
       .select('result')
@@ -271,6 +291,10 @@ Provide your observational analysis as JSON.`;
             { role: "system", content: finalSystemPrompt },
             { role: "user", content: userPrompt },
           ],
+          // Determinism: same indicators → same model output (within model limits).
+          temperature: 0,
+          top_p: 1,
+          seed: 42,
           // Force JSON output → no markdown wrapping, fewer wasted tokens, faster parse
           response_format: { type: "json_object" },
           // Minimal reasoning for reasoning-capable models — cuts latency dramatically
@@ -326,11 +350,18 @@ Provide your observational analysis as JSON.`;
       const cleaned = (content || "").replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
       aiAnalysis = JSON.parse(cleaned);
       aiUsable = !!aiAnalysis && typeof aiAnalysis === "object" && !!aiAnalysis.signal;
+      // Defense-in-depth: clamp model confidence to a stable band so a single
+      // noisy reading can't swing the ensemble score by 20+ points.
+      if (aiUsable && typeof aiAnalysis.confidence === "number") {
+        const c = aiAnalysis.confidence;
+        aiAnalysis.confidence = Math.max(0.4, Math.min(0.85, c));
+      }
     } catch {
       console.error("Failed to parse AI response:", content);
       aiAnalysis = buildFallbackAnalysis(ruleSignal, indicators, assetType);
       aiUsable = false;
     }
+    console.log(`[ai-analysis] cache_miss key=${cacheKey} aiConf=${aiAnalysis?.confidence} ruleConf=${ruleSignal.confidence} signal=${aiAnalysis?.signal}`);
 
     // Consume credits ONLY if AI returned a usable, parsed response
     let consumeRes: { ok: boolean; total: number; replayed?: boolean } = { ok: false, total: pre.total };
@@ -359,15 +390,18 @@ Provide your observational analysis as JSON.`;
     const resultPayload = { ...buildResultPayload(ruleSignal, aiAnalysis, !aiUsable), aiTier: tierCfg.tier, aiTierLabel: tierCfg.label };
 
     if (aiUsable) {
-      await supabase
+      const { error: cacheErr } = await supabase
         .from("ai_insights_cache")
         .upsert({
           cache_key: cacheKey, pair, timeframe, result: resultPayload,
           created_at: new Date().toISOString(),
           expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-        }, { onConflict: "cache_key" })
-        .then(({ error }) => { if (error) console.error("Cache write error:", error); });
+        }, { onConflict: "cache_key" });
+      if (cacheErr) console.error("Cache write error:", cacheErr);
     }
+
+    const ens = (resultPayload as any)?.ensembleSignal;
+    console.log(`[ai-analysis] returning key=${cacheKey} finalConf=${ens?.confidence} method=${ens?.method}`);
 
     return new Response(JSON.stringify({
       ...resultPayload,
@@ -501,8 +535,11 @@ function computeEnsemble(
   rule: { signal: string; confidence: number; reasons: string[] },
   ai: { signal: string; confidence: number; reasoning: string; keyFactors?: string[] }
 ) {
-  const ruleWeight = 0.4;
-  const aiWeight = 0.6;
+  // Rule-based deterministic indicators dominate. AI enriches the narrative
+  // but cannot swing the score by more than a few points on its own.
+  // (User-explicit 2026-06: stability > model conviction for trading analytics.)
+  const ruleWeight = 0.75;
+  const aiWeight = 0.25;
 
   if (rule.signal === ai.signal) {
     return {
