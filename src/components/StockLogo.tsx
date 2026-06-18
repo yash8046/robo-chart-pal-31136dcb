@@ -1448,6 +1448,8 @@ export default memo(function StockLogo({ symbol, name, size = 'md', className = 
     'marico','godrejcp','pidilite','havells','siemens','bhel','bel','hal','muthoot','bob',
     'pnb','canbk','yesbank','idfc','hdfclife','sbilife',
     'shop','sq','abnb','dash','rblx','zm','ddog','roku','snap','pins','lyft','net','crwd','mdb',
+    // Tata group wordmarks
+    'tatasteel','tatainvest',
     // Precious metals — always use the bundled premium artwork, never storage favicons
     'gold','silver','palladium','platinum',
   ]);
