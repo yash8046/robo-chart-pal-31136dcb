@@ -954,14 +954,40 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
     );
   }
 
-  // ---- Tata Steel ----
+  // ---- Tata Steel (original Tata emblem) ----
   if (kind === 'tatasteel') {
     return (
       <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-        <rect width="64" height="64" rx="14" fill="#1A1F71" />
-        <text x="32" y="28" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="11" fontWeight="900" letterSpacing="-0.3">TATA</text>
-        <rect x="16" y="34" width="32" height="2" rx="1" fill="#4FC3F7" />
-        <text x="32" y="46" textAnchor="middle" dominantBaseline="middle" fill="#4FC3F7" fontFamily="Inter, Arial, sans-serif" fontSize="8" fontWeight="700" letterSpacing="1">STEEL</text>
+        <rect width="64" height="64" rx="14" fill="#0033A0" />
+        {/* Tata emblem — stylised T with flared arms */}
+        <path
+          d="M32 10
+             c-2 0-3.5 1-3.5 3
+             v12.5
+             h-10.5
+             c-2.5 0-3.5 1.2-3.5 2.8
+             c0 1.5 1 2.7 3.5 2.7
+             h10.5
+             v6
+             c-2 2-4 4-6 6
+             c-1 1-1.2 2.5 0 3.5
+             c1.2 1 2.8 0.8 3.8-0.2
+             c2.5-2.5 4.5-5 6.2-7.5
+             c1.7 2.5 3.7 5 6.2 7.5
+             c1 1 2.6 1.2 3.8 0.2
+             c1.2-1 1-2.5 0-3.5
+             c-2-2-4-4-6-6
+             v-6
+             h10.5
+             c2.5 0 3.5-1.2 3.5-2.7
+             c0-1.6-1-2.8-3.5-2.8
+             h-10.5
+             v-12.5
+             c0-2-1.5-3-3.5-3
+             z"
+          fill="#FFFFFF"
+        />
+        <text x="32" y="56" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="5.5" fontWeight="700" letterSpacing="1.5">TATA STEEL</text>
       </svg>
     );
   }
