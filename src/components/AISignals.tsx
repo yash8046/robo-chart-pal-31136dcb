@@ -415,13 +415,14 @@ function UpdatedAgo({ timestamp }: { timestamp: number }) {
   );
 }
 
-export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour = false }: { symbol?: string; yahooSymbol?: string; guidedTour?: boolean } = {}) {
-  const { selectedSymbol, selectedTimeframe, setSelectedTimeframe, marketRegion } = useTradingStore();
+export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, guidedTour = false }: { symbol?: string; yahooSymbol?: string; timeframe?: string; guidedTour?: boolean } = {}) {
+  const { selectedSymbol, selectedTimeframe, marketRegion } = useTradingStore();
   useActiveCurrency(); // re-render when display currency toggles
   const analysisSymbol = symbolProp || selectedSymbol;
+  const analysisTimeframe = timeframe || selectedTimeframe;
   const effectiveRegion: 'IN' | 'US' = yahooSymbol ? (isIndianYahooSymbol(yahooSymbol) ? 'IN' : 'US') : marketRegion;
   const displaySymbol = displayStockSymbol(analysisSymbol);
-  const { result, loading, error, refresh } = useStockAIAnalysis(analysisSymbol, selectedTimeframe, effectiveRegion, yahooSymbol);
+  const { result, loading, error, refresh } = useStockAIAnalysis(analysisSymbol, analysisTimeframe, effectiveRegion, yahooSymbol);
   const showModelConfidence = useFeatureEnabled('model_confidence_gauge');
   const showMultiTimeframe = useFeatureEnabled('multi_timeframe_analysis');
 
@@ -559,14 +560,14 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, guidedTour 
           </GlassCard>
 
           {/* Technical Summary */}
-          <TechnicalSummarySection symbol={yahooSymbol || analysisSymbol} timeframe={selectedTimeframe} marketRegion={effectiveRegion} />
+          <TechnicalSummarySection symbol={yahooSymbol || analysisSymbol} timeframe={analysisTimeframe} marketRegion={effectiveRegion} />
 
           {/* Multi-Timeframe Analysis */}
           {showMultiTimeframe && (
             <MultiTimeframeAnalysis
               symbol={yahooSymbol || analysisSymbol}
               marketRegion={effectiveRegion}
-              currentTimeframe={selectedTimeframe}
+              currentTimeframe={analysisTimeframe}
             />
           )}
 
