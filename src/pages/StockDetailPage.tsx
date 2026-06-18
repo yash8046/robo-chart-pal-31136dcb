@@ -1295,7 +1295,7 @@ export default function StockDetailPage() {
 
         {/* AI Insight Section — exact same component as stocks page */}
         <div className="px-4 pb-5">
-          <AISignals symbol={data.symbol} yahooSymbol={data.yahooSymbol} guidedTour={isGuidedTourStep} />
+          <AISignals symbol={data.symbol} yahooSymbol={data.yahooSymbol} timeframe={TF_MAP[chartTf] || 'SD_1D'} guidedTour={isGuidedTourStep} />
         </div>
       </div>
 
