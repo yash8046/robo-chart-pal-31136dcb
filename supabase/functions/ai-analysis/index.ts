@@ -524,8 +524,11 @@ function computeEnsemble(
   rule: { signal: string; confidence: number; reasons: string[] },
   ai: { signal: string; confidence: number; reasoning: string; keyFactors?: string[] }
 ) {
-  const ruleWeight = 0.4;
-  const aiWeight = 0.6;
+  // Rule-based deterministic indicators dominate. AI enriches the narrative
+  // but cannot swing the score by more than a few points on its own.
+  // (User-explicit 2026-06: stability > model conviction for trading analytics.)
+  const ruleWeight = 0.75;
+  const aiWeight = 0.25;
 
   if (rule.signal === ai.signal) {
     return {
