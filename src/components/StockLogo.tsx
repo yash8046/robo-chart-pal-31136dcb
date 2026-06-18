@@ -393,7 +393,7 @@ function pickGradient(seed: string) {
   return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
 }
 
-type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | 'bajajfin' | 'bajajauto' | 'tcs' | 'hdfcbank' | 'kotakbank' | 'tatamotors' | 'ntpc' | 'titan' | 'nvda' | 'amzn' | 'meta' | 'msft' | 'googl' | 'tsla' | 'nflx' | 'wipro' | 'sunpharma' | 'hcltech' | 'maruti' | 'adanient' | 'hindunilvr' | 'itc' | 'powergrid' | 'tatasteel' | 'coalindia' | 'asianpaint' | 'nestleind' | 'jswsteel' | 'cipla' | 'techm' | 'tatacomm' | 'abcapital' | 'mahindra' | 'visa'
+type BuiltInLogoKind = 'axis' | 'reliance' | 'sbi' | 'airtel' | 'bosch' | 'drreddy' | 'ongc' | 'infy' | 'icici' | 'sensex' | 'apple' | 'zomato' | 'lt' | 'bajajfin' | 'bajajauto' | 'tcs' | 'hdfcbank' | 'kotakbank' | 'tatamotors' | 'ntpc' | 'titan' | 'nvda' | 'amzn' | 'meta' | 'msft' | 'googl' | 'tsla' | 'nflx' | 'wipro' | 'sunpharma' | 'hcltech' | 'maruti' | 'adanient' | 'hindunilvr' | 'itc' | 'powergrid' | 'tatasteel' | 'tatainvest' | 'coalindia' | 'asianpaint' | 'nestleind' | 'jswsteel' | 'cipla' | 'techm' | 'tatacomm' | 'abcapital' | 'mahindra' | 'visa'
   | 'aal' | 'dal' | 'ual' | 'luv' | 'ba' | 'jpm' | 'bac' | 'wfc' | 'gs' | 'ms'
   | 'axp' | 'mastercard' | 'pypl' | 'coin' | 'hood' | 'sofi' | 'pltr' | 'snow' | 'crm' | 'adbe'
   | 'orcl' | 'csco' | 'ibm' | 'intc' | 'amd' | 'qcom' | 'avgo' | 'ko' | 'pep' | 'wmt'
@@ -431,7 +431,7 @@ function getBuiltInLogo(symbol: string): BuiltInLogoKind | null {
     GOOGL: 'googl', GOOG: 'googl', TSLA: 'tsla', NFLX: 'nflx',
     WIPRO: 'wipro', SUNPHARMA: 'sunpharma', HCLTECH: 'hcltech',
     MARUTI: 'maruti', ADANIENT: 'adanient', HINDUNILVR: 'hindunilvr',
-    ITC: 'itc', POWERGRID: 'powergrid', TATASTEEL: 'tatasteel',
+    ITC: 'itc', POWERGRID: 'powergrid', TATASTEEL: 'tatasteel', TATAINVEST: 'tatainvest',
     COALINDIA: 'coalindia', ASIANPAINT: 'asianpaint', NESTLEIND: 'nestleind',
     JSWSTEEL: 'jswsteel', CIPLA: 'cipla', TECHM: 'techm',
     TATACOMM: 'tatacomm', ABCAPITAL: 'abcapital',
@@ -988,6 +988,44 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
           fill="#FFFFFF"
         />
         <text x="32" y="56" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="5.5" fontWeight="700" letterSpacing="1.5">TATA STEEL</text>
+      </svg>
+    );
+  }
+
+  // ---- Tata Investment Corporation (Tata group emblem) ----
+  if (kind === 'tatainvest') {
+    return (
+      <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#0033A0" />
+        {/* Tata emblem — stylised T with flared arms */}
+        <path
+          d="M32 10
+             c-2 0-3.5 1-3.5 3
+             v12.5
+             h-10.5
+             c-2.5 0-3.5 1.2-3.5 2.8
+             c0 1.5 1 2.7 3.5 2.7
+             h10.5
+             v6
+             c-2 2-4 4-6 6
+             c-1 1-1.2 2.5 0 3.5
+             c1.2 1 2.8 0.8 3.8-0.2
+             c2.5-2.5 4.5-5 6.2-7.5
+             c1.7 2.5 3.7 5 6.2 7.5
+             c1 1 2.6 1.2 3.8 0.2
+             c1.2-1 1-2.5 0-3.5
+             c-2-2-4-4-6-6
+             v-6
+             h10.5
+             c2.5 0 3.5-1.2 3.5-2.7
+             c0-1.6-1-2.8-3.5-2.8
+             h-10.5
+             v-12.5
+             c0-2-1.5-3-3.5-3
+             z"
+          fill="#FFFFFF"
+        />
+        <text x="32" y="56" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="5" fontWeight="700" letterSpacing="1">TATA INVEST</text>
       </svg>
     );
   }
