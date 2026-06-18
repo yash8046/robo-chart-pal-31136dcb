@@ -19,10 +19,18 @@ import { AlertTriangle, ArrowUpCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 const DEFAULT_STORE_URLS: Record<string, string> = {
-  android: 'https://play.google.com/store/apps/details?id=in.algoinsight.app',
+  android: 'https://play.google.com/store/apps/details?id=com.algo.insight',
   ios: 'https://apps.apple.com/app/algo-insight/id0',
   web: 'https://www.algoinsight.in',
 };
+
+// Some legacy release rows in the DB still carry the old/wrong package id
+// (`in.algoinsight.app`) which Play Store resolves to "item not found". Rewrite
+// to the real package on the fly so a stale row can't break the update CTA.
+function normalizeStoreUrl(url: string | undefined): string | undefined {
+  if (!url) return url;
+  return url.replace('id=in.algoinsight.app', 'id=com.algo.insight');
+}
 
 function openStoreUrl(url: string | undefined) {
   const target = url || DEFAULT_STORE_URLS[PLATFORM] || DEFAULT_STORE_URLS.web;
