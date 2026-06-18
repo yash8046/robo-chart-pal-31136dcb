@@ -33,7 +33,7 @@ function normalizeStoreUrl(url: string | undefined): string | undefined {
 }
 
 function openStoreUrl(url: string | undefined) {
-  const target = url || DEFAULT_STORE_URLS[PLATFORM] || DEFAULT_STORE_URLS.web;
+  const target = normalizeStoreUrl(url) || DEFAULT_STORE_URLS[PLATFORM] || DEFAULT_STORE_URLS.web;
   try {
     if (Capacitor.isNativePlatform()) {
       window.open(target, '_system');
