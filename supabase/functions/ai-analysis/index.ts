@@ -339,11 +339,18 @@ Provide your observational analysis as JSON.`;
       const cleaned = (content || "").replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
       aiAnalysis = JSON.parse(cleaned);
       aiUsable = !!aiAnalysis && typeof aiAnalysis === "object" && !!aiAnalysis.signal;
+      // Defense-in-depth: clamp model confidence to a stable band so a single
+      // noisy reading can't swing the ensemble score by 20+ points.
+      if (aiUsable && typeof aiAnalysis.confidence === "number") {
+        const c = aiAnalysis.confidence;
+        aiAnalysis.confidence = Math.max(0.4, Math.min(0.85, c));
+      }
     } catch {
       console.error("Failed to parse AI response:", content);
       aiAnalysis = buildFallbackAnalysis(ruleSignal, indicators, assetType);
       aiUsable = false;
     }
+    console.log(`[ai-analysis] cache_miss key=${cacheKey} aiConf=${aiAnalysis?.confidence} ruleConf=${ruleSignal.confidence} signal=${aiAnalysis?.signal}`);
 
     // Consume credits ONLY if AI returned a usable, parsed response
     let consumeRes: { ok: boolean; total: number; replayed?: boolean } = { ok: false, total: pre.total };
