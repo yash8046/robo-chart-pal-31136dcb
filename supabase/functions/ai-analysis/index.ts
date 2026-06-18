@@ -379,15 +379,18 @@ Provide your observational analysis as JSON.`;
     const resultPayload = { ...buildResultPayload(ruleSignal, aiAnalysis, !aiUsable), aiTier: tierCfg.tier, aiTierLabel: tierCfg.label };
 
     if (aiUsable) {
-      await supabase
+      const { error: cacheErr } = await supabase
         .from("ai_insights_cache")
         .upsert({
           cache_key: cacheKey, pair, timeframe, result: resultPayload,
           created_at: new Date().toISOString(),
           expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-        }, { onConflict: "cache_key" })
-        .then(({ error }) => { if (error) console.error("Cache write error:", error); });
+        }, { onConflict: "cache_key" });
+      if (cacheErr) console.error("Cache write error:", cacheErr);
     }
+
+    const ens = (resultPayload as any)?.ensembleSignal;
+    console.log(`[ai-analysis] returning key=${cacheKey} finalConf=${ens?.confidence} method=${ens?.method}`);
 
     return new Response(JSON.stringify({
       ...resultPayload,
