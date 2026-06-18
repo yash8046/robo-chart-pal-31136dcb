@@ -36,6 +36,17 @@ function jsonResponse(body: unknown, status = 200) {
 }
 function fpToLog(fp: any) { return { ip_hash: fp.ipHash, ua_hash: fp.uaHash, fingerprint_hash: fp.fingerprintHash, country: fp.country }; }
 function fpToAbuse(fp: any) { return { ipHash: fp.ipHash, uaHash: fp.uaHash, fingerprintHash: fp.fingerprintHash, country: fp.country }; }
+function round(n: any, d = 2): number {
+  if (typeof n !== "number" || !isFinite(n)) return 0;
+  const f = Math.pow(10, d);
+  return Math.round(n * f) / f;
+}
+async function sha1Short(input: string): Promise<string> {
+  try {
+    const buf = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(input));
+    return Array.from(new Uint8Array(buf)).slice(0, 6).map(b => b.toString(16).padStart(2, "0")).join("");
+  } catch { return "nohash"; }
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
