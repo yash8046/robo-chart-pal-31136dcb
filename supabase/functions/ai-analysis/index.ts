@@ -280,6 +280,10 @@ Provide your observational analysis as JSON.`;
             { role: "system", content: finalSystemPrompt },
             { role: "user", content: userPrompt },
           ],
+          // Determinism: same indicators → same model output (within model limits).
+          temperature: 0,
+          top_p: 1,
+          seed: 42,
           // Force JSON output → no markdown wrapping, fewer wasted tokens, faster parse
           response_format: { type: "json_object" },
           // Minimal reasoning for reasoning-capable models — cuts latency dramatically
