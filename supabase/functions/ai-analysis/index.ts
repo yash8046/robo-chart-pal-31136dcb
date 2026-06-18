@@ -104,8 +104,17 @@ serve(async (req) => {
     // Resolve user's plan tier — picks model + prompt depth. Free users keep current defaults.
     const tierCfg = await getAiTierForUser(userId);
 
-    // Cache key includes language so French/Hindi/etc. don't collide with English.
-    const cacheKey = `${pair}-${timeframe}-${currencySymbol}-${tierCfg.tier}-${langCode}`;
+    // Cache key includes language AND a hash of the indicator snapshot so
+    // different market states never collide (and identical states reuse cache).
+    const indicatorHash = await sha1Short(JSON.stringify({
+      p: round(indicators.price, 2), rsi: round(indicators.rsi, 1),
+      macd: round(indicators.macd, 4), s20: round(indicators.sma20, 2),
+      s50: round(indicators.sma50, 2), bbU: round(indicators.bbUpper, 2),
+      bbL: round(indicators.bbLower, 2), atr: round(indicators.atr, 4),
+      adx: round(indicators.adx, 1), rs: ruleSignal.signal,
+      rc: round(ruleSignal.confidence, 2),
+    }));
+    const cacheKey = `${pair}-${timeframe}-${currencySymbol}-${tierCfg.tier}-${langCode}-${indicatorHash}`;
     const { data: cached } = await supabase
       .from('ai_insights_cache')
       .select('result')
