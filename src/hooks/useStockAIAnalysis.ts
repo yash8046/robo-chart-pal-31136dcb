@@ -6,6 +6,8 @@ import type { SentimentData, PriceRange, TimeHorizon } from './useAIAnalysis';
 import { getSmartTTL, isOnCooldown, setCooldown } from '@/lib/cacheUtils';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import { runDeterministicAnalysis } from '@/lib/analysis/confidenceEngine';
+import type { AnalysisOutput } from '@/lib/analysis/types';
 
 export interface StockAIResult {
   signal: 'buy' | 'sell' | 'hold';
@@ -39,6 +41,8 @@ export interface StockAIResult {
   aiTier?: 'free' | 'standard' | 'advanced' | null;
   modelConfidence?: number;
   timestamp: number;
+  /** Deterministic, code-driven analysis. Authoritative for bias and confidence. */
+  deterministic?: AnalysisOutput;
 }
 
 const fallbackSentiment: SentimentData = {
