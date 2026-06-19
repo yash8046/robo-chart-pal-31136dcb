@@ -3,6 +3,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { type OHLCV, generateRuleBasedSignal, predictNextPrice, computeOverallConfidence, type TradeSignal } from '@/lib/technicalIndicators';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { getCurrentLang } from '@/i18n';
+import { runDeterministicAnalysis } from '@/lib/analysis/confidenceEngine';
+import type { AnalysisOutput } from '@/lib/analysis/types';
 
 export interface SentimentData {
   news: { score: number; label: string; topHeadlines: string[] };
