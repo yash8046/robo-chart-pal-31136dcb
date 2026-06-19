@@ -135,10 +135,14 @@ export default function NotificationsMarketsSection() {
 
   const save = async (patch: Partial<Prefs>) => {
     if (!user) return;
-    setPrefs(p => ({ ...p, ...patch }));
+    const next = { ...prefs, ...patch };
+    setPrefs(next);
+    // Persist the full snapshot so a first-time INSERT doesn't leave
+    // every other column at its DB default (which would visibly reset
+    // unrelated toggles on the next load).
     await (supabase as any)
       .from('notification_preferences')
-      .upsert({ user_id: user.id, ...patch }, { onConflict: 'user_id' });
+      .upsert({ user_id: user.id, ...next, ...pushPrefs }, { onConflict: 'user_id' });
   };
 
   const toggleMarket = (m: MarketId) => {
@@ -162,7 +166,7 @@ export default function NotificationsMarketsSection() {
     setPushPrefs(next);
     await (supabase as any)
       .from('notification_preferences')
-      .upsert({ user_id: user.id, ...patch }, { onConflict: 'user_id' });
+      .upsert({ user_id: user.id, ...prefs, ...next }, { onConflict: 'user_id' });
   };
 
   const toggleSlot = (market: MarketId, slot: string, value: boolean) => {
