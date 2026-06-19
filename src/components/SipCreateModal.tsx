@@ -250,7 +250,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     // For stocks, embed the target market in `strategy` so sip-cron picks
     // the right exchange / hours / ticker suffix.
     const strategy = assetType === 'stock'
-      ? `market:${isUsStockSip ? 'US' : 'IN'}`
+      ? `market:${stockMarket}`
       : undefined;
     createSip.mutate({
       asset_type: assetType,
@@ -259,6 +259,9 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       monthly_budget: numericAmountInr,
       risk_level: 'medium',
       start_date: buildStartDate(),
+      next_run_at: nextExecDate.toISOString(),
+      next_target_date: nextExecution.targetYmd,
+      original_sip_day: sipDay,
       strategy,
     }, {
       onSuccess: () => {
