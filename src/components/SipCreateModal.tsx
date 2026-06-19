@@ -219,12 +219,16 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     hour: 'numeric', minute: '2-digit', hour12: true, timeZone: marketZone,
   }).format(nextExecDate);
   const marketTzShort = getTimeZoneShortName(nextExecDate, marketZone, execLocale);
-  const marketOpenLabel = assetType === 'crypto'
-    ? '24×7'
-    : isUsStockSip ? '10:00 AM ET' : '9:30 AM IST';
+  const userClockForExec = new Intl.DateTimeFormat(execLocale, {
+    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: userTz,
+  }).format(nextExecDate);
+  const userTzShort = getTimeZoneShortName(nextExecDate, userTz, execLocale);
+  const userClockSuffix = userTz !== marketZone
+    ? ` (${userClockForExec}${userTzShort ? ` ${userTzShort}` : ''})`
+    : '';
   const executionTimeText = assetType === 'crypto'
     ? `${marketClockForExec}${marketTzShort ? ' ' + marketTzShort : ''} (crypto runs 24×7)`
-    : `${marketClockForExec}${marketTzShort ? ' ' + marketTzShort : ''} (${marketOpenLabel})`;
+    : `${marketClockForExec}${marketTzShort ? ' ' + marketTzShort : ''}${userClockSuffix}`;
   const marketLabelForCopy = assetType === 'crypto'
     ? 'markets are always open'
     : isUsStockSip
