@@ -19,7 +19,7 @@ import SipCreateModal from '@/components/SipCreateModal';
 import SipReturnCalculator from '@/components/SipReturnCalculator';
 import { useSipPlans, useSipTransactions, useToggleSipStatus, useDeleteSip, type SipPlan } from '@/hooks/useSipData';
 import { displayStockSymbol } from '@/lib/displaySymbols';
-import { formatSipExecutionLabel } from '@/lib/sipSchedule';
+import { detectSipStockMarket, formatSipExecutionLabel } from '@/lib/sipSchedule';
 import { useUserRegion } from '@/hooks/useUserRegion';
 
 const fmtCompact = (n: number) => formatCompact(n);
@@ -69,9 +69,10 @@ function SipCard({ plan, onToggle, onDelete, userTimeZone }: { plan: SipPlan; on
           <p className={`text-xs font-semibold font-mono ${isActive ? 'text-primary' : 'text-muted-foreground'}`}>
             {isActive && plan.next_run_at
               ? (() => {
-                  const isUs = plan.asset_type !== 'crypto' && plan.strategy?.includes('market:US');
-                  const region = plan.asset_type === 'crypto' ? 'CRYPTO' : isUs ? 'US' : 'IN';
-                  return formatSipExecutionLabel(new Date(plan.next_run_at), region, userTimeZone, { includeUserTime: true });
+                  const region = plan.asset_type === 'crypto'
+                    ? 'CRYPTO'
+                    : detectSipStockMarket(plan.symbol, undefined, plan.strategy?.includes('market:US') ? 'US' : 'IN');
+                  return formatSipExecutionLabel(new Date(plan.next_run_at), region, userTimeZone, { includeUserTime: true, primaryZone: 'user' });
                 })()
               : isActive ? 'Scheduling…' : '—'}
           </p>
