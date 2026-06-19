@@ -177,10 +177,12 @@ export function useReorderDrag(
     const isMe = draggingFrom === index;
     if (!isMe) {
       return {
-        // CRITICAL on Android: 'none' (not 'manipulation') so parent overflow
-        // containers don't steal the pointer for scrolling. Without this the
-        // pinned rail intercepts touches and reorder never starts.
-        touchAction: 'none',
+        // Allow horizontal panning so the parent `overflow-x-auto` toolbar
+        // can be swiped on Android. A stationary press still fires the
+        // long-press timer (no movement = no scroll), so drag-to-reorder
+        // continues to work; once dragging starts we preventDefault on
+        // pointermove + touchmove, which fully takes over the gesture.
+        touchAction: 'pan-x',
         userSelect: 'none',
         WebkitUserSelect: 'none',
         WebkitTouchCallout: 'none',
