@@ -1,6 +1,6 @@
 // Shared types for the deterministic AI analysis engine.
 // All sub-factor scores are normalized to [-100, +100].
-// Confidence is always 0..100.
+// Confidence is always 0..100 (and hard-capped at 95).
 
 export type Bias = 'BULLISH' | 'BEARISH' | 'NEUTRAL';
 export type ConfidenceLevel = 'Low' | 'Moderate' | 'High' | 'Very High';
@@ -15,30 +15,39 @@ export type MarketStatus =
   | 'crypto_24x7';
 
 export interface FactorScores {
-  technical: number;        // trend + momentum composite
-  multiTimeframe: number;   // alignment across TFs
-  structure: number;        // HH/HL/LH/LL + S/R
+  trend: number;            // SMA/EMA stack — correlation-collapsed
+  momentum: number;         // RSI + MACD + ROC composite
   volume: number;           // RVOL + OBV + flow
-  sentiment: number;        // news + social
+  structure: number;        // HH/HL/LH/LL + S/R
+  multiTimeframe: number;   // alignment across TFs (diminishing returns)
+  sentiment: number;        // news + social (capped contribution)
   context: number;          // index / BTC dominance
+  /** Derived back-compat field = 0.6*trend + 0.4*momentum. */
+  technical: number;
 }
 
 export interface FactorWeights {
-  technical: number;
-  multiTimeframe: number;
-  structure: number;
+  trend: number;
+  momentum: number;
   volume: number;
+  structure: number;
+  multiTimeframe: number;
   sentiment: number;
   context: number;
+  /** Kept for back-compat in legacy consumers; not used in scoring. */
+  technical: number;
 }
 
+// Rebalanced weights — sentiment can no longer dominate.
 export const DEFAULT_WEIGHTS: FactorWeights = {
-  technical: 0.45,
-  multiTimeframe: 0.20,
-  structure: 0.10,
-  volume: 0.10,
-  sentiment: 0.10,
-  context: 0.05,
+  trend:          0.30,
+  momentum:       0.20,
+  volume:         0.15,
+  structure:      0.15,
+  multiTimeframe: 0.10,
+  sentiment:      0.05,
+  context:        0.05,
+  technical:      0,
 };
 
 // Multi-timeframe weights as per spec (1m=1 ... 1M=20)
@@ -62,6 +71,10 @@ export interface EngineDiagnostics {
   swingStructure: 'uptrend' | 'downtrend' | 'range' | 'transition';
   mtfAlignment: number;     // -100..+100 weighted by TIMEFRAME_WEIGHTS
   marketContextBias: number;// -100..+100
+  adx: number;              // raw ADX (0..100)
+  /** Penalties applied to confidence — itemized for explainability. */
+  penalties: Array<{ name: string; points: number }>;
+  alignedTimeframes: number;
 }
 
 export interface AnalysisOutput {
@@ -69,7 +82,7 @@ export interface AnalysisOutput {
   factorScores: FactorScores;
   weights: FactorWeights;
   rawBias: number;          // weighted sum, -100..+100
-  finalConfidence: number;  // 0..100, calibrated
+  finalConfidence: number;  // 0..95, calibrated + compressed + capped
   bias: Bias;
   confidenceLevel: ConfidenceLevel;
   riskLevel: RiskLevel;
