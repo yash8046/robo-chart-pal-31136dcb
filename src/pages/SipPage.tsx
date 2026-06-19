@@ -155,6 +155,8 @@ export default function SipPage() {
   const { data: plans, isLoading } = useSipPlans();
   const toggleStatus = useToggleSipStatus();
   const deleteSip = useDeleteSip();
+  const { notification_timezone } = useUserRegion();
+  const userTimeZone = notification_timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const activePlans = plans?.filter(p => p.status === 'active') || [];
   const pausedPlans = plans?.filter(p => p.status !== 'active') || [];
@@ -203,6 +205,7 @@ export default function SipPage() {
               <SipCard
                 key={p.id}
                 plan={p}
+                userTimeZone={userTimeZone}
                 onToggle={() => toggleStatus.mutate({ id: p.id, status: 'paused' })}
                 onDelete={() => setConfirmDeleteId(p.id)}
               />
@@ -220,6 +223,7 @@ export default function SipPage() {
               <SipCard
                 key={p.id}
                 plan={p}
+                userTimeZone={userTimeZone}
                 onToggle={() => toggleStatus.mutate({ id: p.id, status: 'active' })}
                 onDelete={() => setConfirmDeleteId(p.id)}
               />
