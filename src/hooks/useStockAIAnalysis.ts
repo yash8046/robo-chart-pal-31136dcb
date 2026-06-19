@@ -6,7 +6,7 @@ import type { SentimentData, PriceRange, TimeHorizon } from './useAIAnalysis';
 import { getSmartTTL, isOnCooldown, setCooldown } from '@/lib/cacheUtils';
 import { getUsdToInrRate } from '@/lib/exchangeRate';
 import { isFeatureEnabled } from '@/lib/featureFlags';
-import { runDeterministicAnalysis } from '@/lib/analysis/confidenceEngine';
+import { runDeterministicAnalysis, commentaryContradictsBias } from '@/lib/analysis/confidenceEngine';
 import type { AnalysisOutput } from '@/lib/analysis/types';
 
 export interface StockAIResult {
