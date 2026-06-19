@@ -22,8 +22,10 @@ import {
 import {
   type AnalysisOutput, type FactorScores, type Bias, type MarketStatus,
   type EngineDiagnostics, type ConfidenceLevel, type RiskLevel,
+  type ClassifiedFactors, type ClassifiedFactor, type DataQuality,
   DEFAULT_WEIGHTS, TIMEFRAME_WEIGHTS,
 } from './types';
+
 
 // ---------- small utils ----------
 const clamp = (v: number, lo = -100, hi = 100) => Math.max(lo, Math.min(hi, v));
