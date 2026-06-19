@@ -18,6 +18,7 @@ import MultiTimeframeAnalysis from '@/components/MultiTimeframeAnalysis';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import { useTechnicalSummary } from '@/hooks/useTechnicalSummary';
+import FactorBreakdown from '@/components/analysis/FactorBreakdown';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, getUsdToInrRate, subscribeToRate, getCachedUsdToInrRate } from '@/lib/exchangeRate';
 import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
