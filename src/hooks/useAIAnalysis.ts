@@ -61,6 +61,8 @@ export interface AIAnalysisResult {
   volatilityCategory: 'low' | 'medium' | 'high' | null;
   aiTier?: 'free' | 'standard' | 'advanced' | null;
   timestamp: number;
+  /** Deterministic, code-driven analysis. Authoritative for bias and confidence. */
+  deterministic?: AnalysisOutput;
 }
 
 const fallbackSentiment: SentimentData = {
