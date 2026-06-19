@@ -3,6 +3,8 @@ project_id = "wfqgedgfwyfnqporblww"
 [functions]
   [functions.ai-analysis]
     verify_jwt = false
+  [functions.ai-explanation]
+    verify_jwt = false
   [functions.auth-email-hook]
     verify_jwt = false
   [functions.process-email-queue]
