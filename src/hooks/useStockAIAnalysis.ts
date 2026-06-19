@@ -230,14 +230,25 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         if (expl && !expl.error) {
           deterministic.keyDrivers = expl.keyDrivers ?? [];
           deterministic.riskFactors = expl.riskFactors ?? [];
-          deterministic.commentary = expl.commentary ?? expl.summary ?? '';
+          const llmCommentary = expl.commentary ?? expl.summary ?? '';
+          // Validate: if LLM contradicts the deterministic bias, fall back.
+          deterministic.commentary = commentaryContradictsBias(llmCommentary, deterministic.bias)
+            ? deterministic.deterministicCommentary
+            : (llmCommentary || deterministic.deterministicCommentary);
+        } else {
+          deterministic.commentary = deterministic.deterministicCommentary;
         }
-      } catch { /* explanation is optional */ }
+      } catch { deterministic.commentary = deterministic.deterministicCommentary; }
 
       // Map deterministic bias -> legacy signal field (kept for back-compat UI).
       const legacySignal: 'buy' | 'sell' | 'hold' =
         deterministic.bias === 'BULLISH' ? 'buy' :
         deterministic.bias === 'BEARISH' ? 'sell' : 'hold';
+
+      // Deterministic, validated factor lists — overrides LLM text so a
+      // positive-score factor can never appear under "Bearish Factors".
+      const detPositive = deterministic.classified.bullish.map(f => `${f.name}: ${f.detail}`);
+      const detNegative = deterministic.classified.bearish.map(f => `${f.name}: ${f.detail}`);
 
       const newResult: StockAIResult = {
         signal: legacySignal,
@@ -246,7 +257,7 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         reasoning: deterministic.commentary || ensemble?.reasoning || '',
         predictedMove: ai?.predictedMove ?? (deterministic.bias === 'BULLISH' ? 'up' : deterministic.bias === 'BEARISH' ? 'down' : 'sideways'),
         riskLevel: deterministic.riskLevel.toLowerCase() as 'low' | 'medium' | 'high',
-        keyFactors: deterministic.keyDrivers.length ? deterministic.keyDrivers : (ensemble?.factors || []),
+        keyFactors: detPositive.concat(detNegative).slice(0, 5),
         targetPrice: null, // compliance: no targets
         stopLoss: null,    // compliance: no SL
         prediction,
@@ -254,8 +265,9 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         regime: ruleSignal.regime,
         riskMetrics: ruleSignal.riskMetrics,
         sentiment: aiData.sentiment || fallbackSentiment,
-        positiveFactors: aiData.positiveFactors || [],
-        negativeFactors: deterministic.riskFactors.length ? deterministic.riskFactors : (aiData.negativeFactors || []),
+        positiveFactors: detPositive,
+        negativeFactors: detNegative,
+
         priceRange: aiData.priceRange || null,
         timeHorizon: aiData.timeHorizon || null,
         volatilityCategory: (deterministic.diagnostics.volatilityRegime === 'low' ? 'low'
