@@ -248,11 +248,13 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   RMD: 'resmed.com', BIIB: 'biogen.com', MRNA: 'modernatx.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v23';
-const STORAGE_ASSET_VERSION = '20260614-spcx-revert';
+const STORAGE_KEY = 'stock-logo-resolved-v24';
+const STORAGE_ASSET_VERSION = '20260619-tata-official';
 const BUCKET = 'stock-logos';
 const ROOT_STORAGE_PRIORITY_SYMBOLS = new Set(['SBIN', 'BAJFINANCE', 'BAJAJ_AUTO', 'SUNPHARMA']);
 const LOCAL_MANUAL_LOGOS: Record<string, string> = {
+  TATASTEEL: '/stock-logos/TATASTEEL.png',
+  TATAINVEST: '/stock-logos/TATAINVEST.png',
   M_M: '/stock-logos/M_M.svg',
   META: '/stock-logos/META.svg',
   MU: '/stock-logos/MU.svg',
@@ -954,78 +956,21 @@ function BuiltInLogoMark({ kind }: { kind: NonNullable<ReturnType<typeof getBuil
     );
   }
 
-  // ---- Tata Steel (original Tata emblem) ----
+  // ---- Tata Steel / Tata Investment use official image files in public/stock-logos ----
   if (kind === 'tatasteel') {
     return (
       <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-        <rect width="64" height="64" rx="14" fill="#0033A0" />
-        {/* Tata emblem — stylised T with flared arms */}
-        <path
-          d="M32 10
-             c-2 0-3.5 1-3.5 3
-             v12.5
-             h-10.5
-             c-2.5 0-3.5 1.2-3.5 2.8
-             c0 1.5 1 2.7 3.5 2.7
-             h10.5
-             v6
-             c-2 2-4 4-6 6
-             c-1 1-1.2 2.5 0 3.5
-             c1.2 1 2.8 0.8 3.8-0.2
-             c2.5-2.5 4.5-5 6.2-7.5
-             c1.7 2.5 3.7 5 6.2 7.5
-             c1 1 2.6 1.2 3.8 0.2
-             c1.2-1 1-2.5 0-3.5
-             c-2-2-4-4-6-6
-             v-6
-             h10.5
-             c2.5 0 3.5-1.2 3.5-2.7
-             c0-1.6-1-2.8-3.5-2.8
-             h-10.5
-             v-12.5
-             c0-2-1.5-3-3.5-3
-             z"
-          fill="#FFFFFF"
-        />
-        <text x="32" y="56" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="5.5" fontWeight="700" letterSpacing="1.5">TATA STEEL</text>
+        <rect width="64" height="64" rx="14" fill="#0A0A0A" />
+        <image href="/stock-logos/TATASTEEL.png" x="5" y="20" width="54" height="16" preserveAspectRatio="xMidYMid meet" />
       </svg>
     );
   }
 
-  // ---- Tata Investment Corporation (Tata group emblem) ----
   if (kind === 'tatainvest') {
     return (
       <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-        <rect width="64" height="64" rx="14" fill="#0033A0" />
-        {/* Tata emblem — stylised T with flared arms */}
-        <path
-          d="M32 10
-             c-2 0-3.5 1-3.5 3
-             v12.5
-             h-10.5
-             c-2.5 0-3.5 1.2-3.5 2.8
-             c0 1.5 1 2.7 3.5 2.7
-             h10.5
-             v6
-             c-2 2-4 4-6 6
-             c-1 1-1.2 2.5 0 3.5
-             c1.2 1 2.8 0.8 3.8-0.2
-             c2.5-2.5 4.5-5 6.2-7.5
-             c1.7 2.5 3.7 5 6.2 7.5
-             c1 1 2.6 1.2 3.8 0.2
-             c1.2-1 1-2.5 0-3.5
-             c-2-2-4-4-6-6
-             v-6
-             h10.5
-             c2.5 0 3.5-1.2 3.5-2.7
-             c0-1.6-1-2.8-3.5-2.8
-             h-10.5
-             v-12.5
-             c0-2-1.5-3-3.5-3
-             z"
-          fill="#FFFFFF"
-        />
-        <text x="32" y="56" textAnchor="middle" dominantBaseline="middle" fill="#FFFFFF" fontFamily="Inter, Arial, sans-serif" fontSize="5" fontWeight="700" letterSpacing="1">TATA INVEST</text>
+        <rect width="64" height="64" rx="14" fill="#FFFFFF" />
+        <image href="/stock-logos/TATAINVEST.png" x="4" y="24" width="56" height="12" preserveAspectRatio="xMidYMid meet" />
       </svg>
     );
   }
