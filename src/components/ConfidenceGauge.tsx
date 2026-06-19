@@ -34,10 +34,10 @@ export default function ConfidenceGauge({
   modelConfidence,
 }: ConfidenceGaugeProps) {
   // Resolve the single source of truth for the displayed/visual percent.
+  // Accept either 0..1 fractions or 0..100 percentages for both inputs.
+  const toPct = (v: number) => (v > 1 ? v : v * 100);
   const rawPct =
-    typeof modelConfidence === 'number'
-      ? (modelConfidence > 1 ? modelConfidence : modelConfidence * 100)
-      : value * 100;
+    typeof modelConfidence === 'number' ? toPct(modelConfidence) : toPct(value);
   const target = Math.max(0, Math.min(100, Math.round(rawPct)));
 
   // Animate fill toward target.
