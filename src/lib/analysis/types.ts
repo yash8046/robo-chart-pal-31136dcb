@@ -77,6 +77,30 @@ export interface EngineDiagnostics {
   alignedTimeframes: number;
 }
 
+export interface ClassifiedFactor {
+  /** Short label, e.g. "Trend", "RSI", "ADX". */
+  name: string;
+  /** Full description: e.g. "RSI 41 — mild bearish momentum, above oversold". */
+  detail: string;
+  /** Signed score that drove the classification, or null when not numeric (e.g. ADX strength). */
+  score: number | null;
+  /** Where this factor belongs. */
+  bucket: 'bullish' | 'bearish' | 'neutral';
+}
+
+export interface ClassifiedFactors {
+  bullish: ClassifiedFactor[];
+  bearish: ClassifiedFactor[];
+  neutral: ClassifiedFactor[];
+}
+
+export interface DataQuality {
+  /** True when volume data passes sanity checks (non-zero on liquid assets, etc). */
+  volumeReliable: boolean;
+  /** Free-form warnings shown to the user. */
+  warnings: string[];
+}
+
 export interface AnalysisOutput {
   marketStatus: MarketStatus;
   factorScores: FactorScores;
@@ -87,6 +111,12 @@ export interface AnalysisOutput {
   confidenceLevel: ConfidenceLevel;
   riskLevel: RiskLevel;
   diagnostics: EngineDiagnostics;
+  /** Deterministic factor classification — authoritative for UI lists. */
+  classified: ClassifiedFactors;
+  /** Data-quality flags (volume sanity, etc). */
+  dataQuality: DataQuality;
+  /** Deterministic prose summary derived from scores — used as fallback when LLM contradicts. */
+  deterministicCommentary: string;
   inputsHash: string;
   generatedAt: number;
   // Filled by AI explanation layer (text-only). Never numeric.
@@ -94,3 +124,4 @@ export interface AnalysisOutput {
   riskFactors: string[];
   commentary: string;
 }
+
