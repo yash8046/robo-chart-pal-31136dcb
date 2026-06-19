@@ -136,22 +136,28 @@ export function getTimeZoneShortName(date: Date, zone: string, locale = 'en-US')
   }
 }
 
-export function formatSipExecutionLabel(date: Date, region: SipMarketRegion | 'CRYPTO', userTimeZone: string, opts?: { includeUserTime?: boolean }) {
+export function formatSipExecutionLabel(date: Date, region: SipMarketRegion | 'CRYPTO', userTimeZone: string, opts?: { includeUserTime?: boolean; primaryZone?: 'market' | 'user' }) {
   const zone = region === 'US' ? MARKET_ZONE.US : region === 'IN' ? MARKET_ZONE.IN : userTimeZone;
   const locale = region === 'US' ? 'en-US' : 'en-IN';
-  const marketDate = new Intl.DateTimeFormat(locale, {
-    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: zone,
+  const formatDate = (timeZone: string) => new Intl.DateTimeFormat(locale, {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone,
   }).format(date);
-  const marketTime = new Intl.DateTimeFormat(locale, {
+  const formatTime = (timeZone: string) => new Intl.DateTimeFormat(locale, {
+    hour: 'numeric', minute: '2-digit', hour12: true, timeZone,
+  }).format(date);
+  const marketTime = formatTime(zone);
+  const tag = getTimeZoneShortName(date, zone, locale);
+  const marketLabel = `${marketTime}${tag ? ` ${tag}` : ''}`;
+  const userTime = new Intl.DateTimeFormat(locale, {
     hour: 'numeric', minute: '2-digit', hour12: true, timeZone: zone,
   }).format(date);
-  const tag = getTimeZoneShortName(date, zone, locale);
-  const primary = `${marketDate} · ${marketTime}${tag ? ` ${tag}` : ''}`;
+  const userLabel = `${formatTime(userTimeZone)}${getTimeZoneShortName(date, userTimeZone, locale) ? ` ${getTimeZoneShortName(date, userTimeZone, locale)}` : ''}`;
+  const primaryZone = opts?.primaryZone ?? 'market';
+  const primaryDate = formatDate(primaryZone === 'user' ? userTimeZone : zone);
+  const primaryTime = primaryZone === 'user' ? userLabel : marketLabel;
+  const secondaryTime = primaryZone === 'user' ? marketLabel : userLabel;
+  const primary = `${primaryDate} · ${primaryTime}`;
 
   if (!opts?.includeUserTime || userTimeZone === zone) return primary;
-  const userTime = new Intl.DateTimeFormat(locale, {
-    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: userTimeZone,
-  }).format(date);
-  const userTag = getTimeZoneShortName(date, userTimeZone, locale);
-  return `${primary} (${userTime}${userTag ? ` ${userTag}` : ''})`;
+  return `${primary} (${secondaryTime})`;
 }
