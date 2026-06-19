@@ -248,11 +248,13 @@ const SYMBOL_DOMAIN_MAP: Record<string, string> = {
   RMD: 'resmed.com', BIIB: 'biogen.com', MRNA: 'modernatx.com',
 };
 
-const STORAGE_KEY = 'stock-logo-resolved-v23';
-const STORAGE_ASSET_VERSION = '20260614-spcx-revert';
+const STORAGE_KEY = 'stock-logo-resolved-v24';
+const STORAGE_ASSET_VERSION = '20260619-tata-official';
 const BUCKET = 'stock-logos';
 const ROOT_STORAGE_PRIORITY_SYMBOLS = new Set(['SBIN', 'BAJFINANCE', 'BAJAJ_AUTO', 'SUNPHARMA']);
 const LOCAL_MANUAL_LOGOS: Record<string, string> = {
+  TATASTEEL: '/stock-logos/TATASTEEL.png',
+  TATAINVEST: '/stock-logos/TATAINVEST.png',
   M_M: '/stock-logos/M_M.svg',
   META: '/stock-logos/META.svg',
   MU: '/stock-logos/MU.svg',
