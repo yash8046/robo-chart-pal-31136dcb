@@ -71,7 +71,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   // GLOBAL users (USD account) input amounts in $ and create US-market
   // stock SIPs that run on US market hours (09:30 ET). INDIA users stay on
   // ₹ + NSE (09:15 IST). Crypto is global for both.
-  const { user_region, display_currency } = useUserRegion();
+  const { user_region, display_currency, notification_timezone } = useUserRegion();
   const isUsd = display_currency === 'USD';
   const isUsAccountForStocks = user_region === 'GLOBAL';
   const QUICK_AMOUNTS = isUsd ? QUICK_AMOUNTS_USD : QUICK_AMOUNTS_INR;
@@ -129,7 +129,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   const activeSymbol = allowSymbolInput ? symbolInput : defaultSymbol;
   const isValid = activeSymbol.trim().length > 0 && numericAmountDisplay > 0;
 
-  const userTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const userTz = notification_timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const symbolForMarket = (activeSymbol || '').toUpperCase().trim();
   const stockMarket = detectSipStockMarket(
     symbolForMarket,
