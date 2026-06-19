@@ -14,6 +14,7 @@ import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 import ConfidenceGauge from '@/components/ConfidenceGauge';
 import CryptoMultiTimeframeAnalysis from '@/components/CryptoMultiTimeframeAnalysis';
+import FactorBreakdown from '@/components/analysis/FactorBreakdown';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { generateTechnicalSummary, type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import type { OHLCV } from '@/lib/technicalIndicators';
@@ -514,6 +515,13 @@ export default function CryptoAISignals() {
 
           {/* Multi-Timeframe Analysis */}
           <CryptoMultiTimeframeAnalysis symbol={selectedPair} currentTimeframe={selectedInterval} />
+
+          {/* Deterministic Factor Breakdown */}
+          {(result as any)?.deterministic && (
+            <FactorBreakdown data={(result as any).deterministic} />
+          )}
+
+
 
           {/* Sentiment */}
           {result.sentiment && <SentimentPanel sentiment={result.sentiment} />}

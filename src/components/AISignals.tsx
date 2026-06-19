@@ -18,6 +18,7 @@ import MultiTimeframeAnalysis from '@/components/MultiTimeframeAnalysis';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import { useTechnicalSummary } from '@/hooks/useTechnicalSummary';
+import FactorBreakdown from '@/components/analysis/FactorBreakdown';
 import { displayStockSymbol } from '@/lib/displaySymbols';
 import { formatCompactINR as formatCompact, formatINR, formatMoneyINR, getUsdToInrRate, subscribeToRate, getCachedUsdToInrRate } from '@/lib/exchangeRate';
 import { isIndianYahooSymbol } from '@/lib/tradePriceSafety';
@@ -570,6 +571,13 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
               currentTimeframe={analysisTimeframe}
             />
           )}
+
+          {/* Deterministic Factor Breakdown */}
+          {(tourResult as any)?.deterministic && (
+            <FactorBreakdown data={(tourResult as any).deterministic} />
+          )}
+
+
 
           {/* Sentiment */}
           {tourResult.sentiment && <SentimentPanel sentiment={tourResult.sentiment} />}
