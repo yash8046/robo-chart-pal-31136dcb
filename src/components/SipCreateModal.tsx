@@ -13,6 +13,7 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { getUsdToInrRate, VIRTUAL_USD_INR_RATE, formatCashINR } from '@/lib/exchangeRate';
 import { supabase } from '@/integrations/supabase/client';
 import { useUserRegion } from '@/hooks/useUserRegion';
+import { US_STOCK_SET } from '@/data/usStockUniverse';
 
 interface Props {
   open: boolean;
