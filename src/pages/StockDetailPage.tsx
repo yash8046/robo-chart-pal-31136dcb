@@ -178,7 +178,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
 
     // Cleanup previous
     if (chartApiRef.current) {
-      chartApiRef.current.remove();
+      try { chartApiRef.current.remove(); } catch { /* chart already disposed */ }
       chartApiRef.current = null;
       indicatorSeriesRef.current.clear();
     }
