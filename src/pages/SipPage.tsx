@@ -19,6 +19,8 @@ import SipCreateModal from '@/components/SipCreateModal';
 import SipReturnCalculator from '@/components/SipReturnCalculator';
 import { useSipPlans, useSipTransactions, useToggleSipStatus, useDeleteSip, type SipPlan } from '@/hooks/useSipData';
 import { displayStockSymbol } from '@/lib/displaySymbols';
+import { formatSipExecutionLabel } from '@/lib/sipSchedule';
+import { useUserRegion } from '@/hooks/useUserRegion';
 
 const fmtCompact = (n: number) => formatCompact(n);
 
@@ -28,7 +30,7 @@ const SIP_TYPE_META: Record<string, { icon: any; color: string; label: string }>
   dip: { icon: ArrowDownCircle, color: 'text-gain', label: 'Dip' },
 };
 
-function SipCard({ plan, onToggle, onDelete }: { plan: SipPlan; onToggle: () => void; onDelete: () => void }) {
+function SipCard({ plan, onToggle, onDelete, userTimeZone }: { plan: SipPlan; onToggle: () => void; onDelete: () => void; userTimeZone: string }) {
   const meta = SIP_TYPE_META[plan.sip_type] || SIP_TYPE_META.fixed;
   const Icon = meta.icon;
   const isActive = plan.status === 'active';
@@ -68,12 +70,8 @@ function SipCard({ plan, onToggle, onDelete }: { plan: SipPlan; onToggle: () => 
             {isActive && plan.next_run_at
               ? (() => {
                   const isUs = plan.asset_type !== 'crypto' && plan.strategy?.includes('market:US');
-                  const tz = plan.asset_type === 'crypto' ? undefined : isUs ? 'America/New_York' : 'Asia/Kolkata';
-                  const locale = isUs ? 'en-US' : 'en-IN';
-                  const date = new Date(plan.next_run_at).toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric', timeZone: tz });
-                  const time = new Date(plan.next_run_at).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', timeZone: tz });
-                  const tag = plan.asset_type === 'crypto' ? '' : isUs ? ' ET' : ' IST';
-                  return `${date} · ${time}${tag}`;
+                  const region = plan.asset_type === 'crypto' ? 'CRYPTO' : isUs ? 'US' : 'IN';
+                  return formatSipExecutionLabel(new Date(plan.next_run_at), region, userTimeZone, { includeUserTime: true });
                 })()
               : isActive ? 'Scheduling…' : '—'}
           </p>
@@ -90,7 +88,9 @@ function SipCard({ plan, onToggle, onDelete }: { plan: SipPlan; onToggle: () => 
             {(() => {
               const isUs = plan.asset_type !== 'crypto' && plan.strategy?.includes('market:US');
               const locale = isUs ? 'en-US' : 'en-IN';
-              return new Date(plan.start_date).toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
+              const [year, month, day] = String(plan.start_date).slice(0, 10).split('-').map(Number);
+              if (!year || !month || !day) return '—';
+              return new Date(Date.UTC(year, month - 1, day, 12)).toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
             })()}
           </p>
         </div>
@@ -155,6 +155,8 @@ export default function SipPage() {
   const { data: plans, isLoading } = useSipPlans();
   const toggleStatus = useToggleSipStatus();
   const deleteSip = useDeleteSip();
+  const { notification_timezone } = useUserRegion();
+  const userTimeZone = notification_timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const activePlans = plans?.filter(p => p.status === 'active') || [];
   const pausedPlans = plans?.filter(p => p.status !== 'active') || [];
@@ -203,6 +205,7 @@ export default function SipPage() {
               <SipCard
                 key={p.id}
                 plan={p}
+                userTimeZone={userTimeZone}
                 onToggle={() => toggleStatus.mutate({ id: p.id, status: 'paused' })}
                 onDelete={() => setConfirmDeleteId(p.id)}
               />
@@ -220,6 +223,7 @@ export default function SipPage() {
               <SipCard
                 key={p.id}
                 plan={p}
+                userTimeZone={userTimeZone}
                 onToggle={() => toggleStatus.mutate({ id: p.id, status: 'active' })}
                 onDelete={() => setConfirmDeleteId(p.id)}
               />

@@ -13,7 +13,13 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { getUsdToInrRate, VIRTUAL_USD_INR_RATE, formatCashINR } from '@/lib/exchangeRate';
 import { supabase } from '@/integrations/supabase/client';
 import { useUserRegion } from '@/hooks/useUserRegion';
-import { US_STOCK_SET } from '@/data/usStockUniverse';
+import {
+  computeNextSipExecution,
+  detectSipStockMarket,
+  formatSipExecutionLabel,
+  getTimeZoneShortName,
+  type SipMarketRegion,
+} from '@/lib/sipSchedule';
 
 interface Props {
   open: boolean;
@@ -21,6 +27,7 @@ interface Props {
   defaultAssetType?: 'stock' | 'crypto';
   defaultSymbol?: string;
   allowSymbolInput?: boolean;
+  defaultMarketRegion?: SipMarketRegion;
 }
 
 // Quick amount presets per currency. Virtual cash is pegged 1 USD = ₹100,
@@ -50,7 +57,7 @@ function Row({ label, value, tone = 'default' }: { label: string; value: string;
 }
 
 
-export default function SipCreateModal({ open, onClose, defaultAssetType = 'stock', defaultSymbol = '', allowSymbolInput = false }: Props) {
+export default function SipCreateModal({ open, onClose, defaultAssetType = 'stock', defaultSymbol = '', allowSymbolInput = false, defaultMarketRegion }: Props) {
   const createSip = useCreateSip();
   const { data: sipPlans } = useSipPlans();
   const { plan } = useSubscription();
@@ -64,7 +71,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   // GLOBAL users (USD account) input amounts in $ and create US-market
   // stock SIPs that run on US market hours (09:30 ET). INDIA users stay on
   // ₹ + NSE (09:15 IST). Crypto is global for both.
-  const { user_region, display_currency } = useUserRegion();
+  const { user_region, display_currency, notification_timezone } = useUserRegion();
   const isUsd = display_currency === 'USD';
   const isUsAccountForStocks = user_region === 'GLOBAL';
   const QUICK_AMOUNTS = isUsd ? QUICK_AMOUNTS_USD : QUICK_AMOUNTS_INR;
@@ -122,6 +129,15 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   const activeSymbol = allowSymbolInput ? symbolInput : defaultSymbol;
   const isValid = activeSymbol.trim().length > 0 && numericAmountDisplay > 0;
 
+  const userTz = notification_timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const symbolForMarket = (activeSymbol || '').toUpperCase().trim();
+  const stockMarket = detectSipStockMarket(
+    symbolForMarket,
+    allowSymbolInput ? undefined : defaultMarketRegion,
+    isUsAccountForStocks ? 'US' : 'IN',
+  );
+  const isUsStockSip = assetType === 'stock' && stockMarket === 'US';
+
   // ── Live price for the units estimate (refreshes when symbol/asset changes) ──
   const [livePriceInr, setLivePriceInr] = useState<number | null>(null);
   useEffect(() => {
@@ -145,28 +161,28 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
           // India accounts → `.NS` for NSE.
           const ySym = cleaned.includes('.') || cleaned.startsWith('^')
             ? cleaned
-            : isUsAccountForStocks
+            : stockMarket === 'US'
               ? cleaned
               : `${cleaned}.NS`;
-          const data = await fetchYahooFinanceData(ySym, '1D', false, undefined, true, true);
+          const data = await fetchYahooFinanceData(ySym, '1D', false, stockMarket, true, true);
           const p = data.regularMarketPrice
             || (data.candles?.length ? data.candles[data.candles.length - 1].close : 0);
           if (!cancelled && Number(p) > 0) {
             // For US stocks Yahoo returns USD — convert to INR for the
             // internal estimate so `netAmountInr / priceInr` stays consistent.
-            const priceInr = isUsAccountForStocks ? Number(p) * (await getUsdToInrRate()) : Number(p);
+            const priceInr = stockMarket === 'US' ? Number(p) * (await getUsdToInrRate()) : Number(p);
             setLivePriceInr(priceInr);
           }
         }
       } catch {/* silent — breakdown still shows charges without units */}
     })();
     return () => { cancelled = true; };
-  }, [activeSymbol, assetType, open, isUsAccountForStocks]);
+  }, [activeSymbol, assetType, open, stockMarket]);
 
   // ── Cost breakdown (SIP-discounted rates) — always computed in INR. ──
   const chargeMarket = assetType === 'crypto'
     ? 'crypto' as const
-    : isUsAccountForStocks ? 'us_stock' as const : 'in_stock' as const;
+    : stockMarket === 'US' ? 'us_stock' as const : 'in_stock' as const;
   const charges = useMemo(
     () => calculateCharges({ market: chargeMarket, mode: 'sip', notional: numericAmountInr }),
     [chargeMarket, numericAmountInr],
@@ -183,96 +199,36 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   };
 
   // ── Execution timezone & clock ─────────────────────────────────────────
-  // The execution clock follows the *stock's* market, not the user's region.
-  // An Indian user buying AAPL must see "9:30 AM ET (= 7:00 PM IST)", not
-  // "9:30 AM IST". We detect the market from the symbol itself so the dialog
-  // is correct regardless of which region the user is signed into.
-  //   IN stocks: 09:30 IST (NSE opens 09:15 + 15m)
-  //   US stocks: 10:00 ET  (NYSE opens 09:30 + 30m)
-  //   Crypto:    09:30 in the user's local zone (24×7)
-  const userTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const symbolForMarket = (activeSymbol || '').toUpperCase().trim();
-  const symbolLooksIndian = /\.(NS|BO)$/i.test(symbolForMarket);
-  const symbolLooksUs = !symbolLooksIndian && US_STOCK_SET.has(symbolForMarket.replace(/\.(NS|BO)$/i, ''));
-  // Fall back to the user-region default when the symbol is unknown.
-  const isUsStockSip = assetType === 'stock' && (
-    symbolLooksUs || (!symbolLooksIndian && !symbolLooksUs && isUsAccountForStocks)
-  );
-  const execTz = assetType === 'crypto'
-    ? userTz
-    : isUsStockSip ? 'America/New_York' : 'Asia/Kolkata';
-  const execHour = assetType === 'crypto' ? 9 : isUsStockSip ? 10 : 9;
-  const execMinute = assetType === 'crypto' ? 30 : isUsStockSip ? 0 : 30;
+  // The next run is calculated in the asset market's local calendar and shifted
+  // over weekends/known exchange holidays before it is shown or saved.
   const execLocale = isUsStockSip ? 'en-US' : 'en-IN';
-
-  // Compute the *next* execution moment as a real UTC instant by anchoring
-  // 09:15/09:30 in the market's local zone on the chosen monthly day.
-  const nextExecDate = useMemo(() => {
-    const now = new Date();
-    // Helper: build UTC ms for (y, m0, day, hour, min) interpreted in `execTz`.
-    const utcFor = (y: number, m0: number, day: number) => {
-      const lastDay = new Date(Date.UTC(y, m0 + 1, 0)).getUTCDate();
-      const d = Math.min(day, lastDay);
-      // Anchor at noon UTC, read back local hh:mm in execTz, then subtract.
-      const noonUtc = Date.UTC(y, m0, d, 12, 0, 0);
-      const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone: execTz, hour: '2-digit', minute: '2-digit', hour12: false,
-      }).formatToParts(new Date(noonUtc));
-      const get = (t: string) => Number(parts.find(p => p.type === t)?.value || '0');
-      const localMidnight = noonUtc - ((get('hour') % 24) * 60 + get('minute')) * 60_000;
-      return localMidnight + (execHour * 60 + execMinute) * 60_000;
-    };
-    // Try this month first; if already past, roll to next month.
-    let y = now.getFullYear();
-    let m0 = now.getMonth();
-    let ts = utcFor(y, m0, sipDay);
-    if (ts <= now.getTime()) {
-      m0 += 1;
-      if (m0 > 11) { m0 = 0; y += 1; }
-      ts = utcFor(y, m0, sipDay);
-    }
-    return new Date(ts);
-  }, [sipDay, execTz, execHour, execMinute]);
-
-  // Pretty label: shown in the USER's LOCAL timezone (what their clock will
-  // actually read when the SIP fires) — e.g. an IN user with a US-stock SIP
-  // sees "Mon, 16 Jun 2026 · 7:00 PM IST" (= 9:30 AM ET).
-  const nextExecLabel = useMemo(() => {
-    const userTzTag = (() => {
-      try {
-        const tzName = new Intl.DateTimeFormat(execLocale, {
-          timeZone: userTz, timeZoneName: 'short',
-        }).formatToParts(nextExecDate).find(p => p.type === 'timeZoneName')?.value;
-        return tzName ? ` ${tzName}` : '';
-      } catch { return ''; }
-    })();
-    const dateStr = new Intl.DateTimeFormat(execLocale, {
-      weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: userTz,
-    }).format(nextExecDate);
-    const timeStr = new Intl.DateTimeFormat(execLocale, {
-      hour: 'numeric', minute: '2-digit', hour12: true, timeZone: userTz,
-    }).format(nextExecDate);
-    return `${dateStr} · ${timeStr}${userTzTag}`;
-  }, [nextExecDate, execLocale, userTz]);
-
-  // Header copy — also shown in the user's local clock, with a parenthetical
-  // note of the market's own opening time so the relationship is obvious.
+  const nextExecution = useMemo(() => computeNextSipExecution({
+    sipDay,
+    assetType,
+    marketRegion: stockMarket,
+    userTimeZone: userTz,
+  }), [sipDay, assetType, stockMarket, userTz]);
+  const nextExecDate = nextExecution.runAt;
+  const executionRegion = assetType === 'crypto' ? 'CRYPTO' : stockMarket;
+  const nextExecLabel = useMemo(
+    () => formatSipExecutionLabel(nextExecDate, executionRegion, userTz, { includeUserTime: true }),
+    [nextExecDate, executionRegion, userTz],
+  );
+  const marketZone = assetType === 'crypto' ? userTz : isUsStockSip ? 'America/New_York' : 'Asia/Kolkata';
+  const marketClockForExec = new Intl.DateTimeFormat(execLocale, {
+    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: marketZone,
+  }).format(nextExecDate);
+  const marketTzShort = getTimeZoneShortName(nextExecDate, marketZone, execLocale);
   const userClockForExec = new Intl.DateTimeFormat(execLocale, {
     hour: 'numeric', minute: '2-digit', hour12: true, timeZone: userTz,
   }).format(nextExecDate);
-  const userTzShort = (() => {
-    try {
-      return new Intl.DateTimeFormat(execLocale, {
-        timeZone: userTz, timeZoneName: 'short',
-      }).formatToParts(nextExecDate).find(p => p.type === 'timeZoneName')?.value || '';
-    } catch { return ''; }
-  })();
-  const marketOpenLabel = assetType === 'crypto'
-    ? '24×7'
-    : isUsStockSip ? '10:00 AM ET' : '9:30 AM IST';
+  const userTzShort = getTimeZoneShortName(nextExecDate, userTz, execLocale);
+  const userClockSuffix = userTz !== marketZone
+    ? ` (${userClockForExec}${userTzShort ? ` ${userTzShort}` : ''})`
+    : '';
   const executionTimeText = assetType === 'crypto'
-    ? `${userClockForExec}${userTzShort ? ' ' + userTzShort : ''} (crypto runs 24×7)`
-    : `${userClockForExec}${userTzShort ? ' ' + userTzShort : ''} (${marketOpenLabel})`;
+    ? `${marketClockForExec}${marketTzShort ? ' ' + marketTzShort : ''} (crypto runs 24×7)`
+    : `${marketClockForExec}${marketTzShort ? ' ' + marketTzShort : ''}${userClockSuffix}`;
   const marketLabelForCopy = assetType === 'crypto'
     ? 'markets are always open'
     : isUsStockSip
@@ -283,16 +239,9 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
 
 
 
-  // start_date stored as today (so first execution = now); sipDay drives next month.
-  // Build YYYY-MM-DD directly in LOCAL time to avoid UTC shifting (IST → previous day).
+  // start_date and next_run_at use the same shifted execution target shown above.
   const buildStartDate = (): string => {
-    const now = new Date();
-    const lastDayThisMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    const day = Math.min(sipDay, lastDayThisMonth);
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const dd = String(day).padStart(2, '0');
-    return `${yyyy}-${mm}-${dd}`;
+    return nextExecution.targetYmd;
   };
 
   const handleSubmit = async () => {
@@ -305,7 +254,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     // For stocks, embed the target market in `strategy` so sip-cron picks
     // the right exchange / hours / ticker suffix.
     const strategy = assetType === 'stock'
-      ? `market:${isUsStockSip ? 'US' : 'IN'}`
+      ? `market:${stockMarket}`
       : undefined;
     createSip.mutate({
       asset_type: assetType,
@@ -314,6 +263,9 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
       monthly_budget: numericAmountInr,
       risk_level: 'medium',
       start_date: buildStartDate(),
+      next_run_at: nextExecDate.toISOString(),
+      next_target_date: nextExecution.targetYmd,
+      original_sip_day: sipDay,
       strategy,
     }, {
       onSuccess: () => {

@@ -178,7 +178,7 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
 
     // Cleanup previous
     if (chartApiRef.current) {
-      chartApiRef.current.remove();
+      try { chartApiRef.current.remove(); } catch { /* chart already disposed */ }
       chartApiRef.current = null;
       indicatorSeriesRef.current.clear();
     }
@@ -325,20 +325,22 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
       }
     }
 
+    let disposed = false;
     const handleResize = () => {
-      if (chartContainerRef.current) {
+      if (!disposed && chartContainerRef.current) {
         chart.applyOptions({ width: chartContainerRef.current.clientWidth });
       }
     };
     window.addEventListener('resize', handleResize);
 
     return () => {
+      disposed = true;
       window.removeEventListener('resize', handleResize);
-      chart.remove();
       chartApiRef.current = null;
       liveSeriesRef.current = null;
       liveBarsRef.current = [];
       indicatorSeriesRef.current.clear();
+      try { chart.remove(); } catch { /* chart already disposed */ }
     };
   }, [candles, activeIndicators, chartMode, timeframe, marketRegion, activeCcy]);
 
@@ -1343,6 +1345,7 @@ export default function StockDetailPage() {
         onClose={() => setSipOpen(false)}
         defaultAssetType="stock"
         defaultSymbol={data.symbol}
+        defaultMarketRegion={isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US'}
       />
     </div>
   );
