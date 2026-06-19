@@ -203,29 +203,67 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
       const ai = aiData.aiSignal;
       const ttl = getSmartTTL('stock');
 
+      // ===== Deterministic engine (authoritative for confidence + bias) =====
+      const deterministic = runDeterministicAnalysis({
+        symbol,
+        timeframe,
+        candles,
+        assetType: 'stock',
+        marketRegion,
+        sentimentRaw: aiData?.sentiment?.finalScore,
+      });
+
+      // Ask the explanation-only layer for human-readable text. Best-effort.
+      try {
+        const { data: expl } = await supabase.functions.invoke('ai-explanation', {
+          body: {
+            symbol, timeframe, assetType: 'stock', marketRegion,
+            marketStatus: deterministic.marketStatus,
+            bias: deterministic.bias,
+            confidence: deterministic.finalConfidence,
+            factorScores: deterministic.factorScores,
+            diagnostics: deterministic.diagnostics,
+            indicators: ruleSignal.indicators,
+            sentimentHeadlines: aiData?.sentiment?.news?.topHeadlines,
+          },
+        });
+        if (expl && !expl.error) {
+          deterministic.keyDrivers = expl.keyDrivers ?? [];
+          deterministic.riskFactors = expl.riskFactors ?? [];
+          deterministic.commentary = expl.commentary ?? expl.summary ?? '';
+        }
+      } catch { /* explanation is optional */ }
+
+      // Map deterministic bias -> legacy signal field (kept for back-compat UI).
+      const legacySignal: 'buy' | 'sell' | 'hold' =
+        deterministic.bias === 'BULLISH' ? 'buy' :
+        deterministic.bias === 'BEARISH' ? 'sell' : 'hold';
+
       const newResult: StockAIResult = {
-        signal: ensemble.signal as 'buy' | 'sell' | 'hold',
-        detailedSignal: ensemble.detailedSignal || ensemble.signal,
-        confidence: computeOverallConfidence(candles, ruleSignal, ensemble.confidence),
-        reasoning: ensemble.reasoning,
-        predictedMove: ai.predictedMove,
-        riskLevel: ai.riskLevel,
-        keyFactors: ensemble.factors || [],
-        targetPrice: ai.targetPrice,
-        stopLoss: ai.stopLoss,
+        signal: legacySignal,
+        detailedSignal: deterministic.bias,
+        confidence: deterministic.finalConfidence,
+        reasoning: deterministic.commentary || ensemble?.reasoning || '',
+        predictedMove: ai?.predictedMove ?? (deterministic.bias === 'BULLISH' ? 'up' : deterministic.bias === 'BEARISH' ? 'down' : 'sideways'),
+        riskLevel: deterministic.riskLevel.toLowerCase() as 'low' | 'medium' | 'high',
+        keyFactors: deterministic.keyDrivers.length ? deterministic.keyDrivers : (ensemble?.factors || []),
+        targetPrice: null, // compliance: no targets
+        stopLoss: null,    // compliance: no SL
         prediction,
         indicators: ruleSignal.indicators,
         regime: ruleSignal.regime,
         riskMetrics: ruleSignal.riskMetrics,
         sentiment: aiData.sentiment || fallbackSentiment,
         positiveFactors: aiData.positiveFactors || [],
-        negativeFactors: aiData.negativeFactors || [],
+        negativeFactors: deterministic.riskFactors.length ? deterministic.riskFactors : (aiData.negativeFactors || []),
         priceRange: aiData.priceRange || null,
         timeHorizon: aiData.timeHorizon || null,
-        volatilityCategory: aiData.volatilityCategory || null,
+        volatilityCategory: (deterministic.diagnostics.volatilityRegime === 'low' ? 'low'
+                            : deterministic.diagnostics.volatilityRegime === 'normal' ? 'medium' : 'high'),
         aiTier: aiData.aiTier || null,
         modelConfidence: typeof ai?.confidence === 'number' ? ai.confidence : undefined,
         timestamp: Date.now(),
+        deterministic,
       };
 
       writeCache(cacheKey, { result: newResult, expiry: Date.now() + ttl });
