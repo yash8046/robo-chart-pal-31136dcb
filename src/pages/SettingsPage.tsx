@@ -43,15 +43,19 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (!user) return;
+    let cancelled = false;
     (async () => {
       const { data } = await (supabase as any)
         .from('notification_preferences')
         .select('*')
         .eq('user_id', user.id)
         .maybeSingle();
-      if (data) setPrefs(data);
+      if (!cancelled && data) setPrefs(data);
     })();
-  }, [user]);
+    return () => { cancelled = true; };
+    // Keyed on user.id (not the user object) so token refreshes don't
+    // re-run the loader and overwrite an in-flight optimistic toggle.
+  }, [user?.id]);
 
   // Map a top-level "Notification type" key to the per-market schedule slots
   // it covers. When the user toggles one of these, cascade the same value to
