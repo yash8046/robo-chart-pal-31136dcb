@@ -144,20 +144,53 @@ export function useAIAnalysis() {
 
       if (fnError) throw fnError;
 
-      const overall = computeOverallConfidence(candles, ruleSignal, data.ensembleSignal?.confidence);
+      // Deterministic engine — authoritative for confidence + bias (crypto).
+      const deterministic = runDeterministicAnalysis({
+        symbol: pair, timeframe, candles, assetType: 'crypto',
+        sentimentRaw: data?.sentiment?.finalScore,
+      });
+      try {
+        const { data: expl } = await supabase.functions.invoke('ai-explanation', {
+          body: {
+            symbol: pair, timeframe, assetType: 'crypto',
+            marketStatus: deterministic.marketStatus,
+            bias: deterministic.bias,
+            confidence: deterministic.finalConfidence,
+            factorScores: deterministic.factorScores,
+            diagnostics: deterministic.diagnostics,
+            indicators: ruleSignal.indicators,
+            sentimentHeadlines: data?.sentiment?.news?.topHeadlines,
+          },
+        });
+        if (expl && !expl.error) {
+          deterministic.keyDrivers = expl.keyDrivers ?? [];
+          deterministic.riskFactors = expl.riskFactors ?? [];
+          deterministic.commentary = expl.commentary ?? expl.summary ?? '';
+        }
+      } catch { /* explanation optional */ }
+
       const result: AIAnalysisResult = {
         ruleBasedSignal: ruleSignal,
         aiSignal: data.aiSignal,
-        ensembleSignal: { ...data.ensembleSignal, confidence: overall },
+        ensembleSignal: {
+          ...data.ensembleSignal,
+          signal: deterministic.bias === 'BULLISH' ? 'buy' : deterministic.bias === 'BEARISH' ? 'sell' : 'hold',
+          detailedSignal: deterministic.bias,
+          confidence: deterministic.finalConfidence,
+          reasoning: deterministic.commentary || data.ensembleSignal?.reasoning || '',
+          factors: deterministic.keyDrivers.length ? deterministic.keyDrivers : (data.ensembleSignal?.factors || []),
+        },
         sentiment: data.sentiment || fallbackSentiment,
         positiveFactors: data.positiveFactors || [],
-        negativeFactors: data.negativeFactors || [],
+        negativeFactors: deterministic.riskFactors.length ? deterministic.riskFactors : (data.negativeFactors || []),
         prediction,
         priceRange: data.priceRange || null,
         timeHorizon: data.timeHorizon || null,
-        volatilityCategory: data.volatilityCategory || null,
+        volatilityCategory: (deterministic.diagnostics.volatilityRegime === 'low' ? 'low'
+                            : deterministic.diagnostics.volatilityRegime === 'normal' ? 'medium' : 'high'),
         aiTier: data.aiTier || null,
         timestamp: Date.now(),
+        deterministic,
       };
 
       writeCache(cacheKey, { result, expiry: Date.now() + CACHE_TTL });
