@@ -13,7 +13,13 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { getUsdToInrRate, VIRTUAL_USD_INR_RATE, formatCashINR } from '@/lib/exchangeRate';
 import { supabase } from '@/integrations/supabase/client';
 import { useUserRegion } from '@/hooks/useUserRegion';
-import { US_STOCK_SET } from '@/data/usStockUniverse';
+import {
+  computeNextSipExecution,
+  detectSipStockMarket,
+  formatSipExecutionLabel,
+  getTimeZoneShortName,
+  type SipMarketRegion,
+} from '@/lib/sipSchedule';
 
 interface Props {
   open: boolean;
@@ -21,6 +27,7 @@ interface Props {
   defaultAssetType?: 'stock' | 'crypto';
   defaultSymbol?: string;
   allowSymbolInput?: boolean;
+  defaultMarketRegion?: SipMarketRegion;
 }
 
 // Quick amount presets per currency. Virtual cash is pegged 1 USD = ₹100,
@@ -50,7 +57,7 @@ function Row({ label, value, tone = 'default' }: { label: string; value: string;
 }
 
 
-export default function SipCreateModal({ open, onClose, defaultAssetType = 'stock', defaultSymbol = '', allowSymbolInput = false }: Props) {
+export default function SipCreateModal({ open, onClose, defaultAssetType = 'stock', defaultSymbol = '', allowSymbolInput = false, defaultMarketRegion }: Props) {
   const createSip = useCreateSip();
   const { data: sipPlans } = useSipPlans();
   const { plan } = useSubscription();
@@ -121,6 +128,15 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   const numericAmountInr = isUsd ? numericAmountDisplay * VIRTUAL_USD_INR_RATE : numericAmountDisplay;
   const activeSymbol = allowSymbolInput ? symbolInput : defaultSymbol;
   const isValid = activeSymbol.trim().length > 0 && numericAmountDisplay > 0;
+
+  const userTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const symbolForMarket = (activeSymbol || '').toUpperCase().trim();
+  const stockMarket = detectSipStockMarket(
+    symbolForMarket,
+    allowSymbolInput ? undefined : defaultMarketRegion,
+    isUsAccountForStocks ? 'US' : 'IN',
+  );
+  const isUsStockSip = assetType === 'stock' && stockMarket === 'US';
 
   // ── Live price for the units estimate (refreshes when symbol/asset changes) ──
   const [livePriceInr, setLivePriceInr] = useState<number | null>(null);
