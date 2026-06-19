@@ -3,10 +3,11 @@
 import type { AnalysisOutput } from '@/lib/analysis/types';
 
 const ROWS: Array<{ key: keyof AnalysisOutput['factorScores']; label: string }> = [
-  { key: 'technical',      label: 'Technical' },
-  { key: 'multiTimeframe', label: 'Multi-Timeframe' },
-  { key: 'structure',      label: 'Market Structure' },
+  { key: 'trend',          label: 'Trend' },
+  { key: 'momentum',       label: 'Momentum' },
   { key: 'volume',         label: 'Volume' },
+  { key: 'structure',      label: 'Market Structure' },
+  { key: 'multiTimeframe', label: 'Multi-Timeframe' },
   { key: 'sentiment',      label: 'Sentiment' },
   { key: 'context',        label: 'Market Context' },
 ];
