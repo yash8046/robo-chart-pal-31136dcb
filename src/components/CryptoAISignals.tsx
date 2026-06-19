@@ -516,6 +516,13 @@ export default function CryptoAISignals() {
           {/* Multi-Timeframe Analysis */}
           <CryptoMultiTimeframeAnalysis symbol={selectedPair} currentTimeframe={selectedInterval} />
 
+          {/* Deterministic Factor Breakdown */}
+          {(result as any)?.deterministic && (
+            <FactorBreakdown data={(result as any).deterministic} />
+          )}
+
+
+
           {/* Sentiment */}
           {result.sentiment && <SentimentPanel sentiment={result.sentiment} />}
 
