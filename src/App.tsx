@@ -20,6 +20,7 @@ import PageTransition from "@/components/PageTransition";
 import { Capacitor } from "@capacitor/core";
 
 import LimitOrderWatcher from "@/components/LimitOrderWatcher";
+import BackButtonExitGuard from "@/components/BackButtonExitGuard";
 import GuidedTour from "@/components/GuidedTour";
 import CryptoLimitOrderWatcher from "@/components/CryptoLimitOrderWatcher";
 import MobileBottomNav from "./components/MobileBottomNav";
@@ -517,6 +518,7 @@ const App = () => {
           <AuthGatePrompt />
           <GuidedTour />
           <UpdateGate />
+          <BackButtonExitGuard />
         </HashRouter>
         )}
           </GamificationProvider>

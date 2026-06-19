@@ -1,0 +1,2 @@
+UPDATE public.sip_plans SET strategy='market:US', next_run_at='2026-06-22 14:00:00+00', updated_at=now() WHERE id='53b9c0d2-8283-4df4-8a12-cc8683a66c96';
+UPDATE public.sip_plans SET next_run_at='2026-07-30 14:00:00+00', updated_at=now() WHERE id='81e1756a-942a-4fb9-8f34-f42a143c3f07';
