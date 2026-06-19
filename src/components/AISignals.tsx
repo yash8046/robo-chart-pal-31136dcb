@@ -572,6 +572,13 @@ export default function AISignals({ symbol: symbolProp, yahooSymbol, timeframe, 
             />
           )}
 
+          {/* Deterministic Factor Breakdown */}
+          {(tourResult as any)?.deterministic && (
+            <FactorBreakdown data={(tourResult as any).deterministic} />
+          )}
+
+
+
           {/* Sentiment */}
           {tourResult.sentiment && <SentimentPanel sentiment={tourResult.sentiment} />}
 
