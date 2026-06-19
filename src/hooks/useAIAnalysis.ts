@@ -165,9 +165,17 @@ export function useAIAnalysis() {
         if (expl && !expl.error) {
           deterministic.keyDrivers = expl.keyDrivers ?? [];
           deterministic.riskFactors = expl.riskFactors ?? [];
-          deterministic.commentary = expl.commentary ?? expl.summary ?? '';
+          const llm = expl.commentary ?? expl.summary ?? '';
+          deterministic.commentary = commentaryContradictsBias(llm, deterministic.bias)
+            ? deterministic.deterministicCommentary
+            : (llm || deterministic.deterministicCommentary);
+        } else {
+          deterministic.commentary = deterministic.deterministicCommentary;
         }
-      } catch { /* explanation optional */ }
+      } catch { deterministic.commentary = deterministic.deterministicCommentary; }
+
+      const detPositive = deterministic.classified.bullish.map(f => `${f.name}: ${f.detail}`);
+      const detNegative = deterministic.classified.bearish.map(f => `${f.name}: ${f.detail}`);
 
       const result: AIAnalysisResult = {
         ruleBasedSignal: ruleSignal,
@@ -178,11 +186,11 @@ export function useAIAnalysis() {
           detailedSignal: deterministic.bias,
           confidence: deterministic.finalConfidence,
           reasoning: deterministic.commentary || data.ensembleSignal?.reasoning || '',
-          factors: deterministic.keyDrivers.length ? deterministic.keyDrivers : (data.ensembleSignal?.factors || []),
+          factors: detPositive.concat(detNegative).slice(0, 5),
         },
         sentiment: data.sentiment || fallbackSentiment,
-        positiveFactors: data.positiveFactors || [],
-        negativeFactors: deterministic.riskFactors.length ? deterministic.riskFactors : (data.negativeFactors || []),
+        positiveFactors: detPositive,
+        negativeFactors: detNegative,
         prediction,
         priceRange: data.priceRange || null,
         timeHorizon: data.timeHorizon || null,
@@ -192,6 +200,7 @@ export function useAIAnalysis() {
         timestamp: Date.now(),
         deterministic,
       };
+
 
       writeCache(cacheKey, { result, expiry: Date.now() + CACHE_TTL });
       setAnalysis(result);
