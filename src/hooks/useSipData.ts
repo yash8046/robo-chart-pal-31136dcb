@@ -50,6 +50,8 @@ export interface SipPlan {
   remaining_budget: number;
   strategy: string | null;
   next_run_at: string | null;
+  next_target_date: string | null;
+  original_sip_day: number | null;
   created_at: string;
   updated_at: string;
 }
