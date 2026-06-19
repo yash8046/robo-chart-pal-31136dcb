@@ -125,6 +125,8 @@ export function detectSipStockMarket(symbol: string, explicitMarket?: SipMarketR
 }
 
 export function getTimeZoneShortName(date: Date, zone: string, locale = 'en-US'): string {
+  if (zone === 'Asia/Kolkata') return 'IST';
+  if (zone === 'America/New_York') return 'ET';
   try {
     return new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: 'short' })
       .formatToParts(date)
