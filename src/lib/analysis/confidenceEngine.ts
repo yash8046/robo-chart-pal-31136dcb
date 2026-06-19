@@ -480,7 +480,26 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
     alignedTimeframes: mtf.alignedCount,
   };
 
-  // 10. Deterministic input hash ------------------------------------------
+  // 10. Deterministic factor classification (authoritative for UI lists) --
+  const classified = classifyFactors({
+    factorScores, diagnostics, rsi: rsiNow,
+    rvol: volumeRes.rvol, lastCandle: last(candles),
+  });
+
+  // 11. Volume / data-quality assessment ----------------------------------
+  const dataQuality = assessDataQuality({
+    candles, rvol: volumeRes.rvol, assetType, symbol,
+  });
+
+  // 12. Deterministic commentary fallback ---------------------------------
+  const deterministicCommentary = buildDeterministicCommentary({
+    bias: biasOf(rawBias),
+    factorScores,
+    diagnostics,
+    rsi: rsiNow,
+  });
+
+  // 13. Deterministic input hash ------------------------------------------
   const lastCandle = last(candles);
   const inputsHash = sha256Sync(JSON.stringify({
     symbol, timeframe,
@@ -502,6 +521,9 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
     confidenceLevel: confidenceLevelOf(confidence),
     riskLevel: riskFromDiagnostics(diagnostics),
     diagnostics,
+    classified,
+    dataQuality,
+    deterministicCommentary,
     inputsHash,
     generatedAt: Date.now(),
     keyDrivers: [],
@@ -513,3 +535,199 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
 export function biasLabel(b: Bias): string {
   return b === 'BULLISH' ? 'BULLISH BIAS' : b === 'BEARISH' ? 'BEARISH BIAS' : 'NEUTRAL BIAS';
 }
+
+// =============================================================================
+// Factor Classification — places every factor into its correct bucket based on
+// its *actual contribution*. Positive score → bullish. Negative → bearish.
+// |score| ≤ NEUTRAL_BAND → neutral. Direction-less metrics (e.g. ADX strength)
+// are ALWAYS neutral.
+// =============================================================================
+const NEUTRAL_BAND = 10;
+
+function adxStrengthLabel(adx: number): string {
+  if (adx < 20) return 'weak / non-trending';
+  if (adx < 25) return 'developing trend';
+  if (adx < 40) return 'confirmed trend';
+  return 'strong trend';
+}
+
+function rsiBandLabel(rsi: number): { bucket: 'bullish' | 'bearish' | 'neutral'; text: string } {
+  if (rsi >= 70) return { bucket: 'bearish', text: `RSI ${rsi.toFixed(0)} — overbought, mean-reversion risk` };
+  if (rsi >= 55) return { bucket: 'bullish', text: `RSI ${rsi.toFixed(0)} — bullish momentum` };
+  if (rsi >  45) return { bucket: 'neutral', text: `RSI ${rsi.toFixed(0)} — neutral momentum, no edge` };
+  if (rsi >= 30) return { bucket: 'bearish', text: `RSI ${rsi.toFixed(0)} — mild bearish momentum, above oversold` };
+  return { bucket: 'bullish', text: `RSI ${rsi.toFixed(0)} — oversold, mean-reversion potential` };
+}
+
+function classifyFactors(args: {
+  factorScores: FactorScores;
+  diagnostics: EngineDiagnostics;
+  rsi: number;
+  rvol: number;
+  lastCandle: OHLCV | undefined;
+}): ClassifiedFactors {
+  const { factorScores: fs, diagnostics: d, rsi, rvol } = args;
+  const out: ClassifiedFactors = { bullish: [], bearish: [], neutral: [] };
+  const push = (f: ClassifiedFactor) => out[f.bucket].push(f);
+
+  const place = (name: string, score: number, posText: string, negText: string, neutText: string) => {
+    if (score > NEUTRAL_BAND)       push({ name, score, bucket: 'bullish', detail: posText });
+    else if (score < -NEUTRAL_BAND) push({ name, score, bucket: 'bearish', detail: negText });
+    else                            push({ name, score, bucket: 'neutral', detail: neutText });
+  };
+
+  place('Trend', fs.trend,
+    `Underlying uptrend (score ${fs.trend >= 0 ? '+' : ''}${fs.trend})`,
+    `Underlying downtrend (score ${fs.trend})`,
+    `Trend ambiguous — price drifts around its moving averages (score ${fs.trend})`,
+  );
+  place('Momentum', fs.momentum,
+    `Positive momentum composite (score +${fs.momentum})`,
+    `Negative momentum composite (score ${fs.momentum})`,
+    `Momentum near zero (score ${fs.momentum})`,
+  );
+  place('Market Structure', fs.structure,
+    `Higher-highs / higher-lows structure (score +${fs.structure})`,
+    `Lower-highs / lower-lows structure (score ${fs.structure})`,
+    `${d.swingStructure === 'range' ? 'Range-bound' : 'Transitional'} structure (score ${fs.structure})`,
+  );
+  place('Volume', fs.volume,
+    `Buying volume / OBV uptrend (score +${fs.volume})`,
+    `Selling volume / OBV downtrend (score ${fs.volume})`,
+    `Volume flow neutral (score ${fs.volume})`,
+  );
+  place('Multi-Timeframe', fs.multiTimeframe,
+    `Higher timeframes aligned bullish (${d.alignedTimeframes} aligned)`,
+    `Higher timeframes aligned bearish (${d.alignedTimeframes} aligned)`,
+    `Timeframes mixed — no clean alignment (${d.alignedTimeframes} aligned)`,
+  );
+  if (fs.sentiment !== 0) {
+    place('Sentiment', fs.sentiment,
+      `Positive news / social sentiment (score +${fs.sentiment})`,
+      `Negative news / social sentiment (score ${fs.sentiment})`,
+      `Sentiment neutral (score ${fs.sentiment})`,
+    );
+  }
+  if (fs.context !== 0) {
+    place('Market Context', fs.context,
+      `Market context supportive (score +${fs.context})`,
+      `Market context unfavourable (score ${fs.context})`,
+      `Market context neutral (score ${fs.context})`,
+    );
+  }
+
+  // ADX is ALWAYS neutral — it measures strength, not direction.
+  if (d.adx > 0) {
+    push({
+      name: 'ADX',
+      score: null,
+      bucket: 'neutral',
+      detail: `ADX ${d.adx} — ${adxStrengthLabel(d.adx)} (strength only, no direction)`,
+    });
+  }
+
+  // Standalone RSI band — independent of the composite momentum score.
+  if (!isNaN(rsi)) {
+    const r = rsiBandLabel(rsi);
+    push({ name: 'RSI Band', score: null, bucket: r.bucket, detail: r.text });
+  }
+
+  // Volatility regime is neutral context.
+  push({
+    name: 'Volatility',
+    score: null,
+    bucket: 'neutral',
+    detail: `Volatility regime: ${d.volatilityRegime} (BB-width ${d.bbWidthPctile}th pctile)`,
+  });
+
+  // Relative-volume context (when not extreme enough to be the volume factor).
+  if (rvol > 0 && Math.abs(fs.volume) <= NEUTRAL_BAND) {
+    push({
+      name: 'Relative Volume',
+      score: null,
+      bucket: 'neutral',
+      detail: `Relative volume ${rvol.toFixed(2)}× — ${rvol < 0.8 ? 'below average' : rvol > 1.5 ? 'elevated' : 'in line with average'}`,
+    });
+  }
+
+  return out;
+}
+
+// =============================================================================
+// Volume / Data-Quality Assessment.
+// =============================================================================
+function assessDataQuality(args: {
+  candles: OHLCV[];
+  rvol: number;
+  assetType: 'stock' | 'crypto';
+  symbol: string;
+}): DataQuality {
+  const { candles, rvol, assetType } = args;
+  const warnings: string[] = [];
+  const lastC = last(candles);
+  const lastVol = lastC?.volume ?? 0;
+  const moved = lastC && lastC.close !== lastC.open;
+  const totalVol = candles.slice(-20).reduce((a, b) => a + (b.volume || 0), 0);
+
+  let volumeReliable = true;
+
+  if (totalVol === 0) {
+    volumeReliable = false;
+    warnings.push('Volume data unavailable or incomplete for this asset.');
+  } else if (lastVol === 0 && moved) {
+    volumeReliable = false;
+    warnings.push('Last bar shows price movement with zero reported volume — likely a data-feed gap, not low liquidity.');
+  } else if (rvol < 0.05 && assetType === 'stock') {
+    volumeReliable = false;
+    warnings.push('Relative volume near zero on a liquid asset — likely a data-feed gap, not actual low liquidity.');
+  }
+
+  return { volumeReliable, warnings };
+}
+
+// =============================================================================
+// Deterministic commentary — used as a fallback / validator against the LLM.
+// =============================================================================
+function buildDeterministicCommentary(args: {
+  bias: Bias;
+  factorScores: FactorScores;
+  diagnostics: EngineDiagnostics;
+  rsi: number;
+}): string {
+  const { bias, factorScores: fs, diagnostics: d } = args;
+  const parts: string[] = [];
+  const labelFor = (s: number) => s > NEUTRAL_BAND ? 'bullish' : s < -NEUTRAL_BAND ? 'bearish' : 'neutral';
+
+  const trendL = labelFor(fs.trend);
+  const momL = labelFor(fs.momentum);
+  const structL = labelFor(fs.structure);
+
+  // Headline: align with bias, but explicitly mention conflicts.
+  parts.push(`Overall ${bias.toLowerCase()} bias with trend ${trendL} (${fs.trend}), momentum ${momL} (${fs.momentum}), structure ${structL} (${fs.structure}).`);
+
+  // Conflict callout
+  const signs = [Math.sign(fs.trend), Math.sign(fs.momentum), Math.sign(fs.structure)].filter(Boolean);
+  const positives = signs.filter(s => s > 0).length;
+  const negatives = signs.filter(s => s < 0).length;
+  if (positives && negatives) {
+    parts.push(`Signals are mixed: ${positives} positive vs ${negatives} negative core factor(s) — partial offset rather than a clean setup.`);
+  }
+
+  parts.push(`ADX ${d.adx} indicates ${adxStrengthLabel(d.adx)}; volatility ${d.volatilityRegime}.`);
+  return parts.join(' ');
+}
+
+/**
+ * Validate that an LLM-produced commentary aligns with the deterministic bias.
+ * Returns true if the text appears to contradict the engine (in which case the
+ * caller should substitute the deterministic commentary).
+ */
+export function commentaryContradictsBias(text: string, bias: Bias): boolean {
+  if (!text) return false;
+  const t = text.toLowerCase();
+  if (bias === 'BEARISH' && /\bstrong(ly)?\s+bullish\b/.test(t)) return true;
+  if (bias === 'BULLISH' && /\bstrong(ly)?\s+bearish\b/.test(t)) return true;
+  if (bias === 'NEUTRAL' && /\bstrong(ly)?\s+(bullish|bearish)\b/.test(t)) return true;
+  return false;
+}
+
