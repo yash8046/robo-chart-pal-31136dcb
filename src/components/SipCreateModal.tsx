@@ -305,7 +305,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     // For stocks, embed the target market in `strategy` so sip-cron picks
     // the right exchange / hours / ticker suffix.
     const strategy = assetType === 'stock'
-      ? `market:${isUsAccountForStocks ? 'US' : 'IN'}`
+      ? `market:${isUsStockSip ? 'US' : 'IN'}`
       : undefined;
     createSip.mutate({
       asset_type: assetType,
