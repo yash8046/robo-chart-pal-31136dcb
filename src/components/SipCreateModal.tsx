@@ -13,6 +13,7 @@ import { fetchYahooFinanceData } from '@/lib/yahooFinance';
 import { getUsdToInrRate, VIRTUAL_USD_INR_RATE, formatCashINR } from '@/lib/exchangeRate';
 import { supabase } from '@/integrations/supabase/client';
 import { useUserRegion } from '@/hooks/useUserRegion';
+import { US_STOCK_SET } from '@/data/usStockUniverse';
 
 interface Props {
   open: boolean;
@@ -182,17 +183,27 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   };
 
   // ── Execution timezone & clock ─────────────────────────────────────────
-  // Anchored a few minutes AFTER the opening auction so prices settle:
+  // The execution clock follows the *stock's* market, not the user's region.
+  // An Indian user buying AAPL must see "9:30 AM ET (= 7:00 PM IST)", not
+  // "9:30 AM IST". We detect the market from the symbol itself so the dialog
+  // is correct regardless of which region the user is signed into.
   //   IN stocks: 09:30 IST (NSE opens 09:15 + 15m)
   //   US stocks: 10:00 ET  (NYSE opens 09:30 + 30m)
   //   Crypto:    09:30 in the user's local zone (24×7)
   const userTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const symbolForMarket = (activeSymbol || '').toUpperCase().trim();
+  const symbolLooksIndian = /\.(NS|BO)$/i.test(symbolForMarket);
+  const symbolLooksUs = !symbolLooksIndian && US_STOCK_SET.has(symbolForMarket.replace(/\.(NS|BO)$/i, ''));
+  // Fall back to the user-region default when the symbol is unknown.
+  const isUsStockSip = assetType === 'stock' && (
+    symbolLooksUs || (!symbolLooksIndian && !symbolLooksUs && isUsAccountForStocks)
+  );
   const execTz = assetType === 'crypto'
     ? userTz
-    : isUsAccountForStocks ? 'America/New_York' : 'Asia/Kolkata';
-  const execHour = assetType === 'crypto' ? 9 : isUsAccountForStocks ? 10 : 9;
-  const execMinute = assetType === 'crypto' ? 30 : isUsAccountForStocks ? 0 : 30;
-  const execLocale = isUsAccountForStocks ? 'en-US' : 'en-IN';
+    : isUsStockSip ? 'America/New_York' : 'Asia/Kolkata';
+  const execHour = assetType === 'crypto' ? 9 : isUsStockSip ? 10 : 9;
+  const execMinute = assetType === 'crypto' ? 30 : isUsStockSip ? 0 : 30;
+  const execLocale = isUsStockSip ? 'en-US' : 'en-IN';
 
   // Compute the *next* execution moment as a real UTC instant by anchoring
   // 09:15/09:30 in the market's local zone on the chosen monthly day.
@@ -258,13 +269,13 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   })();
   const marketOpenLabel = assetType === 'crypto'
     ? '24×7'
-    : isUsAccountForStocks ? '10:00 AM ET' : '9:30 AM IST';
+    : isUsStockSip ? '10:00 AM ET' : '9:30 AM IST';
   const executionTimeText = assetType === 'crypto'
     ? `${userClockForExec}${userTzShort ? ' ' + userTzShort : ''} (crypto runs 24×7)`
     : `${userClockForExec}${userTzShort ? ' ' + userTzShort : ''} (${marketOpenLabel})`;
   const marketLabelForCopy = assetType === 'crypto'
     ? 'markets are always open'
-    : isUsAccountForStocks
+    : isUsStockSip
       ? 'the next US trading day if Wall Street is closed'
       : 'the next trading day if NSE is closed';
 
@@ -294,7 +305,7 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     // For stocks, embed the target market in `strategy` so sip-cron picks
     // the right exchange / hours / ticker suffix.
     const strategy = assetType === 'stock'
-      ? `market:${isUsAccountForStocks ? 'US' : 'IN'}`
+      ? `market:${isUsStockSip ? 'US' : 'IN'}`
       : undefined;
     createSip.mutate({
       asset_type: assetType,
