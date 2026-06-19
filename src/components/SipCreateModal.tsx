@@ -199,90 +199,26 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
   };
 
   // ── Execution timezone & clock ─────────────────────────────────────────
-  // The execution clock follows the *stock's* market, not the user's region.
-  // An Indian user buying AAPL must see "9:30 AM ET (= 7:00 PM IST)", not
-  // "9:30 AM IST". We detect the market from the symbol itself so the dialog
-  // is correct regardless of which region the user is signed into.
-  //   IN stocks: 09:30 IST (NSE opens 09:15 + 15m)
-  //   US stocks: 10:00 ET  (NYSE opens 09:30 + 30m)
-  //   Crypto:    09:30 in the user's local zone (24×7)
-  const userTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const symbolForMarket = (activeSymbol || '').toUpperCase().trim();
-  const symbolLooksIndian = /\.(NS|BO)$/i.test(symbolForMarket);
-  const symbolLooksUs = !symbolLooksIndian && US_STOCK_SET.has(symbolForMarket.replace(/\.(NS|BO)$/i, ''));
-  // Fall back to the user-region default when the symbol is unknown.
-  const isUsStockSip = assetType === 'stock' && (
-    symbolLooksUs || (!symbolLooksIndian && !symbolLooksUs && isUsAccountForStocks)
-  );
-  const execTz = assetType === 'crypto'
-    ? userTz
-    : isUsStockSip ? 'America/New_York' : 'Asia/Kolkata';
-  const execHour = assetType === 'crypto' ? 9 : isUsStockSip ? 10 : 9;
-  const execMinute = assetType === 'crypto' ? 30 : isUsStockSip ? 0 : 30;
+  // The next run is calculated in the asset market's local calendar and shifted
+  // over weekends/known exchange holidays before it is shown or saved.
   const execLocale = isUsStockSip ? 'en-US' : 'en-IN';
-
-  // Compute the *next* execution moment as a real UTC instant by anchoring
-  // 09:15/09:30 in the market's local zone on the chosen monthly day.
-  const nextExecDate = useMemo(() => {
-    const now = new Date();
-    // Helper: build UTC ms for (y, m0, day, hour, min) interpreted in `execTz`.
-    const utcFor = (y: number, m0: number, day: number) => {
-      const lastDay = new Date(Date.UTC(y, m0 + 1, 0)).getUTCDate();
-      const d = Math.min(day, lastDay);
-      // Anchor at noon UTC, read back local hh:mm in execTz, then subtract.
-      const noonUtc = Date.UTC(y, m0, d, 12, 0, 0);
-      const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone: execTz, hour: '2-digit', minute: '2-digit', hour12: false,
-      }).formatToParts(new Date(noonUtc));
-      const get = (t: string) => Number(parts.find(p => p.type === t)?.value || '0');
-      const localMidnight = noonUtc - ((get('hour') % 24) * 60 + get('minute')) * 60_000;
-      return localMidnight + (execHour * 60 + execMinute) * 60_000;
-    };
-    // Try this month first; if already past, roll to next month.
-    let y = now.getFullYear();
-    let m0 = now.getMonth();
-    let ts = utcFor(y, m0, sipDay);
-    if (ts <= now.getTime()) {
-      m0 += 1;
-      if (m0 > 11) { m0 = 0; y += 1; }
-      ts = utcFor(y, m0, sipDay);
-    }
-    return new Date(ts);
-  }, [sipDay, execTz, execHour, execMinute]);
-
-  // Pretty label: shown in the USER's LOCAL timezone (what their clock will
-  // actually read when the SIP fires) — e.g. an IN user with a US-stock SIP
-  // sees "Mon, 16 Jun 2026 · 7:00 PM IST" (= 9:30 AM ET).
-  const nextExecLabel = useMemo(() => {
-    const userTzTag = (() => {
-      try {
-        const tzName = new Intl.DateTimeFormat(execLocale, {
-          timeZone: userTz, timeZoneName: 'short',
-        }).formatToParts(nextExecDate).find(p => p.type === 'timeZoneName')?.value;
-        return tzName ? ` ${tzName}` : '';
-      } catch { return ''; }
-    })();
-    const dateStr = new Intl.DateTimeFormat(execLocale, {
-      weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: userTz,
-    }).format(nextExecDate);
-    const timeStr = new Intl.DateTimeFormat(execLocale, {
-      hour: 'numeric', minute: '2-digit', hour12: true, timeZone: userTz,
-    }).format(nextExecDate);
-    return `${dateStr} · ${timeStr}${userTzTag}`;
-  }, [nextExecDate, execLocale, userTz]);
-
-  // Header copy — also shown in the user's local clock, with a parenthetical
-  // note of the market's own opening time so the relationship is obvious.
-  const userClockForExec = new Intl.DateTimeFormat(execLocale, {
-    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: userTz,
+  const nextExecution = useMemo(() => computeNextSipExecution({
+    sipDay,
+    assetType,
+    marketRegion: stockMarket,
+    userTimeZone: userTz,
+  }), [sipDay, assetType, stockMarket, userTz]);
+  const nextExecDate = nextExecution.runAt;
+  const executionRegion = assetType === 'crypto' ? 'CRYPTO' : stockMarket;
+  const nextExecLabel = useMemo(
+    () => formatSipExecutionLabel(nextExecDate, executionRegion, userTz, { includeUserTime: true }),
+    [nextExecDate, executionRegion, userTz],
+  );
+  const marketZone = assetType === 'crypto' ? userTz : isUsStockSip ? 'America/New_York' : 'Asia/Kolkata';
+  const marketClockForExec = new Intl.DateTimeFormat(execLocale, {
+    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: marketZone,
   }).format(nextExecDate);
-  const userTzShort = (() => {
-    try {
-      return new Intl.DateTimeFormat(execLocale, {
-        timeZone: userTz, timeZoneName: 'short',
-      }).formatToParts(nextExecDate).find(p => p.type === 'timeZoneName')?.value || '';
-    } catch { return ''; }
-  })();
+  const marketTzShort = getTimeZoneShortName(nextExecDate, marketZone, execLocale);
   const marketOpenLabel = assetType === 'crypto'
     ? '24×7'
     : isUsStockSip ? '10:00 AM ET' : '9:30 AM IST';
