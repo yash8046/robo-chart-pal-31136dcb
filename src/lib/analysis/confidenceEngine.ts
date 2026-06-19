@@ -1,14 +1,23 @@
 // =============================================================================
-// Institutional-Grade Deterministic Confidence Engine
+// Institutional-Grade Deterministic Confidence Engine — v2 (Emergency Recalibration)
 // =============================================================================
-// The LLM never produces numbers. This module produces ALL scores, bias, and
-// confidence purely from market data — same inputs always yield same outputs.
+// Same inputs always yield same outputs. The LLM never produces numbers.
+// v2 changes (vs v1):
+//   • Weights rebalanced: trend 30 / momentum 20 / volume 15 / structure 15 /
+//     MTF 10 / sentiment 5 / context 5.  Sentiment can no longer dominate.
+//   • Base calibration curve is significantly more conservative.
+//   • Hard cap: confidence is clamped to 95 (100% is impossible).
+//   • Upper-range compression curve squashes inflated scores.
+//   • Multi-timeframe alignment uses diminishing returns (1.0, 0.8, 0.6, 0.4…).
+//   • Sentiment contribution clamped to ±10 confidence points.
+//   • Uncertainty penalties: low ADX, neutral RSI, low volume, conflicting TFs,
+//     high volatility w/o trend, sideways structure.
 // =============================================================================
 
 import {
   type OHLCV,
   calcSMA, calcEMA, calcRSI, calcMACD, calcBollingerBands,
-  calcATR, calcADX, calcVolatility,
+  calcADX,
 } from '@/lib/technicalIndicators';
 import {
   type AnalysisOutput, type FactorScores, type Bias, type MarketStatus,
@@ -25,7 +34,6 @@ const lastValid = (a: number[]): number => {
 };
 
 function sha256Sync(str: string): string {
-  // simple deterministic hash (FNV-1a) — sufficient for cache keys
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) {
     h ^= str.charCodeAt(i);
@@ -35,6 +43,9 @@ function sha256Sync(str: string): string {
 }
 
 // ---------- Trend Engine ----------
+// Correlation-aware: SMA/EMA above-price signals are highly redundant, so we
+// average them into a single "MA stack" sub-signal instead of letting each
+// add full weight (prevents inflation when price > every MA simultaneously).
 function trendScore(candles: OHLCV[]): number {
   if (candles.length < 50) return 0;
   const closes = candles.map(c => c.close);
@@ -47,23 +58,42 @@ function trendScore(candles: OHLCV[]): number {
   const ema20 = lastValid(calcEMA(closes, 20));
   const ema50 = lastValid(calcEMA(closes, 50));
 
-  let score = 0;
-  let weights = 0;
-  const add = (cond: boolean, w: number) => { score += (cond ? 1 : -1) * w; weights += w; };
+  // 1) Price-vs-MA stack: collapse to a single signed ratio (correlation-collapsed)
+  const stackChecks: boolean[] = [];
+  if (!isNaN(sma20))  stackChecks.push(price > sma20);
+  if (!isNaN(sma50))  stackChecks.push(price > sma50);
+  if (!isNaN(sma100)) stackChecks.push(price > sma100);
+  if (!isNaN(sma200)) stackChecks.push(price > sma200);
+  if (!isNaN(ema20))  stackChecks.push(price > ema20);
+  if (!isNaN(ema50))  stackChecks.push(price > ema50);
+  const stackUp = stackChecks.filter(Boolean).length;
+  const stackTotal = stackChecks.length || 1;
+  const stackSignal = ((stackUp / stackTotal) * 2 - 1) * 100; // -100..+100
 
-  if (!isNaN(sma20)) { add(price > sma20, 1); }
-  if (!isNaN(sma50)) { add(price > sma50, 1.5); }
-  if (!isNaN(sma100)) { add(price > sma100, 2); }
-  if (!isNaN(sma200)) { add(price > sma200, 2.5); }
-  if (!isNaN(ema20)) { add(price > ema20, 1); }
-  if (!isNaN(ema50)) { add(price > ema50, 1.5); }
-  if (!isNaN(sma20) && !isNaN(sma50)) { add(sma20 > sma50, 1.5); } // golden/death cross proxy
-  if (!isNaN(sma50) && !isNaN(sma200)) { add(sma50 > sma200, 2); }
+  // 2) MA-cross structure (independent, lower weight)
+  let crossSignal = 0, crossW = 0;
+  if (!isNaN(sma20) && !isNaN(sma50)) { crossSignal += sma20 > sma50 ? 1 : -1; crossW++; }
+  if (!isNaN(sma50) && !isNaN(sma200)) { crossSignal += sma50 > sma200 ? 1 : -1; crossW++; }
+  const crossScore = crossW ? (crossSignal / crossW) * 100 : 0;
 
-  return weights > 0 ? clamp((score / weights) * 100) : 0;
+  // 3) Slope of EMA50 (how steep is the trend) — magnitude-aware
+  let slopeScore = 0;
+  if (!isNaN(ema50) && closes.length >= 60) {
+    const ema50Arr = calcEMA(closes, 50);
+    const past = ema50Arr[ema50Arr.length - 11];
+    if (!isNaN(past) && past > 0) {
+      const pctChange = ((ema50 - past) / past) * 100;
+      slopeScore = clamp(pctChange * 8); // 1.25% slope over 10 bars → ~10 score
+    }
+  }
+
+  // Weighted blend — stack carries the most weight but cannot pin to ±100 alone.
+  const composite = stackSignal * 0.55 + crossScore * 0.25 + slopeScore * 0.20;
+  return clamp(composite);
 }
 
 // ---------- Momentum Engine ----------
+// RSI, MACD, and histogram are correlated. Collapse to a single composite.
 function momentumScore(candles: OHLCV[]): number {
   if (candles.length < 30) return 0;
   const closes = candles.map(c => c.close);
@@ -71,33 +101,35 @@ function momentumScore(candles: OHLCV[]): number {
   const macdArr = calcMACD(closes);
   const m = macdArr[macdArr.length - 1];
 
-  let score = 0;
-  let w = 0;
-
+  // RSI mapped with neutral dead-zone around 50
+  let rsiScore = 0;
   if (!isNaN(rsi)) {
-    // map RSI 0..100 → -100..+100 with neutral band around 50
-    const r = ((rsi - 50) / 50) * 100;
-    // overbought/oversold dampening above 70 / below 30
-    let adj = r;
-    if (rsi > 70) adj = 60 + (rsi - 70) * 1.5;
-    if (rsi < 30) adj = -60 - (30 - rsi) * 1.5;
-    score += clamp(adj) * 2;
-    w += 2;
+    const r = ((rsi - 50) / 50) * 100;       // -100..+100
+    // dead zone 45..55 → halved
+    rsiScore = Math.abs(rsi - 50) < 5 ? r * 0.4 : r;
+    // overbought/oversold dampening (mean-reversion risk)
+    if (rsi > 75) rsiScore = 60 - (rsi - 75) * 1.5;
+    if (rsi < 25) rsiScore = -60 + (25 - rsi) * 1.5;
   }
+
+  // MACD cross + histogram strength (correlated → averaged, not summed)
+  let macdScore = 0;
   if (m && !isNaN(m.macd) && !isNaN(m.signal)) {
     const cross = m.macd > m.signal ? 1 : -1;
-    const histStrength = clamp((m.histogram / (Math.abs(m.macd) + 1e-9)) * 200);
-    score += cross * 50 + histStrength * 0.5;
-    w += 1.5;
-  }
-  // Rate of change (10-period)
-  if (closes.length > 11) {
-    const roc = ((closes[closes.length - 1] / closes[closes.length - 11]) - 1) * 100;
-    score += clamp(roc * 5);
-    w += 1;
+    const histStrength = clamp((m.histogram / (Math.abs(m.macd) + 1e-9)) * 100);
+    macdScore = cross * 50 * 0.6 + histStrength * 0.4;
   }
 
-  return w > 0 ? clamp(score / w) : 0;
+  // ROC (10-period) — independent
+  let rocScore = 0;
+  if (closes.length > 11) {
+    const roc = ((closes[closes.length - 1] / closes[closes.length - 11]) - 1) * 100;
+    rocScore = clamp(roc * 4);
+  }
+
+  // Equal blend of the three independent momentum families.
+  const composite = rsiScore * 0.40 + macdScore * 0.35 + rocScore * 0.25;
+  return clamp(composite);
 }
 
 // ---------- Volatility Engine ----------
@@ -138,9 +170,9 @@ function volumeScore(candles: OHLCV[]): { score: number; rvol: number; obvSlope:
   const range = Math.max(...win.map(Math.abs)) || 1;
   const obvSlope = clamp(((lastV - first) / range) * 100);
 
-  // Directional volume: last bar up/down × rvol
+  // Directional volume: last bar up/down × rvol (capped to avoid spikes pinning ±100)
   const dir = closes[closes.length - 1] > closes[closes.length - 2] ? 1 : -1;
-  const rvolScore = clamp((rvol - 1) * 100) * dir;
+  const rvolScore = clamp((rvol - 1) * 60) * dir;
   const score = clamp(rvolScore * 0.5 + obvSlope * 0.5);
 
   return { score, rvol: Number(rvol.toFixed(2)), obvSlope: Math.round(obvSlope) };
@@ -149,7 +181,6 @@ function volumeScore(candles: OHLCV[]): { score: number; rvol: number; obvSlope:
 // ---------- Market Structure Engine ----------
 function structureScore(candles: OHLCV[]): { score: number; structure: EngineDiagnostics['swingStructure'] } {
   if (candles.length < 30) return { score: 0, structure: 'range' };
-  // Use simple swing pivots: 5-bar fractals on last 50 bars
   const window = candles.slice(-50);
   const highs: number[] = [];
   const lows: number[] = [];
@@ -165,7 +196,8 @@ function structureScore(candles: OHLCV[]): { score: number; structure: EngineDia
   const bullCount = hh + hl;
   const bearCount = lh + ll;
   const total = bullCount + bearCount;
-  let score = total > 0 ? ((bullCount - bearCount) / total) * 100 : 0;
+  // Cap raw score to ±80 — pure swing pivots shouldn't pin at ±100
+  let score = total > 0 ? ((bullCount - bearCount) / total) * 80 : 0;
 
   let structure: EngineDiagnostics['swingStructure'] = 'range';
   if (bullCount >= 2 && bearCount === 0) structure = 'uptrend';
@@ -177,33 +209,52 @@ function structureScore(candles: OHLCV[]): { score: number; structure: EngineDia
 }
 
 // ---------- Multi-Timeframe alignment ----------
-// Caller passes a map of timeframe → candles. We compute trend on each and
-// weight per TIMEFRAME_WEIGHTS. Output normalized to [-100, +100].
-export function multiTimeframeAlignment(byTimeframe: Record<string, OHLCV[]>): { score: number; perTf: Record<string, number> } {
-  let num = 0, den = 0;
+// Uses DIMINISHING RETURNS — N-th aligned TF contributes 1.0, 0.8, 0.6, 0.4, 0.3,
+// 0.2, 0.15, 0.1, … so confidence cannot run away when every TF is aligned.
+const MTF_DIMINISH = [1.0, 0.8, 0.6, 0.4, 0.3, 0.2, 0.15, 0.1, 0.08, 0.05];
+function diminishingMultiplier(rank: number): number {
+  return rank < MTF_DIMINISH.length ? MTF_DIMINISH[rank] : 0.05;
+}
+
+export function multiTimeframeAlignment(byTimeframe: Record<string, OHLCV[]>): { score: number; perTf: Record<string, number>; alignedCount: number } {
   const perTf: Record<string, number> = {};
+  const tfScores: Array<{ tf: string; t: number; w: number }> = [];
   for (const [tf, candles] of Object.entries(byTimeframe)) {
     if (!candles || candles.length < 50) continue;
     const w = TIMEFRAME_WEIGHTS[tf] ?? 1;
     const t = trendScore(candles);
     perTf[tf] = Math.round(t);
-    num += t * w;
-    den += w;
+    tfScores.push({ tf, t, w });
   }
-  return { score: den > 0 ? clamp(num / den) : 0, perTf };
+  if (!tfScores.length) return { score: 0, perTf, alignedCount: 0 };
+
+  // Sort by descending absolute strength × timeframe weight — strongest signals first
+  tfScores.sort((a, b) => Math.abs(b.t) * b.w - Math.abs(a.t) * a.w);
+  const dominantSign = Math.sign(
+    tfScores.reduce((s, x) => s + x.t * x.w, 0)
+  ) || 1;
+
+  let num = 0, den = 0, aligned = 0, rank = 0;
+  for (const { t, w } of tfScores) {
+    const isAligned = Math.sign(t) === dominantSign && Math.abs(t) > 10;
+    const mult = isAligned ? diminishingMultiplier(rank) : 1;
+    num += t * w * mult;
+    den += w * mult;
+    if (isAligned) { aligned++; rank++; }
+  }
+  return { score: den > 0 ? clamp(num / den) : 0, perTf, alignedCount: aligned };
 }
 
 // ---------- Market Session Engine ----------
 export function getMarketStatus(assetType: 'stock' | 'crypto', marketRegion: 'IN' | 'US' = 'IN', now = new Date()): MarketStatus {
   if (assetType === 'crypto') return 'crypto_24x7';
-  // Convert "now" to the exchange's local clock by reading the relevant zone parts.
   const tz = marketRegion === 'IN' ? 'Asia/Kolkata' : 'America/New_York';
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: tz, hour12: false, weekday: 'short',
     hour: '2-digit', minute: '2-digit',
   }).formatToParts(now);
   const get = (t: string) => parts.find(p => p.type === t)?.value || '';
-  const wd = get('weekday'); // Mon..Sun
+  const wd = get('weekday');
   const hour = parseInt(get('hour'), 10);
   const min = parseInt(get('minute'), 10);
   const mins = hour * 60 + min;
@@ -214,7 +265,6 @@ export function getMarketStatus(assetType: 'stock' | 'crypto', marketRegion: 'IN
     if (mins > 15 * 60 + 30 && mins <= 16 * 60) return 'post_market';
     return 'closed';
   }
-  // US
   if (mins >= 4 * 60 && mins < 9 * 60 + 30) return 'pre_market';
   if (mins >= 9 * 60 + 30 && mins < 16 * 60) return 'open';
   if (mins >= 16 * 60 && mins < 20 * 60) return 'post_market';
@@ -222,21 +272,24 @@ export function getMarketStatus(assetType: 'stock' | 'crypto', marketRegion: 'IN
 }
 
 // ---------- Sentiment normalization ----------
-// Accepts an arbitrary "finalScore" from the existing sentiment edge function
-// (range can be -1..1 or -100..100). Returns -100..+100, clamped.
 export function normalizeSentiment(raw: number | undefined): number {
   if (raw === undefined || raw === null || isNaN(raw)) return 0;
   const v = Math.abs(raw) <= 1.5 ? raw * 100 : raw;
   return clamp(Math.round(v));
 }
 
-// ---------- Confidence calibration ----------
-// Piecewise mapping magnitude (0..100) → confidence (0..100), per spec.
-function calibrateConfidence(magnitude: number): number {
+// ---------- Calibration ----------
+// Step 1: magnitude → base confidence.  CONSERVATIVE curve (v2).
+//   0   → 35   (no signal at all)
+//   20  → 48
+//   40  → 58
+//   60  → 68
+//   80  → 78
+//   100 → 88   (raw weighted bias can never alone reach 95)
+function baseCalibration(magnitude: number): number {
   const m = Math.max(0, Math.min(100, magnitude));
-  // Curve points: (magnitude, confidence)
   const pts: [number, number][] = [
-    [0, 45], [10, 55], [30, 65], [55, 75], [75, 85], [90, 92], [100, 96],
+    [0, 35], [20, 48], [40, 58], [60, 68], [80, 78], [100, 88],
   ];
   for (let i = 1; i < pts.length; i++) {
     const [x0, y0] = pts[i - 1];
@@ -246,7 +299,15 @@ function calibrateConfidence(magnitude: number): number {
       return y0 + t * (y1 - y0);
     }
   }
-  return 96;
+  return 88;
+}
+
+// Step 2: upper-range compression.  Squashes anything above 80 so that
+// 100 → 95, 95 → 92, 90 → 88, 85 → 84, 80 → 80, and pass-through below 80.
+function compressUpper(c: number): number {
+  if (c <= 80) return c;
+  // Linear mapping in the 80..100 range to 80..95 (slope = 0.75)
+  return 80 + (c - 80) * 0.75;
 }
 
 function confidenceLevelOf(c: number): ConfidenceLevel {
@@ -263,8 +324,7 @@ function biasOf(rawBias: number): Bias {
 }
 
 function riskFromDiagnostics(d: EngineDiagnostics): RiskLevel {
-  if (d.volatilityRegime === 'extreme') return 'High';
-  if (d.volatilityRegime === 'high') return 'High';
+  if (d.volatilityRegime === 'extreme' || d.volatilityRegime === 'high') return 'High';
   if (d.volatilityRegime === 'low' && Math.abs(d.trend) < 30) return 'Low';
   return 'Medium';
 }
@@ -276,11 +336,8 @@ export interface RunDeterministicAnalysisInput {
   candles: OHLCV[];
   assetType: 'stock' | 'crypto';
   marketRegion?: 'IN' | 'US';
-  /** Optional: candles for other timeframes keyed by tf (e.g. '1h','4h','1d'). */
   multiTimeframeCandles?: Record<string, OHLCV[]>;
-  /** Sentiment finalScore from existing sentiment service. -1..1 or -100..100. */
   sentimentRaw?: number;
-  /** Index/BTC context. -100..+100. */
   contextRaw?: number;
 }
 
@@ -288,62 +345,123 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
   const { candles, symbol, timeframe, assetType, marketRegion = 'IN',
           multiTimeframeCandles = {}, sentimentRaw, contextRaw } = input;
 
-  // 1. Sub-engines
+  // 1. Sub-engines ----------------------------------------------------------
   const trend = Math.round(trendScore(candles));
   const momentum = Math.round(momentumScore(candles));
-  // Technical = blend of trend (60%) + momentum (40%)
-  const technical = Math.round(clamp(trend * 0.6 + momentum * 0.4));
+  const technical = Math.round(clamp(trend * 0.6 + momentum * 0.4)); // back-compat
 
   const vol = volatilityRegime(candles);
   const volumeRes = volumeScore(candles);
   const structureRes = structureScore(candles);
 
-  // Inject current-timeframe candles into MTF map so single-timeframe still scores.
   const mtfMap = { ...multiTimeframeCandles };
   if (!mtfMap[timeframe]) mtfMap[timeframe] = candles;
   const mtf = multiTimeframeAlignment(mtfMap);
 
-  const sentiment = normalizeSentiment(sentimentRaw);
+  // Sentiment is added later as a bounded adjustment (±5 to rawBias via weight,
+  // plus a separate ±10 confidence-point cap — see below).
+  const sentimentRawNorm = normalizeSentiment(sentimentRaw);
+  // Sentiment factor itself is clamped to ±60 so it cannot dominate.
+  const sentiment = clamp(Math.round(sentimentRawNorm), -60, 60);
   const context = clamp(Math.round(contextRaw ?? 0));
 
+  // ADX for trend-strength awareness
+  const adx = candles.length >= 30 ? lastValid(calcADX(candles, 14)) : NaN;
+  const adxVal = isNaN(adx) ? 0 : Math.round(adx);
+
   const factorScores: FactorScores = {
-    technical,
-    multiTimeframe: Math.round(mtf.score),
-    structure: Math.round(structureRes.score),
+    trend,
+    momentum,
     volume: Math.round(volumeRes.score),
+    structure: Math.round(structureRes.score),
+    multiTimeframe: Math.round(mtf.score),
     sentiment,
     context,
+    technical,
   };
 
-  // 2. Weighted raw bias
+  // 2. Weighted raw bias ----------------------------------------------------
   const w = DEFAULT_WEIGHTS;
   const rawBias = clamp(
-    factorScores.technical * w.technical +
+    factorScores.trend          * w.trend +
+    factorScores.momentum       * w.momentum +
+    factorScores.volume         * w.volume +
+    factorScores.structure      * w.structure +
     factorScores.multiTimeframe * w.multiTimeframe +
-    factorScores.structure * w.structure +
-    factorScores.volume * w.volume +
-    factorScores.sentiment * w.sentiment +
-    factorScores.context * w.context
+    factorScores.sentiment      * w.sentiment +
+    factorScores.context        * w.context
   );
 
-  // 3. Calibration
-  let confidence = calibrateConfidence(Math.abs(rawBias));
+  // 3. Base calibration (conservative) --------------------------------------
+  let confidence = baseCalibration(Math.abs(rawBias));
 
-  // 4. MTF alignment boost / conflict penalty
+  // 4. Multi-timeframe bonus (diminishing already applied inside score) -----
+  //    Small extra bonus when 3+ TFs are aligned, capped at +5.
+  let mtfBonus = 0;
+  if (mtf.alignedCount >= 5)      mtfBonus = 5;
+  else if (mtf.alignedCount >= 3) mtfBonus = 3;
+  else if (mtf.alignedCount >= 2) mtfBonus = 1;
+  confidence += mtfBonus;
+
+  // 5. Sentiment contribution cap: ±10 confidence points (already partially
+  //    captured via factor weight; this is a soft alignment bonus only).
+  let sentBonus = 0;
+  if (Math.sign(sentiment) === Math.sign(rawBias) && Math.abs(rawBias) > 15) {
+    sentBonus = Math.min(10, Math.abs(sentiment) / 10);
+  } else if (Math.sign(sentiment) === -Math.sign(rawBias) && Math.abs(sentiment) > 30) {
+    sentBonus = -Math.min(10, Math.abs(sentiment) / 10);
+  }
+  confidence += sentBonus;
+
+  // 6. Uncertainty penalties (each -1 to -5) -------------------------------
+  const penalties: Array<{ name: string; points: number }> = [];
+  const pen = (name: string, pts: number) => {
+    if (pts <= 0) return;
+    penalties.push({ name, points: pts });
+    confidence -= pts;
+  };
+
+  // Low ADX → weak trend conviction
+  if (adxVal > 0 && adxVal < 20) pen('Low ADX (weak trend)', 5);
+  else if (adxVal >= 20 && adxVal < 25) pen('Soft ADX', 2);
+
+  // Conflicting timeframes
   const tfVals = Object.values(mtf.perTf);
   if (tfVals.length >= 3) {
-    const sameSign = tfVals.filter(v => Math.sign(v) === Math.sign(rawBias) && Math.abs(v) > 10).length;
-    if (sameSign >= 5) confidence += 4;
-    else if (sameSign >= 3) confidence += 2;
     const opposite = tfVals.filter(v => Math.sign(v) === -Math.sign(rawBias) && Math.abs(v) > 20).length;
-    if (opposite >= 2) confidence -= 5;
+    if (opposite >= 2) pen('Conflicting timeframes', 5);
+    else if (opposite === 1) pen('Mixed timeframes', 2);
   }
 
-  // 5. Volatility caps
-  if (vol.regime === 'extreme') confidence = Math.min(confidence, 75);
-  else if (vol.regime === 'high') confidence = Math.min(confidence, 82);
+  // Low relative volume undermines breakout/trend
+  if (volumeRes.rvol < 0.8) pen('Low relative volume', 3);
 
-  confidence = Math.max(0, Math.min(100, Math.round(confidence)));
+  // Neutral RSI (between 45 and 55) — no momentum conviction
+  const closes = candles.map(c => c.close);
+  const rsiNow = closes.length >= 30 ? lastValid(calcRSI(closes, 14)) : NaN;
+  if (!isNaN(rsiNow) && rsiNow >= 45 && rsiNow <= 55) pen('Neutral RSI', 3);
+
+  // Sideways structure or transition
+  if (structureRes.structure === 'range') pen('Range-bound structure', 4);
+  else if (structureRes.structure === 'transition') pen('Transitional structure', 2);
+
+  // High volatility without trend
+  if ((vol.regime === 'high' || vol.regime === 'extreme') && Math.abs(trend) < 30) {
+    pen('High volatility w/o trend', 5);
+  }
+
+  // Weak signal magnitude → extra dampening near neutral
+  if (Math.abs(rawBias) < 12) pen('Low signal magnitude', 4);
+
+  // 7. Volatility caps -----------------------------------------------------
+  if (vol.regime === 'extreme') confidence = Math.min(confidence, 72);
+  else if (vol.regime === 'high') confidence = Math.min(confidence, 80);
+
+  // 8. Upper-range compression --------------------------------------------
+  confidence = compressUpper(confidence);
+
+  // 9. HARD CAP at 95.  100% confidence is impossible. --------------------
+  confidence = Math.max(0, Math.min(95, Math.round(confidence)));
 
   const diagnostics: EngineDiagnostics = {
     trend,
@@ -355,16 +473,19 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
     swingStructure: structureRes.structure,
     mtfAlignment: Math.round(mtf.score),
     marketContextBias: context,
+    adx: adxVal,
+    penalties,
+    alignedTimeframes: mtf.alignedCount,
   };
 
-  // 6. Deterministic input hash for caching
+  // 10. Deterministic input hash ------------------------------------------
   const lastCandle = last(candles);
   const inputsHash = sha256Sync(JSON.stringify({
     symbol, timeframe,
     lastTime: lastCandle?.time, lastClose: lastCandle?.close?.toFixed(4),
     n: candles.length,
     tfKeys: Object.keys(mtfMap).sort().join(','),
-    sentBucket: Math.round((sentiment) / 10),
+    sentBucket: Math.round(sentiment / 10),
     ctxBucket: Math.round(context / 10),
     f: factorScores,
   }));
@@ -387,7 +508,6 @@ export function runDeterministicAnalysis(input: RunDeterministicAnalysisInput): 
   };
 }
 
-// Lightweight helper for components that want a quick label.
 export function biasLabel(b: Bias): string {
   return b === 'BULLISH' ? 'BULLISH BIAS' : b === 'BEARISH' ? 'BEARISH BIAS' : 'NEUTRAL BIAS';
 }

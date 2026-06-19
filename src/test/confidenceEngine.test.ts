@@ -37,19 +37,26 @@ describe('deterministic confidence engine', () => {
   it('strong uptrend produces BULLISH bias with elevated confidence', () => {
     const r = runDeterministicAnalysis({ symbol: 'UP', timeframe: '1d', candles: genTrend(200, 0.8), assetType: 'stock' });
     expect(r.bias).toBe('BULLISH');
-    expect(r.finalConfidence).toBeGreaterThan(60);
+    expect(r.finalConfidence).toBeGreaterThan(45);
+    expect(r.finalConfidence).toBeLessThanOrEqual(95);
   });
 
   it('strong downtrend produces BEARISH bias', () => {
     const r = runDeterministicAnalysis({ symbol: 'DN', timeframe: '1d', candles: genTrend(200, -0.8), assetType: 'stock' });
     expect(r.bias).toBe('BEARISH');
-    expect(r.finalConfidence).toBeGreaterThan(60);
+    expect(r.finalConfidence).toBeGreaterThan(45);
+    expect(r.finalConfidence).toBeLessThanOrEqual(95);
   });
 
   it('chop yields neutralish bias and modest confidence', () => {
     const r = runDeterministicAnalysis({ symbol: 'CH', timeframe: '1d', candles: genChop(150), assetType: 'stock' });
     expect(['NEUTRAL', 'BULLISH', 'BEARISH']).toContain(r.bias);
-    expect(r.finalConfidence).toBeLessThan(75);
+    expect(r.finalConfidence).toBeLessThan(70);
+  });
+
+  it('hard caps confidence at 95', () => {
+    const r = runDeterministicAnalysis({ symbol: 'EX', timeframe: '1d', candles: genTrend(300, 2.5, 0.05), assetType: 'stock', sentimentRaw: 1 });
+    expect(r.finalConfidence).toBeLessThanOrEqual(95);
   });
 
   it('confidence is stable when adding one similar candle', () => {
