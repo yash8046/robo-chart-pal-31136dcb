@@ -148,10 +148,8 @@ export function formatSipExecutionLabel(date: Date, region: SipMarketRegion | 'C
   const marketTime = formatTime(zone);
   const tag = getTimeZoneShortName(date, zone, locale);
   const marketLabel = `${marketTime}${tag ? ` ${tag}` : ''}`;
-  const userTime = new Intl.DateTimeFormat(locale, {
-    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: zone,
-  }).format(date);
-  const userLabel = `${formatTime(userTimeZone)}${getTimeZoneShortName(date, userTimeZone, locale) ? ` ${getTimeZoneShortName(date, userTimeZone, locale)}` : ''}`;
+  const userTag = getTimeZoneShortName(date, userTimeZone, locale);
+  const userLabel = `${formatTime(userTimeZone)}${userTag ? ` ${userTag}` : ''}`;
   const primaryZone = opts?.primaryZone ?? 'market';
   const primaryDate = formatDate(primaryZone === 'user' ? userTimeZone : zone);
   const primaryTime = primaryZone === 'user' ? userLabel : marketLabel;
