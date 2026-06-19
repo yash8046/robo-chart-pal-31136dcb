@@ -110,7 +110,9 @@ export default function NotificationsMarketsSection() {
       setLoaded(true);
     })();
     return () => { cancelled = true; };
-  }, [user]);
+    // Keyed on user.id (not the user object) so token refreshes don't
+    // re-run the loader mid-toggle and snap the switches back.
+  }, [user?.id]);
 
   // Listen for cascading updates from the Notification Types section so the
   // per-market schedule toggles re-render immediately when a top-level
