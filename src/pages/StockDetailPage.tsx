@@ -325,20 +325,22 @@ function StockChart({ candles, timeframe, onTimeframeChange, onOpenFullChart, ya
       }
     }
 
+    let disposed = false;
     const handleResize = () => {
-      if (chartContainerRef.current) {
+      if (!disposed && chartContainerRef.current) {
         chart.applyOptions({ width: chartContainerRef.current.clientWidth });
       }
     };
     window.addEventListener('resize', handleResize);
 
     return () => {
+      disposed = true;
       window.removeEventListener('resize', handleResize);
-      chart.remove();
       chartApiRef.current = null;
       liveSeriesRef.current = null;
       liveBarsRef.current = [];
       indicatorSeriesRef.current.clear();
+      try { chart.remove(); } catch { /* chart already disposed */ }
     };
   }, [candles, activeIndicators, chartMode, timeframe, marketRegion, activeCcy]);
 
