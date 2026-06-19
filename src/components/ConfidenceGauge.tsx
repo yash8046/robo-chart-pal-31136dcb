@@ -260,9 +260,11 @@ export default function ConfidenceGauge({
       <span
         className="text-muted-foreground/70 font-mono uppercase mt-1"
         style={{ fontSize: size * 0.07, letterSpacing: '0.14em' }}
+        title="Measures strength of supporting evidence, not probability of future price movement."
       >
-        Confidence
+        Signal Strength
       </span>
+
     </div>
   );
 }
