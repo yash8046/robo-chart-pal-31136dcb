@@ -14,6 +14,7 @@ import { useActiveCurrency } from '@/hooks/useActiveCurrency';
 
 import ConfidenceGauge from '@/components/ConfidenceGauge';
 import CryptoMultiTimeframeAnalysis from '@/components/CryptoMultiTimeframeAnalysis';
+import FactorBreakdown from '@/components/analysis/FactorBreakdown';
 import { useFeatureEnabled } from '@/lib/featureFlags';
 import { generateTechnicalSummary, type TechnicalSummaryResult, type SignalType } from '@/lib/technicalSummaryEngine';
 import type { OHLCV } from '@/lib/technicalIndicators';
