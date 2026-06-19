@@ -86,10 +86,17 @@ export default function SettingsPage() {
       patch.market_schedule_preferences = nextSchedule;
     }
 
-    setPrefs((p) => ({ ...p, ...patch }));
+    const nextPrefs = { ...prefs, ...patch };
+    setPrefs(nextPrefs);
+
+    // Send the FULL merged row, not just the patch. On the first ever save
+    // for a user, an INSERT with only a single column would leave every
+    // other column at its DB default — which then "resets" the user's
+    // other toggles on the next load. Persisting the full snapshot keeps
+    // every switch in sync with what the UI shows.
     await (supabase as any)
       .from('notification_preferences')
-      .upsert({ user_id: user.id, ...patch }, { onConflict: 'user_id' });
+      .upsert({ user_id: user.id, ...nextPrefs }, { onConflict: 'user_id' });
 
     // Notify the per-market section to re-sync its UI state immediately.
     window.dispatchEvent(new CustomEvent('notification-prefs-updated', { detail: patch }));
