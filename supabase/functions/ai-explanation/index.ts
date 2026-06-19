@@ -53,14 +53,23 @@ Strict rules:
 - Never say buy, sell, long, short, enter, exit, target price, stop loss, take profit, or guarantee.
 - Never invent confidence percentages or numeric scores — those are computed elsewhere.
 - Use only BULLISH BIAS / BEARISH BIAS / NEUTRAL BIAS as directional language.
-- Be specific to the indicators provided. Be concise.
-- Output STRICT JSON only with keys: summary (string, 2-3 sentences), keyDrivers (array of 3-5 short strings),
-  riskFactors (array of 3-5 short strings), commentary (string, 3-5 sentences).`;
+
+Factor classification rules (MANDATORY — never violate):
+- A factor with a POSITIVE score is BULLISH. A factor with NEGATIVE score is BEARISH. Score near zero (|score|<=10) is NEUTRAL.
+- ADX measures trend STRENGTH, never direction. ADX is ALWAYS neutral context. Never call ADX bullish or bearish.
+  ADX <20 = weak/non-trending, 20-25 = developing trend, 25-40 = confirmed trend, >40 = strong trend.
+- RSI bands: >70 overbought (bearish bias), 55-70 bullish, 45-55 neutral, 30-45 mild bearish, <30 oversold (bullish bias).
+  An RSI of 41 is mildly bearish, NOT bullish — never describe it as having "headroom" or being positive.
+- Conflicting scores must be acknowledged. If trend is negative but structure is positive, say "partially offset", never "strong".
+- The commentary must align with the provided BIAS. If bias is BEARISH, do not write "strong bullish setup".
+
+Output STRICT JSON only with keys: summary (string, 2-3 sentences), keyDrivers (array of 3-5 short strings, each tied to a positive factor),
+riskFactors (array of 3-5 short strings, each tied to a negative factor or genuine uncertainty), commentary (string, 3-5 sentences).`;
 
     const userPrompt = `Symbol: ${symbol} (${assetType}${marketRegion ? `, ${marketRegion}` : ''})
 Timeframe: ${timeframe}
 Market status: ${marketStatus}
-Bias: ${bias}  |  Confidence: ${confidence}%
+Bias: ${bias}  |  Signal strength: ${confidence}%
 Factor scores (-100..+100): ${JSON.stringify(factorScores)}
 Diagnostics: ${JSON.stringify(diagnostics ?? {})}
 Indicator snapshot: ${JSON.stringify(indicators ?? {})}
@@ -68,7 +77,9 @@ ${Array.isArray(sentimentHeadlines) && sentimentHeadlines.length
   ? `Recent sentiment headlines:\n- ${sentimentHeadlines.slice(0, 5).join('\n- ')}` : ''}
 
 Produce JSON ONLY with: summary, keyDrivers, riskFactors, commentary.
-Explain WHY the bias is what it is using the factor scores. Mention conflicting signals as risks.`;
+Explain WHY the bias is what it is using the factor scores, respecting the classification rules above.
+Mention conflicting signals explicitly. Never miscategorize a positive-score factor as bearish or vice versa.`;
+
 
     const resp = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
