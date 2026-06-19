@@ -223,8 +223,8 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
     ? '24×7'
     : isUsStockSip ? '10:00 AM ET' : '9:30 AM IST';
   const executionTimeText = assetType === 'crypto'
-    ? `${userClockForExec}${userTzShort ? ' ' + userTzShort : ''} (crypto runs 24×7)`
-    : `${userClockForExec}${userTzShort ? ' ' + userTzShort : ''} (${marketOpenLabel})`;
+    ? `${marketClockForExec}${marketTzShort ? ' ' + marketTzShort : ''} (crypto runs 24×7)`
+    : `${marketClockForExec}${marketTzShort ? ' ' + marketTzShort : ''} (${marketOpenLabel})`;
   const marketLabelForCopy = assetType === 'crypto'
     ? 'markets are always open'
     : isUsStockSip
@@ -235,16 +235,9 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
 
 
 
-  // start_date stored as today (so first execution = now); sipDay drives next month.
-  // Build YYYY-MM-DD directly in LOCAL time to avoid UTC shifting (IST → previous day).
+  // start_date and next_run_at use the same shifted execution target shown above.
   const buildStartDate = (): string => {
-    const now = new Date();
-    const lastDayThisMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    const day = Math.min(sipDay, lastDayThisMonth);
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const dd = String(day).padStart(2, '0');
-    return `${yyyy}-${mm}-${dd}`;
+    return nextExecution.targetYmd;
   };
 
   const handleSubmit = async () => {
