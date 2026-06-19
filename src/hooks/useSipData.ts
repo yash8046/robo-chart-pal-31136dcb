@@ -151,10 +151,8 @@ export function useCreateSip() {
     }) => {
       if (!user) throw new Error('Not authenticated');
 
-      // First execution should fire immediately on creation.
-      // The cron's processSip() will compute next_target_date and next_run_at
-      // from `original_sip_day` after the first successful buy, so we just
-      // seed today as the anchor for the very first cycle.
+      // Seed the first execution at the exact market-aware run time chosen in
+      // the modal. Only call the executor immediately when that run is already due.
       const nextRunAt = plan.next_run_at || new Date().toISOString();
       const targetDate = plan.next_target_date || plan.start_date;
       const sipDay = Number(plan.original_sip_day) || Number(plan.start_date.slice(8, 10)) || new Date().getDate();
@@ -169,20 +167,23 @@ export function useCreateSip() {
       }).select().single();
       if (error) throw error;
 
-      // Trigger immediate execution (deduct + buy + record). Awaited so UI reflects it.
-      const { data: execData, error: execErr } = await supabase.functions.invoke('sip-cron', {
-        body: { planId: data.id },
-      });
-      if (execErr) {
-        console.error('Immediate SIP execution failed:', execErr);
-        toast.error('SIP created, but first investment failed. Will retry next cycle.');
-      } else if (execData?.result === 'failed') {
-        console.warn('SIP first execution failed:', execData);
-        const reason = execData.reason || 'Unknown error';
-        if (reason.toLowerCase().includes('market closed')) {
-          toast.info('SIP scheduled — first buy will run when the market opens.');
-        } else {
-          toast.warning(`SIP created, first buy failed: ${reason}`);
+      let execData: any = null;
+      if (new Date(nextRunAt).getTime() <= Date.now() + 30_000) {
+        const { data: runData, error: execErr } = await supabase.functions.invoke('sip-cron', {
+          body: { planId: data.id },
+        });
+        execData = runData;
+        if (execErr) {
+          console.error('Immediate SIP execution failed:', execErr);
+          toast.error('SIP created, but first investment failed. Will retry next cycle.');
+        } else if (execData?.result === 'failed') {
+          console.warn('SIP first execution failed:', execData);
+          const reason = execData.reason || 'Unknown error';
+          if (reason.toLowerCase().includes('market closed')) {
+            toast.info('SIP scheduled — first buy will run when the market opens.');
+          } else {
+            toast.warning(`SIP created, first buy failed: ${reason}`);
+          }
         }
       }
 
