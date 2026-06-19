@@ -161,28 +161,28 @@ export default function SipCreateModal({ open, onClose, defaultAssetType = 'stoc
           // India accounts → `.NS` for NSE.
           const ySym = cleaned.includes('.') || cleaned.startsWith('^')
             ? cleaned
-            : isUsAccountForStocks
+            : stockMarket === 'US'
               ? cleaned
               : `${cleaned}.NS`;
-          const data = await fetchYahooFinanceData(ySym, '1D', false, undefined, true, true);
+          const data = await fetchYahooFinanceData(ySym, '1D', false, stockMarket, true, true);
           const p = data.regularMarketPrice
             || (data.candles?.length ? data.candles[data.candles.length - 1].close : 0);
           if (!cancelled && Number(p) > 0) {
             // For US stocks Yahoo returns USD — convert to INR for the
             // internal estimate so `netAmountInr / priceInr` stays consistent.
-            const priceInr = isUsAccountForStocks ? Number(p) * (await getUsdToInrRate()) : Number(p);
+            const priceInr = stockMarket === 'US' ? Number(p) * (await getUsdToInrRate()) : Number(p);
             setLivePriceInr(priceInr);
           }
         }
       } catch {/* silent — breakdown still shows charges without units */}
     })();
     return () => { cancelled = true; };
-  }, [activeSymbol, assetType, open, isUsAccountForStocks]);
+  }, [activeSymbol, assetType, open, stockMarket]);
 
   // ── Cost breakdown (SIP-discounted rates) — always computed in INR. ──
   const chargeMarket = assetType === 'crypto'
     ? 'crypto' as const
-    : isUsAccountForStocks ? 'us_stock' as const : 'in_stock' as const;
+    : stockMarket === 'US' ? 'us_stock' as const : 'in_stock' as const;
   const charges = useMemo(
     () => calculateCharges({ market: chargeMarket, mode: 'sip', notional: numericAmountInr }),
     [chargeMarket, numericAmountInr],
