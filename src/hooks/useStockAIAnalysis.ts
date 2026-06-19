@@ -283,13 +283,20 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
         const ruleSignal = conversionRate === 1 ? rawRuleSignal : convertSignalPricesToInr(rawRuleSignal, conversionRate);
         const prediction = conversionRate === 1 ? rawPrediction : { ...rawPrediction, predicted: rawPrediction.predicted * conversionRate };
 
+        const deterministic = runDeterministicAnalysis({
+          symbol, timeframe, candles, assetType: 'stock', marketRegion,
+        });
+        const legacySignal: 'buy' | 'sell' | 'hold' =
+          deterministic.bias === 'BULLISH' ? 'buy' :
+          deterministic.bias === 'BEARISH' ? 'sell' : 'hold';
+
         const fallbackResult: StockAIResult = {
-          signal: ruleSignal.signal,
-          detailedSignal: ruleSignal.signal,
-          confidence: computeOverallConfidence(candles, ruleSignal),
-          reasoning: ruleSignal.reasons.join('. '),
-          predictedMove: prediction.direction === 'up' ? 'up' : prediction.direction === 'down' ? 'down' : 'sideways',
-          riskLevel: 'medium',
+          signal: legacySignal,
+          detailedSignal: deterministic.bias,
+          confidence: deterministic.finalConfidence,
+          reasoning: 'AI explanation unavailable — using deterministic technical analysis.',
+          predictedMove: deterministic.bias === 'BULLISH' ? 'up' : deterministic.bias === 'BEARISH' ? 'down' : 'sideways',
+          riskLevel: deterministic.riskLevel.toLowerCase() as 'low' | 'medium' | 'high',
           keyFactors: ruleSignal.reasons,
           targetPrice: null,
           stopLoss: null,
@@ -302,8 +309,10 @@ export function useStockAIAnalysis(symbol: string, timeframe: string, marketRegi
           negativeFactors: [],
           priceRange: null,
           timeHorizon: null,
-          volatilityCategory: null,
+          volatilityCategory: (deterministic.diagnostics.volatilityRegime === 'low' ? 'low'
+                              : deterministic.diagnostics.volatilityRegime === 'normal' ? 'medium' : 'high'),
           timestamp: Date.now(),
+          deterministic,
         };
 
         const ttl = getSmartTTL('stock');
