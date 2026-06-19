@@ -1343,6 +1343,7 @@ export default function StockDetailPage() {
         onClose={() => setSipOpen(false)}
         defaultAssetType="stock"
         defaultSymbol={data.symbol}
+        defaultMarketRegion={isIndianSymbol(data.yahooSymbol) ? 'IN' : 'US'}
       />
     </div>
   );
