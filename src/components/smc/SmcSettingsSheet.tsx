@@ -300,7 +300,7 @@ export default function SmcSettingsSheet({ open, onClose, settings, onChange }: 
             <SwitchRow label="Enable Order Blocks" help={EXPLAIN.ob}
               checked={(a.obEnabled ?? false) || settings.toggles.obBull || settings.toggles.obBear}
               onChange={v => { updateAdv({ obEnabled: v }); updateToggle('obBull', v && (a.obShowBull ?? true)); updateToggle('obBear', v && (a.obShowBear ?? true)); }} />
-            {(a.obEnabled ?? settings.toggles.obBull || settings.toggles.obBear) && (
+            {((a.obEnabled ?? false) || settings.toggles.obBull || settings.toggles.obBear) && (
               <>
                 <SwitchRow label="Bullish Order Blocks" checked={settings.toggles.obBull} onChange={v => { updateAdv({ obShowBull: v }); updateToggle('obBull', v); }} />
                 <SwitchRow label="Bearish Order Blocks" checked={settings.toggles.obBear} onChange={v => { updateAdv({ obShowBear: v }); updateToggle('obBear', v); }} />
