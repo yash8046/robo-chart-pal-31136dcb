@@ -44,11 +44,23 @@ export interface FVGZone {
   mitigated: boolean;
 }
 
+export type SweepTier = 'A' | 'B' | 'C' | 'D';
+
 export interface SweepEvent {
   id: string;
   kind: 'high' | 'low';
   time: number;
   price: number;
+  // pipeline-enriched (optional)
+  confidence?: number;
+  tier?: SweepTier;
+  factors?: {
+    depth: number; rejection: number; volume: number;
+    followThrough: number; structure: number; mtf: number;
+  };
+  clusterCount?: number;
+  clusterRepresentative?: boolean;
+  provisional?: boolean;
 }
 
 export interface EqualLevel {

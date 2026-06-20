@@ -232,24 +232,48 @@ export function detectOrderBlocks(candles: SmcCandle[], adv: SmcAdvanced): Order
 }
 
 // ─── Orchestrator ───────────────────────────────────────────────────────────
+import { runSweepPipeline } from './smcSweepPipeline';
+
 export function runSmc(
   candlesIn: SmcCandle[],
   toggles: SmcToggles,
   advanced: SmcAdvanced,
+  timeframe = '1H',
 ): SmcResult {
   const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const candles = candlesIn.length > MAX_CANDLES ? candlesIn.slice(-MAX_CANDLES) : candlesIn;
   const swings = detectSwings(candles, sensitivityToLookback(advanced.bosSensitivity));
-  const structure = (toggles.bos || toggles.choch) ? detectStructure(candles, swings) : { bos: [], choch: [] };
+  // Always compute structure cheaply — sweep scoring uses it for context.
+  const structure = detectStructure(candles, swings);
+  const fvg = toggles.fvg ? detectFVG(candles, advanced) : [];
+  const ob = (toggles.obBull || toggles.obBear)
+    ? detectOrderBlocks(candles, advanced).filter(o => (o.kind === 'bull' ? toggles.obBull : toggles.obBear))
+    : [];
+  const equal = toggles.equalHL ? detectEqualHighsLows(candles, advanced) : [];
+
+  let sweep: import('./smcTypes').SweepEvent[] = [];
+  if (toggles.sweep) {
+    const ctxFvg = fvg.length ? fvg : detectFVG(candles, advanced); // lightweight even if hidden
+    const ctxOb  = ob.length  ? ob  : detectOrderBlocks(candles, advanced);
+    const piped = runSweepPipeline(candles, {
+      timeframe,
+      advanced,
+      bos: structure.bos,
+      choch: structure.choch,
+      equal: equal.length ? equal : detectEqualHighsLows(candles, advanced),
+      fvg: ctxFvg,
+      ob: ctxOb,
+    });
+    sweep = piped.sweeps;
+  }
+
   const result: SmcResult = {
     bos: toggles.bos ? structure.bos : [],
     choch: toggles.choch ? structure.choch : [],
-    fvg: toggles.fvg ? detectFVG(candles, advanced) : [],
-    sweep: toggles.sweep ? detectLiquiditySweeps(candles, advanced) : [],
-    equal: toggles.equalHL ? detectEqualHighsLows(candles, advanced) : [],
-    ob: (toggles.obBull || toggles.obBear)
-      ? detectOrderBlocks(candles, advanced).filter(o => (o.kind === 'bull' ? toggles.obBull : toggles.obBear))
-      : [],
+    fvg,
+    sweep,
+    equal,
+    ob,
     computedAt: Date.now(),
     ms: 0,
   };
@@ -259,10 +283,16 @@ export function runSmc(
     result.ob = result.ob.filter(z => !z.mitigated);
   }
 
-  // Cap zones (keep newest)
+  // Cap zones (keep newest). Sweeps are already capped by pipeline.
   const cap = Math.max(2, advanced.maxZones);
   if (result.fvg.length > cap) result.fvg = result.fvg.slice(-cap);
   if (result.ob.length > cap)  result.ob  = result.ob.slice(-cap);
+
+  // Hard structure caps from settings
+  const bosMax = advanced.bosMax ?? 10;
+  const chochMax = advanced.chochMax ?? 8;
+  if (result.bos.length > bosMax) result.bos = result.bos.slice(-bosMax);
+  if (result.choch.length > chochMax) result.choch = result.choch.slice(-chochMax);
 
   result.ms = Math.round(((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0));
   return result;

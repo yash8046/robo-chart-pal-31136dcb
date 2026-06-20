@@ -40,7 +40,7 @@ export function useSmcAnalysis({ enabled, candles, symbol, timeframe, toggles, a
     lastKey.current = key;
 
     try {
-      const r = runSmc(candles, toggles, advanced);
+      const r = runSmc(candles, toggles, advanced, timeframe);
       if (r.ms > 50) {
         // dev signal; analytics layer can pick this up later
         // eslint-disable-next-line no-console
