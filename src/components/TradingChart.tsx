@@ -19,6 +19,11 @@ import { detectCandlestickPatterns } from '@/lib/candlestickPatterns';
 import BottomToolDock from '@/components/BottomToolDock';
 import ChartSmartPanel, { type SmartToggles, type BarReplayState } from '@/components/ChartSmartPanel';
 import { syncSmartDrawings, clearSmartDrawings } from '@/lib/smartDrawingsRenderer';
+import SmcBottomSheet from '@/components/smc/SmcBottomSheet';
+import { loadSmcSettings, saveSmcSettings } from '@/lib/smcStorage';
+import { useSmcAnalysis } from '@/hooks/useSmcAnalysis';
+import { createSmcStore, syncSmc, clearSmc } from '@/lib/smcRenderer';
+import type { SmcSettings } from '@/lib/smcTypes';
 import { useIndicatorTemplates } from '@/hooks/useIndicatorTemplates';
 import { Maximize2, Minimize2, Magnet, X, BarChart3, Smartphone, Pin } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
@@ -236,6 +241,47 @@ export default function TradingChart({
     window.addEventListener(evt, open);
     return () => window.removeEventListener(evt, open);
   }, [smartTarget]);
+
+  // ─── Smart Money Concepts (SMC) ──────────────────────────────────────────
+  const [smcOpen, setSmcOpen] = useState(false);
+  const [smcSettings, setSmcSettings] = useState<SmcSettings>(() => loadSmcSettings(selectedSymbol, selectedTimeframe));
+  useEffect(() => {
+    setSmcSettings(loadSmcSettings(selectedSymbol, selectedTimeframe));
+  }, [selectedSymbol, selectedTimeframe]);
+  const updateSmcSettings = useCallback((next: SmcSettings) => {
+    setSmcSettings(next);
+    saveSmcSettings(next, selectedSymbol, selectedTimeframe);
+  }, [selectedSymbol, selectedTimeframe]);
+  const smcStoreRef = useRef(createSmcStore());
+  const smcResult = useSmcAnalysis({
+    enabled: smcSettings.enabled,
+    candles: rawCandlesRef.current as any,
+    symbol: selectedSymbol,
+    timeframe: selectedTimeframe,
+    toggles: smcSettings.toggles,
+    advanced: smcSettings.advanced,
+    candleVersion: totalBars,
+  });
+  const smcSignalCount = smcResult
+    ? smcResult.bos.length + smcResult.choch.length + smcResult.fvg.length + smcResult.sweep.length + smcResult.equal.length + smcResult.ob.length
+    : 0;
+  // Sync SMC overlays to chart whenever result or series changes
+  useEffect(() => {
+    if (!chartApi || !seriesApi) return;
+    if (!smcSettings.enabled || !smcResult) {
+      clearSmc(seriesApi, smcStoreRef.current);
+      return;
+    }
+    try { syncSmc(chartApi, seriesApi, smcResult, smcSettings.advanced, smcStoreRef.current); } catch (err) {
+      console.warn('[SMC] render error', err);
+    }
+  }, [smcResult, smcSettings.enabled, smcSettings.advanced, chartApi, seriesApi]);
+  // Cleanup when series swapped (chart type change recreates seriesApi)
+  useEffect(() => {
+    return () => { try { clearSmc(seriesApi, smcStoreRef.current); } catch {} };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seriesApi]);
+
   const { templates, save: saveTemplate, remove: removeTemplate } = useIndicatorTemplates();
   const applyTemplate = useCallback((id: string) => {
     const tpl = templates.find(t => t.id === id);
