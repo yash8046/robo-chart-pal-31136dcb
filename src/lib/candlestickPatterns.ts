@@ -661,9 +661,9 @@ const ADVANCED_HIDDEN: ReadonlySet<string> = new Set([
 function applyPreset(hits: PatternHit[], preset: Preset, maxVisible?: number): PatternHit[] {
   let filtered = hits;
   if (preset === 'balanced') {
-    filtered = hits.filter(h => BALANCED_ALLOWED.has(h.code) && h.confidence >= 70);
+    filtered = hits.filter(h => BALANCED_ALLOWED.has(h.code) && h.confidence >= 55);
   } else if (preset === 'advanced') {
-    filtered = hits.filter(h => !ADVANCED_HIDDEN.has(h.code) && h.confidence >= 50);
+    filtered = hits.filter(h => !ADVANCED_HIDDEN.has(h.code) && h.confidence >= 40);
   } else {
     filtered = hits.filter(h => h.confidence >= 0);
   }
