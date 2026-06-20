@@ -251,6 +251,14 @@ const MIN_TREND_STRENGTH: Record<string, number> = {
 };
 const DEFAULT_TREND_STRENGTH = 0.35;
 
+const FLEXIBLE_CONTEXT: ReadonlySet<string> = new Set([
+  'MStar','EStar','3WS','3BC','KickBull','KickBear','3OU','3OD','3IU','3ID',
+  'BEng','SEng','Pierce','DCC','TweezBot','TweezTop','AbBabyBull','AbBabyBear',
+]);
+const CONTINUATION_OK: ReadonlySet<string> = new Set([
+  '3WS','3BC','KickBull','KickBear','3OU','3OD',
+]);
+
 // Direction map
 const DIRECTION: Record<string, Direction> = {};
 ['MStar','3WS','KickBull','3OU','3IU','BEng','Pierce','Hammer','InvHammer','TweezBot','AbBabyBull']
@@ -507,8 +515,25 @@ function passesTrend(ctx: Ctx, r: Raw): boolean {
   const t = ctx.trend[anchor];
   const ts = ctx.trendStrength[anchor];
   const min = MIN_TREND_STRENGTH[r.code] ?? DEFAULT_TREND_STRENGTH;
-  if (NEEDS_DOWN.has(r.code)) return t === 'downtrend' && ts >= min;
-  if (NEEDS_UP.has(r.code))   return t === 'uptrend'   && ts >= min;
+  const needsDown = NEEDS_DOWN.has(r.code);
+  const needsUp = NEEDS_UP.has(r.code);
+  if (needsDown || needsUp) {
+    const expected = needsDown ? 'downtrend' : 'uptrend';
+    const opposite = needsDown ? 'uptrend' : 'downtrend';
+    if (t === expected && ts >= min) return true;
+
+    const q = r.patternQuality ?? 0.6;
+    const completion = r.patternCompletion ?? (r.bars.length >= 3 ? 0.6 : 0.7);
+    const strongPattern = q >= 0.62 && completion >= 0.50;
+    const continuationContext = CONTINUATION_OK.has(r.code) && t === opposite && ts >= 0.25;
+    const uncertainContext = t === 'range' || ts < 0.45;
+
+    // Multi-candle formations should not disappear just because the compact
+    // trend classifier is uncertain. Keep strong formations, but still reject
+    // weak single-candle reversals outside their required context.
+    if (FLEXIBLE_CONTEXT.has(r.code) && strongPattern && (uncertainContext || continuationContext)) return true;
+    return false;
+  }
   if (r.code === 'Harami' || r.code === 'HaramiX') return t !== 'range' && ts >= min;
   return true;
 }
@@ -541,6 +566,10 @@ function score(ctx: Ctx, r: Raw): number {
   let trendFit = 0;
   if (dir === 'bullish' && t === 'downtrend') trendFit = ctx.trendStrength[a];
   else if (dir === 'bearish' && t === 'uptrend') trendFit = ctx.trendStrength[a];
+  else if (CONTINUATION_OK.has(r.code) && dir === 'bullish' && t === 'uptrend') trendFit = Math.max(0.45, ctx.trendStrength[a] * 0.85);
+  else if (CONTINUATION_OK.has(r.code) && dir === 'bearish' && t === 'downtrend') trendFit = Math.max(0.45, ctx.trendStrength[a] * 0.85);
+  else if (FLEXIBLE_CONTEXT.has(r.code) && t === 'range') trendFit = 0.38;
+  else if (FLEXIBLE_CONTEXT.has(r.code) && ctx.trendStrength[a] < 0.45) trendFit = 0.35;
   else if (dir === 'neutral') trendFit = 0.5;
   else trendFit = 0; // would have been gated otherwise
 
@@ -651,8 +680,9 @@ function resolveConflicts(hits: PatternHit[]): PatternHit[] {
 // ---------- Preset filter ----------------------------------------------------
 
 const BALANCED_ALLOWED: ReadonlySet<string> = new Set([
-  'MStar','EStar','3WS','3BC','BEng','SEng','Hammer','ShootStar',
-  'AbBabyBull','AbBabyBear', // high-priority bonus, still gated by 70 confidence
+  'MStar','EStar','3WS','3BC','KickBull','KickBear','3OU','3OD','3IU','3ID',
+  'BEng','SEng','Pierce','DCC','Hammer','ShootStar','InvHammer','HangMan','TweezBot','TweezTop',
+  'AbBabyBull','AbBabyBear',
 ]);
 const ADVANCED_HIDDEN: ReadonlySet<string> = new Set([
   'Doji','DragDoji','GravDoji','Spin',
@@ -661,17 +691,23 @@ const ADVANCED_HIDDEN: ReadonlySet<string> = new Set([
 function applyPreset(hits: PatternHit[], preset: Preset, maxVisible?: number): PatternHit[] {
   let filtered = hits;
   if (preset === 'balanced') {
-    filtered = hits.filter(h => BALANCED_ALLOWED.has(h.code) && h.confidence >= 55);
+    filtered = hits.filter(h => BALANCED_ALLOWED.has(h.code) && h.confidence >= 45);
   } else if (preset === 'advanced') {
-    filtered = hits.filter(h => !ADVANCED_HIDDEN.has(h.code) && h.confidence >= 40);
+    filtered = hits.filter(h => !ADVANCED_HIDDEN.has(h.code) && h.confidence >= 35);
   } else {
     filtered = hits.filter(h => h.confidence >= 0);
   }
-  const cap = maxVisible ?? (preset === 'balanced' ? 10 : preset === 'advanced' ? 20 : 40);
+  const cap = maxVisible ?? (preset === 'balanced' ? 18 : preset === 'advanced' ? 28 : 40);
   if (filtered.length <= cap) return filtered;
-  // drop lowest priority then lowest confidence
-  return [...filtered]
-    .sort((a, b) => b.priority - a.priority || b.confidence - a.confidence)
+  // Prefer patterns near the active/current end of the chart. A pure global
+  // priority cap can spend every marker on older off-screen formations, making
+  // the visible chart look empty even when recent valid patterns exist.
+  const latestAnchor = Math.max(...filtered.map(h => h.anchor));
+  const recentWindow = preset === 'balanced' ? 220 : 320;
+  const recent = filtered.filter(h => latestAnchor - h.anchor <= recentWindow);
+  const pool = recent.length >= Math.ceil(cap * 0.6) ? recent : filtered;
+  return [...pool]
+    .sort((a, b) => b.priority - a.priority || b.confidence - a.confidence || b.anchor - a.anchor)
     .slice(0, cap);
 }
 
