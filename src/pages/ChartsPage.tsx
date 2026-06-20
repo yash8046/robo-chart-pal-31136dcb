@@ -69,8 +69,15 @@ export default function ChartsPage() {
   const [mobileNavInset, setMobileNavInset] = useState(0);
   const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 
-  // Multi-chart compare state
-  const [compareOn, setCompareOn] = useState(false);
+  // Multi-chart compare state — persisted so it survives tab navigation away/back.
+  const COMPARE_ON_KEY = 'algo.charts.compareOn';
+  const [compareOn, setCompareOn] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.localStorage.getItem(COMPARE_ON_KEY) === '1';
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem(COMPARE_ON_KEY, compareOn ? '1' : '0'); } catch {}
+  }, [compareOn]);
   
   const [searchTarget, setSearchTarget] = useState<1 | 2>(1);
   const [pane2Symbol, setPane2Symbol] = useState<string>('^BSESN');
