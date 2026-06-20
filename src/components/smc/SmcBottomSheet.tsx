@@ -419,20 +419,38 @@ function Onboarding({ step, setStep, onFinish }: { step: number; setStep: (n: nu
         <button
           onClick={() => setStep(Math.max(0, step - 1))}
           disabled={step === 0}
-          className="w-9 h-9 rounded-full flex items-center justify-center disabled:opacity-30"
-          style={{ background: 'hsl(var(--foreground) / 0.05)' }}>
+          className="w-10 h-10 rounded-full flex items-center justify-center disabled:opacity-30 active:scale-95 transition-transform"
+          style={{
+            background: 'hsl(var(--foreground) / 0.06)',
+            border: '1px solid hsl(var(--foreground) / 0.10)',
+            backdropFilter: 'blur(16px) saturate(1.6)',
+            WebkitBackdropFilter: 'blur(16px) saturate(1.6)',
+            boxShadow: 'inset 0 1px 0 hsl(var(--foreground) / 0.08), 0 4px 14px hsl(var(--background) / 0.4)',
+          }}>
           <ChevronLeft className="w-4 h-4" />
         </button>
         <button
           onClick={() => (last ? onFinish() : setStep(step + 1))}
-          className="flex-1 mx-2 h-10 rounded-xl text-[13px] font-semibold text-primary-foreground"
-          style={{ background: 'hsl(var(--primary))' }}>
+          className="flex-1 mx-2 h-11 rounded-2xl text-[13px] font-semibold text-primary-foreground active:scale-[0.98] transition-transform"
+          style={{
+            background: 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(205 78% 47%) 100%)',
+            border: '1px solid hsl(var(--primary) / 0.5)',
+            backdropFilter: 'blur(16px) saturate(1.6)',
+            WebkitBackdropFilter: 'blur(16px) saturate(1.6)',
+            boxShadow: '0 8px 24px hsl(var(--primary) / 0.35), inset 0 1px 0 hsl(var(--primary-foreground) / 0.25)',
+          }}>
           {last ? 'Show me' : 'Next'}
         </button>
         <button
           onClick={onFinish}
-          className="w-9 h-9 rounded-full flex items-center justify-center"
-          style={{ background: 'hsl(var(--foreground) / 0.05)' }}>
+          className="w-10 h-10 rounded-full flex items-center justify-center active:scale-95 transition-transform"
+          style={{
+            background: 'hsl(var(--foreground) / 0.06)',
+            border: '1px solid hsl(var(--foreground) / 0.10)',
+            backdropFilter: 'blur(16px) saturate(1.6)',
+            WebkitBackdropFilter: 'blur(16px) saturate(1.6)',
+            boxShadow: 'inset 0 1px 0 hsl(var(--foreground) / 0.08), 0 4px 14px hsl(var(--background) / 0.4)',
+          }}>
           <X className="w-4 h-4" />
         </button>
       </div>
