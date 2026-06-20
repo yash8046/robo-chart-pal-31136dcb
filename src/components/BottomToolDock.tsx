@@ -618,6 +618,20 @@ export default function BottomToolDock({
               <div
                 key={id}
                 {...dragProps}
+                role="button"
+                tabIndex={editMode ? -1 : 0}
+                aria-label={meta.label}
+                onClick={() => {
+                  if (dockReorder.isDragging) return;
+                  handleItemTap(id);
+                }}
+                onKeyDown={(e) => {
+                  if (editMode || dockReorder.isDragging) return;
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleItemTap(id);
+                  }
+                }}
                 className="flex flex-col items-center justify-center flex-shrink-0"
                 style={{
                   width: isLandscapeSmall ? (editMode ? 56 : 50) : (editMode ? 64 : 56),
@@ -640,16 +654,11 @@ export default function BottomToolDock({
                   ...dockReorder.dragStyle(idx),
                 }}
               >
-                <button
-                  onClick={() => {
-                    if (dockReorder.isDragging) return;
-                    handleItemTap(id);
-                  }}
+                <div
                   className="relative w-full h-full flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform"
                   style={{
                     color: active ? 'hsl(var(--primary))' : 'hsl(var(--foreground) / 0.82)',
                   }}
-                  aria-label={meta.label}
                 >
                   <div className="relative">
                     <Icon className={`${isLandscapeSmall ? 'w-4 h-4' : 'w-[18px] h-[18px]'} ${id === 'split' && !isLargeViewport ? 'rotate-90' : ''}`} strokeWidth={active ? 2.4 : 2} />
@@ -668,7 +677,7 @@ export default function BottomToolDock({
                   >
                     {meta.label}
                   </span>
-                </button>
+                </div>
 
                 {editMode && (
                   <button
