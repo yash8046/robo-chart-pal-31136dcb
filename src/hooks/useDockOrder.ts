@@ -4,6 +4,7 @@ export type DockItemId =
   | 'draw'
   | 'candles'
   | 'smart'
+  | 'smc'
   | 'split'
   | 'indicators'
   | 'alerts'
@@ -14,6 +15,7 @@ export type DockItemId =
 export const DEFAULT_DOCK_ORDER: DockItemId[] = [
   'draw',
   'smart',
+  'smc',
   'candles',
   'split',
   'indicators',
@@ -24,9 +26,9 @@ export const DEFAULT_DOCK_ORDER: DockItemId[] = [
 ];
 export const DEFAULT_DOCK_HIDDEN: DockItemId[] = [];
 
-// v8 — Smart positioned immediately to the right of Draw.
-const ORDER_KEY = 'chart-dock-order-v8';
-const HIDDEN_KEY = 'chart-dock-hidden-v8';
+// v9 — adds SMC item next to Smart.
+const ORDER_KEY = 'chart-dock-order-v9';
+const HIDDEN_KEY = 'chart-dock-hidden-v9';
 
 function readOrder(): DockItemId[] {
   try {
