@@ -1,392 +1,540 @@
 
-# Smart Money Concepts (SMC) Module — Implementation Spec
+# Smart Money Concepts — Settings Architecture Specification
 
-A beginner-first SMC overlay layer for the Charts page. Adds one new bottom-toolbar button that opens a bottom sheet with **Presets / Custom / Learn** tabs. All detection is pure, client-side, memoized, and rendered through `lightweight-charts` primitives so overlays stay glued to candles on pan/zoom.
-
----
-
-## 1. Feature Overview
-
-- New chart layer: BOS, CHoCH, FVG, Liquidity Sweep, Equal Highs/Lows, Bullish/Bearish Order Blocks.
-- Two entry modes: **Preset** (one tap) and **Custom** (per-concept toggles).
-- **Learn** tab with plain-language cards — no ICT jargon as the primary label.
-- Persists per user under `smc_settings_v1` in localStorage, keyed by `${symbol}:${timeframe}` with a `default` fallback.
-- Coexists with existing EMA/SMA/RSI/MACD/BB/ATR overlays and drawing tools. SMC is an additive layer with its own clear-all.
-- Compliance: SMC outputs are **observational only**. No buy/sell/long/short/enter/exit copy anywhere — only neutral phrasing ("structure broken upward", "imbalance zone", "liquidity taken"). All tooltips end with the existing "AI Insight — not financial advice" footer pattern.
+A complete, build-ready spec for the SMC settings system inside Algo Insight. No code, no business advice. All SMC outputs remain **observational only** (BULLISH / BEARISH / NEUTRAL BIAS) per project compliance rules. Buy/Sell language is forbidden in any SMC copy, tooltip, or alert.
 
 ---
 
-## 2. Technical Architecture
+## 1. Settings Hierarchy (Progressive Disclosure)
 
-### 2.1 Files to create
+Three tiers gate complexity. A user must opt in to see the next tier.
 
-```text
-src/lib/smcDetector.ts             # pure detection (no React, no DOM)
-src/lib/smcTypes.ts                # shared event/zone types + Preset enum
-src/lib/smcPresets.ts              # preset definitions + descriptions
-src/lib/smcStorage.ts              # localStorage read/write for smc_settings_v1
-src/lib/chartPrimitives/
-  rectanglePrimitive.ts            # ISeriesPrimitive for FVG + Order Block zones
-src/hooks/useSmcAnalysis.ts        # memoized detector runner
-src/hooks/useSmcRenderer.ts        # binds detector output to chart primitives
-src/components/smc/
-  SmcButton.tsx                    # bottom-toolbar entry
-  SmcBottomSheet.tsx               # Tabs host (Presets / Custom / Learn)
-  SmcPresetsTab.tsx
-  SmcCustomTab.tsx
-  SmcLearnTab.tsx
-  SmcSettingsSheet.tsx             # Advanced settings (push from Custom)
-  SmcConceptCard.tsx               # reusable card for Learn + Custom info
-  SmcOnboardingSheet.tsx           # 3-step first-run sheet
-  SmcEmptyState.tsx
+```
+SMC Settings (bottom sheet)
+├── [Tier 0] Preset Configuration         ← always visible
+├── [Tier 1] BASIC
+│   ├── Structure (BOS + CHoCH master toggles only)
+│   ├── Liquidity (Sweeps + Equal H/L master toggles)
+│   ├── Fair Value Gaps (master toggle)
+│   ├── Order Blocks (master toggle)
+│   └── Visuals (Show labels, Compact mode, Theme colors)
+├── [Tier 2] ADVANCED  (collapsed, "Show advanced" pill)
+│   ├── Sensitivities, confirmation methods, min sizes
+│   ├── Per-direction toggles (bullish/bearish)
+│   ├── Max counts per signal type
+│   ├── Filters (confidence, MTF, HTF bias)
+│   └── Alert routing
+└── [Tier 3] EXPERT   (collapsed, requires long-press unlock + warning)
+    ├── Custom colors / opacity / zone width
+    ├── Mobile performance overrides
+    ├── Rendering mode
+    └── Saved Profiles management (export/import/reset)
 ```
 
-Reuse: `ToolBottomSheet.tsx` as the sheet shell, `Tabs` from `src/components/ui/tabs.tsx`, `Switch` for toggles, existing haptics + analytics helpers.
-
-### 2.2 Detector contract (`src/lib/smcDetector.ts`)
-
-Inputs use the same OHLCV shape as `binanceApi.ts` / `yahooFinance.ts`:
-
-```ts
-type Candle = { time: number; open: number; high: number; low: number; close: number; volume?: number };
-```
-
-Pure exported functions (one per concept, independently callable):
-
-- `detectSwings(candles, { lookback }): SwingPoint[]` — fractal pivots, internal helper but exported for reuse.
-- `detectBOS(candles, config): BOSEvent[]`
-- `detectCHoCH(candles, config): CHoCHEvent[]`
-- `detectFVG(candles, config): FVGZone[]`
-- `detectLiquiditySweeps(candles, config): SweepEvent[]`
-- `detectEqualHighsLows(candles, config): EqualLevel[]`
-- `detectOrderBlocks(candles, config): OrderBlockZone[]`
-- `runSmc(candles, smcConfig): SmcResult` — orchestrator that calls only enabled detectors.
-
-All functions are synchronous, allocation-light, and capped to the last 1,000 candles (same ceiling as backtest engines). Each event/zone carries `{ id, kind, startTime, endTime?, priceTop?, priceBottom?, price?, strength: 'low'|'med'|'high', label }`.
-
-### 2.3 Detection rules (v1 defaults)
-
-- **Swings:** 3-bar fractal (high[i] > high[i±1..lookback], same for lows). `lookback` 2 (Scalping) / 3 (Balanced) / 5 (Swing).
-- **BOS:** close beyond the most recent confirmed swing high (bullish) or low (bearish) **in the direction of the prior trend**.
-- **CHoCH:** close beyond the most recent confirmed opposite-side swing, **against** the prior trend (first such break after a BOS sequence).
-- **FVG bullish:** `low[i] > high[i-2]` (3-candle imbalance); zone = `[high[i-2], low[i]]`. Bearish mirror. Filter by `minSizePct` (default 0.05% of mid price).
-- **Liquidity Sweep:** wick beyond a prior swing high/low by `> sweepBufferPct` (default 0.03%) but candle closes back inside. Marker at sweep candle.
-- **Equal Highs/Lows:** ≥2 swings within `eqTolerancePct` (default 0.05%) of each other within last N=50 swings.
-- **Order Blocks:** last opposite-color candle preceding a BOS impulse; zone = that candle's body (open↔close), extended right until mitigated (a later candle's body trades through it). Mark mitigated OBs faded.
-- **Mitigation sweep:** zones tagged `mitigated:true` once price closes through them; auto-clean if `autoCleanOldSignals` enabled.
-
-### 2.4 Memoization
-
-`useSmcAnalysis(candles, symbol, timeframe, config)` caches by `(symbol|timeframe|candles.length|lastCandleTime|hash(config))`. Re-runs only when those change. If a run exceeds 50 ms (measured via `performance.now()`), log a single warning to console and to analytics (`smc_perf_slow`). Web Worker is a flagged fast-follow, not v1.
-
-### 2.5 Rendering — strict mapping to lightweight-charts primitives
-
-| SMC item | Primitive | Notes |
-|---|---|---|
-| BOS marker | `candleSeries.setMarkers()` | shape `arrowUp`/`arrowDown`, position `aboveBar`/`belowBar`, text `BOS` (or `Break ↑`/`Break ↓` if "Plain labels" on) |
-| CHoCH marker | `setMarkers()` | shape `circle`, color amber, text `CHoCH` / `Trend Shift` |
-| Liquidity Sweep | `setMarkers()` | shape `arrowDown`/`arrowUp` at wick extreme, text `Sweep` |
-| Equal Highs/Lows | `createPriceLine()` on candle series | dashed, lightweight, auto-removed when stale |
-| FVG zone | Custom `ISeriesPrimitive` (`rectanglePrimitive.ts`) | filled rect with 12% opacity, 1px border at 30% opacity |
-| Order Block zone | Same custom primitive, different palette | bullish = green tint, bearish = red tint; mitigated = 50% desaturated |
-
-**All markers from BOS / CHoCH / Sweep are merged into one `setMarkers()` call per render** (library only supports a single marker array per series) and combined with any pre-existing candlestick-pattern markers from `candlestickPatterns.ts`. Render-order convention: price action → indicator overlays → SMC zones (primitives) → SMC markers (on series) → drawing tools (topmost). Drawing tools already render on a separate canvas layer above.
-
-A single shared "overlay budget" constant `MAX_VISIBLE_OVERLAYS = 40` is enforced across SMC zones + indicator overlay lines. SMC keeps newest N zones (configurable `maxZones`, default 12) so it never starves indicators.
-
-### 2.6 Storage (`src/lib/smcStorage.ts`)
-
-```ts
-type SmcSettings = {
-  enabled: boolean;
-  mode: 'preset' | 'custom';
-  preset: 'beginner' | 'balanced' | 'advanced' | 'scalping' | 'swing' | null;
-  toggles: {
-    bos: boolean; choch: boolean;
-    fvg: boolean; sweep: boolean; equalHL: boolean;
-    obBull: boolean; obBear: boolean;
-  };
-  advanced: {
-    bosSensitivity: 'low' | 'med' | 'high'; // maps to swing lookback 5/3/2
-    fvgMinSizePct: number;                  // default 0.05
-    maxZones: number;                       // default 12
-    autoCleanOldSignals: boolean;           // default true
-    mtfConfirm: boolean;                    // default false
-    showLabels: boolean;                    // default true
-    compactMode: boolean;                   // default false (smaller markers/zones)
-  };
-  onboardingSeenAt: number | null;
-};
-```
-
-Key: `smc_settings_v1`. Per-(symbol,timeframe) override stored as `smc_settings_v1::${symbol}:${tf}`; falls back to `smc_settings_v1::default`. Mirrors `saved_strategies` / `backtest_last_preset_v1` patterns.
+Rule: switching presets snaps **Tier 1+2+3** values to that preset's recipe and tags the profile `mode: preset`. Editing any field flips it to `mode: custom` and shows a "Customized — save as profile?" chip.
 
 ---
 
-## 3. User Flow
+## 2. UX Flow
 
-1. User taps **SMC** in bottom toolbar (icon between Indicators and Drawing Tools).
-2. First-ever tap → `SmcOnboardingSheet` (3 cards, ≤20 s). On finish → Presets tab with **Balanced** highlighted as recommended.
-3. Subsequent taps → bottom sheet opens directly on last-used tab.
-4. Picking a preset applies instantly, chart updates, sheet auto-closes after 600 ms with a subtle confirmation toast ("Balanced SMC applied").
-5. **Custom** tab → toggles apply live; no Apply button.
-6. Top-right of sheet header: a small `Clear` button (removes all SMC overlays, sets `enabled:false`) and a settings gear (opens `SmcSettingsSheet`).
-7. Tapping any concept's `i` icon anywhere opens the matching **Learn** card in a nested sheet.
+### 2.1 Entry
+Charts → Bottom Toolbar → **SMC** tile.
+
+- **First tap ever**: opens onboarding (3 cards: What is SMC / Pick a preset / Customize anytime) → user picks preset → settings sheet opens at top of Tier 1.
+- **Subsequent taps**: opens settings sheet directly to last-viewed tier.
+- A **gear icon** on the SMC tile header opens the sheet without toggling enable state.
+- Master enable toggle lives at the very top of the sheet (sticky).
+
+### 2.2 Sheet anatomy (top → bottom)
+
+```
+┌──────────────────────────────────────┐
+│ ◢ Drag handle                         │
+│ Smart Money Concepts        [● On]   │ ← sticky header
+│ Preset: Balanced ▾   • Customized    │
+├──────────────────────────────────────┤
+│ 🎯 PRESETS  (horizontal chip row)    │
+│ [Beginner][Balanced✓][Adv][Scalp][Sw]│
+│ Description card for selected preset │
+├──────────────────────────────────────┤
+│ ⌬ STRUCTURE              [expand ▾] │
+│ ◇ LIQUIDITY              [expand ▾] │
+│ ▭ FAIR VALUE GAPS        [expand ▾] │
+│ ▣ ORDER BLOCKS           [expand ▾] │
+│ ◐ VISUALS                [expand ▾] │
+│ ⚙ FILTERS                [expand ▾] │
+│ ⚡ PERFORMANCE            [expand ▾] │
+│ 🎓 LEARNING               [expand ▾] │
+│ 🔔 ALERTS                 [expand ▾] │
+│ 💾 PROFILES               [expand ▾] │
+├──────────────────────────────────────┤
+│ [Reset to preset]   [Save as profile]│ ← sticky footer
+└──────────────────────────────────────┘
+```
+
+Each section is a single accordion row; only one open at a time on mobile to preserve scroll context.
+
+### 2.3 Interaction rules
+
+- Every toggle/slider live-applies (no Apply button) with **120 ms debounced** re-render.
+- Every advanced control has an `(i)` info dot → opens a tiny popover with the beginner explanation (defined in §6).
+- Long-press on a value chip = "Reset this field to preset default".
+- Changing preset shows a confirm sheet if the current profile is `custom`: *"Replace your custom settings with Balanced preset?"* [Replace] [Cancel] [Save current first].
+- The sheet height is capped at **88dvh** with safe-area padding (project rule).
 
 ---
 
-## 4. UX & Mobile Screens
+## 3. Mobile Layout Rules
 
-All sheets use existing `ToolBottomSheet` (`bottomOffset=56`, `heightPct=72` for main, `60` for settings, `80` for Learn). Min 44 px touch targets. Safe-area respected. Light + dark theme via existing tokens — no hardcoded colors.
-
-### 4.1 Bottom-toolbar button
-
-- Icon: `Crosshair`-like custom or `Sparkles` from lucide (final: `Workflow` icon, labeled `SMC`).
-- Position: in the existing tool row, immediately after the Indicators (`fx`) button and before the Drawing Tools button.
-- Active state: filled background with `primary` tint when `smcSettings.enabled === true`. Small dot badge when any signals are currently visible.
-
-### 4.2 Sheet header
-
-```text
-[ SMC ]                       [Clear] [⚙]
-Tabs: Presets | Custom | Learn
-```
-
-### 4.3 Presets tab layout
-
-Vertical list of preset cards (each 88 px tall):
-
-```text
-┌───────────────────────────────────────────┐
-│ [icon]  Balanced                Recommended│
-│         BOS · CHoCH · FVG · Sweeps         │
-│         Best for most traders              │
-│                                  [ Apply ] │
-└───────────────────────────────────────────┘
-```
-
-Selected preset shows a left accent bar + filled Apply replaced with `✓ Active`.
-
-Preset visual preview: 64×40 inline mini-illustration (static SVG asset) showing the concept shapes — not a live chart.
-
-### 4.4 Custom tab layout
-
-Sections with section headers, each row:
-
-```text
-[icon] Break of Structure          [toggle]
-       Price broke a key high/low.  [i]
-```
-
-Sections: **Structure** (BOS, CHoCH) · **Liquidity** (Sweep, Equal Highs, Equal Lows) · **Imbalances** (FVG) · **Institutional Zones** (Bullish OB, Bearish OB).
-
-Bottom of tab: "Reset to Balanced" text button.
-
-### 4.5 Learn tab layout
-
-Scrollable list of 5 `SmcConceptCard`s (BOS, CHoCH, FVG, Sweep, OB). Each card:
-
-```text
-┌───────────────────────────────────────────┐
-│  [Illustration 320×140]                    │
-│  Break of Structure (BOS)                  │
-│  Price broke the previous important        │
-│  high or low.                              │
-│                                            │
-│  Why it matters                            │
-│  Often signals the current trend is        │
-│  continuing.                               │
-│                                            │
-│  Example                                   │
-│  Price had been making higher highs, then  │
-│  pushed above the latest one — that push   │
-│  is a BOS.                                 │
-└───────────────────────────────────────────┘
-```
-
-Illustrations are static SVGs in `src/assets/smc/` (5 files). No animations required for v1.
+- Bottom sheet, single column, full width.
+- Min touch target 44 px.
+- Section headers: 16 sp semibold + icon + chevron, 56 px row height.
+- Sliders: full-bleed with min/center/max labels and live numeric chip.
+- Color pickers: 6-swatch grid + custom hex; opens in a sub-sheet, not inline.
+- Glassmorphic surface, follows theme tokens (no hardcoded colors).
+- Sticky header + sticky footer; body scrolls.
+- Horizontal preset chip strip is **scroll-snap** with 8 px gutters.
+- In landscape on mobile: split into 2-column flex (sections list ← left, content → right) per existing landscape pattern.
 
 ---
 
-## 5. Preset Logic
+## 4. Section Specifications
 
-| Preset | Enabled toggles | Advanced overrides | Best timeframes |
-|---|---|---|---|
-| Beginner | BOS, CHoCH | sensitivity `med`, maxZones 6, labels on, compact on | any |
-| Balanced *(default)* | BOS, CHoCH, FVG, Sweep | sensitivity `med`, maxZones 12 | 15m–4h |
-| Advanced | BOS, CHoCH, FVG, Sweep, OB Bull, OB Bear, EqualHL | sensitivity `high`, maxZones 18 | any |
-| Scalping | BOS, CHoCH, FVG, Sweep | sensitivity `high` (lookback 2), fvgMinSizePct 0.03, maxZones 10 | 1m / 3m / 5m |
-| Swing | BOS, CHoCH, OB Bull, OB Bear | sensitivity `low` (lookback 5), fvgMinSizePct 0.1, maxZones 8 | 1h / 4h / 1D |
+### 4.1 Preset Configuration
 
-Selecting a preset overwrites `toggles` and `advanced`. Switching to Custom keeps the last preset's state as a starting point.
+Each preset object exposes: `id`, `label`, `description`, `recommendedTimeframes[]`, `experienceLevel`, `signalsIncluded[]`, `previewThumbId`, `toggles`, `advanced`.
 
----
-
-## 6. Overlay Design System
-
-All colors via HSL tokens already in `index.css`. Reserve new semantic tokens (add to `:root` and `.dark`):
-
-- `--smc-bull` (green family)
-- `--smc-bear` (red family)
-- `--smc-neutral` (amber)
-- `--smc-zone-opacity` (default `0.12`)
-- `--smc-zone-border-opacity` (default `0.30`)
-
-| Element | Fill | Border | Marker shape | Label |
+| Preset | Level | TFs | Signals on | One-line description |
 |---|---|---|---|---|
-| BOS bull | — | — | arrowUp at break candle, `aboveBar`, `--smc-bull` | `BOS ↑` |
-| BOS bear | — | — | arrowDown at break candle, `belowBar`, `--smc-bear` | `BOS ↓` |
-| CHoCH | — | — | circle, `--smc-neutral` | `CHoCH` |
-| Sweep high | — | — | arrowDown at wick, `--smc-bear` | `Sweep` |
-| Sweep low | — | — | arrowUp at wick, `--smc-bull` | `Sweep` |
-| Equal H/L | — | dashed price line, `--smc-neutral` 60% | — | `EQH` / `EQL` |
-| FVG bull | `--smc-bull / 0.12` | `--smc-bull / 0.30` | rectangle primitive | optional `FVG` text in top-left of zone (if `showLabels`) |
-| FVG bear | `--smc-bear / 0.12` | `--smc-bear / 0.30` | rectangle primitive | `FVG` |
-| OB bull | `--smc-bull / 0.16` | solid `--smc-bull / 0.45` | rectangle primitive | `OB` |
-| OB bear | `--smc-bear / 0.16` | solid `--smc-bear / 0.45` | rectangle primitive | `OB` |
-| Mitigated zone | 50% desaturated, opacity halved | dashed | — | strikethrough label |
+| **Beginner** | New | 15m, 1h, 4h | BOS, CHoCH | "Only the big structure shifts. Clean and easy." |
+| **Balanced** ⭐ | Most users | 15m → 1D | BOS, CHoCH, FVG, Sweep | "Best mix of clarity and signal coverage." |
+| **Advanced** | Experienced | Any | All 7 categories | "Every concept on. Dense but complete." |
+| **Scalping** | Experienced | 1m, 3m, 5m | BOS, CHoCH, FVG, Sweep | "Tight zones, high sensitivity for fast charts." |
+| **Swing** | Intermediate+ | 1h, 4h, 1D, 1W | BOS, CHoCH, Bull/Bear OB | "Bigger structure for multi-day moves." |
 
-Compact mode: hides text on markers, reduces zone border to 1 px and opacity to 0.08; FVG min height clamped so zones thinner than 4 px in screen space are skipped.
+Preview thumb: a tiny rendered chart snippet (static SVG) showing what the chart will look like with that preset.
+
+Behavior: tapping a preset chip applies its full recipe atomically; selection persists per `symbol:timeframe` scope and globally as default (already supported in `smcStorage`).
 
 ---
 
-## 7. Settings Architecture
+### 4.2 Structure Settings
 
-`SmcSettingsSheet` (push-up from Custom tab gear). Sections:
+#### Break of Structure (BOS)
 
-1. **Detection sensitivity**
-   - BOS Sensitivity: segmented Low / Medium / High. Help text: "Low shows only the biggest moves. High shows more, smaller ones."
-2. **FVG**
-   - Minimum size (%): slider 0.01–0.50 step 0.01. Help text: "Hide tiny imbalances."
-3. **Display**
-   - Max zones on chart: slider 4–20.
-   - Auto-clean old signals: toggle.
-   - Show labels on chart: toggle.
-   - Compact mode: toggle. Help: "Smaller markers, less clutter."
-4. **Confirmation (Advanced)**
-   - Multi-timeframe confirmation: toggle. Help: "Only show SMC signals also visible on the next higher timeframe." When on, detector runs a second pass on a coarser candle aggregation (`tf × 4`) and keeps signals present in both.
+| Field | Type | Default (Balanced) | Notes |
+|---|---|---|---|
+| Enable BOS | toggle | ON | Master |
+| BOS Sensitivity | segmented (Low / Med / High) | Med | Maps to swing lookback 5 / 3 / 2 |
+| BOS Confirmation Type | segmented (Wick / Close / Both) | Close | Wick = high/low pierces level; Close = candle body close beyond; Both = both required |
+| Show Labels | toggle | ON | "BOS↑" / "BOS↓" tags at break |
+| Label Size | segmented (S / M / L) | M | 10 / 12 / 14 sp |
+| Max BOS displayed | stepper 5–30 | 10 | Oldest pruned first |
 
-Each row has the same `[label]  [help text small muted]  [control]` rhythm.
+**Logic – Confirmation Type**
+- *Wick Break*: a candle's high (bull) or low (bear) prints beyond the prior swing level, regardless of close.
+- *Candle Close*: the candle closes beyond the swing level. (Default — strongest signal.)
+- *Both*: candle must both wick beyond and close beyond, on the same bar.
+
+#### Change of Character (CHoCH)
+
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| Enable CHoCH | toggle | ON | |
+| CHoCH Sensitivity | Low / Med / High | Med | Same lookback mapping as BOS |
+| CHoCH Confirmation Method | Wick / Close / Both | Close | Same semantics |
+| Show Labels | toggle | ON | "CHoCH" tag at shift |
+| Label Size | S / M / L | M | |
+| Max CHoCH displayed | stepper 4–20 | 8 | |
+
+CHoCH differs from BOS: it's the **first** structural break in the opposite direction of the current trend. Detector continues to use paired pass over swings (already implemented).
 
 ---
 
-## 8. Onboarding Flow
+### 4.3 Liquidity Settings
 
-`SmcOnboardingSheet` (3 cards, swipeable + dots + Next):
+#### Liquidity Sweeps
 
-1. **What is Smart Money?** "It's a way of reading the chart by spotting where big players likely acted."
-2. **What you'll see.** Visual key: arrow = BOS/CHoCH, shaded box = FVG/Order Block, dot = liquidity sweep.
-3. **You're in control.** "Start with Balanced. Switch to Custom anytime." CTA: `Show me`.
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| Enable Sweeps | toggle | ON | |
+| Sweep Sensitivity | Low / Med / High | Med | Buffer above swing: 0.05% / 0.03% / 0.015% |
+| Minimum Sweep Size | slider 0.00–0.50% of price | 0.05% | Wick distance beyond level |
+| Rejection Confirmation | toggle | ON | Candle must close back inside swept range |
+| Volume Confirmation | toggle | OFF | Bar volume > 20-bar avg × 1.2 |
+| Multi-Candle Confirmation | toggle | OFF | Next 1–2 candles close in rejection direction |
+| Show Bullish Sweeps | toggle | ON | Sweep of prior low |
+| Show Bearish Sweeps | toggle | ON | Sweep of prior high |
+| Max Sweeps Displayed | stepper 5–25 | 10 | |
 
-Persist `onboardingSeenAt`. Re-openable from Settings → "Replay intro".
+#### Equal Highs (EQH)
+
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| Enable EQH | toggle | ON in Balanced only via preset (OFF by default in BASIC tier) | |
+| Min Matching Distance | slider 0.01%–0.20% | 0.05% | Two highs within tolerance qualify |
+| Strength Filter | Low / Med / High | Med | Low = 2 matches, Med = 3, High = 4+ |
+
+#### Equal Lows (EQL)
+Same three fields, defaults identical to EQH, mirrors for lows.
 
 ---
 
-## 9. Empty & Loading States (`SmcEmptyState`)
+### 4.4 Fair Value Gap (FVG) Settings
 
-| Condition | Copy | Action |
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| Enable FVG | toggle | ON | |
+| FVG Sensitivity | Low / Med / High | Med | Lookback for swing context |
+| Minimum Gap Size | slider 0.01%–1.00% of price | 0.05% | Already in `SmcAdvanced.fvgMinSizePct` |
+| Gap Fill Tracking | toggle | ON | Marks mitigation when body trades through |
+| Auto-hide Filled FVG | toggle | ON | Removes from chart once fully mitigated |
+| Show Bullish FVG | toggle | ON | Gap above (close > prior-2 high) |
+| Show Bearish FVG | toggle | ON | Gap below |
+| Max FVG Displayed | stepper 3–20 | 6 | Newest kept |
+
+Detection definition (3-candle): bullish FVG = candle[i].low > candle[i-2].high, with gap size ≥ min %. Mirror for bearish.
+
+---
+
+### 4.5 Order Block (OB) Settings
+
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| Enable Order Blocks | toggle | OFF in Balanced (avoid clutter) | |
+| Show Bullish OB | toggle | ON | Last bearish candle before bullish BOS/CHoCH |
+| Show Bearish OB | toggle | ON | Last bullish candle before bearish BOS/CHoCH |
+| Minimum Strength | Low / Med / High | Med | Low = any qualifying candle; Med = body ≥ 50% of range; High = body ≥ 70% AND followed by ≥2-bar impulse |
+| Volume Confirmation | toggle | OFF | OB candle volume > 1.3× 20-bar avg |
+| Retest Confirmation | toggle | OFF | Only display once price returns into zone once |
+| Auto-remove Broken Blocks | toggle | ON | Mitigated OB hidden |
+| Max Blocks Displayed | stepper 3–15 | 6 | |
+
+---
+
+### 4.6 Visual Settings
+
+**Labels**
+- Show Labels — toggle (default ON)
+- Label Size — S / M / L (default M)
+- Label Opacity — slider 30–100% (default 90%)
+- Compact Labels — toggle (default ON in Beginner/Scalping); shows icons only (no text)
+- Show Tooltips — toggle (default ON); tap on signal to see details
+
+**Colors** (all use design tokens by default; custom overrides stored per profile)
+
+| Element | Default token | Customizable |
 |---|---|---|
-| `candles.length < 30` | "Not enough chart data yet." | — |
-| Detector ran, 0 results | "No SMC signals on this view. Try a higher timeframe or zoom out." | `Open Presets` |
-| Candles still loading | inline shimmer in sheet header, chart shows existing skeleton | — |
-| Detector threw | "Couldn't analyze this chart. Tap to retry." | retry button |
+| BOS Bullish | `--smc-bull` (green) | yes |
+| BOS Bearish | `--smc-bear` (red) | yes |
+| CHoCH Bullish | `--smc-bull-alt` (teal) | yes |
+| CHoCH Bearish | `--smc-bear-alt` (orange) | yes |
+| Bullish Sweep | `--smc-sweep-bull` | yes |
+| Bearish Sweep | `--smc-sweep-bear` | yes |
+| Bullish FVG | `--smc-fvg-bull` (translucent green) | yes |
+| Bearish FVG | `--smc-fvg-bear` (translucent red) | yes |
+| Bullish OB | `--smc-ob-bull` | yes |
+| Bearish OB | `--smc-ob-bear` | yes |
+
+**Overlay Transparency**: Low (15%) / Medium (25%) / High (40%) fill alpha for zones. Default Medium.
+
+**Zone Width**: Narrow / Medium / Wide — controls stroke thickness (1 / 1.5 / 2 px) and label padding.
 
 ---
 
-## 10. Performance
+### 4.7 Filter Settings
 
-- Cap detection input to last 1,000 candles.
-- Memoize per `(symbol, tf, len, lastTime, configHash)`.
-- Throttle re-render on live candle updates to once per 500 ms (live tick updates the in-progress candle only; full re-detection only on candle close).
-- Build markers array once per render; never call `setMarkers` inside a loop.
-- Reuse rectangle primitive instances when zone count is stable; only `attachPrimitive` newly added ones, `detachPrimitive` removed ones — never wipe-and-recreate all zones.
-- Lazy-load SMC bundle: `SmcBottomSheet` and `smcDetector` are dynamic-imported on first tap (`React.lazy` + `import()`).
-- Static illustrations as inline SVG components, not network-fetched images.
-- Telemetry: log p50/p95 detector time + render time to console in dev, to analytics in prod (sampled 5%).
-- Fast-follow flag in code comment: move `runSmc` into a Web Worker if p95 > 50 ms on real devices.
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| Minimum Confidence Score | slider 0–100 | 40 | Each signal carries computed score (see §7) |
+| Ignore Weak Signals | toggle | ON | Drops anything below threshold |
+| Show Only High-Probability Signals | toggle | OFF | Shortcut: sets threshold to 70 and locks slider |
+| Multi-Timeframe Confirmation | Disabled / Optional / Required | Optional | See logic below |
+| Higher-Timeframe Bias Filter | toggle | OFF | Only show signals aligned with HTF bias |
 
----
+**MTF logic**
+- *Disabled*: signals from current TF only.
+- *Optional*: signals shown, but those also present on the next-higher TF get a ★ badge and +15 confidence.
+- *Required*: only signals confirmed on the next-higher TF render.
 
-## 11. Edge Cases
-
-- Symbol or timeframe change → invalidate memo, clear primitives before re-render to avoid orphan zones.
-- Very low-volatility series → equal-highs/lows would explode; cap at 6 EQH + 6 EQL.
-- Gaps in data (weekends, holidays) → use index-based comparisons in detectors, not raw time deltas.
-- Mitigated OB older than `maxZones` slot → removed.
-- User toggles SMC off while sheet open → primitives + markers cleared immediately, toggle states preserved.
-- Drawing tool active → SMC sheet does not steal focus; chart gestures still go to the drawing layer.
-- Chart fullscreen → button still visible in the fullscreen toolbar; sheet renders above fullscreen z-index (200+).
-- Theme switch (light↔dark) → tokens re-resolve; primitives re-read color from CSS vars on next render.
-- Indicator overlay budget exceeded → SMC drops oldest zones first (never markers).
+**HTF Bias** (when on): the higher TF's most recent BOS direction defines bias. Bullish bias hides bearish OB / FVG / sweep signals on current TF.
 
 ---
 
-## 12. Analytics Events
+### 4.8 Mobile Performance Settings
 
-Fire via existing `analytics.logEvent`:
+| Field | Type | Default | Effect |
+|---|---|---|---|
+| Performance Mode | Auto / Quality / Battery | Auto | Auto = detect device + battery |
+| Maximum Signals on Chart | slider 10–80 | 40 | Hard cap across all categories |
+| Auto-clean Old Signals | toggle | ON | Drop mitigated zones older than 200 bars |
+| Reduce Overlay Density | toggle | OFF | Skip rendering signals offscreen + cull < 4 px wide zones |
+| Simplified Rendering | toggle | OFF | Disable gradients, use solid fills only |
+| Battery Saver Mode | toggle | OFF | Detection runs only on new bar close, not tick |
 
-- `smc_button_tap`
-- `smc_onboarding_view` / `smc_onboarding_complete` `{ step }`
-- `smc_preset_apply` `{ preset, symbol, tf }`
-- `smc_custom_toggle` `{ concept, enabled }`
-- `smc_settings_change` `{ key, value }`
-- `smc_clear`
-- `smc_signal_render` `{ counts: {bos,choch,fvg,sweep,ob} }` (sampled 10%)
-- `smc_perf_slow` `{ ms, candles, configHash }` (only when > 50 ms)
-- `smc_learn_card_open` `{ concept }`
-- `smc_empty_state_view` `{ reason }`
-
----
-
-## 13. Success Metrics
-
-- **Adoption:** % DAU who tap SMC button at least once / week. Target: 35% by week 4.
-- **Activation:** % SMC openers who apply a preset or toggle ≥1 concept. Target: 70%.
-- **Engagement:** Avg SMC-enabled chart sessions per user per week. Target: 4+.
-- **Education:** % new SMC users who open ≥1 Learn card. Target: 50%.
-- **Retention:** % SMC users active in week 2 ÷ week 1. Target: 55%.
-- **Conversion (credit/Pro upsell hooks future):** SMC users vs non-SMC 30-day Pro conversion lift. Target: +20% relative.
-- **Quality:** `smc_perf_slow` rate < 2% of detections.
+**Optimization strategy**
+- Detector runs on a single Web Worker when total candles > 500.
+- Per-section cap enforced after detection: BOS 10, CHoCH 8, Sweep 10, FVG 6, OB 6 → trimmed to newest by `time`.
+- Re-detection is throttled to once per 250 ms while user is panning/zooming.
+- When `Battery Saver` ON: recompute only when a new bar appears or when settings change.
+- When `Performance Mode = Auto`: detect Android < 6 GB RAM → enables Reduce Density + Simplified Rendering automatically.
 
 ---
 
-## 14. Beginner Copy (final wording)
+### 4.9 Learning Settings
 
-| Concept | Primary label | One-liner |
+| Field | Default | Behavior |
 |---|---|---|
-| BOS | "Break of Structure" | "Price pushed past a recent important high or low." |
-| CHoCH | "Trend Shift" *(sub: CHoCH)* | "The trend may be changing direction." |
-| FVG | "Imbalance Zone" *(sub: FVG)* | "Price moved fast and skipped this area — it may come back." |
-| Liquidity Sweep | "Stop Hunt" *(sub: Sweep)* | "Price spiked to grab stop-losses, then turned back." |
-| Order Block | "Big Player Zone" *(sub: OB)* | "An area where large buyers or sellers likely acted." |
-| Equal Highs/Lows | "Matching Highs / Lows" | "Multiple highs (or lows) sitting at almost the same price." |
+| Beginner Explanations | ON for Beginner preset, OFF otherwise | Adds short plain-English caption under each section header |
+| Show Educational Tooltips | ON | Long-press a signal on chart opens an explainer card |
+| Show "Why was this signal generated?" | ON | Tap signal → opens a card with the rule that triggered it (e.g. "Close above swing high at 24,580") |
+| Auto Learning Cards | ON for Beginner only | First time each signal type appears on user's chart, a one-time dismissible card teaches the concept |
 
-Primary labels are what appears in the UI by default; ICT acronyms shown as muted subtitles so power users still recognize them.
+All copy must remain observational. Forbidden phrases: "buy", "sell", "enter", "exit", "target", "stop loss".
 
 ---
 
-## 15. Future Improvements (post-v1)
+### 4.10 Alert Settings
 
-- Web Worker for detection on slow devices.
-- Multi-timeframe stacked confluence view.
-- Backtest integration: feed SMC events into `strategyEngine.ts` to score historical "structure trades".
-- Alerts: fire `usePriceAlerts` style alerts on new BOS/CHoCH for watchlist symbols.
-- AI Insight integration: surface latest SMC events to the existing observational AI panel as additional context.
-- Shareable SMC snapshot via existing `shareAsset.ts`.
-- Per-concept color customization.
+Per signal type, three controls:
+
+| Signal | Alert toggle | Direction filter | Min confidence override |
+|---|---|---|---|
+| BOS | OFF | Bull / Bear / Both | inherits global filter |
+| CHoCH | OFF | Bull / Bear / Both | inherits |
+| Liquidity Sweep | OFF | Bull / Bear / Both | inherits |
+| FVG | OFF | Bull / Bear / Both | inherits |
+| Order Block | OFF | Bull / Bear / Both | inherits |
+
+**Alert Methods** (global): Push Notification / In-App Alert / Both. Default = In-App Alert.
+
+**Alert logic**
+- Alerts fire **once per signal id** — dedupe key = `${symbol}:${tf}:${signalId}`.
+- Cooldown: minimum 30 s between alerts of the same category per symbol.
+- Quiet hours: optional sub-toggle, default 22:00–07:00 local.
+- Battery Saver mode suppresses push, keeps in-app.
+- Copy template (compliance-safe):
+  *"BULLISH BIAS observed on RELIANCE 15m — BOS at ₹2,845 (AI Insight, observational)."*
+- All alerts include the disclaimer chip "Observational only — not advice".
 
 ---
 
-## 16. Build Order for Lovable
+### 4.11 Saved Profiles
 
-1. `smcTypes.ts` + `smcDetector.ts` + unit tests (`src/test/smcDetector.test.ts`) on a fixture candle set.
-2. `rectanglePrimitive.ts` (ISeriesPrimitive) + storybook-style demo route guarded behind a dev flag.
-3. `smcStorage.ts` + `smcPresets.ts`.
-4. `useSmcAnalysis` + `useSmcRenderer` hooks wired into existing chart container.
-5. `SmcButton` in bottom toolbar.
-6. `SmcBottomSheet` + Presets / Custom / Learn tabs.
-7. `SmcSettingsSheet` + `SmcOnboardingSheet` + `SmcEmptyState`.
-8. Analytics + perf logging.
-9. QA pass on 1m/5m/1h/1D across BTCUSDT, RELIANCE.NS, AAPL, in both themes, both orientations.
+Profile = `{ id, name, createdAt, updatedAt, scope: 'global'|'symbol:tf', toggles, advanced, colors, alerts, learning }`.
 
-This document is the complete v1 contract — no further clarification required to implement.
+UX flow:
+
+```
+PROFILES section
+├── Active profile pill: "Balanced (preset)" or "My Scalp v2 (custom)"
+├── [+ Save current as new profile]   → name input sub-sheet
+├── List of saved profiles
+│   each row:
+│   ├── Profile name + (preset|custom) tag + last used date
+│   ├── Tap row → apply profile
+│   └── ⋯ menu → Rename / Duplicate / Export / Delete
+├── [⇪ Import profile]   → file picker (.json)
+└── [↺ Reset to default Balanced]   → confirm dialog
+```
+
+- Max 10 saved profiles per user (storage cap).
+- Export: JSON file `algo-insight-smc-profile-<name>.json` containing schema version + profile body.
+- Import: validates schema version, shows preview, applies on confirm.
+- Reset: wipes custom profile, re-applies Balanced preset, keeps saved profiles intact.
+- Storage: `smc_profiles_v1` key in localStorage (per project pattern), per-user when signed in (sync to backend deferred — Phase 2).
+
+---
+
+## 5. Default Balanced Profile (Recommended)
+
+Exact values Lovable should ship as the default `Balanced` preset and as the app's first-run state.
+
+```text
+enabled: true
+mode: preset
+preset: balanced
+
+toggles:
+  bos:     true
+  choch:   true
+  fvg:     true
+  sweep:   true
+  equalHL: false
+  obBull:  false
+  obBear:  false
+
+structure:
+  bos.sensitivity:        med
+  bos.confirmation:       close
+  bos.showLabels:         true
+  bos.labelSize:          M
+  bos.max:                10
+  choch.sensitivity:      med
+  choch.confirmation:     close
+  choch.showLabels:       true
+  choch.labelSize:        M
+  choch.max:              8
+
+liquidity:
+  sweep.sensitivity:      med
+  sweep.minSizePct:       0.05
+  sweep.rejection:        true
+  sweep.volume:           false
+  sweep.multiCandle:      false
+  sweep.showBull:         true
+  sweep.showBear:         true
+  sweep.max:              10
+  eqh.enabled:            false
+  eql.enabled:            false
+
+fvg:
+  sensitivity:            med
+  minSizePct:             0.05
+  fillTracking:           true
+  autoHideFilled:         true
+  showBull:               true
+  showBear:               true
+  max:                    6
+
+orderBlocks:
+  enabled:                false  (user opts in)
+  showBull:               true
+  showBear:               true
+  minStrength:            med
+  volume:                 false
+  retest:                 false
+  autoRemoveBroken:       true
+  max:                    6
+
+visuals:
+  showLabels:             true
+  labelSize:              M
+  labelOpacity:           90
+  compactLabels:          false
+  showTooltips:           true
+  overlayTransparency:    medium  (25% alpha)
+  zoneWidth:              medium
+  colors:                 design-token defaults (no overrides)
+
+filters:
+  minConfidence:          40
+  ignoreWeak:             true
+  onlyHighProb:           false
+  mtf:                    optional
+  htfBiasFilter:          false
+
+performance:
+  mode:                   auto
+  maxSignals:             40
+  autoCleanOld:           true
+  reduceDensity:          false
+  simplifiedRendering:    false
+  batterySaver:           false
+
+learning:
+  beginnerExplanations:   false
+  tooltips:               true
+  whySignal:              true
+  autoCards:              false
+
+alerts:
+  bos: off / choch: off / sweep: off / fvg: off / ob: off
+  method: in-app
+  cooldownSec: 30
+  quietHours: { enabled: false, from: '22:00', to: '07:00' }
+```
+
+Caps enforced after detection (newest kept):
+**10 BOS · 8 CHoCH · 10 Sweeps · 6 FVG · 6 Order Blocks** → matches the brief.
+
+---
+
+## 6. Beginner Explanations (UI Copy Library)
+
+Short, observational, compliance-safe. One per setting `(i)` icon.
+
+| Setting | Copy |
+|---|---|
+| BOS | "When price breaks past a recent swing point, marking a structural shift." |
+| BOS Sensitivity | "Low = only big breaks. High = catches smaller ones too." |
+| BOS Confirmation | "Wick = price tip pierces the level. Close = candle finishes beyond it. Both = strictest." |
+| CHoCH | "The first break against the current trend — may signal a character change." |
+| Liquidity Sweep | "A wick that grabs liquidity beyond a recent high or low, then reverses." |
+| Sweep Sensitivity | "Higher = detects smaller stop-runs. Lower = only obvious sweeps." |
+| Equal Highs / Lows | "Multiple touches at nearly the same price — often a liquidity pool." |
+| FVG | "A three-candle imbalance where price moved so fast it left a gap." |
+| Min Gap Size | "Filters out tiny gaps that may be noise." |
+| Order Block | "The last opposite-color candle before a strong break — institutional footprint." |
+| Min Confidence | "Each signal gets a 0–100 score. Hide anything below this number." |
+| MTF Confirmation | "Cross-check with the next higher timeframe before showing a signal." |
+| HTF Bias Filter | "Only show signals that agree with the bigger picture trend." |
+| Battery Saver | "Calculations run once per closed candle instead of every tick." |
+
+All copy must end with neutral observation. Never imply action.
+
+---
+
+## 7. Advanced Logic Notes
+
+**Confidence score (0–100)** — computed per signal, used by the filter slider:
+
+```
+score = base + bonuses, clamped 0..100
+
+BOS / CHoCH base 50
+  + 10 if candle close ≥ 1× ATR(14) beyond level
+  + 10 if volume > 1.2× avg
+  + 15 if MTF aligned
+  + 10 if HTF bias aligned
+  - 10 if wick-only break (when confirmation = Wick)
+
+Sweep base 50
+  + 15 if rejection close back inside range
+  + 10 if volume > 1.3× avg
+  + 10 if next 1–2 candles close in rejection direction
+  + 5  if at equal-highs/lows cluster
+
+FVG base 40
+  + 20 if gap size ≥ 2× minSizePct
+  + 10 if formed during impulse (≥3 same-color candles)
+  + 10 if untouched after N bars (freshness)
+
+OB base 50
+  + 15 if body ≥ 70% of range
+  + 10 if volume > 1.3× avg
+  + 15 if followed by ≥ 2-bar impulse > 1× ATR
+  + 10 if retest confirmed
+```
+
+**Detector contract** — extend `SmcResult` with `confidence: number` per signal; renderer reads this for opacity weighting (high confidence = full opacity, low = dimmed).
+
+---
+
+## 8. Storage & Scope
+
+- Keys (extends current `smc_settings_v1` pattern):
+  - `smc_settings_v1::default` — global default
+  - `smc_settings_v1::<symbol>:<timeframe>` — per chart
+  - `smc_profiles_v1` — saved profiles array
+- Profile schema version: `1`. Bump on breaking changes.
+- All settings merged with defaults on load (forward-compatible).
+
+---
+
+## 9. Acceptance Checklist (for Lovable build)
+
+1. Bottom sheet opens from SMC tile gear icon, sticky enable toggle.
+2. Preset chips apply atomic recipes; editing flips to `custom` with chip indicator.
+3. All Tier 1 controls visible without scrolling past one section; Tier 2/3 collapsed.
+4. Every advanced control has `(i)` tooltip with copy from §6.
+5. Defaults match §5 exactly on first install.
+6. Caps enforced: 10 BOS / 8 CHoCH / 10 Sweeps / 6 FVG / 6 OB.
+7. No SMC copy contains buy / sell / enter / exit / target / stop loss.
+8. Sheet respects 88dvh + safe-area; landscape uses split layout.
+9. Profiles: create / rename / duplicate / export / import / delete / reset; max 10.
+10. Alerts dedupe by signal id, 30 s cooldown, compliance footer present.
+11. Battery saver gates re-detection to bar-close.
+12. All colors via design tokens; user overrides stored on profile, not in components.
+
+This specification is complete and ready for direct implementation.
