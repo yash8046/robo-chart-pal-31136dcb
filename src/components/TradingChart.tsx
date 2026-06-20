@@ -804,6 +804,8 @@ export default function TradingChart({
         onChartTypeChange={onChartTypeChange}
         onOpenSmart={() => setSmartPanelOpen(true)}
         smartActive={smartActive}
+        onOpenSmc={() => setSmcOpen(true)}
+        smcActive={smcSettings.enabled}
         bottomOffset={0}
         railInline
       />
@@ -818,6 +820,16 @@ export default function TradingChart({
         targetSymbol={selectedSymbol}
         paneLabel={smartPaneLabel}
       />
+
+      <SmcBottomSheet
+        open={smcOpen}
+        onClose={() => setSmcOpen(false)}
+        settings={smcSettings}
+        onChange={updateSmcSettings}
+        signalCount={smcSignalCount}
+        hasEnoughData={rawCandlesRef.current.length >= 30}
+      />
+
 
       {/* Controlled modals/panels (no visible trigger — opened by dock) */}
       <IndicatorManagerModal
